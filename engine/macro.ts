@@ -65,6 +65,11 @@ export function generateShockPath(seed: number, quarters: number, unitCount: num
       unitTrend: Array.from({ length: unitCount }, () => rng.normal()),
       unitMargin: Array.from({ length: unitCount }, () => rng.normal()),
       execution: rng.normal(),
+      litigationDraw: rng.next(),
+      recallDraw: rng.next(),
+      failureDraw: rng.next(),
+      eventUnitDraw: rng.next(),
+      eventSeverity: rng.normal(),
       sentiment: rng.normal(),
       market: rng.normal(),
     });
@@ -81,6 +86,12 @@ export function zeroShocks(unitCount: number, keepRegime = true): QuarterShocks 
     unitTrend: new Array(unitCount).fill(0),
     unitMargin: new Array(unitCount).fill(0),
     execution: 0,
+    // Management does not forecast disasters.
+    litigationDraw: 1,
+    recallDraw: 1,
+    failureDraw: 1,
+    eventUnitDraw: 0,
+    eventSeverity: 0,
     sentiment: 0,
     market: 0,
   };

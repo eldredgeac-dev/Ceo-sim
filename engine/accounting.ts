@@ -1,4 +1,5 @@
 import type {
+  CompanyEvent,
   BalanceSheet,
   BusinessUnitState,
   CashFlowStatement,
@@ -31,6 +32,76 @@ export interface OperateResult {
   pipelineGrowthSignal: number;
   /** R&D spent above each unit's baseline this quarter. */
   excessRd: number;
+  events: CompanyEvent[];
+  /** Orders taken this quarter, at next quarter's expected run-rate (leading indicator). */
+  bookings: number;
+  /** Risk-adjusted value of R&D programs in development (leading indicator). */
+  pipelineValue: number;
+}
+
+const money = (x: number) => '$' + x.toFixed(0) + 'M';
+const share = (x: number) => (x * 100).toFixed(0) + '%';
+
+/**
+ * Roll the rare company-specific events for this quarter. Each type has its own pre-drawn
+ * uniform, so every strategy faces the same luck; odds and severity then depend on the
+ * company's own state (a run-down org has more recalls; more R&D bets mean more failures).
+ */
+export function rollEvents(state: CompanyState, shocks: QuarterShocks, p: EngineParams): CompanyEvent[] {
+  const cfg = state.config;
+  const events: CompanyEvent[] = [];
+  const n = state.units.length;
+  const idx = Math.min(n - 1, Math.floor(shocks.eventUnitDraw * n));
+  const u = state.units[idx]!;
+  const uc = cfg.units[idx]!;
+  const z = shocks.eventSeverity;
+  const annualRevenue = state.units.reduce((s, x) => s + x.quarterlyRevenue, 0) * 4;
+
+  if (shocks.litigationDraw < p.litigationProb) {
+    const portion = Math.min(1.0, p.litigationMedian * Math.exp(p.litigationTail * z));
+    const charge = portion * annualRevenue;
+    // Severe cases also force the hit unit out of a product line.
+    const exit = portion > p.litigationExitThreshold ? Math.min(0.35, 0.5 * portion) : 0;
+    events.push({
+      kind: 'litigation',
+      unitId: exit > 0 ? uc.id : null,
+      charge,
+      impairment: 0,
+      revenueHit: exit,
+      description:
+        'Litigation reserve of ' + money(charge) + ' (' + share(portion) + ' of revenue)' +
+        (exit > 0 ? '; ' + uc.name + ' exits a product line (' + share(exit) + ' of volume)' : ''),
+    });
+  }
+  if (shocks.recallDraw < p.recallProb * (1 + p.recallHealthSensitivity * (1 - u.health))) {
+    const hit = clamp(p.recallRevenueHit * Math.exp(0.5 * z), 0.02, 0.35);
+    const charge = p.recallCost * Math.exp(0.5 * z) * u.quarterlyRevenue * 4;
+    events.push({
+      kind: 'recall',
+      unitId: uc.id,
+      charge,
+      impairment: 0,
+      revenueHit: hit,
+      description: uc.name + ' product recall: ' + share(hit) + ' of volume lost, ' + money(charge) + ' cost',
+    });
+  }
+  if (shocks.failureDraw < p.programFailureProb * (u.capability / uc.rdRatio)) {
+    const impairment = Math.min(
+      state.balance.goodwill,
+      state.balance.goodwill * p.programFailureImpairment * Math.exp(0.5 * z),
+    );
+    const lost = clamp(p.programFailureRevenueHit * Math.exp(0.5 * z), 0, 0.3);
+    events.push({
+      kind: 'programFailure',
+      unitId: uc.id,
+      charge: 0,
+      impairment,
+      revenueHit: lost,
+      description:
+        uc.name + ' flagship program failed: ' + money(impairment) + ' impairment, next product generation lost (' + share(lost) + ' of volume over time)',
+    });
+  }
+  return events;
 }
 
 /** Credit spread over the risk-free rate, rising with leverage. */
@@ -74,6 +145,11 @@ export function operateQuarter(
   let sga = 0;
   let restructuring = 0;
   let capexTotal = 0;
+  let bookings = 0;
+  let pipelineStock = 0;
+  const events = rollEvents(state, shocks, p);
+  const specialCharges = events.reduce((s, e) => s + e.charge, 0);
+  const impairment = events.reduce((s, e) => s + e.impairment, 0);
   let pipelineWeighted = 0;
   let excessRd = 0;
   const unitResults: { id: string; revenue: number; preDaEbit: number }[] = [];
@@ -95,7 +171,46 @@ export function operateQuarter(
     if (rdBoost > 0) rdBoost *= u.pipelineLuck;
     const healthDrag = -p.healthGrowthPenalty * (1 - u.health);
     const annualGrowth = lifecycle + u.trendDrift + uc.macroBeta * REGIME_DEMAND[regime] + rdBoost + healthDrag;
-    u.quarterlyRevenue = u0.quarterlyRevenue * Math.max(0.5, 1 + annualGrowth / 4 + uc.revenueVol * (shocks.unitRevenue[i] ?? 0));
+    u.volume = u0.volume * Math.max(0.5, 1 + annualGrowth / 4 + uc.revenueVol * (shocks.unitRevenue[i] ?? 0));
+
+    // Events that hit this unit.
+    for (const e of events) {
+      if (e.unitId !== uc.id) continue;
+      if (e.kind === 'litigation') {
+        u.volume *= 1 - e.revenueHit; // product-line exit: permanent
+      } else if (e.kind === 'recall') {
+        u.volume *= 1 - e.revenueHit;
+        u.recallRecovery += e.revenueHit * p.recallRecoverable;
+        u.health = Math.max(0, u.health - 0.05);
+      } else if (e.kind === 'programFailure') {
+        u.trendDrift = Math.max(-p.trendLimit, u.trendDrift - p.programFailureDrift * Math.exp(0.3 * shocks.eventSeverity));
+        u.recallRecovery -= e.revenueHit; // negative recovery: the lost generation bleeds out over the next year
+        u.pipeline *= 0.5;
+        u.pipelineLuck = 0;
+      }
+    }
+    // Recalled customers trickle back.
+    const recovered = u.recallRecovery * 0.35;
+    u.volume *= 1 + recovered;
+    u.recallRecovery -= recovered;
+
+    // Fast lever 1: pricing. Most of the volume response comes later, as competitors react.
+    const shift = u.pendingShareShift * p.shareShiftSpeed; // competitors respond to past moves
+    u.volume *= 1 - shift;
+    u.pendingShareShift -= shift;
+    const priceChange = clamp(d.priceChange ?? 0, -p.maxPriceChange, p.maxPriceChange);
+    u.priceIndex *= 1 + priceChange;
+    u.volume *= Math.max(0.5, 1 - p.priceElasticityShort * priceChange);
+    u.pendingShareShift += (p.priceElasticityLong - p.priceElasticityShort) * priceChange;
+
+    // Fast lever 2: sales force. New reps ramp within a quarter or two; returns diminish.
+    const salesMultiplier = Math.max(0, d.salesMultiplier ?? 1);
+    const oldSales = u.salesCapacity;
+    u.salesCapacity += p.salesSmoothing * (salesMultiplier - u.salesCapacity);
+    const salesFactor = (s: number) => Math.pow(Math.max(0.05, s), p.salesVolumeElasticity);
+    u.volume *= salesFactor(u.salesCapacity) / salesFactor(oldSales);
+
+    u.quarterlyRevenue = u.volume * u.priceIndex;
     const rev = u.quarterlyRevenue;
 
     // Cost creep: past SG&A savings drift back toward the unit's natural level.
@@ -127,13 +242,28 @@ export function operateQuarter(
     // SG&A: variable part moves with revenue, fixed part lags (operating leverage).
     const fixedTarget = u.sgaRatio * p.sgaFixedShare * rev;
     u.fixedSga += p.fixedCostCatchUp * (fixedTarget - u.fixedSga);
-    const unitSga = u.sgaRatio * (1 - p.sgaFixedShare) * rev + u.fixedSga;
+    const extraSales = (salesMultiplier - 1) * p.salesShareOfSga * uc.sgaRatio * rev;
+    const unitSga = u.sgaRatio * (1 - p.sgaFixedShare) * rev + u.fixedSga + extraSales;
 
     const gm = uc.grossMargin + u.marginDrift - p.healthMarginPenalty * (1 - u.health) - capacityPenalty;
-    const unitCogs = rev * (1 - gm);
+    const unitCogs = u.volume * (1 - gm); // costs follow volume, so price moves flow to margin
     const rdIntensity = uc.rdRatio * Math.max(0, d.rdMultiplier);
     const unitRd = rdIntensity * rev;
     u.capability += p.rdSmoothing * (rdIntensity - u.capability);
+    u.pipeline = u.pipeline * (1 - p.pipelineDecay) + unitRd;
+    pipelineStock += u.pipeline;
+
+    // Bookings: this quarter's orders at the momentum the unit carries into next quarter.
+    let leadBoost = rdGrowthBoost(u.capability, uc.rdRatio, p);
+    if (leadBoost > 0) leadBoost *= u.pipelineLuck;
+    const leadGrowth = lifecycle + u.trendDrift + uc.macroBeta * REGIME_DEMAND[regime] + leadBoost + healthDrag;
+    const nextSales = u.salesCapacity + p.salesSmoothing * (salesMultiplier - u.salesCapacity);
+    bookings +=
+      rev *
+      (1 + leadGrowth / 4) *
+      (1 - u.pendingShareShift * p.shareShiftSpeed) *
+      (1 + u.recallRecovery * 0.35) *
+      (salesFactor(nextSales) / salesFactor(u.salesCapacity));
     const unitCapex = uc.capexRatio * Math.max(0, d.capexMultiplier) * rev;
 
     revenue += rev;
@@ -151,16 +281,17 @@ export function operateQuarter(
   sga += corporate;
   const depreciation = bal0.ppe * p.quarterlyDepreciationRate;
   const grossProfit = revenue - cogs;
-  const ebit = grossProfit - rd - sga - restructuring - depreciation;
+  const ebit = grossProfit - rd - sga - restructuring - specialCharges - impairment - depreciation;
 
   // Interest on opening balances (avoids circularity with this quarter's financing).
   const openingLeverage = netDebtToEbitda(bal0.debt, bal0.cash, ttmEbitda(state));
   const interestExpense = (bal0.debt * (riskFreeRate + creditSpread(openingLeverage, p, regime))) / 4;
   const interestIncome = (bal0.cash * Math.max(0, riskFreeRate - p.cashYieldDiscount)) / 4;
   const pretaxIncome = ebit - interestExpense + interestIncome;
-  const tax = pretaxIncome * cfg.taxRate; // symmetric: losses earn a tax refund
+  // Symmetric (losses earn a refund); goodwill impairment is not deductible.
+  const tax = (pretaxIncome + impairment) * cfg.taxRate;
   const netIncome = pretaxIncome - tax;
-  const adjustedEbitda = ebit + restructuring + depreciation;
+  const adjustedEbitda = ebit + restructuring + specialCharges + impairment + depreciation;
 
   // Working capital and restructuring reserve.
   const receivables = (revenue * p.arDays) / DAYS_PER_QUARTER;
@@ -172,8 +303,17 @@ export function operateQuarter(
   const changeInventory = -(inventory - bal0.inventory);
   const changePayables = payables - bal0.payables;
   const changeRestructuringReserve = restructuringReserve - bal0.restructuringReserve;
+  const legalReserve = bal0.legalReserve * (1 - p.legalReservePayout) + specialCharges;
+  const changeLegalReserve = legalReserve - bal0.legalReserve;
   const cashFromOperations =
-    netIncome + depreciation + changeReceivables + changeInventory + changePayables + changeRestructuringReserve;
+    netIncome +
+    depreciation +
+    impairment +
+    changeReceivables +
+    changeInventory +
+    changePayables +
+    changeRestructuringReserve +
+    changeLegalReserve;
   const capex = -capexTotal;
   const cashFromInvesting = capex;
 
@@ -207,8 +347,9 @@ export function operateQuarter(
   const avgShares = state.sharesOutstanding - sharesRepurchased / 2;
 
   const ppe = bal0.ppe + capexTotal - depreciation;
-  const totalAssets = cash + receivables + inventory + ppe + bal0.goodwill;
-  const totalLiabilities = payables + restructuringReserve + debt;
+  const goodwill = bal0.goodwill - impairment;
+  const totalAssets = cash + receivables + inventory + ppe + goodwill;
+  const totalLiabilities = payables + restructuringReserve + legalReserve + debt;
   const retainedEarnings = bal0.retainedEarnings + netIncome + dividends;
   const treasuryStock = bal0.treasuryStock + buybacks;
   const totalEquity = bal0.paidInCapital + retainedEarnings + treasuryStock;
@@ -218,10 +359,11 @@ export function operateQuarter(
     receivables,
     inventory,
     ppe,
-    goodwill: bal0.goodwill,
+    goodwill,
     totalAssets,
     payables,
     restructuringReserve,
+    legalReserve,
     debt,
     totalLiabilities,
     paidInCapital: bal0.paidInCapital,
@@ -244,6 +386,8 @@ export function operateQuarter(
     rd,
     sga,
     restructuring,
+    specialCharges,
+    impairment,
     depreciation,
     ebit,
     interestExpense,
@@ -253,7 +397,7 @@ export function operateQuarter(
     netIncome,
     avgShares,
     eps: netIncome / avgShares,
-    adjustedEps: (netIncome + restructuring * (1 - cfg.taxRate)) / avgShares,
+    adjustedEps: (netIncome + (restructuring + specialCharges) * (1 - cfg.taxRate) + impairment) / avgShares,
     adjustedEbitda,
     byUnit,
   };
@@ -261,10 +405,12 @@ export function operateQuarter(
   const cashFlow: CashFlowStatement = {
     netIncome,
     depreciation,
+    impairment,
     changeReceivables,
     changeInventory,
     changePayables,
     changeRestructuringReserve,
+    changeLegalReserve,
     cashFromOperations,
     capex,
     cashFromInvesting,
@@ -292,5 +438,8 @@ export function operateQuarter(
     ttmEbitda: ttm,
     pipelineGrowthSignal: revenue > 0 ? pipelineWeighted / revenue : 0,
     excessRd,
+    events,
+    bookings,
+    pipelineValue: pipelineStock * p.pipelineValueMultiple,
   };
 }

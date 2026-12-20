@@ -41,7 +41,7 @@ export function expectedGrowth(
   const yearAgo = trailing[n - 5] ?? trailing[0]!;
   const revG = clamp(yoy(now.revenue, yearAgo.revenue), -0.15, 0.2);
   const epsG = clamp(yoy(now.adjEps, yearAgo.adjEps), -0.2, 0.25);
-  const historical = 0.8 * revG + 0.2 * epsG;
+  const historical = 0.9 * revG + 0.1 * epsG;
   const pipelineCredit = sp.pipelineCreditWeight * credibility * pipelineSignal;
   const prevHistorical = prevExpected - prevPipelineCredit;
   const smoothed = 0.75 * prevHistorical + 0.25 * historical;
@@ -57,6 +57,8 @@ export interface ValuationInputs {
   debt: number;
   cash: number;
   minCash: number;
+  /** Debt-like liabilities the Street deducts (litigation and recall reserves). */
+  otherLiabilities: number;
   shares: number;
   expectedGrowth: number;
   leverage: number;
@@ -82,6 +84,7 @@ export function evMultiple(v: ValuationInputs, sp: StreetParams): number {
   m -= fear * sp.leveragePenaltySlope * Math.max(0, v.leverage - sp.leveragePenaltyStart);
   m -= fear * sp.distressSlope * Math.max(0, v.leverage - sp.distressStart);
   m -= sp.sandbagPenalty * Math.max(0, v.avgSurprise - sp.sandbagTolerance);
+  m -= sp.credibilityDiscountSlope * Math.max(0, sp.credibilityDiscountStart - v.credibility);
   return clamp(m, sp.minMultiple, sp.maxMultiple) * Math.exp(v.marketFactor);
 }
 
@@ -89,12 +92,13 @@ export function evMultiple(v: ValuationInputs, sp: StreetParams): number {
 export function fairValuePerShare(v: ValuationInputs, sp: StreetParams): { perShare: number; multiple: number } {
   const multiple = evMultiple(v, sp);
   const addBack = sp.rdAddBackWeight * v.credibility * v.excessRd * 4;
-  const runRate = 0.5 * v.ttmEbitda + 0.5 * v.lastQuarterEbitda * 4 + addBack;
+  // Run-rate leans on the trailing year; the latest quarter adds some weight.
+  const runRate = 0.75 * v.ttmEbitda + 0.25 * v.lastQuarterEbitda * 4 + addBack;
   const ntmEbitda = Math.max(0, runRate * (1 + clamp(v.expectedGrowth, -0.1, 0.15)));
   const ev = multiple * ntmEbitda;
   const operatingCash = Math.min(v.cash, v.minCash);
   const excessCash = Math.max(0, v.cash - v.minCash);
-  const equity = ev - v.debt + operatingCash + (1 - sp.idleCashHaircut) * excessCash;
+  const equity = ev - v.debt - v.otherLiabilities + operatingCash + (1 - sp.idleCashHaircut) * excessCash;
   // A distressed equity still has option value: floor at a small fraction of book-free value.
   const perShare = Math.max(equity, 0.02 * ev) / v.shares;
   return { perShare, multiple };
@@ -107,6 +111,16 @@ export function nextSentiment(prev: number, surprise: number, z: number, sp: Str
     sp.surpriseSensitivity * clamp(surprise, -sp.surpriseClip, sp.surpriseClip) +
     sp.idioVol * z
   );
+}
+
+/**
+ * Soft cap on one quarter's log price move: tanh squash toward the caps. Keeps the worst and
+ * best quarters in a believable band; the squeezed-out part stays in sentiment, so the price
+ * still converges toward fair value over the next quarters.
+ */
+export function capMove(logMove: number, sp: StreetParams): number {
+  const cap = logMove < 0 ? sp.maxLogDrop : sp.maxLogGain;
+  return cap * Math.tanh(logMove / cap);
 }
 
 export function nextMarketFactor(prev: number, z: number, sp: StreetParams): number {

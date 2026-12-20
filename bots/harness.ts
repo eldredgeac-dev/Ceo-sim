@@ -1,11 +1,16 @@
 import type { CompanyConfig, EngineParams, StreetParams } from '../engine/types';
-import { runGame, type GameResult } from '../engine/sim';
+import { runGame, type GameResult, type Policy } from '../engine/sim';
 import { mean, percentile, stdev } from '../engine/metrics';
 import type { Strategy } from './strategies';
 
 export interface BatchOptions {
   games: number;
+  /** CEO tenure in quarters (TSR and all tenure stats are measured over this). */
   quarters: number;
+  /** Quarters the successor runs after the CEO exits (0 = no legacy tracking). */
+  legacyQuarters?: number;
+  /** Successor policy during the legacy window. */
+  successor?: Policy;
   seedBase: number;
   config: CompanyConfig;
   engine: EngineParams;
@@ -30,10 +35,55 @@ export interface GameSummary {
   finalCredibility: number;
   finalHealth: number;
   sharesRetired: number;
+  bookings: number[];
+  pipelineValue: number[];
+  events: { litigation: number; recall: number; programFailure: number };
+  /** Org health at the CEO's exit. */
+  exitHealth: number;
+  /** Highest net debt / EBITDA in any recession quarter (0 if none). */
+  maxRecessionLeverage: number;
+  legacy: LegacyStats | null;
 }
 
-export function summarize(g: GameResult): GameSummary {
+/** How the company does for the successor after the CEO leaves (design: tenure scored at exit). */
+export interface LegacyStats {
+  /** Annualized TSR over the legacy window, dividends reinvested, from the exit-day price. */
+  tsr: number;
+  revenueCagr: number;
+  /** Change in TTM adjusted EBITDA margin, exit to end of window (pts, decimal). */
+  marginChange: number;
+  recalls: number;
+  events: number;
+}
+
+function ttmMargin(recs: GameResult['records'], end: number): number {
+  const w = recs.slice(Math.max(0, end - 4), end);
+  const rev = w.reduce((s, r) => s + r.income.revenue, 0);
+  return w.reduce((s, r) => s + r.income.adjustedEbitda, 0) / rev;
+}
+
+function legacyStats(g: GameResult, exit: number): LegacyStats | null {
   const recs = g.records;
+  if (recs.length <= exit) return null;
+  const start = recs[exit - 1]!;
+  let units = 1;
+  for (let i = exit; i < recs.length; i++) units *= 1 + recs[i]!.dividendPerShare / recs[i]!.price;
+  const end = recs[recs.length - 1]!;
+  const years = (recs.length - exit) / 4;
+  const tail = recs.slice(exit);
+  return {
+    tsr: Math.pow((units * end.price) / start.price, 1 / years) - 1,
+    revenueCagr: Math.pow(end.income.revenue / start.income.revenue, 1 / years) - 1,
+    marginChange: ttmMargin(recs, recs.length) - ttmMargin(recs, exit),
+    recalls: tail.reduce((s, r) => s + r.events.filter((e) => e.kind === 'recall').length, 0),
+    events: tail.reduce((s, r) => s + r.events.length, 0),
+  };
+}
+
+/** Summarize a game; tenure stats use the first `tenure` quarters, the rest is legacy. */
+export function summarize(g: GameResult, tenure = g.records.length): GameSummary {
+  const recs = g.records.slice(0, tenure);
+  const last = recs[recs.length - 1]!;
   let units = 1;
   const tsrByYear: number[] = [];
   let peak = g.initialPrice;
@@ -45,10 +95,13 @@ export function summarize(g: GameResult): GameSummary {
     peak = Math.max(peak, wealth);
     maxDd = Math.max(maxDd, 1 - wealth / peak);
   });
+  const tsrMultiple = (units * last.price) / g.initialPrice;
+  const count = (k: 'litigation' | 'recall' | 'programFailure') =>
+    recs.reduce((s, r) => s + r.events.filter((e) => e.kind === k).length, 0);
   return {
     seed: g.seed,
-    annualizedTsr: g.annualizedTsr,
-    tsrMultiple: g.tsrMultiple,
+    annualizedTsr: Math.pow(Math.max(tsrMultiple, 1e-6), 4 / tenure) - 1,
+    tsrMultiple,
     tsrByYear,
     quarterlyReturns: recs.map((r) => r.totalReturn),
     maxDrawdown: maxDd,
@@ -56,11 +109,17 @@ export function summarize(g: GameResult): GameSummary {
     adjEps: recs.map((r) => r.income.adjustedEps),
     price: recs.map((r) => r.price),
     maxLeverage: Math.max(...recs.map((r) => r.netDebtToEbitda)),
-    finalLeverage: recs[recs.length - 1]!.netDebtToEbitda,
+    finalLeverage: last.netDebtToEbitda,
     beatRate: recs.filter((r) => r.surprise >= 0).length / recs.length,
-    finalCredibility: recs[recs.length - 1]!.credibility,
-    finalHealth: recs[recs.length - 1]!.health,
-    sharesRetired: 1 - g.final.sharesOutstanding / g.final.config.sharesOutstanding,
+    finalCredibility: last.credibility,
+    finalHealth: last.health,
+    sharesRetired: 1 - last.sharesOutstanding / g.final.config.sharesOutstanding,
+    bookings: recs.map((r) => r.bookings),
+    pipelineValue: recs.map((r) => r.pipelineValue),
+    events: { litigation: count('litigation'), recall: count('recall'), programFailure: count('programFailure') },
+    exitHealth: last.health,
+    maxRecessionLeverage: Math.max(0, ...recs.filter((r) => r.regime === 'recession').map((r) => r.netDebtToEbitda)),
+    legacy: legacyStats(g, tenure),
   };
 }
 
@@ -70,8 +129,10 @@ export function runBatch(strategies: Strategy[], opts: BatchOptions): Map<string
   for (const s of strategies) {
     const games: GameSummary[] = [];
     for (let i = 0; i < opts.games; i++) {
-      const g = runGame(opts.config, s.decide, opts.seedBase + i, opts.quarters, opts.engine, opts.street);
-      games.push(summarize(g));
+      const legacy = opts.legacyQuarters ?? 0;
+      const succession = legacy > 0 && opts.successor ? { exitQuarter: opts.quarters, successor: opts.successor } : undefined;
+      const g = runGame(opts.config, s.decide, opts.seedBase + i, opts.quarters + legacy, opts.engine, opts.street, succession);
+      games.push(summarize(g, opts.quarters));
     }
     out.set(s.id, games);
   }
@@ -97,6 +158,9 @@ export interface StrategyStats {
   finalCredibility: number;
   finalHealth: number;
   sharesRetired: number;
+  pctAnyEvent: number;
+  per100: { litigation: number; recall: number; programFailure: number };
+  pctRecessionLeverageAbove35: number;
 }
 
 export function strategyStats(id: string, name: string, games: GameSummary[]): StrategyStats {
@@ -126,6 +190,13 @@ export function strategyStats(id: string, name: string, games: GameSummary[]): S
     finalCredibility: mean(games.map((g) => g.finalCredibility)),
     finalHealth: mean(games.map((g) => g.finalHealth)),
     sharesRetired: mean(games.map((g) => g.sharesRetired)),
+    pctAnyEvent: games.filter((g) => g.events.litigation + g.events.recall + g.events.programFailure > 0).length / games.length,
+    per100: {
+      litigation: (100 * games.reduce((s, g) => s + g.events.litigation, 0)) / games.length,
+      recall: (100 * games.reduce((s, g) => s + g.events.recall, 0)) / games.length,
+      programFailure: (100 * games.reduce((s, g) => s + g.events.programFailure, 0)) / games.length,
+    },
+    pctRecessionLeverageAbove35: games.filter((g) => g.maxRecessionLeverage > 3.5).length / games.length,
   };
 }
 
@@ -197,7 +268,7 @@ export function dominanceVerdict(results: Map<string, GameSummary[]>, stats: Str
 export function lagProfile(
   a: GameSummary[],
   ref: GameSummary[],
-  field: 'revenue' | 'adjEps' | 'price',
+  field: 'revenue' | 'adjEps' | 'price' | 'bookings' | 'pipelineValue',
 ): number[] {
   const quarters = a[0]![field].length;
   const out: number[] = [];

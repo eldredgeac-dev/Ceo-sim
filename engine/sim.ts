@@ -19,6 +19,7 @@ import {
   fairValuePerShare,
   nextMarketFactor,
   nextSentiment,
+  capMove,
   smoothBaseMultiple,
   updateCredibility,
 } from './street';
@@ -35,7 +36,7 @@ export function baselineDecisions(state: CompanyState): Decisions {
     buyback: 0,
     debtChange: 0,
     dividendPerShare: state.dividendPerShare,
-    guidanceSandbag: 0.02,
+    guidanceSandbag: 0.03,
   };
 }
 
@@ -52,6 +53,12 @@ export function createCompany(
       id: uc.id,
       name: uc.name,
       quarterlyRevenue: q,
+      volume: q,
+      priceIndex: 1,
+      pendingShareShift: 0,
+      salesCapacity: 1,
+      pipeline: (uc.rdRatio * q) / p.pipelineDecay,
+      recallRecovery: 0,
       capability: uc.rdRatio,
       sgaRatio: uc.sgaRatio,
       fixedSga: uc.sgaRatio * p.sgaFixedShare * q,
@@ -94,6 +101,7 @@ export function createCompany(
       totalAssets,
       payables,
       restructuringReserve: 0,
+      legalReserve: 0,
       debt: config.debt,
       totalLiabilities,
       paidInCapital: config.paidInCapital,
@@ -149,6 +157,7 @@ export function createCompany(
       debt: config.debt,
       cash: config.cash,
       minCash: minOperatingCash(state),
+      otherLiabilities: 0,
       shares: config.sharesOutstanding,
       expectedGrowth: startGrowth,
       leverage: lev,
@@ -187,7 +196,8 @@ export function playQuarter(
 
   // 3. The Street reacts.
   const surprise = epsSurprise(r.income.adjustedEps, consensus);
-  const credibility = updateCredibility(state.street.credibility, surprise);
+  // Bad news nobody saw coming costs management some credibility too.
+  const credibility = Math.max(0.1, updateCredibility(state.street.credibility, surprise) - sp.eventCredibilityHit * r.events.length);
   const avgSurprise = 0.8 * state.street.avgSurprise + 0.2 * surprise;
   const trailing = [
     ...state.trailing,
@@ -213,6 +223,7 @@ export function playQuarter(
       debt: r.balance.debt,
       cash: r.balance.cash,
       minCash,
+      otherLiabilities: r.balance.legalReserve,
       shares: r.sharesOutstanding,
       expectedGrowth: expected,
       leverage: r.leverage,
@@ -223,8 +234,16 @@ export function playQuarter(
     },
     sp,
   );
-  const sentiment = nextSentiment(state.street.sentiment, surprise, shocks.sentiment, sp);
-  const price = perShare * Math.exp(sentiment);
+  // Event shock: the Street overreacts to bad news beyond the reserve it deducts.
+  const marketCap = state.street.price * state.sharesOutstanding;
+  const eventHit = r.events.reduce(
+    (s, e) => s + sp.eventBaseHit[e.kind] + (sp.eventOverreaction * (e.charge + 0.3 * e.impairment)) / Math.max(1, marketCap),
+    0,
+  );
+  const rawSentiment = nextSentiment(state.street.sentiment, surprise, shocks.sentiment, sp) - Math.min(0.35, eventHit);
+  const rawPrice = perShare * Math.exp(rawSentiment);
+  const price = state.street.price * Math.exp(capMove(Math.log(rawPrice / state.street.price), sp));
+  const sentiment = Math.log(price / perShare);
   const dps = Math.max(0, decisions.dividendPerShare);
   const priceReturn = price / state.street.price - 1;
   const totalReturn = (price + dps) / state.street.price - 1;
@@ -281,6 +300,10 @@ export function playQuarter(
     expectedGrowth: expected,
     dividendPerShare: dps,
     health: healthWeighted,
+    bookings: r.bookings,
+    bookToBill: r.bookings / Math.max(1e-9, r.income.revenue),
+    pipelineValue: r.pipelineValue,
+    events: r.events,
   };
   return { state: next, record };
 }
@@ -296,6 +319,19 @@ export interface GameResult {
   final: CompanyState;
 }
 
+export interface SuccessionOptions {
+  /** Quarter after which the CEO leaves (e.g. 40 = after year 10). */
+  exitQuarter: number;
+  /** Policy the successor runs from then on. */
+  successor: Policy;
+}
+
+/**
+ * Play a game. With `succession`, the CEO's policy runs until `exitQuarter`, then the
+ * successor's runs for the remaining quarters: that tail is the CEO's "legacy".
+ * Shock paths are generated quarter by quarter, so a longer game shares its first N
+ * quarters with a shorter one on the same seed.
+ */
 export function runGame(
   config: CompanyConfig,
   policy: Policy,
@@ -303,12 +339,14 @@ export function runGame(
   quarters: number,
   p: EngineParams,
   sp: StreetParams,
+  succession?: SuccessionOptions,
 ): GameResult {
   const world = generateShockPath(seed, quarters, config.units.length);
   let state = createCompany(config, p, sp, world.startRegime);
   const records: QuarterRecord[] = [];
   for (let q = 0; q < quarters; q++) {
-    const out = playQuarter(state, policy(state), world.shocks[q]!, p, sp);
+    const active = succession && q >= succession.exitQuarter ? succession.successor : policy;
+    const out = playQuarter(state, active(state), world.shocks[q]!, p, sp);
     state = out.state;
     records.push(out.record);
   }

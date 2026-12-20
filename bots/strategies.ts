@@ -11,14 +11,18 @@ export interface Strategy {
 
 /**
  * Shared dividend policy: progressive dividend at ~40% of TTM adjusted EPS, reset each Q1.
- * Never cut unless leverage is stretched.
+ * Never cut unless leverage is stretched or the dividend is no longer covered by earnings.
  */
 function dividendPolicy(state: CompanyState): number {
-  if (state.quarter % 4 !== 0) return state.dividendPerShare;
-  const target = (0.4 * ttmAdjustedEps(state)) / 4;
+  const eps = ttmAdjustedEps(state);
+  const uncovered = state.dividendPerShare * 4 > eps; // payout above 100%
   const ebitda = ttmEbitda(state);
-  const stretched = ebitda <= 0 || netDebt(state) / ebitda > 3.5;
-  if (stretched) return Math.max(0, target);
+  // Litigation reserves count as debt: a board facing a big settlement protects cash.
+  const stretched = ebitda <= 0 || (netDebt(state) + state.balance.legalReserve) / ebitda > 3.5;
+  const mustCut = stretched || uncovered;
+  if (state.quarter % 4 !== 0 && !mustCut) return state.dividendPerShare;
+  const target = stretched ? 0 : Math.max(0, (0.4 * eps) / 4);
+  if (mustCut) return Math.min(state.dividendPerShare, target);
   return Math.max(state.dividendPerShare, target);
 }
 
@@ -40,21 +44,64 @@ export const passive: Strategy = {
   decide: (s) => base(s),
 };
 
-/** Returns all excess cash and levers up toward 2.5x net debt / EBITDA to fund repurchases. */
+/**
+ * Leverage target by the rate cycle, read from interest rates (public information):
+ * peak rates signal a late cycle, cut rates a recession.
+ */
+export function buybackLeverageTarget(s: CompanyState): number {
+  if (s.riskFreeRate >= 0.05) return 1.5; // late cycle: de-lever before the turn
+  if (s.riskFreeRate <= 0.025) return 1.5; // recession: no new debt, pay down
+  return 2.5;
+}
+
+/** Returns all excess cash and levers up to fund repurchases, but de-levers when the cycle turns. */
 export const buybackHeavy: Strategy = {
   id: 'buyback',
   name: 'Buyback-heavy',
-  description: 'Baseline ops; all excess cash plus new debt (toward 2.5x net debt/EBITDA) goes to buybacks.',
+  description:
+    'Baseline ops; excess cash plus new debt (toward 2.5x net debt/EBITDA) goes to buybacks; targets 1.5x and repays debt when rates signal late cycle or recession.',
   decide: (s) => {
     const d = base(s);
-    const targetLeverage = 2.5;
+    const target = buybackLeverageTarget(s);
     const ebitda = ttmEbitda(s);
-    const headroom = Math.max(0, targetLeverage * ebitda - netDebt(s));
-    const debtRaise = 0.35 * headroom; // lever up over several quarters
     const excessCash = Math.max(0, s.balance.cash - minOperatingCash(s));
+    const overTarget = netDebt(s) - target * ebitda;
+    if (overTarget > 0) {
+      // Above target: stop buying back and use spare cash to repay debt.
+      return { ...d, debtChange: -Math.min(excessCash, overTarget), buyback: 0 };
+    }
+    const debtRaise = target >= 2.5 ? 0.35 * -overTarget : 0; // lever up only in calm markets
     return { ...d, debtChange: debtRaise, buyback: excessCash + debtRaise };
   },
 };
+
+/** Lever probes for the lag check (not part of the balance comparison). */
+export const priceHikeProbe: Strategy = {
+  id: 'probe-price',
+  name: 'Probe: +3% price (once)',
+  description: 'Passive, plus a one-time 3% list-price increase in every unit in quarter 1.',
+  decide: (s) => {
+    const d = base(s);
+    if (s.quarter !== 0) return d;
+    const units: Decisions['units'] = {};
+    for (const [id, u] of Object.entries(d.units)) units[id] = { ...u, priceChange: 0.03 };
+    return { ...d, units };
+  },
+};
+
+export const salesHiringProbe: Strategy = {
+  id: 'probe-sales',
+  name: 'Probe: sales force 1.3x',
+  description: 'Passive, plus a 30% larger sales force in every unit from quarter 1.',
+  decide: (s) => {
+    const d = base(s);
+    const units: Decisions['units'] = {};
+    for (const [id, u] of Object.entries(d.units)) units[id] = { ...u, salesMultiplier: 1.3 };
+    return { ...d, units };
+  },
+};
+
+export const PROBES: Strategy[] = [priceHikeProbe, salesHiringProbe];
 
 /** Invests for growth: R&D at 1.6x baseline and extra growth capex. */
 export const rdHeavy: Strategy = {

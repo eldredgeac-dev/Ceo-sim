@@ -33,9 +33,9 @@ function tol(...scale: number[]): number {
 
 function expectBalanced(b: BalanceSheet): void {
   const assets = b.cash + b.receivables + b.inventory + b.ppe + b.goodwill;
-  const liabilities = b.payables + b.restructuringReserve + b.debt;
+  const liabilities = b.payables + b.restructuringReserve + b.legalReserve + b.debt;
   const equity = b.paidInCapital + b.retainedEarnings + b.treasuryStock;
-  const scale = [b.cash, b.receivables, b.inventory, b.ppe, b.goodwill, b.payables, b.debt, b.paidInCapital, b.retainedEarnings, b.treasuryStock];
+  const scale = [b.cash, b.receivables, b.inventory, b.ppe, b.goodwill, b.payables, b.legalReserve, b.debt, b.paidInCapital, b.retainedEarnings, b.treasuryStock];
   // Totals are the sum of their lines...
   expect(Math.abs(b.totalAssets - assets)).toBeLessThan(tol(...scale));
   expect(Math.abs(b.totalLiabilities - liabilities)).toBeLessThan(tol(...scale));
@@ -49,7 +49,13 @@ function fuzzPolicy(seed: number): Policy {
   const rng = new Rng(seed);
   return (s: CompanyState): Decisions => {
     const units: Decisions['units'] = {};
-    for (const u of s.config.units) units[u.id] = { rdMultiplier: rng.next() * 3, capexMultiplier: rng.next() * 3 };
+    for (const u of s.config.units)
+      units[u.id] = {
+        rdMultiplier: rng.next() * 3,
+        capexMultiplier: rng.next() * 3,
+        priceChange: (rng.next() - 0.5) * 0.3,
+        salesMultiplier: rng.next() * 2.5,
+      };
     return {
       units,
       costCutProgram: rng.next() < 0.2 ? rng.next() : 0,
@@ -85,11 +91,21 @@ describe.each(policies)('three-statement integrity: $name', ({ policy }) => {
     let prevCash = opening.balance.cash;
     for (const r of records) {
       const cf = r.cashFlow;
-      const s = [cf.beginningCash, cf.netIncome, cf.depreciation, cf.changeReceivables, cf.changeInventory, cf.changePayables, cf.changeRestructuringReserve, cf.capex, cf.debtIssued, cf.debtRepaid, cf.buybacks, cf.dividends];
+      const s = [cf.beginningCash, cf.netIncome, cf.depreciation, cf.impairment, cf.changeLegalReserve, cf.changeReceivables, cf.changeInventory, cf.changePayables, cf.changeRestructuringReserve, cf.capex, cf.debtIssued, cf.debtRepaid, cf.buybacks, cf.dividends];
       // Opening cash on the cash-flow statement is last quarter's balance-sheet cash.
       expect(cf.beginningCash).toBe(prevCash);
       // Sections add up.
-      const cfo = cf.netIncome + cf.depreciation + cf.changeReceivables + cf.changeInventory + cf.changePayables + cf.changeRestructuringReserve;
+      const cfo =
+        cf.netIncome +
+        cf.depreciation +
+        cf.impairment +
+        cf.changeReceivables +
+        cf.changeInventory +
+        cf.changePayables +
+        cf.changeRestructuringReserve +
+        cf.changeLegalReserve;
+      // Non-cash impairment on the cash-flow statement is the income-statement charge.
+      expect(cf.impairment).toBe(r.income.impairment);
       expect(Math.abs(cf.cashFromOperations - cfo)).toBeLessThan(tol(...s));
       expect(cf.cashFromInvesting).toBe(cf.capex);
       const cff = cf.debtIssued + cf.debtRepaid + cf.buybacks + cf.dividends;
@@ -120,10 +136,12 @@ describe.each(policies)('three-statement integrity: $name', ({ policy }) => {
       expect(Math.abs(-(b.inventory - prev.inventory) - cf.changeInventory)).toBeLessThan(tol(b.inventory));
       expect(Math.abs(b.payables - prev.payables - cf.changePayables)).toBeLessThan(tol(b.payables));
       expect(Math.abs(b.restructuringReserve - prev.restructuringReserve - cf.changeRestructuringReserve)).toBeLessThan(tol(b.restructuringReserve));
-      expect(b.goodwill).toBe(prev.goodwill);
+      expect(Math.abs(b.legalReserve - prev.legalReserve - cf.changeLegalReserve)).toBeLessThan(tol(b.legalReserve));
+      // Goodwill only moves by impairments.
+      expect(Math.abs(b.goodwill - (prev.goodwill - is.impairment))).toBeLessThan(tol(b.goodwill));
       expect(b.paidInCapital).toBe(prev.paidInCapital);
       // Income statement adds up.
-      const ebit = is.revenue - is.cogs - is.rd - is.sga - is.restructuring - is.depreciation;
+      const ebit = is.revenue - is.cogs - is.rd - is.sga - is.restructuring - is.specialCharges - is.impairment - is.depreciation;
       expect(Math.abs(is.ebit - ebit)).toBeLessThan(tol(ebit));
       expect(Math.abs(is.netIncome - (is.ebit - is.interestExpense + is.interestIncome - is.tax))).toBeLessThan(tol(is.netIncome));
       prev = b;
@@ -140,6 +158,30 @@ describe.each(policies)('three-statement integrity: $name', ({ policy }) => {
       expect(r.sharesOutstanding).toBeGreaterThan(0);
       expect(Number.isFinite(r.price) && r.price > 0).toBe(true);
     }
+  });
+});
+
+describe('rare events keep the books tied', () => {
+  const always = { ...P, litigationProb: 1, recallProb: 1, programFailureProb: 1 };
+  it('every event type firing every quarter still balances and ties out', () => {
+    const world = generateShockPath(5, QUARTERS, industrialCompany.units.length);
+    let state = createCompany(industrialCompany, always, SP, world.startRegime);
+    for (let q = 0; q < QUARTERS; q++) {
+      const prev = state.balance;
+      const { state: next, record: r } = playQuarter(state, ALL_STRATEGIES[1]!.decide(state), world.shocks[q]!, always, SP);
+      expect(r.events.map((e) => e.kind).sort()).toEqual(['litigation', 'programFailure', 'recall']);
+      expectBalanced(r.balance);
+      const cf = r.cashFlow;
+      const s = [cf.beginningCash, cf.netIncome, cf.impairment, cf.changeLegalReserve, cf.debtIssued, cf.buybacks];
+      expect(Math.abs(cf.beginningCash + cf.netChangeInCash - r.balance.cash)).toBeLessThan(tol(...s));
+      expect(Math.abs(r.balance.goodwill - (prev.goodwill - r.income.impairment))).toBeLessThan(tol(prev.goodwill));
+      expect(r.balance.goodwill).toBeGreaterThanOrEqual(0);
+      expect(r.income.specialCharges).toBeGreaterThan(0);
+      // Adjusted EPS strips the event charges; reported EPS does not.
+      expect(r.income.adjustedEps).toBeGreaterThan(r.income.eps);
+      state = next;
+    }
+    expect(state.balance.legalReserve).toBeGreaterThan(0);
   });
 });
 

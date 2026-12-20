@@ -1,7 +1,20 @@
 import { describe, expect, it } from 'vitest';
 import { industrialCompany, defaultEngineParams as P, defaultStreetParams as SP } from '../data/industrial';
-import { runGame } from '../engine/sim';
-import { buybackHeavy, costCutter, passive, rdHeavy } from '../bots/strategies';
+import { createCompany, playQuarter, runGame } from '../engine/sim';
+import { generateShockPath } from '../engine/macro';
+import { netDebt, ttmEbitda } from '../engine/metrics';
+import { capMove } from '../engine/street';
+import {
+  ALL_STRATEGIES,
+  buybackHeavy,
+  buybackLeverageTarget,
+  costCutter,
+  passive,
+  priceHikeProbe,
+  rdHeavy,
+  salesHiringProbe,
+} from '../bots/strategies';
+import { summarize } from '../bots/harness';
 import { dominanceVerdict, strategyStats, type GameSummary } from '../bots/harness';
 
 const play = (decide: typeof passive.decide, seed: number) => runGame(industrialCompany, decide, seed, 40, P, SP);
@@ -36,6 +49,78 @@ describe('economic levers move the right way (same world)', () => {
     expect(Math.max(...moves)).toBeGreaterThan(0.02);
     expect(Math.max(...moves)).toBeLessThan(1.5);
   });
+
+  it('fast levers move revenue in the first quarter', () => {
+    const base = play(passive.decide, 5);
+    const price = play(priceHikeProbe.decide, 5);
+    const sales = play(salesHiringProbe.decide, 5);
+    const q1 = (g: ReturnType<typeof play>) => g.records[0]!.income.revenue / base.records[0]!.income.revenue - 1;
+    expect(q1(price)).toBeGreaterThan(0.01);
+    expect(q1(sales)).toBeGreaterThan(0.01);
+    // A price hike lifts margin but costs share later as competitors respond.
+    expect(price.records[0]!.income.grossProfit / price.records[0]!.income.revenue).toBeGreaterThan(
+      base.records[0]!.income.grossProfit / base.records[0]!.income.revenue,
+    );
+    expect(price.records[11]!.income.revenue).toBeLessThan(base.records[11]!.income.revenue);
+  });
+
+  it('R&D shows up in leading indicators before revenue', () => {
+    const base = play(passive.decide, 5);
+    const rd = play(rdHeavy.decide, 5);
+    expect(rd.records[0]!.pipelineValue / base.records[0]!.pipelineValue).toBeGreaterThan(1.05);
+    expect(rd.records[0]!.income.revenue / base.records[0]!.income.revenue).toBeLessThan(1.005);
+  });
+
+  it('the buyback bot de-levers when rates signal a late cycle or recession', () => {
+    let turnedQuarters = 0;
+    for (let seed = 1; seed <= 20; seed++) {
+      const world = generateShockPath(seed, 40, industrialCompany.units.length);
+      let state = createCompany(industrialCompany, P, SP, world.startRegime);
+      for (let q = 0; q < 40; q++) {
+        const d = buybackHeavy.decide(state);
+        if (state.regime === 'late' || state.regime === 'recession') {
+          turnedQuarters++;
+          expect(buybackLeverageTarget(state)).toBe(1.5);
+          expect(d.debtChange).toBeLessThanOrEqual(0); // never borrows to buy back once the cycle turns
+          if (netDebt(state) > 1.5 * ttmEbitda(state)) expect(d.buyback).toBe(0);
+        }
+        state = playQuarter(state, d, world.shocks[q]!, P, SP).state;
+      }
+    }
+    expect(turnedQuarters).toBeGreaterThan(50);
+  });
+});
+
+describe('price moves are soft-capped', () => {
+  it('squashes extreme moves and leaves small ones almost untouched', () => {
+    expect(capMove(0.02, SP)).toBeCloseTo(0.02, 3);
+    expect(capMove(5, SP)).toBeLessThanOrEqual(SP.maxLogGain);
+    expect(capMove(-5, SP)).toBeGreaterThanOrEqual(-SP.maxLogDrop);
+  });
+
+  it('no simulated quarter breaches the caps', () => {
+    for (const s of ALL_STRATEGIES)
+      for (let seed = 1; seed <= 25; seed++)
+        for (const r of play(s.decide, seed).records) {
+          expect(r.priceReturn).toBeGreaterThanOrEqual(Math.exp(-SP.maxLogDrop) - 1 - 1e-9);
+          expect(r.priceReturn).toBeLessThanOrEqual(Math.exp(SP.maxLogGain) - 1 + 1e-9);
+        }
+  });
+});
+
+describe('legacy window after a CEO exit', () => {
+  it('switches to the successor at the exit and measures the tail separately', () => {
+    const tenure = runGame(industrialCompany, costCutter.decide, 7, 40, P, SP);
+    const withLegacy = runGame(industrialCompany, costCutter.decide, 7, 52, P, SP, { exitQuarter: 40, successor: passive.decide });
+    // Same world: the tenure is identical whether or not a legacy window follows.
+    expect(withLegacy.records.slice(0, 40).map((r) => r.price)).toEqual(tenure.records.map((r) => r.price));
+    // The successor runs no cost-cut programs.
+    expect(withLegacy.records.slice(40).every((r) => r.income.restructuring === 0)).toBe(true);
+    const s = summarize(withLegacy, 40);
+    expect(s.legacy).not.toBeNull();
+    expect(s.annualizedTsr).toBeCloseTo(summarize(tenure).annualizedTsr, 12);
+    expect(Number.isFinite(s.legacy!.tsr)).toBe(true);
+  });
 });
 
 describe('dominance check in the balance report', () => {
@@ -56,6 +141,12 @@ describe('dominance check in the balance report', () => {
       finalCredibility: 0.5,
       finalHealth: 1,
       sharesRetired: 0,
+      bookings: [1],
+      pipelineValue: [1],
+      events: { litigation: 0, recall: 0, programFailure: 0 },
+      exitHealth: 1,
+      maxRecessionLeverage: 0,
+      legacy: null,
     }));
 
   it('flags a strategy that wins everywhere', () => {

@@ -79,6 +79,32 @@ export interface EngineParams {
   healthMarginPenalty: number; // gross margin lost at health 0
   costCreep: number; // per quarter, fraction of SG&A savings that creeps back
   costCutExecutionVol: number; // s.d. of how well a cost program executes (savings up, damage down)
+  // Fast levers: pricing and sales capacity
+  priceElasticityShort: number; // volume lost at once per unit of price increase
+  priceElasticityLong: number; // total volume lost once competitors respond
+  shareShiftSpeed: number; // per quarter, fraction of the pending share shift that lands
+  maxPriceChange: number; // per quarter, absolute
+  salesShareOfSga: number; // part of a unit's SG&A that is the sales force
+  salesSmoothing: number; // per quarter, how fast new reps become productive
+  salesVolumeElasticity: number; // volume ~ salesCapacity ^ elasticity
+  // R&D pipeline (leading indicator)
+  pipelineDecay: number; // per quarter, programs launching or lapsing out of the pipeline
+  pipelineValueMultiple: number; // risk-adjusted value per $ of R&D in the pipeline
+  // Company-specific shock events (rare). Probabilities are per quarter.
+  litigationProb: number;
+  litigationMedian: number; // charge as share of annual revenue, median
+  litigationTail: number; // lognormal sigma of that charge
+  litigationExitThreshold: number; // charge (share of revenue) above which a product line is exited
+  recallProb: number;
+  recallHealthSensitivity: number; // recall odds x (1 + this x (1 - unit health))
+  recallRevenueHit: number; // median share of the unit's volume lost at once
+  recallRecoverable: number; // share of that loss that comes back over the next year
+  recallCost: number; // charge as share of the unit's annual revenue, median
+  programFailureProb: number; // scaled by the unit's R&D capability vs baseline
+  programFailureImpairment: number; // goodwill written off, median share
+  programFailureDrift: number; // annual growth lost by the unit, median
+  programFailureRevenueHit: number; // share of unit volume lost over the next year, median
+  legalReservePayout: number; // per quarter, share of the reserve paid in cash
   // Capacity
   capacityMarginPenalty: number; // gross margin lost per unit of capacity shortfall
   // Finance
@@ -112,12 +138,50 @@ export interface StreetParams {
   marketPersistence: number;
   sandbagTolerance: number; // average beat above which the Street discounts the multiple
   sandbagPenalty: number; // multiple turns per unit of average beat above tolerance
+  /** Soft caps on one quarter's log price move (tanh squash); the excess carries into sentiment. */
+  maxLogDrop: number;
+  maxLogGain: number;
+  /** Extra sentiment hit per $ of event charge relative to market cap (overreaction). */
+  eventOverreaction: number;
+  eventBaseHit: Record<EventKind, number>;
+  /** Credibility each surprise event costs management. */
+  eventCredibilityHit: number;
+  /** Below this credibility the Street derates the multiple ("show-me story"). */
+  credibilityDiscountStart: number;
+  credibilityDiscountSlope: number; // multiple turns per unit of credibility below the start
+}
+
+export type EventKind = 'litigation' | 'recall' | 'programFailure';
+
+export interface CompanyEvent {
+  kind: EventKind;
+  unitId: string | null;
+  /** Cash-settled charge (litigation, recall costs), $M. */
+  charge: number;
+  /** Non-cash goodwill impairment, $M. */
+  impairment: number;
+  /** Share of unit volume lost at once (recalls). */
+  revenueHit: number;
+  description: string;
 }
 
 export interface BusinessUnitState {
   id: string;
   name: string;
+  /** Revenue this quarter = volume x priceIndex. */
   quarterlyRevenue: number;
+  /** Quarterly volume, in $ at starting prices. Costs follow volume. */
+  volume: number;
+  /** Cumulative price level vs start (1 = starting prices). */
+  priceIndex: number;
+  /** Market share still to be lost (+) or won (-) from past price moves, as a share of volume. */
+  pendingShareShift: number;
+  /** Productive sales capacity vs baseline (1 = baseline sales force). */
+  salesCapacity: number;
+  /** R&D programs in development, $ (a stock fed by R&D spend). */
+  pipeline: number;
+  /** Share of recall-lost volume still to come back. */
+  recallRecovery: number;
   /** Smoothed R&D intensity actually spent (capability stock proxy). */
   capability: number;
   /** Current SG&A ratio after cuts and creep. */
@@ -149,6 +213,8 @@ export interface BalanceSheet {
   totalAssets: number;
   payables: number;
   restructuringReserve: number;
+  /** Accrued litigation and recall liabilities, paid out over time. */
+  legalReserve: number;
   debt: number;
   totalLiabilities: number;
   paidInCapital: number;
@@ -164,6 +230,10 @@ export interface IncomeStatement {
   rd: number;
   sga: number;
   restructuring: number;
+  /** Litigation settlements and recall costs. */
+  specialCharges: number;
+  /** Non-cash goodwill impairment (not tax-deductible). */
+  impairment: number;
   depreciation: number;
   ebit: number;
   interestExpense: number;
@@ -173,7 +243,7 @@ export interface IncomeStatement {
   netIncome: number;
   avgShares: number;
   eps: number;
-  /** EPS excluding restructuring (what the Street models). */
+  /** EPS excluding restructuring, special charges and impairment (what the Street models). */
   adjustedEps: number;
   adjustedEbitda: number;
   byUnit: { id: string; revenue: number; ebit: number }[];
@@ -182,10 +252,12 @@ export interface IncomeStatement {
 export interface CashFlowStatement {
   netIncome: number;
   depreciation: number;
+  impairment: number; // non-cash add-back
   changeReceivables: number; // cash effect (negative when AR grows)
   changeInventory: number;
   changePayables: number;
   changeRestructuringReserve: number;
+  changeLegalReserve: number;
   cashFromOperations: number;
   capex: number; // negative
   cashFromInvesting: number;
@@ -261,6 +333,12 @@ export interface QuarterRecord {
   dividendPerShare: number;
   /** Revenue-weighted organizational health (hidden from the Street). */
   health: number;
+  /** Leading indicator: orders taken this quarter (next-quarter revenue run-rate). */
+  bookings: number;
+  bookToBill: number;
+  /** Leading indicator: risk-adjusted value of R&D programs in development. */
+  pipelineValue: number;
+  events: CompanyEvent[];
 }
 
 export interface UnitDecision {
@@ -268,6 +346,10 @@ export interface UnitDecision {
   rdMultiplier: number;
   /** Capex as a multiple of the unit's baseline capex ratio. */
   capexMultiplier: number;
+  /** Fast lever: list-price change this quarter (0.03 = +3%). Default 0. */
+  priceChange?: number;
+  /** Fast lever: sales-force spend as a multiple of baseline. Default 1. */
+  salesMultiplier?: number;
 }
 
 export interface Decisions {
@@ -292,6 +374,12 @@ export interface QuarterShocks {
   unitTrend: number[]; // standard normals, used in Q1 of each year
   unitMargin: number[]; // standard normals, used in Q1 of each year
   execution: number; // standard normal: how well this quarter's programs execute
+  /** Rare events: one uniform per event type (event fires when draw < its probability). */
+  litigationDraw: number;
+  recallDraw: number;
+  failureDraw: number;
+  eventUnitDraw: number; // uniform: which unit is hit
+  eventSeverity: number; // standard normal
   sentiment: number; // standard normal (company-specific)
   market: number; // standard normal (market-wide)
 }
