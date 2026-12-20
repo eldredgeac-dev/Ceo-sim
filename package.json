@@ -1,0 +1,18 @@
+{
+  "name": "the-street",
+  "version": "0.0.1",
+  "private": true,
+  "description": "The Street: CEO/CFO career simulator. M0 headless engine + bot harness.",
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "balance": "tsx bots/run.ts"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "tsx": "^4.23.16",
+    "typescript": "^5.9.3",
+    "vitest": "^3.2.7"
+  }
+}
