@@ -1,0 +1,288 @@
+/**
+ * M0 balance run: every strategy plays the same N seeded worlds; writes a markdown report.
+ * Each tenure is followed by a 3-year "legacy" window run by a default successor.
+ * Usage: npm run balance -- [--games 1000] [--quarters 40] [--seed 1] [--out reports/m0-balance-report.md]
+ */
+import { writeFileSync, mkdirSync } from 'node:fs';
+import { dirname } from 'node:path';
+import { industrialCompany, defaultEngineParams, defaultStreetParams } from '../data/industrial';
+import { ALL_STRATEGIES, PROBES, passive, rdHeavy, type Strategy } from './strategies';
+import {
+  dominanceVerdict,
+  lagProfile,
+  pairedDiff,
+  pairedWinRate,
+  runBatch,
+  strategyStats,
+  type GameSummary,
+} from './harness';
+import { BENCHMARKS, fmtBench, passes, rangeText } from './benchmarks';
+import { percentile, mean, stdev } from '../engine/metrics';
+
+function arg(name: string, fallback: string): string {
+  const i = process.argv.indexOf(`--${name}`);
+  return i >= 0 && process.argv[i + 1] ? process.argv[i + 1]! : fallback;
+}
+
+const games = Number(arg('games', '1000'));
+const quarters = Number(arg('quarters', '40'));
+const seedBase = Number(arg('seed', '1'));
+const outPath = arg('out', 'reports/m0-balance-report.md');
+const LEGACY_QUARTERS = 12;
+const EARLY_EXIT_QUARTERS = 12;
+
+const common = {
+  games,
+  seedBase,
+  config: industrialCompany,
+  engine: defaultEngineParams,
+  street: defaultStreetParams,
+  legacyQuarters: LEGACY_QUARTERS,
+  successor: passive.decide,
+};
+
+const t0 = Date.now();
+const results = runBatch(ALL_STRATEGIES, { ...common, quarters });
+const probes = runBatch(PROBES, { ...common, quarters, legacyQuarters: 0 });
+const earlyExit = runBatch(ALL_STRATEGIES, { ...common, quarters: EARLY_EXIT_QUARTERS });
+const elapsed = (Date.now() - t0) / 1000;
+
+const pct = (x: number, d = 1) => `${(x * 100).toFixed(d)}%`;
+const pp = (x: number) => `${x >= 0 ? '+' : ''}${(x * 100).toFixed(1)}`;
+const mult = (x: number) => `${x.toFixed(2)}x`;
+const minOf = (xs: number[]) => xs.reduce((a, b) => Math.min(a, b), Infinity);
+const maxOf = (xs: number[]) => xs.reduce((a, b) => Math.max(a, b), -Infinity);
+
+const stats = ALL_STRATEGIES.map((s) => strategyStats(s.id, s.name, results.get(s.id)!));
+const verdict = dominanceVerdict(results, stats);
+const nameOf = (id: string) => [...ALL_STRATEGIES, ...PROBES].find((s) => s.id === id)!.name;
+const years = quarters / 4;
+const ref = results.get('passive')!;
+
+/** First quarter (1-based) where the mean paired effect vs Passive exceeds the threshold, or Infinity. */
+function firstVisible(prof: number[], threshold: number): number {
+  const i = prof.findIndex((x) => Math.abs(x) > threshold);
+  return i >= 0 ? i + 1 : Infinity;
+}
+const runsOf = (s: Strategy) => results.get(s.id) ?? probes.get(s.id)!;
+
+// ---------------------------------------------------------------- Benchmark values
+const all: GameSummary[] = [...results.values()].flat();
+const allQ = all.flatMap((g) => g.quarterlyReturns);
+const allTsr = all.map((g) => g.annualizedTsr);
+const h2h: number[] = [];
+for (const a of ALL_STRATEGIES) for (const b of ALL_STRATEGIES) if (a !== b) h2h.push(pairedWinRate(results.get(a.id)!, results.get(b.id)!));
+const fastLags = PROBES.map((s) => firstVisible(lagProfile(runsOf(s), ref, 'revenue'), 0.01));
+const rdRuns = results.get(rdHeavy.id)!;
+const rdRevenueLag = firstVisible(lagProfile(rdRuns, ref, 'revenue'), 0.01);
+const rdLeadLag = Math.min(
+  firstVisible(lagProfile(rdRuns, ref, 'pipelineValue'), 0.01),
+  firstVisible(lagProfile(rdRuns, ref, 'bookings'), 0.01),
+);
+const values: Record<string, number> = {
+  quarterlySd: stdev(allQ),
+  annualVol: mean(stats.map((s) => s.annualizedVol)),
+  bigMoves: allQ.filter((r) => Math.abs(r) > 0.1).length / allQ.length,
+  worstQuarter: minOf(allQ),
+  bestQuarter: maxOf(allQ),
+  medianDrawdown: percentile(all.map((g) => g.maxDrawdown), 0.5),
+  tsrP10: percentile(allTsr, 0.1),
+  tsrP50: percentile(allTsr, 0.5),
+  tsrP90: percentile(allTsr, 0.9),
+  negativeShare: all.filter((g) => g.tsrMultiple < 1).length / all.length,
+  beatRate: mean(stats.map((s) => s.beatRate)),
+  eventShare: mean(stats.map((s) => s.pctAnyEvent)),
+  fastLag: maxOf(fastLags),
+  rdRevenueLag,
+  rdLeadLag,
+  h2hMin: minOf(h2h),
+  h2hMax: maxOf(h2h),
+  buybackRecessionLeverage: stats.find((s) => s.id === 'buyback')!.pctRecessionLeverageAbove35,
+};
+const benchRows = BENCHMARKS.map((b) => ({ b, v: values[b.id]!, ok: passes(b, values[b.id]!) }));
+const passed = benchRows.filter((r) => r.ok).length;
+
+const lines: string[] = [];
+const w = (s = '') => lines.push(s);
+
+w('# M0 balance report');
+w();
+w(`Company: ${industrialCompany.name} (2 BUs). ${games} games x ${years}-year tenures per strategy, seeds ${seedBase}..${seedBase + games - 1}; each tenure is followed by a ${LEGACY_QUARTERS / 4}-year legacy window under a default (Passive) successor.`);
+w('All strategies play the **same** seeded worlds (macro cycle, demand, pipeline luck, event draws, market noise), so differences come from decisions. Event *odds* depend on the company (a run-down org has more recalls; more R&D bets mean more failed programs).');
+w(`Generated by \`npm run balance\` in ${elapsed.toFixed(1)}s. Targets: [BENCHMARKS.md](../BENCHMARKS.md).`);
+w();
+
+// ---------------------------------------------------------------- Verdict
+w('## Verdict');
+w();
+if (verdict.dominant) {
+  w(`**Dominant strategy found: ${nameOf(verdict.dominant)}.** ${verdict.reasons.join(' ')} Rules need adjusting (design doc §13, Q2).`);
+} else {
+  w('**No strategy dominates.** None has the best mean *and* median *and* downside TSR while also winning >=60% of paired worlds against every rival.');
+}
+w();
+if (verdict.stochasticDominance.length) {
+  w(`First-order stochastic dominance (TSR distribution at every 5th percentile): ${verdict.stochasticDominance.map(([a, b]) => `${nameOf(a)} over ${nameOf(b)}`).join('; ')}.`);
+} else {
+  w("No strategy's TSR distribution stochastically dominates another's (every pair crosses somewhere).");
+}
+if (verdict.dominated.length) {
+  w(`Clearly dominated at ${years} years (another strategy wins >=60% of paired worlds with a >3 s.e. mean edge): ${verdict.dominated.map(nameOf).join(', ')}.`);
+} else {
+  w('No strategy is clearly dominated by another.');
+}
+const horizonYears = Object.keys(stats[0]!.medianTsrYear).map(Number);
+const leaders = horizonYears.map((y) => {
+  const best = [...stats].sort((x, z) => z.medianTsrYear[y]! - x.medianTsrYear[y]!)[0]!;
+  return `year ${y}: ${best.name}`;
+});
+w();
+w(`Leader by median cumulative TSR at each horizon: ${leaders.join('; ')}.`);
+w();
+w(`Benchmarks: **${passed} of ${benchRows.length} in range** (table below).`);
+w();
+
+// ---------------------------------------------------------------- Benchmarks
+w('## Benchmarks');
+w();
+w('| Metric | Simulated | Target | |');
+w('|---|---:|---|---|');
+for (const { b, v, ok } of benchRows) w(`| ${b.label} | ${fmtBench(v, b.unit)} | ${rangeText(b)} | ${ok ? 'pass' : '**MISS**'} |`);
+w();
+
+// ---------------------------------------------------------------- TSR spread
+w(`## ${years}-year TSR by strategy (annualized, dividends reinvested)`);
+w();
+w('| Strategy | Mean | Median | p10 | p90 | s.d. | % tenures TSR<0 | Median max drawdown |');
+w('|---|---:|---:|---:|---:|---:|---:|---:|');
+for (const s of stats) {
+  w(`| ${s.name} | ${pct(s.meanTsr)} | ${pct(s.medianTsr)} | ${pct(s.p10Tsr)} | ${pct(s.p90Tsr)} | ${pct(s.sdTsr)} | ${pct(s.pctNegative, 0)} | ${pct(s.medianMaxDrawdown, 0)} |`);
+}
+w();
+const spread = maxOf(stats.map((s) => s.medianTsr)) - minOf(stats.map((s) => s.medianTsr));
+w(`Spread between best and worst median: ${(spread * 100).toFixed(1)} pts/yr.`);
+w();
+w('### Cumulative TSR over time (median multiple of starting wealth)');
+w();
+w(`| Strategy | ${horizonYears.map((y) => `Year ${y}`).join(' | ')} |`);
+w(`|---|${horizonYears.map(() => '---:').join('|')}|`);
+for (const s of stats) w(`| ${s.name} | ${horizonYears.map((y) => mult(s.medianTsrYear[y]!)).join(' | ')} |`);
+w();
+
+// ---------------------------------------------------------------- Pairwise
+w('## Head-to-head (same worlds)');
+w();
+w("Row strategy's win rate vs column strategy on 10-year TSR; in brackets, mean annualized TSR edge in pts (± 2 s.e.).");
+w();
+w(`| | ${ALL_STRATEGIES.map((s) => s.name).join(' | ')} |`);
+w(`|---|${ALL_STRATEGIES.map(() => '---').join('|')}|`);
+for (const a of ALL_STRATEGIES) {
+  const cells = ALL_STRATEGIES.map((b) => {
+    if (a.id === b.id) return '—';
+    const ra = results.get(a.id)!;
+    const rb = results.get(b.id)!;
+    const d = pairedDiff(ra, rb);
+    return `${pct(pairedWinRate(ra, rb), 0)} (${pp(d.mean)} ±${(2 * d.se * 100).toFixed(1)})`;
+  });
+  w(`| **${a.name}** | ${cells.join(' | ')} |`);
+}
+w();
+
+// ---------------------------------------------------------------- Legacy
+w('## Legacy: the 3 years after the CEO leaves');
+w();
+w(`Each tenure ends with the CEO's exit; a default successor (Passive policy) then runs the company for ${LEGACY_QUARTERS / 4} years. Legacy TSR is measured from the exit-day price, so it shows what the market had *not* priced in at exit. "Win vs Passive" is the paired share of worlds where the legacy TSR beats the Passive CEO's legacy.`);
+w();
+for (const [label, batch, tenureYears] of [
+  [`Exit after year ${EARLY_EXIT_QUARTERS / 4}`, earlyExit, EARLY_EXIT_QUARTERS / 4],
+  [`Exit after year ${years}`, results, years],
+] as const) {
+  const passiveRuns = batch.get('passive')!;
+  w(`**${label}**`);
+  w();
+  w('| Strategy | Tenure TSR (median, ann.) | Legacy TSR (median, ann.) | Legacy p10 | Legacy revenue CAGR | Δ EBITDA margin in legacy | Org health at exit | Recalls in legacy /100 | Legacy win vs Passive |');
+  w('|---|---:|---:|---:|---:|---:|---:|---:|---:|');
+  for (const s of ALL_STRATEGIES) {
+    const g = batch.get(s.id)!;
+    const lg = g.map((x) => x.legacy!);
+    const win = g.filter((x, i) => x.legacy!.tsr > passiveRuns[i]!.legacy!.tsr).length / g.length;
+    w(
+      `| ${s.name} | ${pct(percentile(g.map((x) => x.annualizedTsr), 0.5))} | ${pct(percentile(lg.map((l) => l.tsr), 0.5))} | ${pct(percentile(lg.map((l) => l.tsr), 0.1))} | ${pct(percentile(lg.map((l) => l.revenueCagr), 0.5))} | ${pp(mean(lg.map((l) => l.marginChange)))} pts | ${mean(g.map((x) => x.exitHealth)).toFixed(2)} | ${((100 * lg.reduce((a, l) => a + l.recalls, 0)) / g.length).toFixed(1)} | ${s.id === 'passive' ? '—' : pct(win, 0)} |`,
+    );
+  }
+  w();
+  void tenureYears;
+}
+const cc = (b: Map<string, GameSummary[]>) => percentile(b.get('costcut')!.map((x) => x.legacy!.tsr), 0.5);
+const others = (b: Map<string, GameSummary[]>) =>
+  ALL_STRATEGIES.filter((s) => s.id !== 'costcut').map((s) => percentile(b.get(s.id)!.map((x) => x.legacy!.tsr), 0.5));
+w(`Cost-cutter legacy vs the others (median legacy TSR): exit at year ${EARLY_EXIT_QUARTERS / 4}: ${pct(cc(earlyExit))} vs ${others(earlyExit).map((x) => pct(x)).join(' / ')} (Passive / Buyback / R&D); exit at year ${years}: ${pct(cc(results))} vs ${others(results).map((x) => pct(x)).join(' / ')}.`);
+w();
+
+// ---------------------------------------------------------------- Events
+w('## Company-specific events');
+w();
+w('| Strategy | Tenures with >=1 event | Litigation /100 tenures | Recalls /100 | Failed programs /100 |');
+w('|---|---:|---:|---:|---:|');
+for (const s of stats) w(`| ${s.name} | ${pct(s.pctAnyEvent, 0)} | ${s.per100.litigation.toFixed(1)} | ${s.per100.recall.toFixed(1)} | ${s.per100.programFailure.toFixed(1)} |`);
+w();
+w('Litigation hits everyone alike. Recalls are likelier when org health is run down (cost-cutter); failed programs are likelier with more R&D bets (R&D-heavy), which also hit more often.');
+w();
+
+// ---------------------------------------------------------------- Profiles
+w('## Strategy profiles');
+w();
+w('| Strategy | Beat rate | End credibility | Org health at exit | Shares retired | Median end ND/EBITDA | Tenures >3.5x ND/EBITDA in a recession |');
+w('|---|---:|---:|---:|---:|---:|---:|');
+for (const s of stats) {
+  w(`| ${s.name} | ${pct(s.beatRate, 0)} | ${s.finalCredibility.toFixed(2)} | ${s.finalHealth.toFixed(2)} | ${pct(s.sharesRetired, 0)} | ${s.medianFinalLeverage.toFixed(1)}x | ${pct(s.pctRecessionLeverageAbove35, 0)} |`);
+}
+w();
+for (const s of ALL_STRATEGIES) w(`- **${s.name}**: ${s.description}`);
+w();
+
+// ---------------------------------------------------------------- Lag
+w('## Decision lag');
+w();
+w('Mean paired % difference vs Passive in the same worlds, by quarter. "First visible" = first quarter the effect exceeds 1% (3% for share price). The two probes are lever tests, not part of the balance comparison:');
+for (const s of PROBES) w(`- **${s.name}**: ${s.description}`);
+w();
+const probeQs = [1, 2, 3, 4, 8, 12, 20, quarters].filter((q, i, a) => q <= quarters && a.indexOf(q) === i);
+const fields = [
+  ['revenue', 'Revenue', 0.01],
+  ['bookings', 'Bookings (leading indicator)', 0.01],
+  ['pipelineValue', 'R&D pipeline value (leading indicator)', 0.01],
+  ['adjEps', 'Adjusted EPS', 0.01],
+  ['price', 'Share price', 0.03],
+] as const;
+const lagStrategies = [...ALL_STRATEGIES.filter((s) => s.id !== 'passive'), ...PROBES];
+for (const [field, label, threshold] of fields) {
+  w(`**${label}**`);
+  w();
+  w(`| Strategy | ${probeQs.map((q) => `Q${q}`).join(' | ')} | First visible |`);
+  w(`|---|${probeQs.map(() => '---:').join('|')}|---:|`);
+  for (const s of lagStrategies) {
+    const prof = lagProfile(runsOf(s), ref, field);
+    const first = firstVisible(prof, threshold);
+    w(`| ${s.name} | ${probeQs.map((q) => pp(prof[q - 1]!)).join(' | ')} | ${Number.isFinite(first) ? `Q${first}` : 'never'} |`);
+  }
+  w();
+}
+
+// ---------------------------------------------------------------- Notes
+w('## How to read this');
+w();
+w('- TSR = share price change plus dividends reinvested at the quarter-end price.');
+w(`- One quarter's price move is soft-capped (tanh) at ${pct(Math.exp(-defaultStreetParams.maxLogDrop) - 1, 0)} / +${pct(Math.exp(defaultStreetParams.maxLogGain) - 1, 0)}; the squeezed-out part stays in sentiment and plays out over the next quarters.`);
+w(`- Buybacks execute at the prior quarter-end price; the Street values idle cash at a ${pct(defaultStreetParams.idleCashHaircut, 0)} haircut and cuts the multiple above ${defaultStreetParams.leveragePenaltyStart}x net debt/EBITDA (distress above ${defaultStreetParams.distressStart}x; up to ${defaultStreetParams.recessionLeverageMultiplier}x harsher as the market sours). Buybacks are blocked above ${defaultEngineParams.maxLeverageForBuybacks}x.`);
+w('- Cost cuts lift margins at once but drain hidden organizational health (slower growth, quality slips, more recalls); SG&A savings creep back over time.');
+w('- R&D builds a capability stock with a lag; the payoff is lumpy (annual pipeline luck, failed programs). Pipeline value moves at once and is the leading indicator; the Street gives partial, credibility-weighted credit for it.');
+w('- Pricing moves revenue and margin at once, but most of the volume loss arrives over the next year as competitors respond. New sales reps ramp within two quarters, with diminishing returns.');
+w("- Events: litigation (reserve deducted by the Street, paid out over time), product recalls (volume loss, half of it recoverable, plus cost), failed programs (goodwill impairment, growth cut). Adjusted EPS excludes them; the stock does not.");
+w();
+
+const md = lines.join('\n');
+mkdirSync(dirname(outPath), { recursive: true });
+writeFileSync(outPath, md + '\n');
+console.log(md);
+console.log(`\nWrote ${outPath}`);
