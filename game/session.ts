@@ -247,7 +247,7 @@ export function resolveCards(s: Session, cards: CardState[] = s.cards, preview =
 export function streetSetup(state: CompanyState, decisions: Decisions) {
   const forecast = operateQuarter(state, decisions, zeroShocks(state.units.length), ENGINE);
   const guidance = forecast.income.adjustedEps * (1 - clamp(decisions.guidanceSandbag, -0.2, 0.5));
-  const { consensus } = formConsensus(state, guidance);
+  const { consensus } = formConsensus(state, guidance, decisions.extras?.investment ?? 0);
   return { guidance, consensus, revenueEstimate: forecast.income.revenue };
 }
 

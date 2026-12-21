@@ -25,11 +25,68 @@ The risk is building something too deep to actually play. These rules prevent th
 | **Delegation** | Every system (hiring plan, comp, capex, IR) has an owner exec with an "auto" policy. A strong exec runs it well, a weak one runs it badly. Overriding is optional. |
 | **Cadence** | Quarterly: decision cards, earnings call. **Annual:** headcount plan by division, raise/bonus/equity pool, BU strategy review, board review. Most heavy planning happens 1 out of 4 turns. |
 | **Abstraction** | No individual employees: divisions are headcount + morale + quality. Individuals exist only in the C-suite. |
-| **Card cap** | No more than 5 decision cards per quarter, chosen from events and exec requests. Everything else is "Ops Room" (optional). |
+| **Card cap** | Three slots a quarter: the **strategy slot** (initiatives, §3a), **one core lever** (pricing, budgets, capital returns, guidance) and **one situation**. Later milestones may raise this, never above 5. Everything else is "Ops Room" (optional). |
 | **Progressive unlock** | Startup/small cap: 1–2 BUs, no bonds, no activists. Mid cap: bond market, tuck-in M&A, credit rating. Large cap: activists, big M&A, spin-offs, the full analyst roster. |
 | **Kill test** | If playtesting shows a system rarely changes decisions, it gets merged or cut. |
 
 **Target play feel:** a quarter in under 2 minutes on autopilot, or 5+ minutes if you go deep. A 10-year tenure takes about 60–90 minutes across several sessions.
+
+## 3a. Core features: steer, see, learn (core pass 2)
+
+Playtest feedback after the fun pass: too repetitive (too many union and bid cards), choices felt like a random
+generator, and the player only reacted and never steered. These four features are the core loop, not extras.
+Every later system plugs into them.
+
+### Strategic initiatives (the proactive layer)
+
+- A **Strategy screen** with a menu of 12 multi-quarter programs: pricing excellence, lean ops / 80-20
+  simplification, a new product push in a chosen unit, entering a new region, sales force expansion,
+  digital/IT modernization, a cost reset, a working-capital program, a bolt-on M&A program, an R&D platform bet,
+  plant automation and a customer experience program.
+- Each has an **upfront and a per-quarter cost**, a **duration of 2–8 quarters**, **milestones**, one **gate**
+  where it can fail (its failure risk), and an **expected payoff** that lands through the same engine levers as
+  everything else (price, volume, share, margin, SG&A, working capital, pipeline, growth). The realized payoff
+  varies around plan, so a completed program usually pays, but not always.
+- **Management bandwidth:** 2 slots in year 1, 3 after. CEO skills (§8) add more later. Choosing what *not* to
+  do matters.
+- **Start, scale up or kill** any program at the start of a quarter. Scaling costs 60% more a quarter for 40%
+  more payoff and a little less risk. Killing stops the costs; what was already delivered stays.
+- Initiatives take **one of the three card slots** each quarter (the strategy slot), so there are fewer pure
+  reactions.
+- The briefing shows a **progress bar and the next milestone** for each running program.
+- The Street treats announced program spend like R&D above baseline: it models the cost in consensus and
+  partly looks through it in valuation, more so when it trusts management.
+
+### Operating scoreboard
+
+The Company tab is a KPI dashboard with **8-quarter sparklines**: revenue and orders, book-to-bill and backlog,
+sales pipeline, R&D pipeline (programs by stage, with expected launch quarter and revenue), gross margin, SG&A %
+of revenue and SG&A growth vs revenue growth, R&D % of revenue, capex, free cash flow, and net debt/EBITDA.
+
+A metric turns **amber or red** when it drifts outside the [BENCHMARKS.md](BENCHMARKS.md) industrial range
+(research §15: gross margin 30–42%, SG&A 14–21%, R&D 2–4.5%, capex 3–6%, FCF 6–15% of revenue, leverage
+1.0–2.8x) or moves the wrong way **3 quarters running** (for example "SG&A growing faster than revenue for 3
+quarters", or "R&D at 5.8% of revenue, above the 2–4.5% industrial range").
+
+### "Your decisions at work"
+
+Every quarter, before "What moved the stock", a recap lists each active decision and initiative with its
+**measured** effect so far on revenue, EPS and margin (plus unit volume and the stock price). It is measured by
+**re-running the seeded game without that one choice**, never estimated: same world, same cards, same everything
+else. Example: "Q2 price increase: +$38M revenue, −0.8% unit volume so far".
+
+In "What moved the stock", the **market** and **luck** always get their own lines, so randomness is labeled, not
+hidden. Luck is the gap between the actual quarter and the same quarter replayed with no company-specific luck
+(demand, input costs, execution, rare events and trading noise), same market and same decisions.
+
+### A bigger, balanced situational deck
+
+- **About 50 situational cards** in 8 categories: customers, supply chain, people, product & R&D, competitors,
+  regulatory & legal, finance & capital, and opportunities & good news. Each has 2–3 real choices and a default.
+- **Caps:** union and labor cards at most once every 6 quarters; bids (acquisition targets, contract bids,
+  takeover approaches, supplier buyouts) at most once every 4. **Never the same category two quarters running**,
+  at most 2 of a category in any 6 quarters, and no card repeats within 8 quarters.
+- Consequences of past choices still come back as their own cards (taking the situation slot) or as headlines.
 
 ## 4. Career mode
 
@@ -123,7 +180,7 @@ You earn skill points from strong quarters, milestones and board reviews.
 
 | Branch | Example unlocks |
 |---|---|
-| **Operations** | Margin programs cost less, supply chain shocks hit softer |
+| **Operations** | Margin programs cost less, supply chain shocks hit softer, +1 management bandwidth slot |
 | **Investor relations** | Credibility builds faster, more answer options on calls, misses punished less |
 | **Growth / R&D** | Higher program hit rates, cheaper market entry, faster BU graduation |
 | **Leadership & culture** | Higher baseline morale, cheaper recruiting for execs and workers, less attrition after layoffs, "rally the troops" ability |
@@ -186,6 +243,8 @@ Channel stuffing, aggressive accounting estimates, deferred maintenance capex, c
 |---|---|---|
 | **M0** | Headless engine prototype + bot harness | One company, 2 BUs, 3 statements, consensus/stock model, 4 bot strategies, balance report |
 | M1 | Playable loop on the phone | Decision cards, earnings reveal, "What moved the stock" |
+| Fun pass | Variety and consequences | Situational cards, delayed consequences, three named rivals, quarterly headlines |
+| Core pass 2 | Steer, see, learn (§3a) | Strategic initiatives, operating scoreboard, "Your decisions at work", ~50-card balanced deck |
 | M2 | Earnings call + guidance credibility | |
 | M3 | Workforce: divisions, morale, attrition, comp, equity/dilution | Annual planning screen |
 | M4 | Exec team + delegation/auto policies | |
@@ -201,5 +260,5 @@ Channel stuffing, aggressive accounting estimates, deferred maintenance capex, c
 
 ## 16. Open questions
 - Working title: *The Street*, *Beat & Raise* or *Consensus*?
-- Should rival companies react to you (price wars, poaching, competing bids)?
+- ~~Should rival companies react to you?~~ Yes: three named rivals since the fun pass.
 - Historical scenario starts (e.g., CEO in 2007)?

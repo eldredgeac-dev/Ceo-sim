@@ -2,16 +2,21 @@
 
 CEO/CFO career simulator. See [GAME_DESIGN.md](GAME_DESIGN.md) for the design.
 
-## Status: M1 + fun pass (playtest before M2)
+## Status: M1 + fun pass + core pass 2 (playtest before M2)
 
 A 5-year Quick Play tenure as CEO of Minnesota Coatings & Adhesives, against three named rivals. Each quarter:
 
-1. **Briefing:** three headlines (economy, a rival, the sector), any earlier choices that came back, the share price, a candlestick chart (1M / 6M / 1Y / tenure, 8-period average, the rivals rebased to your start, earnings dates), the Street's EPS estimate, your guidance, credibility, and 3 cards: one core lever and two situations.
+1. **Briefing:** three headlines (economy, a rival, the sector), any earlier choices that came back, the share price, a candlestick chart (1M / 6M / 1Y / tenure, 8-period average, the rivals rebased to your start, earnings dates), the Street's EPS estimate, your guidance, credibility, your running initiatives (progress bar and next milestone), and 3 slots: the strategy slot, one core lever and one situation.
 2. **Decision:** one card per screen. Each option shows a no-surprise forecast against passing: EPS and revenue over the next 4 quarters, leverage, credit rating, likely Street reaction. Everything you don't decide runs on autopilot.
 3. **Earnings call:** EPS and revenue against the Street, next quarter's guide, one analyst question. Live Q&A is M2; for now there is one neutral answer.
-4. **What moved the stock:** the quarter's price move split into causes that add up exactly to the move (`engine/attribution.ts`).
+4. **Your decisions at work:** each active decision and initiative with its effect so far on revenue, EPS, margin, volume and the stock, measured by replaying the seeded game without that one choice (`game/recap.ts`).
+5. **What moved the stock:** the quarter's price move split into causes that add up exactly to the move (`engine/attribution.ts`), with the market and luck always on their own lines. Luck is measured by replaying the quarter without company-specific randomness.
 
-**Situations** (`game/events.ts`): 25 event cards drawn by the state of the game (macro phase, margins, leverage, org health, recent choices, what the rivals just did). Examples: a key customer threatening to leave, a supplier price spike, a quality defect, a union contract, a rival's price cut, a takeover rumor, a big contract, a rival stumbling, a bolt-on for sale. Each has two or three real choices plus a default that is what happens if you let it ride. A situation never comes back within 4 quarters.
+**Strategic initiatives** (`game/initiatives.ts`): the Strategy screen offers 12 multi-quarter programs (pricing excellence, 80-20, a product push, a new region, sales expansion, digital/IT, a cost reset, working capital, bolt-on M&A, an R&D platform, automation, customer experience). Each has upfront and per-quarter costs, a 2–8 quarter duration, milestones, a gate where it can fail and a payoff that varies around plan. You run 2 at once in year 1 and 3 after, and can start, scale up or kill one at the start of any quarter. A completed program beats not running it in 70–90% of seeds, never all of them.
+
+**Operating scoreboard** (`game/kpis.ts`, Company tab): revenue and orders, book-to-bill and backlog, sales and R&D pipelines (R&D programs by stage with launch quarter and revenue), gross margin, SG&A % and SG&A vs revenue growth, R&D %, capex, FCF and leverage, each with an 8-quarter sparkline. A metric turns amber or red outside the BENCHMARKS.md industrial range or after 3 quarters moving the wrong way.
+
+**Situations** (`game/events.ts`, `game/events2.ts`): 51 event cards in 8 categories (customers, supply chain, people, product & R&D, competitors, regulatory & legal, finance & capital, opportunities), drawn by the state of the game (macro phase, margins, leverage, org health, recent choices, what the rivals just did). Examples: a key customer threatening to leave, a supplier price spike, a quality defect, a union contract, a rival's price cut, a takeover rumor, a big contract, a rival stumbling, a bolt-on for sale. Each has two or three real choices plus a default that is what happens if you let it ride. A situation never comes back within 8 quarters, a category never comes two quarters running (at most 2 in any 6), union and labor cards come at most once every 6 quarters and bids once every 4.
 
 **Consequences** (`game/consequences.ts`): many choices schedule a delayed effect that resolves 1–4 quarters later as its own card (strike, plant outage, a margin promise coming due, integration trouble) or as a headline. Each one names the decision that caused it. The Decisions tab lists what could still come back.
 
@@ -30,7 +35,11 @@ engine/   pure TypeScript, deterministic (seeded RNG), no UI deps
 game/     the playable session on top of the engine (no DOM)
   session.ts       new game, autopilot policy, close quarter, previews, save format
   cards.ts         core levers (pricing, budgets, capital returns, guidance) and the dealer
-  events.ts        25 situational cards
+  events.ts        situational cards, part 1, and the categories
+  events2.ts       situational cards, part 2, and their consequences
+  initiatives.ts   strategic initiatives: menu, bandwidth, milestones, payoffs
+  kpis.ts          the operating scoreboard and its benchmark flags
+  recap.ts         exact replay of a logged game; "Your decisions at work" by counterfactual
   consequences.ts  delayed effects of past choices: cards and headlines
   rivals.ts        three rival companies and how they behave
   news.ts          the briefing's three headlines
@@ -40,7 +49,7 @@ game/     the playable session on top of the engine (no DOM)
 app/      React + TypeScript + Vite PWA (phone-first)
 data/     industrial company (2 BUs) and all tuning parameters
 bots/     4 strategies + 2 lever probes, batch harness, benchmarks check, balance report
-tests/    unit tests: accounting identities, engine levers, attribution, game session, chart
+tests/    unit tests: accounting identities, engine levers, attribution, game session, chart, core pass 2
 e2e/      Playwright tests at the phone viewport (390x844)
 design/   target screens for M1
 reports/  latest balance report

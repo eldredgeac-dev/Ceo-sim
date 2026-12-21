@@ -5,9 +5,11 @@ import { COMPANY, STREET, rivalMoves, tenureTsr } from '../../../game/session';
 import { rivalSpec, rivalTsr } from '../../../game/rivals';
 import { moveText } from '../../../game/news';
 import { cardView, choiceSummary } from '../../../game/cards';
+import { initiativeTitle, running, withOrders } from '../../../game/initiatives';
 import { ANALYSTS, PEOPLE } from '../../../game/people';
 import { dollars, grade, money, multiple, pct, pctDelta, quarterLabel } from '../../../game/format';
 import { Icon, Row } from '../components/bits';
+import { Scoreboard } from '../components/Scoreboard';
 
 const lastN = (s: Session, n: number) => s.records.slice(-n);
 const sum = (rs: QuarterRecord[], f: (r: QuarterRecord) => number) => rs.reduce((a, r) => a + f(r), 0);
@@ -22,14 +24,25 @@ function Header({ title, when }: { title: string; when?: string }) {
   );
 }
 
-export function DecisionsTab({ session, onOpenCard }: { session: Session; onOpenCard: (id: string) => void }) {
+export function DecisionsTab({ session, onOpenCard, onOpenStrategy }: { session: Session; onOpenCard: (id: string) => void; onOpenStrategy: () => void }) {
   const s = session;
   const p = s.policy;
+  const active = running(withOrders(s));
   return (
     <>
       <Header title="Decisions" when={quarterLabel(s.quarter)} />
       <div className="page">
         <h1>This quarter’s decisions</h1>
+        <button className="card-link" onClick={onOpenStrategy}>
+          <div>
+            <div className="t">
+              <span className="tag-cat strategy">Strategy</span>
+              Initiatives
+            </div>
+            <div className="s">{active.length ? active.map(initiativeTitle).join(', ') : 'None running'}</div>
+          </div>
+          {Icon.chevron}
+        </button>
         {s.cards.map((c) => {
           const v = cardView(s, c);
           return (
@@ -101,6 +114,8 @@ export function CompanyTab({ session }: { session: Session }) {
       <Header title="Company" when={quarterLabel(s.quarter)} />
       <div className="page">
         <h1>{COMPANY.name}</h1>
+        <h2>Operating scoreboard</h2>
+        <Scoreboard session={s} />
         <h2>Business units, this quarter</h2>
         <div className="panel">
           {s.state.units.map((u) => {

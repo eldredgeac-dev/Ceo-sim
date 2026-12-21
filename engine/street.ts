@@ -5,9 +5,11 @@ import { clamp } from './metrics';
  * Consensus (design doc §10): anchors on management guidance, weighted by credibility;
  * the rest is the analysts' own run-rate model.
  */
-export function formConsensus(state: CompanyState, guidance: number): { consensus: number; analystModel: number } {
+export function formConsensus(state: CompanyState, guidance: number, investment = 0): { consensus: number; analystModel: number } {
   const last = state.trailing[state.trailing.length - 1]!;
-  const analystModel = last.adjEps * (1 + state.street.expectedGrowth / 4);
+  // Announced program spend is known: analysts take last quarter's out and this quarter's in.
+  const perShare = (x: number) => (x * (1 - state.config.taxRate)) / state.sharesOutstanding;
+  const analystModel = (last.adjEps + perShare(state.street.lastInvestment ?? 0)) * (1 + state.street.expectedGrowth / 4) - perShare(investment);
   const c = state.street.credibility;
   return { consensus: c * guidance + (1 - c) * analystModel, analystModel };
 }

@@ -1,0 +1,217 @@
+import { useState } from 'react';
+import type { Session } from '../../../game/session';
+import { COMPANY } from '../../../game/session';
+import {
+  INITIATIVES,
+  bandwidth,
+  cannotStart,
+  freeSlots,
+  initiativeDef,
+  initiativeTitle,
+  planCost,
+  progress,
+  quarterCost,
+  running,
+  sized,
+  withOrders,
+  type Initiative,
+  type Orders,
+} from '../../../game/initiatives';
+import { money, pct, quarterTag } from '../../../game/format';
+import { Icon } from '../components/bits';
+
+/** A progress bar with the next milestone, as on the briefing. */
+export function InitiativeProgress({ session, a }: { session: Session; a: Initiative }) {
+  const p = progress(session, a);
+  const def = initiativeDef(a.defId);
+  const isNew = a.start === session.quarter;
+  return (
+    <div className="init" data-testid="initiative-progress">
+      <div className="init-head">
+        <span className="init-name">{initiativeTitle(a)}</span>
+        <span className="small muted nowrap">
+          {p.done} of {p.total} qtrs
+        </span>
+      </div>
+      <div className="progress" role="progressbar" aria-valuemin={0} aria-valuemax={p.total} aria-valuenow={p.done} aria-label={`${def.name} progress`}>
+        <div className="progress-fill" style={{ width: `${(100 * p.done) / p.total}%` }} />
+        {def.milestones.map((m) => (
+          <span key={m.at} className={`progress-tick${m.gate ? ' gate' : ''}`} style={{ left: `${(100 * (m.at + 0.5)) / p.total}%` }} />
+        ))}
+      </div>
+      <div className="small muted">
+        {isNew ? 'Starts this quarter. ' : ''}
+        {p.next ? (
+          <>
+            Next: {p.next.text} ({quarterTag(a.start + p.next.at)}){p.next.gate ? ', can fail here' : ''}
+          </>
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
+export function Strategy({ session, onBack, onOrders }: { session: Session; onBack: () => void; onOrders: (o: Orders) => void }) {
+  const s = session;
+  const o = s.orders;
+  const list = withOrders(s);
+  const active = running(list);
+  const past = s.initiatives.filter((a) => a.status !== 'running' || o.kill.includes(a.id));
+  const free = freeSlots(s);
+  const [units, setUnits] = useState<Record<string, string>>({});
+
+  const toggle = (key: 'scale' | 'kill', id: string) =>
+    onOrders({ ...o, [key]: o[key].includes(id) ? o[key].filter((x) => x !== id) : [...o[key], id] });
+  const start = (defId: string, unitId?: string) => onOrders({ ...o, start: [...o.start, unitId ? { defId, unitId } : { defId }] });
+  const unstart = (a: Initiative) => onOrders({ ...o, start: o.start.filter((x) => !(x.defId === a.defId && x.unitId === a.unitId)) });
+
+  return (
+    <>
+      <header className="backbar">
+        <button className="iconbtn" aria-label="Back to briefing" onClick={onBack}>
+          {Icon.back}
+        </button>
+        <div className="small muted">Strategy slot</div>
+      </header>
+      <div className="page">
+        <h1>Strategy</h1>
+        <div className="bandwidth" data-testid="bandwidth">
+          <div className="pips" aria-hidden="true">
+            {Array.from({ length: bandwidth(s) }, (_, i) => (
+              <span key={i} className={`pip${i < active.length ? ' on' : ''}`} />
+            ))}
+          </div>
+          <div className="small">
+            <strong>
+              {active.length} of {bandwidth(s)}
+            </strong>{' '}
+            management slots in use. {bandwidth(s) < 3 ? 'A third opens in Year 2.' : ''} Choosing what not to do matters.
+          </div>
+        </div>
+
+        <h2>Running</h2>
+        {active.length === 0 ? <p className="small muted">Nothing running. Pick from the menu below.</p> : null}
+        {active.map((a) => {
+          const isNew = a.start === s.quarter;
+          const cost = quarterCost(s, a, s.quarter - a.start);
+          const scaling = o.scale.includes(a.id);
+          return (
+            <div className="panel init-panel" key={a.id} data-testid="initiative-running">
+              <InitiativeProgress session={s} a={a} />
+              <div className="small muted">
+                {money(cost.opex)} this quarter{cost.capex ? ` plus ${money(cost.capex)} of capex` : ''}
+                {a.scale > 1 ? '. Scaled up.' : '.'}
+              </div>
+              <div className="init-actions">
+                {isNew ? (
+                  <button className="seg" onClick={() => unstart(a)}>
+                    Undo start
+                  </button>
+                ) : (
+                  <>
+                    {a.scale === 1 || scaling ? (
+                      <button className="seg" aria-pressed={scaling} onClick={() => toggle('scale', a.id)} data-testid="scale">
+                        {scaling ? 'Scaling up' : 'Scale up'}
+                      </button>
+                    ) : null}
+                    <button className="seg" onClick={() => toggle('kill', a.id)} data-testid="kill">
+                      Kill
+                    </button>
+                  </>
+                )}
+              </div>
+            </div>
+          );
+        })}
+        {past.length > 0 ? (
+          <>
+            <h2>Finished</h2>
+            <div className="panel">
+              {past.map((a) => (
+                <div className="init-past" key={a.id}>
+                  <div className="init-head">
+                    <span className="init-name">{initiativeTitle(a)}</span>
+                    {o.kill.includes(a.id) ? (
+                      <button className="seg small-seg" onClick={() => toggle('kill', a.id)}>
+                        Undo kill
+                      </button>
+                    ) : (
+                      <span className={`chip ${a.status}`}>{a.status === 'done' ? 'Done' : a.status === 'failed' ? 'Failed' : 'Killed'}</span>
+                    )}
+                  </div>
+                  <div className="small muted">{o.kill.includes(a.id) ? 'Killed this quarter. Costs stop.' : a.log.at(-1)?.text}</div>
+                </div>
+              ))}
+            </div>
+          </>
+        ) : null}
+
+        <h2>The menu</h2>
+        <p className="small muted">Start any of these at the start of a quarter. Costs scale with the company’s size.</p>
+        {INITIATIVES.map((d) => {
+          const unitId = d.scope === 'unit' ? (units[d.id] ?? COMPANY.units[0]!.id) : undefined;
+          const why = cannotStart(s, d.id, unitId);
+          const cost = planCost(s, d);
+          return (
+            <details className="menu-item" key={d.id} data-testid="strategy-menu-item">
+              <summary>
+                <div>
+                  <div className="t">{d.name}</div>
+                  <div className="s">
+                    {d.duration} qtrs · {money(cost.opex)}
+                    {cost.capex ? ` + ${money(cost.capex)} capex` : ''} · {pct(d.risk)} risk
+                  </div>
+                </div>
+                {Icon.chevron}
+              </summary>
+              <div className="menu-body">
+                <p>{d.blurb}</p>
+                <div className="kv">
+                  <span>Payoff</span>
+                  <span>{d.payoff(s, unitId)}</span>
+                </div>
+                <div className="kv">
+                  <span>Costs</span>
+                  <span>
+                    {d.upfront ? `${money(sized(s, d.upfront))} up front, ` : ''}
+                    {money(sized(s, d.perQuarter))} a quarter
+                    {cost.capex ? `, ${money(cost.capex)} of capex in quarter ${d.capex!.at + 1}` : ''}
+                  </span>
+                </div>
+                <div className="kv">
+                  <span>Risk</span>
+                  <span>
+                    {pct(d.risk)} chance it fails at “{d.milestones.find((m) => m.gate)!.text}”. {d.failure}
+                  </span>
+                </div>
+                <ol className="milestones">
+                  {d.milestones.map((m) => (
+                    <li key={m.at}>
+                      <span className="muted nowrap">Q+{m.at}</span> {m.text}
+                      {m.gate ? <span className="gate-tag">gate</span> : null}
+                    </li>
+                  ))}
+                </ol>
+                {d.scope === 'unit' ? (
+                  <div className="segmented" style={{ gridTemplateColumns: '1fr 1fr' }}>
+                    {COMPANY.units.map((u) => (
+                      <button key={u.id} className="seg" aria-pressed={unitId === u.id} onClick={() => setUnits({ ...units, [d.id]: u.id })}>
+                        {u.name}
+                      </button>
+                    ))}
+                  </div>
+                ) : null}
+                <button className="btn btn-primary" disabled={!!why} onClick={() => start(d.id, unitId)} data-testid="start-initiative">
+                  {why ?? `Start ${d.name.toLowerCase()}`}
+                </button>
+              </div>
+            </details>
+          );
+        })}
+        <p className="small muted">
+          {free > 0 ? `${free} slot${free > 1 ? 's' : ''} free this quarter.` : 'All slots in use.'} Orders take effect when you report the quarter.
+        </p>
+      </div>
+    </>
+  );
+}

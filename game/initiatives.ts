@@ -519,7 +519,7 @@ export function applyInitiatives(fx: Fx, list: Initiative[]): void {
     if (a.status !== 'running') continue;
     const k = s.quarter - a.start;
     const cost = quarterCost(s, a, k);
-    add(fx, 'opex', cost.opex);
+    add(fx, 'investment', cost.opex);
     if (cost.capex) add(fx, 'capex', cost.capex);
     if (k === gateOf(def) && failsAtGate(def, a)) {
       def.onFail?.(fx, a);

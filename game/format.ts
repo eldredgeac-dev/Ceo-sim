@@ -77,3 +77,19 @@ export function creditRating(leverage: number): string {
 export function capitalize(s: string): string {
   return s.charAt(0).toUpperCase() + s.slice(1);
 }
+
+/** Short year-and-quarter tag, e.g. "Y1 Q2". */
+export function quarterTag(q: number): string {
+  return `Y${Math.floor(q / 4) + 1} Q${(q % 4) + 1}`;
+}
+
+/** Signed money, e.g. +$38M or −$1.2B. */
+export function moneyDelta(m: number): string {
+  if (Math.abs(m) < 0.5) return '$0M';
+  return `${m > 0 ? '+' : '−'}${money(Math.abs(m))}`;
+}
+
+/** Signed percentage points with the unit, e.g. +0.3 pt. */
+export function ptsDelta(x: number): string {
+  return `${points(x)} pt`;
+}

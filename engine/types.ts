@@ -334,6 +334,8 @@ export interface StreetState {
   pricedLeverage: number;
   lastConsensus: number;
   lastGuidance: number;
+  /** Announced strategic-program spend last quarter ($M), which analysts model explicitly. */
+  lastInvestment?: number;
   lastSurprise: number;
   evMultiple: number;
   fairValuePerShare: number;
@@ -457,6 +459,11 @@ export interface DecisionExtras {
   sentiment?: number;
   /** Change in the Street's trust in management. */
   credibility?: number;
+  /**
+   * Spend on announced strategic programs ($M, inside adjusted EPS). The Street treats part of it
+   * as investment, like R&D above baseline (more so when it trusts management).
+   */
+  investment?: number;
   /** Working-capital days taken out (half from receivables, half from inventory) while it is passed. */
   wcDays?: number;
 }

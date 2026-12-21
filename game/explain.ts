@@ -86,6 +86,7 @@ function phrase(cause: MoveCause | 'other' | 'luck', up: boolean, r: QuarterReco
   }
 }
 
+/** Rows in "What moved it" (one more when market and luck have their own lines). */
 const MAX_ROWS = 6;
 const MIN_PTS = 0.0005;
 
@@ -103,7 +104,8 @@ export function moveRows(r: QuarterRecord, news?: string, moved?: { cause: strin
   const significant = parts
     .filter((p) => !fixed.includes(p) && Math.abs(p.pct) >= MIN_PTS)
     .sort((a, b) => Math.abs(b.pct) - Math.abs(a.pct));
-  const shown = [...fixed, ...significant.slice(0, MAX_ROWS - 1 - fixed.length)];
+  // Market and luck take their own rows; keep room for four other causes and "everything else".
+  const shown = [...fixed, ...significant.slice(0, MAX_ROWS - 1 - (fixed.length ? 1 : 0))];
   const restTotal = parts.filter((p) => !shown.includes(p)).reduce((a, p) => a + p.pct, 0);
   const rows: MoveRow[] = shown.map((p) => ({ cause: p.cause, label: label(p.cause, p.pct, r, news), pts: p.pct }));
   if (Math.abs(restTotal) >= MIN_PTS) rows.push({ cause: 'other', label: 'Everything else', pts: restTotal });

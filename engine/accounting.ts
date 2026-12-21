@@ -302,7 +302,9 @@ export function operateQuarter(
   });
 
   const corporate = cfg.corporateCostRatio * revenue;
-  sga += corporate + (extras.opex ?? 0);
+  const investment = Math.max(0, extras.investment ?? 0);
+  sga += corporate + (extras.opex ?? 0) + investment;
+  excessRd += investment;
   capexTotal += Math.max(0, extras.capex ?? 0);
   // Acquired plant at the capital intensity the revenue needs; the rest of the price is goodwill.
   const dealUnit = deal ? cfg.units.find((u) => u.id === deal.unitId) : undefined;
