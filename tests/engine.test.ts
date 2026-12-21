@@ -108,6 +108,27 @@ describe('price moves are soft-capped', () => {
   });
 });
 
+describe('the Street prices leverage consistently over time', () => {
+  const step = (priced: number) => {
+    const s = createCompany(industrialCompany, P, SP);
+    s.street.pricedLeverage = priced;
+    const shocks = generateShockPath(3, 1, s.units.length).shocks[0]!;
+    const { state, record } = playQuarter(s, passive.decide(s), shocks, P, SP);
+    return { priced: state.street.pricedLeverage, reported: record.netDebtToEbitda };
+  };
+
+  it('prices new leverage at once', () => {
+    const { priced, reported } = step(0);
+    expect(priced).toBeCloseTo(reported, 9);
+  });
+
+  it('forgives past leverage only slowly after a deleveraging', () => {
+    const { priced, reported } = step(4);
+    expect(reported).toBeLessThan(4);
+    expect(priced).toBeCloseTo(4 + SP.leverageForgiveness * (reported - 4), 9);
+  });
+});
+
 describe('legacy window after a CEO exit', () => {
   it('switches to the successor at the exit and measures the tail separately', () => {
     const tenure = runGame(industrialCompany, costCutter.decide, 7, 40, P, SP);
@@ -146,6 +167,7 @@ describe('dominance check in the balance report', () => {
       events: { litigation: 0, recall: 0, programFailure: 0 },
       exitHealth: 1,
       maxRecessionLeverage: 0,
+      evMultiple: [],
       legacy: null,
     }));
 

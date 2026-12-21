@@ -120,6 +120,7 @@ export function createCompany(
       avgSurprise: 0,
       expectedGrowth: startGrowth,
       pipelineCredit: 0,
+      pricedLeverage: 0,
       lastConsensus: 0,
       lastGuidance: 0,
       lastSurprise: 0,
@@ -171,6 +172,7 @@ export function createCompany(
   state.street.price = perShare;
   state.street.fairValuePerShare = perShare;
   state.street.evMultiple = multiple;
+  state.street.pricedLeverage = lev;
   state.initialPrice = perShare;
   return state;
 }
@@ -213,6 +215,9 @@ export function playQuarter(
   );
   const marketFactor = nextMarketFactor(state.street.marketFactor, shocks.market, sp);
   const baseMultiple = smoothBaseMultiple(state.street.baseMultiple, r.regime, sp);
+  const prevPriced = state.street.pricedLeverage;
+  const pricedLeverage =
+    r.leverage >= prevPriced ? r.leverage : prevPriced + sp.leverageForgiveness * (r.leverage - prevPriced);
   const minCash = state.config.minCashRatio * r.income.revenue * 4;
   const { perShare, multiple } = fairValuePerShare(
     {
@@ -226,7 +231,7 @@ export function playQuarter(
       otherLiabilities: r.balance.legalReserve,
       shares: r.sharesOutstanding,
       expectedGrowth: expected,
-      leverage: r.leverage,
+      leverage: pricedLeverage,
       avgSurprise,
       marketFactor,
       credibility,
@@ -271,6 +276,7 @@ export function playQuarter(
       avgSurprise,
       expectedGrowth: expected,
       pipelineCredit,
+      pricedLeverage,
       lastConsensus: consensus,
       lastGuidance: guidance,
       lastSurprise: surprise,

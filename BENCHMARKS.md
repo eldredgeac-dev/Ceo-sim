@@ -1,47 +1,98 @@
 # Balance benchmarks
 
-Target ranges the bot balance run is checked against. `bots/benchmarks.ts` mirrors this table and the
-balance report marks each metric pass/fail. **Edit both together.**
+Target ranges the bot balance run is checked against. `bots/benchmarks.ts` mirrors this file (the same
+ranges and the same source notes), and the balance report marks each metric pass or **MISS**.
+**Edit both together.**
 
-> Provenance: drafted during the first M0 tuning pass from the targets in the tuning request
-> (20–30% of quarters moving >10%, 10th-percentile 10-year TSR near −2%, fast levers visible in
-> 1–2 quarters) and rough large-cap industrial ranges. They are calibration targets for a game,
-> not sourced market statistics: replace any number with a better one.
+**Sources.** `§n` means section n of [research/gemini-benchmarks.md](research/gemini-benchmarks.md).
+**Unsourced** means the research has nothing usable for that metric. Those targets are design choices
+or provisional guesses: replace them when better data turns up. Where a target departs from what the
+research says, the reason is under [Conflicts](#conflicts-with-the-research).
 
 ## Stock behavior (all strategies pooled, 10-year tenures)
 
-| Metric | Target | Why |
+| Metric | Target | Source |
 |---|---|---|
-| Quarterly total-return s.d. | 8–12% | Large-cap industrial |
-| Annualized volatility | 18–30% | Large-cap industrial |
-| Share of quarters with a move > 10% | 20–30% | Tuning request |
-| Worst single quarter | no worse than −45% | Extreme moves capped |
-| Best single quarter | no better than +50% | Extreme moves capped |
-| Median max drawdown over 10 years | 30–45% | One recession per decade, roughly |
-| 10-year annualized TSR, p10 | −4% to 0% (aim −2%) | Tuning request: rare disasters must exist |
-| 10-year annualized TSR, median | 6–10% | Long-run equity returns |
-| 10-year annualized TSR, p90 | 13–18% | Long-run equity returns |
-| Share of 10-year tenures with negative TSR | 10–25% | Follows from p10 |
-| EPS beat rate | 65–80% | Guidance is sandbagged slightly |
+| Quarterly total-return s.d. | 8–12% | Unsourced: follows from the annual volatility target |
+| Annualized volatility | 18–30% | **Unsourced, provisional.** §8 gives only sector-index volatility (IT 21.9%, Staples 13.2%). A single stock should sit above its sector index. |
+| Share of quarters with a move > 10% | 20–30% | Unsourced: design target |
+| Worst single quarter | no worse than −45% | Unsourced: design cap on extreme moves (for context, §13: S&P 500 fell 56.8% peak to trough in 2008–09) |
+| Best single quarter | no better than +50% | Unsourced: design cap |
+| Median max drawdown over 10 years | 30–55% | §8, §13. Upper end set by decision (see Conflicts). |
+| 10-year annualized TSR, p10 | −4% to 0% (aim −2%) | **Unsourced, provisional.** §8 has no individual-stock TSR deciles ("data gap"). |
+| 10-year annualized TSR, median | 7–10% | §8, set by decision: below the 12.5% Industrials sector index (see Conflicts) |
+| 10-year annualized TSR, p90 | 13–18% | Unsourced (§8 data gap) |
+| Share of 10-year tenures with negative TSR | 10–25% | Unsourced: follows from p10 |
+| EPS beat rate | 65–80% | §7: 75–77% (10-yr average), 78% (5-yr), 65% in shock quarters, 82–85% in booms |
+
+## Valuation sanity check
+
+| Metric | Target | Source |
+|---|---|---|
+| EV/EBITDA, median of all simulated quarters | 10–15x (mid-cycle 12.5x) | §5 summary table, Diversified Industrials / Materials column |
+
+The engine prices on run-rate *forward* EBITDA; the research does not say whether its range is
+trailing or forward. Treat this check as a sanity check only, not a tuning target.
 
 ## Events
 
-| Metric | Target |
-|---|---|
-| Tenures with at least one major adverse event (litigation, recall, failed program) | 30–50% |
+| Metric | Target | Source |
+|---|---|---|
+| Tenures with at least one major adverse event (litigation, recall, failed program) | 30–50% | Unsourced. §14 covers only restatements (~3% a year) and the stock drops that follow them. |
 
 ## Decision lag (mean paired effect vs Passive in the same worlds)
 
-| Metric | Target |
-|---|---|
-| Fast levers (pricing, sales hiring): revenue effect > 1% | within 2 quarters |
-| R&D: revenue effect > 1% | 4–8 quarters (slow on purpose) |
-| R&D leading indicator (pipeline value or bookings) > 1% | within 2 quarters |
+| Metric | Target | Source |
+|---|---|---|
+| Fast levers (pricing, sales hiring): revenue effect > 1% | within 2 quarters | Unsourced: design target |
+| R&D: revenue effect > 1% | 4–8 quarters (slow on purpose) | Unsourced: design target |
+| R&D leading indicator (pipeline value or bookings) > 1% | within 2 quarters | Unsourced: design target |
 
 ## Balance
 
-| Metric | Target |
-|---|---|
-| Dominant strategy (best mean, median and p10, wins >= 60% vs all) | none |
-| Head-to-head win rate, every pair of the 4 strategies | 25–75% |
-| Buyback-heavy: share of tenures with net debt/EBITDA > 3.5x in any recession quarter | <= 10% |
+| Metric | Target | Source |
+|---|---|---|
+| Dominant strategy (best mean, median and p10, and wins ≥ 60% vs every rival) | none | Unsourced: design target (GAME_DESIGN.md) |
+| Head-to-head win rate, every pair of the 4 strategies | 25–75% | Unsourced: balance target |
+| Buyback-heavy: share of tenures with net debt/EBITDA > 3.5x in any recession quarter | ≤ 10% | §4: 3.5x is the top of the industrial range (median 1.8x) |
+| Buyback-heavy: share of worlds where its 3-year legacy TSR beats Passive's (exit at year 10) | 45–60% | Unsourced: balance target. Levered buybacks shouldn't be a predictable win after the CEO leaves. |
+
+## Later milestones (listed, not checked yet)
+
+| Milestone | Metric | Target | Source |
+|---|---|---|---|
+| M2 | Stock move on an EPS beat | ≈ +1% | §7: +0.9% to +1.0% (FactSet 5-yr average) |
+| M2 | Stock move on beat + guidance raise | ≈ +4% | §7: +4.2% (30-day excess return) |
+| M2 | Stock move on miss + guidance cut | −5% to −10% | §7 and the cross-sector defaults |
+| M2 | Weight of the guidance change vs the EPS surprise in the reaction | 2–3× | §7 |
+
+## Conflicts with the research
+
+These are places where a target departs from the research or the research is not used as written.
+
+1. **10-year median TSR.** §8 gives 12.5% for the Industrials sector index over the last 10 years.
+   That figure is cap-weighted and covers one strong decade, and §8's own skewness note (about 4% of
+   stocks created all net wealth) means the median single company trails its index. **Decision:**
+   the target is 7–10%.
+2. **Max drawdown.** §8 reports an 85% median peak-to-trough drawdown, but that covers more than
+   6,500 US stocks including small caps, and it is measured over a stock's whole listed life, not over
+   10 years. **Decision:** the 85% figure is not used. The target is widened to 30–55% (it was 30–45%).
+   For context, the S&P 500 fell 56.8% in 2008–09 (§8, §13).
+3. **10-year TSR p10 (≈ −2%) and volatility (18–30%).** The research has no individual-stock data
+   for either. **Decision:** both are kept as provisional and unsourced.
+4. **EV/EBITDA figure.** The request named "industrial EV/EBITDA 11.5x [9–14x]". In the §5 summary
+   table, 11.5x [9x–14x] is the *banks forward P/E* cell (fourth column of the Forward P/E row). The
+   industrials EV/EBITDA cell is **12.5x [10x–15x]**, so that is the range used here. §5 also lists
+   sub-sector prints (Aerospace & Defense 21.6x, Electrical Equipment 24.6x) far above that range. These
+   are recent highs and aren't used.
+5. **Beat rate.** §7's 75–77% is the S&P 500 average. The 65–80% target keeps room for shock quarters
+   (65%) and doesn't chase boom-period rates (82–85%).
+
+## Change log
+
+- Rewritten to cite research/gemini-benchmarks.md.
+  - TSR median: 6–10% → 7–10%.
+  - Median max drawdown: 30–45% → 30–55%.
+  - Added: EV/EBITDA sanity check, buyback legacy target, M2 earnings-reaction targets.
+- First draft (M0 tuning pass): targets taken from the tuning request plus rough large-cap industrial
+  ranges. None were sourced.
