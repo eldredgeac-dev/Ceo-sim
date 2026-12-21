@@ -18,6 +18,7 @@ import {
   type GameSummary,
 } from './harness';
 import { BENCHMARKS, FUTURE_TARGETS, fmtBench, passes, rangeText } from './benchmarks';
+import { playerReport, type PlayStats } from './players';
 import { percentile, mean, stdev } from '../engine/metrics';
 
 function arg(name: string, fallback: string): string {
@@ -29,6 +30,7 @@ const games = Number(arg('games', '1000'));
 const quarters = Number(arg('quarters', '40'));
 const seedBase = Number(arg('seed', '1'));
 const outPath = arg('out', 'reports/m0-balance-report.md');
+const playerGames = Number(arg('players', '300'));
 const LEGACY_QUARTERS = 12;
 const EARLY_EXIT_QUARTERS = 12;
 
@@ -46,6 +48,7 @@ const t0 = Date.now();
 const results = runBatch(ALL_STRATEGIES, { ...common, quarters });
 const probes = runBatch(PROBES, { ...common, quarters, legacyQuarters: 0 });
 const earlyExit = runBatch(ALL_STRATEGIES, { ...common, quarters: EARLY_EXIT_QUARTERS });
+const players = playerReport(playerGames, seedBase);
 const elapsed = (Date.now() - t0) / 1000;
 
 const pct = (x: number, d = 1) => `${(x * 100).toFixed(d)}%`;
@@ -111,6 +114,7 @@ values.beatMove = reactions.beat;
 values.beatRaiseMove = reactions.beatRaise;
 values.missCutMove = reactions.missCut;
 values.guidanceWeight = reactions.guidanceWeight;
+Object.assign(values, players.values);
 const benchRows = BENCHMARKS.map((b) => ({ b, v: values[b.id]!, ok: passes(b, values[b.id]!) }));
 const passed = benchRows.filter((r) => r.ok).length;
 
@@ -173,6 +177,42 @@ if (FUTURE_TARGETS.length) {
 }
 
 // ---------------------------------------------------------------- Earnings reactions (M2)
+// ---------------------------------------------------------------- Quick Play players
+{
+  const e = (x: number) => `${x >= 0 ? '+' : '−'}${Math.abs(x * 100).toFixed(1)}`;
+  const statRow = (st: PlayStats, h2h: string) => `| ${st.name} | ${e(st.medianEdge)} | ${e(st.meanEdge)} | ${e(st.p10Edge)} | ${pct(st.winShare, 0)} | ${h2h} |`;
+  w('## Quick Play players (game layer)');
+  w();
+  w(`Bots play full 5-year Quick Play tenures through the game's own session API (cards, the strategy slot, the earnings call) against the three rivals: ${players.games} games each, the same seeds for every player. The edge is the player's annualized TSR minus the rivals' average, in pts a year. "Deliberate wins" is the share of same-seed games where deliberate play ends with the higher TSR.`);
+  w();
+  w('- **Deliberate:** reads every card the way the decision screen shows it (EPS and revenue over the next 4 quarters, leverage, the likely Street reaction, each option against passing) and takes the best, passing unless an option clearly helps. Keeps the strategy slots busy, cost programs first in a downturn, nothing that can\'t finish in the tenure. Guides with the usual cushion (more when credibility is weak), goes cautious after a miss or a cut, answers candidly on bad news and promises only targets inside the plan.');
+  w('- **Autopilot:** passes on every card, starts nothing, sticks to the prepared remarks. **Random:** any option or pass, programs half the time, any guide, tone and answer.');
+  w('- **Fixed positions** take the option at that place on every card, the program at that place on the menu, and that guide, tone and answer. Situation options are shuffled per card, so a position is not a strategy there; core levers keep their scales in order. **Always sandbag / stretch** and the call styles play the cards deliberately and fix only the guide or the answers.');
+  w();
+  w('| Player | Median edge | Mean edge | p10 edge | Beats the rivals | Deliberate wins |');
+  w('|---|---:|---:|---:|---:|---:|');
+  for (const r of players.rows) w(statRow(r.stats, r.group === 'reference' ? '' : pct(r.h2h, 0)));
+  w();
+  const callVerdict =
+    players.call.dominant === 'Deliberate mix'
+      ? 'no "always" style dominates; the deliberate mix beats each of them.'
+      : players.call.dominant
+        ? `**${players.call.dominant} dominates.**`
+        : 'no style dominates.';
+  w(`**Call styles** (cards played deliberately): ${callVerdict}`);
+  w();
+  w('| Call style | Median edge | Mean edge | p10 edge | Beats the rivals | Deliberate mix wins |');
+  w('|---|---:|---:|---:|---:|---:|');
+  for (const r of players.call.rows) w(statRow(r.stats, r.stats.name === 'Deliberate mix' ? '' : pct(r.h2h, 0)));
+  w();
+  w(`**Opening R&D card** (Y1 Q1), answered one way every game, the rest played deliberately: ${players.opening.dominant ? `${players.opening.dominant} dominates.` : 'no answer dominates.'}`);
+  w();
+  w('| Answer | Median edge | Mean edge | p10 edge | Beats the rivals | Beats "keep" same seed |');
+  w('|---|---:|---:|---:|---:|---:|');
+  for (const r of players.opening.rows) w(statRow(r.stats, r.stats.name === 'Keep the bet' ? '' : pct(r.h2hKeep, 0)));
+  w();
+}
+
 w('## Earnings reactions (M2)');
 w();
 w("The earnings-day move is the EPS-surprise, guidance and call lines of \"What moved the stock\": the kicks the release itself gives the stock, as an event study's short window measures them. The slower re-rating of run-rate earnings, the market and trading noise are left out. A guide reads as a raise or a cut when it is more than " + pct(defaultStreetParams.guidanceHoldBand, 0) + " above or below the Street's pre-call view (its run-rate model less the beat it has learned to expect from you). Bots take the default call: guidance at their standing cushion, no Q&A.");

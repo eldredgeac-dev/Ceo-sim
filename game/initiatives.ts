@@ -492,7 +492,9 @@ const gateOf = (def: InitiativeDef) => def.milestones.find((m) => m.gate)?.at ??
 export const failsAtGate = (def: InitiativeDef, a: Initiative) => a.roll < effectiveRisk(def, a);
 
 /** Payoff multiple vs plan: execution luck, and more if scaled up. */
-export const payoffMultiple = (a: Initiative) => a.luck * (a.scale > 1 ? SCALE_PAYOFF : 1);
+export const payoffMultiple = (a: Initiative) => PAYOFF_SCALE * a.luck * (a.scale > 1 ? SCALE_PAYOFF : 1);
+/** What a program delivers against its plan, before luck (tuned so running programs keeps pace with the rivals' own). */
+export const PAYOFF_SCALE = 0.75;
 
 /** Cost of one quarter of the program ($M). */
 export function quarterCost(s: Session, a: Initiative, k: number): { opex: number; capex: number } {

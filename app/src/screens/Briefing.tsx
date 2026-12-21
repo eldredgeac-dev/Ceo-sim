@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import type { Session } from '../../../game/session';
 import { COMPANY, currentNotes, resolveCards, streetSetup } from '../../../game/session';
-import { cardView, categoryOf, choiceSummary, isCore } from '../../../game/cards';
+import { cardView, categoryOf, choiceSummary, isCore, openingBrief } from '../../../game/cards';
 import { CATEGORY_LABEL } from '../../../game/events';
 import { bandwidth, initiativeTitle, initiativeDef, running, withOrders } from '../../../game/initiatives';
 import { InitiativeProgress } from './Strategy';
@@ -27,6 +27,7 @@ export function Briefing({
   const setup = useMemo(() => streetSetup(s.state, resolveCards(s).decisions), [s]);
   const news = useMemo(() => headlines(s), [s]);
   const notes = currentNotes(s);
+  const opening = openingBrief(s);
   const decided = s.cards.filter((c) => c.choice !== null).length;
   const list = withOrders(s);
   // What the initiatives did last quarter: milestones, failures, completions.
@@ -58,6 +59,12 @@ export function Briefing({
             <div className="news-text">{h.text}</div>
           </div>
         ))}
+        {opening ? (
+          <div className="news-row back neutral" data-testid="opening-brief">
+            <div className="news-tag">Opening</div>
+            <div className="news-text">{opening}</div>
+          </div>
+        ) : null}
         {progressNews.map(({ a, e }) => (
           <div className={`news-row back ${e.tone}`} key={`${a.id}-${e.text}`} data-testid="strategy-news">
             <div className="news-tag">Strategy</div>

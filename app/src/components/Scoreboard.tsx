@@ -1,5 +1,6 @@
 import type { Session } from '../../../game/session';
 import { RANGES, fcfMargin, kpiFlags, rdProjects, type Kpi, type KpiFlag, type MetricId } from '../../../game/kpis';
+import { rdFlagContext } from '../../../game/cards';
 import { money, multiple, pct, pctDelta, quarterTag } from '../../../game/format';
 
 /** An 8-quarter trend line. */
@@ -68,7 +69,7 @@ const worst = (flags: KpiFlag[], id: MetricId) => (flags.some((f) => f.metric ==
 export function Scoreboard({ session }: { session: Session }) {
   const k = session.kpis;
   const last = k.at(-1);
-  const flags = kpiFlags(k);
+  const flags = kpiFlags(k, { rd: rdFlagContext(session) });
   const projects = rdProjects(session.state, session.quarter, session.initiatives)
     .filter((p) => p.revenue > 0)
     .sort((a, b) => a.launchQuarter - b.launchQuarter);

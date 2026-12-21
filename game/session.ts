@@ -300,7 +300,7 @@ export function closeQuarter(s: Session, call?: CallLog): Session {
   const rivals = stepRivals(s.rivals, s.seed, TENURE_QUARTERS, s.quarter, (q) => shocksFor(s.seed, q), rivalPrices, fx.rivals, [
     ...reaction.moves,
     ...initiatives,
-  ], Object.fromEntries(s.state.units.map((u) => [u.id, u.priceIndex])));
+  ]);
   const r = out.record;
   callLog.nextGuidance = r.nextGuidance;
   callLog.guideChange = r.guideChange;

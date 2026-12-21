@@ -154,6 +154,7 @@ export function createCompany(
     const f = Math.pow(1 + gq, -k / 4);
     return {
       revenue: warm.income.revenue * f,
+      volume: warm.income.revenue * f,
       adjEps: warm.income.adjustedEps * f,
       adjEbitda: warm.income.adjustedEbitda * f,
     };
@@ -248,13 +249,18 @@ export function playQuarter(
       (extras.credibility ?? 0) +
       (call.credibility ?? 0),
     0.1,
-    1,
+    0.95,
   );
   const avgSurprise = 0.8 * state.street.avgSurprise + 0.2 * surprise;
   const guideBeat = nextGuideBeat(state.street.guideBeat, r.income.adjustedEps, guidance);
   const trailing = [
     ...state.trailing,
-    { revenue: r.income.revenue, adjEps: r.income.adjustedEps, adjEbitda: r.income.adjustedEbitda },
+    {
+      revenue: r.income.revenue,
+      volume: r.units.reduce((a, u) => a + u.quarterlyRevenue / Math.max(0.01, u.priceIndex), 0),
+      adjEps: r.income.adjustedEps,
+      adjEbitda: r.income.adjustedEbitda,
+    },
   ].slice(-8);
   const { expected, pipelineCredit } = expectedGrowth(
     state.street.expectedGrowth,

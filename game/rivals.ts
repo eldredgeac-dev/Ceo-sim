@@ -71,6 +71,13 @@ export const RIVAL_SPECS: RivalSpec[] = [
 
 export const rivalSpec = (id: string) => RIVAL_SPECS.find((r) => r.id === id)!;
 
+/**
+ * What the rivals' own improvement programs add each quarter, per unit: gross margin (into margin
+ * drift, which decays 10% a quarter) and annual growth (into the trend, which decays 5%). A player who
+ * runs no programs of their own falls behind; one who runs them well pulls ahead.
+ */
+export const RIVAL_PROGRESS = { margin: 0.0006, trend: 0.00026 };
+
 export type RivalMoveKind =
   | 'matched' // matched the player's price rise
   | 'held' // held price while the player raised
@@ -256,17 +263,21 @@ export function stepRivals(
   prices: Record<string, Record<string, number>>,
   effects: RivalEffect[],
   moves: { rivalId: string; move: RivalMove }[],
-  industryPrice: Record<string, number>,
 ): RivalState[] {
   return rivals.map((r, i) => {
     const units: Decisions['units'] = {};
     for (const u of r.state.units) {
-      // Price discipline: with no move of its own, a rival drifts back toward the industry price level.
-      const gap = (industryPrice[u.id] ?? 1) / u.priceIndex - 1;
-      const drift = Math.abs(gap) > 0.005 ? Math.max(-0.02, Math.min(0.02, 0.4 * gap)) : 0;
+      // After a price war, a rival works its prices back up toward where it started. It doesn't
+      // drift up behind the player's raises: it only follows those by matching, which is a move
+      // of its own (and a visible one).
+      const gap = 1 / u.priceIndex - 1;
+      const drift = gap > 0.005 ? Math.min(0.02, 0.4 * gap) : 0;
       units[u.id] = { rdMultiplier: 1, capexMultiplier: 1, priceChange: prices[r.id]?.[u.id] ?? drift };
     }
+    // The rivals' managements run improvement programs too: a steady inflow of margin and growth
+    // that builds to a plateau (margin drift decays, so it settles near step / (1 - persistence)).
     const shocks: Record<string, UnitShock> = {};
+    for (const u of r.state.units) shocks[u.id] = { margin: RIVAL_PROGRESS.margin, trend: RIVAL_PROGRESS.trend };
     let acquisition: { unitId: string; price: number; annualRevenue: number } | undefined;
     let debt = 0;
     for (const e of effects) {

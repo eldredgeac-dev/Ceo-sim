@@ -72,7 +72,7 @@ function yoy(now: number, then: number): number {
   return now / then - 1;
 }
 
-/** Street's long-run growth view: trailing revenue + EPS growth, plus partial credit for the visible R&D pipeline. */
+/** Street's long-run growth view: trailing volume + EPS growth, plus partial credit for the visible R&D pipeline. */
 export function expectedGrowth(
   prevExpected: number,
   trailing: TrailingPoint[],
@@ -84,7 +84,8 @@ export function expectedGrowth(
   const n = trailing.length;
   const now = trailing[n - 1]!;
   const yearAgo = trailing[n - 5] ?? trailing[0]!;
-  const revG = clamp(yoy(now.revenue, yearAgo.revenue), -0.15, 0.2);
+  // Growth the Street believes in is volume: a price raise shows up as margin, not as growth.
+  const revG = clamp(yoy(now.volume ?? now.revenue, yearAgo.volume ?? yearAgo.revenue), -0.15, 0.2);
   const epsG = clamp(yoy(now.adjEps, yearAgo.adjEps), -0.2, 0.25);
   const historical = 0.9 * revG + 0.1 * epsG;
   const pipelineCredit = sp.pipelineCreditWeight * credibility * pipelineSignal;

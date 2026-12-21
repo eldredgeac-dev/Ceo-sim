@@ -18,6 +18,7 @@ export type CardKind =
   | 'pricing'
   | 'salesForce'
   | 'rdBudget'
+  | 'rdOpening'
   | 'capexBudget'
   | 'restructure'
   | 'spareCash'
@@ -53,6 +54,8 @@ export interface CardView {
 }
 
 interface CardDef {
+  /** Options are kinds of answer, not a scale: shown in a per-card random order. */
+  shuffle?: boolean;
   /** 0 = not on offer this quarter; higher = likelier to be dealt. */
   priority(s: Session, unitId?: string): number;
   perUnit?: boolean;
@@ -91,6 +94,49 @@ function levelOptions(current: number, levels: number[], verb: (x: number) => st
 }
 const levelOf = (choice: string) => Number(choice.slice(1));
 const levelText = (x: number) => (Math.abs(x - 1) < 0.01 ? 'at baseline' : `${pctLabel(x - 1)} vs baseline`);
+
+/** A price raise up to this is in line with rivals; above it, customers shop around. */
+export const PRICE_IN_LINE = 0.03;
+/** Extra share lost per point of raise above PRICE_IN_LINE (lost bids, on top of the elasticity). */
+export const PRICE_OVERREACH = 2;
+
+/** The industrial R&D range (share of revenue), as the scoreboard flags it. */
+const RD_RANGE = [0.02, 0.045] as const;
+/** The opening card's levels: Materials R&D trimmed into the range, or Adhesives R&D cut to fund it. */
+export const RD_TRIM = 0.65;
+export const RD_REFOCUS = 0.75;
+const pctText = (x: number) => `${(x * 100).toFixed(1)}%`;
+
+/** R&D as a share of revenue at the start, by unit and for the company. */
+export function openingRd(s: Session): { adhesives: number; materials: number; total: number; materialsCost: number } {
+  const rev = (id: string) => s.state.units.find((u) => u.id === id)?.quarterlyRevenue ?? 0;
+  const ratio = (id: string) => COMPANY.units.find((u) => u.id === id)?.rdRatio ?? 0;
+  const total = rev('adhesives') + rev('materials');
+  const cost = (id: string) => rev(id) * ratio(id) * (s.policy.rd[id] ?? 1);
+  return {
+    adhesives: ratio('adhesives') * (s.policy.rd.adhesives ?? 1),
+    materials: ratio('materials') * (s.policy.rd.materials ?? 1),
+    total: total > 0 ? (cost('adhesives') + cost('materials')) / total : 0,
+    materialsCost: total > 0 ? cost('materials') / total : 0,
+  };
+}
+
+/** The first briefing's line on the opening decision, while it is still open. */
+export function openingBrief(s: Session): string | null {
+  if (s.quarter !== 0 || !s.cards.some((c) => c.kind === 'rdOpening')) return null;
+  const r = openingRd(s);
+  return `R&D runs at ${pctText(r.total)} of revenue, above the ${pctText(RD_RANGE[0])}–${pctText(RD_RANGE[1])} industrial range: your predecessor’s bet on Advanced Materials. Deciding what to do with it is your first call.`;
+}
+
+/** Why R&D sits where it does, if it is there by the player's own opening call. */
+export function rdFlagContext(s: Session): string | null {
+  const first = s.history[0]?.cards.find((c) => c.kind === 'rdOpening');
+  if (!first) return null;
+  const choice = first.choice ?? 'pass';
+  if (choice === 'pass') return 'Your call in Y1 Q1: you kept the inherited bet on Advanced Materials.';
+  if (choice === 'double') return 'Your call in Y1 Q1: you doubled down on Advanced Materials.';
+  return null;
+}
 
 export const CARD_DEFS: Record<CardKind, CardDef> = {
   pricing: {
@@ -133,7 +179,16 @@ export const CARD_DEFS: Record<CardKind, CardDef> = {
     },
     applyQuarter: (c, choice, d) => {
       const u = d.units[c.unitId!];
-      if (u) u.priceChange = Number(choice.slice(1));
+      if (!u) return;
+      const x = Number(choice.slice(1));
+      u.priceChange = x;
+      // A raise above what rivals are doing loses bids on top of the usual volume response.
+      const over = Math.max(0, x - PRICE_IN_LINE);
+      if (over > 0) {
+        const ux = ((d.extras ??= {}).units ??= {});
+        const e = (ux[c.unitId!] ??= {});
+        e.shareLoss = (e.shareLoss ?? 0) + PRICE_OVERREACH * over;
+      }
     },
   },
 
@@ -194,6 +249,57 @@ export const CARD_DEFS: Record<CardKind, CardDef> = {
     },
     applyPolicy: (c, choice, p) => {
       p.rd[c.unitId!] = levelOf(choice);
+    },
+  },
+
+  rdOpening: {
+    // The opening decision (Y1 Q1 only): dealt by drawCards, never drawn at random.
+    shuffle: true,
+    priority: () => 0,
+    view: (s) => {
+      const share = openingRd(s);
+      return {
+        title: 'The R&D you inherited',
+        subtitle: `R&D runs at ${pctText(share.total)} of revenue, above the ${pctText(RD_RANGE[0])}–${pctText(RD_RANGE[1])} industrial range.`,
+        context: 'Opening decision: standing order for both units',
+        headline: 'Decide on the R&D bet you inherited',
+        body:
+          `Your predecessor bet on Advanced Materials: it spends ${pctText(share.materials)} of its sales on R&D, against ${pctText(share.adhesives)} at Industrial Adhesives. ` +
+          `That puts the company at ${pctText(share.total)}, above the industrial range, and the scoreboard will flag it until you act or own it. ` +
+          'Trimming lifts EPS within the year but slows Materials growth in a year or two. Backing the bet costs EPS now; it pays off only if the pipeline delivers, and the Street gives it credit only while it trusts you.',
+        question: 'What to do with it',
+        options: [
+          {
+            id: 'trim',
+            label: 'Trim',
+            action: 'Trim Materials R&D into the range',
+            note: `Materials R&D to ${pctText(share.materials * RD_TRIM)} of sales; the company lands near ${pctText(share.total - share.materialsCost * (1 - RD_TRIM))}. EPS up within the year, growth slower later.`,
+          },
+          {
+            id: 'refocus',
+            label: 'Refocus',
+            action: 'Fund Materials by cutting Adhesives R&D',
+            note: `Keeps the Materials bet and pays for it by cutting Adhesives R&D to ${pctText(share.adhesives * RD_REFOCUS)} of sales. Inside the range; Adhesives growth slips over time.`,
+          },
+          {
+            id: 'double',
+            label: 'Double down',
+            action: 'Raise Materials R&D another 30%',
+            note: 'A bigger bet: more launches if it works, lower EPS for a year or more, and a flag that stays on.',
+          },
+        ],
+        passLabel: 'Keep the bet',
+        passSummary: `Kept the inherited R&D bet (${pctText(share.total)} of revenue)`,
+        voices: [
+          { who: 'cto', text: 'Materials has two programs that could become real businesses. Cut now and we hand them to Ostrander.' },
+          { who: 'cfo', text: 'We spend more on R&D than anyone we compare with. Either the Street sees the pipeline, or it sees the margin gap.' },
+        ],
+      };
+    },
+    applyPolicy: (_c, choice, p) => {
+      if (choice === 'trim') p.rd.materials = RD_TRIM;
+      else if (choice === 'refocus') p.rd.adhesives = RD_REFOCUS;
+      else if (choice === 'double') p.rd.materials = 1.3;
     },
   },
 
@@ -355,6 +461,31 @@ export const CARD_DEFS: Record<CardKind, CardDef> = {
 
 export const isCore = (kind: string): kind is CardKind => kind in CARD_DEFS;
 
+/** A stable hash of a string (FNV-1a), for per-card shuffles. */
+function hash(x: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < x.length; i++) {
+    h ^= x.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return h >>> 0;
+}
+
+/**
+ * A situation's options in a per-card random order (the same every time the card is shown), so
+ * the first option isn't always the one written first. Core levers keep their scales in order
+ * (a scale reads low to high); the opening R&D card, a choice between kinds, is shuffled too.
+ */
+export function shuffleOptions(s: Session, c: CardState, options: CardOption[]): CardOption[] {
+  const rng = new Rng(hash(`${s.seed}:${c.id}:${c.kind}`));
+  const out = [...options];
+  for (let i = out.length - 1; i > 0; i--) {
+    const j = Math.floor(rng.next() * (i + 1));
+    [out[i], out[j]] = [out[j]!, out[i]!];
+  }
+  return out;
+}
+
 /** The card as the player sees it, whichever deck it comes from. */
 export function cardView(s: Session, c: CardState): CardView {
   if (!isCore(c.kind)) {
@@ -362,10 +493,14 @@ export function cardView(s: Session, c: CardState): CardView {
     if (!def) throw new Error(`Unknown card ${c.kind}`);
     const v = def.view(s, c);
     if (c.cause) v.context = `Comes back from ${quarterLabel(c.cause.quarter)}: “${c.cause.choice}”`;
+    v.options = shuffleOptions(s, c, v.options);
     if (!v.suggested) v.suggested = v.options[0]?.id;
     return v;
   }
-  const v = CARD_DEFS[c.kind].view(s, c);
+  const def = CARD_DEFS[c.kind];
+  const v = def.view(s, c);
+  // A choice between kinds of answer (not a scale) is shuffled like a situation.
+  if (def.shuffle) v.options = shuffleOptions(s, c, v.options);
   if (!v.suggested) {
     // Standing orders open on the next step up from today's level, where there is one.
     const current = c.kind === 'salesForce' ? s.policy.sales[c.unitId!] : c.kind === 'rdBudget' ? s.policy.rd[c.unitId!] : c.kind === 'capexBudget' ? s.policy.capex[c.unitId!] : undefined;
@@ -457,7 +592,9 @@ export function drawCards(s: Session, due: CardState[] = []): CardState[] {
     core.push({ c, score: p * jitter, fresh: !recentlyDealt(s, kind, CORE_COOLDOWN) });
   }
   core.sort((a, b) => Number(b.fresh) - Number(a.fresh) || b.score - a.score);
-  const cards: CardState[] = core.length ? [core[0]!.c] : [];
+  // Y1 Q1 opens on the R&D you inherited (the core-lever slot).
+  const opening: CardState = { id: '0-rdOpening', kind: 'rdOpening', choice: null };
+  const cards: CardState[] = s.quarter === 0 ? [opening] : core.length ? [core[0]!.c] : [];
 
   // The situation: a consequence that came due first, else a weighted draw under the caps.
   const slots = CARDS_PER_QUARTER - cards.length;
