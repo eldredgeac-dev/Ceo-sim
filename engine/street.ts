@@ -1,4 +1,4 @@
-import type { CompanyState, MacroRegime, StreetParams, StreetState, TrailingPoint } from './types';
+import type { CompanyState, MacroRegime, StreetParams, StreetState, TrailingPoint, ValuationInputs } from './types';
 import { clamp } from './metrics';
 
 /**
@@ -48,26 +48,6 @@ export function expectedGrowth(
   return { expected: smoothed + pipelineCredit, pipelineCredit };
 }
 
-export interface ValuationInputs {
-  regime: MacroRegime;
-  /** Smoothed regime base multiple (see smoothBaseMultiple). */
-  baseMultiple: number;
-  ttmEbitda: number;
-  lastQuarterEbitda: number;
-  debt: number;
-  cash: number;
-  minCash: number;
-  /** Debt-like liabilities the Street deducts (litigation and recall reserves). */
-  otherLiabilities: number;
-  shares: number;
-  expectedGrowth: number;
-  leverage: number;
-  avgSurprise: number;
-  marketFactor: number;
-  credibility: number;
-  /** Quarterly R&D above baseline; partly treated as investment rather than expense. */
-  excessRd: number;
-}
 
 export function smoothBaseMultiple(prev: number, regime: MacroRegime, sp: StreetParams): number {
   return prev + sp.multipleSmoothing * (sp.regimeMultiple[regime] - prev);
@@ -127,4 +107,4 @@ export function nextMarketFactor(prev: number, z: number, sp: StreetParams): num
   return sp.marketPersistence * prev + sp.marketVol * z;
 }
 
-export type { StreetState };
+export type { StreetState, ValuationInputs };

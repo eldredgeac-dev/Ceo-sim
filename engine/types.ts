@@ -277,6 +277,40 @@ export interface CashFlowStatement {
   endingCash: number;
 }
 
+/** Everything the Street's valuation model reads (engine/street.ts fairValuePerShare). */
+export interface ValuationInputs {
+  regime: MacroRegime;
+  /** Smoothed regime base multiple (see smoothBaseMultiple). */
+  baseMultiple: number;
+  ttmEbitda: number;
+  lastQuarterEbitda: number;
+  debt: number;
+  cash: number;
+  minCash: number;
+  /** Debt-like liabilities the Street deducts (litigation and recall reserves). */
+  otherLiabilities: number;
+  shares: number;
+  expectedGrowth: number;
+  leverage: number;
+  avgSurprise: number;
+  marketFactor: number;
+  credibility: number;
+  /** Quarterly R&D above baseline; partly treated as investment rather than expense. */
+  excessRd: number;
+}
+
+/** The log sentiment move of one quarter, split by cause (before the soft cap). */
+export interface SentimentMove {
+  /** Mean reversion of last quarter's sentiment toward fair value. */
+  reversion: number;
+  /** Reaction to the EPS surprise. */
+  surprise: number;
+  /** Company-specific trading noise. */
+  noise: number;
+  /** Overreaction to adverse events (negative). */
+  events: number;
+}
+
 export interface StreetState {
   price: number;
   /** Mean-reverting log sentiment around fundamental value. */
@@ -299,6 +333,8 @@ export interface StreetState {
   lastSurprise: number;
   evMultiple: number;
   fairValuePerShare: number;
+  /** Inputs of the last valuation (the baseline for explaining the next move). */
+  valuation: ValuationInputs;
 }
 
 export interface CompanyState {
@@ -347,6 +383,13 @@ export interface QuarterRecord {
   /** Leading indicator: risk-adjusted value of R&D programs in development. */
   pipelineValue: number;
   events: CompanyEvent[];
+  /** Valuation inputs before and after this quarter, for "What moved the stock". */
+  valuationBefore: ValuationInputs;
+  valuation: ValuationInputs;
+  sentimentBefore: number;
+  sentimentMove: SentimentMove;
+  /** Log price move before the soft cap (the cap scales every cause alike). */
+  rawLogMove: number;
 }
 
 export interface UnitDecision {

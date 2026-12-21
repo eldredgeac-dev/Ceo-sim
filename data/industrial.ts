@@ -3,7 +3,7 @@ import type { CompanyConfig, EngineParams, StreetParams } from '../engine/types'
 /** M0 test company: a two-unit industrial (design doc §12, "Minnesota Coatings & Adhesives"). */
 export const industrialCompany: CompanyConfig = {
   name: 'Minnesota Coatings & Adhesives',
-  ticker: 'MCA',
+  ticker: 'MCAX',
   units: [
     {
       id: 'adhesives',

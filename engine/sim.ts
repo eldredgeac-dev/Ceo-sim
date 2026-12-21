@@ -8,6 +8,7 @@ import type {
   QuarterRecord,
   QuarterShocks,
   StreetParams,
+  ValuationInputs,
 } from './types';
 import { operateQuarter } from './accounting';
 import { REGIME_DEMAND, REGIME_RISK_FREE, generateShockPath, zeroShocks } from './macro';
@@ -126,6 +127,7 @@ export function createCompany(
       lastSurprise: 0,
       evMultiple: 0,
       fairValuePerShare: 0,
+      valuation: {} as ValuationInputs, // set below, once the opening valuation is known
     },
     trailing: [0, 1, 2, 3].map(() => ({
       revenue: qRevenue,
@@ -149,8 +151,7 @@ export function createCompany(
   });
   const ttm = state.trailing.reduce((s, t) => s + t.adjEbitda, 0);
   const lev = netDebtToEbitda(config.debt, config.cash, ttm);
-  const { perShare, multiple } = fairValuePerShare(
-    {
+  const valuation0: ValuationInputs = {
       regime: startRegime,
       baseMultiple: sp.regimeMultiple[startRegime],
       ttmEbitda: ttm,
@@ -166,9 +167,9 @@ export function createCompany(
       marketFactor: 0,
       credibility: 0.6,
       excessRd: 0,
-    },
-    sp,
-  );
+  };
+  const { perShare, multiple } = fairValuePerShare(valuation0, sp);
+  state.street.valuation = valuation0;
   state.street.price = perShare;
   state.street.fairValuePerShare = perShare;
   state.street.evMultiple = multiple;
@@ -219,8 +220,7 @@ export function playQuarter(
   const pricedLeverage =
     r.leverage >= prevPriced ? r.leverage : prevPriced + sp.leverageForgiveness * (r.leverage - prevPriced);
   const minCash = state.config.minCashRatio * r.income.revenue * 4;
-  const { perShare, multiple } = fairValuePerShare(
-    {
+  const valuation: ValuationInputs = {
       regime: r.regime,
       baseMultiple,
       ttmEbitda: r.ttmEbitda,
@@ -236,18 +236,25 @@ export function playQuarter(
       marketFactor,
       credibility,
       excessRd: r.excessRd,
-    },
-    sp,
-  );
+  };
+  const { perShare, multiple } = fairValuePerShare(valuation, sp);
   // Event shock: the Street overreacts to bad news beyond the reserve it deducts.
   const marketCap = state.street.price * state.sharesOutstanding;
   const eventHit = r.events.reduce(
     (s, e) => s + sp.eventBaseHit[e.kind] + (sp.eventOverreaction * (e.charge + 0.3 * e.impairment)) / Math.max(1, marketCap),
     0,
   );
-  const rawSentiment = nextSentiment(state.street.sentiment, surprise, shocks.sentiment, sp) - Math.min(0.35, eventHit);
+  const eventDrag = Math.min(0.35, eventHit);
+  const rawSentiment = nextSentiment(state.street.sentiment, surprise, shocks.sentiment, sp) - eventDrag;
+  const sentimentMove = {
+    reversion: (sp.sentimentPersistence - 1) * state.street.sentiment,
+    surprise: sp.surpriseSensitivity * clamp(surprise, -sp.surpriseClip, sp.surpriseClip),
+    noise: sp.idioVol * shocks.sentiment,
+    events: -eventDrag,
+  };
   const rawPrice = perShare * Math.exp(rawSentiment);
-  const price = state.street.price * Math.exp(capMove(Math.log(rawPrice / state.street.price), sp));
+  const rawLogMove = Math.log(rawPrice / state.street.price);
+  const price = state.street.price * Math.exp(capMove(rawLogMove, sp));
   const sentiment = Math.log(price / perShare);
   const dps = Math.max(0, decisions.dividendPerShare);
   const priceReturn = price / state.street.price - 1;
@@ -282,6 +289,7 @@ export function playQuarter(
       lastSurprise: surprise,
       evMultiple: multiple,
       fairValuePerShare: perShare,
+      valuation,
     },
   };
 
@@ -310,6 +318,11 @@ export function playQuarter(
     bookToBill: r.bookings / Math.max(1e-9, r.income.revenue),
     pipelineValue: r.pipelineValue,
     events: r.events,
+    valuationBefore: state.street.valuation,
+    valuation,
+    sentimentBefore: state.street.sentiment,
+    sentimentMove,
+    rawLogMove,
   };
   return { state: next, record };
 }

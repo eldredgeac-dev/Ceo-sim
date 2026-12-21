@@ -1,0 +1,157 @@
+import { useEffect, useRef, useState } from 'react';
+import { choose, closeQuarter, newSession, serialize, deserialize, startNextQuarter, type Session } from '../../game/session';
+import { loadGame, saveGame } from './storage';
+import { Nav, type Tab } from './components/bits';
+import { Briefing } from './screens/Briefing';
+import { Decision } from './screens/Decision';
+import { EarningsCall, WhatMoved } from './screens/Results';
+import { CompanyTab, DecisionsTab, StreetTab, TeamTab } from './screens/Tabs';
+import { Start, TenureReview } from './screens/StartEnd';
+
+type View =
+  | { kind: 'loading' }
+  | { kind: 'start' }
+  | { kind: 'main'; tab: Tab }
+  | { kind: 'decision'; cardId: string; from: Tab }
+  | { kind: 'call' }
+  | { kind: 'moved' }
+  | { kind: 'end' };
+
+interface HotApi {
+  data?: { save?: string };
+  snapshot?: (get: () => unknown) => void;
+}
+const hot = (): HotApi | undefined => (globalThis as { claude?: { hot?: HotApi } }).claude?.hot;
+
+function freshSeed(): number {
+  const fromUrl = Number(new URLSearchParams(location.search).get('seed'));
+  if (Number.isInteger(fromUrl) && fromUrl > 0) return fromUrl;
+  return 1 + Math.floor(Math.random() * 2 ** 30);
+}
+
+/** Where a saved game picks up. */
+function resumeView(s: Session): View {
+  if (s.phase === 'ended') return { kind: 'end' };
+  if (s.phase === 'results') return { kind: 'moved' };
+  return { kind: 'main', tab: 'briefing' };
+}
+
+export function App() {
+  const [session, setSession] = useState<Session | null>(null);
+  const [saved, setSaved] = useState<Session | null>(null);
+  const [view, setView] = useState<View>({ kind: 'loading' });
+  const latest = useRef<Session | null>(null);
+
+  useEffect(() => {
+    hot()?.snapshot?.(() => ({ save: latest.current ? serialize(latest.current) : undefined }));
+    void loadGame().then((s) => {
+      const fromHot = hot()?.data?.save ? deserialize(hot()!.data!.save!) : null;
+      const found = s ?? fromHot;
+      setSaved(found);
+      setView({ kind: 'start' });
+    });
+  }, []);
+
+  const update = (s: Session) => {
+    latest.current = s;
+    setSession(s);
+    void saveGame(s);
+  };
+
+  const go = (v: View) => {
+    setView(v);
+    window.scrollTo(0, 0);
+  };
+
+  if (view.kind === 'loading') return <div className="screen" aria-busy="true" />;
+
+  if (view.kind === 'start' || !session) {
+    return (
+      <div className="screen">
+        <Start
+          saved={saved}
+          onContinue={() => {
+            if (!saved) return;
+            update(saved);
+            go(resumeView(saved));
+          }}
+          onNew={() => {
+            const s = newSession(freshSeed());
+            update(s);
+            go({ kind: 'main', tab: 'briefing' });
+          }}
+        />
+      </div>
+    );
+  }
+
+  const s = session;
+  const newGame = () => {
+    void saveGame(null);
+    setSaved(null);
+    setSession(null);
+    latest.current = null;
+    go({ kind: 'start' });
+  };
+  const closeTheQuarter = () => {
+    update(closeQuarter(s));
+    go({ kind: 'call' });
+  };
+
+  switch (view.kind) {
+    case 'decision':
+      return (
+        <div className="screen">
+          <Decision
+            key={view.cardId}
+            session={s}
+            cardId={view.cardId}
+            onBack={() => go({ kind: 'main', tab: view.from })}
+            onChoose={(choice) => {
+              update(choose(s, view.cardId, choice));
+              go({ kind: 'main', tab: view.from });
+            }}
+          />
+        </div>
+      );
+    case 'call':
+      return (
+        <div className="screen dark">
+          <EarningsCall session={s} onNext={() => go({ kind: 'moved' })} />
+        </div>
+      );
+    case 'moved':
+      return (
+        <div className="screen">
+          <WhatMoved
+            session={s}
+            onNext={() => {
+              const next = startNextQuarter(s);
+              update(next);
+              go(next.phase === 'ended' ? { kind: 'end' } : { kind: 'main', tab: 'briefing' });
+            }}
+          />
+        </div>
+      );
+    case 'end':
+      return (
+        <div className="screen">
+          <TenureReview session={s} onNew={newGame} />
+        </div>
+      );
+    case 'main': {
+      const open = (cardId: string) => go({ kind: 'decision', cardId, from: view.tab });
+      return (
+        <div className="screen">
+          {view.tab === 'briefing' && <Briefing session={s} onOpenCard={open} onClose={closeTheQuarter} />}
+          {view.tab === 'decisions' && <DecisionsTab session={s} onOpenCard={open} />}
+          {view.tab === 'company' && <CompanyTab session={s} />}
+          {view.tab === 'street' && <StreetTab session={s} />}
+          {view.tab === 'team' && <TeamTab onNewGame={newGame} />}
+          <div className="spacer" />
+          <Nav tab={view.tab} onTab={(tab) => go({ kind: 'main', tab })} />
+        </div>
+      );
+    }
+  }
+}
