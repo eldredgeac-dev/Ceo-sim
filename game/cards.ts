@@ -22,8 +22,7 @@ export type CardKind =
   | 'restructure'
   | 'spareCash'
   | 'leveredBuyback'
-  | 'dividend'
-  | 'guidance';
+  | 'dividend';
 
 export interface CardOption {
   id: string;
@@ -352,42 +351,6 @@ export const CARD_DEFS: Record<CardKind, CardDef> = {
       p.payout = Number(choice.slice(1));
     },
   },
-
-  guidance: {
-    priority: (s) => {
-      const last = s.records[s.records.length - 1];
-      if (last && last.surprise < -0.01) return 3;
-      return s.quarter % 4 === 2 ? 1.5 : 0.8;
-    },
-    view: (s) => {
-      const describe = (x: number) => (x >= 0.05 ? 'cautiously' : x > 0.01 ? 'a little below plan' : x > -0.01 ? 'straight to plan' : 'above plan');
-      const current = s.policy.sandbag;
-      const all = [
-        { id: 'g0.06', x: 0.06, label: 'Low', action: 'Guide low', note: 'Easy beats. The Street will learn to discount you.' },
-        { id: 'g0', x: 0, label: 'To plan', action: 'Guide to plan', note: 'A coin flip every quarter. Misses cost credibility fast.' },
-        { id: 'g-0.03', x: -0.03, label: 'Stretch', action: 'Guide above plan', note: 'Lifts consensus. Likely misses.' },
-        { id: 'g0.03', x: 0.03, label: 'A bit low', action: 'Guide a bit low', note: 'Room for a small beat.' },
-      ];
-      return {
-        title: 'How to guide the Street',
-        subtitle: `You guide ${describe(current)}.`,
-        context: 'Standing order: sets your guidance each quarter',
-        headline: 'How to guide the Street',
-        body: 'Consensus anchors on your guidance, more so when the Street trusts you. Guiding low makes beats easy, but a habit of sandbagging lowers your multiple. Misses cost credibility fast.',
-        question: 'Guidance vs internal plan',
-        options: all.filter((o) => Math.abs(o.x - current) > 0.001).map(({ x: _x, ...o }) => o),
-        passLabel: 'Keep',
-        passSummary: `Guiding ${describe(current)}`,
-        voices: [
-          { who: 'cfo', text: 'I’d rather beat by a little every quarter than chase a number.' },
-          { who: 'chair', text: 'Credibility is the asset. Don’t spend it on one quarter.' },
-        ],
-      };
-    },
-    applyPolicy: (_c, choice, p) => {
-      p.sandbag = Number(choice.slice(1));
-    },
-  },
 };
 
 export const isCore = (kind: string): kind is CardKind => kind in CARD_DEFS;
@@ -474,7 +437,7 @@ const recentlyDealt = (s: Session, kind: string, cooldown: number) => {
 };
 
 /**
- * Deal the coming quarter: one core lever (pricing, budgets, capital returns, guidance) and one
+ * Deal the coming quarter: one core lever (pricing, budgets, capital returns) and one
  * situation (the third slot is strategy). A consequence card that came due takes the situation slot. Deterministic from the
  * seed, the quarter and the state of the game.
  */

@@ -25,7 +25,7 @@ export function Start({ saved, onNew, onContinue }: { saved: Session | null; onN
       <div className="start-actions">
         {saved && saved.phase !== 'ended' ? (
           <button className="btn btn-primary" onClick={onContinue} data-testid="continue">
-            Continue: {quarterLabel(saved.phase === 'results' ? saved.quarter - 1 : saved.quarter)}
+            Continue: {quarterLabel(saved.phase === 'results' || saved.phase === 'call' ? saved.quarter - 1 : saved.quarter)}
           </button>
         ) : null}
         <button className={`btn ${saved && saved.phase !== 'ended' ? 'btn-outline' : 'btn-primary'}`} onClick={onNew} data-testid="start">

@@ -119,11 +119,16 @@ export const defaultStreetParams: StreetParams = {
   minMultiple: 6,
   maxMultiple: 20,
   pipelineCreditWeight: 0.5,
-  surpriseSensitivity: 0.45,
+  surpriseSensitivity: 0.22, // M2: a typical beat moves the stock about +1% (research §7)
+  missMultiplier: 2.2, // misses cost more than beats earn
   surpriseClip: 0.1,
+  guidanceSensitivity: 0.75, // M2: the guide weighs 2–3x the EPS surprise (research §7)
+  guidanceCutMultiplier: 1.6, // miss and cut: −5% to −10%
+  guidanceClip: 0.1,
+  guidanceHoldBand: 0.02,
   sentimentPersistence: 0.7,
-  idioVol: 0.025,
-  marketVol: 0.03,
+  idioVol: 0.01,
+  marketVol: 0.027,
   marketPersistence: 0.97,
   sandbagTolerance: 0.03,
   sandbagPenalty: 15,

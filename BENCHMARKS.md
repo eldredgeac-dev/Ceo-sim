@@ -23,7 +23,7 @@ research says, the reason is under [Conflicts](#conflicts-with-the-research).
 | 10-year annualized TSR, median | 7–10% | §8, set by decision: below the 12.5% Industrials sector index (see Conflicts) |
 | 10-year annualized TSR, p90 | 13–18% | Unsourced (§8 data gap) |
 | Share of 10-year tenures with negative TSR | 10–25% | Unsourced: follows from p10 |
-| EPS beat rate | 65–80% | §7: 75–77% (10-yr average), 78% (5-yr), 65% in shock quarters, 82–85% in booms |
+| EPS beat rate | 65–80% (aim ~76%) | §7: 75–77% (10-yr average), 78% (5-yr), 65% in shock quarters, 82–85% in booms |
 
 ## Valuation sanity check
 
@@ -57,14 +57,23 @@ trailing or forward. Treat this check as a sanity check only, not a tuning targe
 | Buyback-heavy: share of tenures with net debt/EBITDA > 3.5x in any recession quarter | ≤ 10% | §4: 3.5x is the top of the industrial range (median 1.8x) |
 | Buyback-heavy: share of worlds where its 3-year legacy TSR beats Passive's (exit at year 10) | 45–60% | Unsourced: balance target. Levered buybacks shouldn't be a predictable win after the CEO leaves. |
 
-## Later milestones (listed, not checked yet)
+## Earnings reactions (M2)
 
-| Milestone | Metric | Target | Source |
-|---|---|---|---|
-| M2 | Stock move on an EPS beat | ≈ +1% | §7: +0.9% to +1.0% (FactSet 5-yr average) |
-| M2 | Stock move on beat + guidance raise | ≈ +4% | §7: +4.2% (30-day excess return) |
-| M2 | Stock move on miss + guidance cut | −5% to −10% | §7 and the cross-sector defaults |
-| M2 | Weight of the guidance change vs the EPS surprise in the reaction | 2–3× | §7 |
+The **earnings-day move** is the EPS-surprise, guidance and call lines of "What moved the stock": the
+kicks the release itself gives the stock, as an event study's short window measures them. The slower
+re-rating of run-rate earnings, the market and trading noise are left out. A guide reads as a **raise**
+or a **cut** when it is more than 2% above or below the Street's pre-call view (its run-rate model less
+the beat it has learned to expect from you), otherwise **held**. Bots take the default call: guidance
+at their standing cushion, no Q&A.
+
+| Metric | Target | Source |
+|---|---|---|
+| Earnings-day move on an EPS beat (all beats) | +0.5% to +1.5% (aim ≈ +1%) | §7: +0.9% to +1.0% (FactSet 5-yr average) |
+| Earnings-day move on a beat + guidance raise | +3% to +5% (aim ≈ +4%) | §7: +4.2% (30-day excess return) |
+| Earnings-day move on a miss + guidance cut | −10% to −5% | §7 and the cross-sector defaults |
+| Weight of the guide change vs the EPS surprise | 2–3× | §7. Measured as the ratio of OLS slopes of the earnings-day move on the guide change and on the EPS surprise, both winsorized at their ±10% clips. |
+
+The beat rate target (65–80%, aim ~76%) is in the stock behavior table above.
 
 ## Conflicts with the research
 
@@ -90,6 +99,8 @@ These are places where a target departs from the research or the research is not
 
 ## Change log
 
+- M2 (earnings call): the four earnings-reaction targets moved from "Later milestones" into a
+  checked table, with the earnings-day move and guidance-weight measures defined. Beat rate aim ~76%.
 - Rewritten to cite research/gemini-benchmarks.md.
   - TSR median: 6–10% → 7–10%.
   - Median max drawdown: 30–45% → 30–55%.

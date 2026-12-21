@@ -8,6 +8,7 @@ import { dirname } from 'node:path';
 import { industrialCompany, defaultEngineParams, defaultStreetParams } from '../data/industrial';
 import { ALL_STRATEGIES, PROBES, passive, rdHeavy, type Strategy } from './strategies';
 import {
+  earningsReactions,
   dominanceVerdict,
   lagProfile,
   pairedDiff,
@@ -102,13 +103,21 @@ const values: Record<string, number> = {
   buybackLegacyWin:
     results.get('buyback')!.filter((g, i) => g.legacy!.tsr > ref[i]!.legacy!.tsr).length / ref.length,
 };
+const reactions = earningsReactions(all.flatMap((g) => g.earnings), defaultStreetParams.guidanceHoldBand, {
+  surprise: defaultStreetParams.surpriseClip,
+  guide: defaultStreetParams.guidanceClip,
+});
+values.beatMove = reactions.beat;
+values.beatRaiseMove = reactions.beatRaise;
+values.missCutMove = reactions.missCut;
+values.guidanceWeight = reactions.guidanceWeight;
 const benchRows = BENCHMARKS.map((b) => ({ b, v: values[b.id]!, ok: passes(b, values[b.id]!) }));
 const passed = benchRows.filter((r) => r.ok).length;
 
 const lines: string[] = [];
 const w = (s = '') => lines.push(s);
 
-w('# M0 balance report');
+w('# Balance report (M0 engine, through M2)');
 w();
 w(`Company: ${industrialCompany.name} (2 BUs). ${games} games x ${years}-year tenures per strategy, seeds ${seedBase}..${seedBase + games - 1}; each tenure is followed by a ${LEGACY_QUARTERS / 4}-year legacy window under a default (Passive) successor.`);
 w('All strategies play the **same** seeded worlds (macro cycle, demand, pipeline luck, event draws, market noise), so differences come from decisions. Event *odds* depend on the company (a run-down org has more recalls; more R&D bets mean more failed programs).');
@@ -152,11 +161,29 @@ w('| Metric | Simulated | Target | | Source |');
 w('|---|---:|---|---|---|');
 for (const { b, v, ok } of benchRows) w(`| ${b.label} | ${fmtBench(v, b.unit)} | ${rangeText(b)} | ${ok ? 'pass' : '**MISS**'} | ${b.source} |`);
 w();
-w('Source sections refer to [research/gemini-benchmarks.md](../research/gemini-benchmarks.md). Later-milestone targets, not checked yet:');
+w('Source sections refer to [research/gemini-benchmarks.md](../research/gemini-benchmarks.md).');
 w();
-w('| Milestone | Metric | Target | Source |');
-w('|---|---|---|---|');
-for (const t of FUTURE_TARGETS) w(`| ${t.milestone} | ${t.label} | ${t.target} | ${t.source} |`);
+if (FUTURE_TARGETS.length) {
+  w('Later-milestone targets, not checked yet:');
+  w();
+  w('| Milestone | Metric | Target | Source |');
+  w('|---|---|---|---|');
+  for (const t of FUTURE_TARGETS) w(`| ${t.milestone} | ${t.label} | ${t.target} | ${t.source} |`);
+  w();
+}
+
+// ---------------------------------------------------------------- Earnings reactions (M2)
+w('## Earnings reactions (M2)');
+w();
+w("The earnings-day move is the EPS-surprise, guidance and call lines of \"What moved the stock\": the kicks the release itself gives the stock, as an event study's short window measures them. The slower re-rating of run-rate earnings, the market and trading noise are left out. A guide reads as a raise or a cut when it is more than " + pct(defaultStreetParams.guidanceHoldBand, 0) + " above or below the Street's pre-call view (its run-rate model less the beat it has learned to expect from you). Bots take the default call: guidance at their standing cushion, no Q&A.");
+w();
+w('| | Guidance raise | Held | Guidance cut |');
+w('|---|---:|---:|---:|');
+const cell = (k: keyof typeof reactions.means) => `${pp(reactions.means[k])}% (${pct(reactions.shares[k], 0)})`;
+w(`| **EPS beat** | ${cell('beatRaise')} | ${cell('beatHold')} | ${cell('beatCut')} |`);
+w(`| **EPS miss** | ${cell('missRaise')} | ${cell('missHold')} | ${cell('missCut')} |`);
+w();
+w(`Mean earnings-day move in each bucket (share of all quarters in brackets). All beats: ${pp(reactions.beat)}%. OLS weight of the guide change vs the EPS surprise: ${reactions.guidanceWeight.toFixed(2)}x.`);
 w();
 
 // ---------------------------------------------------------------- TSR spread

@@ -7,12 +7,18 @@ import { moveText } from '../../../game/news';
 import { cardView, choiceSummary } from '../../../game/cards';
 import { initiativeTitle, running, withOrders } from '../../../game/initiatives';
 import { ANALYSTS, PEOPLE } from '../../../game/people';
-import { dollars, grade, money, multiple, pct, pctDelta, quarterLabel } from '../../../game/format';
+import { dollars, grade, money, multiple, pct, pctDelta, quarterLabel, quarterTag } from '../../../game/format';
+import { openCommitments } from '../../../game/promises';
+import { guideDef } from '../../../game/call';
+import { credScore } from '../../../game/explain';
+import { guideRead } from '../../../engine/street';
 import { Icon, Row } from '../components/bits';
 import { Scoreboard } from '../components/Scoreboard';
 
 const lastN = (s: Session, n: number) => s.records.slice(-n);
 const sum = (rs: QuarterRecord[], f: (r: QuarterRecord) => number) => rs.reduce((a, r) => a + f(r), 0);
+/** Multiple turns the Street takes off for a habit of beating by too much (design doc §10). */
+const sandbagTurns = (s: Session) => STREET.sandbagPenalty * Math.max(0, s.state.street.avgSurprise - STREET.sandbagTolerance);
 const level = (x: number) => (Math.abs(x - 1) < 0.01 ? 'Baseline' : pctDelta(x - 1, 0));
 
 function Header({ title, when }: { title: string; when?: string }) {
@@ -93,7 +99,7 @@ export function DecisionsTab({ session, onOpenCard, onOpenStrategy }: { session:
           ))}
           <div className="unit-head">Company</div>
           <Row label="Dividend payout">{pct(p.payout)} of earnings</Row>
-          <Row label="Guidance">{p.sandbag >= 0.05 ? 'Low' : p.sandbag > 0.01 ? 'A bit low' : p.sandbag > -0.01 ? 'To plan' : 'Stretch'}</Row>
+          <Row label="Guidance">{s.history.at(-1)?.call ? `${guideDef(s.history.at(-1)!.call!.guide).label}, set on each call` : 'Set on each earnings call'}</Row>
         </div>
         <p className="small muted">Decision cards change these. Everything else runs on the default plan.</p>
       </div>
@@ -162,7 +168,15 @@ export function StreetTab({ session }: { session: Session }) {
         </h1>
         <div className="panel">
           <Row label="EV / EBITDA">{multiple(s.state.street.evMultiple || s.state.street.valuation.baseMultiple)}</Row>
-          <Row label="Credibility">{grade(s.state.street.credibility)}</Row>
+          <Row label="Credibility">
+            <span data-testid="street-cred">
+              {credScore(s.state.street.credibility)} of 100 ({grade(s.state.street.credibility)})
+            </span>
+          </Row>
+          <Row label="Your usual beat over guidance">{pctDelta(s.state.street.guideBeat ?? 0.03)}</Row>
+          <Row label="Sandbagging discount">
+            {sandbagTurns(s) > 0.005 ? <span className="loss">−{sandbagTurns(s).toFixed(1)}x multiple</span> : 'None'}
+          </Row>
           <Row label={t.annualized ? 'Your TSR, per year' : 'Your TSR so far'}>{s.quarter ? pctDelta(t.player) : '—'}</Row>
           <Row label={t.annualized ? 'Peers, per year' : 'Peers so far'}>{s.quarter ? pctDelta(t.peers) : '—'}</Row>
         </div>
@@ -232,6 +246,28 @@ export function StreetTab({ session }: { session: Session }) {
             </div>
           </>
         ) : null}
+        <h2>On the record</h2>
+        {openCommitments(s).length === 0 ? (
+          <p className="small muted">No promises or claims waiting to be checked. What you promise on a call comes due later.</p>
+        ) : (
+          <div className="panel" data-testid="commitments">
+            {openCommitments(s).map((c, i) => (
+              <Row
+                key={i}
+                label={
+                  <span>
+                    {c.promise ? c.text : `Claim: ${c.text}`}
+                    <span className="small muted" style={{ display: 'block' }}>
+                      {c.said}
+                    </span>
+                  </span>
+                }
+              >
+                <span className="muted nowrap">{quarterTag(c.due)}</span>
+              </Row>
+            ))}
+          </div>
+        )}
         <h2>Earnings record</h2>
         {recent.length === 0 ? (
           <p className="small muted">Your first report is at the end of this quarter.</p>
@@ -243,6 +279,7 @@ export function StreetTab({ session }: { session: Session }) {
                   <th>Quarter</th>
                   <th>EPS</th>
                   <th>Street</th>
+                  <th>Guide</th>
                   <th>Stock</th>
                 </tr>
               </thead>
@@ -252,6 +289,7 @@ export function StreetTab({ session }: { session: Session }) {
                     <td>{quarterLabel(r.quarter - 1)}</td>
                     <td className={r.surprise >= 0 ? 'gain' : 'loss'}>{dollars(r.income.adjustedEps)}</td>
                     <td>{dollars(r.consensus)}</td>
+                    <td className={guideRead(r.guideChange, STREET) === 'raise' ? 'gain' : guideRead(r.guideChange, STREET) === 'cut' ? 'loss' : ''}>{guideRead(r.guideChange, STREET)}</td>
                     <td className={r.priceReturn >= 0 ? 'gain' : 'loss'}>{pctDelta(r.priceReturn)}</td>
                   </tr>
                 ))}

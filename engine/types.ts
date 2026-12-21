@@ -136,8 +136,20 @@ export interface StreetParams {
   minMultiple: number;
   maxMultiple: number;
   pipelineCreditWeight: number; // share of R&D-implied growth the Street prices (x credibility)
-  surpriseSensitivity: number; // log-return per unit EPS surprise
+  surpriseSensitivity: number; // log-return per unit EPS surprise (beats)
+  /** Misses are punished harder than beats are rewarded (research §7): multiplier on negative surprises. */
+  missMultiplier: number;
   surpriseClip: number;
+  /**
+   * Log-return per unit change in next-quarter guidance vs the Street's pre-call view (research §7:
+   * weighted 2–3x the EPS surprise). Scaled by credibility: a guide from a trusted team moves more.
+   */
+  guidanceSensitivity: number;
+  /** Cuts are punished harder than raises are rewarded. */
+  guidanceCutMultiplier: number;
+  guidanceClip: number;
+  /** Guide changes smaller than this (either way) read as "held". */
+  guidanceHoldBand: number;
   sentimentPersistence: number;
   idioVol: number; // quarterly idiosyncratic sentiment s.d.
   marketVol: number; // quarterly market-wide multiple s.d. (log)
@@ -313,6 +325,10 @@ export interface SentimentMove {
   events: number;
   /** News beyond the numbers (deal rumors, a voluntary recall, an investor day), from Decisions.extras. */
   news: number;
+  /** Reaction to next quarter's guidance vs the Street's pre-call view (raise, hold, cut). */
+  guidance?: number;
+  /** The earnings call itself: tone and answers to the analysts. */
+  call?: number;
 }
 
 export interface StreetState {
@@ -326,6 +342,11 @@ export interface StreetState {
   credibility: number; // 0..1
   /** EWMA of recent EPS surprises (sandbagging detector). */
   avgSurprise: number;
+  /**
+   * EWMA of how far actual EPS beat your own guidance: the beat the Street has learned to expect, so it
+   * reads a guide against a bar that low (default 0.03 before any history).
+   */
+  guideBeat?: number;
   /** Street's expected long-run growth (historical trend + pipeline credit). */
   expectedGrowth: number;
   /** Part of expectedGrowth that is credit for the visible R&D pipeline. */
@@ -334,6 +355,10 @@ export interface StreetState {
   pricedLeverage: number;
   lastConsensus: number;
   lastGuidance: number;
+  /** Guidance for the coming quarter, issued at the last earnings call (undefined before the first call). */
+  nextGuidance?: number;
+  /** Announced program spend ($M) the coming quarter's guidance already includes. */
+  guidedInvestment?: number;
   /** Announced strategic-program spend last quarter ($M), which analysts model explicitly. */
   lastInvestment?: number;
   lastSurprise: number;
@@ -373,6 +398,14 @@ export interface QuarterRecord {
   guidance: number;
   consensus: number;
   surprise: number;
+  /** Guidance for next quarter, issued on this quarter's call. */
+  nextGuidance: number;
+  /** The Street's view of next quarter going into the call (its run-rate model less your usual beat). */
+  preCallView: number;
+  /** Next quarter's guide vs the pre-call view (+0.03 = a 3% raise). */
+  guideChange: number;
+  /** Credibility before this quarter. */
+  credibilityBefore: number;
   netDebtToEbitda: number;
   evMultiple: number;
   credibility: number;
@@ -419,10 +452,26 @@ export interface Decisions {
   debtChange: number;
   /** Quarterly dividend per share. */
   dividendPerShare: number;
-  /** Guidance issued = internal forecast x (1 - sandbag). */
+  /**
+   * Guidance shading: guidance = management's no-surprise forecast x (1 - sandbag). Used for next
+   * quarter's guide on this quarter's call (unless `call` says otherwise), and for this quarter's guide
+   * when no call has issued one yet (the first quarter).
+   */
   guidanceSandbag: number;
   /** One-off effects from situational decisions (the game's event cards). Bots leave this out. */
   extras?: DecisionExtras;
+  /** The earnings call at the end of the quarter. Default: guide next quarter at `guidanceSandbag`, no Q&A. */
+  call?: CallInput;
+}
+
+/** What management does on the earnings call that closes the quarter. */
+export interface CallInput {
+  /** Shading of next quarter's guidance vs management's own forecast (0.03 = 3% below; negative = stretch). */
+  sandbag: number;
+  /** Log move in the stock from the call itself (tone and answers). */
+  sentiment?: number;
+  /** Change in credibility from the call (tone and answers). */
+  credibility?: number;
 }
 
 /** Changes to one business unit at the start of the quarter. */

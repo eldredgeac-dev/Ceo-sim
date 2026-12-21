@@ -1,72 +1,10 @@
 import { useMemo } from 'react';
 import type { Session } from '../../../game/session';
 import { COMPANY, TENURE_QUARTERS } from '../../../game/session';
-import { ANALYSTS, callSummary, cfoMemo, moveRows, moveStory } from '../../../game/explain';
+import { cfoMemo, moveRows, moveStory } from '../../../game/explain';
 import { dollars, dollarsDelta, grade, money, moneyDelta, pctDelta, points, ptsDelta, quarterLabel, quarterShort, quarterTag } from '../../../game/format';
 import type { RecapItem } from '../../../game/recap';
 import { Voice } from '../components/bits';
-
-/** The earnings call. M1 shows the numbers and one analyst question; live Q&A comes in M2. */
-export function EarningsCall({ session, onNext }: { session: Session; onNext: () => void }) {
-  const c = useMemo(() => callSummary(session), [session]);
-  const a = ANALYSTS[c.analyst];
-  const q = session.quarter - 1;
-  return (
-    <>
-      <header className="topbar">
-        <div className="name">{quarterShort(q)} earnings call</div>
-        <div className="live">
-          <i aria-hidden="true" />
-          Live
-        </div>
-      </header>
-
-      <section className="call-numbers">
-        <div>
-          <div className="lbl">EPS vs. Street {dollars(c.consensus)}</div>
-          <div className="num" data-testid="call-eps">
-            {dollars(c.eps)} <span className={c.epsBeat ? 'beat' : 'miss'}>{c.epsBeat ? 'beat' : 'miss'}</span>
-          </div>
-        </div>
-        <div>
-          <div className="lbl">Revenue vs. {money(c.revenueEstimate)}</div>
-          <div className="num">
-            {money(c.revenue)} <span className={c.revenueBeat ? 'beat' : 'miss'}>{c.revenueBeat ? 'beat' : 'miss'}</span>
-          </div>
-        </div>
-        <div className="wide">{c.guidanceLine}</div>
-      </section>
-
-      <section className="analyst">
-        <div className="analyst-id">
-          <div className="avatar" aria-hidden="true">
-            {a.initials}
-          </div>
-          <div>
-            <div style={{ fontSize: 15, fontWeight: 700 }}>
-              {a.name}, {a.firm}
-            </div>
-            <div className="small" style={{ color: 'var(--night-muted)' }}>
-              {a.stance}
-            </div>
-          </div>
-        </div>
-        <p className="analyst-q">{c.question}</p>
-      </section>
-
-      <section className="answers">
-        <h2>Your answer</h2>
-        <button className="answer" onClick={onNext} data-testid="answer">
-          <span className="a">Stick to the prepared remarks</span>
-          <span className="n">A neutral answer. No effect on the stock or your credibility.</span>
-        </button>
-      </section>
-
-      <div className="spacer" />
-      <div className="call-foot">Credibility {grade(session.state.street.credibility)}. Live Q&amp;A, where answers move the stock, comes in a later update.</div>
-    </>
-  );
-}
 
 export function WhatMoved({ session, onNext }: { session: Session; onNext: () => void }) {
   const r = session.records[session.records.length - 1]!;
@@ -146,9 +84,15 @@ export function WhatMoved({ session, onNext }: { session: Session; onNext: () =>
 const STATUS: Record<string, string> = { running: 'Running', done: 'Done', failed: 'Failed', killed: 'Killed' };
 
 function effectLine(i: RecapItem): string {
-  const parts = [`${moneyDelta(i.revenue)} revenue`, `${dollarsDelta(i.eps)} EPS`, `${ptsDelta(i.margin)} margin`];
+  const operating = Math.abs(i.revenue) >= 0.5 || Math.abs(i.eps) >= 0.005 || Math.abs(i.margin) >= 0.0005;
+  const parts =
+    operating || i.kind !== 'call'
+      ? [`${moneyDelta(i.revenue)} revenue`, `${dollarsDelta(i.eps)} EPS`, `${ptsDelta(i.margin)} margin`]
+      : [];
   if (Math.abs(i.volume) >= 0.0005) parts.push(`${pctDelta(i.volume)} ${i.unitId ? 'unit ' : ''}volume`);
-  return parts.join(', ');
+  const cred = Math.round(i.credibility * 100);
+  if (cred !== 0) parts.push(`${cred > 0 ? '+' : '−'}${Math.abs(cred)} credibility`);
+  return parts.length ? parts.join(', ') : 'No change to results';
 }
 
 /** "Your decisions at work": each active decision and initiative, measured against a replay without it. */
@@ -163,7 +107,7 @@ export function DecisionsAtWork({ session, onNext }: { session: Session; onNext:
       </header>
       <div className="page">
         <p className="small muted" style={{ marginTop: 0 }}>
-          Each line is measured, not estimated: the same world replayed without that one choice. Figures are totals since you made it.
+          Each line is measured, not estimated: the same world replayed without that one choice (for guidance, with the usual cushion; for a call, with only the prepared remarks). Figures are totals since you made it.
         </p>
         {items.length === 0 ? (
           <div className="panel recap-empty" data-testid="recap-empty">
@@ -178,6 +122,7 @@ export function DecisionsAtWork({ session, onNext }: { session: Session; onNext:
                     <span className="muted nowrap">{quarterTag(i.quarter)}</span> {i.title}
                   </span>
                   {i.status ? <span className={`chip ${i.status}`}>{STATUS[i.status]}</span> : null}
+                  {i.kind === 'guidance' || i.kind === 'call' ? <span className="chip running">{i.kind === 'guidance' ? 'Guidance' : 'Call'}</span> : null}
                 </div>
                 <div className="recap-fx">
                   {effectLine(i)} so far

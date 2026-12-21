@@ -14,6 +14,49 @@ export function formConsensus(state: CompanyState, guidance: number, investment 
   return { consensus: c * guidance + (1 - c) * analystModel, analystModel };
 }
 
+/**
+ * The Street's view of next quarter going into the call: its own run-rate model, shaded by the beat
+ * it has learned to expect from you (a habitual sandbagger's guide is read against a lower bar, so
+ * guiding at your usual discount reads as "held", not "cut").
+ */
+export function preCallView(next: CompanyState, investment: number): number {
+  const { analystModel } = formConsensus(next, 0, investment);
+  const habit = clamp(next.street.guideBeat ?? DEFAULT_GUIDE_BEAT, 0, 0.08);
+  return analystModel * (1 - habit);
+}
+
+/** The beat over guidance the Street expects before it has seen any (a typical 3% cushion). */
+export const DEFAULT_GUIDE_BEAT = 0.03;
+
+/** Update the Street's learned beat over guidance. */
+export function nextGuideBeat(prev: number | undefined, actual: number, guidance: number): number {
+  const beat = clamp(epsSurprise(actual, guidance), -0.2, 0.2);
+  return 0.75 * (prev ?? DEFAULT_GUIDE_BEAT) + 0.25 * beat;
+}
+
+/** Next quarter's guide vs the Street's pre-call view: +0.03 = a 3% raise. */
+export function guideChange(guide: number, view: number): number {
+  return (guide - view) / Math.max(Math.abs(view), 0.02);
+}
+
+export type GuideRead = 'raise' | 'hold' | 'cut';
+export function guideRead(change: number, sp: StreetParams): GuideRead {
+  return change > sp.guidanceHoldBand ? 'raise' : change < -sp.guidanceHoldBand ? 'cut' : 'hold';
+}
+
+/** Log-return reaction to the guide: weighted 2–3x the EPS surprise, more when management is trusted. */
+export function guidanceReaction(change: number, credibility: number, sp: StreetParams): number {
+  const x = clamp(change, -sp.guidanceClip, sp.guidanceClip);
+  const trust = 0.4 + credibility;
+  return sp.guidanceSensitivity * trust * x * (x < 0 ? sp.guidanceCutMultiplier : 1);
+}
+
+/** Log-return reaction to the EPS surprise: misses cost more than beats earn. */
+export function surpriseReaction(surprise: number, sp: StreetParams): number {
+  const x = clamp(surprise, -sp.surpriseClip, sp.surpriseClip);
+  return sp.surpriseSensitivity * x * (x < 0 ? sp.missMultiplier : 1);
+}
+
 export function epsSurprise(actual: number, consensus: number): number {
   return (actual - consensus) / Math.max(Math.abs(consensus), 0.02);
 }
@@ -89,11 +132,7 @@ export function fairValuePerShare(v: ValuationInputs, sp: StreetParams): { perSh
 
 /** Sentiment: mean-reverting log deviation from fair value, kicked by EPS surprises and noise. */
 export function nextSentiment(prev: number, surprise: number, z: number, sp: StreetParams): number {
-  return (
-    sp.sentimentPersistence * prev +
-    sp.surpriseSensitivity * clamp(surprise, -sp.surpriseClip, sp.surpriseClip) +
-    sp.idioVol * z
-  );
+  return sp.sentimentPersistence * prev + surpriseReaction(surprise, sp) + sp.idioVol * z;
 }
 
 /**

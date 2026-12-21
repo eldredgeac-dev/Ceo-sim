@@ -52,7 +52,7 @@ describe('"What moved the stock" attribution', () => {
   it('keeps the total when rows are merged for display', () => {
     for (const r of g.records) {
       const rows = moveRows(r);
-      expect(rows.length).toBeLessThanOrEqual(6);
+      expect(rows.length).toBeLessThanOrEqual(8);
       expect(rows.reduce((a, x) => a + x.pts, 0)).toBeCloseTo(r.priceReturn, 3);
       expect(moveStory(r, rows).length).toBeGreaterThan(10);
     }
@@ -178,7 +178,7 @@ describe('game session', () => {
   it('writes the earnings call from the results', () => {
     const s = closeQuarter(newSession(2));
     const c = callSummary(s);
-    expect(c.question.length).toBeGreaterThan(20);
+    expect(c.eps).toBe(s.records[0]!.income.adjustedEps);
     expect(c.epsBeat).toBe(s.records[0]!.surprise >= 0);
   });
 });

@@ -1,5 +1,6 @@
 import type {
   BusinessUnitState,
+  CallInput,
   CompanyConfig,
   CompanyState,
   Decisions,
@@ -21,11 +22,19 @@ import {
   nextMarketFactor,
   nextSentiment,
   capMove,
+  guidanceReaction,
+  guideChange,
+  nextGuideBeat,
+  preCallView,
   smoothBaseMultiple,
+  surpriseReaction,
   updateCredibility,
 } from './street';
 
 export type Policy = (state: CompanyState) => Decisions;
+
+/** Default guidance cushion: guide this far below the internal forecast (research §7: ~76% of companies beat). */
+export const DEFAULT_SANDBAG = 0.036;
 
 /** Default management: baseline spend, no programs, no buybacks, keep the current dividend. */
 export function baselineDecisions(state: CompanyState): Decisions {
@@ -37,7 +46,7 @@ export function baselineDecisions(state: CompanyState): Decisions {
     buyback: 0,
     debtChange: 0,
     dividendPerShare: state.dividendPerShare,
-    guidanceSandbag: 0.03,
+    guidanceSandbag: DEFAULT_SANDBAG,
   };
 }
 
@@ -178,9 +187,39 @@ export function createCompany(
   return state;
 }
 
+/** Next quarter's plan as management forecasts it on the call: this quarter's carried forward, minus one-offs. */
+export function carryForward(d: Decisions): Decisions {
+  const units: Decisions['units'] = {};
+  for (const [id, u] of Object.entries(d.units)) units[id] = { ...u, priceChange: 0 };
+  const out: Decisions = {
+    units,
+    costCutProgram: 0,
+    buyback: 0,
+    debtChange: 0,
+    dividendPerShare: d.dividendPerShare,
+    guidanceSandbag: d.guidanceSandbag,
+  };
+  // Announced programs keep running: their spend is in the plan.
+  const investment = d.extras?.investment ?? 0;
+  if (investment > 0) out.extras = { investment };
+  return out;
+}
+
+/** The guidance this quarter is measured against (see playQuarter, step 1). */
+export function quarterGuidance(state: CompanyState, decisions: Decisions, investment: number, p: EngineParams): number {
+  const issued = state.street.nextGuidance;
+  if (issued !== undefined) {
+    const perShare = (x: number) => (x * (1 - state.config.taxRate)) / state.sharesOutstanding;
+    return issued - perShare(investment - (state.street.guidedInvestment ?? 0));
+  }
+  const forecast = operateQuarter(state, decisions, zeroShocks(state.units.length), p);
+  return forecast.income.adjustedEps * (1 - clamp(decisions.guidanceSandbag, -0.2, 0.5));
+}
+
 /**
- * Play one quarter: management forecasts and guides, the Street sets consensus,
- * the quarter happens, results are reported and the stock reacts.
+ * Play one quarter: the Street sets consensus on the guidance from the last call,
+ * the quarter happens, results are reported, management guides the next quarter on the call
+ * and the stock reacts to all of it.
  */
 export function playQuarter(
   state: CompanyState,
@@ -189,10 +228,10 @@ export function playQuarter(
   p: EngineParams,
   sp: StreetParams,
 ): { state: CompanyState; record: QuarterRecord } {
-  // 1. Guidance: management's own no-surprise forecast of this quarter, shaded by its sandbag.
-  const forecast = operateQuarter(state, decisions, zeroShocks(state.units.length), p);
-  const guidance = forecast.income.adjustedEps * (1 - clamp(decisions.guidanceSandbag, -0.2, 0.5));
+  // 1. Guidance: issued on last quarter's call. Announced program spend the guide did not include
+  //    (or included but stopped) is known to the Street. The first quarter guides off the forecast.
   const investment = Math.max(0, decisions.extras?.investment ?? 0);
+  const guidance = quarterGuidance(state, decisions, investment, p);
   const { consensus } = formConsensus(state, guidance, investment);
 
   // 2. The quarter actually happens.
@@ -202,12 +241,17 @@ export function playQuarter(
   const surprise = epsSurprise(r.income.adjustedEps, consensus);
   // Bad news nobody saw coming costs management some credibility too.
   const extras = decisions.extras ?? {};
+  const call: CallInput = decisions.call ?? { sandbag: decisions.guidanceSandbag };
   const credibility = clamp(
-    updateCredibility(state.street.credibility, surprise) - sp.eventCredibilityHit * r.events.length + (extras.credibility ?? 0),
+    updateCredibility(state.street.credibility, surprise) -
+      sp.eventCredibilityHit * r.events.length +
+      (extras.credibility ?? 0) +
+      (call.credibility ?? 0),
     0.1,
     1,
   );
   const avgSurprise = 0.8 * state.street.avgSurprise + 0.2 * surprise;
+  const guideBeat = nextGuideBeat(state.street.guideBeat, r.income.adjustedEps, guidance);
   const trailing = [
     ...state.trailing,
     { revenue: r.income.revenue, adjEps: r.income.adjustedEps, adjEbitda: r.income.adjustedEbitda },
@@ -252,19 +296,44 @@ export function playQuarter(
   );
   const eventDrag = Math.min(0.35, eventHit);
   const news = clamp(extras.sentiment ?? 0, -0.3, 0.3);
-  const rawSentiment = nextSentiment(state.street.sentiment, surprise, shocks.sentiment, sp) - eventDrag + news;
+  const dps = Math.max(0, decisions.dividendPerShare);
+
+  // 4. The earnings call: management guides next quarter off its own no-surprise forecast (this
+  //    quarter's plan carried forward), and the Street compares the guide with its pre-call view.
+  const nextBase: CompanyState = {
+    ...state,
+    quarter: state.quarter + 1,
+    regime: r.regime,
+    riskFreeRate: r.riskFreeRate,
+    units: r.units,
+    balance: r.balance,
+    sharesOutstanding: r.sharesOutstanding,
+    dividendPerShare: dps,
+    trailing,
+    street: { ...state.street, avgSurprise, guideBeat, expectedGrowth: expected, credibility, lastInvestment: investment },
+  };
+  const nextForecast = operateQuarter(nextBase, carryForward(decisions), zeroShocks(state.units.length), p).income.adjustedEps;
+  const nextGuidance = nextForecast * (1 - clamp(call.sandbag, -0.2, 0.5));
+  const view = preCallView(nextBase, investment);
+  const change = guideChange(nextGuidance, view);
+  const guidanceMove = guidanceReaction(change, credibility, sp);
+  const callMove = clamp(call.sentiment ?? 0, -0.15, 0.15);
+
+  const rawSentiment =
+    nextSentiment(state.street.sentiment, surprise, shocks.sentiment, sp) - eventDrag + news + guidanceMove + callMove;
   const sentimentMove = {
     reversion: (sp.sentimentPersistence - 1) * state.street.sentiment,
-    surprise: sp.surpriseSensitivity * clamp(surprise, -sp.surpriseClip, sp.surpriseClip),
+    surprise: surpriseReaction(surprise, sp),
     noise: sp.idioVol * shocks.sentiment,
     events: -eventDrag,
     news,
+    guidance: guidanceMove,
+    call: callMove,
   };
   const rawPrice = perShare * Math.exp(rawSentiment);
   const rawLogMove = Math.log(rawPrice / state.street.price);
   const price = state.street.price * Math.exp(capMove(rawLogMove, sp));
   const sentiment = Math.log(price / perShare);
-  const dps = Math.max(0, decisions.dividendPerShare);
   const priceReturn = price / state.street.price - 1;
   const totalReturn = (price + dps) / state.street.price - 1;
 
@@ -289,11 +358,14 @@ export function playQuarter(
       baseMultiple,
       credibility,
       avgSurprise,
+      guideBeat,
       expectedGrowth: expected,
       pipelineCredit,
       pricedLeverage,
       lastConsensus: consensus,
       lastGuidance: guidance,
+      nextGuidance,
+      guidedInvestment: investment,
       lastInvestment: investment,
       lastSurprise: surprise,
       evMultiple: multiple,
@@ -315,6 +387,10 @@ export function playQuarter(
     guidance,
     consensus,
     surprise,
+    nextGuidance,
+    preCallView: view,
+    guideChange: change,
+    credibilityBefore: state.street.credibility,
     netDebtToEbitda: r.leverage,
     evMultiple: multiple,
     credibility,
