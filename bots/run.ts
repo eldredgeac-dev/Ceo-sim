@@ -16,7 +16,7 @@ import {
   strategyStats,
   type GameSummary,
 } from './harness';
-import { BENCHMARKS, fmtBench, passes, rangeText } from './benchmarks';
+import { BENCHMARKS, FUTURE_TARGETS, fmtBench, passes, rangeText } from './benchmarks';
 import { percentile, mean, stdev } from '../engine/metrics';
 
 function arg(name: string, fallback: string): string {
@@ -98,6 +98,9 @@ const values: Record<string, number> = {
   h2hMin: minOf(h2h),
   h2hMax: maxOf(h2h),
   buybackRecessionLeverage: stats.find((s) => s.id === 'buyback')!.pctRecessionLeverageAbove35,
+  evMultiple: percentile(all.flatMap((g) => g.evMultiple), 0.5),
+  buybackLegacyWin:
+    results.get('buyback')!.filter((g, i) => g.legacy!.tsr > ref[i]!.legacy!.tsr).length / ref.length,
 };
 const benchRows = BENCHMARKS.map((b) => ({ b, v: values[b.id]!, ok: passes(b, values[b.id]!) }));
 const passed = benchRows.filter((r) => r.ok).length;
@@ -145,9 +148,15 @@ w();
 // ---------------------------------------------------------------- Benchmarks
 w('## Benchmarks');
 w();
-w('| Metric | Simulated | Target | |');
-w('|---|---:|---|---|');
-for (const { b, v, ok } of benchRows) w(`| ${b.label} | ${fmtBench(v, b.unit)} | ${rangeText(b)} | ${ok ? 'pass' : '**MISS**'} |`);
+w('| Metric | Simulated | Target | | Source |');
+w('|---|---:|---|---|---|');
+for (const { b, v, ok } of benchRows) w(`| ${b.label} | ${fmtBench(v, b.unit)} | ${rangeText(b)} | ${ok ? 'pass' : '**MISS**'} | ${b.source} |`);
+w();
+w('Source sections refer to [research/gemini-benchmarks.md](../research/gemini-benchmarks.md). Later-milestone targets, not checked yet:');
+w();
+w('| Milestone | Metric | Target | Source |');
+w('|---|---|---|---|');
+for (const t of FUTURE_TARGETS) w(`| ${t.milestone} | ${t.label} | ${t.target} | ${t.source} |`);
 w();
 
 // ---------------------------------------------------------------- TSR spread

@@ -37,6 +37,8 @@ export interface GameSummary {
   sharesRetired: number;
   bookings: number[];
   pipelineValue: number[];
+  /** EV / run-rate NTM EBITDA the Street applied each quarter. */
+  evMultiple: number[];
   events: { litigation: number; recall: number; programFailure: number };
   /** Org health at the CEO's exit. */
   exitHealth: number;
@@ -116,6 +118,7 @@ export function summarize(g: GameResult, tenure = g.records.length): GameSummary
     sharesRetired: 1 - last.sharesOutstanding / g.final.config.sharesOutstanding,
     bookings: recs.map((r) => r.bookings),
     pipelineValue: recs.map((r) => r.pipelineValue),
+    evMultiple: recs.map((r) => r.evMultiple),
     events: { litigation: count('litigation'), recall: count('recall'), programFailure: count('programFailure') },
     exitHealth: last.health,
     maxRecessionLeverage: Math.max(0, ...recs.filter((r) => r.regime === 'recession').map((r) => r.netDebtToEbitda)),

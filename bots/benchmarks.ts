@@ -1,4 +1,7 @@
-/** Mirrors BENCHMARKS.md. Edit both together. */
+/**
+ * Mirrors BENCHMARKS.md. Edit both together.
+ * `source` names the section of research/gemini-benchmarks.md behind the range, or says why there is none.
+ */
 export interface Benchmark {
   id: string;
   label: string;
@@ -6,27 +9,45 @@ export interface Benchmark {
   max?: number;
   /** How to print values and bounds. */
   unit: 'pct' | 'quarters' | 'x';
+  source: string;
 }
 
 export const BENCHMARKS: Benchmark[] = [
-  { id: 'quarterlySd', label: 'Quarterly total-return s.d.', min: 0.08, max: 0.12, unit: 'pct' },
-  { id: 'annualVol', label: 'Annualized volatility', min: 0.18, max: 0.3, unit: 'pct' },
-  { id: 'bigMoves', label: 'Quarters with a move > 10%', min: 0.2, max: 0.3, unit: 'pct' },
-  { id: 'worstQuarter', label: 'Worst single quarter', min: -0.45, unit: 'pct' },
-  { id: 'bestQuarter', label: 'Best single quarter', max: 0.5, unit: 'pct' },
-  { id: 'medianDrawdown', label: 'Median max drawdown (10 yrs)', min: 0.3, max: 0.45, unit: 'pct' },
-  { id: 'tsrP10', label: '10-yr annualized TSR, p10', min: -0.04, max: 0.0, unit: 'pct' },
-  { id: 'tsrP50', label: '10-yr annualized TSR, median', min: 0.06, max: 0.1, unit: 'pct' },
-  { id: 'tsrP90', label: '10-yr annualized TSR, p90', min: 0.13, max: 0.18, unit: 'pct' },
-  { id: 'negativeShare', label: 'Tenures with negative TSR', min: 0.1, max: 0.25, unit: 'pct' },
-  { id: 'beatRate', label: 'EPS beat rate', min: 0.65, max: 0.8, unit: 'pct' },
-  { id: 'eventShare', label: 'Tenures with >= 1 major adverse event', min: 0.3, max: 0.5, unit: 'pct' },
-  { id: 'fastLag', label: 'Fast levers: quarters to a >1% revenue effect (slowest probe)', max: 2, unit: 'quarters' },
-  { id: 'rdRevenueLag', label: 'R&D: quarters to a >1% revenue effect', min: 4, max: 8, unit: 'quarters' },
-  { id: 'rdLeadLag', label: 'R&D: quarters to a >1% move in a leading indicator', max: 2, unit: 'quarters' },
-  { id: 'h2hMin', label: 'Head-to-head win rate, lowest pair', min: 0.25, unit: 'pct' },
-  { id: 'h2hMax', label: 'Head-to-head win rate, highest pair', max: 0.75, unit: 'pct' },
-  { id: 'buybackRecessionLeverage', label: 'Buyback-heavy: tenures >3.5x ND/EBITDA in a recession', max: 0.1, unit: 'pct' },
+  { id: 'quarterlySd', label: 'Quarterly total-return s.d.', min: 0.08, max: 0.12, unit: 'pct', source: 'Unsourced: follows from annual vol' },
+  { id: 'annualVol', label: 'Annualized volatility', min: 0.18, max: 0.3, unit: 'pct', source: 'Unsourced, provisional (§8 has sector indices only)' },
+  { id: 'bigMoves', label: 'Quarters with a move > 10%', min: 0.2, max: 0.3, unit: 'pct', source: 'Unsourced: design target' },
+  { id: 'worstQuarter', label: 'Worst single quarter', min: -0.45, unit: 'pct', source: 'Unsourced: design cap' },
+  { id: 'bestQuarter', label: 'Best single quarter', max: 0.5, unit: 'pct', source: 'Unsourced: design cap' },
+  { id: 'medianDrawdown', label: 'Median max drawdown (10 yrs)', min: 0.3, max: 0.55, unit: 'pct', source: '§8, §13 (decision: 85% all-stock figure excluded)' },
+  { id: 'tsrP10', label: '10-yr annualized TSR, p10', min: -0.04, max: 0.0, unit: 'pct', source: 'Unsourced, provisional (§8 data gap)' },
+  { id: 'tsrP50', label: '10-yr annualized TSR, median', min: 0.07, max: 0.1, unit: 'pct', source: '§8 (decision: below 12.5% sector index)' },
+  { id: 'tsrP90', label: '10-yr annualized TSR, p90', min: 0.13, max: 0.18, unit: 'pct', source: 'Unsourced (§8 data gap)' },
+  { id: 'negativeShare', label: 'Tenures with negative TSR', min: 0.1, max: 0.25, unit: 'pct', source: 'Unsourced: follows from p10' },
+  { id: 'beatRate', label: 'EPS beat rate', min: 0.65, max: 0.8, unit: 'pct', source: '§7' },
+  { id: 'evMultiple', label: 'EV/EBITDA, median quarter (sanity check)', min: 10, max: 15, unit: 'x', source: '§5 summary table, industrials' },
+  { id: 'eventShare', label: 'Tenures with >= 1 major adverse event', min: 0.3, max: 0.5, unit: 'pct', source: 'Unsourced (§14 covers restatements only)' },
+  { id: 'fastLag', label: 'Fast levers: quarters to a >1% revenue effect (slowest probe)', max: 2, unit: 'quarters', source: 'Unsourced: design target' },
+  { id: 'rdRevenueLag', label: 'R&D: quarters to a >1% revenue effect', min: 4, max: 8, unit: 'quarters', source: 'Unsourced: design target' },
+  { id: 'rdLeadLag', label: 'R&D: quarters to a >1% move in a leading indicator', max: 2, unit: 'quarters', source: 'Unsourced: design target' },
+  { id: 'h2hMin', label: 'Head-to-head win rate, lowest pair', min: 0.25, unit: 'pct', source: 'Unsourced: balance target' },
+  { id: 'h2hMax', label: 'Head-to-head win rate, highest pair', max: 0.75, unit: 'pct', source: 'Unsourced: balance target' },
+  { id: 'buybackRecessionLeverage', label: 'Buyback-heavy: tenures >3.5x ND/EBITDA in a recession', max: 0.1, unit: 'pct', source: '§4 (3.5x = top of industrial range)' },
+  { id: 'buybackLegacyWin', label: 'Buyback-heavy legacy TSR beats Passive (exit at yr 10)', min: 0.45, max: 0.6, unit: 'pct', source: 'Unsourced: balance target' },
+];
+
+/** Targets for later milestones: listed in the report, not checked yet. */
+export interface FutureTarget {
+  milestone: string;
+  label: string;
+  target: string;
+  source: string;
+}
+
+export const FUTURE_TARGETS: FutureTarget[] = [
+  { milestone: 'M2', label: 'Stock move on an EPS beat', target: '≈ +1%', source: '§7' },
+  { milestone: 'M2', label: 'Stock move on beat + guidance raise', target: '≈ +4%', source: '§7' },
+  { milestone: 'M2', label: 'Stock move on miss + guidance cut', target: '−5% to −10%', source: '§7' },
+  { milestone: 'M2', label: 'Weight of guidance change vs EPS surprise in the reaction', target: '2–3×', source: '§7' },
 ];
 
 export function fmtBench(v: number, unit: Benchmark['unit']): string {

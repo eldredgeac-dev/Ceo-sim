@@ -124,6 +124,12 @@ export interface StreetParams {
   distressSlope: number;
   /** Leverage penalties are multiplied by this in a recession (credit fear). */
   recessionLeverageMultiplier: number;
+  /**
+   * Per-quarter rate at which the Street forgives past leverage. Priced leverage jumps
+   * up with reported leverage at once but falls back only at this rate: the market
+   * prices the balance-sheet policy it has seen, not one quarter's ratio.
+   */
+  leverageForgiveness: number;
   idleCashHaircut: number; // value lost on cash above operating needs
   rdAddBackWeight: number; // share of above-baseline R&D the Street treats as investment (x credibility)
   multipleSmoothing: number; // per-quarter weight of the regime multiple (market anticipates slowly)
@@ -286,6 +292,8 @@ export interface StreetState {
   expectedGrowth: number;
   /** Part of expectedGrowth that is credit for the visible R&D pipeline. */
   pipelineCredit: number;
+  /** Leverage the Street prices: the worst recent leverage, forgiven slowly. */
+  pricedLeverage: number;
   lastConsensus: number;
   lastGuidance: number;
   lastSurprise: number;

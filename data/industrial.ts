@@ -112,6 +112,7 @@ export const defaultStreetParams: StreetParams = {
   distressStart: 4.0,
   distressSlope: 2.5,
   recessionLeverageMultiplier: 2,
+  leverageForgiveness: 0.025, // half-life ~7 years: a deleveraging must outlast a cycle to be believed
   idleCashHaircut: 0.05,
   rdAddBackWeight: 0.8,
   multipleSmoothing: 0.35,
