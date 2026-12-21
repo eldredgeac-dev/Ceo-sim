@@ -5,6 +5,7 @@
 import type { Decisions, UnitShock } from '../engine/types';
 import type { RivalEffect, RivalMoveKind } from './rivals';
 import type { Policy, Session } from './session';
+import type { DivId, WorkforceFx } from './workforce';
 
 /** A delayed effect of a past choice, waiting to come back. */
 export interface Pending {
@@ -55,6 +56,24 @@ export interface Fx {
   flags: Record<string, number>;
   /** Where this quarter's news sentiment came from (card titles, headlines). */
   news: { label: string; v: number }[];
+  /** Effects on the workforce: morale, pay, talent, off-cycle grants (M3). */
+  wf: WorkforceFx;
+}
+
+/** Morale points now, for the company or one division. */
+export function morale(fx: Fx, pts: number, div?: DivId): void {
+  if (!div) fx.wf.morale = (fx.wf.morale ?? 0) + pts;
+  else (fx.wf.div ??= {})[div] = (fx.wf.div[div] ?? 0) + pts;
+}
+
+/** Talent quality change in a division. */
+export function talent(fx: Fx, div: DivId, x: number): void {
+  (fx.wf.quality ??= {})[div] = (fx.wf.quality[div] ?? 0) + x;
+}
+
+/** Workforce levers: pay vs market (0.01 = +1%), an off-cycle grant ($M), systems, controls. */
+export function people(fx: Fx, key: 'pay' | 'grant' | 'systems' | 'controls', v: number): void {
+  fx.wf[key] = (fx.wf[key] ?? 0) + v;
 }
 
 export function unit(fx: Fx, id: string): UnitShock {

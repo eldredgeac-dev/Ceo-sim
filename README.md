@@ -2,7 +2,7 @@
 
 CEO/CFO career simulator. See [GAME_DESIGN.md](GAME_DESIGN.md) for the design.
 
-## Status: M2, the earnings call, plus the playtest fixes (GAME_DESIGN.md §16)
+## Status: M3, workforce, morale and retention (GAME_DESIGN.md §6.4)
 
 A 5-year Quick Play tenure as CEO of Minnesota Coatings & Adhesives, against three named rivals. Each quarter:
 
@@ -12,15 +12,17 @@ A 5-year Quick Play tenure as CEO of Minnesota Coatings & Adhesives, against thr
 4. **Your decisions at work:** each active decision and initiative with its effect so far on revenue, EPS, margin, volume and the stock, measured by replaying the seeded game without that one choice (`game/recap.ts`).
 5. **What moved the stock:** the quarter's price move split into causes that add up exactly to the move (`engine/attribution.ts`), with the market and luck always on their own lines. Luck is measured by replaying the quarter without company-specific randomness.
 
-**Strategic initiatives** (`game/initiatives.ts`): the Strategy screen offers 12 multi-quarter programs (pricing excellence, 80-20, a product push, a new region, sales expansion, digital/IT, a cost reset, working capital, bolt-on M&A, an R&D platform, automation, customer experience). Each has upfront and per-quarter costs, a 2–8 quarter duration, milestones, a gate where it can fail and a payoff that varies around plan. You run 2 at once in year 1 and 3 after, and can start, scale up or kill one at the start of any quarter. A completed program beats not running it in 60–86% of seeds, never all of them.
+**Strategic initiatives** (`game/initiatives.ts`): the Strategy screen offers 12 multi-quarter programs (pricing excellence, 80-20, a product push, a new region, sales expansion, digital/IT, a cost reset, working capital, bolt-on M&A, an R&D platform, automation, customer experience). Each has upfront and per-quarter costs, a 2–8 quarter duration, milestones, a gate where it can fail and a payoff that varies around plan. You run 2 at once in year 1 and 3 after, and can start, scale up or kill one at the start of any quarter. A completed program beats not running it in about 52–80% of seeds, never all of them.
 
 **Operating scoreboard** (`game/kpis.ts`, Company tab): revenue and orders, book-to-bill and backlog, sales and R&D pipelines (R&D programs by stage with launch quarter and revenue), gross margin, SG&A % and SG&A vs revenue growth, R&D %, capex, FCF and leverage, each with an 8-quarter sparkline. A metric turns amber or red outside the BENCHMARKS.md industrial range or after 3 quarters moving the wrong way.
 
-**Situations** (`game/events.ts`, `game/events2.ts`): 51 event cards in 8 categories (customers, supply chain, people, product & R&D, competitors, regulatory & legal, finance & capital, opportunities), drawn by the state of the game (macro phase, margins, leverage, org health, recent choices, what the rivals just did). Examples: a key customer threatening to leave, a supplier price spike, a quality defect, a union contract, a rival's price cut, a takeover rumor, a big contract, a rival stumbling, a bolt-on for sale. Each has two or three real choices plus a default that is what happens if you let it ride. A situation never comes back within 8 quarters, a category never comes two quarters running (at most 2 in any 6), union and labor cards come at most once every 6 quarters and bids once every 4.
+**Situations** (`game/events.ts`, `game/events2.ts`): 51 event cards in 8 categories (plus 8 people cards that only come up when the workforce gives them a reason) (customers, supply chain, people, product & R&D, competitors, regulatory & legal, finance & capital, opportunities), drawn by the state of the game (macro phase, margins, leverage, org health, recent choices, what the rivals just did). Examples: a key customer threatening to leave, a supplier price spike, a quality defect, a union contract, a rival's price cut, a takeover rumor, a big contract, a rival stumbling, a bolt-on for sale. Each has two or three real choices plus a default that is what happens if you let it ride. A situation never comes back within 8 quarters, a category never comes two quarters running (at most 2 in any 6), union and labor cards come at most once every 6 quarters and bids once every 4.
 
 **Consequences** (`game/consequences.ts`): many choices schedule a delayed effect that resolves 1–4 quarters later as its own card (strike, plant outage, a margin promise coming due, integration trouble) or as a headline. Each one names the decision that caused it. The Decisions tab lists what could still come back.
 
 **Rivals** (`game/rivals.ts`): Vantrell (matches price moves), Ostrander (opportunist: picks off customers and engineers), Bramwell (leveraged discounter). Each is a full engine company in the same macro world with its own luck. They answer your price moves (match, hold or undercut), start price cuts, court your customers, poach engineers and bid for the same deals. They are the peer group for TSR, on the chart and on the Street tab. They follow your price raises only by matching them (a visible move), and their managements run improvement programs of their own, so running programs keeps pace and running them well gets ahead. Over 300 bot tenures, deliberate play beats the rivals by a median 3.3 pts/yr and in about 64% of games; autopilot and random play lose.
+
+**Workforce** (`game/workforce.ts`, `app/src/screens/Plan.tsx`, M3): seven divisions (sales, customer support, R&D/engineering, manufacturing/ops, IT, marketing, G&A), each with headcount, morale and talent quality. Staffing has diminishing returns both ways; cutting IT or G&A saves money now and slowly runs down systems and controls (slower work everywhere, more cyber and outage cards, leaking costs, worse recruiting). Company morale (0–100) follows pay vs market, bonus, equity, culture spend, layoffs, wins, the stock and workload; low morale raises attrition, which drains talent and costs recruiting time and money. Each Year's Q1 brings the **annual plan** (headcount by division, raise, bonus pool, equity pool and refresh, culture), drafted by the CHRO so keeping it takes one tap. Equity grants hold people but add stock-based comp and dilution (the default lands at the industrial ~0.9% of revenue and ~0.8% a year); underwater grants lose their hold until refreshed. People cards (`game/events3.ts`) react to morale, attrition, pay, underwater grants, IT and controls. Morale, attrition, headcount, SBC and dilution are on the scoreboard, and a plan that differs from the CHRO's is measured in "Your decisions at work".
 
 The game saves after every step (IndexedDB, with a localStorage fallback) and resumes where you left off. The target screens are in [design/](design/).
 
@@ -39,6 +41,8 @@ game/     the playable session on top of the engine (no DOM)
   promises.ts      promises and spin from the call, resolved through the consequence queue
   events.ts        situational cards, part 1, and the categories
   events2.ts       situational cards, part 2, and their consequences
+  events3.ts       people cards that react to the workforce (M3)
+  workforce.ts     divisions, morale, attrition, talent, pay, equity grants, SBC and dilution; the annual plan
   initiatives.ts   strategic initiatives: menu, bandwidth, milestones, payoffs
   kpis.ts          the operating scoreboard and its benchmark flags
   recap.ts         exact replay of a logged game; "Your decisions at work" by counterfactual
@@ -51,9 +55,10 @@ game/     the playable session on top of the engine (no DOM)
 app/      React + TypeScript + Vite PWA (phone-first)
 data/     industrial company (2 BUs) and all tuning parameters
 bots/     4 engine strategies + 2 lever probes, batch harness, benchmarks check, balance report;
-          players.ts: game-level players (deliberate, autopilot, random, fixed positions, simple rules)
+          players.ts: game-level players (deliberate, autopilot, random, fixed positions, simple rules,
+          fixed workforce plans)
 tests/    unit tests: accounting identities, engine levers, attribution, game session, chart, core pass 2, M2 call,
-          the playtest fixes (known-issues.test.ts)
+          the playtest fixes (known-issues.test.ts), M3 workforce (workforce.test.ts)
 e2e/      Playwright tests at the phone viewport (390x844)
 design/   target screens for M1
 reports/  latest balance report

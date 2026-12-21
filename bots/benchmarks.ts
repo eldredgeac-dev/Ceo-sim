@@ -8,7 +8,7 @@ export interface Benchmark {
   min?: number;
   max?: number;
   /** How to print values and bounds. */
-  unit: 'pct' | 'quarters' | 'x' | 'pts' | 'count';
+  unit: 'pct' | 'quarters' | 'x' | 'pts' | 'count' | 'score';
   source: string;
 }
 
@@ -47,6 +47,13 @@ export const BENCHMARKS: Benchmark[] = [
   { id: 'ruleH2hMin', label: 'Deliberate play beats every fixed position and simple rule (lowest same-seed win rate)', min: 0.6, unit: 'pct', source: 'Unsourced: playtest finding (§16)' },
   { id: 'callDominant', label: 'Call styles: "always candid / spin / promise" that dominate', max: 0, unit: 'count', source: 'Unsourced: design target' },
   { id: 'openingDominant', label: 'Opening R&D card: answers that dominate', max: 0, unit: 'count', source: 'Unsourced: design target (§16)' },
+  // Workforce (M3): the careful plan's people numbers, and no fixed workforce rule dominating.
+  { id: 'sbcPct', label: 'Deliberate play: stock-based comp, % of revenue', min: 0.005, max: 0.015, unit: 'pct', source: '§3: Damodaran machinery 0.92%, chemicals 0.47–0.68%, electrical 1.36%' },
+  { id: 'dilution', label: 'Deliberate play: gross dilution a year', min: 0.005, max: 0.012, unit: 'pct', source: '§3: accounting-reconciled ~0.5–1.2% (midpoint +0.8%)' },
+  { id: 'attrition', label: 'Deliberate play: voluntary attrition a year', min: 0.08, max: 0.16, unit: 'pct', source: '§2: Mercer all-US avg 12.3%, BLS manufacturing quits ~17%' },
+  { id: 'morale', label: 'Deliberate play: average morale (0–100)', min: 55, max: 75, unit: 'score', source: 'Unsourced: design target (65 = an ordinary company)' },
+  { id: 'workforceDominant', label: 'Workforce plans: fixed rules that dominate (max equity, cut, pay top, ...)', max: 0, unit: 'count', source: 'Unsourced: design target (M3)' },
+  { id: 'workforceH2hMin', label: 'Deliberate plan vs each fixed workforce rule (lowest same-seed win rate)', min: 0.5, unit: 'pct', source: 'Unsourced: design target (M3)' },
 ];
 
 /** Targets for later milestones: listed in the report, not checked yet. */
@@ -65,6 +72,7 @@ export function fmtBench(v: number, unit: Benchmark['unit']): string {
   if (unit === 'quarters') return `Q${v}`;
   if (unit === 'pts') return `${v >= 0 ? '+' : '−'}${Math.abs(v * 100).toFixed(1)} pts/yr`;
   if (unit === 'count') return `${v}`;
+  if (unit === 'score') return v.toFixed(0);
   return `${v.toFixed(2)}x`;
 }
 

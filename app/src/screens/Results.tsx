@@ -92,6 +92,9 @@ function effectLine(i: RecapItem): string {
   if (Math.abs(i.volume) >= 0.0005) parts.push(`${pctDelta(i.volume)} ${i.unitId ? 'unit ' : ''}volume`);
   const cred = Math.round(i.credibility * 100);
   if (cred !== 0) parts.push(`${cred > 0 ? '+' : '−'}${Math.abs(cred)} credibility`);
+  const mor = Math.round(i.morale ?? 0);
+  if (mor !== 0) parts.push(`${mor > 0 ? '+' : '−'}${Math.abs(mor)} morale`);
+  if (Math.abs(i.shares ?? 0) >= 0.0005) parts.push(`${pctDelta(i.shares ?? 0)} shares`);
   return parts.length ? parts.join(', ') : 'No change to results';
 }
 
@@ -107,7 +110,7 @@ export function DecisionsAtWork({ session, onNext }: { session: Session; onNext:
       </header>
       <div className="page">
         <p className="small muted" style={{ marginTop: 0 }}>
-          Each line is measured, not estimated: the same world replayed without that one choice (for guidance, with the usual cushion; for a call, with only the prepared remarks). Figures are totals since you made it.
+          Each line is measured, not estimated: the same world replayed without that one choice (for guidance, with the usual cushion; for a call, with only the prepared remarks; for a people plan, with the CHRO’s). Figures are totals since you made it.
         </p>
         {items.length === 0 ? (
           <div className="panel recap-empty" data-testid="recap-empty">
@@ -123,6 +126,7 @@ export function DecisionsAtWork({ session, onNext }: { session: Session; onNext:
                   </span>
                   {i.status ? <span className={`chip ${i.status}`}>{STATUS[i.status]}</span> : null}
                   {i.kind === 'guidance' || i.kind === 'call' ? <span className="chip running">{i.kind === 'guidance' ? 'Guidance' : 'Call'}</span> : null}
+                  {i.kind === 'plan' ? <span className="chip running">People</span> : null}
                 </div>
                 <div className="recap-fx">
                   {effectLine(i)} so far

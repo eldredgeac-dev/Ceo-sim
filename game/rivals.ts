@@ -253,6 +253,10 @@ export function rivalInitiatives(rivals: RivalState[], regime: MacroRegime, quar
   return out;
 }
 
+/** The industrial norm for stock comp (BENCHMARKS.md): the rivals' managements pay it every year. */
+const RIVAL_SBC = 0.009;
+const RIVAL_DILUTION = 0.008;
+
 /** Play one quarter for every rival. */
 export function stepRivals(
   rivals: RivalState[],
@@ -300,6 +304,12 @@ export function stepRivals(
       dividendPerShare: r.state.dividendPerShare,
       guidanceSandbag: DEFAULT_SANDBAG,
       extras: { units: shocks, acquisition },
+      // Rivals pay the industrial norm in stock too: SBC about 0.9% of revenue, about 0.8% dilution a year.
+      workforce: {
+        sbc: RIVAL_SBC * r.state.units.reduce((a, u) => a + u.quarterlyRevenue, 0),
+        opex: -RIVAL_SBC * r.state.units.reduce((a, u) => a + u.quarterlyRevenue, 0),
+        sharesIssued: (RIVAL_DILUTION / 4) * r.state.sharesOutstanding,
+      },
     };
     const prevRevenue = r.state.trailing[r.state.trailing.length - 1]!.revenue;
     const out = playQuarter(r.state, d, rivalShocks(seed, i, quarters, playerShocks, quarter), defaultEngineParams, defaultStreetParams);

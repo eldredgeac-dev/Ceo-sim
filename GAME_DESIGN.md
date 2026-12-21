@@ -143,6 +143,37 @@ Each division has **headcount, morale, and talent quality**. Under- or over-staf
 
 This is a strong built-in tension loop: stock falls → grants underwater → attrition → execution slips → stock falls.
 
+### 6.4 As built in M3
+- **Seven divisions** (`game/workforce.ts`), each with headcount, a morale modifier and talent quality (0.6–1.25).
+  Sales and R&D headcount follow their spend; the other five are set in the plan. Output per division is staffing
+  (a curve with diminishing returns both ways: each cut hurts more than the last, each extra hire adds less) ×
+  talent × morale × IT tools, with gains above a normal team halved. Sales, support and marketing move volume;
+  ops moves gross margin; R&D moves program progress.
+- **IT and G&A are slow traps.** Cutting them saves payroll at once. IT systems and finance controls then decay
+  about 10% of the gap a quarter: every team works slower, cyber and IT-outage cards come up more, weak controls
+  leak money (billing errors, procurement) and recruiting gets less efficient. A material-weakness card can follow.
+- **Morale** (0–100, 65 = an ordinary company) moves 35% a quarter toward a target set by pay vs market, bonus,
+  equity hold, culture spend, the stock's year, workload and staffing, layoffs (remembered, fading) and the regime,
+  plus one-off shocks from beats and misses, milestones and card choices. **Attrition** = the division's normal
+  rate × morale × pay × equity hold × the job market. Attrition above normal drains talent; leavers cost recruiting
+  time and money; layoffs cost severance (≈30% of a year's pay) and morale.
+- **The annual plan** (Q1 each year): headcount by division (70–130% of need), raise, bonus pool, equity pool and an
+  optional refresh grant, culture spend. The CHRO drafts a sensible default (market raise, target bonus, the 0.9%
+  equity norm, refresh only when most grants are underwater), so keeping it takes one tap.
+- **Equity**: grants vest over 3 years, expensed straight-line as SBC (non-cash, credited to equity, inside adjusted
+  EPS as 95% of industrials report it) and issued as shares. The default plan lands at the industrial benchmarks
+  (BENCHMARKS.md: SBC ~0.9% of revenue, gross dilution ~0.8% a year). A grant's hold depends on the price vs its
+  grant price; underwater grants hold much less, and a refresh restores it at the cost of more SBC and dilution.
+- **People cards** (`game/events3.ts`) react to the workforce: an attrition wave, viral bad reviews, a union drive
+  (and a strike), a top-workplace award, underwater grants, a wage war, an IT outage and a controls weakness.
+- On the scoreboard: morale, attrition, headcount, SBC % of revenue and dilution, with flags. In "Your decisions at
+  work" a plan that differs from the CHRO's is measured like any other decision, against the default plan.
+- **Balance** (300 bot tenures per plan, same seeds): no fixed workforce rule dominates. Always max equity
+  (−0.2 pts/yr mean edge; SBC 2.6% of revenue, dilution 2.4% a year) and cutting IT and G&A (−0.3) give back
+  what they save or buy; always cutting collapses morale (35) and attrition (46%) and loses 7 pts a year. Paying
+  top of market keeps morale at 82 and attrition at 7% but costs its edge in a bad draw; never granting equity
+  saves SBC but loses people. The careful plan lands at SBC 1.0%, dilution 0.9%, attrition 12.7%, morale 66.
+
 ## 7. M&A and divestitures
 
 ### 7.1 Deal flow by size
@@ -253,7 +284,7 @@ Channel stuffing, aggressive accounting estimates, deferred maintenance capex, c
 | Fun pass | Variety and consequences | Situational cards, delayed consequences, three named rivals, quarterly headlines |
 | Core pass 2 | Steer, see, learn (§3a) | Strategic initiatives, operating scoreboard, "Your decisions at work", ~50-card balanced deck |
 | M2 | Earnings call + guidance credibility | Guidance and tone before the call, 2–3 named analysts with results-driven questions, candid/spin/promise answers, visible credibility score, promises in the consequence queue, sandbagging multiple penalty (§10) |
-| M3 | Workforce: divisions, morale, attrition, comp, equity/dilution | Annual planning screen |
+| **M3** | Workforce: divisions, morale, attrition, comp, equity/dilution | Annual planning screen. *Built* (§6.4) |
 | M4 | Exec team + delegation/auto policies | |
 | M5 | Capital structure + macro | Bonds, ratings, buybacks, dividends |
 | M6 | BUs, R&D → new BU, divestitures | |
@@ -265,7 +296,7 @@ Channel stuffing, aggressive accounting estimates, deferred maintenance capex, c
 
 **Rule:** after M1 and every 2 milestones after that, do a real playtest on the phone. If it's not fun yet, fix the core before adding systems.
 
-## 16. Known issues (fixed after M2)
+## 16. Known issues
 
 Found in the core pass 2 playtest and fixed in one pass after M2. `npm run balance` now checks all three with game-level
 bots (`bots/players.ts`) that play full Quick Play tenures through the same session API as the app. Numbers below are
@@ -290,7 +321,7 @@ from the latest report (300 games per player, the same seeds for every player).
    - **Rivals improve too.** Each rival's management runs its own improvement programs: a steady margin and growth
      inflow that builds to a plateau. Running programs keeps you level with peers; running them well, with good
      cards and a good call, pulls you ahead. Program payoffs were trimmed by 25% to match. A completed program
-     still beats not running it in 60–86% of seeds, depending on the program.
+     still beats not running it in about 52–80% of seeds, depending on the program (rechecked after M3).
    - **Credibility is a scarce resource.** It tops out at 0.95 however the call goes. Candor adds little once the
      Street already trusts you. A broken promise costs more (credibility −0.15, stock −5%). So "always candid" and
      "always promise" each lose to a mix that is candid on bad news, promises only targets inside the plan and
@@ -303,6 +334,10 @@ from the latest report (300 games per player, the same seeds for every player).
    **double down**, or **keep the bet** (the default). If you keep or double the bet, the scoreboard flag says so
    ("Your call in Y1 Q1: you kept the inherited bet on Advanced Materials") and stays amber, never red. No answer
    dominates: each one's median edge lands between +3.0 and +3.8 pts/yr.
+
+4. **Forecasts on decision screens may be too precise.** *Open (found in M3).* The decision and plan screens show
+   point forecasts (EPS over 4 quarters, morale in a year, the plan's cash cost) as if the CFO knew them exactly.
+   Consider showing ranges, and making their accuracy depend on the CFO's skill, in M4 with the exec team.
 
 Still open: autopilot now loses about 5 pts/yr, which may feel harsh for players who use it to move quickly (§3,
 "a quarter in under 2 minutes on autopilot"). Worth checking in the next playtest.

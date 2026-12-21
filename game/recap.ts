@@ -8,12 +8,13 @@ import { dollars, quarterShort } from './format';
 import { closeQuarter, newSession, startNextQuarter, type QuarterLog, type Session } from './session';
 import { defaultCall, guideDef, type CallLog } from './call';
 import { ANALYSTS } from './people';
+import { planSummary, samePlan } from './workforce';
 
 /**
  * One choice to take back in a counterfactual run: a card, an initiative, or a call's guidance
  * (back to the default cushion) or answers (back to the prepared remarks, no promises).
  */
-export type Mutation = { cardId: string } | { initiativeId: string } | { callQuarter: number; part: 'guide' | 'answers' };
+export type Mutation = { cardId: string } | { initiativeId: string } | { callQuarter: number; part: 'guide' | 'answers' } | { planQuarter: number };
 
 /** The guide the autopilot would have given. */
 export const DEFAULT_GUIDE = defaultCall(guideDef('conservative').sandbag).guide;
@@ -46,7 +47,9 @@ export function replayFrom(from: Session, history: QuarterLog[], upTo: number, m
     const log = history[s.quarter]!;
     let cards = s.cards;
     if (m && 'cardId' in m) cards = cards.map((c) => (c.id === m.cardId ? { ...c, choice: 'pass' } : c));
-    s = closeQuarter({ ...s, cards, orders: mutateOrders(log.orders, s.quarter, m) }, mutateCall(log.call, s.quarter, m));
+    // The annual plan as logged, or (when it is the choice taken back) the CHRO's default for that briefing.
+    const plan = m && 'planQuarter' in m && m.planQuarter === s.quarter ? s.planDefault : (log.plan ?? s.plan);
+    s = closeQuarter({ ...s, cards, plan, orders: mutateOrders(log.orders, s.quarter, m) }, mutateCall(log.call, s.quarter, m));
     if (s.quarter >= upTo) return s;
     s = startNextQuarter(s, history[s.quarter]!.cards);
   }
@@ -61,7 +64,7 @@ export interface RecapItem {
   id: string;
   /** Quarter the choice was made (0-based). */
   quarter: number;
-  kind: 'initiative' | 'card' | 'guidance' | 'call';
+  kind: 'initiative' | 'card' | 'guidance' | 'call' | 'plan';
   title: string;
   /** For initiatives: running, done, failed or killed. */
   status?: string;
@@ -79,9 +82,13 @@ export interface RecapItem {
   credibility: number;
   /** Quarters measured. */
   quarters: number;
+  /** Company morale difference now (points on the 0–100 score). */
+  morale: number;
+  /** Share count difference now (0.01 = 1% more shares: dilution). */
+  shares: number;
 }
 
-/** What to measure: initiatives still in play, and non-default choices from the last 4 quarters. */
+/** What to measure: initiatives still in play, and non-default choices from the last 4 quarters (annual plans: the last year's). */
 export function recapTargets(s: Session): { id: string; quarter: number; kind: RecapItem['kind']; title: string; status?: string; unitId?: string; m: Mutation }[] {
   const out: ReturnType<typeof recapTargets> = [];
   for (const a of s.initiatives) {
@@ -96,6 +103,10 @@ export function recapTargets(s: Session): { id: string; quarter: number; kind: R
       const ch = log.choices.find((x) => x.kind === c.kind && x.unitId === c.unitId);
       const t = { id: c.id, quarter: log.quarter, kind: 'card' as const, title: `${ch?.title ?? c.kind}: ${ch?.label ?? c.choice}`, m: { cardId: c.id } };
       out.push(c.unitId ? { ...t, unitId: c.unitId } : t);
+    }
+    // The annual plan, if it departs from the CHRO's default.
+    if (log.plan && log.planDefault && !samePlan(log.plan, log.planDefault)) {
+      out.push({ id: `plan-${log.quarter}`, quarter: log.quarter, kind: 'plan', title: `Annual plan: ${planSummary(log.plan, log.planDefault)}`, m: { planQuarter: log.quarter } });
     }
     // The call: the guide (if not the default cushion) and the answers, each measured on its own.
     const call = log.call;
@@ -121,7 +132,7 @@ const ebitdaMargin = (s: Session) => {
 };
 
 /** The effect of one choice: actual minus the counterfactual, over the quarters since it was made. */
-export function measure(actual: Session, cf: Session, since: number, unitId?: string): Pick<RecapItem, 'revenue' | 'eps' | 'margin' | 'volume' | 'price' | 'credibility' | 'quarters'> {
+export function measure(actual: Session, cf: Session, since: number, unitId?: string): Pick<RecapItem, 'revenue' | 'eps' | 'margin' | 'volume' | 'price' | 'credibility' | 'quarters' | 'morale' | 'shares'> {
   let revenue = 0;
   let eps = 0;
   for (let q = since; q < actual.quarter; q++) {
@@ -136,6 +147,8 @@ export function measure(actual: Session, cf: Session, since: number, unitId?: st
     price: actual.state.street.price / cf.state.street.price - 1,
     credibility: actual.state.street.credibility - cf.state.street.credibility,
     quarters: actual.quarter - since,
+    morale: actual.workforce.morale - cf.workforce.morale,
+    shares: actual.state.sharesOutstanding / cf.state.sharesOutstanding - 1,
   };
 }
 

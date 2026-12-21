@@ -203,6 +203,11 @@ export function carryForward(d: Decisions): Decisions {
   // Announced programs keep running: their spend is in the plan.
   const investment = d.extras?.investment ?? 0;
   if (investment > 0) out.extras = { investment };
+  // Payroll, grants vesting and productivity carry on; severance is a one-off.
+  if (d.workforce) {
+    const { severance: _severance, ...recurring } = d.workforce;
+    out.workforce = recurring;
+  }
   return out;
 }
 

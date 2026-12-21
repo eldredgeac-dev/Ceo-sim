@@ -7,6 +7,7 @@ import { industrialCompany as COMPANY } from '../data/industrial';
 import type { CardView } from './cards';
 import { MORE_CONSEQUENCES, MORE_EVENTS } from './events2';
 import { CALL_CONSEQUENCES } from './promises';
+import { PEOPLE_CONSEQUENCES, PEOPLE_EVENTS } from './events3';
 import { EVENT_DEFS, ebitdaMargin, unitName, unitShort, type EventDef } from './events';
 import { add, shock, toRival, type Fx, type Note, type Pending } from './fx';
 import { money } from './format';
@@ -364,9 +365,9 @@ export const CONSEQUENCE_CARDS: Record<string, EventDef> = {
 
 /** Every situational card: dealt events plus consequence cards. */
 /** Every situation that can be dealt by weight. */
-export const DRAWABLE: Record<string, EventDef> = { ...EVENT_DEFS, ...MORE_EVENTS };
+export const DRAWABLE: Record<string, EventDef> = { ...EVENT_DEFS, ...MORE_EVENTS, ...PEOPLE_EVENTS };
 export const SITUATION_DEFS: Record<string, EventDef> = { ...DRAWABLE, ...CONSEQUENCE_CARDS };
-Object.assign(CONSEQUENCES, MORE_CONSEQUENCES, CALL_CONSEQUENCES);
+Object.assign(CONSEQUENCES, MORE_CONSEQUENCES, CALL_CONSEQUENCES, PEOPLE_CONSEQUENCES);
 
 /** Units the rest of the game may want by name. */
 export const UNIT_IDS = COMPANY.units.map((x) => x.id);

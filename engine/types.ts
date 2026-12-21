@@ -255,6 +255,8 @@ export interface IncomeStatement {
   /** Non-cash goodwill impairment (not tax-deductible). */
   impairment: number;
   depreciation: number;
+  /** Stock-based compensation inside SG&A (non-cash). */
+  sbc?: number;
   ebit: number;
   interestExpense: number;
   interestIncome: number;
@@ -273,6 +275,8 @@ export interface CashFlowStatement {
   netIncome: number;
   depreciation: number;
   impairment: number; // non-cash add-back
+  /** Stock-based compensation add-back (non-cash). */
+  sbc?: number;
   changeReceivables: number; // cash effect (negative when AR grows)
   changeInventory: number;
   changePayables: number;
@@ -464,6 +468,30 @@ export interface Decisions {
   extras?: DecisionExtras;
   /** The earnings call at the end of the quarter. Default: guide next quarter at `guidanceSandbag`, no Q&A. */
   call?: CallInput;
+  /** Recurring effects of the workforce (M3): payroll vs the baseline cost structure, equity grants. */
+  workforce?: WorkforceInput;
+}
+
+/**
+ * The workforce's effect on one quarter (game/workforce.ts). The baseline cost structure (COGS, SG&A
+ * and R&D ratios) already pays a fully staffed company at market pay; these are the differences.
+ * Recurring, so management's forecast for next quarter carries them forward.
+ */
+export interface WorkforceInput {
+  /** Payroll, bonus, recruiting and training above (+) or below (-) baseline in SG&A ($M). */
+  opex?: number;
+  /** Plant payroll above (+) or below (-) baseline in cost of goods ($M). */
+  cogs?: number;
+  /** Stock-based compensation expense ($M): in SG&A and adjusted EPS, non-cash, credited to paid-in capital. */
+  sbc?: number;
+  /** New shares issued as grants vest (millions). */
+  sharesIssued?: number;
+  /** Gross-margin level effect this quarter (0.003 = +0.3 pt): plant productivity. Not persisted. */
+  grossMargin?: number;
+  /** R&D productivity (1 = baseline): scales how much capability and pipeline each R&D dollar buys. */
+  rdEfficiency?: number;
+  /** Severance ($M): a restructuring charge, excluded from adjusted EPS. Not carried forward. */
+  severance?: number;
 }
 
 /** What management does on the earnings call that closes the quarter. */

@@ -121,7 +121,7 @@ const passed = benchRows.filter((r) => r.ok).length;
 const lines: string[] = [];
 const w = (s = '') => lines.push(s);
 
-w('# Balance report (M0 engine, through M2)');
+w('# Balance report (M0 engine, through M3)');
 w();
 w(`Company: ${industrialCompany.name} (2 BUs). ${games} games x ${years}-year tenures per strategy, seeds ${seedBase}..${seedBase + games - 1}; each tenure is followed by a ${LEGACY_QUARTERS / 4}-year legacy window under a default (Passive) successor.`);
 w('All strategies play the **same** seeded worlds (macro cycle, demand, pipeline luck, event draws, market noise), so differences come from decisions. Event *odds* depend on the company (a run-down org has more recalls; more R&D bets mean more failed programs).');
@@ -210,6 +210,25 @@ if (FUTURE_TARGETS.length) {
   w('| Answer | Median edge | Mean edge | p10 edge | Beats the rivals | Beats "keep" same seed |');
   w('|---|---:|---:|---:|---:|---:|');
   for (const r of players.opening.rows) w(statRow(r.stats, r.stats.name === 'Keep the bet' ? '' : pct(r.h2hKeep, 0)));
+  w();
+}
+
+// ---------------------------------------------------------------- Workforce (M3)
+{
+  const e = (x: number) => `${x >= 0 ? '+' : '−'}${Math.abs(x * 100).toFixed(1)}`;
+  w('## Workforce plans (M3)');
+  w();
+  w('Each player plays the cards, the strategy slot and the call deliberately and fixes only the annual people plan, every year. **Deliberate** adapts the plan (pays to fix weak morale, trims the bonus when morale has room, holds back grants after a run-up); **CHRO default plan** keeps the plan the game drafts. SBC is a share of revenue; dilution is gross shares issued a year. Head to head counts a tie as a loss, and in many years the careful plan is the CHRO\'s, so Deliberate vs the CHRO plan reads below 50% even though its edge is higher.');
+  w();
+  w('| Plan | Median edge | Mean edge | p10 edge | Beats the rivals | Morale | Attrition | SBC | Dilution | Deliberate wins | Beats CHRO plan |');
+  w('|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|');
+  for (const r of players.workforce.rows) {
+    const st = r.stats;
+    const self = st.name === 'Deliberate';
+    w(`| ${st.name} | ${e(st.medianEdge)} | ${e(st.meanEdge)} | ${e(st.p10Edge)} | ${pct(st.winShare, 0)} | ${st.morale.toFixed(0)} | ${pct(st.attrition, 1)} | ${pct(st.sbcPct, 2)} | ${pct(st.dilution, 2)} | ${self ? '' : pct(r.h2h, 0)} | ${st.name === 'CHRO default plan' ? '' : pct(r.h2hDefault, 0)} |`);
+  }
+  w();
+  w(players.workforce.dominant ? `**${players.workforce.dominant} dominates** (best mean, median and p10, and wins ≥60% head to head against every other rule).` : 'No fixed workforce rule dominates: each one that wins on average gives it back on the downside or head to head.');
   w();
 }
 

@@ -420,7 +420,8 @@ export const EVENT_DEFS: Record<string, EventDef> = {
   cyberAttack: {
     group: 'event',
     category: 'legal',
-    weight: () => 0.35,
+    // Run-down IT (a cut IT team, M3) invites attacks.
+    weight: (s) => 0.35 + 6 * Math.max(0, 0.95 - s.workforce.systems),
     view: (s) =>
       view({
         title: 'Ransomware hits ordering',
