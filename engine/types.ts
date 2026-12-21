@@ -218,6 +218,8 @@ export interface BusinessUnitState {
 
 export interface TrailingPoint {
   revenue: number;
+  /** Revenue at starting prices (volume): the Street's growth view looks through price moves. */
+  volume?: number;
   adjEps: number;
   adjEbitda: number;
 }

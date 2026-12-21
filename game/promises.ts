@@ -16,7 +16,7 @@ export type SpinKind = 'spinBeat' | 'spinRevenue' | 'spinMargin' | 'spinShare' |
 
 /** Effects when a promise comes due: kept, or broken. */
 export const PROMISE_KEPT = { credibility: 0.05, sentiment: 0.015 };
-export const PROMISE_BROKEN = { credibility: -0.12, sentiment: -0.035 };
+export const PROMISE_BROKEN = { credibility: -0.15, sentiment: -0.05 };
 /** When spin is caught. */
 export const SPIN_CAUGHT = { credibility: -0.07, sentiment: -0.02 };
 

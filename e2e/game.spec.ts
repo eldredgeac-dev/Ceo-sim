@@ -68,6 +68,19 @@ test('briefing shows the price, chart, Street view and 3 slots: strategy plus 2 
   await noSideways(page);
 });
 
+test('the first briefing opens on the R&D you inherited, and the scoreboard names the call', async ({ page }) => {
+  await start(page);
+  await expect(page.getByTestId('opening-brief')).toContainText(/R&D runs at \d\.\d% of revenue, above the 2\.0%–4\.5% industrial range/);
+  const card = page.getByTestId('decision-card').filter({ hasText: 'The R&D you inherited' });
+  await card.click();
+  await expect(page.locator('.seg')).toHaveCount(3);
+  await page.getByRole('button', { name: 'Back to briefing' }).click();
+  await playQuarter(page);
+  await expect(page.getByTestId('opening-brief')).toHaveCount(0);
+  await page.getByRole('navigation', { name: 'Sections' }).getByRole('button', { name: 'Company' }).click();
+  await expect(page.getByTestId('kpi-flag').filter({ hasText: 'R&D' })).toContainText('Your call in Y1 Q1');
+});
+
 test('chart ranges switch granularity', async ({ page }) => {
   await start(page);
   await playQuarter(page);

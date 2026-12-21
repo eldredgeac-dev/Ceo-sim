@@ -75,6 +75,24 @@ at their standing cushion, no Q&A.
 
 The beat rate target (65–80%, aim ~76%) is in the stock behavior table above.
 
+## Quick Play players (game layer)
+
+Checked with game-level bots (`bots/players.ts`) that play full 5-year Quick Play tenures through the game's own
+session API against the three rivals: 300 games per player, the same seeds for every player. The **edge** is the
+player's annualized TSR minus the rivals' average, in pts a year. **Deliberate** play reads each card the way the
+decision screen shows it and takes the best option, keeps the strategy slots busy, guides with the usual cushion
+and mixes its answers on the call. The balance report describes each player.
+
+| Metric | Target | Source |
+|---|---|---|
+| Deliberate play: median TSR edge over the rivals | +2 to +4 pts/yr | Unsourced: playtest target (GAME_DESIGN.md §16) |
+| Deliberate play: share of games that beat the rivals | 60–70% (aim ~65%) | Unsourced: playtest target |
+| Autopilot: median edge, and share of games that beat the rivals | below 0; at most 50% | Unsourced: autopilot should lose |
+| Random play: median edge, and share of games that beat the rivals | below 0; at most 50% | Unsourced: random play should lose |
+| Deliberate play beats every fixed position (first, second, last option everywhere) and simple rule (always sandbag, always stretch, always candid, always spin, always promise): lowest same-seed win rate | ≥ 60% | Unsourced: playtest finding (§16) |
+| Call styles: "always candid", "always spin" or "always promise" dominates (best mean, median and p10 edge, and wins ≥ 60% of same-seed games against every other call style, the deliberate mix included) | none | Unsourced: design target |
+| Opening R&D card: an answer that dominates the others (same test) | none | Unsourced: design target (§16) |
+
 ## Conflicts with the research
 
 These are places where a target departs from the research or the research is not used as written.
@@ -99,6 +117,8 @@ These are places where a target departs from the research or the research is not
 
 ## Change log
 
+- Playtest fixes (GAME_DESIGN.md §16): added the Quick Play player checks (deliberate play vs the rivals,
+  autopilot and random play, fixed positions and simple rules, call styles, the opening R&D card).
 - M2 (earnings call): the four earnings-reaction targets moved from "Later milestones" into a
   checked table, with the earnings-day move and guidance-weight measures defined. Beat rate aim ~76%.
 - Rewritten to cite research/gemini-benchmarks.md.

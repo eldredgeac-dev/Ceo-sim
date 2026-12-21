@@ -114,7 +114,7 @@ export function fcfMargin(k: Kpi[]): number {
 }
 
 /** Flags on the scoreboard, worst first. */
-export function kpiFlags(k: Kpi[]): KpiFlag[] {
+export function kpiFlags(k: Kpi[], ctx: { rd?: string | null } = {}): KpiFlag[] {
   const out: KpiFlag[] = [];
   const last = k.at(-1);
   if (!last) return out;
@@ -135,7 +135,9 @@ export function kpiFlags(k: Kpi[]): KpiFlag[] {
   if (last.rdPct > RANGES.rdPct[1] || last.rdPct < RANGES.rdPct[0]) {
     const high = last.rdPct > RANGES.rdPct[1];
     const far = high ? last.rdPct > 0.06 : last.rdPct < 0.015;
-    flag('rdPct', far ? 'red' : 'amber', `R&D at ${pct1(last.rdPct)} of revenue, ${high ? 'above' : 'below'} the ${rangePct(RANGES.rdPct)} industrial range.`);
+    // Above the range by the player's own opening call: a known bet, not a surprise.
+    const why = high && ctx.rd ? ` ${ctx.rd}` : '';
+    flag('rdPct', far && !why ? 'red' : 'amber', `R&D at ${pct1(last.rdPct)} of revenue, ${high ? 'above' : 'below'} the ${rangePct(RANGES.rdPct)} industrial range.${why}`);
   }
 
   // Capex: underinvesting or overbuilding.

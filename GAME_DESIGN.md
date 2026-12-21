@@ -46,7 +46,8 @@ Every later system plugs into them.
 - Each has an **upfront and a per-quarter cost**, a **duration of 2–8 quarters**, **milestones**, one **gate**
   where it can fail (its failure risk), and an **expected payoff** that lands through the same engine levers as
   everything else (price, volume, share, margin, SG&A, working capital, pipeline, growth). The realized payoff
-  varies around plan, so a completed program usually pays, but not always.
+  varies around plan, so a completed program usually pays, but not always. The rivals run programs of their
+  own (§16), so running programs keeps pace with the peer group; choosing and running them well gets ahead.
 - **Management bandwidth:** 2 slots in year 1, 3 after. CEO skills (§8) add more later. Choosing what *not* to
   do matters.
 - **Start, scale up or kill** any program at the start of a quarter. Scaling costs 60% more a quarter for 40%
@@ -264,18 +265,47 @@ Channel stuffing, aggressive accounting estimates, deferred maintenance capex, c
 
 **Rule:** after M1 and every 2 milestones after that, do a real playtest on the phone. If it's not fun yet, fix the core before adding systems.
 
-## 16. Known issues
+## 16. Known issues (fixed after M2)
 
-Found in the core pass 2 playtest. Logged here to fix **after M2**, not before.
+Found in the core pass 2 playtest and fixed in one pass after M2. `npm run balance` now checks all three with game-level
+bots (`bots/players.ts`) that play full Quick Play tenures through the same session API as the app. Numbers below are
+from the latest report (300 games per player, the same seeds for every player).
 
-1. **"First option on every card" plays as well as deliberate play.** Always tapping the first option scores about
-   as well as choosing carefully, so the option order may be biased (the first option may too often be the safe or
-   best one).
-2. **Deliberate play only ties the rivals.** Careful play should beat the peer group by 2–4 pts/yr of TSR in about
-   65% of games. Today it only ties them.
-3. **The R&D benchmark flag is red from Q1.** The scoreboard flags R&D % of revenue as out of range from the first
-   quarter. Either make it an intentional opening problem (with a briefing line and a way to fix it) or adjust the
-   starting R&D level or the range.
+1. **"First option on every card" played as well as deliberate play.** *Fixed.* Situation options, and the opening
+   R&D card, now show in a per-card random order (stable for that card, so a reload doesn't reshuffle). Core levers
+   keep their scales in order, low to high, because a shuffled scale is unreadable. The first option everywhere now
+   loses to the rivals (−0.4 pts/yr median edge), and deliberate play beats it in 87% of same-seed games. No fixed
+   position or simple rule comes close: deliberate play beats "second option", "last option", "always sandbag",
+   "always stretch", "always candid", "always spin" and "always promise" in 77–99% of same-seed games.
+2. **Deliberate play only tied the rivals.** *Fixed.* Deliberate play now beats the peer group by a median
+   **+3.3 pts/yr** and in **64%** of games. Autopilot (−5.0 pts/yr) and random play (−6.2) lose. What changed:
+   - **No more price spillover.** Rivals used to drift up toward the player's price level every quarter, so a
+     raise lifted the whole peer group and the player's gains were shared. Now a rival follows a raise only by
+     matching it, which is a move of its own and shows on the Street tab. After a price war, a rival works its
+     prices back toward where it started.
+   - **Overreaching on price costs bids.** A raise above 3% (above what rivals do) loses extra share, 2 points of
+     share per point above 3%, on top of the usual volume response. The decision screen's forecast includes it.
+   - **The Street judges growth on volume.** Revenue growth that comes from price shows up as margin, not as a
+     growth story that lifts the multiple.
+   - **Rivals improve too.** Each rival's management runs its own improvement programs: a steady margin and growth
+     inflow that builds to a plateau. Running programs keeps you level with peers; running them well, with good
+     cards and a good call, pulls you ahead. Program payoffs were trimmed by 25% to match. A completed program
+     still beats not running it in 60–86% of seeds, depending on the program.
+   - **Credibility is a scarce resource.** It tops out at 0.95 however the call goes. Candor adds little once the
+     Street already trusts you. A broken promise costs more (credibility −0.15, stock −5%). So "always candid" and
+     "always promise" each lose to a mix that is candid on bad news, promises only targets inside the plan and
+     spends spare credibility on a little spin after a good quarter. No single call style dominates.
+3. **The R&D benchmark flag was red from Q1 with no context.** *Fixed: an intentional opening decision.* Y1 Q1
+   always deals **"The R&D you inherited"** in the core-lever slot, and the first briefing leads with an *Opening*
+   line: R&D runs at 4.9% of revenue, above the 2–4.5% industrial range, because your predecessor bet on Advanced
+   Materials (7% of its sales). The choices are to **trim** Materials R&D into the range (EPS now, slower growth
+   later), **refocus** by cutting Adhesives R&D to fund Materials (inside the range; Adhesives growth slips),
+   **double down**, or **keep the bet** (the default). If you keep or double the bet, the scoreboard flag says so
+   ("Your call in Y1 Q1: you kept the inherited bet on Advanced Materials") and stays amber, never red. No answer
+   dominates: each one's median edge lands between +3.0 and +3.8 pts/yr.
+
+Still open: autopilot now loses about 5 pts/yr, which may feel harsh for players who use it to move quickly (§3,
+"a quarter in under 2 minutes on autopilot"). Worth checking in the next playtest.
 
 ## 17. Open questions
 - Working title: *The Street*, *Beat & Raise* or *Consensus*?

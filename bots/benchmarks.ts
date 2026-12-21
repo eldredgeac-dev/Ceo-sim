@@ -8,7 +8,7 @@ export interface Benchmark {
   min?: number;
   max?: number;
   /** How to print values and bounds. */
-  unit: 'pct' | 'quarters' | 'x';
+  unit: 'pct' | 'quarters' | 'x' | 'pts' | 'count';
   source: string;
 }
 
@@ -37,6 +37,16 @@ export const BENCHMARKS: Benchmark[] = [
   { id: 'h2hMax', label: 'Head-to-head win rate, highest pair', max: 0.75, unit: 'pct', source: 'Unsourced: balance target' },
   { id: 'buybackRecessionLeverage', label: 'Buyback-heavy: tenures >3.5x ND/EBITDA in a recession', max: 0.1, unit: 'pct', source: '§4 (3.5x = top of industrial range)' },
   { id: 'buybackLegacyWin', label: 'Buyback-heavy legacy TSR beats Passive (exit at yr 10)', min: 0.45, max: 0.6, unit: 'pct', source: 'Unsourced: balance target' },
+  // Quick Play (game layer): 5-year tenures against the three rivals, played by bots/players.ts.
+  { id: 'deliberateEdge', label: 'Deliberate play: median TSR edge over the rivals', min: 0.02, max: 0.04, unit: 'pts', source: 'Unsourced: playtest target (GAME_DESIGN.md §16)' },
+  { id: 'deliberateWin', label: 'Deliberate play: games that beat the rivals', min: 0.6, max: 0.7, unit: 'pct', source: 'Unsourced: playtest target, aim ~65%' },
+  { id: 'autopilotEdge', label: 'Autopilot: median TSR edge over the rivals', max: 0, unit: 'pts', source: 'Unsourced: autopilot should lose' },
+  { id: 'autopilotWin', label: 'Autopilot: games that beat the rivals', max: 0.5, unit: 'pct', source: 'Unsourced: autopilot should lose' },
+  { id: 'randomEdge', label: 'Random play: median TSR edge over the rivals', max: 0, unit: 'pts', source: 'Unsourced: random play should lose' },
+  { id: 'randomWin', label: 'Random play: games that beat the rivals', max: 0.5, unit: 'pct', source: 'Unsourced: random play should lose' },
+  { id: 'ruleH2hMin', label: 'Deliberate play beats every fixed position and simple rule (lowest same-seed win rate)', min: 0.6, unit: 'pct', source: 'Unsourced: playtest finding (§16)' },
+  { id: 'callDominant', label: 'Call styles: "always candid / spin / promise" that dominate', max: 0, unit: 'count', source: 'Unsourced: design target' },
+  { id: 'openingDominant', label: 'Opening R&D card: answers that dominate', max: 0, unit: 'count', source: 'Unsourced: design target (§16)' },
 ];
 
 /** Targets for later milestones: listed in the report, not checked yet. */
@@ -53,6 +63,8 @@ export function fmtBench(v: number, unit: Benchmark['unit']): string {
   if (!Number.isFinite(v)) return 'never';
   if (unit === 'pct') return `${(v * 100).toFixed(1)}%`;
   if (unit === 'quarters') return `Q${v}`;
+  if (unit === 'pts') return `${v >= 0 ? '+' : '−'}${Math.abs(v * 100).toFixed(1)} pts/yr`;
+  if (unit === 'count') return `${v}`;
   return `${v.toFixed(2)}x`;
 }
 

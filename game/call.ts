@@ -207,7 +207,8 @@ function dueAt(c: Ctx, k: number): number | undefined {
 function candid(c: Ctx, a: AnalystId, label: string, sentiment = -0.005, credibility = 0.04): Answer {
   const m = MOD[a];
   const sent = sentiment * (sentiment < 0 ? m.candidSent : 1);
-  const cred = credibility * m.candidCred;
+  // Candor rebuilds trust; it adds little once the Street already trusts you.
+  const cred = credibility * m.candidCred * Math.max(0.15, Math.min(1, (0.95 - c.cred) / 0.45));
   const who = m.candidCred > 1.1 ? ` ${first(a)} rewards it.` : '';
   return {
     kind: 'candid',
