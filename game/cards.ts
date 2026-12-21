@@ -8,8 +8,8 @@ import type { CompanyState, Decisions } from '../engine/types';
 import type { CardState, Policy, Session } from './session';
 import { industrialCompany as COMPANY } from '../data/industrial';
 import { money, quarterLabel } from './format';
-import { SITUATION_DEFS } from './consequences';
-import { EVENT_DEFS } from './events';
+import { DRAWABLE, SITUATION_DEFS } from './consequences';
+import type { Category } from './events';
 import type { Fx } from './fx';
 import { rivalSpec } from './rivals';
 import type { PersonId } from './people';
@@ -427,12 +427,46 @@ export function applyCardQuarter(fx: Fx, c: CardState): void {
   SITUATION_DEFS[c.kind]!.apply(fx, c, c.choice ?? 'pass');
 }
 
-/** Quarters a dealt event card sits out before it can come again ("no repeats within 4 quarters"). */
-export const EVENT_COOLDOWN = 4;
-/** Core levers rotate too, a little faster. */
+/** Quarters a dealt event card sits out before it can come again. */
+export const EVENT_COOLDOWN = 8;
+/** Core levers rotate too, faster. */
 export const CORE_COOLDOWN = 3;
-/** One core lever a quarter, the rest situations. */
-export const CARDS_PER_QUARTER = 3;
+/** Three slots a quarter: the strategy slot (initiatives), one core lever and one situation. */
+export const CARD_SLOTS = 3;
+export const CARDS_PER_QUARTER = 2;
+
+/** Caps on card families the playtest found too frequent: at most one every `gap` quarters. */
+export const CAP_GROUPS: Record<string, { gap: number; kinds: string[] }> = {
+  labor: { gap: 6, kinds: ['unionContract', 'strike'] },
+  bids: { gap: 4, kinds: ['acquisitionTarget', 'bigContract', 'supplierDistress', 'takeoverRumor', 'integration'] },
+};
+/** A category at most this many times in any CATEGORY_WINDOW quarters, and never two quarters running. */
+export const CATEGORY_MAX = 2;
+export const CATEGORY_WINDOW = 6;
+
+export const categoryOf = (kind: string): Category | undefined => SITUATION_DEFS[kind]?.category;
+
+/** Situation kinds dealt in each past quarter, oldest first (from the log). */
+function situationHistory(s: Session): { quarter: number; kinds: string[] }[] {
+  return s.history.map((h) => ({ quarter: h.quarter, kinds: h.cards.filter((c) => !isCore(c.kind)).map((c) => c.kind) }));
+}
+
+/** Why a situation can't be dealt this quarter under the caps, or null. */
+export function capBlocks(s: Session, kind: string, strictCategory = true): string | null {
+  const hist = situationHistory(s);
+  for (const [name, g] of Object.entries(CAP_GROUPS)) {
+    if (!g.kinds.includes(kind)) continue;
+    const last = hist.filter((h) => h.kinds.some((k) => g.kinds.includes(k))).at(-1);
+    if (last && s.quarter - last.quarter < g.gap) return name;
+  }
+  if (!strictCategory) return null;
+  const cat = categoryOf(kind);
+  const prev = hist.at(-1);
+  if (prev && prev.quarter === s.quarter - 1 && prev.kinds.some((k) => categoryOf(k) === cat)) return 'category';
+  const recent = hist.filter((h) => h.quarter > s.quarter - CATEGORY_WINDOW).flatMap((h) => h.kinds);
+  if (recent.filter((k) => categoryOf(k) === cat).length >= CATEGORY_MAX) return 'category';
+  return null;
+}
 
 const recentlyDealt = (s: Session, kind: string, cooldown: number) => {
   const last = s.dealt[kind];
@@ -440,8 +474,8 @@ const recentlyDealt = (s: Session, kind: string, cooldown: number) => {
 };
 
 /**
- * Deal the coming quarter: one core lever (pricing, budgets, capital returns, guidance) and two
- * situations. Consequence cards that came due take situation slots first. Deterministic from the
+ * Deal the coming quarter: one core lever (pricing, budgets, capital returns, guidance) and one
+ * situation (the third slot is strategy). A consequence card that came due takes the situation slot. Deterministic from the
  * seed, the quarter and the state of the game.
  */
 export function drawCards(s: Session, due: CardState[] = []): CardState[] {
@@ -462,13 +496,16 @@ export function drawCards(s: Session, due: CardState[] = []): CardState[] {
   core.sort((a, b) => Number(b.fresh) - Number(a.fresh) || b.score - a.score);
   const cards: CardState[] = core.length ? [core[0]!.c] : [];
 
-  // Situations: what came due first, then a weighted draw without replacement.
+  // The situation: a consequence that came due first, else a weighted draw under the caps.
   const slots = CARDS_PER_QUARTER - cards.length;
   const events = due.slice(0, slots);
-  const pool = Object.entries(EVENT_DEFS)
-    .filter(([kind]) => !recentlyDealt(s, kind, EVENT_COOLDOWN) && !events.some((e) => e.kind === kind))
-    .map(([kind, def]) => ({ kind, def, w: def.weight(s) }))
-    .filter((x) => x.w > 0);
+  const candidates = (strict: boolean) =>
+    Object.entries(DRAWABLE)
+      .filter(([kind]) => !recentlyDealt(s, kind, EVENT_COOLDOWN) && !events.some((e) => e.kind === kind) && !capBlocks(s, kind, strict))
+      .map(([kind, def]) => ({ kind, def, w: def.weight(s) }))
+      .filter((x) => x.w > 0);
+  let pool = candidates(true);
+  if (pool.length === 0) pool = candidates(false);
   while (events.length < slots && pool.length > 0) {
     const total = pool.reduce((a, x) => a + x.w, 0);
     let r = rng.next() * total;

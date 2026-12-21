@@ -439,6 +439,8 @@ export interface UnitShock {
   trend?: number;
   /** Share of the R&D pipeline added (+) or lost (-). */
   pipeline?: number;
+  /** SG&A ratio change (-0.004 = 0.4 pt of revenue saved); creeps back like any cost cut. */
+  sga?: number;
 }
 
 export interface DecisionExtras {
@@ -455,6 +457,8 @@ export interface DecisionExtras {
   sentiment?: number;
   /** Change in the Street's trust in management. */
   credibility?: number;
+  /** Working-capital days taken out (half from receivables, half from inventory) while it is passed. */
+  wcDays?: number;
 }
 
 /** All randomness for one quarter, pre-drawn so every strategy faces the same world. */

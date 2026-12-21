@@ -175,6 +175,11 @@ export function operateQuarter(
       if (x.health) u.health = clamp(u.health + x.health, 0, 1);
       if (x.pipeline) u.pipeline = Math.max(0, u.pipeline * (1 + x.pipeline));
       if (x.shareLoss) u.pendingShareShift += x.shareLoss;
+      if (x.sga) {
+        const ratio = Math.max(uc.sgaFloor, u.sgaRatio + x.sga);
+        u.fixedSga *= ratio / u.sgaRatio;
+        u.sgaRatio = ratio;
+      }
     }
 
     // Growth uses last quarter's capability (R&D pays off with a lag).
@@ -318,8 +323,9 @@ export function operateQuarter(
   const adjustedEbitda = ebit + restructuring + specialCharges + impairment + depreciation;
 
   // Working capital and restructuring reserve.
-  const receivables = (revenue * p.arDays) / DAYS_PER_QUARTER;
-  const inventory = (cogs * p.inventoryDays) / DAYS_PER_QUARTER;
+  const wcCut = clamp(extras.wcDays ?? 0, 0, 40) / 2;
+  const receivables = (revenue * (p.arDays - wcCut)) / DAYS_PER_QUARTER;
+  const inventory = (cogs * (p.inventoryDays - wcCut)) / DAYS_PER_QUARTER;
   const payables = (cogs * p.apDays) / DAYS_PER_QUARTER;
   const restructuringReserve = 0.5 * restructuring; // half paid this quarter, rest next quarter
 

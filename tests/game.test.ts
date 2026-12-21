@@ -20,8 +20,7 @@ import {
   type Session,
 } from '../game/session';
 import { CARD_DEFS, EVENT_COOLDOWN, cardView, isCore } from '../game/cards';
-import { EVENT_DEFS } from '../game/events';
-import { CONSEQUENCE_CARDS, CONSEQUENCES } from '../game/consequences';
+import { CONSEQUENCE_CARDS, CONSEQUENCES, DRAWABLE } from '../game/consequences';
 import { headlines } from '../game/news';
 import { RIVAL_SPECS } from '../game/rivals';
 import { DAYS_PER_QUARTER, PRE_QUARTERS, chartData, tradingDays } from '../game/chart';
@@ -61,9 +60,9 @@ describe('"What moved the stock" attribution', () => {
 });
 
 describe('game session', () => {
-  it('deals 3 cards a quarter, each with options and a pass', () => {
+  it('deals 2 cards a quarter (the third slot is strategy), each with options and a pass', () => {
     const s = playTo(3, 6);
-    expect(s.cards).toHaveLength(3);
+    expect(s.cards).toHaveLength(2);
     for (const c of s.cards) {
       const v = cardView(s, c);
       expect(v.options.length).toBeGreaterThanOrEqual(2);
@@ -119,7 +118,7 @@ describe('game session', () => {
 
   it('every card option resolves and previews without breaking the books', () => {
     const s = playTo(4, 2);
-    const kinds = [...Object.keys(CARD_DEFS), ...Object.keys(EVENT_DEFS), ...Object.keys(CONSEQUENCE_CARDS)];
+    const kinds = [...Object.keys(CARD_DEFS), ...Object.keys(DRAWABLE), ...Object.keys(CONSEQUENCE_CARDS)];
     for (const kind of kinds) {
       const card: CardState = { id: `t-${kind}`, kind, unitId: 'materials', rivalId: 'vantrell', amount: 500, data: 0.2, roll: 0.9, choice: null };
       if (kind === 'competitorPriceCut' || kind === 'talentPoach') card.unitId = 'adhesives';
@@ -203,15 +202,15 @@ function randomTenure(seed: number): { s: Session; dealt: string[][] } {
 describe('situational cards', () => {
   const games = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(randomTenure);
 
-  it('deal one core lever and two situations every quarter', () => {
+  it('deal one core lever and one situation every quarter', () => {
     for (const { dealt } of games)
       for (const kinds of dealt) {
-        expect(kinds).toHaveLength(3);
+        expect(kinds).toHaveLength(2);
         expect(kinds.filter((k) => isCore(k))).toHaveLength(1);
       }
   });
 
-  it('never repeat a situation within 4 quarters', () => {
+  it('never repeat a situation within 8 quarters', () => {
     for (const { dealt } of games) {
       const last: Record<string, number> = {};
       dealt.forEach((kinds, q) => {

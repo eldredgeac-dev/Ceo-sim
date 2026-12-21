@@ -5,6 +5,7 @@
  */
 import { industrialCompany as COMPANY } from '../data/industrial';
 import type { CardView } from './cards';
+import { MORE_CONSEQUENCES, MORE_EVENTS } from './events2';
 import { EVENT_DEFS, ebitdaMargin, unitName, unitShort, type EventDef } from './events';
 import { add, shock, toRival, type Fx, type Note, type Pending } from './fx';
 import { money } from './format';
@@ -211,6 +212,7 @@ function view(x: Omit<CardView, 'voices' | 'context'> & { voices: [CardView['voi
 export const CONSEQUENCE_CARDS: Record<string, EventDef> = {
   strike: {
     group: 'consequence',
+    category: 'people',
     weight: () => 0,
     view: (s, c) =>
       view({
@@ -249,6 +251,7 @@ export const CONSEQUENCE_CARDS: Record<string, EventDef> = {
   },
   plantOutage: {
     group: 'consequence',
+    category: 'supply',
     weight: () => 0,
     view: (s, c) =>
       view({
@@ -286,6 +289,7 @@ export const CONSEQUENCE_CARDS: Record<string, EventDef> = {
   },
   promiseMissed: {
     group: 'consequence',
+    category: 'finance',
     weight: () => 0,
     view: (s, c) =>
       view({
@@ -320,6 +324,7 @@ export const CONSEQUENCE_CARDS: Record<string, EventDef> = {
   },
   integration: {
     group: 'consequence',
+    category: 'opportunity',
     weight: () => 0,
     view: (s, c) =>
       view({
@@ -357,7 +362,10 @@ export const CONSEQUENCE_CARDS: Record<string, EventDef> = {
 };
 
 /** Every situational card: dealt events plus consequence cards. */
-export const SITUATION_DEFS: Record<string, EventDef> = { ...EVENT_DEFS, ...CONSEQUENCE_CARDS };
+/** Every situation that can be dealt by weight. */
+export const DRAWABLE: Record<string, EventDef> = { ...EVENT_DEFS, ...MORE_EVENTS };
+export const SITUATION_DEFS: Record<string, EventDef> = { ...DRAWABLE, ...CONSEQUENCE_CARDS };
+Object.assign(CONSEQUENCES, MORE_CONSEQUENCES);
 
 /** Units the rest of the game may want by name. */
 export const UNIT_IDS = COMPANY.units.map((x) => x.id);
