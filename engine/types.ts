@@ -266,6 +266,8 @@ export interface CashFlowStatement {
   changeLegalReserve: number;
   cashFromOperations: number;
   capex: number; // negative
+  /** Cash paid for acquisitions (negative). */
+  acquisitions: number;
   cashFromInvesting: number;
   debtIssued: number;
   debtRepaid: number; // negative
@@ -309,6 +311,8 @@ export interface SentimentMove {
   noise: number;
   /** Overreaction to adverse events (negative). */
   events: number;
+  /** News beyond the numbers (deal rumors, a voluntary recall, an investor day), from Decisions.extras. */
+  news: number;
 }
 
 export interface StreetState {
@@ -415,6 +419,42 @@ export interface Decisions {
   dividendPerShare: number;
   /** Guidance issued = internal forecast x (1 - sandbag). */
   guidanceSandbag: number;
+  /** One-off effects from situational decisions (the game's event cards). Bots leave this out. */
+  extras?: DecisionExtras;
+}
+
+/** Changes to one business unit at the start of the quarter. */
+export interface UnitShock {
+  /** Permanent volume change now (0.03 = +3%). */
+  volume?: number;
+  /** Volume lost now that comes back over the next year (outages, strikes, recalls). */
+  tempVolume?: number;
+  /** Share still to be lost (+) or won (-) over the next quarters, as a share of volume. */
+  shareLoss?: number;
+  /** Gross-margin change (0.005 = +0.5 pt); fades with the unit's margin drift. */
+  margin?: number;
+  /** Organizational health change. */
+  health?: number;
+  /** Annual growth change (secular drift). */
+  trend?: number;
+  /** Share of the R&D pipeline added (+) or lost (-). */
+  pipeline?: number;
+}
+
+export interface DecisionExtras {
+  /** One-off operating cost this quarter, inside adjusted EPS ($M; negative = one-off income). */
+  opex?: number;
+  /** One-off charge excluded from adjusted EPS, accrued and paid out like a legal reserve ($M). */
+  charge?: number;
+  /** Extra capital spending this quarter ($M). */
+  capex?: number;
+  /** A bolt-on acquisition, paid in cash this quarter (borrow separately via debtChange). */
+  acquisition?: { unitId: string; price: number; annualRevenue: number };
+  units?: Record<string, UnitShock>;
+  /** Log move in the stock from news beyond the numbers. */
+  sentiment?: number;
+  /** Change in the Street's trust in management. */
+  credibility?: number;
 }
 
 /** All randomness for one quarter, pre-drawn so every strategy faces the same world. */

@@ -200,7 +200,12 @@ export function playQuarter(
   // 3. The Street reacts.
   const surprise = epsSurprise(r.income.adjustedEps, consensus);
   // Bad news nobody saw coming costs management some credibility too.
-  const credibility = Math.max(0.1, updateCredibility(state.street.credibility, surprise) - sp.eventCredibilityHit * r.events.length);
+  const extras = decisions.extras ?? {};
+  const credibility = clamp(
+    updateCredibility(state.street.credibility, surprise) - sp.eventCredibilityHit * r.events.length + (extras.credibility ?? 0),
+    0.1,
+    1,
+  );
   const avgSurprise = 0.8 * state.street.avgSurprise + 0.2 * surprise;
   const trailing = [
     ...state.trailing,
@@ -245,12 +250,14 @@ export function playQuarter(
     0,
   );
   const eventDrag = Math.min(0.35, eventHit);
-  const rawSentiment = nextSentiment(state.street.sentiment, surprise, shocks.sentiment, sp) - eventDrag;
+  const news = clamp(extras.sentiment ?? 0, -0.3, 0.3);
+  const rawSentiment = nextSentiment(state.street.sentiment, surprise, shocks.sentiment, sp) - eventDrag + news;
   const sentimentMove = {
     reversion: (sp.sentimentPersistence - 1) * state.street.sentiment,
     surprise: sp.surpriseSensitivity * clamp(surprise, -sp.surpriseClip, sp.surpriseClip),
     noise: sp.idioVol * shocks.sentiment,
     events: -eventDrag,
+    news,
   };
   const rawPrice = perShare * Math.exp(rawSentiment);
   const rawLogMove = Math.log(rawPrice / state.street.price);

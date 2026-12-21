@@ -69,8 +69,9 @@ export function EarningsCall({ session, onNext }: { session: Session; onNext: ()
 
 export function WhatMoved({ session, onNext }: { session: Session; onNext: () => void }) {
   const r = session.records[session.records.length - 1]!;
-  const rows = useMemo(() => moveRows(r), [r]);
-  const story = moveStory(r, rows);
+  const news = session.history.at(-1)?.news;
+  const rows = useMemo(() => moveRows(r, news), [r, news]);
+  const story = moveStory(r, rows, news);
   const q = session.quarter - 1;
   const max = Math.max(...rows.map((x) => Math.abs(x.pts)), 1e-9);
   const scale = 80 / max;

@@ -145,3 +145,47 @@ test('a full 5-year tenure ends in a review', async ({ page }) => {
   await page.getByTestId('play-again').click();
   await expect(page.getByTestId('start')).toHaveText('Start as CEO');
 });
+
+test('the briefing leads with three headlines, and the chart draws the rivals', async ({ page }) => {
+  await start(page);
+  await expect(page.getByTestId('headline')).toHaveCount(3);
+  await expect(page.getByTestId('headline').nth(0)).toContainText('Economy');
+  await expect(page.getByTestId('headline').nth(1)).toContainText('Rivals');
+  await expect(page.getByTestId('headline').nth(2)).toContainText('Sector');
+  await expect(page.getByTestId('price-chart').locator('[data-rival]')).toHaveCount(3);
+  for (const t of ['VTRL', 'OSTR', 'BRWL']) await expect(page.locator('.legend').getByText(t)).toBeVisible();
+});
+
+test('the Street tab shows the peer group and what the rivals did', async ({ page }) => {
+  await start(page);
+  await playQuarter(page);
+  await playQuarter(page);
+  await page.getByRole('navigation', { name: 'Sections' }).getByRole('button', { name: 'Street' }).click();
+  const peers = page.getByTestId('peers');
+  await expect(peers.locator('tbody tr')).toHaveCount(4);
+  await expect(peers).toContainText('MCAX');
+  await expect(peers).toContainText('BRWL');
+  await expect(page.getByText('Vantrell Industries', { exact: true })).toBeVisible();
+  await noSideways(page);
+});
+
+test('an earlier choice comes back, naming the decision', async ({ page }) => {
+  test.setTimeout(120_000);
+  await start(page, 11);
+  // Take the first option on every situation until something comes back.
+  for (let q = 0; q < 12; q++) {
+    if ((await page.getByTestId('comes-back').count()) > 0 || (await page.locator('.tag-back').count()) > 0) break;
+    const cards = page.getByTestId('decision-card');
+    const n = await cards.count();
+    for (let i = 0; i < n; i++) {
+      await cards.nth(i).click();
+      await page.getByTestId('commit').click();
+    }
+    await playQuarter(page);
+  }
+  const note = page.getByTestId('comes-back').first();
+  const tag = page.locator('.tag-back').first();
+  if ((await page.getByTestId('comes-back').count()) > 0) await expect(note).toContainText(/From Year \d, Q\d: /);
+  else await expect(tag.locator('xpath=../..')).toContainText(/From Year \d, Q\d: /);
+  await noSideways(page);
+});

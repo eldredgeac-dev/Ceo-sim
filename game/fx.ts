@@ -1,0 +1,95 @@
+/**
+ * What a card choice does, collected while resolving a quarter: changes to this quarter's engine
+ * decisions, effects on rivals, flags, and consequences scheduled to come back later.
+ */
+import type { Decisions, UnitShock } from '../engine/types';
+import type { RivalEffect, RivalMoveKind } from './rivals';
+import type { Policy, Session } from './session';
+
+/** A delayed effect of a past choice, waiting to come back. */
+export interface Pending {
+  kind: string;
+  /** Quarter (0-based) whose briefing it resolves in. */
+  fireAt: number;
+  /** Odds it actually happens (1 = certain). */
+  chance: number;
+  /** Pre-drawn uniform: it happens when roll < chance. */
+  roll: number;
+  unitId?: string;
+  rivalId?: string;
+  data?: number;
+  cause: Cause;
+}
+
+/** The earlier decision a consequence came from. */
+export interface Cause {
+  quarter: number;
+  /** Card title. */
+  title: string;
+  /** The choice, as its button read. */
+  choice: string;
+}
+
+/** A consequence that came back as a headline (with or without an effect on this quarter). */
+export interface Note {
+  kind: string;
+  quarter: number;
+  text: string;
+  tone: 'good' | 'bad' | 'neutral';
+  /** Whether it happened (false: the risk passed). */
+  fired: boolean;
+  unitId?: string;
+  rivalId?: string;
+  data?: number;
+  cause: Cause;
+}
+
+export interface Fx {
+  s: Session;
+  d: Decisions;
+  policy: Policy;
+  /** True for the decision screen's forecast: uncertain outcomes resolve in the player's favor. */
+  preview: boolean;
+  later: Omit<Pending, 'roll' | 'cause'>[];
+  rivals: RivalEffect[];
+  flags: Record<string, number>;
+  /** Where this quarter's news sentiment came from (card titles, headlines). */
+  news: { label: string; v: number }[];
+}
+
+export function unit(fx: Fx, id: string): UnitShock {
+  const e = (fx.d.extras ??= {});
+  const u = (e.units ??= {});
+  return (u[id] ??= {});
+}
+
+export function shock(fx: Fx, id: string, key: keyof UnitShock, v: number): void {
+  const u = unit(fx, id);
+  u[key] = (u[key] ?? 0) + v;
+}
+
+export function add(fx: Fx, key: 'opex' | 'charge' | 'capex' | 'sentiment' | 'credibility', v: number): void {
+  const e = (fx.d.extras ??= {});
+  e[key] = (e[key] ?? 0) + v;
+}
+
+/** A price change this quarter on top of any other (the engine caps the total). */
+export function price(fx: Fx, unitId: string, x: number): void {
+  const u = fx.d.units[unitId];
+  if (u) u.priceChange = (u.priceChange ?? 0) + x;
+}
+
+/** Schedule a consequence `delay` quarters after this one. */
+export function later(fx: Fx, kind: string, delay: number, chance = 1, extra: { unitId?: string; rivalId?: string; data?: number } = {}): void {
+  fx.later.push({ kind, fireAt: fx.s.quarter + delay, chance, ...extra });
+}
+
+/** Move revenue ($M a year) to a rival (+) or take it from one (-). */
+export function toRival(fx: Fx, rivalId: string | undefined, unitId: string, revenue: number, move?: RivalMoveKind): void {
+  if (!rivalId) return;
+  fx.rivals.push({ rivalId, unitId, revenue, move });
+}
+
+export function flag(fx: Fx, name: string, v: number): void {
+  fx.flags[name] = v;
+}

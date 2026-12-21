@@ -1,0 +1,334 @@
+/**
+ * Three named rivals in the same industrial sector. Each is a full engine company playing in the
+ * same world as the player (same macro cycle and market moves, its own company luck), run by a
+ * simple scripted management: it reacts to the player's price moves, sometimes starts a price war,
+ * courts the player's customers and engineers, and bids for the same deals. Together they are the
+ * peer group the player's TSR is measured against.
+ */
+import { industrialCompany, defaultEngineParams, defaultStreetParams } from '../data/industrial';
+import { generateShockPath } from '../engine/macro';
+import { createCompany, playQuarter } from '../engine/sim';
+import { Rng } from '../engine/rng';
+import type { CompanyConfig, CompanyState, Decisions, EventKind, MacroRegime, QuarterShocks, UnitShock } from '../engine/types';
+
+export type RivalStyle = 'matcher' | 'undercutter' | 'opportunist';
+
+export interface RivalSpec {
+  id: string;
+  name: string;
+  /** Name used in running text. */
+  short: string;
+  ticker: string;
+  style: RivalStyle;
+  /** Annual revenue by unit id. */
+  revenue: Record<string, number>;
+  marginShift: number;
+  /** Debt as a multiple of the player's, scaled by size. */
+  leverage: number;
+  blurb: string;
+  /** Line color on the dark chart. */
+  color: string;
+}
+
+export const RIVAL_SPECS: RivalSpec[] = [
+  {
+    id: 'vantrell',
+    name: 'Vantrell Industries',
+    short: 'Vantrell',
+    ticker: 'VTRL',
+    style: 'matcher',
+    revenue: { adhesives: 7500, materials: 2500 },
+    marginShift: -0.01,
+    leverage: 0.9,
+    blurb: 'The biggest adhesives maker. Follows price moves and rarely starts a fight.',
+    color: '#8FB3E8',
+  },
+  {
+    id: 'ostrander',
+    name: 'Ostrander Materials',
+    short: 'Ostrander',
+    ticker: 'OSTR',
+    style: 'opportunist',
+    revenue: { adhesives: 1200, materials: 5200 },
+    marginShift: 0.01,
+    leverage: 0.7,
+    blurb: 'Specialty materials, rich margins. Picks off customers and engineers when you slip.',
+    color: '#C9A2E6',
+  },
+  {
+    id: 'bramwell',
+    name: 'Bramwell Adhesives',
+    short: 'Bramwell',
+    ticker: 'BRWL',
+    style: 'undercutter',
+    revenue: { adhesives: 3600, materials: 700 },
+    marginShift: -0.02,
+    leverage: 1.5,
+    blurb: 'Leveraged discounter. Buys volume with price, especially when times are hard.',
+    color: '#7FCFC4',
+  },
+];
+
+export const rivalSpec = (id: string) => RIVAL_SPECS.find((r) => r.id === id)!;
+
+export type RivalMoveKind =
+  | 'matched' // matched the player's price rise
+  | 'held' // held price while the player raised
+  | 'undercut' // cut price under the player's raise
+  | 'followedCut' // matched the player's price cut
+  | 'priceCut' // started a price cut on its own
+  | 'courting' // courting one of the player's customers
+  | 'poachTalent' // hiring away the player's engineers
+  | 'acquired' // bought a business the player passed on or lost
+  | 'wonBusiness' // won business the player gave up
+  | 'lostBusiness'; // lost business to the player
+
+export interface RivalMove {
+  /** Quarter (0-based) in which the move happened. */
+  quarter: number;
+  kind: RivalMoveKind;
+  unitId?: string;
+  /** Size of the move (price change, $M of revenue). */
+  size?: number;
+}
+
+export interface RivalState {
+  id: string;
+  state: CompanyState;
+  /** Quarter-end prices, index 0 = opening price. */
+  prices: number[];
+  /** Buy-and-hold units with dividends reinvested, index 0 = 1. */
+  tsrUnits: number[];
+  /** Recent moves, newest last. */
+  moves: RivalMove[];
+  /** Last played quarter at a glance. */
+  last?: { priceReturn: number; surprise: number; events: EventKind[]; revenueGrowth: number };
+}
+
+/** Effects the player's choices have on a rival this quarter. */
+export interface RivalEffect {
+  rivalId: string;
+  unitId: string;
+  /** Revenue moved to (+) or from (-) the rival, $M a year. */
+  revenue?: number;
+  acquisition?: { price: number; annualRevenue: number };
+  move?: RivalMoveKind;
+}
+
+function rivalConfig(spec: RivalSpec): CompanyConfig {
+  const base = industrialCompany;
+  const total = Object.values(spec.revenue).reduce((a, b) => a + b, 0);
+  const baseTotal = base.units.reduce((a, u) => a + u.annualRevenue, 0);
+  const k = total / baseTotal;
+  return {
+    ...base,
+    name: spec.name,
+    ticker: spec.ticker,
+    units: base.units.map((u) => ({ ...u, annualRevenue: spec.revenue[u.id] ?? 0, grossMargin: u.grossMargin + spec.marginShift })),
+    sharesOutstanding: base.sharesOutstanding * k,
+    cash: base.cash * k,
+    debt: base.debt * k * spec.leverage,
+    goodwill: base.goodwill * k,
+    paidInCapital: base.paidInCapital * k,
+  };
+}
+
+const shockCache = new Map<string, QuarterShocks[]>();
+/** A rival's world: the player's macro and market draws, its own company luck. */
+function rivalShocks(seed: number, index: number, quarters: number, player: (q: number) => QuarterShocks, q: number): QuarterShocks {
+  const key = `${seed}:${index}`;
+  let path = shockCache.get(key);
+  if (!path) {
+    path = generateShockPath(seed * 7 + 1009 * (index + 1), quarters, industrialCompany.units.length).shocks;
+    shockCache.set(key, path);
+  }
+  const own = path[q]!;
+  const p = player(q);
+  return { ...own, regimeDraw: p.regimeDraw, market: p.market };
+}
+
+export function newRivals(startRegime: MacroRegime): RivalState[] {
+  return RIVAL_SPECS.map((spec) => {
+    const state = createCompany(rivalConfig(spec), defaultEngineParams, defaultStreetParams, startRegime);
+    return { id: spec.id, state, prices: [state.street.price], tsrUnits: [1], moves: [] };
+  });
+}
+
+/** Annual revenue of a rival's unit. */
+export const rivalUnitRevenue = (r: RivalState, unitId: string) =>
+  4 * (r.state.units.find((u) => u.id === unitId)?.quarterlyRevenue ?? 0);
+
+/** The rival with the most revenue in a unit (the one that competes hardest there). */
+export function mainRival(rivals: RivalState[], unitId: string, rng?: Rng): RivalState {
+  const ranked = [...rivals].sort((a, b) => rivalUnitRevenue(b, unitId) - rivalUnitRevenue(a, unitId));
+  if (rng && rng.next() < 0.35) return ranked[1] ?? ranked[0]!;
+  return ranked[0]!;
+}
+
+export interface PriceReaction {
+  /** Player's extra share loss (+) or regained share (-) by unit, from rivals' responses. */
+  playerShare: Record<string, number>;
+  /** Each rival's price change by unit this quarter. */
+  rivalPrice: Record<string, Record<string, number>>;
+  moves: { rivalId: string; move: RivalMove }[];
+}
+
+/**
+ * How the rivals answer the player's price moves this quarter. A rival that matches a raise takes
+ * back much of the share the player would have lost; one that undercuts takes more of it.
+ */
+export function reactToPrices(
+  rivals: RivalState[],
+  playerPrice: Record<string, number>,
+  quarter: number,
+  rng: Rng,
+  longMinusShort: number,
+): PriceReaction {
+  const out: PriceReaction = { playerShare: {}, rivalPrice: {}, moves: [] };
+  for (const [unitId, x] of Object.entries(playerPrice)) {
+    if (Math.abs(x) < 0.005) continue;
+    const total = rivals.reduce((a, r) => a + rivalUnitRevenue(r, unitId), 0);
+    for (const r of rivals) {
+      const w = total > 0 ? rivalUnitRevenue(r, unitId) / total : 0;
+      if (w < 0.08) continue;
+      const style = rivalSpec(r.id).style;
+      const roll = rng.next();
+      let kind: RivalMoveKind;
+      let price = 0;
+      if (x > 0) {
+        const matchOdds = style === 'matcher' ? 0.8 : style === 'opportunist' ? 0.35 : 0.2;
+        const undercutOdds = style === 'undercutter' ? 0.5 : 0.08;
+        if (roll < matchOdds) {
+          kind = 'matched';
+          price = x;
+          out.playerShare[unitId] = (out.playerShare[unitId] ?? 0) - 0.6 * w * longMinusShort * x;
+        } else if (roll < matchOdds + undercutOdds) {
+          kind = 'undercut';
+          price = -0.015;
+          out.playerShare[unitId] = (out.playerShare[unitId] ?? 0) + 0.4 * w * longMinusShort * x;
+        } else {
+          kind = 'held';
+        }
+      } else {
+        const followOdds = style === 'undercutter' ? 0.9 : style === 'matcher' ? 0.65 : 0.3;
+        if (roll < followOdds) {
+          kind = 'followedCut';
+          price = x;
+          out.playerShare[unitId] = (out.playerShare[unitId] ?? 0) - 0.6 * w * longMinusShort * x;
+        } else {
+          kind = 'held';
+        }
+      }
+      if (price !== 0) (out.rivalPrice[r.id] ??= {})[unitId] = price;
+      out.moves.push({ rivalId: r.id, move: { quarter, kind, unitId, size: x } });
+    }
+  }
+  return out;
+}
+
+/** Moves a rival starts on its own this quarter (they show up as the player's cards next quarter). */
+export function rivalInitiatives(rivals: RivalState[], regime: MacroRegime, quarter: number, rng: Rng): { rivalId: string; move: RivalMove }[] {
+  const out: { rivalId: string; move: RivalMove }[] = [];
+  for (const r of rivals) {
+    const style = rivalSpec(r.id).style;
+    const focus = Object.entries(rivalSpec(r.id).revenue).sort((a, b) => b[1] - a[1])[0]![0];
+    const hard = regime === 'recession' || regime === 'late';
+    const roll = rng.next();
+    // A rival already priced well below where it started can't afford another cut.
+    const cheap = (r.state.units.find((u) => u.id === focus)?.priceIndex ?? 1) < 0.97;
+    const cut = cheap ? 0 : style === 'undercutter' ? (hard ? 0.2 : 0.09) : style === 'matcher' ? 0.03 : 0.02;
+    const court = style === 'opportunist' ? 0.1 : 0.04;
+    const poach = style === 'opportunist' ? 0.07 : 0.03;
+    if (roll < cut) out.push({ rivalId: r.id, move: { quarter, kind: 'priceCut', unitId: focus, size: -0.03 } });
+    else if (roll < cut + court) out.push({ rivalId: r.id, move: { quarter, kind: 'courting', unitId: rng.next() < 0.5 ? 'adhesives' : 'materials' } });
+    else if (roll < cut + court + poach) out.push({ rivalId: r.id, move: { quarter, kind: 'poachTalent', unitId: rng.next() < 0.6 ? 'materials' : 'adhesives' } });
+  }
+  return out;
+}
+
+/** Play one quarter for every rival. */
+export function stepRivals(
+  rivals: RivalState[],
+  seed: number,
+  quarters: number,
+  quarter: number,
+  playerShocks: (q: number) => QuarterShocks,
+  prices: Record<string, Record<string, number>>,
+  effects: RivalEffect[],
+  moves: { rivalId: string; move: RivalMove }[],
+  industryPrice: Record<string, number>,
+): RivalState[] {
+  return rivals.map((r, i) => {
+    const units: Decisions['units'] = {};
+    for (const u of r.state.units) {
+      // Price discipline: with no move of its own, a rival drifts back toward the industry price level.
+      const gap = (industryPrice[u.id] ?? 1) / u.priceIndex - 1;
+      const drift = Math.abs(gap) > 0.005 ? Math.max(-0.02, Math.min(0.02, 0.4 * gap)) : 0;
+      units[u.id] = { rdMultiplier: 1, capexMultiplier: 1, priceChange: prices[r.id]?.[u.id] ?? drift };
+    }
+    const shocks: Record<string, UnitShock> = {};
+    let acquisition: { unitId: string; price: number; annualRevenue: number } | undefined;
+    let debt = 0;
+    for (const e of effects) {
+      if (e.rivalId !== r.id) continue;
+      const rev = rivalUnitRevenue(r, e.unitId);
+      if (e.revenue && rev > 0) {
+        const sh = (shocks[e.unitId] ??= {});
+        sh.volume = (sh.volume ?? 0) + e.revenue / rev;
+      }
+      if (e.acquisition) {
+        acquisition = { unitId: e.unitId, ...e.acquisition };
+        debt += e.acquisition.price;
+      }
+    }
+    const d: Decisions = {
+      units,
+      costCutProgram: 0,
+      buyback: 0,
+      debtChange: debt,
+      dividendPerShare: r.state.dividendPerShare,
+      guidanceSandbag: 0.03,
+      extras: { units: shocks, acquisition },
+    };
+    const prevRevenue = r.state.trailing[r.state.trailing.length - 1]!.revenue;
+    const out = playQuarter(r.state, d, rivalShocks(seed, i, quarters, playerShocks, quarter), defaultEngineParams, defaultStreetParams);
+    const rec = out.record;
+    const own = moves.filter((m) => m.rivalId === r.id).map((m) => m.move);
+    const fromEffects = effects
+      .filter((e) => e.rivalId === r.id && e.move)
+      .map((e) => ({ quarter, kind: e.move!, unitId: e.unitId, size: e.acquisition?.annualRevenue ?? e.revenue }));
+    return {
+      ...r,
+      state: out.state,
+      prices: [...r.prices, rec.price],
+      tsrUnits: [...r.tsrUnits, r.tsrUnits[r.tsrUnits.length - 1]! * (1 + rec.dividendPerShare / rec.price)],
+      moves: [...r.moves, ...own, ...fromEffects].slice(-10),
+      last: {
+        priceReturn: rec.priceReturn,
+        surprise: rec.surprise,
+        events: rec.events.map((e) => e.kind),
+        revenueGrowth: rec.income.revenue / prevRevenue - 1,
+      },
+    };
+  });
+}
+
+/** Total return multiple of a rival since the tenure began. */
+export function rivalTsr(r: RivalState, quarter: number): number {
+  return (r.tsrUnits[quarter]! * r.prices[quarter]!) / r.prices[0]!;
+}
+
+/** The latest move of a kind, if it happened in the given quarter. */
+export function moveIn(rivals: RivalState[], kind: RivalMoveKind, quarter: number): { rival: RivalState; move: RivalMove } | undefined {
+  for (const r of rivals) {
+    const m = [...r.moves].reverse().find((x) => x.kind === kind && x.quarter === quarter);
+    if (m) return { rival: r, move: m };
+  }
+  return undefined;
+}
+
+/** Average total-return multiple of the peer group since the tenure began. */
+export function peerTsr(rivals: RivalState[], quarter: number): number {
+  if (rivals.length === 0) return 1;
+  return rivals.reduce((a, r) => a + rivalTsr(r, Math.min(quarter, r.prices.length - 1)), 0) / rivals.length;
+}

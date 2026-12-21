@@ -5,8 +5,11 @@ import { fairValuePerShare } from '../engine/street';
 import { runGame } from '../engine/sim';
 import { industrialCompany, defaultEngineParams as P } from '../data/industrial';
 import { passive } from '../bots/strategies';
+import { Rng } from '../engine/rng';
 import {
   TENURE_QUARTERS,
+  tenureTsr,
+  type CardState,
   choose,
   closeQuarter,
   deserialize,
@@ -16,7 +19,11 @@ import {
   startNextQuarter,
   type Session,
 } from '../game/session';
-import { CARD_DEFS, cardView } from '../game/cards';
+import { CARD_DEFS, EVENT_COOLDOWN, cardView, isCore } from '../game/cards';
+import { EVENT_DEFS } from '../game/events';
+import { CONSEQUENCE_CARDS, CONSEQUENCES } from '../game/consequences';
+import { headlines } from '../game/news';
+import { RIVAL_SPECS } from '../game/rivals';
 import { DAYS_PER_QUARTER, PRE_QUARTERS, chartData, tradingDays } from '../game/chart';
 import { moveRows, moveStory, callSummary } from '../game/explain';
 
@@ -71,16 +78,39 @@ describe('game session', () => {
     expect(a.cards.map((c) => c.kind)).toEqual(b.cards.map((c) => c.kind));
   });
 
-  it('plays the same world as the peer benchmark when on autopilot all the way', () => {
+  it('plays the same world as the bots: revenue stays close to default management', () => {
     const s = playTo(5, 4);
     const peer = runGame(industrialCompany, passive.decide, 5, 4, P, SP);
-    // Same world, same company; autopilot follows the default policy, so revenue tracks closely.
-    expect(s.records[3]!.income.revenue / peer.records[3]!.income.revenue).toBeCloseTo(1, 1);
+    // Same world, same company; situations nudge it, but not by more than a few percent in a year.
+    expect(Math.abs(s.records[3]!.income.revenue / peer.records[3]!.income.revenue - 1)).toBeLessThan(0.06);
+  });
+
+  it('plays three named rivals in the same macro world as the peer group', () => {
+    const s = playTo(5, 8);
+    expect(s.rivals.map((r) => r.id)).toEqual(RIVAL_SPECS.map((r) => r.id));
+    for (const r of s.rivals) {
+      expect(r.prices).toHaveLength(9);
+      expect(r.state.regime).toBe(s.state.regime);
+      expect(r.prices.every((p) => Number.isFinite(p) && p > 0)).toBe(true);
+    }
+    const t = tenureTsr(s);
+    expect(Number.isFinite(t.peers)).toBe(true);
+  });
+
+  it('rivals react to the player’s price moves', () => {
+    let moves = 0;
+    for (const seed of [1, 2, 3, 4, 5]) {
+      let s = newSession(seed);
+      const pricing = { id: 'p', kind: 'pricing', unitId: 'adhesives', choice: 'p0.04' };
+      s = closeQuarter({ ...s, cards: [pricing] });
+      moves += s.rivals.flatMap((r) => r.moves).filter((m) => ['matched', 'held', 'undercut'].includes(m.kind)).length;
+    }
+    expect(moves).toBeGreaterThanOrEqual(5);
   });
 
   it('applies a card choice to the engine', () => {
     let s = newSession(21);
-    const pricing = { id: 'test-pricing', kind: 'pricing' as const, unitId: 'adhesives', choice: null };
+    const pricing = { id: 'test-pricing', kind: 'pricing', unitId: 'adhesives', choice: null };
     s = { ...s, cards: [pricing] };
     const base = closeQuarter(choose(s, 'test-pricing', 'pass'));
     const raised = closeQuarter(choose(s, 'test-pricing', 'p0.04'));
@@ -89,16 +119,43 @@ describe('game session', () => {
 
   it('every card option resolves and previews without breaking the books', () => {
     const s = playTo(4, 2);
-    for (const kind of Object.keys(CARD_DEFS) as (keyof typeof CARD_DEFS)[]) {
-      const card = { id: `t-${kind}`, kind, unitId: 'materials', amount: 500, choice: null };
+    const kinds = [...Object.keys(CARD_DEFS), ...Object.keys(EVENT_DEFS), ...Object.keys(CONSEQUENCE_CARDS)];
+    for (const kind of kinds) {
+      const card: CardState = { id: `t-${kind}`, kind, unitId: 'materials', rivalId: 'vantrell', amount: 500, data: 0.2, roll: 0.9, choice: null };
+      if (kind === 'competitorPriceCut' || kind === 'talentPoach') card.unitId = 'adhesives';
       const t = { ...s, cards: [card] };
-      for (const o of cardView(t, card).options) {
+      const v = cardView(t, card);
+      expect(v.options.length).toBeGreaterThanOrEqual(isCore(kind) ? 1 : 2);
+      expect(v.voices).toHaveLength(2);
+      for (const o of [...v.options, { id: 'pass' }]) {
         const p = previewOption(t, card.id, o.id);
         expect(Number.isFinite(p.with.eps4)).toBe(true);
         const played = closeQuarter(choose(t, card.id, o.id));
         const b = played.records[0]!.balance;
         expect(b.totalAssets).toBeCloseTo(b.totalLiabilities + b.totalEquity, 3);
       }
+    }
+  });
+
+  it('every consequence resolves both ways', () => {
+    const s = playTo(4, 3);
+    for (const [kind, def] of Object.entries(CONSEQUENCES)) {
+      for (const fires of [true, false]) {
+        const p = { kind, fireAt: s.quarter, chance: 1, roll: fires ? 0 : 0.99, unitId: 'adhesives', rivalId: 'ostrander', data: 0.2, cause: { quarter: 0, title: 'T', choice: 'C' } };
+        const res = def.resolve(s, p, fires);
+        if (res && 'card' in res) expect(CONSEQUENCE_CARDS[res.card]).toBeDefined();
+        if (res && 'text' in res) expect(res.text.length).toBeGreaterThan(10);
+      }
+    }
+  });
+
+  it('writes three headlines a quarter from the game state', () => {
+    let s = newSession(17);
+    for (let q = 0; q < 8; q++) {
+      const h = headlines(s);
+      expect(h.map((x) => x.tag)).toEqual(['Economy', 'Rivals', 'Sector']);
+      for (const x of h) expect(x.text.length).toBeGreaterThan(15);
+      s = startNextQuarter(closeQuarter(s));
     }
   });
 
@@ -124,6 +181,98 @@ describe('game session', () => {
     const c = callSummary(s);
     expect(c.question.length).toBeGreaterThan(20);
     expect(c.epsBeat).toBe(s.records[0]!.surprise >= 0);
+  });
+});
+
+/** Play a whole tenure choosing at random (seeded), recording what was dealt each quarter. */
+function randomTenure(seed: number): { s: Session; dealt: string[][] } {
+  const rng = new Rng(seed);
+  let s = newSession(seed);
+  const dealt: string[][] = [];
+  for (let q = 0; q < TENURE_QUARTERS; q++) {
+    dealt.push(s.cards.map((c) => c.kind));
+    for (const c of s.cards) {
+      const ids = [...cardView(s, c).options.map((o) => o.id), 'pass'];
+      s = choose(s, c.id, ids[Math.floor(rng.next() * ids.length)]!);
+    }
+    s = startNextQuarter(closeQuarter(s));
+  }
+  return { s, dealt };
+}
+
+describe('situational cards', () => {
+  const games = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(randomTenure);
+
+  it('deal one core lever and two situations every quarter', () => {
+    for (const { dealt } of games)
+      for (const kinds of dealt) {
+        expect(kinds).toHaveLength(3);
+        expect(kinds.filter((k) => isCore(k))).toHaveLength(1);
+      }
+  });
+
+  it('never repeat a situation within 4 quarters', () => {
+    for (const { dealt } of games) {
+      const last: Record<string, number> = {};
+      dealt.forEach((kinds, q) => {
+        for (const k of kinds) {
+          if (isCore(k)) continue;
+          if (last[k] !== undefined) expect(q - last[k]!).toBeGreaterThan(EVENT_COOLDOWN);
+          last[k] = q;
+        }
+      });
+    }
+  });
+
+  it('draw a varied deck over a 20-quarter game', () => {
+    for (const { dealt } of games) {
+      const situations = new Set(dealt.flat().filter((k) => !isCore(k)));
+      expect(situations.size).toBeGreaterThanOrEqual(15);
+      const cores = new Set(dealt.flat().filter((k) => isCore(k)));
+      expect(cores.size).toBeGreaterThanOrEqual(5);
+    }
+  });
+
+  it('bring back delayed consequences, naming the decision that caused them', () => {
+    let back = 0;
+    for (const { s, dealt } of games) {
+      back += s.notes.length + dealt.flat().filter((k) => k in CONSEQUENCE_CARDS).length;
+      for (const n of s.notes) {
+        expect(n.cause.quarter).toBeLessThan(n.quarter);
+        expect(n.quarter - n.cause.quarter).toBeLessThanOrEqual(5);
+        expect(n.cause.choice.length).toBeGreaterThan(1);
+      }
+    }
+    expect(back).toBeGreaterThan(30);
+  });
+
+  it('fires a scheduled consequence 1-4 quarters later', () => {
+    // Defer maintenance with the outage certain to come up (roll below the odds).
+    let s = newSession(31);
+    const card: CardState = { id: 'm', kind: 'deferMaintenance', unitId: 'adhesives', rivalId: 'bramwell', data: 2, choice: 'defer' };
+    s = closeQuarter({ ...s, cards: [card] });
+    const p = s.pending.find((x) => x.kind === 'plantOutage')!;
+    expect(p.fireAt).toBe(2);
+    expect(p.cause).toEqual({ quarter: 0, title: 'Defer plant maintenance?', choice: 'Defer maintenance a year' });
+    s = { ...s, pending: s.pending.map((x) => (x === p ? { ...x, roll: 0 } : x)) };
+    s = startNextQuarter(s);
+    expect(s.cards.some((c) => c.kind === 'plantOutage')).toBe(false);
+    s = startNextQuarter(closeQuarter(s));
+    const outage = s.cards.find((c) => c.kind === 'plantOutage')!;
+    expect(outage.cause?.choice).toBe('Defer maintenance a year');
+    expect(cardView(s, outage).context).toContain('Year 1, Q1');
+    expect(s.pending.some((x) => x.kind === 'plantOutage')).toBe(false);
+  });
+
+  it('a promise to the Street comes due four quarters later', () => {
+    let s = newSession(32);
+    s = startNextQuarter(closeQuarter({ ...s, cards: [{ id: 'i', kind: 'investorDay', choice: 'bold' }] }));
+    const due = () => s.notes.some((n) => n.kind === 'promiseDue') || s.cards.some((c) => c.kind === 'promiseMissed');
+    while (!due() && s.quarter < 8) s = startNextQuarter(closeQuarter(s));
+    expect(s.quarter).toBe(4);
+    const missed = s.cards.find((c) => c.kind === 'promiseMissed');
+    if (missed) expect(missed.cause?.choice).toMatch(/^Promise/);
+    else expect(s.notes.find((n) => n.kind === 'promiseDue')!.cause.choice).toMatch(/^Promise/);
   });
 });
 

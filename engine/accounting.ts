@@ -148,7 +148,9 @@ export function operateQuarter(
   let bookings = 0;
   let pipelineStock = 0;
   const events = rollEvents(state, shocks, p);
-  const specialCharges = events.reduce((s, e) => s + e.charge, 0);
+  const extras = decisions.extras ?? {};
+  const deal = extras.acquisition;
+  const specialCharges = events.reduce((s, e) => s + e.charge, 0) + (extras.charge ?? 0);
   const impairment = events.reduce((s, e) => s + e.impairment, 0);
   let pipelineWeighted = 0;
   let excessRd = 0;
@@ -165,6 +167,16 @@ export function operateQuarter(
       u.marginDrift = clamp(p.marginPersistence * u.marginDrift + p.marginVol * (shocks.unitMargin[i] ?? 0), -p.marginLimit, p.marginLimit);
     }
 
+    // Situational decisions (game event cards) land at the start of the quarter.
+    const x = extras.units?.[uc.id];
+    if (x) {
+      if (x.margin) u.marginDrift += x.margin;
+      if (x.trend) u.trendDrift = clamp(u.trendDrift + x.trend, -p.trendLimit, p.trendLimit);
+      if (x.health) u.health = clamp(u.health + x.health, 0, 1);
+      if (x.pipeline) u.pipeline = Math.max(0, u.pipeline * (1 + x.pipeline));
+      if (x.shareLoss) u.pendingShareShift += x.shareLoss;
+    }
+
     // Growth uses last quarter's capability (R&D pays off with a lag).
     const lifecycle = uc.matureGrowth + uc.lifecycleGrowthPremium * Math.exp(-quarter / uc.lifecycleDecayQuarters);
     let rdBoost = rdGrowthBoost(u.capability, uc.rdRatio, p);
@@ -172,6 +184,13 @@ export function operateQuarter(
     const healthDrag = -p.healthGrowthPenalty * (1 - u.health);
     const annualGrowth = lifecycle + u.trendDrift + uc.macroBeta * REGIME_DEMAND[regime] + rdBoost + healthDrag;
     u.volume = u0.volume * Math.max(0.5, 1 + annualGrowth / 4 + uc.revenueVol * (shocks.unitRevenue[i] ?? 0));
+
+    if (x?.volume) u.volume *= Math.max(0.3, 1 + x.volume);
+    if (x?.tempVolume) {
+      u.volume *= 1 - x.tempVolume;
+      u.recallRecovery += x.tempVolume * 0.9;
+    }
+    if (deal && deal.unitId === uc.id) u.volume += deal.annualRevenue / 4 / u.priceIndex;
 
     // Events that hit this unit.
     for (const e of events) {
@@ -278,7 +297,12 @@ export function operateQuarter(
   });
 
   const corporate = cfg.corporateCostRatio * revenue;
-  sga += corporate;
+  sga += corporate + (extras.opex ?? 0);
+  capexTotal += Math.max(0, extras.capex ?? 0);
+  // Acquired plant at the capital intensity the revenue needs; the rest of the price is goodwill.
+  const dealUnit = deal ? cfg.units.find((u) => u.id === deal.unitId) : undefined;
+  const dealPrice = deal && dealUnit ? Math.max(0, deal.price) : 0;
+  const dealPpe = deal && dealUnit ? Math.min(dealPrice, dealUnit.capitalIntensity * deal.annualRevenue) : 0;
   const depreciation = bal0.ppe * p.quarterlyDepreciationRate;
   const grossProfit = revenue - cogs;
   const ebit = grossProfit - rd - sga - restructuring - specialCharges - impairment - depreciation;
@@ -315,7 +339,8 @@ export function operateQuarter(
     changeRestructuringReserve +
     changeLegalReserve;
   const capex = -capexTotal;
-  const cashFromInvesting = capex;
+  const acquisitions = -dealPrice;
+  const cashFromInvesting = capex + acquisitions;
 
   // Financing.
   const ttm = state.trailing.slice(-3).reduce((s, t) => s + t.adjEbitda, 0) + adjustedEbitda;
@@ -346,8 +371,8 @@ export function operateQuarter(
   const sharesOutstanding = state.sharesOutstanding - sharesRepurchased;
   const avgShares = state.sharesOutstanding - sharesRepurchased / 2;
 
-  const ppe = bal0.ppe + capexTotal - depreciation;
-  const goodwill = bal0.goodwill - impairment;
+  const ppe = bal0.ppe + capexTotal - depreciation + dealPpe;
+  const goodwill = bal0.goodwill - impairment + (dealPrice - dealPpe);
   const totalAssets = cash + receivables + inventory + ppe + goodwill;
   const totalLiabilities = payables + restructuringReserve + legalReserve + debt;
   const retainedEarnings = bal0.retainedEarnings + netIncome + dividends;
@@ -413,6 +438,7 @@ export function operateQuarter(
     changeLegalReserve,
     cashFromOperations,
     capex,
+    acquisitions,
     cashFromInvesting,
     debtIssued,
     debtRepaid,

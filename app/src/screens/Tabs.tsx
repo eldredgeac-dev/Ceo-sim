@@ -1,7 +1,9 @@
 import { useState } from 'react';
 import type { QuarterRecord } from '../../../engine/types';
 import type { Session } from '../../../game/session';
-import { COMPANY, STREET, tenureTsr } from '../../../game/session';
+import { COMPANY, STREET, rivalMoves, tenureTsr } from '../../../game/session';
+import { rivalSpec, rivalTsr } from '../../../game/rivals';
+import { moveText } from '../../../game/news';
 import { cardView, choiceSummary } from '../../../game/cards';
 import { ANALYSTS, PEOPLE } from '../../../game/people';
 import { dollars, grade, money, multiple, pct, pctDelta, quarterLabel } from '../../../game/format';
@@ -33,13 +35,39 @@ export function DecisionsTab({ session, onOpenCard }: { session: Session; onOpen
           return (
             <button key={c.id} className={`card-link${c.choice ? ' done' : ''}`} onClick={() => onOpenCard(c.id)}>
               <div>
-                <div className="t">{v.title}</div>
+                <div className="t">
+                  {c.cause ? <span className="tag-back">Comes back</span> : null}
+                  {v.title}
+                </div>
                 <div className="s">{c.choice ? choiceSummary(s, c) : v.subtitle}</div>
               </div>
               {c.choice ? Icon.check : Icon.chevron}
             </button>
           );
         })}
+        {s.pending.length > 0 ? (
+          <>
+            <h2>Could come back</h2>
+            <div className="panel" data-testid="pending">
+              {s.pending.map((p, i) => (
+                <Row
+                  key={i}
+                  label={
+                    <span>
+                      {p.cause.title}
+                      <span className="small muted" style={{ display: 'block' }}>
+                        {p.cause.choice}
+                      </span>
+                    </span>
+                  }
+                >
+                  <span className="muted nowrap">{quarterLabel(p.cause.quarter)}</span>
+                </Row>
+              ))}
+            </div>
+            <p className="small muted">Earlier choices with effects still to play out. Some may never come back.</p>
+          </>
+        ) : null}
         <h2>Standing orders on autopilot</h2>
         <div className="panel">
           {COMPANY.units.map((u) => (
@@ -123,6 +151,72 @@ export function StreetTab({ session }: { session: Session }) {
           <Row label={t.annualized ? 'Your TSR, per year' : 'Your TSR so far'}>{s.quarter ? pctDelta(t.player) : '—'}</Row>
           <Row label={t.annualized ? 'Peers, per year' : 'Peers so far'}>{s.quarter ? pctDelta(t.peers) : '—'}</Row>
         </div>
+        <h2>Peer group</h2>
+        <div className="panel" data-testid="peers">
+          <table className="table">
+            <thead>
+              <tr>
+                <th>Company</th>
+                <th>Price</th>
+                <th>Last qtr</th>
+                <th>{t.annualized ? 'TSR/yr' : 'TSR'}</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>
+                  <b>{COMPANY.ticker}</b> (you)
+                </td>
+                <td>{dollars(s.state.street.price)}</td>
+                <td className={(s.records.at(-1)?.priceReturn ?? 0) >= 0 ? 'gain' : 'loss'}>{s.quarter ? pctDelta(s.records.at(-1)!.priceReturn) : '—'}</td>
+                <td>{s.quarter ? pctDelta(t.player) : '—'}</td>
+              </tr>
+              {s.rivals.map((r) => {
+                const m = rivalTsr(r, s.quarter);
+                const tsr = t.annualized ? Math.pow(m, 1 / t.years) - 1 : m - 1;
+                const ret = r.last?.priceReturn ?? 0;
+                return (
+                  <tr key={r.id}>
+                    <td>
+                      <span className="peer-swatch" style={{ borderTopColor: rivalSpec(r.id).color }} />
+                      {rivalSpec(r.id).ticker}
+                    </td>
+                    <td>{dollars(r.state.street.price)}</td>
+                    <td className={ret >= 0 ? 'gain' : 'loss'}>{s.quarter ? pctDelta(ret) : '—'}</td>
+                    <td>{s.quarter ? pctDelta(tsr) : '—'}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+        <div className="panel">
+          {s.rivals.map((r) => (
+            <div className="person" key={r.id}>
+              <div className="avatar" style={{ background: 'var(--night-line)', color: rivalSpec(r.id).color }} aria-hidden="true">
+                {rivalSpec(r.id).ticker.slice(0, 2)}
+              </div>
+              <div>
+                <div className="n">{rivalSpec(r.id).name}</div>
+                <div className="small muted">{rivalSpec(r.id).blurb}</div>
+              </div>
+            </div>
+          ))}
+        </div>
+        {rivalMoves(s).length > 0 ? (
+          <>
+            <h2>Rival moves</h2>
+            <div className="panel">
+              {rivalMoves(s)
+                .slice(0, 6)
+                .map(({ rival, move }, i) => (
+                  <Row key={i} label={moveText(rival, move).text}>
+                    <span className="muted nowrap">{quarterLabel(move.quarter)}</span>
+                  </Row>
+                ))}
+            </div>
+          </>
+        ) : null}
         <h2>Earnings record</h2>
         {recent.length === 0 ? (
           <p className="small muted">Your first report is at the end of this quarter.</p>
