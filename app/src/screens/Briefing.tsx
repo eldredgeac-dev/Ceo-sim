@@ -11,6 +11,7 @@ import { dollars, grade, pctDelta, quarterLabel, quarterShort } from '../../../g
 import { credScore } from '../../../game/explain';
 import { PriceChart } from '../components/PriceChart';
 import { Icon } from '../components/bits';
+import { ROLES, ROLE_INFO, UNHAPPY, clashes, firstName } from '../../../game/execs';
 
 export function Briefing({
   session,
@@ -38,6 +39,20 @@ export function Briefing({
     a.log.filter((e) => e.quarter === s.quarter - 1 && !/^(Started|Scaled up)/.test(e.text)).map((e) => ({ a, e })),
   );
   const active = running(list);
+  // The team: departures announced this quarter, hires who joined, empty seats, unhappy execs, clashes.
+  const teamNews = [
+    ...s.team.news.filter((n) => n.quarter === s.quarter && n.kind === 'poached').map((n) => ({ tone: 'bad', text: `${n.text}. An acting ${ROLE_INFO[n.role].title} covers until you hire.` })),
+    ...ROLES.map((r) => s.team.seats[r])
+      .filter((e) => !e.interim && e.since === s.quarter && s.quarter > 0)
+      .map((e) => ({ tone: 'good', text: `${e.name} joined as ${ROLE_INFO[e.role].title}.` })),
+    ...ROLES.map((r) => s.team.seats[r])
+      .filter((e) => e.interim && !s.teamOrders.hire[e.role] && !s.team.news.some((n) => n.quarter === s.quarter && n.role === e.role))
+      .map((e) => ({ tone: 'bad', text: `No ${ROLE_INFO[e.role].title}: the seat is empty. Hire on the Team tab.` })),
+    ...ROLES.map((r) => s.team.seats[r])
+      .filter((e) => !e.interim && e.loyalty < UNHAPPY && e.ratings.competence >= 60)
+      .map((e) => ({ tone: 'neutral', text: `${e.name} is unhappy. Rivals may call.` })),
+    ...clashes(s.team, s.quarter).map((c) => ({ tone: 'neutral', text: `${firstName(c.a)} and ${firstName(c.b)} are clashing. It costs morale until you settle it.` })),
+  ];
   const o = s.orders;
   const ordered = o.start.length + o.scale.length + o.kill.length;
   const orderText = [
@@ -76,6 +91,12 @@ export function Briefing({
                 {initiativeTitle(a)}: {e.text}
               </div>
             </div>
+          </div>
+        ))}
+        {teamNews.map((t) => (
+          <div className={`news-row back ${t.tone}`} key={t.text} data-testid="team-news">
+            <div className="news-tag">Team</div>
+            <div className="news-text">{t.text}</div>
           </div>
         ))}
         {notes.map((n) => (
@@ -165,7 +186,7 @@ export function Briefing({
       <section className="decisions">
         <div className="section-head">
           <h2>This quarter’s decisions</h2>
-          <div className="small muted">Rest on autopilot</div>
+          <div className="small muted">The rest go to your execs</div>
         </div>
         {isPlanQuarter(s.quarter) ? (
           <button className={`card-link${s.plan !== s.planDefault ? ' done' : ''}`} onClick={onOpenPlan} data-testid="plan-card">
@@ -209,7 +230,7 @@ export function Briefing({
       </section>
       <div className="close-quarter">
         <button className="btn btn-primary" style={{ width: '100%' }} onClick={onClose} data-testid="close-quarter">
-          {decided === s.cards.length ? `Report ${quarterShort(s.quarter)} results` : `Report ${quarterShort(s.quarter)} results, rest on autopilot`}
+          {decided === s.cards.length ? `Report ${quarterShort(s.quarter)} results` : `Report ${quarterShort(s.quarter)} results, execs decide the rest`}
         </button>
       </div>
     </>

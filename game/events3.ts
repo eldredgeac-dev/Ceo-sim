@@ -88,7 +88,7 @@ export const PEOPLE_EVENTS: Record<string, EventDef> = {
         pass: ['Ignore it', 'The post left unanswered'],
         voices: [
           ['chro', 'Half of what it says is true. People are waiting to see if we admit it.'],
-          ['cco', 'Customers read this too. I’d rather we answer it.'],
+          ['cmo', 'Customers read this too. I’d rather we answer it.'],
         ],
       }),
     apply: (fx, _c, choice) => {
@@ -305,7 +305,7 @@ export const PEOPLE_EVENTS: Record<string, EventDef> = {
         question: 'How to respond',
         options: [
           opt('remediate', 'Remediate', 'Hire and fix it now', `${money(amt(s, 15))}. Controls restored. The Street hardly notices.`),
-          opt('contest', 'Push back', 'Argue it isn’t material', 'Free now. About an even chance it ends up in the 10-K anyway.'),
+          opt('contest', 'Push back', 'Argue it isn’t material', 'Free now. It may end up in the 10-K anyway.'),
         ],
         pass: ['Accept the finding', 'Material weakness disclosed'],
         voices: [

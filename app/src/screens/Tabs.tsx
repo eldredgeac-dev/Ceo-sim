@@ -395,33 +395,3 @@ export function StreetTab({ session }: { session: Session }) {
     </>
   );
 }
-
-export function TeamTab({ onNewGame }: { onNewGame: () => void }) {
-  const [confirm, setConfirm] = useState(false);
-  return (
-    <>
-      <Header title="Team" />
-      <div className="page">
-        <h1>Your executive team</h1>
-        <div className="panel">
-          {Object.values(PEOPLE).map((p) => (
-            <div className="person" key={p.name}>
-              <div className="avatar" style={{ background: p.color }} aria-hidden="true">
-                {p.initials}
-              </div>
-              <div>
-                <div className="n">{p.name}</div>
-                <div className="small muted">{p.role}</div>
-              </div>
-            </div>
-          ))}
-        </div>
-        <p className="small muted">Hiring, firing and each executive’s autopilot policy come in a later update.</p>
-        <div className="spacer" />
-        <button className="btn btn-outline" onClick={() => (confirm ? onNewGame() : setConfirm(true))} data-testid="new-game">
-          {confirm ? 'Tap again to erase this game and start over' : 'Start a new game'}
-        </button>
-      </div>
-    </>
-  );
-}

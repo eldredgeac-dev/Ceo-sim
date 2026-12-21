@@ -270,7 +270,7 @@ export const CONSEQUENCE_CARDS: Record<string, EventDef> = {
         passSummary: 'Running short of capacity',
         voices: [
           ['coo', 'I told you Line 4 was a gamble. Air freight gets us back fastest.'],
-          ['cco', 'Two customers have already asked rivals for quotes.'],
+          ['cmo', 'Two customers have already asked rivals for quotes.'],
         ],
       }),
     apply: (fx, c, choice) => {

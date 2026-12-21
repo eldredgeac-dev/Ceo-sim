@@ -5,6 +5,7 @@ import { guideRead } from '../engine/street';
 import { STREET, type Session } from './session';
 import { ANALYSTS } from './people';
 import { capitalize, grade } from './format';
+import { nameIn } from './execs';
 
 export interface MoveRow {
   /** 'luck' is company-specific randomness, measured by replaying the quarter without it. */
@@ -20,9 +21,11 @@ const EVENT_NAME: Record<EventKind, string> = {
   programFailure: 'Failed program',
 };
 
-function label(cause: MoveCause | 'luck', pts: number, r: QuarterRecord, news?: string): string {
+function label(cause: MoveCause | 'luck', pts: number, r: QuarterRecord, news?: string, exec?: string): string {
   const up = pts >= 0;
   switch (cause) {
+    case 'exec':
+      return exec ?? (up ? 'Executive hires' : 'Executive departures');
     case 'luck':
       return up ? 'Good luck' : 'Bad luck';
     case 'market': {
@@ -63,8 +66,10 @@ function label(cause: MoveCause | 'luck', pts: number, r: QuarterRecord, news?: 
 }
 
 /** Noun phrases for the one-line story. */
-function phrase(cause: MoveCause | 'other' | 'luck', up: boolean, r: QuarterRecord, news?: string): string {
+function phrase(cause: MoveCause | 'other' | 'luck', up: boolean, r: QuarterRecord, news?: string, exec?: string): string {
   switch (cause) {
+    case 'exec':
+      return exec ? `the ${exec.charAt(0).toLowerCase()}${exec.slice(1)}` : up ? 'the new executive' : 'the executive departures';
     case 'luck':
       return up ? 'good luck in demand, costs and trading' : 'bad luck in demand, costs and trading';
     case 'market':
@@ -105,17 +110,18 @@ const MIN_PTS = 0.0005;
 
 /** Causes that are not the player's doing, always shown on their own line. */
 const OUTSIDE = new Set(['market', 'luck']);
-/** The Street's read of you, always shown on its own line once there is a call (M2). */
+/** The Street's read of you, always shown on its own line once there is a call (M2); exec changes too (M4). */
 const PINNED = new Set(['guidance', 'credibility']);
+const PINNED_IF_ANY = new Set(['exec']);
 
 /**
  * The rows of the "What moved it" chart: they add up exactly to the price change. With `moved`
  * (the quarter replayed without company-specific luck, by cause, plus the luck itself), the market
  * and luck always get their own lines, so randomness is labeled, not hidden in other rows.
  */
-export function moveRows(r: QuarterRecord, news?: string, moved?: { cause: string; pct: number }[]): MoveRow[] {
+export function moveRows(r: QuarterRecord, news?: string, moved?: { cause: string; pct: number }[], exec?: string): MoveRow[] {
   const parts = (moved ?? explainMove(r, STREET)) as { cause: MoveCause | 'luck'; pct: number }[];
-  const fixed = moved ? parts.filter((p) => OUTSIDE.has(p.cause) || PINNED.has(p.cause)) : [];
+  const fixed = moved ? parts.filter((p) => OUTSIDE.has(p.cause) || PINNED.has(p.cause) || (PINNED_IF_ANY.has(p.cause) && Math.abs(p.pct) >= MIN_PTS)) : [];
   const significant = parts
     .filter((p) => !fixed.includes(p) && Math.abs(p.pct) >= MIN_PTS)
     .sort((a, b) => Math.abs(b.pct) - Math.abs(a.pct));
@@ -124,7 +130,7 @@ export function moveRows(r: QuarterRecord, news?: string, moved?: { cause: strin
   const restTotal = parts.filter((p) => !shown.includes(p)).reduce((a, p) => a + p.pct, 0);
   const rows: MoveRow[] = shown.map((p) => ({
     cause: p.cause,
-    label: p.cause === 'credibility' ? credibilityLabel(r) : label(p.cause, p.pct, r, news),
+    label: p.cause === 'credibility' ? credibilityLabel(r) : label(p.cause, p.pct, r, news, exec),
     pts: p.pct,
   }));
   if (Math.abs(restTotal) >= MIN_PTS) rows.push({ cause: 'other', label: 'Everything else', pts: restTotal });
@@ -143,16 +149,16 @@ function credibilityLabel(r: QuarterRecord): string {
   return a === b ? `Credibility, ${b}` : `Credibility ${a}→${b}`;
 }
 
-export function moveStory(r: QuarterRecord, rows: MoveRow[], news?: string): string {
+export function moveStory(r: QuarterRecord, rows: MoveRow[], news?: string, exec?: string): string {
   const up = r.priceReturn >= 0;
   const topPos = rows.filter((x) => x.pts > 0 && x.cause !== 'other').sort((a, b) => b.pts - a.pts)[0];
   const topNeg = rows.filter((x) => x.pts < 0 && x.cause !== 'other').sort((a, b) => a.pts - b.pts)[0];
   if (up) {
-    const lead = topPos ? capitalize(phrase(topPos.cause, true, r, news)) : 'Small moves';
-    return `${lead} lifted the stock${topNeg ? `, more than offsetting ${phrase(topNeg.cause, false, r, news)}` : ''}.`;
+    const lead = topPos ? capitalize(phrase(topPos.cause, true, r, news, exec)) : 'Small moves';
+    return `${lead} lifted the stock${topNeg ? `, more than offsetting ${phrase(topNeg.cause, false, r, news, exec)}` : ''}.`;
   }
-  const lead = topNeg ? capitalize(phrase(topNeg.cause, false, r, news)) : 'Small moves';
-  return `${lead} pulled the stock down${topPos ? `, outweighing ${phrase(topPos.cause, true, r, news)}` : ''}.`;
+  const lead = topNeg ? capitalize(phrase(topNeg.cause, false, r, news, exec)) : 'Small moves';
+  return `${lead} pulled the stock down${topPos ? `, outweighing ${phrase(topPos.cause, true, r, news, exec)}` : ''}.`;
 }
 
 // ------------------------------------------------------------------ earnings call
@@ -215,7 +221,7 @@ export function cfoMemo(s: Session): string {
   const market = explainMove(r, STREET).find((p) => p.cause === 'market')!;
   const tail =
     r.events.length > 0
-      ? 'Ray has the reserve set; the Street will watch for more.'
+      ? `${nameIn(s, 'gc')} has the reserve set; the Street will watch for more.`
       : Math.abs(market.pct) > 0.02
         ? market.pct < 0
           ? 'The market move is out of our hands.'

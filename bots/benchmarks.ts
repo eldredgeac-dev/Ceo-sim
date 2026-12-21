@@ -53,6 +53,11 @@ export const BENCHMARKS: Benchmark[] = [
   { id: 'attrition', label: 'Deliberate play: voluntary attrition a year', min: 0.08, max: 0.16, unit: 'pct', source: '§2: Mercer all-US avg 12.3%, BLS manufacturing quits ~17%' },
   { id: 'morale', label: 'Deliberate play: average morale (0–100)', min: 55, max: 75, unit: 'score', source: 'Unsourced: design target (65 = an ordinary company)' },
   { id: 'workforceDominant', label: 'Workforce plans: fixed rules that dominate (max equity, cut, pay top, ...)', max: 0, unit: 'count', source: 'Unsourced: design target (M3)' },
+  // Executive team (M4): autopilot is only as good as the team; no hiring rule dominates; upgrades usually pay.
+  { id: 'autopilotStrongEdge', label: 'Autopilot with a strong team: mean TSR edge over the rivals', min: -0.015, max: 0.015, unit: 'pts', source: 'Unsourced: design target (M4, near even)' },
+  { id: 'autopilotWeakEdge', label: 'Autopilot with a weak team: mean TSR edge over the rivals', min: -0.07, max: -0.03, unit: 'pts', source: 'Unsourced: design target (M4, near −5 pts/yr)' },
+  { id: 'hiringDominant', label: 'Hiring strategies that dominate (most expensive, cheapest, Street cred, ...)', max: 0, unit: 'count', source: 'Unsourced: design target (M4)' },
+  { id: 'upgradeWin', label: 'Upgrading the weak seats beats keeping the team (same seeds)', min: 0.55, max: 0.85, unit: 'pct', source: 'Unsourced: design target (M4, most but not all games)' },
   { id: 'workforceH2hMin', label: 'Deliberate plan vs each fixed workforce rule (lowest same-seed win rate)', min: 0.5, unit: 'pct', source: 'Unsourced: design target (M3)' },
 ];
 

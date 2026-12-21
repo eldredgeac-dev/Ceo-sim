@@ -1,3 +1,4 @@
+import { nameIn } from './execs';
 /**
  * Decision cards (design doc §3: at most 5 a quarter; M1 deals 3). Each card maps to an engine
  * lever. Standing orders change the autopilot's policy; one-offs change only this quarter.
@@ -168,11 +169,11 @@ export const CARD_DEFS: Record<CardKind, CardDef> = {
         passSummary: 'Prices held',
         voices: cut
           ? [
-              { who: 'cco', text: 'Two rivals cut 3% last month. If we hold, we lose accounts we won’t get back in the upturn.' },
+              { who: 'cmo', text: 'Two rivals cut 3% last month. If we hold, we lose accounts we won’t get back in the upturn.' },
               { who: 'cfo', text: 'Every point of price is margin we give up. Only cut where volume will follow.' },
             ]
           : [
-              { who: 'cco', text: 'Distributors will grumble at 2% and take it. Above 4% we start losing bids.' },
+              { who: 'cmo', text: 'Distributors will grumble at 2% and take it. Above 4% we start losing bids.' },
               { who: 'cfo', text: 'Price is the fastest margin lever we have. I’d use it while demand is firm.' },
             ],
       };
@@ -211,7 +212,7 @@ export const CARD_DEFS: Record<CardKind, CardDef> = {
         passLabel: 'Keep',
         passSummary: `Sales team kept ${levelText(current)}`,
         voices: [
-          { who: 'cco', text: 'Give me 30% more reps and you’ll see it in bookings next quarter.' },
+          { who: 'cmo', text: 'Give me 30% more reps and you’ll see it in bookings next quarter.' },
           {
             who: 'cfo',
             text: s.state.regime === 'late' || s.state.regime === 'recession' ? 'Reps are fixed cost if the cycle turns. I’d go easy here.' : 'If the bookings show up, I’ll fund it. If not, we unwind it in two quarters.',
@@ -231,7 +232,7 @@ export const CARD_DEFS: Record<CardKind, CardDef> = {
       const current = s.policy.rd[c.unitId!] ?? 1;
       return {
         title: `Set the ${unitShort(c.unitId)} R&D budget`,
-        subtitle: `R&D is ${levelText(current)}. Lena wants more.`,
+        subtitle: `R&D is ${levelText(current)}. ${nameIn(s, 'cto')} wants more.`,
         context: 'Standing order: pipeline moves now, revenue in 1–2 years',
         headline: `Set the ${unitName(c.unitId)} R&D budget`,
         body: 'The pipeline value moves within a quarter, but revenue only after a year or more. The Street gives partial credit for a visible pipeline, more if it trusts you.',

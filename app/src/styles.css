@@ -1421,3 +1421,202 @@ tr.is-init td:first-child {
 .people-stats {
   margin-top: 8px;
 }
+
+/* ---------- Executive team (M4) ---------- */
+.avatar.interim {
+  border: 2px dashed var(--line);
+}
+.forecast-by {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--row);
+  font-size: 13px;
+}
+.forecast-by .avatar {
+  font-size: 10px;
+}
+.conf {
+  margin-left: auto;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 4px;
+  white-space: nowrap;
+}
+.conf.high {
+  background: #dcefe3;
+  color: var(--gain);
+}
+.conf.medium {
+  background: #f3ead9;
+  color: var(--amber);
+}
+.conf.low {
+  background: #f6dedc;
+  color: var(--loss);
+}
+.risks {
+  padding: 8px 0 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.risk {
+  font-size: 13px;
+  line-height: 1.35;
+  padding-left: 10px;
+  border-left: 3px solid var(--line);
+}
+.risk.bad {
+  border-color: var(--loss);
+}
+.risk.good {
+  border-color: var(--gain);
+}
+.risk.hidden,
+.risk.none {
+  color: var(--muted);
+}
+.recs {
+  margin: 16px 20px 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.recs h2 {
+  font-size: 15px;
+  font-weight: 800;
+  margin: 0;
+}
+.rec {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: var(--card);
+  border-radius: 10px;
+  padding: 8px 12px;
+  font-size: 14px;
+}
+.rec .avatar {
+  font-size: 11px;
+}
+.rec-pick {
+  margin-left: auto;
+  font-weight: 800;
+}
+.exec-card {
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.exec-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.exec-head .n {
+  font-weight: 800;
+  font-size: 17px;
+}
+.exec-note {
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: var(--row);
+}
+.rating {
+  display: grid;
+  grid-template-columns: 92px 1fr 52px;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+}
+.rating-lbl {
+  color: var(--muted);
+}
+.rating-track {
+  position: relative;
+  height: 8px;
+  border-radius: 4px;
+  background: var(--row);
+}
+.rating-fill {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-radius: 4px;
+  background: var(--brand);
+}
+.rating-num {
+  text-align: right;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.traits {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.trait {
+  font-size: 12px;
+  font-weight: 700;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: #e1ece7;
+  color: var(--brand);
+}
+.trait.poachable,
+.trait.empireBuilder {
+  background: #f3ead9;
+  color: var(--amber);
+}
+.exec-facts {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.exec-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.btn.small-btn {
+  min-height: 44px;
+  padding: 0 14px;
+  font-size: 14px;
+  flex: 1;
+}
+.btn.small-btn.on {
+  background: var(--ink);
+  color: var(--bg);
+}
+.candidate.picked {
+  outline: 2px solid var(--brand);
+}
+.clash {
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.clashes h2 {
+  margin: 0 0 8px;
+}
+.toggle-row input {
+  width: 22px;
+  height: 22px;
+  accent-color: var(--brand);
+  flex: none;
+}
+.chip.by {
+  background: #f3ead9;
+  color: var(--amber);
+}
+
+.clash .segmented {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}

@@ -13,6 +13,7 @@ import type { PersonId } from './people';
 import { mainRival, moveIn, peerTsr, rivalSpec } from './rivals';
 import type { CardState, Session } from './session';
 import { money } from './format';
+import { nameIn, possessive } from './execs';
 
 /** Balanced categories for the situational deck (core pass 2). */
 export type Category = 'customers' | 'supply' | 'people' | 'product' | 'competitors' | 'legal' | 'finance' | 'opportunity';
@@ -134,11 +135,11 @@ export const EVENT_DEFS: Record<string, EventDef> = {
         question: 'How to respond',
         options: [
           opt('match', 'Match it', `Match ${r}’s offer`, 'Keeps the volume. Every buyer hears about the discount: about 0.4 pt of unit margin.'),
-          opt('service', 'Fix service', 'Fix service, hold price', `Costs ${money(amt(s, 15))} now. Roughly a one-in-three chance they leave anyway.`),
+          opt('service', 'Fix service', 'Fix service, hold price', `Costs ${money(amt(s, 15))} now. They may leave anyway.`),
         ],
         pass: ['Let them go', `${customer(c)} lost to ${r}`],
         voices: [
-          ['cco', `They’ve been with us 11 years. The complaint is lead times as much as price.`],
+          ['cmo', `They’ve been with us 11 years. The complaint is lead times as much as price.`],
           ['cfo', `If we match, every purchasing manager in the industry will ask for the same deal.`],
         ],
       });
@@ -175,7 +176,7 @@ export const EVENT_DEFS: Record<string, EventDef> = {
         pass: ['Absorb it', 'Supplier increase absorbed'],
         voices: [
           ['coo', 'Qualifying a second source takes three quarters, but we’d never be held hostage like this again.'],
-          ['cco', 'A surcharge is easier to sell when everyone’s input costs are up. Right now they are.'],
+          ['cmo', 'A surcharge is easier to sell when everyone’s input costs are up. Right now they are.'],
         ],
       }),
     apply: (fx, c, choice) => {
@@ -209,7 +210,7 @@ export const EVENT_DEFS: Record<string, EventDef> = {
         question: 'What to do',
         options: [
           opt('recall', 'Recall now', 'Issue a voluntary recall', 'The stock dips on the news. Credibility goes up, and the risk is behind you.'),
-          opt('field', 'Field fix', 'Fix it in the field', `${money(0.004 * ua(s, c.unitId))} now. About a 30% chance a regulator forces a bigger recall later.`),
+          opt('field', 'Field fix', 'Fix it in the field', `${money(0.004 * ua(s, c.unitId))} now. A regulator may force a bigger recall later.`),
         ],
         pass: ['Monitor it', 'Defect being monitored'],
         voices: [
@@ -245,7 +246,7 @@ export const EVENT_DEFS: Record<string, EventDef> = {
         question: 'Your offer',
         options: [
           opt('generous', 'Meet them', 'Meet the union’s ask', 'No strike. About 0.4 pt of unit margin for years, and morale improves.'),
-          opt('middle', 'Split it', 'Offer 4.5% a year', 'About 0.2 pt of margin. Roughly a one-in-four chance of a strike.'),
+          opt('middle', 'Split it', 'Offer 4.5% a year', 'About 0.2 pt of margin. A strike is still possible.'),
         ],
         pass: ['Hard line', 'Holding at 3%'],
         voices: [
@@ -287,7 +288,7 @@ export const EVENT_DEFS: Record<string, EventDef> = {
         ],
         pass: ['Hold price', 'Price held against the cut'],
         voices: [
-          ['cco', `${rivalName(s, c)} can’t afford this for long. They’re carrying a lot of debt.`],
+          ['cmo', `${rivalName(s, c)} can’t afford this for long. They’re carrying a lot of debt.`],
           ['cfo', 'A price war has no winners, only survivors. Don’t start matching every move.'],
         ],
       }),
@@ -362,7 +363,7 @@ export const EVENT_DEFS: Record<string, EventDef> = {
         body: `The planned shutdown at the biggest ${unitName(c.unitId)} plant would cost ${money(amt(s, 30))}. Skipping it lifts EPS now. Old equipment fails without warning, usually at the worst time.`,
         question: 'The shutdown',
         options: [
-          opt('defer', 'Defer it', 'Defer maintenance a year', 'EPS up now. About an even chance of an outage within a year.'),
+          opt('defer', 'Defer it', 'Defer maintenance a year', 'EPS up now. Risks an outage within a year.'),
           opt('upgrade', 'Upgrade', 'Upgrade the lines while down', `${money(amt(s, 60))} of capex. Lines run cheaper in about two quarters.`),
         ],
         pass: ['As planned', 'Maintenance done as planned'],
@@ -390,7 +391,7 @@ export const EVENT_DEFS: Record<string, EventDef> = {
     view: (s) =>
       view({
         title: 'Hiring freeze?',
-        subtitle: 'Dana wants one across the company.',
+        subtitle: `${possessive(nameIn(s, 'cfo'))} plan: one across the company.`,
         headline: 'Freeze hiring across the company',
         body: `A freeze saves about ${money(amt(s, 40))} this quarter as open roles go unfilled. It is invisible to the Street and very visible inside: projects that needed those people slip.`,
         question: 'How wide',
@@ -430,7 +431,7 @@ export const EVENT_DEFS: Record<string, EventDef> = {
         body: `Attackers encrypted the order-entry servers and want ${money(amt(s, 25))} in crypto. Restoring from backups takes about two weeks of manual orders. Paying is faster, but there’s no guarantee and it marks you as a payer.`,
         question: 'Your call',
         options: [
-          opt('pay', 'Pay', 'Pay the ransom', 'Back up in days. About a 30% chance they come back for more.'),
+          opt('pay', 'Pay', 'Pay the ransom', 'Back up in days. They may come back for more.'),
           opt('experts', 'Bring experts', 'Hire an incident firm', `${money(amt(s, 35))} for a faster, clean restore. Little lost volume.`),
         ],
         pass: ['Restore', 'Restoring from backups'],
@@ -509,7 +510,7 @@ export const EVENT_DEFS: Record<string, EventDef> = {
         pass: ['Absorb it', 'Tariff absorbed'],
         voices: [
           ['coo', 'Onshore supply costs more per pound, but we stop playing tariff roulette.'],
-          ['cco', 'Everyone’s adding a tariff line to invoices. Customers expect it.'],
+          ['cmo', 'Everyone’s adding a tariff line to invoices. Customers expect it.'],
         ],
       }),
     apply: (fx, c, choice) => {
@@ -545,7 +546,7 @@ export const EVENT_DEFS: Record<string, EventDef> = {
         question: 'How to respond',
         options: [
           opt('retain', 'Retention', 'Pay retention grants', `${money(amt(s, 20))} in grants to the rest of the team. Stops the bleeding.`),
-          opt('sue', 'Sue', `Sue ${rivalName(s, c)}`, 'Legal fees now. About an even chance of a settlement in your favor.'),
+          opt('sue', 'Sue', `Sue ${rivalName(s, c)}`, 'Legal fees now. Could win a settlement in your favor.'),
         ],
         pass: ['Let them go', 'Engineers let go'],
         voices: [
@@ -588,7 +589,7 @@ export const EVENT_DEFS: Record<string, EventDef> = {
         ],
         pass: ['Wait and see', 'Distributor volume at risk'],
         voices: [
-          ['cco', 'Going direct is how we should have run this business anyway.'],
+          ['cmo', 'Going direct is how we should have run this business anyway.'],
           ['cfo', 'Direct sales is a cost center for a year before it pays. Know what you’re signing up for.'],
         ],
       }),
@@ -663,7 +664,7 @@ export const EVENT_DEFS: Record<string, EventDef> = {
         pass: ['Absorb it', 'Energy costs absorbed'],
         voices: [
           ['cfo', 'Hedging after a spike is buying insurance after the fire. It still beats no insurance.'],
-          ['cco', 'Energy surcharges are standard. Customers saw the same headlines we did.'],
+          ['cmo', 'Energy surcharges are standard. Customers saw the same headlines we did.'],
         ],
       }),
     apply: (fx, c, choice) => {
@@ -729,13 +730,13 @@ export const EVENT_DEFS: Record<string, EventDef> = {
         body: `${customer(c)} buys about 2% of ${unitName(c.unitId)}’s volume and owes you ${money(amt(s, 30))}. You can write that off now, or keep shipping on secured terms and hope they come out the other side.`,
         question: 'What to do',
         options: [
-          opt('ship', 'Keep shipping', 'Keep shipping, secured', `Keeps the volume. About a 30% chance they liquidate and you lose ${money(amt(s, 30))} more.`),
+          opt('ship', 'Keep shipping', 'Keep shipping, secured', `Keeps the volume. If they liquidate, you lose ${money(amt(s, 30))} more.`),
           opt('writeoff', 'Write off', 'Write off and move on', `${money(amt(s, 30))} charge now. The volume shrinks by half as they restructure.`),
         ],
         pass: ['Stop shipping', 'Shipments stopped'],
         voices: [
           ['cfo', 'Secured terms protect new shipments, not what they already owe us.'],
-          ['cco', 'If they survive, they’ll remember who kept shipping. So will their competitors.'],
+          ['cmo', 'If they survive, they’ll remember who kept shipping. So will their competitors.'],
         ],
       }),
     apply: (fx, c, choice) => {
@@ -807,11 +808,11 @@ export const EVENT_DEFS: Record<string, EventDef> = {
         question: 'Your bid',
         options: [
           opt('sharp', 'Bid sharp', 'Bid sharp and win it', 'Win for sure. The volume comes at about 0.4 pt lower unit margin.'),
-          opt('standard', 'Bid normal', 'Bid at normal margins', `About an even chance against ${rivalName(s, c)}. You hear next quarter.`),
+          opt('standard', 'Bid normal', 'Bid at normal margins', `A fair fight with ${rivalName(s, c)}. You hear next quarter.`),
         ],
         pass: ['Sit it out', 'Contract left to rivals'],
         voices: [
-          ['cco', 'This is a five-year anchor customer. I’d rather win it thin than lose it fat.'],
+          ['cmo', 'This is a five-year anchor customer. I’d rather win it thin than lose it fat.'],
           ['cfo', 'Five years at a bad price is a long time. Bid what it’s worth.'],
         ],
       }),
@@ -852,7 +853,7 @@ export const EVENT_DEFS: Record<string, EventDef> = {
         ],
         pass: ['Stay out', 'Left the window alone'],
         voices: [
-          ['cco', 'Three of their top accounts called us this week. They called us.'],
+          ['cmo', 'Three of their top accounts called us this week. They called us.'],
           ['cto', 'Their materials science team is the best in the industry. Some of them would come.'],
         ],
       });
@@ -891,7 +892,7 @@ export const EVENT_DEFS: Record<string, EventDef> = {
         question: 'Your offer',
         options: [
           opt('full', `Pay ${money(2.4 * rev)}`, `Offer ${money(2.4 * rev)} (12x EBITDA)`, 'Wins it. Adds revenue and leverage now; integration has its own risks.'),
-          opt('low', `Bid ${money(1.9 * rev)}`, `Offer ${money(1.9 * rev)} (9.5x EBITDA)`, `Cheaper if it works. About a 45% chance of winning against ${rivalName(s, c)}. The forecast shows a win.`),
+          opt('low', `Bid ${money(1.9 * rev)}`, `Offer ${money(1.9 * rev)} (9.5x EBITDA)`, `Cheaper if it works, but ${rivalName(s, c)} may outbid you. The forecast shows a win.`),
         ],
         pass: ['Pass', `Left to ${rivalName(s, c)}`],
         voices: [
@@ -932,11 +933,11 @@ export const EVENT_DEFS: Record<string, EventDef> = {
         question: 'How to play it',
         options: [
           opt('gearUp', 'Gear up', 'Add capacity and sales now', `${money(amt(s, 60))} of capex and ${money(amt(s, 15))} in sales. About 3% more unit volume in two quarters.`),
-          opt('bid', 'Chase gov’t', 'Bid for government work directly', `${money(amt(s, 25))} in bid costs. Bigger wins if it lands, about 60% odds.`),
+          opt('bid', 'Chase gov’t', 'Bid for government work directly', `${money(amt(s, 25))} in bid costs. Bigger wins if it lands.`),
         ],
         pass: ['Wait', 'Waiting for orders to show'],
         voices: [
-          ['cco', 'The first suppliers qualified get the multi-year frameworks. After that it’s crumbs.'],
+          ['cmo', 'The first suppliers qualified get the multi-year frameworks. After that it’s crumbs.'],
           ['cfo', 'Government work pays slowly and audits everything. Price that in.'],
         ],
       }),
@@ -967,7 +968,7 @@ export const EVENT_DEFS: Record<string, EventDef> = {
         question: 'Settle or fight',
         options: [
           opt('license', 'License', `Take ${rivalName(s, c)}’s license offer`, `${money(amt(s, 35))} up front, booked as a one-off gain.`),
-          opt('trial', 'Go to trial', 'Sue for damages', `Fees now. About a 55% chance of a ${money(amt(s, 110))} award in a year.`),
+          opt('trial', 'Go to trial', 'Sue for damages', `Fees now. Could win a ${money(amt(s, 110))} award in a year.`),
         ],
         pass: ['Drop it', 'Patent claim dropped'],
         voices: [
@@ -1003,7 +1004,7 @@ export const EVENT_DEFS: Record<string, EventDef> = {
         pass: ['Keep it', 'Savings kept as margin'],
         voices: [
           ['cfo', 'Windfalls don’t last. Bank it while it’s here.'],
-          ['cco', 'If we keep it all, a rival will pass it through and take our accounts.'],
+          ['cmo', 'If we keep it all, a rival will pass it through and take our accounts.'],
         ],
       }),
     apply: (fx, c, choice) => {
@@ -1032,16 +1033,16 @@ export const EVENT_DEFS: Record<string, EventDef> = {
         title: 'A new product is ready',
         subtitle: `${unitShort(c.unitId)}’s next generation, three months early.`,
         headline: `Launch ${unitName(c.unitId)}’s next-generation line`,
-        body: 'Lena’s team says the product works. Field trials are 80% done. Launching now beats rivals to market. Another quarter of testing makes a hit more likely.',
+        body: `${possessive(nameIn(s, 'cto'))} team says the product works. Field trials are 80% done. Launching now beats rivals to market. Another quarter of testing makes a hit more likely.`,
         question: 'When to launch',
         options: [
-          opt('launch', 'Launch now', 'Launch this quarter', `${money(amt(s, 30))} launch cost. About a 65% chance of 3.5% more unit volume in two quarters.`),
-          opt('refine', 'Refine it', 'Finish trials, launch later', `${money(amt(s, 10))} now. About 90% odds of a slightly bigger hit, a quarter later.`),
+          opt('launch', 'Launch now', 'Launch this quarter', `${money(amt(s, 30))} launch cost. Could add 3.5% more unit volume in two quarters.`),
+          opt('refine', 'Refine it', 'Finish trials, launch later', `${money(amt(s, 10))} now. Likely a slightly bigger hit, a quarter later.`),
         ],
         pass: ['Shelve it', 'Launch shelved'],
         voices: [
           ['cto', 'Every quarter we wait, Ostrander’s lab gets closer. But I’d sleep better with full trials.'],
-          ['cco', 'Customers have seen the samples. They want it now.'],
+          ['cmo', 'Customers have seen the samples. They want it now.'],
         ],
       }),
     apply: (fx, c, choice) => {

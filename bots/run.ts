@@ -121,7 +121,7 @@ const passed = benchRows.filter((r) => r.ok).length;
 const lines: string[] = [];
 const w = (s = '') => lines.push(s);
 
-w('# Balance report (M0 engine, through M3)');
+w('# Balance report (M0 engine, through M4)');
 w();
 w(`Company: ${industrialCompany.name} (2 BUs). ${games} games x ${years}-year tenures per strategy, seeds ${seedBase}..${seedBase + games - 1}; each tenure is followed by a ${LEGACY_QUARTERS / 4}-year legacy window under a default (Passive) successor.`);
 w('All strategies play the **same** seeded worlds (macro cycle, demand, pipeline luck, event draws, market noise), so differences come from decisions. Event *odds* depend on the company (a run-down org has more recalls; more R&D bets mean more failed programs).');
@@ -229,6 +229,31 @@ if (FUTURE_TARGETS.length) {
   }
   w();
   w(players.workforce.dominant ? `**${players.workforce.dominant} dominates** (best mean, median and p10, and wins ≥60% head to head against every other rule).` : 'No fixed workforce rule dominates: each one that wins on average gives it back on the downside or head to head.');
+  w();
+}
+
+// ---------------------------------------------------------------- Executive team (M4)
+{
+  const e = (x: number) => `${x >= 0 ? '+' : '−'}${Math.abs(x * 100).toFixed(1)}`;
+  w('## Executive team (M4)');
+  w();
+  w('**Autopilot by team.** Every card left to the exec whose area it is (they act on their own read, ranges and biases included, and hold unless it clearly beats passing), the COO starting one program at a time, the CHRO filling empty seats. Edges are TSR points a year over the rivals.');
+  w();
+  w('| Team | Median edge | Mean edge | p10 edge | Beats the rivals | Team pay ($M/yr) | Execs poached |');
+  w('|---|---:|---:|---:|---:|---:|---:|');
+  for (const st of players.team.autopilot) w(`| ${st.name} | ${e(st.medianEdge)} | ${e(st.meanEdge)} | ${e(st.p10Edge)} | ${pct(st.winShare, 0)} | ${st.teamPay.toFixed(1)} | ${st.poached.toFixed(2)} |`);
+  w();
+  w('**Hiring strategies.** Each plays the cards, strategy and call deliberately (reading the execs\' ranges, not the truth) and differs only in whom it hires: on the first quarter and whenever a seat empties. Head to head is against keeping the inherited team.');
+  w();
+  w('| Strategy | Median edge | Mean edge | p10 edge | Beats the rivals | Team pay ($M/yr) | Hires | Poached | Beats keeping the team |');
+  w('|---|---:|---:|---:|---:|---:|---:|---:|---:|');
+  for (const r of players.team.rows) {
+    const st = r.stats;
+    w(`| ${st.name} | ${e(st.medianEdge)} | ${e(st.meanEdge)} | ${e(st.p10Edge)} | ${pct(st.winShare, 0)} | ${st.teamPay.toFixed(1)} | ${st.hires.toFixed(1)} | ${st.poached.toFixed(2)} | ${st.name === 'Keep the team' ? '' : pct(r.h2hKeep, 0)} |`);
+  }
+  w();
+  w(players.team.dominant ? `**${players.team.dominant} dominates** (best mean, median and p10, and wins ≥60% head to head against every other strategy).` : 'No hiring strategy dominates: the expensive teams pay for themselves on average but not head to head against each other, and the cheap team loses.');
+  w(`Upgrading the weak seats beats keeping the inherited team in ${pct(players.team.upgradeWin, 0)} of games: it usually pays for itself, not always.`);
   w();
 }
 

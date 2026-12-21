@@ -14,6 +14,7 @@
 import { industrialCompany as COMPANY } from '../data/industrial';
 import { clamp } from '../engine/metrics';
 import type { CompanyState, MacroRegime, UnitShock, WorkforceInput } from '../engine/types';
+import { NEUTRAL_EFFECTS, type ExecEffects } from './execs';
 
 export type DivId = 'sales' | 'support' | 'rnd' | 'ops' | 'it' | 'marketing' | 'ga';
 
@@ -251,13 +252,19 @@ export function makeGrant(quarter: number, value: number, price: number, refresh
 
 // ------------------------------------------------------------------ the plan
 
-/** The CHRO's plan: what the autopilot runs, and what the planning screen opens on. */
-export function defaultPlan(wf: Workforce | undefined, state: CompanyState, quarter: number, policy?: QuarterContext['policy']): AnnualPlan {
+/**
+ * The CHRO's plan: what the autopilot runs, and what the planning screen opens on. `chro` is the
+ * CHRO's competence (0–100; M4): a strong CHRO also fixes weak morale and trims the bonus when
+ * morale has room; a weak one lets pay slip behind the market and misses an underwater grant book.
+ */
+export function defaultPlan(wf: Workforce | undefined, state: CompanyState, quarter: number, policy?: QuarterContext['policy'], chro = 60): AnnualPlan {
   const market = MARKET_RAISE[state.regime];
   const morale = wf?.morale ?? 65;
   // Catch pay up to market when it has fallen behind, and a little more when morale is weak.
   const behind = wf ? Math.max(0, 1 - wf.payIndex) : 0;
-  const raise = nearest(RAISE_STEPS, market + behind + (morale < 52 ? 0.01 : 0));
+  const weak = chro < 45;
+  const strong = chro >= 75;
+  const raise = nearest(RAISE_STEPS, market + (weak ? -0.01 : behind) + (morale < 52 ? 0.01 : 0) + (strong && morale < 58 ? 0.01 : 0));
   const staffing = Object.fromEntries(DIV_IDS.map((id) => [id, 1])) as Record<DivId, number>;
   // Sales and R&D stay where the standing orders have them (the R&D bet, a bigger sales team).
   if (policy) for (const id of ['sales', 'rnd'] as const) staffing[id] = Math.round(policyStaffing(state, policy, id) * 100) / 100;
@@ -265,10 +272,10 @@ export function defaultPlan(wf: Workforce | undefined, state: CompanyState, quar
   return {
     staffing,
     raise,
-    bonus: 1,
+    bonus: strong && morale > 72 ? 0.75 : 1,
     equity: SBC_BENCHMARK,
-    refresh: under > 0.5,
-    culture: morale < 50 ? 1 : 0,
+    refresh: !weak && under > 0.5,
+    culture: morale < (strong ? 58 : 50) && !weak ? 1 : 0,
   };
 }
 
@@ -336,6 +343,8 @@ export interface QuarterContext {
   /** Initiatives running, and milestones done or failed last quarter. */
   initiativesRunning?: number;
   initiativeNews?: number;
+  /** What the executive team does this quarter (M4): demand, plant margins, R&D, recruiting, morale, pay. */
+  exec?: ExecEffects;
 }
 
 export interface QuarterResult {
@@ -355,6 +364,7 @@ export interface QuarterResult {
 export function workforceQuarter(wf0: Workforce, ctx: QuarterContext): QuarterResult {
   const { state, quarter } = ctx;
   const fx = ctx.fx ?? {};
+  const ex = ctx.exec ?? NEUTRAL_EFFECTS;
   const regime = state.regime;
   const price = state.street.price;
   const revenue = revenueOf(state);
@@ -387,7 +397,7 @@ export function workforceQuarter(wf0: Workforce, ctx: QuarterContext): QuarterRe
   // 2. Staffing: sales and R&D follow the spend orders; the rest follow the plan, hiring at a pace.
   const eq = equityPosition(wf, state, quarter);
   const morale0 = wf.morale;
-  const recruiting = clamp(0.7 + 0.3 * wf.controls + 0.006 * (morale0 - 65), 0.45, 1.2);
+  const recruiting = clamp((0.7 + 0.3 * wf.controls + 0.006 * (morale0 - 65)) * ex.recruiting, 0.45, 1.3);
   let hires = 0;
   let leavers = 0;
   let weighted = 0;
@@ -404,7 +414,7 @@ export function workforceQuarter(wf0: Workforce, ctx: QuarterContext): QuarterRe
     const m = clamp(wf.morale + x.mod, 0, 100);
     // Attrition: morale, pay vs market, the equity people would walk away from, and the job market.
     const eqFactor = clamp(1 - d.equity * 0.25 * (eq.hold - 1), 0.8, 1.3);
-    const rate = clamp(d.attrition * Math.exp(-0.028 * (m - 65)) * Math.exp(-3 * (wf.payIndex - 1)) * eqFactor * LABOR_MARKET[regime], 0.02, 0.6);
+    const rate = clamp(d.attrition * Math.exp(-0.028 * (m - 65)) * Math.exp(-3 * (wf.payIndex - 1)) * eqFactor * LABOR_MARKET[regime] * ex.attrition, 0.02, 0.6);
     const left = (x.headcount * rate) / 4;
     let hc = x.headcount - left;
     let target: number;
@@ -537,18 +547,18 @@ export function workforceQuarter(wf0: Workforce, ctx: QuarterContext): QuarterRe
   //    sales productivity moves volume like sales capacity does (elasticity 0.25), support and
   //    marketing less; plant productivity moves gross margin by plant payroll's share of revenue.
   //    Levels, not growth rates: a better team sells more, it doesn't compound forever.
-  const level = 1 + 0.25 * (out.sales - 1) + 0.08 * (out.support - 1) + 0.08 * (out.marketing - 1);
+  const level = (1 + 0.25 * (out.sales - 1) + 0.08 * (out.support - 1) + 0.08 * (out.marketing - 1)) * ex.volume;
   const shift = level / (wf0.volumeLevel ?? 1) - 1;
   wf.volumeLevel = level;
   const units: Record<string, UnitShock> = {};
   for (const u of state.units) units[u.id] = { volume: shift };
   const input: WorkforceInput = {
-    opex: costDelta,
+    opex: costDelta + ex.opex,
     cogs: cogsDelta,
     sbc,
     sharesIssued,
-    grossMargin: 0.11 * (out.ops - 1) + 0.01 * (out.support - 1),
-    rdEfficiency: clamp(out.rnd, 0.5, 1.3),
+    grossMargin: 0.11 * (out.ops - 1) + 0.01 * (out.support - 1) + ex.grossMargin,
+    rdEfficiency: clamp(out.rnd * ex.rd, 0.5, 1.4),
   };
   if (severance > 0) input.severance = severance;
 

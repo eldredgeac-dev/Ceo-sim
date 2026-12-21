@@ -11,6 +11,7 @@ import { netDebt, ttmEbitda } from '../engine/metrics';
 import { add, price, shock, type Fx } from './fx';
 import { money } from './format';
 import type { Session } from './session';
+import type { Role } from './execs';
 
 export type InitiativeStatus = 'running' | 'done' | 'failed' | 'killed';
 
@@ -77,11 +78,13 @@ export interface Initiative {
   /** Pre-drawn payoff multiple vs plan (execution and market luck). */
   luck: number;
   log: InitiativeEvent[];
+  /** Started by an exec on autopilot (the COO fills free slots), not by you. */
+  by?: Role;
 }
 
 /** What the player asked for at the start of this quarter. */
 export interface Orders {
-  start: { defId: string; unitId?: string }[];
+  start: { defId: string; unitId?: string; by?: Role }[];
   scale: string[];
   kill: string[];
 }
@@ -340,7 +343,7 @@ export const INITIATIVES: InitiativeDef[] = [
           : { unitId: u, price: cost, annualRevenue: rev };
         fx.d.debtChange += cost;
       }
-      if (k === 7) shock(fx, u, 'margin', 0.006 * m);
+      if (k === 7) shock(fx, u, 'margin', 0.01 * m);
     },
     blocked: (s) => (leverage(s) > 3 ? 'Leverage is above 3x. The board won’t fund deals.' : null),
   },
@@ -450,6 +453,9 @@ function drawLuck(seed: number, quarter: number, defId: string, unitId?: string)
   return { roll, luck };
 }
 
+/** The luck a program started this quarter would get (what a strong exec partly sees in advance). */
+export const previewLuck = (s: Session, defId: string, unitId?: string) => drawLuck(s.seed, s.quarter, defId, unitId);
+
 /** The initiatives as they stand for this quarter, once the player's orders are applied. */
 export function withOrders(s: Session): Initiative[] {
   const o = s.orders;
@@ -464,6 +470,7 @@ export function withOrders(s: Session): Initiative[] {
     if (list.some((a) => a.id === id)) continue;
     const a: Initiative = { id, defId: st.defId, start: s.quarter, scale: 1, status: 'running', ...drawLuck(s.seed, s.quarter, st.defId, st.unitId), log: [] };
     if (st.unitId) a.unitId = st.unitId;
+    if (st.by) a.by = st.by;
     list.push(a);
   }
   return list;

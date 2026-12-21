@@ -1,5 +1,19 @@
-import type { ReactNode } from 'react';
+import { createContext, useContext, type ReactNode } from 'react';
 import { PEOPLE, type PersonId } from '../../../game/people';
+import { ROLES, ROLE_INFO, type Exec, type Role, type Team } from '../../../game/execs';
+
+/** The team in the seats now: voices on cards and memos speak as whoever holds the role. */
+export const TeamContext = createContext<Team | null>(null);
+
+const isRole = (who: string): who is Role => (ROLES as string[]).includes(who);
+
+export function ExecAvatar({ e, size = 36 }: { e: Exec; size?: number }) {
+  return (
+    <div className={`avatar${e.interim ? ' interim' : ''}`} style={{ background: e.color, width: size, height: size }} aria-hidden="true">
+      {e.initials}
+    </div>
+  );
+}
 
 /** Icons drawn as on the design screens (24px grid, 2px stroke). */
 export const Icon = {
@@ -62,7 +76,9 @@ export const Icon = {
 };
 
 export function Voice({ who, children }: { who: PersonId; children: ReactNode }) {
-  const p = PEOPLE[who];
+  const team = useContext(TeamContext);
+  const e = team && isRole(who) ? team.seats[who] : null;
+  const p = e ? { name: e.name, role: e.interim ? 'until you hire' : ROLE_INFO[e.role].title, initials: e.initials, color: e.color } : PEOPLE[who];
   return (
     <div className="voice">
       <div className="avatar" style={{ background: p.color }} aria-hidden="true">

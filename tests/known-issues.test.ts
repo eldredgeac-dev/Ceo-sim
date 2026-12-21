@@ -125,8 +125,13 @@ describe('2. deliberate play beats the rivals; autopilot, random and fixed rules
       expect(headToHead(d, rs), p.name).toBeGreaterThanOrEqual(0.6);
       expect(mean(rs), p.name).toBeLessThan(mean(d));
     }
-    expect(mean(runPlayer(autopilot, seeds))).toBeLessThan(0);
-  }, 60_000);
+    // Autopilot is only as good as the team running it (M4): a weak team loses to the rivals, a strong one roughly keeps up.
+    const weak = mean(runPlayer({ ...autopilot, start: { team: 'weak' } }, seeds));
+    const strong = mean(runPlayer({ ...autopilot, start: { team: 'strong' } }, seeds));
+    expect(weak).toBeLessThan(-0.02);
+    expect(strong).toBeGreaterThan(weak);
+    expect(strong).toBeLessThan(mean(d) + 0.03);
+  }, 120_000);
 });
 
 describe('3. the R&D level is an opening decision', () => {

@@ -329,9 +329,10 @@ export function playQuarter(
   const change = guideChange(nextGuidance, view);
   const guidanceMove = guidanceReaction(change, credibility, sp);
   const callMove = clamp(call.sentiment ?? 0, -0.15, 0.15);
+  const execMove = clamp(extras.exec ?? 0, -0.15, 0.1);
 
   const rawSentiment =
-    nextSentiment(state.street.sentiment, surprise, shocks.sentiment, sp) - eventDrag + news + guidanceMove + callMove;
+    nextSentiment(state.street.sentiment, surprise, shocks.sentiment, sp) - eventDrag + news + guidanceMove + callMove + execMove;
   const sentimentMove = {
     reversion: (sp.sentimentPersistence - 1) * state.street.sentiment,
     surprise: surpriseReaction(surprise, sp),
@@ -340,6 +341,7 @@ export function playQuarter(
     news,
     guidance: guidanceMove,
     call: callMove,
+    exec: execMove,
   };
   const rawPrice = perShare * Math.exp(rawSentiment);
   const rawLogMove = Math.log(rawPrice / state.street.price);

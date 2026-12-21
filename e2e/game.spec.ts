@@ -359,3 +359,47 @@ test('the annual plan defaults to the CHRO’s, takes a change in under a minute
   await throughCall(page);
   await expect(page.getByTestId('recap-item').filter({ hasText: 'Annual plan' })).toBeVisible();
 });
+
+test('a decision card shows the exec’s forecast as a range, their confidence and recommendations', async ({ page }) => {
+  await start(page);
+  await page.getByTestId('decision-card').first().click();
+  await expect(page.getByTestId('forecast-by')).toContainText(/Forecast by .+(High|Medium|Low) confidence/);
+  await expect(page.getByTestId('impact')).toContainText(' to ');
+  await expect(page.getByTestId('risks')).toBeVisible();
+  const recs = page.getByTestId('recs').locator('.rec');
+  expect(await recs.count()).toBeGreaterThanOrEqual(1);
+  expect(await recs.count()).toBeLessThanOrEqual(2);
+  await noSideways(page);
+});
+
+test('the Team tab shows six execs; a hire from the market joins the next quarter', async ({ page }) => {
+  await start(page);
+  await page.getByRole('navigation', { name: 'Sections' }).getByRole('button', { name: 'Team' }).click();
+  await expect(page.getByTestId('exec-card')).toHaveCount(6);
+  await expect(page.getByTestId('team-cost')).toContainText('Team pay');
+  await expect(page.getByTestId('rating').first()).toContainText(/\d/);
+  await noSideways(page);
+  const cmo = page.locator('[data-testid=exec-card][data-role=cmo]');
+  await cmo.getByTestId('replace').click();
+  await expect(page.getByTestId('candidate')).toHaveCount(3);
+  await noSideways(page);
+  const name = (await page.getByTestId('candidate').first().locator('.n').textContent())!;
+  await page.getByTestId('hire').first().click();
+  await expect(cmo.getByTestId('pending-hire')).toContainText(name);
+  await page.getByRole('navigation', { name: 'Sections' }).getByRole('button', { name: 'Briefing' }).click();
+  await playQuarter(page);
+  await expect(page.getByTestId('team-news').filter({ hasText: name })).toBeVisible();
+  await page.getByRole('navigation', { name: 'Sections' }).getByRole('button', { name: 'Team' }).click();
+  await expect(page.locator('[data-testid=exec-card][data-role=cmo]')).toContainText(name);
+  await expect(page.getByTestId('track').first()).toContainText('in range');
+});
+
+test('the recap shows each exec’s forecast against what happened, and autopilot calls by exec', async ({ page }) => {
+  await start(page, 33); // a world where the CMO acts on an undecided card
+
+  await page.getByTestId('close-quarter').click();
+  await throughCall(page);
+  await expect(page.getByTestId('forecast-row')).toHaveCount(6);
+  await expect(page.getByTestId('by-exec').first()).toContainText('on autopilot');
+  await noSideways(page);
+});

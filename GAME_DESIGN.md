@@ -228,6 +228,59 @@ Slots: CFO, COO, CTO/CPO, CMO, CHRO, General Counsel, plus BU presidents as you 
 - Each exec runs their area's **auto policy** (§3). Better execs mean you can stay hands-off.
 - The **CHRO** affects morale, recruiting and comp efficiency.
 
+### 9.1 As built in M4
+
+Built ahead of M3 in the original plan order; M3 (workforce) was already in, so the CHRO's effects are real but light.
+Code: `game/execs.ts` (the team, market, loyalty, poaching, clashes), `game/forecasts.ts` (exec reads, delegation,
+track record).
+
+**Slots and hiring.** Six seats: CFO, COO, CTO, CMO, General Counsel, CHRO. You inherit a team of mixed quality (two
+strong, two middling, two weak, dealt to seats per world; a long-serving team has made peace with all but one feud).
+The Team tab shows each exec's ratings (competence, leadership, integrity, Street cred) as ranges that narrow the
+longer they work for you, two traits, pay (cash + equity), loyalty and forecast record. **Replace** opens a market of
+three candidates per seat (a strong, a middling and a weak archetype, re-drawn each quarter), rated as the CHRO
+assesses them: a weak CHRO gives wide ranges. Better candidates ask more, and traits move the ask (a Street Darling
+costs more, a Poachable one less). A hire joins at the next briefing; the outgoing exec leaves with 1.5 years of pay
+as severance, and the Street reacts: a sudden CFO exit costs about 3–6%, any other seat about 1%, softened when a
+successor is named; a Street Darling hire lifts the stock. Firing without a hire leaves an acting exec (weak reads,
+costly autopilot) until you fill the seat. Exec pay runs through SG&A against a $27M/yr typical team.
+
+**Information quality.** Every forecast on a decision card is a range from the exec whose area it is: CFO for finance
+and capital cards, COO for plants, supply and capex, CTO for R&D and product, CMO for pricing, sales and customers,
+GC for legal, CHRO for people. Width and accuracy follow competence: a strong exec is nearly exact (high confidence),
+a weak one guesses wide and is often off (low confidence). Weak execs also lean the way their traits pull, more so
+with low integrity: an Empire Builder or Visionary overstates growth bets, a Cost Cutter overstates savings, a Street
+Darling overstates the cheer, a Risk Averse exec shades everything down and overstates risks. Hidden risks (delayed
+consequences, a program's odds of failing at its gate) show only when the GC (on legal cards and deals) or the lead
+exec has competence 55 or more; card notes no longer state the odds. The strategy menu shows each program's payoff
+as the owning exec's range ("0.8x to 1.3x the plan"), and a strong exec partly sees how this particular attempt will
+go.
+
+**Recommendations and drama.** Each card shows the lead exec's pick and a second voice (usually the CFO; the COO on
+CFO cards), and they can disagree. Each exec picks by their own agenda (the CFO weighs EPS, the CMO revenue, the GC
+risk, the CHRO morale), and a weak exec pushes their silo harder. Following a recommendation adds 3 loyalty;
+overruling costs 7 (Loyal execs 3, Empire Builders 9). Loyalty drifts back toward 65. Below 50, an exec rated 60+
+can be poached by a rival (likelier if Poachable, rarely if Loyal); it's announced at the next briefing and moves
+the stock. A retention grant (a year's pay) restores loyalty. Clashing traits (Cost Cutter vs Empire Builder,
+Visionary vs Risk Averse, Street Darling vs Risk Averse) cost 3 morale points a quarter each and wear on both execs'
+loyalty until you settle them on the Team tab: back one (the other loses 20 loyalty) or split their turf ($4M).
+
+**Delegation.** Cards you leave undecided go to the lead exec when you report the quarter. They act on their own
+read, biases included, and hold unless their read clearly beats passing. The COO starts one program at a time in a
+free slot (you can turn that off on the Team tab), and the CHRO fills an empty seat. The exec's quality also moves
+the business a little directly: volume (CMO), gross margin (COO), R&D efficiency (CTO), recruiting and attrition
+(CHRO), morale (average leadership). Tuned with the bots: autopilot with a strong team lands near even with the
+rivals, with the inherited team a few points behind, with a weak team about 5 pts/yr behind.
+
+**Track record.** Each quarter every exec forecasts their number (CFO adjusted EPS, CMO revenue, COO gross margin, CTO
+pipeline value, CHRO attrition, GC one-off charges) as a range made before the luck. "Your decisions at work" shows
+each range against what happened, and the Team tab keeps the running record (in range, average miss), so you learn
+whom to trust.
+
+**On the results screens.** Exec departures and hires get their own line in "What moved the stock". "Your decisions
+at work" measures the team itself (replayed with an average team at typical pay), each quarter's team orders, and
+marks autopilot calls with the exec who made them.
+
 ## 10. The Street
 
 - **Consensus and guidance:** consensus anchors on your guidance, adjusted for your credibility. Sandbagging makes beats easier but lowers your valuation multiple over time.
@@ -285,7 +338,7 @@ Channel stuffing, aggressive accounting estimates, deferred maintenance capex, c
 | Core pass 2 | Steer, see, learn (§3a) | Strategic initiatives, operating scoreboard, "Your decisions at work", ~50-card balanced deck |
 | M2 | Earnings call + guidance credibility | Guidance and tone before the call, 2–3 named analysts with results-driven questions, candid/spin/promise answers, visible credibility score, promises in the consequence queue, sandbagging multiple penalty (§10) |
 | **M3** | Workforce: divisions, morale, attrition, comp, equity/dilution | Annual planning screen. *Built* (§6.4) |
-| M4 | Exec team + delegation/auto policies | |
+| **M4** | Exec team + delegation/auto policies | Forecast ranges by exec, recommendations, hiring market, loyalty and poaching, track record. *Built* (§9.1), after M3 |
 | M5 | Capital structure + macro | Bonds, ratings, buybacks, dividends |
 | M6 | BUs, R&D → new BU, divestitures | |
 | M7 | M&A (3 tiers, financing mix, integration, goodwill) | |
@@ -309,7 +362,7 @@ from the latest report (300 games per player, the same seeds for every player).
    position or simple rule comes close: deliberate play beats "second option", "last option", "always sandbag",
    "always stretch", "always candid", "always spin" and "always promise" in 77–99% of same-seed games.
 2. **Deliberate play only tied the rivals.** *Fixed.* Deliberate play now beats the peer group by a median
-   **+3.3 pts/yr** and in **64%** of games. Autopilot (−5.0 pts/yr) and random play (−6.2) lose. What changed:
+   **+3.4 pts/yr** and in **64%** of games (after M4). Random play loses; autopilot now depends on the team (below). What changed:
    - **No more price spillover.** Rivals used to drift up toward the player's price level every quarter, so a
      raise lifted the whole peer group and the player's gains were shared. Now a rival follows a raise only by
      matching it, which is a move of its own and shows on the Street tab. After a price war, a rival works its
@@ -335,12 +388,10 @@ from the latest report (300 games per player, the same seeds for every player).
    ("Your call in Y1 Q1: you kept the inherited bet on Advanced Materials") and stays amber, never red. No answer
    dominates: each one's median edge lands between +3.0 and +3.8 pts/yr.
 
-4. **Forecasts on decision screens may be too precise.** *Open (found in M3).* The decision and plan screens show
-   point forecasts (EPS over 4 quarters, morale in a year, the plan's cash cost) as if the CFO knew them exactly.
-   Consider showing ranges, and making their accuracy depend on the CFO's skill, in M4 with the exec team.
-
-Still open: autopilot now loses about 5 pts/yr, which may feel harsh for players who use it to move quickly (§3,
-"a quarter in under 2 minutes on autopilot"). Worth checking in the next playtest.
+Autopilot (M4): how much it loses now depends on the team running it: +0.5 pts/yr (mean) with a strong team, −1.4
+with the one you inherit, −5.2 with a weak one (§9.1, latest report). Whether that feels right for
+players who use autopilot to move quickly (§3, "a quarter in under 2 minutes on autopilot") is worth checking in the
+next playtest.
 
 ## 17. Open questions
 - Working title: *The Street*, *Beat & Raise* or *Consensus*?

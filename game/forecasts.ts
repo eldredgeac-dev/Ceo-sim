@@ -1,0 +1,618 @@
+/**
+ * Information quality (design doc §9, M4): every forecast you see comes from an exec, as a range.
+ *
+ * The game still knows the true no-surprise forecast (session.forecast). What you see is the
+ * relevant exec's read of it: a great exec gives a tight range around the truth; a weak one gives a
+ * wide range, centered off the truth, and sometimes leans the way their trait or agenda pulls (an
+ * Empire Builder overstates growth bets, a Risk Averse General Counsel overstates legal risk).
+ * Hidden risks (the odds an option comes back later, a program's odds of failing its gate) show
+ * only when the exec reading them is strong enough. Each card also carries one or two exec
+ * recommendations, which can disagree; undecided cards go to the lead exec on autopilot.
+ * Every draw is fixed by the seed, the card, the option and the exec, so a reload shows the same.
+ */
+import { clamp, netDebt, ttmEbitda } from '../engine/metrics';
+import { zeroShocks } from '../engine/macro';
+import { operateQuarter } from '../engine/accounting';
+import type { Decisions, QuarterRecord } from '../engine/types';
+import { CAP_GROUPS, cardView, categoryOf, isCore, type CardKind } from './cards';
+import type { Category } from './events';
+import { ROLES, ROLE_INFO, hasTrait, market, normalOf, seat, shownRating, type Exec, type Rec, type Role, type Team } from './execs';
+import { INITIATIVES, cannotStart, freeSlots, initiativeDef, previewLuck, type Orders } from './initiatives';
+import { ENGINE, TENURE_QUARTERS, forecast, setOrders, type CardState, type Preview, type Session } from './session';
+
+// ------------------------------------------------------------------ who reads what
+
+const CORE_ROLE: Record<CardKind, Role> = {
+  pricing: 'cmo',
+  salesForce: 'cmo',
+  rdBudget: 'cto',
+  rdOpening: 'cto',
+  capexBudget: 'coo',
+  restructure: 'coo',
+  spareCash: 'cfo',
+  leveredBuyback: 'cfo',
+  dividend: 'cfo',
+};
+const CATEGORY_ROLE: Record<Category, Role> = {
+  customers: 'cmo',
+  supply: 'coo',
+  people: 'chro',
+  product: 'cto',
+  competitors: 'cmo',
+  legal: 'gc',
+  finance: 'cfo',
+  opportunity: 'cfo',
+};
+
+const isBid = (kind: string) => CAP_GROUPS.bids!.kinds.includes(kind);
+
+/** The exec whose area a card falls in: they give the forecast and run it on autopilot. */
+export function leadRole(kind: string): Role {
+  if (isCore(kind)) return CORE_ROLE[kind];
+  const cat = categoryOf(kind);
+  return cat ? CATEGORY_ROLE[cat] : 'cfo';
+}
+
+/** The exec who reads the hidden risks: the General Counsel on legal cards and deals, else the lead. */
+export function riskRole(kind: string): Role {
+  if (isBid(kind) || categoryOf(kind) === 'legal') return 'gc';
+  return leadRole(kind);
+}
+
+/** The second voice on a card: the CFO, or on the CFO's own cards the COO (the GC on deals). */
+export function secondRole(kind: string): Role {
+  const lead = leadRole(kind);
+  if (lead !== 'cfo') return 'cfo';
+  return isBid(kind) ? 'gc' : 'coo';
+}
+
+// ------------------------------------------------------------------ the error model
+
+/** Relative forecast error of an exec (s.d. as a share of the effect): 0.10 for a star, 0.5+ for a weak one. */
+export function skillOf(e: Exec): number {
+  const c = e.ratings.competence / 100;
+  return 0.06 + TUNE.skill * Math.pow(1 - c, 1.6);
+}
+
+/** Tuning knobs, set against the bot checks (BENCHMARKS.md: autopilot with a strong team near even, a weak one near −5). */
+export const TUNE = {
+  /** Forecast error of a weak exec: s.d. ≈ 0.06 + skill × (1 − competence)^1.6, as a share of the effect. */
+  skill: 1.0,
+  /** On autopilot, an exec acts only if their read beats passing by this much more than you would need. */
+  delegateBar: 0.05,
+  /** Slots the COO leaves open on autopilot (with 2–3 slots, the COO runs one program at a time). */
+  cooSpare: 2,
+  /** How much a weak exec pushes their own silo when picking (0 = not at all). */
+  silo: 1.5,
+};
+
+/** How hard an exec's traits pull their numbers: strong, honest execs barely lean. */
+export function leanOf(e: Exec): number {
+  const c = e.ratings.competence / 100;
+  return 1.6 * (1 - c) * (1.3 - 0.6 * (e.ratings.integrity / 100));
+}
+
+export type Confidence = 'high' | 'medium' | 'low';
+export function confidenceOf(e: Exec): Confidence {
+  const k = skillOf(e);
+  return k < 0.16 ? 'high' : k < 0.36 ? 'medium' : 'low';
+}
+
+/** Competence (0–100) an exec needs to see the hidden risks: delayed consequences, failure odds. */
+export const RISK_SIGHT = 55;
+export const seesRisks = (e: Exec) => e.ratings.competence >= RISK_SIGHT;
+
+/** An 80% range: mid ± 1.28 s.d. */
+export interface Range {
+  lo: number;
+  mid: number;
+  hi: number;
+}
+const range = (mid: number, sd: number): Range => ({ lo: mid - 1.28 * sd, mid, hi: mid + 1.28 * sd });
+
+// ------------------------------------------------------------------ hidden risks
+
+/** What each delayed consequence is, and whether it coming back is good or bad news. */
+export const RISK_TEXT: Record<string, { good: boolean; text: string }> = {
+  customerVerdict: { good: false, text: 'the customer leaves anyway' },
+  dualSourcePays: { good: true, text: 'the second supplier qualifies' },
+  costsEase: { good: true, text: 'input costs ease' },
+  forcedRecall: { good: false, text: 'a regulator forces a bigger recall' },
+  rumorFades: { good: false, text: 'the rumor fades and the premium with it' },
+  talksCollapse: { good: false, text: 'talks collapse and holders feel teased' },
+  launchSlips: { good: false, text: 'the launch slips a year' },
+  launchResult: { good: true, text: 'the launch wins volume' },
+  upgradePays: { good: true, text: 'the upgraded lines run cheaper' },
+  cyberRepeat: { good: false, text: 'the attackers come back' },
+  regFine: { good: false, text: 'the rule sticks: fines and rushed spending' },
+  reshoreOnline: { good: true, text: 'onshore supply comes online' },
+  suitResult: { good: true, text: 'a settlement in your favor' },
+  directPays: { good: true, text: 'direct sales pay off' },
+  lineOnline: { good: true, text: 'the new line comes online' },
+  esgDelivers: { good: true, text: 'holders back the plan' },
+  contractVerdict: { good: true, text: 'you win the contract' },
+  stimulusOrders: { good: true, text: 'the orders arrive' },
+  trialVerdict: { good: true, text: 'a damages award' },
+  rivalsPassThrough: { good: false, text: 'the rival passes its savings on and takes accounts' },
+  bankruptcyLoss: { good: false, text: 'the customer liquidates and you take a loss' },
+  strike: { good: false, text: 'a strike' },
+  plantOutage: { good: false, text: 'a plant outage' },
+  integration: { good: false, text: 'integration trouble' },
+  cobrandVerdict: { good: true, text: 'the distributor takes the line' },
+  auditFollowup: { good: false, text: 'the customer moves more orders away' },
+  supplierFails: { good: false, text: 'the supplier fails anyway' },
+  safetyRegulator: { good: false, text: 'regulators fine you and order changes' },
+  greenDemand: { good: true, text: 'customers pay up for the new line' },
+  serviceRevenue: { good: true, text: 'the service locks in reorders' },
+  catchUp: { good: true, text: 'you win the share back' },
+  localPlant: { good: true, text: 'the local plant opens' },
+  taxRuling: { good: false, text: 'you owe the full claim' },
+  activistReturns: { good: false, text: 'the activist comes back for more' },
+  pensionCall: { good: false, text: 'the pension gap gets funded at twice the cost' },
+  rateShock: { good: false, text: 'rates bite on floating debt' },
+  jvPays: { good: true, text: 'the joint venture pays off' },
+  materialWeakness: { good: false, text: 'a material weakness in the 10-K' },
+};
+
+export interface RiskRead {
+  kind: string;
+  good: boolean;
+  text: string;
+  /** Quarters until it could come back. */
+  delay: number;
+  /** The exec's read of the odds it happens. */
+  odds: Range;
+}
+
+// ------------------------------------------------------------------ card reads
+
+/** The true no-surprise forecast of one option (others as dealt), cached per briefing. */
+interface Truth {
+  pass: Preview;
+  with: Record<string, Preview>;
+}
+const truthCache = new WeakMap<object, Map<string, Truth>>();
+
+function truthOf(s: Session, card: CardState, options: string[]): Truth {
+  let byState = truthCache.get(s.state);
+  if (!byState) {
+    byState = new Map();
+    truthCache.set(s.state, byState);
+  }
+  const key = `${card.id}|${JSON.stringify(s.orders)}|${JSON.stringify(s.plan)}|${ROLES.map((r) => s.team.seats[r].id).join(',')}|${JSON.stringify(s.teamOrders)}|${s.cards.map((c) => c.id).join(',')}`;
+  const hit = byState.get(key);
+  if (hit) return hit;
+  // Other cards as dealt: the read of one card doesn't move when you decide another.
+  const dealt = s.cards.map((c) => (c.id === card.id ? c : { ...c, choice: null, by: undefined }));
+  const set = (choice: string) => dealt.map((c) => (c.id === card.id ? { ...c, choice } : c));
+  const t: Truth = { pass: forecast(s, set('pass')), with: {} };
+  for (const o of options) t.with[o] = forecast(s, set(o));
+  byState.set(key, t);
+  return t;
+}
+
+/** One option as an exec reads it: effects vs passing over the next 4 quarters, each as a range. */
+export interface OptionRead {
+  choice: string;
+  /** Adjusted EPS over 4 quarters, vs passing ($/share). */
+  eps: Range;
+  /** Revenue over 4 quarters, vs passing (0.01 = +1%). */
+  revenue: Range;
+  /** The likely Street reaction this quarter (0.01 = +1%). */
+  reaction: Range;
+  /** Morale in a year, vs passing (points). */
+  morale: Range;
+  /** Net debt / EBITDA after the 4 quarters (absolute). */
+  leverage: Range;
+  leverageNow: number;
+  /** Delayed consequences the exec flags (only a strong enough exec sees them). */
+  risks: RiskRead[];
+}
+
+export interface ExecRead {
+  exec: Exec;
+  confidence: Confidence;
+  options: Record<string, OptionRead>;
+  /** Their pick: the option their own numbers and agenda favor, or 'pass'. */
+  pick: string;
+  /** What they do when it's left to them: the same, unless it only just beats passing (then they hold). */
+  autoPick: string;
+}
+
+export interface CardRead {
+  lead: ExecRead;
+  /** The second voice (absent if the seat is vacant). */
+  second?: ExecRead;
+  /** Who reads the hidden risks, and whether they can see them. */
+  riskExec: Exec;
+  riskSeen: boolean;
+  /** Baseline adjusted EPS over the next 4 quarters, passing (for scaling). */
+  baseEps4: number;
+}
+
+/** How each exec weighs the Street reaction, EPS, revenue, morale and risk when picking (their agenda). */
+const AGENDA: Record<Role, { reaction: number; eps: number; revenue: number; morale: number; risk: number }> = {
+  cfo: { reaction: 1.2, eps: 1.4, revenue: 0.6, morale: 0.5, risk: 1 },
+  coo: { reaction: 1, eps: 1.2, revenue: 0.8, morale: 0.8, risk: 1 },
+  cto: { reaction: 0.8, eps: 0.6, revenue: 1.5, morale: 1, risk: 0.8 },
+  cmo: { reaction: 1, eps: 0.7, revenue: 1.5, morale: 0.6, risk: 0.8 },
+  gc: { reaction: 0.8, eps: 0.8, revenue: 0.6, morale: 0.8, risk: 2.5 },
+  chro: { reaction: 0.6, eps: 0.6, revenue: 0.6, morale: 3, risk: 1 },
+};
+export const NEUTRAL_AGENDA = { reaction: 1, eps: 1, revenue: 1, morale: 1, risk: 1 };
+
+/**
+ * Score an option the way the decision screen invites you to: the Street reaction most, then a
+ * year of EPS and revenue, a little for morale, steering clear of leverage above 3x and weighing
+ * the risks the exec flagged. The deliberate bot uses it with neutral weights.
+ */
+export function scoreOption(o: OptionRead, baseEps4: number, w = NEUTRAL_AGENDA): number {
+  const eps = baseEps4 !== 0 ? o.eps.mid / Math.abs(baseEps4) : 0;
+  const lev = Math.max(0, o.leverage.mid - Math.max(3, o.leverageNow)) * 0.05;
+  const risk = o.risks.reduce((a, r) => a + (r.good ? 0.006 : -0.012) * r.odds.mid, 0);
+  return w.reaction * o.reaction.mid + 0.4 * w.eps * eps + 0.4 * w.revenue * o.revenue.mid - lev + 0.001 * w.morale * o.morale.mid + w.risk * risk;
+}
+/** An option has to beat passing by this much to be worth doing. */
+export const PICK_BAR = 0.002;
+
+function readOption(s: Session, card: CardState, choice: string, t: Truth, e: Exec, riskExec: Exec): OptionRead {
+  const w = t.with[choice]!;
+  const o = t.pass;
+  const k = skillOf(e);
+  const lean = leanOf(e);
+  const z = (m: string) => normalOf(`${s.seed}|${card.id}|${choice}|${e.id}|${m}`);
+  const d = {
+    eps: w.eps4 - o.eps4,
+    revenue: w.revenue4 / o.revenue4 - 1,
+    reaction: (w.valueAfterQuarter / o.valueAfterQuarter) * Math.exp(w.news - o.news) - 1,
+    morale: w.morale4 - o.morale4,
+    leverage: w.leverageAfter - o.leverageAfter,
+  };
+  const floor = { eps: 0.004 * Math.abs(o.eps4), revenue: 0.002, reaction: 0.004, morale: 1, leverage: 0.05 };
+  // Trait and agenda: which way this exec's numbers lean on this option.
+  const bias = { eps: 0, revenue: 0, reaction: 0, morale: 0, leverage: 0 };
+  const growth = d.revenue > 0;
+  const cut = d.eps > 0 && d.revenue <= 0;
+  if (hasTrait(e, 'empireBuilder') && growth) {
+    bias.revenue += 0.5 * Math.abs(d.revenue);
+    bias.eps += 0.4 * Math.abs(d.eps) + 0.2 * floor.eps;
+  }
+  if (hasTrait(e, 'costCutter') && cut) {
+    bias.eps += 0.4 * Math.abs(d.eps);
+    bias.revenue += 0.5 * Math.abs(d.revenue);
+  }
+  if (hasTrait(e, 'visionary') && growth) {
+    bias.revenue += 0.4 * Math.abs(d.revenue);
+    bias.reaction += 0.3 * Math.abs(d.reaction);
+  }
+  if (hasTrait(e, 'streetDarling') && d.reaction > 0) bias.reaction += 0.5 * Math.abs(d.reaction);
+  if (hasTrait(e, 'riskAverse')) {
+    bias.eps -= 0.3 * Math.max(Math.abs(d.eps), floor.eps);
+    bias.revenue -= 0.3 * Math.max(Math.abs(d.revenue), floor.revenue);
+    bias.reaction -= 0.3 * Math.max(Math.abs(d.reaction), floor.reaction);
+  }
+  const est = (m: keyof typeof d) => {
+    const sd = k * Math.max(Math.abs(d[m]), floor[m]);
+    return range(d[m] + lean * bias[m] + sd * z(m), sd);
+  };
+  const lev = est('leverage');
+  const risks: RiskRead[] = [];
+  if (seesRisks(riskExec)) {
+    const base = new Map<string, number>();
+    for (const r of o.later) base.set(`${r.kind}|${r.delay}|${r.chance}`, (base.get(`${r.kind}|${r.delay}|${r.chance}`) ?? 0) + 1);
+    const rk = skillOf(riskExec);
+    for (const r of w.later) {
+      const key = `${r.kind}|${r.delay}|${r.chance}`;
+      const n = base.get(key) ?? 0;
+      if (n > 0) {
+        base.set(key, n - 1);
+        continue;
+      }
+      const meta = RISK_TEXT[r.kind];
+      if (!meta) continue;
+      const lean2 = hasTrait(riskExec, 'riskAverse') && !meta.good ? 1 + 0.6 * leanOf(riskExec) : 1;
+      const sd = 0.03 + 0.5 * rk * r.chance;
+      const mid = clamp(r.chance * lean2 + sd * normalOf(`${s.seed}|${card.id}|${choice}|${riskExec.id}|risk|${r.kind}`), 0.02, 0.98);
+      risks.push({ kind: r.kind, good: meta.good, text: meta.text, delay: r.delay, odds: { lo: clamp(mid - 1.28 * sd, 0, 1), mid, hi: clamp(mid + 1.28 * sd, 0, 1) } });
+    }
+  }
+  return {
+    choice,
+    eps: est('eps'),
+    revenue: est('revenue'),
+    reaction: est('reaction'),
+    morale: est('morale'),
+    leverage: { lo: o.leverageAfter + lev.lo, mid: o.leverageAfter + lev.mid, hi: o.leverageAfter + lev.hi },
+    leverageNow: w.leverageNow,
+    risks,
+  };
+}
+
+/** An exec's agenda weights: a weak exec pushes their own silo harder. */
+function agendaOf(e: Exec) {
+  const a = AGENDA[e.role];
+  const k = 1 + TUNE.silo * (1 - e.ratings.competence / 100);
+  const w = (x: number) => Math.max(0, 1 + (x - 1) * k);
+  return { reaction: w(a.reaction), eps: w(a.eps), revenue: w(a.revenue), morale: w(a.morale), risk: w(a.risk) };
+}
+
+function execRead(s: Session, card: CardState, options: string[], t: Truth, e: Exec, riskExec: Exec): ExecRead {
+  const reads: Record<string, OptionRead> = {};
+  for (const o of options) reads[o] = readOption(s, card, o, t, e, riskExec);
+  let pick = 'pass';
+  let best = PICK_BAR;
+  const agenda = agendaOf(e);
+  for (const o of options) {
+    const x = scoreOption(reads[o]!, t.pass.eps4, agenda);
+    if (x > best) {
+      best = x;
+      pick = o;
+    }
+  }
+  return { exec: e, confidence: confidenceOf(e), options: reads, pick, autoPick: best >= PICK_BAR + TUNE.delegateBar ? pick : 'pass' };
+}
+
+/** A card as your team reads it: the lead exec's forecast ranges, both execs' recommendations, the risks. */
+export function cardRead(s: Session, cardId: string): CardRead {
+  const card = s.cards.find((c) => c.id === cardId)!;
+  const options = cardView(s, card).options.map((o) => o.id);
+  const t = truthOf(s, card, options);
+  const riskExec = seat(s, riskRole(card.kind));
+  const lead = execRead(s, card, options, t, seat(s, leadRole(card.kind)), riskExec);
+  const second2 = seat(s, secondRole(card.kind));
+  const out: CardRead = { lead, riskExec, riskSeen: seesRisks(riskExec), baseEps4: t.pass.eps4 };
+  if (!second2.interim) out.second = execRead(s, card, options, t, second2, riskExec);
+  return out;
+}
+
+/** The recommendations to record on a card (for loyalty): the lead's and the second voice's. */
+export function recsOf(r: CardRead): Rec[] {
+  const out: Rec[] = [];
+  if (!r.lead.exec.interim) out.push({ role: r.lead.exec.role, execId: r.lead.exec.id, choice: r.lead.pick });
+  if (r.second) out.push({ role: r.second.exec.role, execId: r.second.exec.id, choice: r.second.pick });
+  return out;
+}
+
+// ------------------------------------------------------------------ programs
+
+/** Which exec reads each strategic initiative. */
+export const PROGRAM_ROLE: Record<string, Role> = {
+  pricing: 'cmo',
+  lean: 'coo',
+  product: 'cto',
+  region: 'cmo',
+  sales: 'cmo',
+  digital: 'cto',
+  costReset: 'cfo',
+  workingCapital: 'cfo',
+  boltOn: 'cfo',
+  platform: 'cto',
+  automation: 'coo',
+  customer: 'coo',
+};
+const GROWTH_PROGRAMS = new Set(['product', 'region', 'sales', 'platform', 'boltOn', 'digital']);
+const COST_PROGRAMS = new Set(['lean', 'costReset', 'workingCapital', 'automation']);
+
+export interface ProgramRead {
+  exec: Exec;
+  confidence: Confidence;
+  /** Payoff as a multiple of plan if started this quarter. */
+  payoff: Range;
+  /** Odds it fails at its gate, if the exec can see them. */
+  risk?: Range;
+}
+
+/**
+ * An exec's read of a program started this quarter. A strong exec sees some of how this particular
+ * attempt will go (the luck is already drawn: the team, the timing, the market); a weak one reads
+ * the plan with noise and leans the way their traits pull.
+ */
+export function programRead(s: Session, defId: string, unitId?: string): ProgramRead {
+  const def = initiativeDef(defId);
+  const e = seat(s, PROGRAM_ROLE[defId] ?? 'coo');
+  const c = e.ratings.competence / 100;
+  const k = skillOf(e);
+  const insight = clamp((c - 0.3) / 0.6, 0, 1) * 0.7;
+  const luck = previewLuck(s, defId, unitId);
+  const lean = leanOf(e);
+  let bias = 0;
+  if (hasTrait(e, 'empireBuilder') && GROWTH_PROGRAMS.has(defId)) bias += 0.25;
+  if (hasTrait(e, 'visionary') && GROWTH_PROGRAMS.has(defId)) bias += 0.2;
+  if (hasTrait(e, 'costCutter') && COST_PROGRAMS.has(defId)) bias += 0.2;
+  if (hasTrait(e, 'riskAverse')) bias -= 0.15;
+  const sd = 0.45 * k;
+  const mid = Math.max(0.1, 1 + insight * (luck.luck - 1) + lean * bias + sd * normalOf(`${s.seed}|prog|${s.quarter}|${defId}|${unitId ?? ''}|${e.id}`));
+  const out: ProgramRead = { exec: e, confidence: confidenceOf(e), payoff: range(mid, sd) };
+  if (seesRisks(e)) {
+    const fails = luck.roll < def.risk;
+    const read = def.risk * (fails ? 1 + 1.2 * insight : 1 - 0.5 * insight) * (hasTrait(e, 'riskAverse') ? 1 + 0.6 * lean : 1);
+    const rsd = 0.03 + k * def.risk;
+    const rmid = clamp(read + rsd * normalOf(`${s.seed}|progrisk|${s.quarter}|${defId}|${unitId ?? ''}|${e.id}`), 0.01, 0.9);
+    out.risk = { lo: clamp(rmid - 1.28 * rsd, 0, 1), mid: rmid, hi: clamp(rmid + 1.28 * rsd, 0, 1) };
+  }
+  return out;
+}
+
+/** What a program is worth starting, before this attempt's read (cheap, reliable ones first). */
+export const PROGRAM_VALUE: Record<string, number> = {
+  pricing: 1,
+  workingCapital: 0.95,
+  lean: 0.9,
+  costReset: 0.85,
+  product: 0.8,
+  sales: 0.75,
+  automation: 0.7,
+  customer: 0.65,
+  digital: 0.6,
+  region: 0.55,
+  platform: 0.5,
+  boltOn: 0.45,
+};
+
+function menu(): { defId: string; unitId?: string }[] {
+  const units = ['adhesives', 'materials'];
+  return INITIATIVES.flatMap((d) => (d.scope === 'unit' ? units.map((u) => ({ defId: d.id, unitId: u })) : [{ defId: d.id }]));
+}
+
+/**
+ * The strategy slot on autopilot: the COO fills free slots with the programs their team rates best
+ * this quarter (by each program owner's read), skipping anything that can't finish in the tenure.
+ * A strong team picks the reliable programs and dodges this quarter's duds; a weak one chases what
+ * its traits like.
+ */
+export function autoOrders(s: Session): Orders {
+  const orders: Orders = { start: [...s.orders.start], scale: [...s.orders.scale], kill: [...s.orders.kill] };
+  // On autopilot the COO runs leaner than a full slate, keeping a slot open for you.
+  if (freeSlots(s) <= TUNE.cooSpare) return orders;
+  const coo = seat(s, 'coo');
+  const left = TENURE_QUARTERS - s.quarter;
+  const late = s.state.regime === 'late' || s.state.regime === 'recession';
+  const ranked = menu()
+    .filter((m) => initiativeDef(m.defId).duration + 1 <= left)
+    .map((m) => {
+      const r = programRead(s, m.defId, m.unitId);
+      const risk = r.risk?.mid ?? initiativeDef(m.defId).risk;
+      const cycle = late && COST_PROGRAMS.has(m.defId) ? 0.15 : 0;
+      // The COO's own judgment of the menu: a weak COO ranks it with noise.
+      const noise = 0.5 * skillOf(coo) * normalOf(`${s.seed}|coo-rank|${s.quarter}|${m.defId}|${m.unitId ?? ''}|${coo.id}`);
+      return { m, v: PROGRAM_VALUE[m.defId]! * r.payoff.mid - 0.8 * risk + cycle + noise };
+    })
+    .sort((a, b) => b.v - a.v);
+  for (const { m, v } of ranked) {
+    if (v < 0.2) break;
+    const cur = setOrders(s, orders);
+    if (freeSlots(cur) <= TUNE.cooSpare) break;
+    if (cannotStart(cur, m.defId, m.unitId)) continue;
+    orders.start.push({ ...m, by: 'coo' });
+  }
+  return orders;
+}
+
+// ------------------------------------------------------------------ delegation
+
+/**
+ * Before the quarter is reported: every card gets its recommendations recorded (for loyalty), and
+ * every card you left undecided goes to the lead exec, who picks what their own read favors. Free
+ * strategy slots go to the COO if you let them. The result is logged like your own choices, so a
+ * replay is exact.
+ */
+export function delegate(s: Session): Session {
+  const cards = s.cards.map((c) => {
+    const r = cardRead(s, c.id);
+    const recs = recsOf(r);
+    if (c.choice !== null) return { ...c, recs };
+    return { ...c, recs, choice: r.lead.autoPick, by: r.lead.exec.role };
+  });
+  const orders = s.autoStrategy === false ? s.orders : autoOrders(s);
+  // The CHRO fills a vacant seat you haven't filled with the candidate they rate best.
+  const hire = { ...s.teamOrders.hire };
+  for (const role of ROLES) {
+    if (!s.team.seats[role].interim || s.team.incoming[role] || hire[role]) continue;
+    const pick = [...market(s, role)].sort((a, b) => shownRating(s, b, 'competence').mid - shownRating(s, a, 'competence').mid)[0];
+    if (pick) hire[role] = pick.id;
+  }
+  return { ...s, cards, orders, teamOrders: { ...s.teamOrders, hire } };
+}
+
+// ------------------------------------------------------------------ the quarter's forecasts (track record)
+
+export type ForecastMetric = 'eps' | 'revenue' | 'grossMargin' | 'pipeline' | 'attrition' | 'charges';
+
+/** What each exec forecasts each quarter, and how much luck alone moves it (s.d., relative or absolute). */
+export const QUARTER_METRIC: Record<Role, { metric: ForecastMetric; label: string; luck: number; relative: boolean; error: number }> = {
+  cfo: { metric: 'eps', label: 'Adjusted EPS', luck: 0.03, relative: true, error: 0.12 },
+  cmo: { metric: 'revenue', label: 'Revenue', luck: 0.012, relative: true, error: 0.06 },
+  coo: { metric: 'grossMargin', label: 'Gross margin', luck: 0.004, relative: false, error: 0.012 },
+  cto: { metric: 'pipeline', label: 'R&D pipeline value', luck: 0.02, relative: true, error: 0.1 },
+  chro: { metric: 'attrition', label: 'Attrition', luck: 0.004, relative: false, error: 0.03 },
+  gc: { metric: 'charges', label: 'One-off charges', luck: 0, relative: false, error: 15 },
+};
+
+export interface QuarterForecast {
+  role: Role;
+  execId: string;
+  name: string;
+  metric: ForecastMetric;
+  lo: number;
+  mid: number;
+  hi: number;
+  actual: number;
+  /** Actual inside the range. */
+  hit: boolean;
+  /** Miss as a share of the actual (relative metrics) or in its own units. */
+  error: number;
+}
+
+interface MetricValues {
+  eps: number;
+  revenue: number;
+  grossMargin: number;
+  pipeline: number;
+  attrition: number;
+  charges: number;
+}
+
+export function metricValues(r: Pick<QuarterRecord, 'income' | 'pipelineValue'>, attrition: number): MetricValues {
+  const i = r.income;
+  return {
+    eps: i.adjustedEps,
+    revenue: i.revenue,
+    grossMargin: i.grossProfit / Math.max(1, i.revenue),
+    pipeline: r.pipelineValue,
+    attrition,
+    charges: i.restructuring + i.specialCharges + i.impairment,
+  };
+}
+
+/**
+ * Each exec's forecast of their number for the quarter about to be reported, made from the plan
+ * (no luck), and scored against what happened. A strong exec is off by about what luck moves it;
+ * a weak one by much more, and in the direction their traits lean.
+ */
+export function quarterForecasts(s: Session, decisions: Decisions, actual: MetricValues, team: Team = s.team): QuarterForecast[] {
+  const plan = operateQuarter(s.state, decisions, zeroShocks(s.state.units.length), ENGINE);
+  const truth = metricValues({ income: plan.income, pipelineValue: plan.pipelineValue }, actual.attrition);
+  return ROLES.map((role) => {
+    const e = team.seats[role];
+    const m = QUARTER_METRIC[role];
+    const t = truth[m.metric];
+    const scale = m.relative ? Math.abs(t) : 1;
+    const k = skillOf(e);
+    const lean = leanOf(e);
+    let bias = 0;
+    if (hasTrait(e, 'empireBuilder') || hasTrait(e, 'visionary') || hasTrait(e, 'streetDarling')) bias += 0.4;
+    if (hasTrait(e, 'riskAverse')) bias -= 0.4;
+    if (role === 'chro' || role === 'gc') bias = -bias; // optimism here means fewer leavers, smaller charges
+    const errSd = m.error * k * scale;
+    const floor0 = m.metric === 'charges' || m.metric === 'attrition';
+    const raw = t + lean * bias * m.error * scale + errSd * normalOf(`${s.seed}|qf|${s.quarter}|${role}|${e.id}`);
+    const mid = floor0 ? Math.max(0, raw) : raw;
+    const half = 1.28 * Math.sqrt((m.luck * scale) ** 2 + errSd ** 2);
+    const lo = floor0 ? Math.max(0, mid - half) : mid - half;
+    const a = actual[m.metric];
+    return {
+      role,
+      execId: e.id,
+      name: e.name,
+      metric: m.metric,
+      lo,
+      mid,
+      hi: mid + half,
+      actual: a,
+      hit: a >= lo - 1e-9 && a <= mid + half + 1e-9,
+      error: m.relative ? Math.abs(a - mid) / Math.max(1e-9, Math.abs(a)) : Math.abs(a - mid),
+    };
+  });
+}
+
+/** An exec's track record: forecasts in range, and the average miss. */
+export function trackRecord(s: Pick<Session, 'history'>, execId: string): { n: number; hits: number; error: number; metric?: ForecastMetric } {
+  const fs = s.history.flatMap((h) => h.forecasts ?? []).filter((f) => f.execId === execId);
+  if (!fs.length) return { n: 0, hits: 0, error: 0 };
+  return { n: fs.length, hits: fs.filter((f) => f.hit).length, error: fs.reduce((a, f) => a + f.error, 0) / fs.length, metric: fs[0]!.metric };
+}
+
+/** Leverage as the engine measures it (for tests). */
+export const leverageOf = (s: Session) => (ttmEbitda(s.state) > 0 ? netDebt(s.state) / ttmEbitda(s.state) : 0);
+
+export { ROLE_INFO };
