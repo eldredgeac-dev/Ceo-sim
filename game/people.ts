@@ -1,4 +1,4 @@
-/** The people: a fixed exec team (hiring comes in M4) and three sell-side analysts with their own personalities (M2). */
+/** The people: the executive team you inherit (execs.ts deals their quality per world; M4) and three sell-side analysts (M2). */
 export interface Person {
   name: string;
   role: string;
@@ -11,7 +11,7 @@ export const PEOPLE = {
   gc: { name: 'Ray Okafor', role: 'General Counsel', initials: 'RO', color: '#9A5B00' },
   coo: { name: 'Marcus Hale', role: 'COO', initials: 'MH', color: '#2E4237' },
   cto: { name: 'Lena Brandt', role: 'CTO', initials: 'LB', color: '#3B5446' },
-  cco: { name: 'Tomás Reyes', role: 'Chief Commercial Officer', initials: 'TR', color: '#137A3F' },
+  cmo: { name: 'Tomás Reyes', role: 'CMO', initials: 'TR', color: '#137A3F' },
   chro: { name: 'Grace Liu', role: 'CHRO', initials: 'GL', color: '#55645B' },
   chair: { name: 'Helen Park', role: 'Board chair', initials: 'HP', color: '#13231C' },
 } satisfies Record<string, Person>;

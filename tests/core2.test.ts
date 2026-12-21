@@ -6,7 +6,7 @@ import { DRAWABLE } from '../game/consequences';
 import type { Category } from '../game/events';
 import { INITIATIVES, bandwidth, cannotStart, emptyOrders, freeSlots, progress, quarterCost } from '../game/initiatives';
 import { kpiFlags, type Kpi } from '../game/kpis';
-import { measure, recap, replay } from '../game/recap';
+import { measure, recap, replay, recapTargets } from '../game/recap';
 import { moveRows } from '../game/explain';
 import {
   TENURE_QUARTERS,
@@ -36,7 +36,8 @@ function randomTenure(seed: number): { s: Session; dealt: { kind: string; drawn:
 
 /** Play a tenure on autopilot, optionally starting one initiative in quarter 0. */
 function autopilot(seed: number, start?: { defId: string; unitId?: string }): Session {
-  let s = newSession(seed);
+  // An average team, so the test measures the program and not who happens to run it.
+  let s: Session = { ...newSession(seed), neutralTeam: true };
   if (start) s = setOrders(s, { ...emptyOrders(), start: [start] });
   for (;;) {
     s = closeQuarter(s);
@@ -203,8 +204,9 @@ describe('"Your decisions at work": measured by counterfactual replay', () => {
     const items = recap(s);
     expect(items.some((i) => i.kind === 'initiative')).toBe(true);
     expect(items.some((i) => i.kind === 'card')).toBe(true);
+    const targets = recapTargets(s);
     for (const i of items) {
-      const cf = replay(s.seed, s.history, s.quarter, i.kind === 'initiative' ? { initiativeId: i.id } : { cardId: i.id });
+      const cf = replay(s.seed, s.history, s.quarter, targets.find((t) => t.id === i.id)!.m);
       let revenue = 0;
       let eps = 0;
       for (let q = i.quarter; q < s.quarter; q++) {

@@ -10,10 +10,15 @@ import { cardView } from '../game/cards';
 import { GUIDES, TONES, callQuestions, guideFor, logAnswer, toneEffect, type AnswerKind, type CallLog, type GuideId, type Question, type ToneId } from '../game/call';
 import { INITIATIVES, cannotStart, freeSlots, initiativeDef, type Orders } from '../game/initiatives';
 import { DIV_IDS, need, type DivId, MARKET_RAISE, STAFF_MIN, SBC_BENCHMARK, nearest, RAISE_STEPS, type AnnualPlan } from '../game/workforce';
+import { ROLES, emptyTeamOrders, market, poachChance, shownRating, clashes, payOf, teamCost, type Exec, type Role, type TeamOrders } from '../game/execs';
+import { cardRead, programRead, scoreOption, PICK_BAR } from '../game/forecasts';
 import {
   TENURE_QUARTERS,
   isPlanQuarter,
   setPlan,
+  setTeamOrders,
+  setAutoStrategy,
+  type SessionOptions,
   choose,
   finishCall,
   newSession,
@@ -29,8 +34,8 @@ import { COMPANY } from '../game/session';
 /** One decision a player makes, with its options in the order the screen shows them. */
 export interface Player {
   name: string;
-  /** Choice id for a card, from the options as shown (or 'pass'). */
-  card(s: Session, cardId: string, options: string[], rng: Rng): string;
+  /** Choice id for a card, from the options as shown (or 'pass'); null leaves it to the lead exec. */
+  card(s: Session, cardId: string, options: string[], rng: Rng): string | null;
   /** The strategy slot: programs to start, scale or kill this quarter. */
   orders(s: Session, rng: Rng): Orders;
   /** Guidance and tone, from the options as shown. */
@@ -42,6 +47,12 @@ export interface Player {
   prepared?: boolean;
   /** The annual plan, each first quarter (default: the CHRO's plan). */
   plan?(s: Session, rng: Rng): AnnualPlan;
+  /** Team orders each quarter: hires, firings, retention, clashes (default: none). */
+  team?(s: Session, rng: Rng): TeamOrders;
+  /** Start with a preset team (bot checks of delegation). */
+  start?: SessionOptions;
+  /** Whether the COO fills free strategy slots (default: on, as in the app). */
+  autoStrategy?: boolean;
 }
 
 export interface PlayResult {
@@ -60,21 +71,33 @@ export interface PlayResult {
   dilution: number;
   /** Net share count change a year (issued less bought back). */
   netShares: number;
+  /** The team: average pay a year ($M), hires made, execs poached away, cards the execs decided. */
+  teamPay: number;
+  hires: number;
+  poached: number;
+  delegated: number;
 }
 
 /** Play one full tenure. */
 export function playGame(seed: number, p: Player): PlayResult {
   const rng = new Rng(seed * 7919 + 101);
-  let s = newSession(seed);
+  let s = newSession(seed, undefined, p.start);
+  if (p.autoStrategy !== undefined) s = setAutoStrategy(s, p.autoStrategy);
   const answers: Record<AnswerKind, number> = { candid: 0, spin: 0, promise: 0 };
+  let pay = 0;
+  let delegated = 0;
   while (s.phase !== 'ended') {
+    if (p.team) s = setTeamOrders(s, p.team(s, rng));
     if (p.plan && isPlanQuarter(s.quarter)) s = setPlan(s, p.plan(s, rng));
     s = setOrders(s, p.orders(s, rng));
     for (const c of s.cards) {
       const v = cardView(s, c);
-      s = choose(s, c.id, p.card(s, c.id, v.options.map((o) => o.id), rng));
+      const pick = p.card(s, c.id, v.options.map((o) => o.id), rng);
+      if (pick !== null) s = choose(s, c.id, pick);
     }
+    pay += teamCost(s.team);
     s = openCall(s);
+    delegated += s.call!.from.cards.filter((c) => c.by).length;
     s = finishCall(s, playCall(s, p, rng, answers));
     s = startNextQuarter(s);
   }
@@ -94,6 +117,10 @@ export function playGame(seed: number, p: Player): PlayResult {
     sbcPct: k.reduce((a, x) => a + (x.sbcPct ?? 0) * x.revenue, 0) / revenue,
     dilution: 4 * avg((x) => x.dilution ?? 0),
     netShares: Math.pow(s.state.sharesOutstanding / COMPANY.sharesOutstanding, 4 / k.length) - 1,
+    teamPay: pay / TENURE_QUARTERS,
+    hires: s.history.reduce((a, h) => a + Object.keys(h.team?.hire ?? {}).length, 0),
+    poached: s.team.alumni.filter((x) => x.why === 'poached').length,
+    delegated,
   };
 }
 
@@ -132,10 +159,13 @@ function fill(s: Session, ranked: { defId: string; unitId?: string }[]): Orders 
   return o;
 }
 
-/** Takes every default: passes on every card, starts nothing, prepared remarks on the call. */
+/**
+ * Full autopilot: decides nothing. Every card goes to the exec whose area it is, the COO fills the
+ * strategy slots, the CHRO's plan runs, and the call sticks to the prepared remarks (M4).
+ */
 export const autopilot: Player = {
   name: 'Autopilot',
-  card: () => 'pass',
+  card: () => null,
   orders: none,
   guide: (s) => guideFor(s.policy.sandbag),
   tone: balanced,
@@ -187,8 +217,24 @@ export function positional(pos: number, name: string): Player {
  * above 3x. It passes unless an option clearly helps.
  */
 export function readCard(s: Session, cardId: string, options: string[]): string {
+  // The screen shows the lead exec's ranges (M4): a careful reader goes by their midpoints and the risks they flag.
+  const r = cardRead(s, cardId);
   let best = 'pass';
-  let bestScore = 0.002;
+  let bestScore = PICK_BAR;
+  for (const id of options) {
+    const score = scoreOption(r.lead.options[id]!, r.baseEps4);
+    if (score > bestScore) {
+      best = id;
+      bestScore = score;
+    }
+  }
+  return best;
+}
+
+/** The old reader with perfect information (the true no-surprise forecast), for comparison. */
+export function readCardExact(s: Session, cardId: string, options: string[]): string {
+  let best = 'pass';
+  let bestScore = PICK_BAR;
   for (const id of options) {
     const p = previewOption(s, cardId, id);
     const w = p.with;
@@ -197,7 +243,6 @@ export function readCard(s: Session, cardId: string, options: string[]): string 
     const eps = o.eps4 !== 0 ? (w.eps4 - o.eps4) / Math.abs(o.eps4) : 0;
     const rev = w.revenue4 / o.revenue4 - 1;
     const levPenalty = Math.max(0, w.leverageAfter - Math.max(3, o.leverageAfter)) * 0.05;
-    // The screen also shows morale a year out; a careful reader counts a point of it for a little.
     const morale = 0.001 * (w.morale4 - o.morale4);
     const score = reaction + 0.4 * eps + 0.4 * rev - levPenalty + morale;
     if (score > bestScore) {
@@ -230,9 +275,16 @@ export function deliberateOrders(s: Session, preference = PROGRAM_PREFERENCE): O
   // In a downturn a careful player favors cost and cash programs over growth bets.
   const cost = new Set(['lean', 'costReset', 'workingCapital', 'pricing', 'automation']);
   const ranked = late ? [...preference.filter((m) => cost.has(m.defId)), ...preference.filter((m) => !cost.has(m.defId))] : preference;
-  // Nothing that won't finish before the tenure ends.
+  // Nothing that won't finish before the tenure ends, and nothing the program's owner reads as a dud this time.
   const left = TENURE_QUARTERS - s.quarter;
-  return fill(s, ranked.filter((m) => initiativeDef(m.defId).duration + 1 <= left));
+  return fill(
+    s,
+    ranked.filter((m) => {
+      if (initiativeDef(m.defId).duration + 1 > left) return false;
+      const r = programRead(s, m.defId, m.unitId);
+      return r.payoff.mid >= 0.8 && (!r.risk || r.risk.mid <= 1.6 * initiativeDef(m.defId).risk);
+    }),
+  );
 }
 
 /** Call styles: the deliberate mix, or one answer kind every time. */
@@ -260,7 +312,7 @@ export function styledAnswer(s: Session, q: Question, style: CallStyle): number 
   return pick('candid') >= 0 ? pick('candid') : 0;
 }
 
-export function deliberate(opts: { name?: string; call?: CallStyle; guide?: GuideId | 'deliberate'; cards?: (s: Session, cardId: string, options: string[], rng: Rng) => string; plan?: PlanRule | null } = {}): Player {
+export function deliberate(opts: { name?: string; call?: CallStyle; guide?: GuideId | 'deliberate'; cards?: (s: Session, cardId: string, options: string[], rng: Rng) => string; plan?: PlanRule | null; team?: TeamRule } = {}): Player {
   const style = opts.call ?? 'deliberate';
   const g = opts.guide ?? 'deliberate';
   return {
@@ -279,7 +331,97 @@ export function deliberate(opts: { name?: string; call?: CallStyle; guide?: Guid
     },
     answer: (s, q) => styledAnswer(s, q, style),
     ...(opts.plan !== null ? { plan: (s: Session) => (opts.plan ?? deliberatePlan)(s, s.plan) } : {}),
+    team: (s) => (opts.team ?? keepTeam)(s),
   };
+}
+
+// ------------------------------------------------------------------ hiring (M4)
+
+/** A hiring rule: who to hire for an opening, and whom to replace. */
+export type TeamRule = (s: Session) => TeamOrders;
+
+const shown = (s: Session, e: Exec, k: 'competence' | 'street' = 'competence') => shownRating(s, e, k).mid;
+
+/** Pick a candidate for a seat by a score. */
+function pickBy(s: Session, role: Role, score: (e: Exec) => number): Exec {
+  return [...market(s, role)].sort((a, b) => score(b) - score(a))[0]!;
+}
+
+/**
+ * The careful player's housekeeping, whatever their hiring rule: fill a vacancy with the candidate
+ * who looks most competent, give a retention grant to a strong exec rivals are circling, and settle
+ * a clash by backing the more competent side.
+ */
+function housekeeping(s: Session, o: TeamOrders, fill: (role: Role) => Exec): TeamOrders {
+  for (const role of ROLES) {
+    const e = s.team.seats[role];
+    if (e.interim && !s.team.incoming[role] && !o.hire[role]) o.hire[role] = fill(role).id;
+    else if (!e.interim && !o.hire[role] && poachChance(e) > 0 && shown(s, e) >= 65 && s.quarter < TENURE_QUARTERS - 2) o.retain.push(role);
+  }
+  for (const c of clashes(s.team, s.quarter)) {
+    if (o.hire[c.a.role] || o.hire[c.b.role]) continue;
+    o.settle.push({ key: c.key, pick: shown(s, c.a) >= shown(s, c.b) ? 'a' : 'b' });
+  }
+  return o;
+}
+
+const best = (s: Session) => (role: Role) => pickBy(s, role, (e) => shown(s, e));
+
+/** Keeps the inherited team; only fills vacancies (with the candidate who looks most competent). */
+export const keepTeam: TeamRule = (s) => housekeeping(s, emptyTeamOrders(), best(s));
+
+/** In the first quarter, replaces each exec who looks below average with the most competent-looking candidate. */
+export const upgradeTeam: TeamRule = (s) => {
+  const o = emptyTeamOrders();
+  if (s.quarter === 0)
+    for (const role of ROLES) {
+      const e = s.team.seats[role];
+      const c = best(s)(role);
+      if (shown(s, e) < 55 && shown(s, c) > shown(s, e) + 10) o.hire[role] = c.id;
+    }
+  return housekeeping(s, o, best(s));
+};
+
+/** Fixed hiring rules a player might adopt: replace the team in the first quarter by one rule. */
+export const TEAM_RULES: Record<string, TeamRule> = {
+  'Always hire the most expensive': (s) => {
+    const o = emptyTeamOrders();
+    const pick = (role: Role) => pickBy(s, role, (e) => payOf(e));
+    if (s.quarter === 0) for (const role of ROLES) if (payOf(pick(role)) > payOf(s.team.seats[role])) o.hire[role] = pick(role).id;
+    return housekeeping(s, o, pick);
+  },
+  'Always hire the cheapest': (s) => {
+    const o = emptyTeamOrders();
+    const pick = (role: Role) => pickBy(s, role, (e) => -payOf(e));
+    if (s.quarter === 0) for (const role of ROLES) if (payOf(pick(role)) < payOf(s.team.seats[role])) o.hire[role] = pick(role).id;
+    return housekeeping(s, o, pick);
+  },
+  'Hire for Street cred': (s) => {
+    const o = emptyTeamOrders();
+    const pick = (role: Role) => pickBy(s, role, (e) => shown(s, e, 'street'));
+    if (s.quarter === 0) for (const role of ROLES) if (shown(s, pick(role), 'street') > shown(s, s.team.seats[role], 'street') + 10) o.hire[role] = pick(role).id;
+    return housekeeping(s, o, pick);
+  },
+  'Best value': (s) => {
+    const o = emptyTeamOrders();
+    const pick = (role: Role) => pickBy(s, role, (e) => shown(s, e) / payOf(e));
+    if (s.quarter === 0)
+      for (const role of ROLES) {
+        const e = s.team.seats[role];
+        if (shown(s, pick(role)) / payOf(pick(role)) > (1.25 * shown(s, e)) / payOf(e)) o.hire[role] = pick(role).id;
+      }
+    return housekeeping(s, o, pick);
+  },
+  'Replace the whole team': (s) => {
+    const o = emptyTeamOrders();
+    if (s.quarter === 0) for (const role of ROLES) o.hire[role] = best(s)(role).id;
+    return housekeeping(s, o, best(s));
+  },
+};
+
+/** Deliberate play with a hiring rule. */
+export function teamPlayer(name: string, rule: TeamRule): Player {
+  return deliberate({ name, team: rule });
 }
 
 // ------------------------------------------------------------------ workforce plans
@@ -352,6 +494,9 @@ export interface PlayStats {
   sbcPct: number;
   dilution: number;
   netShares: number;
+  teamPay: number;
+  hires: number;
+  poached: number;
 }
 
 export function runPlayer(p: Player, seeds: number[]): PlayResult[] {
@@ -379,6 +524,9 @@ export function playStats(name: string, rs: PlayResult[]): PlayStats {
     sbcPct: mean(rs.map((r) => r.sbcPct)),
     dilution: mean(rs.map((r) => r.dilution)),
     netShares: mean(rs.map((r) => r.netShares)),
+    teamPay: mean(rs.map((r) => r.teamPay)),
+    hires: mean(rs.map((r) => r.hires)),
+    poached: mean(rs.map((r) => r.poached)),
   };
 }
 
@@ -418,6 +566,8 @@ export interface PlayerReport {
   opening: { rows: { stats: PlayStats; h2hKeep: number }[]; dominant: string | null };
   /** Workforce plans: the careful plan, the CHRO's default and fixed rules, with any dominant rule. */
   workforce: { rows: { stats: PlayStats; h2h: number; h2hDefault: number }[]; dominant: string | null };
+  /** The executive team (M4): autopilot by team strength, and hiring strategies with any dominant one. */
+  team: { autopilot: PlayStats[]; rows: { stats: PlayStats; h2hKeep: number }[]; dominant: string | null; upgradeWin: number };
   values: Record<string, number>;
 }
 
@@ -444,6 +594,10 @@ export function playerReport(games: number, seedBase: number): PlayerReport {
   const chro = run(deliberate({ name: 'CHRO default plan', plan: null }));
   const planRules = Object.entries(PLAN_RULES).map(([name, rule]) => run(planPlayer(name, rule)));
   const wfSet = [chro, ...planRules];
+  const autoTeams = [run({ ...autopilot, name: 'Autopilot, strong team', start: { team: 'strong' } }), run({ ...autopilot, name: 'Autopilot, weak team', start: { team: 'weak' } })];
+  const upgrade = run(teamPlayer('Upgrade the weak seats', upgradeTeam));
+  const hiring = Object.entries(TEAM_RULES).map(([name, rule]) => run(teamPlayer(name, rule)));
+  const teamSet = [{ name: 'Keep the team', rs: ref.rs }, upgrade, ...hiring];
   const row = (x: { name: string; rs: PlayResult[] }, group: PlayerReport['rows'][number]['group']) => ({ stats: playStats(x.name, x.rs), h2h: headToHead(ref.rs, x.rs), group });
   const rows = [row(ref, 'reference'), ...baselines.map((x) => row(x, 'baseline')), ...rules.map((x) => row(x, 'rule')), ...calls.map((x) => row(x, 'call'))];
   const stat = (name: string) => rows.find((r) => r.stats.name === name)!.stats;
@@ -463,6 +617,10 @@ export function playerReport(games: number, seedBase: number): PlayerReport {
     // Only a fixed rule counts as dominant; the careful plan (which adapts) may be the best way to plan.
     workforceDominant: dominantOf(wfSet) ? 1 : 0,
     workforceH2hMin: Math.min(...planRules.map((x) => headToHead(ref.rs, x.rs))),
+    autopilotStrongEdge: playStats('', autoTeams[0]!.rs).meanEdge,
+    autopilotWeakEdge: playStats('', autoTeams[1]!.rs).meanEdge,
+    hiringDominant: dominantOf(teamSet) ? 1 : 0,
+    upgradeWin: headToHead(upgrade.rs, ref.rs),
     morale: stat('Deliberate').morale,
     attrition: stat('Deliberate').attrition,
     sbcPct: stat('Deliberate').sbcPct,
@@ -476,6 +634,12 @@ export function playerReport(games: number, seedBase: number): PlayerReport {
     workforce: {
       rows: [ref, ...wfSet].map((x) => ({ stats: playStats(x.name, x.rs), h2h: headToHead(ref.rs, x.rs), h2hDefault: headToHead(x.rs, chro.rs) })),
       dominant: dominantOf(wfSet),
+    },
+    team: {
+      autopilot: [playStats('Autopilot, inherited team', baselines[0]!.rs), ...autoTeams.map((x) => playStats(x.name, x.rs))],
+      rows: teamSet.map((x) => ({ stats: playStats(x.name, x.rs), h2hKeep: headToHead(x.rs, ref.rs) })),
+      dominant: dominantOf(teamSet),
+      upgradeWin: headToHead(upgrade.rs, ref.rs),
     },
     values,
   };

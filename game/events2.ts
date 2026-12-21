@@ -5,6 +5,7 @@
  */
 import { add, flag, later, price, shock, toRival, type Fx } from './fx';
 import { money } from './format';
+import { nameIn, possessive } from './execs';
 import { peerTsr, rivalSpec } from './rivals';
 import type { Session } from './session';
 import {
@@ -58,7 +59,7 @@ export const MORE_EVENTS: Record<string, EventDef> = {
         pass: ['Refuse', `${customer(c)} re-bids part of its business`],
         voices: [
           ['cfo', 'Every big customer will ask for the same terms next year if we fold.'],
-          ['cco', 'They don’t care about the terms. They care that someone said yes.'],
+          ['cmo', 'They don’t care about the terms. They care that someone said yes.'],
         ],
       }),
     apply: (fx, c, choice) => {
@@ -87,11 +88,11 @@ export const MORE_EVENTS: Record<string, EventDef> = {
         question: 'What to offer',
         options: [
           opt('accept', 'Make it', 'Make their private label', '+3% unit volume now. About 0.6 pt of unit margin, and a slower-growing brand.'),
-          opt('cobrand', 'Co-brand', 'Offer a co-branded line', `${money(amt(s, 10))} to set up. About even odds they take it within two quarters.`),
+          opt('cobrand', 'Co-brand', 'Offer a co-branded line', `${money(amt(s, 10))} to set up. They may take it within two quarters.`),
         ],
         pass: ['Decline', `Private label left to ${rivalName(s, c)}`],
         voices: [
-          ['cco', 'If we don’t make it, someone else will, and they’ll sell it next to ours.'],
+          ['cmo', 'If we don’t make it, someone else will, and they’ll sell it next to ours.'],
           ['cfo', 'Volume at that price fills the plant and empties the margin.'],
         ],
       }),
@@ -128,7 +129,7 @@ export const MORE_EVENTS: Record<string, EventDef> = {
         question: 'How to respond',
         options: [
           opt('fix', 'Fix it now', 'Fund a full quality fix', `${money(amt(s, 15))}. The orders come back and the plant gets better.`),
-          opt('plan', 'Plan on paper', 'Send a corrective plan', 'Cheap. About a 40% chance they move more orders in two quarters.'),
+          opt('plan', 'Plan on paper', 'Send a corrective plan', 'Cheap. They may still move more orders in two quarters.'),
         ],
         pass: ['Let it go', `${customer(c)} moves some orders`],
         voices: [
@@ -197,7 +198,7 @@ export const MORE_EVENTS: Record<string, EventDef> = {
         question: 'What to do',
         options: [
           opt('buy', 'Buy it', `Buy it for ${money(amt(s, 60))}`, 'Debt-funded. Secures supply and takes their margin in-house.'),
-          opt('lend', 'Lend to it', 'Lend it working capital', `${money(amt(s, 15))} at risk. About a 40% chance it fails anyway.`),
+          opt('lend', 'Lend to it', 'Lend it working capital', `${money(amt(s, 15))} at risk. It may fail anyway.`),
         ],
         pass: ['Requalify', 'Supply requalified elsewhere'],
         voices: [
@@ -241,7 +242,7 @@ export const MORE_EVENTS: Record<string, EventDef> = {
         question: 'What to do',
         options: [
           opt('standDown', 'Stand down', 'Stop every line for a safety review', 'Loses about 1.5% of the quarter’s volume. Morale and credibility go up.'),
-          opt('investigate', 'Investigate', 'Investigate this line only', `${money(amt(s, 5))}. About a one-in-three chance the regulator finds more.`),
+          opt('investigate', 'Investigate', 'Investigate this line only', `${money(amt(s, 5))}. The regulator may find more.`),
         ],
         pass: ['Carry on', 'Lines kept running'],
         voices: [
@@ -274,7 +275,7 @@ export const MORE_EVENTS: Record<string, EventDef> = {
         title: 'Engagement survey: down 11 points',
         subtitle: 'Managers are the top complaint.',
         headline: 'Employee engagement falls to a five-year low',
-        body: 'Grace’s survey shows engagement down sharply, worst in operations. Exit interviews name workload and first-line managers. Attrition follows a survey like this within two quarters.',
+        body: `${possessive(nameIn(s, 'chro'))} survey shows engagement down sharply, worst in operations. Exit interviews name workload and first-line managers. Attrition follows a survey like this within two quarters.`,
         question: 'How to respond',
         options: [
           opt('managers', 'Fix managers', 'Fund a manager-training program', `${money(amt(s, 15))}. Morale recovers over the year.`),
@@ -346,12 +347,12 @@ export const MORE_EVENTS: Record<string, EventDef> = {
         question: 'How to defend it',
         options: [
           opt('price', 'Cut price', 'Cut price 3% before they launch', 'Keeps the volume. Margin goes with the price.'),
-          opt('nextGen', 'Next gen', 'Rush the next generation', `${money(amt(s, 20))}. About 60% odds it lands in three quarters and resets the clock.`),
+          opt('nextGen', 'Next gen', 'Rush the next generation', `${money(amt(s, 20))}. If it lands in three quarters, it resets the clock.`),
         ],
         pass: ['Let it go', 'Copies allowed in'],
         voices: [
           ['cto', 'The next generation is 80% done. Give me the budget and we change the race.'],
-          ['cco', 'Customers will try the copies. Price is the only thing that stops that.'],
+          ['cmo', 'Customers will try the copies. Price is the only thing that stops that.'],
         ],
       }),
     apply: (fx, c, choice) => {
@@ -380,7 +381,7 @@ export const MORE_EVENTS: Record<string, EventDef> = {
         body: `The lab has a plant-based version of three ${unitName(c.unitId)} products. Two big customers say they want it; neither has said what they’d pay. ${rivalName(s, c)} is a year behind.`,
         question: 'How far to go',
         options: [
-          opt('launch', 'Launch', 'Launch the full line', `${money(amt(s, 25))}. About a 55% chance of 2.5% more unit volume in three quarters.`),
+          opt('launch', 'Launch', 'Launch the full line', `${money(amt(s, 25))}. Could add 2.5% more unit volume in three quarters.`),
           opt('pilot', 'Pilot', 'Pilot with two customers', `${money(amt(s, 8))}. A good story for the Street, little volume.`),
         ],
         pass: ['Shelve it', 'Bio-based line shelved'],
@@ -449,7 +450,7 @@ export const MORE_EVENTS: Record<string, EventDef> = {
         body: `Key accounts want sensors that track usage and reorder automatically. It locks customers in, but it is software, and you’ve never sold software.`,
         question: 'How to do it',
         options: [
-          opt('build', 'Build it', 'Build it in-house', `${money(amt(s, 20))}. Even odds it adds 1.5% volume and a bit of margin in three quarters.`),
+          opt('build', 'Build it', 'Build it in-house', `${money(amt(s, 20))}. Could add 1.5% volume and a bit of margin in three quarters.`),
           opt('partner', 'Partner', 'Partner with a software firm', 'No upfront cost. Small volume gain now, and the partner takes a cut.'),
         ],
         pass: ['Not now', 'Monitoring service deferred'],
@@ -484,13 +485,13 @@ export const MORE_EVENTS: Record<string, EventDef> = {
         body: `Independent tests put it ahead on strength and cure time. Distributors are asking for samples. Customers who switch rarely come back.`,
         question: 'How to answer',
         options: [
-          opt('follow', 'Fast-follow', 'Fund a fast-follow program', `${money(amt(s, 20))}. About 70% odds you win back the share within two quarters.`),
+          opt('follow', 'Fast-follow', 'Fund a fast-follow program', `${money(amt(s, 20))}. Could win back the share within two quarters.`),
           opt('discount', 'Discount', 'Cut the flagship’s price 2%', 'Holds the customers now. Costs margin.'),
         ],
         pass: ['Hold course', `${rivalName(s, c)}’s launch unanswered`],
         voices: [
           ['cto', 'Their product is good. Ours can be better in six months.'],
-          ['cco', 'Customers are testing it this quarter. I need something to say now.'],
+          ['cmo', 'Customers are testing it this quarter. I need something to say now.'],
         ],
       }),
     apply: (fx, c, choice) => {
@@ -528,7 +529,7 @@ export const MORE_EVENTS: Record<string, EventDef> = {
         ],
         pass: ['Wait', 'New rival capacity absorbed'],
         voices: [
-          ['cco', 'Long-term deals now, before their sales team gets going.'],
+          ['cmo', 'Long-term deals now, before their sales team gets going.'],
           ['cfo', 'A three-year price is a three-year price. Even if the market recovers.'],
         ],
       }),
@@ -565,7 +566,7 @@ export const MORE_EVENTS: Record<string, EventDef> = {
         ],
         pass: ['Watch', 'Entrant watched'],
         voices: [
-          ['cco', 'Commodity grades fill our plants. Lose them and fixed cost spreads over less.'],
+          ['cmo', 'Commodity grades fill our plants. Lose them and fixed cost spreads over less.'],
           ['cto', 'Specialty is where we win. Let them have the low end.'],
         ],
       }),
@@ -598,7 +599,7 @@ export const MORE_EVENTS: Record<string, EventDef> = {
         pass: ['Hold', 'Held price to take share'],
         voices: [
           ['cfo', 'They opened the door. Walk through it.'],
-          ['cco', 'Or hold for a quarter and take their best accounts.'],
+          ['cmo', 'Or hold for a quarter and take their best accounts.'],
         ],
       }),
     apply: (fx, c, choice) => {
@@ -634,7 +635,7 @@ export const MORE_EVENTS: Record<string, EventDef> = {
         ],
         pass: ['Watch', `${rivalName(s, c)} left to integrate`],
         voices: [
-          ['cco', 'Integration years are when you take accounts.'],
+          ['cmo', 'Integration years are when you take accounts.'],
           ['cto', 'Their lab has three people I’d hire tomorrow.'],
         ],
       }),
@@ -701,7 +702,7 @@ export const MORE_EVENTS: Record<string, EventDef> = {
         question: 'How to handle it',
         options: [
           opt('settle', 'Settle', `Settle for ${money(amt(s, 40))}`, 'Charge excluded from adjusted EPS. Done.'),
-          opt('fight', 'Fight', 'Fight it in court', `${money(amt(s, 8))} in fees. About a 40% chance you lose the full claim in three quarters.`),
+          opt('fight', 'Fight', 'Fight it in court', `${money(amt(s, 8))} in fees. You could lose the full claim in three quarters.`),
         ],
         pass: ['Negotiate', 'Reserving and negotiating'],
         voices: [
@@ -734,7 +735,7 @@ export const MORE_EVENTS: Record<string, EventDef> = {
         body: `Corrigan says the stock has lagged peers and wants a ${money(amt(s, 400))} buyback, cost cuts and two board seats. Settlements are common; proxy fights are expensive and usually cost seats anyway.`,
         question: 'How to respond',
         options: [
-          opt('engage', 'Engage', 'Meet them and adopt parts of the plan', 'Small costs, credibility up. About a 40% chance they push for more later.'),
+          opt('engage', 'Engage', 'Meet them and adopt parts of the plan', 'Small costs, credibility up. They may push for more later.'),
           opt('buyback', 'Buy back', `Borrow ${money(amt(s, 400))} and buy back`, 'They declare victory. Leverage goes up.'),
         ],
         pass: ['Fight', 'Fighting the activist'],
@@ -841,7 +842,7 @@ export const MORE_EVENTS: Record<string, EventDef> = {
         question: 'How to refinance',
         options: [
           opt('fixed', 'Fixed', 'Lock in a 10-year fixed bond', `${money(amt(s, 6))} in fees. No rate risk.`),
-          opt('floating', 'Floating', 'Roll into floating-rate loans', 'Cheaper today. About a one-in-three chance rates bite in three quarters.'),
+          opt('floating', 'Floating', 'Roll into floating-rate loans', 'Cheaper today. Rates could bite in three quarters.'),
         ],
         pass: ['Short-term', 'Rolled into short-term paper'],
         voices: [
@@ -874,12 +875,12 @@ export const MORE_EVENTS: Record<string, EventDef> = {
         body: `They bring Asian customers and plants; you bring ${unitName(c.unitId)}’s technology. They’d also simply license it, for cash now and less upside.`,
         question: 'Which deal',
         options: [
-          opt('jv', 'Joint venture', 'Form a 50-50 joint venture', `${money(amt(s, 15))} to set up. About a 60% chance of 2% more unit volume in a year.`),
+          opt('jv', 'Joint venture', 'Form a 50-50 joint venture', `${money(amt(s, 15))} to set up. Could add 2% more unit volume in a year.`),
           opt('license', 'License', 'License the technology to them', `About ${money(amt(s, 8))} of license income now. Gives a competitor your know-how.`),
         ],
         pass: ['Decline', 'Joint venture declined'],
         voices: [
-          ['cco', 'Their customer list in Asia would take us ten years to build.'],
+          ['cmo', 'Their customer list in Asia would take us ten years to build.'],
           ['cto', 'A license is how you train your next competitor.'],
         ],
       }),

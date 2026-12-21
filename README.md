@@ -2,12 +2,12 @@
 
 CEO/CFO career simulator. See [GAME_DESIGN.md](GAME_DESIGN.md) for the design.
 
-## Status: M3, workforce, morale and retention (GAME_DESIGN.md §6.4)
+## Status: M4, the executive team (GAME_DESIGN.md §9.1), after M3, workforce (§6.4)
 
 A 5-year Quick Play tenure as CEO of Minnesota Coatings & Adhesives, against three named rivals. Each quarter:
 
 1. **Briefing:** three headlines (economy, a rival, the sector), any earlier choices that came back, the share price, a candlestick chart (1M / 6M / 1Y / tenure, 8-period average, the rivals rebased to your start, earnings dates), the Street's EPS estimate, your guidance, credibility, your running initiatives (progress bar and next milestone), and 3 slots: the strategy slot, one core lever and one situation. Year 1, Q1 opens on **the R&D you inherited**: R&D runs above the industrial range because your predecessor bet on Advanced Materials, and your first call is to trim it, refocus it, double down or keep the bet.
-2. **Decision:** one card per screen. A situation's options show in a per-card random order (core levers keep their scales low to high), so no screen position is a strategy. Each option shows a no-surprise forecast against passing: EPS and revenue over the next 4 quarters, leverage, credit rating, likely Street reaction. Everything you don't decide runs on autopilot.
+2. **Decision:** one card per screen. A situation's options show in a per-card random order (core levers keep their scales low to high), so no screen position is a strategy. Each option shows the lead exec's forecast against passing, as a range with their confidence: EPS and revenue over the next 4 quarters, leverage, credit rating, likely Street reaction, and the delayed risks if they can see them. One or two execs recommend a choice. Everything you don't decide goes to the lead exec.
 3. **Earnings call** (`game/call.ts`, `app/src/screens/Call.tsx`): the quarter's numbers against the Street, then you set next quarter's guide (stretch, to plan, conservative or sandbag, each shown as the Street will read it: raise, hold or cut) and a tone. Then 2–3 named analysts (the skeptic, the perma-bull, the sector specialist) ask questions driven by the quarter's results, rival moves, running initiatives and consequences that came back. Each question has 2–3 answers (candid, spin, promise a target) with real trade-offs. A visible credibility score (0–100) moves with every answer. Promises and spin go into the consequence queue (`game/promises.ts`) and come due on a named quarter's results. The wrap shows the guide's read, the earnings-day move and what you're now on the record for (also on the Street tab).
 4. **Your decisions at work:** each active decision and initiative with its effect so far on revenue, EPS, margin, volume and the stock, measured by replaying the seeded game without that one choice (`game/recap.ts`).
 5. **What moved the stock:** the quarter's price move split into causes that add up exactly to the move (`engine/attribution.ts`), with the market and luck always on their own lines. Luck is measured by replaying the quarter without company-specific randomness.
@@ -23,6 +23,8 @@ A 5-year Quick Play tenure as CEO of Minnesota Coatings & Adhesives, against thr
 **Rivals** (`game/rivals.ts`): Vantrell (matches price moves), Ostrander (opportunist: picks off customers and engineers), Bramwell (leveraged discounter). Each is a full engine company in the same macro world with its own luck. They answer your price moves (match, hold or undercut), start price cuts, court your customers, poach engineers and bid for the same deals. They are the peer group for TSR, on the chart and on the Street tab. They follow your price raises only by matching them (a visible move), and their managements run improvement programs of their own, so running programs keeps pace and running them well gets ahead. Over 300 bot tenures, deliberate play beats the rivals by a median 3.3 pts/yr and in about 64% of games; autopilot and random play lose.
 
 **Workforce** (`game/workforce.ts`, `app/src/screens/Plan.tsx`, M3): seven divisions (sales, customer support, R&D/engineering, manufacturing/ops, IT, marketing, G&A), each with headcount, morale and talent quality. Staffing has diminishing returns both ways; cutting IT or G&A saves money now and slowly runs down systems and controls (slower work everywhere, more cyber and outage cards, leaking costs, worse recruiting). Company morale (0–100) follows pay vs market, bonus, equity, culture spend, layoffs, wins, the stock and workload; low morale raises attrition, which drains talent and costs recruiting time and money. Each Year's Q1 brings the **annual plan** (headcount by division, raise, bonus pool, equity pool and refresh, culture), drafted by the CHRO so keeping it takes one tap. Equity grants hold people but add stock-based comp and dilution (the default lands at the industrial ~0.9% of revenue and ~0.8% a year); underwater grants lose their hold until refreshed. People cards (`game/events3.ts`) react to morale, attrition, pay, underwater grants, IT and controls. Morale, attrition, headcount, SBC and dilution are on the scoreboard, and a plan that differs from the CHRO's is measured in "Your decisions at work".
+
+**Executive team** (`game/execs.ts`, `game/forecasts.ts`, `app/src/screens/Team.tsx`, M4): six execs (CFO, COO, CTO, CMO, General Counsel, CHRO), inherited at mixed quality, each with ratings (competence, leadership, integrity, Street cred) seen as ranges, two traits, pay and loyalty. Every forecast on a card is a range from the exec whose area it is, with their confidence; weak execs guess wide and lean the way their traits pull, and only a strong enough exec sees the hidden risks. Each card shows one or two recommendations that can disagree; overruling execs costs loyalty, and rivals poach unhappy high performers. The Team tab hires from a market of three candidates per seat (a hire takes a quarter; firing costs severance and a stock reaction, a CFO's most), grants retention and settles clashes. Undecided cards go to the lead exec on autopilot, so autopilot is only as good as the team. After each quarter, "Your decisions at work" shows each exec's forecast against what happened.
 
 The game saves after every step (IndexedDB, with a localStorage fallback) and resumes where you left off. The target screens are in [design/](design/).
 
@@ -42,6 +44,8 @@ game/     the playable session on top of the engine (no DOM)
   events.ts        situational cards, part 1, and the categories
   events2.ts       situational cards, part 2, and their consequences
   events3.ts       people cards that react to the workforce (M3)
+  execs.ts         the executive team: ratings, traits, hiring market, pay, loyalty, poaching, clashes (M4)
+  forecasts.ts     exec reads of cards and programs (ranges, bias, hidden risks), delegation, track record (M4)
   workforce.ts     divisions, morale, attrition, talent, pay, equity grants, SBC and dilution; the annual plan
   initiatives.ts   strategic initiatives: menu, bandwidth, milestones, payoffs
   kpis.ts          the operating scoreboard and its benchmark flags
@@ -56,9 +60,10 @@ app/      React + TypeScript + Vite PWA (phone-first)
 data/     industrial company (2 BUs) and all tuning parameters
 bots/     4 engine strategies + 2 lever probes, batch harness, benchmarks check, balance report;
           players.ts: game-level players (deliberate, autopilot, random, fixed positions, simple rules,
-          fixed workforce plans)
+          fixed workforce plans, hiring strategies)
 tests/    unit tests: accounting identities, engine levers, attribution, game session, chart, core pass 2, M2 call,
-          the playtest fixes (known-issues.test.ts), M3 workforce (workforce.test.ts)
+          the playtest fixes (known-issues.test.ts), M3 workforce (workforce.test.ts),
+          M4 executive team (execs.test.ts)
 e2e/      Playwright tests at the phone viewport (390x844)
 design/   target screens for M1
 reports/  latest balance report

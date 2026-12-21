@@ -1,9 +1,21 @@
 import { useMemo, useState } from 'react';
 import type { Session } from '../../../game/session';
-import { previewOption } from '../../../game/session';
 import { cardView } from '../../../game/cards';
+import { cardRead, type OptionRead, type Range } from '../../../game/forecasts';
+import { ROLE_INFO, firstName } from '../../../game/execs';
 import { creditRating, dollarsDelta, multiple, pctDelta } from '../../../game/format';
-import { Icon, Row, Voice } from '../components/bits';
+import { ExecAvatar, Icon, Row, Voice } from '../components/bits';
+
+/** A range as "lo to hi", or one figure when the exec is sure enough that both ends read the same. */
+function span(r: Range, f: (x: number) => string): string {
+  const lo = f(r.lo);
+  const hi = f(r.hi);
+  return lo === hi ? lo : `${lo} to ${hi}`;
+}
+const tone = (r: Range, eps: number) => (r.lo > eps ? 'gain' : r.hi < -eps ? 'loss' : '');
+const pts = (x: number) => (Math.round(x) === 0 ? '0' : `${x > 0 ? '+' : '−'}${Math.abs(Math.round(x))}`);
+const odds = (r: Range) => `${Math.round(100 * Math.max(0, r.lo))}–${Math.round(100 * Math.min(1, r.hi))}%`;
+const CONFIDENCE = { high: 'High confidence', medium: 'Medium confidence', low: 'Low confidence' };
 
 export function Decision({
   session,
@@ -19,17 +31,17 @@ export function Decision({
   const index = session.cards.findIndex((c) => c.id === cardId);
   const card = session.cards[index]!;
   const v = cardView(session, card);
+  const read = useMemo(() => cardRead(session, cardId), [session, cardId]);
   const initial = v.options.find((o) => o.id === card.choice)?.id ?? v.suggested ?? v.options[0]!.id;
   const [selected, setSelected] = useState(initial);
   const option = v.options.find((o) => o.id === selected)!;
-  const p = useMemo(() => previewOption(session, cardId, selected), [session, cardId, selected]);
-
-  const eps = p.with.eps4 - p.without.eps4;
-  const rev = p.with.revenue4 / p.without.revenue4 - 1;
-  const reaction = (p.with.valueAfterQuarter / p.without.valueAfterQuarter) * Math.exp(p.with.news - p.without.news) - 1;
-  const morale = p.with.morale4 - p.without.morale4;
-  const r0 = creditRating(p.with.leverageNow);
-  const r1 = creditRating(p.with.leverageAfter);
+  const lead = read.lead;
+  const o: OptionRead = lead.options[selected]!;
+  const r0 = creditRating(o.leverageNow);
+  const r1 = creditRating(o.leverage.mid);
+  const labelOf = (choice: string) => (choice === 'pass' ? v.passLabel : (v.options.find((x) => x.id === choice)?.label ?? choice));
+  const recs = [read.lead, read.second].filter((x): x is NonNullable<typeof x> => !!x);
+  const disagree = recs.length === 2 && recs[0]!.pick !== recs[1]!.pick;
 
   return (
     <>
@@ -51,9 +63,9 @@ export function Decision({
       <section className="block">
         <h2>{v.question}</h2>
         <div className="segmented" style={{ gridTemplateColumns: `repeat(${v.options.length}, minmax(0, 1fr))` }} role="group" aria-label={v.question}>
-          {v.options.map((o) => (
-            <button key={o.id} className="seg" aria-pressed={o.id === selected} onClick={() => setSelected(o.id)}>
-              {o.label}
+          {v.options.map((x) => (
+            <button key={x.id} className="seg" aria-pressed={x.id === selected} onClick={() => setSelected(x.id)}>
+              {x.label}
             </button>
           ))}
         </div>
@@ -61,25 +73,61 @@ export function Decision({
       </section>
 
       <section className="impact" aria-label="Forecast against passing" data-testid="impact">
+        <div className="forecast-by" data-testid="forecast-by">
+          <ExecAvatar e={lead.exec} size={24} />
+          <span>
+            Forecast by <strong>{firstName(lead.exec)}</strong>
+            {lead.exec.interim ? '' : `, ${ROLE_INFO[lead.exec.role].title}`}
+          </span>
+          <span className={`conf ${lead.confidence}`}>{CONFIDENCE[lead.confidence]}</span>
+        </div>
         <Row label="EPS, next 4 quarters">
-          <span className={eps > 0.004 ? 'gain' : eps < -0.004 ? 'loss' : ''}>{dollarsDelta(eps)}</span>
+          <span className={tone(o.eps, 0.004)}>{span(o.eps, dollarsDelta)}</span>
         </Row>
         <Row label="Revenue, next 4 quarters">
-          <span className={rev > 0.0005 ? 'gain' : rev < -0.0005 ? 'loss' : ''}>{Math.abs(rev) < 0.0005 ? 'No change' : pctDelta(rev)}</span>
+          <span className={tone(o.revenue, 0.0005)}>{span(o.revenue, (x) => pctDelta(x))}</span>
         </Row>
-        <Row label="Net debt / EBITDA">
-          {multiple(p.with.leverageNow)} to {multiple(p.with.leverageAfter)}
+        <Row label="Net debt / EBITDA in a year">
+          {span(o.leverage, multiple)} <span className="muted">(now {multiple(o.leverageNow)})</span>
         </Row>
         <Row label="Credit rating">{r0 === r1 ? `Stays ${r0}` : `${r0} to ${r1}`}</Row>
-        <Row label="Likely Street reaction">{Math.abs(reaction) < 0.0025 ? 'About flat' : pctDelta(reaction)}</Row>
-        {Math.abs(morale) >= 0.5 ? (
+        <Row label="Likely Street reaction">{o.reaction.hi - o.reaction.lo < 0.005 && Math.abs(o.reaction.mid) < 0.0025 ? 'About flat' : span(o.reaction, (x) => pctDelta(x))}</Row>
+        {Math.abs(o.morale.mid) >= 0.5 ? (
           <Row label="Morale in a year">
-            <span className={morale > 0 ? 'gain' : 'loss'}>
-              {morale > 0 ? '+' : '−'}
-              {Math.abs(morale).toFixed(0)} pts
-            </span>
+            <span className={tone(o.morale, 0.5)}>{span(o.morale, (x) => `${pts(x)} pts`)}</span>
           </Row>
         ) : null}
+        <div className="risks" data-testid="risks">
+          {read.riskSeen ? (
+            o.risks.length ? (
+              o.risks.map((k) => (
+                <div className={`risk ${k.good ? 'good' : 'bad'}`} key={k.kind}>
+                  <strong>{odds(k.odds)}</strong> odds {k.text}, in {k.delay === 1 ? 'a quarter' : `${k.delay} quarters`}
+                </div>
+              ))
+            ) : (
+              <div className="risk none">No delayed risks, {firstName(read.riskExec)} says.</div>
+            )
+          ) : (
+            <div className="risk hidden">
+              {firstName(read.riskExec)} can’t tell you what could come back from this. A stronger {ROLE_INFO[read.riskExec.role].title} would.
+            </div>
+          )}
+        </div>
+      </section>
+
+      <section className="recs" aria-label="Recommendations" data-testid="recs">
+        <h2>{disagree ? 'Your team disagrees' : recs.length > 1 ? 'Your team agrees' : 'Recommendation'}</h2>
+        {recs.map((x) => (
+          <div className="rec" key={x.exec.role}>
+            <ExecAvatar e={x.exec} size={28} />
+            <span>
+              <strong>{firstName(x.exec)}</strong> <span className="muted">{x.exec.interim ? '' : ROLE_INFO[x.exec.role].title}</span>
+            </span>
+            <span className="rec-pick">{labelOf(x.pick)}</span>
+          </div>
+        ))}
+        <div className="small muted">Leave it undecided and {firstName(lead.exec)} makes the call when you report.</div>
       </section>
 
       <section className="voices">

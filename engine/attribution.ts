@@ -20,6 +20,7 @@ export type MoveCause =
   | 'call' // the earnings call: tone and answers
   | 'events' // litigation, recalls, failed programs
   | 'news' // news beyond the numbers (deal rumors, an investor day, a voluntary recall)
+  | 'exec' // executive departures and hires
   | 'reversion' // last quarter's over- or under-reaction fading
   | 'noise'; // company-specific trading noise
 
@@ -56,6 +57,7 @@ export function explainMove(r: QuarterRecord, sp: StreetParams): MoveContributio
     ['call', s.call ?? 0],
     ['events', s.events],
     ['news', s.news ?? 0],
+    ['exec', s.exec ?? 0],
     ['reversion', s.reversion],
     ['noise', s.noise],
   );

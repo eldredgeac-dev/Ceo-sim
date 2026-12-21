@@ -14,15 +14,17 @@ import type { CompanyState, Decisions, QuarterRecord, QuarterShocks } from '../e
 import { callInput, defaultCall, guideDef, type CallLog, type CallState, type GuideOption } from './call';
 import { applyCardPolicy, applyCardQuarter, choiceLabel, cardView, drawCards, EVENT_COOLDOWN } from './cards';
 import { CONSEQUENCES } from './consequences';
-import type { Cause, Fx, Note, Pending } from './fx';
+import { add, type Cause, type Fx, type Note, type Pending } from './fx';
 import { advanceInitiatives, applyInitiatives, emptyOrders, running, withOrders, type Initiative, type Orders } from './initiatives';
 import { kpiSnapshot, type Kpi } from './kpis';
 import { ANALYSTS } from './people';
 import { quarterTag as quarterTagOf } from './format';
 import { applyPlanPolicy, defaultPlan, newWorkforce, workforceQuarter, type AnnualPlan, type QuarterResult, type Workforce, type WorkforceStats } from './workforce';
+import { closeTeam, emptyTeamOrders, hasTeamOrders, ordersText, execEffects, inheritedTeam, newsLabel, orderEffects, presetTeam, seatIncoming, type Rec, type Role, type Team, type TeamOrders } from './execs';
+import { delegate, metricValues, quarterForecasts, type QuarterForecast } from './forecasts';
 import { newRivals, peerTsr, reactToPrices, rivalInitiatives, stepRivals, type RivalMove, type RivalState } from './rivals';
 
-export const SAVE_VERSION = 5;
+export const SAVE_VERSION = 6;
 /** Quick Play (design doc §4): a 20-quarter run. */
 export const TENURE_QUARTERS = 20;
 export const ENGINE = defaultEngineParams;
@@ -56,8 +58,12 @@ export interface CardState {
   roll?: number;
   /** For a consequence card: the earlier decision it came from. */
   cause?: Cause;
-  /** Chosen option id; 'pass' takes the default; null = not decided yet (autopilot takes the default). */
+  /** Chosen option id; 'pass' takes the default; null = not decided yet (the lead exec decides it on autopilot). */
   choice: string | null;
+  /** The execs' recommendations, recorded when the quarter is reported (for loyalty). */
+  recs?: Rec[];
+  /** Decided by this exec on autopilot, not by you. */
+  by?: Role;
 }
 
 export interface QuarterLog {
@@ -78,6 +84,14 @@ export interface QuarterLog {
   /** The annual plan committed this quarter (first quarters only), and the CHRO's default it was set against. */
   plan?: AnnualPlan;
   planDefault?: AnnualPlan;
+  /** Team orders given this quarter (hires, firings, retention grants, settled clashes). */
+  team?: TeamOrders;
+  /** Each exec's forecast of their number for the quarter, and what happened (the track record). */
+  forecasts?: QuarterForecast[];
+  /** The team news that moved the stock this quarter, as "What moved the stock" labels it. */
+  execNews?: string;
+  /** The team orders in words. */
+  teamText?: string;
 }
 
 /** briefing -> call (results are in; guidance and Q&A still open) -> results -> next briefing. */
@@ -124,6 +138,14 @@ export interface Session {
   planDefault: AnnualPlan;
   /** Workforce snapshot, one per played quarter. */
   people: WorkforceStats[];
+  /** The executive team (M4). */
+  team: Team;
+  /** Hires, firings, retention grants and settled clashes ordered this quarter. */
+  teamOrders: TeamOrders;
+  /** Let the COO fill free strategy slots on autopilot (default on). */
+  autoStrategy?: boolean;
+  /** Recap counterfactual only: an average team at baseline pay in place of yours. */
+  neutralTeam?: boolean;
 }
 
 const GUIDE_IDS = ['stretch', 'plan', 'conservative', 'sandbag'] as const;
@@ -144,7 +166,12 @@ export function defaultPolicy(): Policy {
   return { rd: { ...ones }, capex: { ...ones }, sales: { ...ones }, payout: 0.4, sandbag: DEFAULT_SANDBAG };
 }
 
-export function newSession(seed: number, forced?: CardState[]): Session {
+/** Options for bots and tests: start with a whole strong or weak team instead of the inherited one. */
+export interface SessionOptions {
+  team?: 'strong' | 'weak';
+}
+
+export function newSession(seed: number, forced?: CardState[], opts: SessionOptions = {}): Session {
   const world = generateShockPath(seed, TENURE_QUARTERS, COMPANY.units.length);
   const state = createCompany(COMPANY, ENGINE, STREET, world.startRegime);
   const s: Session = {
@@ -170,8 +197,10 @@ export function newSession(seed: number, forced?: CardState[]): Session {
     plan: undefined as unknown as AnnualPlan,
     planDefault: undefined as unknown as AnnualPlan,
     people: [],
+    team: opts.team ? presetTeam(seed, opts.team) : inheritedTeam(seed),
+    teamOrders: emptyTeamOrders(),
   };
-  s.planDefault = defaultPlan(s.workforce, state, 0, s.policy);
+  s.planDefault = defaultPlan(s.workforce, state, 0, s.policy, s.team.seats.chro.ratings.competence);
   s.plan = s.planDefault;
   return deal(s, [], forced);
 }
@@ -191,7 +220,10 @@ function forcedDeal(due: CardState[], forced: CardState[]): CardState[] {
     }
     const i = left.findIndex((c) => c.kind === f.kind);
     if (i < 0) continue;
-    cards.push({ ...left.splice(i, 1)[0]!, choice: f.choice });
+    const c: CardState = { ...left.splice(i, 1)[0]!, choice: f.choice };
+    if (f.recs) c.recs = f.recs;
+    if (f.by) c.by = f.by;
+    cards.push(c);
   }
   return [...cards, ...left];
 }
@@ -282,6 +314,7 @@ function applyPeople(s: Session, decisions: Decisions, policy: Policy, fx: Fx, w
     acquired: ex?.acquisition ? ex.acquisition.annualRevenue / 4 / Math.max(1, s.state.units.reduce((a, u) => a + u.volume * u.priceIndex, 0)) : 0,
     initiativesRunning: ctx.running,
     initiativeNews: quarter === s.quarter ? initiativeNews(s) : 0,
+    exec: execEffects(s.team, quarter, s.neutralTeam),
   });
   decisions.workforce = people.input;
   const e = (decisions.extras ??= {});
@@ -312,6 +345,14 @@ export function resolveCards(s: Session, cards: CardState[] = s.cards, preview =
     fx.news.push({ label: n.text, v: sentiment() - s0 });
   }
   applyInitiatives(fx, withOrders(s));
+  // The team: severance, retention grants and the Street's read of departures and hires (M4).
+  const team = orderEffects(s);
+  if (team.charge) add(fx, 'charge', team.charge);
+  if (team.opex) add(fx, 'opex', team.opex);
+  for (const n of team.news) {
+    add(fx, 'exec', n.move);
+    if (n.credibility) add(fx, 'credibility', n.credibility);
+  }
   for (const c of cards) {
     const before = fx.later.length;
     const s0 = sentiment();
@@ -375,6 +416,8 @@ export function closeQuarter(s: Session, call?: CallLog): Session {
     ...initiatives,
   ]);
   const r = out.record;
+  const forecasts = quarterForecasts(s, decisions, metricValues(r, people.stats.attrition));
+  const execNews = newsLabel(orderEffects(s).news);
   callLog.nextGuidance = r.nextGuidance;
   callLog.guideChange = r.guideChange;
   callLog.read = guideRead(r.guideChange, STREET);
@@ -413,6 +456,8 @@ export function closeQuarter(s: Session, call?: CallLog): Session {
     kpis: [...s.kpis, kpiSnapshot(s.kpis.at(-1), out.record, out.state, people.stats)],
     workforce: people.wf,
     people: [...s.people, people.stats],
+    team: closeTeam(s, s.cards),
+    teamOrders: emptyTeamOrders(),
     recap: undefined,
     history: [
       ...s.history,
@@ -431,6 +476,10 @@ export function closeQuarter(s: Session, call?: CallLog): Session {
         moved,
         call: callLog,
         ...(isPlanQuarter(s.quarter) ? { plan: s.plan, planDefault: s.planDefault } : {}),
+        team: s.teamOrders,
+        ...(hasTeamOrders(s.teamOrders) ? { teamText: ordersText(s) } : {}),
+        forecasts,
+        ...(execNews ? { execNews } : {}),
       },
     ],
     cards: s.cards,
@@ -442,8 +491,10 @@ export function closeQuarter(s: Session, call?: CallLog): Session {
  * call) so the call can show the numbers; each guidance option is read by playing the quarter with
  * it. The choices made on the call re-close the quarter from the same briefing (finishCall).
  */
-export function openCall(s: Session): Session {
-  if (s.phase !== 'briefing') return s;
+export function openCall(s0: Session): Session {
+  if (s0.phase !== 'briefing') return s0;
+  // Undecided cards go to the lead exec; free strategy slots to the COO (if allowed).
+  const s = delegate(s0);
   const options: GuideOption[] = GUIDE_IDS.map((id) => {
     const r = closeQuarter(s, { ...defaultCall(0), guide: id }).records.at(-1)!;
     return {
@@ -509,9 +560,10 @@ export function startNextQuarter(s: Session, forced?: CardState[]): Session {
   const { due, notes, pending } = resolveDue(s);
   const flags = { ...s.flags };
   for (const [k, v] of Object.entries(flags)) if (k.endsWith('Until') && v < s.quarter) delete flags[k];
-  const next = { ...s, phase: 'briefing' as const, cards: [], pending, notes: [...s.notes, ...notes].slice(-40), flags };
+  const team = seatIncoming(s.team, s.quarter);
+  const next = { ...s, phase: 'briefing' as const, cards: [], pending, notes: [...s.notes, ...notes].slice(-40), flags, team };
   if (isPlanQuarter(s.quarter)) {
-    next.planDefault = defaultPlan(s.workforce, s.state, s.quarter, s.policy);
+    next.planDefault = defaultPlan(s.workforce, s.state, s.quarter, s.policy, team.seats.chro.ratings.competence);
     next.plan = next.planDefault;
   }
   return deal(next, due, forced);
@@ -536,13 +588,25 @@ export function setPlan(s: Session, plan: AnnualPlan): Session {
   return { ...s, plan };
 }
 
+/** Set this quarter's team orders (the Team tab). */
+export function setTeamOrders(s: Session, teamOrders: TeamOrders): Session {
+  if (s.phase !== 'briefing') return s;
+  return { ...s, teamOrders };
+}
+
+/** Let the COO fill free strategy slots on autopilot, or not. */
+export function setAutoStrategy(s: Session, on: boolean): Session {
+  return { ...s, autoStrategy: on };
+}
+
 /** Set this quarter's strategy orders (the strategy slot). */
 export function setOrders(s: Session, orders: Orders): Session {
   return { ...s, orders };
 }
 
 export function choose(s: Session, cardId: string, choice: string): Session {
-  return { ...s, cards: s.cards.map((c) => (c.id === cardId ? { ...c, choice } : c)) };
+  // Your call now, not the exec's.
+  return { ...s, cards: s.cards.map((c) => (c.id === cardId ? { ...c, choice, by: undefined } : c)) };
 }
 
 // ------------------------------------------------------------------ previews
@@ -560,6 +624,8 @@ export interface Preview {
   news: number;
   /** Company morale after the 4 quarters. */
   morale4: number;
+  /** Delayed consequences this quarter's choices schedule (kind, quarters away, odds). */
+  later: { kind: string; delay: number; chance: number }[];
 }
 
 /**
@@ -567,7 +633,9 @@ export interface Preview {
  * this quarter as chosen, the 3 after on autopilot under the resulting policy.
  */
 export function forecast(s: Session, cards: CardState[]): Preview {
-  let { decisions, policy, people } = resolveCards(s, cards, true);
+  const resolved = resolveCards(s, cards, true);
+  let { decisions, people } = resolved;
+  const { policy, fx } = resolved;
   const news = decisions.extras?.sentiment ?? 0;
   const run = running(withOrders(s)).length;
   let wf = people.wf;
@@ -587,11 +655,11 @@ export function forecast(s: Session, cards: CardState[]): Preview {
     decisions = autopilotDecisions(state, policy);
     const quarter = s.quarter + q + 1;
     const ahead = { ...s, state };
-    const plan = isPlanQuarter(quarter) ? defaultPlan(wf, state, quarter, policy) : undefined;
+    const plan = isPlanQuarter(quarter) ? defaultPlan(wf, state, quarter, policy, s.team.seats.chro.ratings.competence) : undefined;
     wf = applyPeople(ahead, decisions, policy, { wf: {} } as Fx, wf, quarter, { plan, running: run }).wf;
   }
   const leverageAfter = ttmEbitda(state) > 0 ? netDebt(state) / ttmEbitda(state) : 0;
-  return { eps4, revenue4, leverageNow, leverageAfter, valueAfterQuarter, news, morale4: wf.morale };
+  return { eps4, revenue4, leverageNow, leverageAfter, valueAfterQuarter, news, morale4: wf.morale, later: fx.later.map((l) => ({ kind: l.kind, delay: l.fireAt - s.quarter, chance: l.chance })) };
 }
 
 /** Forecast of one card's option against passing on it (other cards as currently chosen). */
@@ -622,7 +690,7 @@ export function serialize(s: Session): string {
 export function deserialize(json: string): Session | null {
   try {
     const s = JSON.parse(json) as Session;
-    if (s.version !== SAVE_VERSION || typeof s.seed !== 'number' || !s.state || !Array.isArray(s.rivals) || !Array.isArray(s.initiatives) || !s.workforce || !s.plan) return null;
+    if (s.version !== SAVE_VERSION || typeof s.seed !== 'number' || !s.state || !Array.isArray(s.rivals) || !Array.isArray(s.initiatives) || !s.workforce || !s.plan || !s.team || !s.teamOrders) return null;
     if (s.phase === 'call' && !s.call) return null;
     return s;
   } catch {

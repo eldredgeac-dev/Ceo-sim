@@ -18,6 +18,8 @@ import {
   type Orders,
 } from '../../../game/initiatives';
 import { money, pct, quarterTag } from '../../../game/format';
+import { programRead } from '../../../game/forecasts';
+import { ROLE_INFO, firstName } from '../../../game/execs';
 import { Icon } from '../components/bits';
 
 /** A progress bar with the next milestone, as on the briefing. */
@@ -28,7 +30,10 @@ export function InitiativeProgress({ session, a }: { session: Session; a: Initia
   return (
     <div className="init" data-testid="initiative-progress">
       <div className="init-head">
-        <span className="init-name">{initiativeTitle(a)}</span>
+        <span className="init-name">
+          {initiativeTitle(a)}
+          {a.by ? <span className="chip by"> {ROLE_INFO[a.by].title}’s pick</span> : null}
+        </span>
         <span className="small muted nowrap">
           {p.done} of {p.total} qtrs
         </span>
@@ -152,6 +157,9 @@ export function Strategy({ session, onBack, onOrders }: { session: Session; onBa
           const unitId = d.scope === 'unit' ? (units[d.id] ?? COMPANY.units[0]!.id) : undefined;
           const why = cannotStart(s, d.id, unitId);
           const cost = planCost(s, d);
+          const read = programRead(s, d.id, unitId);
+          const who = firstName(read.exec);
+          const riskRange = read.risk ? `${Math.round(100 * read.risk.lo)}–${Math.round(100 * read.risk.hi)}%` : null;
           return (
             <details className="menu-item" key={d.id} data-testid="strategy-menu-item">
               <summary>
@@ -159,7 +167,7 @@ export function Strategy({ session, onBack, onOrders }: { session: Session; onBa
                   <div className="t">{d.name}</div>
                   <div className="s">
                     {d.duration} qtrs · {money(cost.opex)}
-                    {cost.capex ? ` + ${money(cost.capex)} capex` : ''} · {pct(d.risk)} risk
+                    {cost.capex ? ` + ${money(cost.capex)} capex` : ''} · {riskRange ? `${riskRange} risk` : 'risk unknown'}
                   </div>
                 </div>
                 {Icon.chevron}
@@ -178,10 +186,19 @@ export function Strategy({ session, onBack, onOrders }: { session: Session; onBa
                     {cost.capex ? `, ${money(cost.capex)} of capex in quarter ${d.capex!.at + 1}` : ''}
                   </span>
                 </div>
+                <div className="kv" data-testid="program-read">
+                  <span>{who}’s read</span>
+                  <span>
+                    {read.payoff.lo.toFixed(1)}x to {read.payoff.hi.toFixed(1)}x the plan’s payoff, if started now ({read.confidence} confidence, {read.exec.interim ? 'acting' : ROLE_INFO[read.exec.role].title})
+                  </span>
+                </div>
                 <div className="kv">
                   <span>Risk</span>
                   <span>
-                    {pct(d.risk)} chance it fails at “{d.milestones.find((m) => m.gate)!.text}”. {d.failure}
+                    {riskRange
+                      ? `${who} puts the odds it fails at “${d.milestones.find((m) => m.gate)!.text}” at ${riskRange}.`
+                      : `It can fail at “${d.milestones.find((m) => m.gate)!.text}”; ${who} can’t size the odds.`}{' '}
+                    {d.failure}
                   </span>
                 </div>
                 <ol className="milestones">

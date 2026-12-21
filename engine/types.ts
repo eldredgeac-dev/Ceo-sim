@@ -335,6 +335,8 @@ export interface SentimentMove {
   guidance?: number;
   /** The earnings call itself: tone and answers to the analysts. */
   call?: number;
+  /** Executive departures and hires (M4). */
+  exec?: number;
 }
 
 export interface StreetState {
@@ -536,6 +538,8 @@ export interface DecisionExtras {
   units?: Record<string, UnitShock>;
   /** Log move in the stock from news beyond the numbers. */
   sentiment?: number;
+  /** Log move in the stock from executive departures and hires (M4: its own line in "What moved the stock"). */
+  exec?: number;
   /** Change in the Street's trust in management. */
   credibility?: number;
   /**

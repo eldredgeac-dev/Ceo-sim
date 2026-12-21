@@ -113,6 +113,21 @@ mean (support, ops, IT, marketing and G&A at 90%, 75% bonus). The CHRO's default
 The game's market merit raise follows §2: about 3.8–4.0% in an expansion or late cycle, 1.5% in a recession
 (§2: 3.5–3.9% normal, 1.3% recession trough). SBC is inside adjusted EPS, as 95% of S&P 500 industrials report it (§3).
 
+## Executive team (M4)
+
+Measured on the same Quick Play games. **Autopilot by team** leaves every card to the exec whose area it is, the
+COO starting one program at a time and the CHRO filling empty seats, with a preset strong team (competence ~86) or
+weak team (~32). The **hiring strategies** play everything else deliberately, reading the execs' ranges rather than
+the truth, and differ only in whom they hire: keep the inherited team, upgrade the weak seats, always hire the most
+expensive, the cheapest, for Street cred, best value per dollar, or replace the whole team.
+
+| Metric | Target | Source |
+|---|---|---|
+| Autopilot with a strong team: mean TSR edge over the rivals | −1.5 to +1.5 pts/yr | Unsourced: design target (M4, near even) |
+| Autopilot with a weak team: mean TSR edge over the rivals | −7 to −3 pts/yr | Unsourced: design target (M4, near −5) |
+| A hiring strategy dominates (best mean, median and p10 edge, and wins ≥ 60% of same-seed games against every other strategy) | none | Unsourced: design target (M4) |
+| Upgrading the weak seats beats keeping the inherited team (same-seed win rate) | 55–85% | Unsourced: design target (M4, most but not all games) |
+
 ## Conflicts with the research
 
 These are places where a target departs from the research or the research is not used as written.
@@ -136,6 +151,9 @@ These are places where a target departs from the research or the research is not
    (65%) and doesn't chase boom-period rates (82–85%).
 
 ## Change log
+
+- M4 (executive team): added the Executive team table (autopilot by team strength, no dominant hiring strategy,
+  an upgrade pays in most but not all games). Autopilot's own check is unchanged (it runs the inherited team).
 
 - M3 (workforce): added the Workforce table (SBC, dilution, attrition, morale, no dominant workforce rule).
 

@@ -1,15 +1,17 @@
 import { useEffect, useRef, useState } from 'react';
-import { choose, finishCall, newSession, openCall, serialize, deserialize, setOrders, setPlan, startNextQuarter, type Session } from '../../game/session';
+import { choose, finishCall, newSession, openCall, serialize, deserialize, setAutoStrategy, setOrders, setPlan, setTeamOrders, startNextQuarter, type Session } from '../../game/session';
+import type { Role } from '../../game/execs';
 import { withRecap } from '../../game/recap';
 import { loadGame, saveGame } from './storage';
-import { Nav, type Tab } from './components/bits';
+import { Nav, TeamContext, type Tab } from './components/bits';
 import { Briefing } from './screens/Briefing';
 import { Decision } from './screens/Decision';
 import { DecisionsAtWork, WhatMoved } from './screens/Results';
 import { CallWrap, EarningsCall } from './screens/Call';
 import { Strategy } from './screens/Strategy';
 import { Plan } from './screens/Plan';
-import { CompanyTab, DecisionsTab, StreetTab, TeamTab } from './screens/Tabs';
+import { CompanyTab, DecisionsTab, StreetTab } from './screens/Tabs';
+import { Hire, TeamTab } from './screens/Team';
 import { Start, TenureReview } from './screens/StartEnd';
 
 type View =
@@ -19,6 +21,7 @@ type View =
   | { kind: 'decision'; cardId: string; from: Tab }
   | { kind: 'strategy'; from: Tab }
   | { kind: 'plan'; from: Tab }
+  | { kind: 'hire'; role: Role }
   | { kind: 'call' }
   | { kind: 'callWrap' }
   | { kind: 'recap' }
@@ -107,7 +110,27 @@ export function App() {
     go({ kind: 'call' });
   };
 
+  return <TeamContext.Provider value={s.team}>{screen()}</TeamContext.Provider>;
+
+  function screen() {
   switch (view.kind) {
+    case 'hire':
+      return (
+        <div className="screen">
+          <Hire
+            session={s}
+            role={view.role}
+            onBack={() => go({ kind: 'main', tab: 'team' })}
+            onPick={(id) => {
+              const hire = { ...s.teamOrders.hire };
+              if (id) hire[view.role] = id;
+              else delete hire[view.role];
+              update(setTeamOrders(s, { ...s.teamOrders, hire, fire: s.teamOrders.fire.filter((r) => r !== view.role) }));
+              go({ kind: 'main', tab: 'team' });
+            }}
+          />
+        </div>
+      );
     case 'decision':
       return (
         <div className="screen">
@@ -196,11 +219,20 @@ export function App() {
           {view.tab === 'decisions' && <DecisionsTab session={s} onOpenCard={open} onOpenStrategy={openStrategy} onOpenPlan={openPlan} />}
           {view.tab === 'company' && <CompanyTab session={s} />}
           {view.tab === 'street' && <StreetTab session={s} />}
-          {view.tab === 'team' && <TeamTab onNewGame={newGame} />}
+          {view.tab === 'team' && (
+            <TeamTab
+              session={s}
+              onOrders={(o) => update(setTeamOrders(s, o))}
+              onAutoStrategy={(on) => update(setAutoStrategy(s, on))}
+              onHire={(role) => go({ kind: 'hire', role })}
+              onNewGame={newGame}
+            />
+          )}
           <div className="spacer" />
           <Nav tab={view.tab} onTab={(tab) => go({ kind: 'main', tab })} />
         </div>
       );
     }
+  }
   }
 }

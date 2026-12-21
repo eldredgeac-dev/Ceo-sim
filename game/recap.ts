@@ -9,12 +9,19 @@ import { closeQuarter, newSession, startNextQuarter, type QuarterLog, type Sessi
 import { defaultCall, guideDef, type CallLog } from './call';
 import { ANALYSTS } from './people';
 import { planSummary, samePlan } from './workforce';
+import { ROLE_INFO, emptyTeamOrders, hasTeamOrders, type TeamOrders } from './execs';
 
 /**
  * One choice to take back in a counterfactual run: a card, an initiative, or a call's guidance
  * (back to the default cushion) or answers (back to the prepared remarks, no promises).
  */
-export type Mutation = { cardId: string } | { initiativeId: string } | { callQuarter: number; part: 'guide' | 'answers' } | { planQuarter: number };
+export type Mutation =
+  | { cardId: string }
+  | { initiativeId: string }
+  | { callQuarter: number; part: 'guide' | 'answers' }
+  | { planQuarter: number }
+  | { teamQuarter: number }
+  | { neutralTeam: true };
 
 /** The guide the autopilot would have given. */
 export const DEFAULT_GUIDE = defaultCall(guideDef('conservative').sandbag).guide;
@@ -49,7 +56,10 @@ export function replayFrom(from: Session, history: QuarterLog[], upTo: number, m
     if (m && 'cardId' in m) cards = cards.map((c) => (c.id === m.cardId ? { ...c, choice: 'pass' } : c));
     // The annual plan as logged, or (when it is the choice taken back) the CHRO's default for that briefing.
     const plan = m && 'planQuarter' in m && m.planQuarter === s.quarter ? s.planDefault : (log.plan ?? s.plan);
-    s = closeQuarter({ ...s, cards, plan, orders: mutateOrders(log.orders, s.quarter, m) }, mutateCall(log.call, s.quarter, m));
+    // Team orders as logged, or none (when they are the choice taken back).
+    const teamOrders: TeamOrders = m && 'teamQuarter' in m && m.teamQuarter === s.quarter ? emptyTeamOrders() : (log.team ?? emptyTeamOrders());
+    const neutral = m && 'neutralTeam' in m ? { neutralTeam: true } : {};
+    s = closeQuarter({ ...s, ...neutral, cards, plan, teamOrders, orders: mutateOrders(log.orders, s.quarter, m) }, mutateCall(log.call, s.quarter, m));
     if (s.quarter >= upTo) return s;
     s = startNextQuarter(s, history[s.quarter]!.cards);
   }
@@ -64,7 +74,9 @@ export interface RecapItem {
   id: string;
   /** Quarter the choice was made (0-based). */
   quarter: number;
-  kind: 'initiative' | 'card' | 'guidance' | 'call' | 'plan';
+  kind: 'initiative' | 'card' | 'guidance' | 'call' | 'plan' | 'team';
+  /** Decided or started by an exec on autopilot (their title), not by you. */
+  by?: string;
   title: string;
   /** For initiatives: running, done, failed or killed. */
   status?: string;
@@ -89,21 +101,25 @@ export interface RecapItem {
 }
 
 /** What to measure: initiatives still in play, and non-default choices from the last 4 quarters (annual plans: the last year's). */
-export function recapTargets(s: Session): { id: string; quarter: number; kind: RecapItem['kind']; title: string; status?: string; unitId?: string; m: Mutation }[] {
+export function recapTargets(s: Session): { id: string; quarter: number; kind: RecapItem['kind']; title: string; status?: string; unitId?: string; by?: string; m: Mutation }[] {
   const out: ReturnType<typeof recapTargets> = [];
   for (const a of s.initiatives) {
     if (a.status === 'killed' && (a.ended ?? 0) < s.quarter - 4) continue;
-    const t = { id: a.id, quarter: a.start, kind: 'initiative' as const, title: initiativeTitle(a), status: a.status, m: { initiativeId: a.id } };
+    const t = { id: a.id, quarter: a.start, kind: 'initiative' as const, title: initiativeTitle(a), status: a.status, m: { initiativeId: a.id }, ...(a.by ? { by: ROLE_INFO[a.by].title } : {}) };
     out.push(a.unitId ? { ...t, unitId: a.unitId } : t);
   }
+  // The team you have now vs an average one at baseline pay: its direct effects and its cost (M4).
+  out.push({ id: 'team-effect', quarter: 0, kind: 'team', title: 'Your executive team vs an average one (their effects on the business and their pay)', m: { neutralTeam: true } });
   for (const log of s.history) {
     if (log.quarter < s.quarter - 4) continue;
     for (const c of log.cards) {
       if (!c.choice || c.choice === 'pass') continue;
       const ch = log.choices.find((x) => x.kind === c.kind && x.unitId === c.unitId);
-      const t = { id: c.id, quarter: log.quarter, kind: 'card' as const, title: `${ch?.title ?? c.kind}: ${ch?.label ?? c.choice}`, m: { cardId: c.id } };
+      const t = { id: c.id, quarter: log.quarter, kind: 'card' as const, title: `${ch?.title ?? c.kind}: ${ch?.label ?? c.choice}`, m: { cardId: c.id }, ...(c.by ? { by: ROLE_INFO[c.by].title } : {}) };
       out.push(c.unitId ? { ...t, unitId: c.unitId } : t);
     }
+    // Team changes: hires, firings, retention grants, settled clashes, measured against keeping things as they were.
+    if (log.team && hasTeamOrders(log.team)) out.push({ id: `team-${log.quarter}`, quarter: log.quarter, kind: 'team', title: `Team: ${teamSummary(log)}`, m: { teamQuarter: log.quarter } });
     // The annual plan, if it departs from the CHRO's default.
     if (log.plan && log.planDefault && !samePlan(log.plan, log.planDefault)) {
       out.push({ id: `plan-${log.quarter}`, quarter: log.quarter, kind: 'plan', title: `Annual plan: ${planSummary(log.plan, log.planDefault)}`, m: { planQuarter: log.quarter } });
@@ -164,6 +180,7 @@ export function recap(s: Session): RecapItem[] {
     const cf = replayFrom(briefings[t.quarter]!, s.history, s.quarter, t.m);
     const item: RecapItem = { id: t.id, quarter: t.quarter, kind: t.kind, title: t.title, ...measure(s, cf, t.quarter, t.unitId) };
     if (t.status) item.status = t.status;
+    if (t.by) item.by = t.by;
     if (t.unitId) item.unitId = t.unitId;
     return item;
   });
@@ -175,3 +192,8 @@ export function withRecap(s: Session): Session {
 }
 
 export const recapWhen = (q: number) => quarterShort(q);
+
+/** A quarter's team orders in a line (as logged when the quarter was reported). */
+export function teamSummary(log: QuarterLog): string {
+  return log.teamText ?? 'team changes';
+}
