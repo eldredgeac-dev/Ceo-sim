@@ -1,4 +1,4 @@
-/** The people in M1: a fixed exec team (hiring comes in M4) and three sell-side analysts. */
+/** The people: a fixed exec team (hiring comes in M4) and three sell-side analysts with their own personalities (M2). */
 export interface Person {
   name: string;
   role: string;
@@ -26,9 +26,9 @@ export interface Analyst {
 }
 
 export const ANALYSTS = {
-  priya: { name: 'Priya Shah', firm: 'Morgan Stanfield', initials: 'PS', stance: 'The skeptic. Rates you Hold.' },
-  tom: { name: 'Tom Becker', firm: 'Goldline Securities', initials: 'TB', stance: 'The bull. Rates you Buy.' },
-  elena: { name: 'Elena Ruiz', firm: 'Barclay Hartwell', initials: 'ER', stance: 'Watches the balance sheet. Rates you Hold.' },
+  priya: { name: 'Priya Shah', firm: 'Morgan Stanfield', initials: 'PS', stance: 'The skeptic. Rates you Hold. Rewards candor, punishes spin.' },
+  tom: { name: 'Tom Becker', firm: 'Goldline Securities', initials: 'TB', stance: 'The perma-bull. Rates you Buy. Runs with a good story.' },
+  elena: { name: 'Elena Ruiz', firm: 'Barclay Hartwell', initials: 'ER', stance: 'Sector specialist. Rates you Hold. Knows your plants, prices and rivals.' },
 } satisfies Record<string, Analyst>;
 
 export type AnalystId = keyof typeof ANALYSTS;

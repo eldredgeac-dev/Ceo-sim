@@ -7,6 +7,7 @@ import { bandwidth, initiativeTitle, initiativeDef, running, withOrders } from '
 import { InitiativeProgress } from './Strategy';
 import { headlines } from '../../../game/news';
 import { dollars, grade, pctDelta, quarterLabel, quarterShort } from '../../../game/format';
+import { credScore } from '../../../game/explain';
 import { PriceChart } from '../components/PriceChart';
 import { Icon } from '../components/bits';
 
@@ -104,13 +105,15 @@ export function Briefing({
         </div>
         <div>
           <div className="stat-label">Your guide</div>
-          <div className="stat-value range-value">
-            {dollars(setup.guidance * 0.98)}–{dollars(setup.guidance * 1.02).slice(1)}
+          <div className="stat-value" data-testid="your-guide">
+            {dollars(setup.guidance)}
           </div>
         </div>
         <div>
           <div className="stat-label">Credibility</div>
-          <div className="stat-value">{grade(s.state.street.credibility)}</div>
+          <div className="stat-value" data-testid="briefing-cred">
+            {credScore(s.state.street.credibility)} <span className="small muted">{grade(s.state.street.credibility)}</span>
+          </div>
         </div>
       </section>
 

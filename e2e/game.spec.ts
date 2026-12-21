@@ -6,10 +6,24 @@ const start = async (page: Page, seed = 7) => {
   await expect(page.getByTestId('quarter-label')).toBeVisible();
 };
 
+/** Through the earnings call: default guide and tone, the first answer to each question, then the wrap-up. */
+const throughCall = async (page: Page) => {
+  await page.getByTestId('open-line').click();
+  for (let i = 0; i < 3; i++) {
+    await page.getByTestId('answer').first().click();
+    const next = page.getByTestId('call-next');
+    const label = (await next.textContent()) ?? '';
+    await next.click();
+    if (label.includes('Close')) break;
+  }
+  await expect(page.getByTestId('wrap-move')).toBeVisible();
+  await page.getByTestId('wrap-next').click();
+};
+
 /** Close the quarter on autopilot and go through the call and results. */
 const playQuarter = async (page: Page) => {
   await page.getByTestId('close-quarter').click();
-  await page.getByTestId('answer').click();
+  await throughCall(page);
   await page.getByTestId('recap-next').click();
   await page.getByTestId('next-quarter').click();
 };
@@ -90,14 +104,50 @@ test('the quarter plays through the earnings call and "What moved the stock"', a
   await page.getByTestId('close-quarter').click();
   await expect(page.getByText('Q1 earnings call')).toBeVisible();
   await expect(page.getByTestId('call-eps')).toContainText(/beat|miss/);
+  // Prepared remarks: four guides, each read as raise / hold / cut, and a tone.
+  for (const g of ['stretch', 'plan', 'conservative', 'sandbag']) await expect(page.getByTestId(`guide-${g}`)).toContainText(/raise|hold|cut/);
+  await expect(page.getByTestId('guide-conservative')).toHaveAttribute('aria-pressed', 'true');
+  await page.getByTestId('guide-stretch').click();
+  await expect(page.getByTestId('guide-stretch')).toHaveAttribute('aria-pressed', 'true');
+  await page.getByTestId('tone-cautious').click();
+  await expect(page.getByTestId('cred-meter')).toBeVisible();
   await noSideways(page);
-  await page.getByTestId('answer').click();
+  await page.getByTestId('open-line').click();
+  // Named analysts, 2–3 answers each with a hint of what it does.
+  await expect(page.getByText(/question 1 of [23]/)).toBeVisible();
+  await expect(page.getByTestId('analyst-q')).toContainText('“');
+  const n = await page.getByTestId('answer').count();
+  expect(n).toBeGreaterThanOrEqual(2);
+  expect(n).toBeLessThanOrEqual(3);
+  await noSideways(page);
+  await page.getByTestId('answer').first().click();
+  await expect(page.locator('.analyst-reply')).toBeVisible();
+  await page.getByTestId('call-next').click();
+  for (let i = 0; i < 2; i++) {
+    if ((await page.getByTestId('answer').count()) === 0) break;
+    await page.getByTestId('answer').last().click();
+    const next = page.getByTestId('call-next');
+    const label = (await next.textContent()) ?? '';
+    await next.click();
+    if (label.includes('Close')) break;
+  }
+  // The wrap-up: guidance, the earnings-day move and credibility.
+  await expect(page.getByText('the line is closed')).toBeVisible();
+  await expect(page.getByTestId('wrap-guide')).toHaveText(/^\$\d+\.\d{2}$/);
+  await expect(page.getByTestId('cred-score')).toHaveText(/^\d+$/);
+  await noSideways(page);
+  await page.getByTestId('wrap-next').click();
   await expect(page.getByText('Your decisions at work')).toBeVisible();
+  // The guide and the call are measured like any other decision.
+  await expect(page.getByTestId('recap-item').filter({ hasText: 'Guidance: stretch' })).toBeVisible();
+  await expect(page.getByTestId('recap-item').filter({ hasText: 'Earnings call' })).toBeVisible();
   await page.getByTestId('recap-next').click();
   await expect(page.getByText('Q1 results are in')).toBeVisible();
-  // Randomness is labeled: the market and luck each get their own line.
+  // Randomness is labeled: the market and luck each get their own line; guidance and credibility too.
   await expect(page.locator('[data-testid=move-row][data-cause=market]')).toHaveCount(1);
   await expect(page.locator('[data-testid=move-row][data-cause=luck]')).toHaveCount(1);
+  await expect(page.locator('[data-testid=move-row][data-cause=guidance]')).toHaveCount(1);
+  await expect(page.locator('[data-testid=move-row][data-cause=credibility]')).toContainText('Credibility');
   // The rows add up to the total, and the total is the headline move.
   const pts = await page.locator('[data-testid=move-row] strong').evaluateAll((els) => els.map((e) => Number(e.getAttribute('data-pts'))));
   expect(pts.length).toBeGreaterThanOrEqual(2);
@@ -122,10 +172,16 @@ test('a saved game resumes after a reload', async ({ page }) => {
   await expect(page.getByTestId('share-price')).toHaveText(price!);
 });
 
-test('a reload during the results picks up at "What moved the stock"', async ({ page }) => {
+test('a reload during the call restarts the call; after it, picks up at "What moved the stock"', async ({ page }) => {
   await start(page);
   await page.getByTestId('close-quarter').click();
   await expect(page.getByText('Q1 earnings call')).toBeVisible();
+  await expect.poll(() => savedPhase(page)).toBe('call');
+  await page.reload();
+  await expect(page.getByTestId('continue')).toHaveText('Continue: Year 1, Q1');
+  await page.getByTestId('continue').click();
+  await expect(page.getByText('Prepared remarks')).toBeVisible();
+  await throughCall(page);
   await expect.poll(() => savedPhase(page)).toBe('results');
   await page.reload();
   await page.getByTestId('continue').click();
@@ -140,7 +196,7 @@ test('tabs open, and Team can start a new game', async ({ page }) => {
   for (const [tab, text] of [
     ['Decisions', 'Standing orders on autopilot'],
     ['Company', 'Balance sheet'],
-    ['Street', 'Earnings record'],
+    ['Street', 'Sandbagging discount'],
     ['Team', 'Your executive team'],
   ] as const) {
     await nav.getByRole('button', { name: tab }).click();
@@ -162,6 +218,16 @@ test('touch targets are at least 44px', async ({ page }) => {
   await page.getByTestId('decision-card').first().click();
   const seg = await page.locator('.seg, .btn, .iconbtn').evaluateAll((els) => els.map((e) => e.getBoundingClientRect().height));
   expect(Math.min(...seg)).toBeGreaterThanOrEqual(44);
+});
+
+test('call controls are at least 44px', async ({ page }) => {
+  await start(page);
+  await page.getByTestId('close-quarter').click();
+  const remarks = await page.locator('.answer, .tone, .btn').evaluateAll((els) => els.map((e) => e.getBoundingClientRect().height));
+  expect(Math.min(...remarks)).toBeGreaterThanOrEqual(44);
+  await page.getByTestId('open-line').click();
+  const answers = await page.locator('.answer').evaluateAll((els) => els.map((e) => e.getBoundingClientRect().height));
+  expect(Math.min(...answers)).toBeGreaterThanOrEqual(44);
 });
 
 test('a full 5-year tenure ends in a review', async ({ page }) => {
@@ -235,7 +301,7 @@ test('the strategy slot starts an initiative, the briefing tracks it, and the re
   await expect(bar).toContainText('Pricing excellence');
   await expect(bar).toContainText('Next: Deal desk set up');
   await page.getByTestId('close-quarter').click();
-  await page.getByTestId('answer').click();
+  await throughCall(page);
   const item = page.getByTestId('recap-item').filter({ hasText: 'Pricing excellence' });
   await expect(item).toContainText(/revenue, .* EPS, .* margin/);
   await expect(item).toContainText('Running');

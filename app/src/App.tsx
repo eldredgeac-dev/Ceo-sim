@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
-import { choose, closeQuarter, newSession, serialize, deserialize, setOrders, startNextQuarter, type Session } from '../../game/session';
+import { choose, finishCall, newSession, openCall, serialize, deserialize, setOrders, startNextQuarter, type Session } from '../../game/session';
 import { withRecap } from '../../game/recap';
 import { loadGame, saveGame } from './storage';
 import { Nav, type Tab } from './components/bits';
 import { Briefing } from './screens/Briefing';
 import { Decision } from './screens/Decision';
-import { DecisionsAtWork, EarningsCall, WhatMoved } from './screens/Results';
+import { DecisionsAtWork, WhatMoved } from './screens/Results';
+import { CallWrap, EarningsCall } from './screens/Call';
 import { Strategy } from './screens/Strategy';
 import { CompanyTab, DecisionsTab, StreetTab, TeamTab } from './screens/Tabs';
 import { Start, TenureReview } from './screens/StartEnd';
@@ -17,6 +18,7 @@ type View =
   | { kind: 'decision'; cardId: string; from: Tab }
   | { kind: 'strategy'; from: Tab }
   | { kind: 'call' }
+  | { kind: 'callWrap' }
   | { kind: 'recap' }
   | { kind: 'moved' }
   | { kind: 'end' };
@@ -37,6 +39,7 @@ function freshSeed(): number {
 function resumeView(s: Session): View {
   if (s.phase === 'ended') return { kind: 'end' };
   if (s.phase === 'results') return { kind: 'moved' };
+  if (s.phase === 'call') return { kind: 'call' };
   return { kind: 'main', tab: 'briefing' };
 }
 
@@ -98,7 +101,7 @@ export function App() {
     go({ kind: 'start' });
   };
   const closeTheQuarter = () => {
-    update(withRecap(closeQuarter(s)));
+    update(openCall(s));
     go({ kind: 'call' });
   };
 
@@ -121,7 +124,20 @@ export function App() {
     case 'call':
       return (
         <div className="screen dark">
-          <EarningsCall session={s} onNext={() => go({ kind: 'recap' })} />
+          <EarningsCall
+            key={s.quarter}
+            session={s}
+            onFinish={(call) => {
+              update(withRecap(finishCall(s, call)));
+              go({ kind: 'callWrap' });
+            }}
+          />
+        </div>
+      );
+    case 'callWrap':
+      return (
+        <div className="screen dark">
+          <CallWrap session={s} onNext={() => go({ kind: 'recap' })} />
         </div>
       );
     case 'recap':

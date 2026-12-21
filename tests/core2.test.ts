@@ -148,7 +148,7 @@ describe('strategic initiatives', () => {
   });
 
   it('a completed initiative beats the no-initiative path in most seeds, but not always', () => {
-    const seeds = Array.from({ length: 24 }, (_, i) => i + 1);
+    const seeds = Array.from({ length: 48 }, (_, i) => i + 1);
     const base = new Map(seeds.map((seed) => [seed, wealth(autopilot(seed))]));
     for (const d of INITIATIVES) {
       let done = 0;

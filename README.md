@@ -2,13 +2,13 @@
 
 CEO/CFO career simulator. See [GAME_DESIGN.md](GAME_DESIGN.md) for the design.
 
-## Status: M1 + fun pass + core pass 2 (playtest before M2)
+## Status: M2, the earnings call (known issues from the core pass 2 playtest are in GAME_DESIGN.md §16)
 
 A 5-year Quick Play tenure as CEO of Minnesota Coatings & Adhesives, against three named rivals. Each quarter:
 
 1. **Briefing:** three headlines (economy, a rival, the sector), any earlier choices that came back, the share price, a candlestick chart (1M / 6M / 1Y / tenure, 8-period average, the rivals rebased to your start, earnings dates), the Street's EPS estimate, your guidance, credibility, your running initiatives (progress bar and next milestone), and 3 slots: the strategy slot, one core lever and one situation.
 2. **Decision:** one card per screen. Each option shows a no-surprise forecast against passing: EPS and revenue over the next 4 quarters, leverage, credit rating, likely Street reaction. Everything you don't decide runs on autopilot.
-3. **Earnings call:** EPS and revenue against the Street, next quarter's guide, one analyst question. Live Q&A is M2; for now there is one neutral answer.
+3. **Earnings call** (`game/call.ts`, `app/src/screens/Call.tsx`): the quarter's numbers against the Street, then you set next quarter's guide (stretch, to plan, conservative or sandbag, each shown as the Street will read it: raise, hold or cut) and a tone. Then 2–3 named analysts (the skeptic, the perma-bull, the sector specialist) ask questions driven by the quarter's results, rival moves, running initiatives and consequences that came back. Each question has 2–3 answers (candid, spin, promise a target) with real trade-offs. A visible credibility score (0–100) moves with every answer. Promises and spin go into the consequence queue (`game/promises.ts`) and come due on a named quarter's results. The wrap shows the guide's read, the earnings-day move and what you're now on the record for (also on the Street tab).
 4. **Your decisions at work:** each active decision and initiative with its effect so far on revenue, EPS, margin, volume and the stock, measured by replaying the seeded game without that one choice (`game/recap.ts`).
 5. **What moved the stock:** the quarter's price move split into causes that add up exactly to the move (`engine/attribution.ts`), with the market and luck always on their own lines. Luck is measured by replaying the quarter without company-specific randomness.
 
@@ -28,13 +28,15 @@ The game saves after every step (IndexedDB, with a localStorage fallback) and re
 engine/   pure TypeScript, deterministic (seeded RNG), no UI deps
   types.ts        state, statements, decisions, shocks
   accounting.ts   one quarter: BUs -> income statement -> cash flow -> balance sheet
-  street.ts       guidance-anchored consensus, credibility, EV/EBITDA valuation, sentiment, move caps
+  street.ts       guidance-anchored consensus, guide read (raise/hold/cut), credibility, EV/EBITDA valuation, sentiment, move caps
   macro.ts        hidden expansion/late/recession/recovery cycle; pre-drawn shock paths
   sim.ts          createCompany, playQuarter, runGame (with an optional successor: the legacy window)
   attribution.ts  "What moved the stock": price move split by cause
 game/     the playable session on top of the engine (no DOM)
   session.ts       new game, autopilot policy, close quarter, previews, save format
-  cards.ts         core levers (pricing, budgets, capital returns, guidance) and the dealer
+  cards.ts         core levers (pricing, budgets, capital returns) and the dealer
+  call.ts          the earnings call: guide options, tone, analysts and the question bank
+  promises.ts      promises and spin from the call, resolved through the consequence queue
   events.ts        situational cards, part 1, and the categories
   events2.ts       situational cards, part 2, and their consequences
   initiatives.ts   strategic initiatives: menu, bandwidth, milestones, payoffs
@@ -49,7 +51,7 @@ game/     the playable session on top of the engine (no DOM)
 app/      React + TypeScript + Vite PWA (phone-first)
 data/     industrial company (2 BUs) and all tuning parameters
 bots/     4 strategies + 2 lever probes, batch harness, benchmarks check, balance report
-tests/    unit tests: accounting identities, engine levers, attribution, game session, chart, core pass 2
+tests/    unit tests: accounting identities, engine levers, attribution, game session, chart, core pass 2, M2 call
 e2e/      Playwright tests at the phone viewport (390x844)
 design/   target screens for M1
 reports/  latest balance report

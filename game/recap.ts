@@ -4,11 +4,25 @@
  * else, just that one choice taken back. The difference is its effect so far.
  */
 import { initiativeId, initiativeTitle, type Orders } from './initiatives';
-import { quarterShort } from './format';
+import { dollars, quarterShort } from './format';
 import { closeQuarter, newSession, startNextQuarter, type QuarterLog, type Session } from './session';
+import { defaultCall, guideDef, type CallLog } from './call';
+import { ANALYSTS } from './people';
 
-/** One choice to take back in a counterfactual run. */
-export type Mutation = { cardId: string } | { initiativeId: string };
+/**
+ * One choice to take back in a counterfactual run: a card, an initiative, or a call's guidance
+ * (back to the default cushion) or answers (back to the prepared remarks, no promises).
+ */
+export type Mutation = { cardId: string } | { initiativeId: string } | { callQuarter: number; part: 'guide' | 'answers' };
+
+/** The guide the autopilot would have given. */
+export const DEFAULT_GUIDE = defaultCall(guideDef('conservative').sandbag).guide;
+
+function mutateCall(call: CallLog | undefined, quarter: number, m?: Mutation): CallLog | undefined {
+  if (!call || !m || !('callQuarter' in m) || m.callQuarter !== quarter) return call;
+  if (m.part === 'guide') return { ...call, guide: DEFAULT_GUIDE };
+  return { ...call, tone: 'balanced', toneSentiment: 0, toneCredibility: 0, answers: [] };
+}
 
 function mutateOrders(orders: Orders, quarter: number, m?: Mutation): Orders {
   if (!m || !('initiativeId' in m)) return orders;
@@ -32,7 +46,7 @@ export function replayFrom(from: Session, history: QuarterLog[], upTo: number, m
     const log = history[s.quarter]!;
     let cards = s.cards;
     if (m && 'cardId' in m) cards = cards.map((c) => (c.id === m.cardId ? { ...c, choice: 'pass' } : c));
-    s = closeQuarter({ ...s, cards, orders: mutateOrders(log.orders, s.quarter, m) });
+    s = closeQuarter({ ...s, cards, orders: mutateOrders(log.orders, s.quarter, m) }, mutateCall(log.call, s.quarter, m));
     if (s.quarter >= upTo) return s;
     s = startNextQuarter(s, history[s.quarter]!.cards);
   }
@@ -47,7 +61,7 @@ export interface RecapItem {
   id: string;
   /** Quarter the choice was made (0-based). */
   quarter: number;
-  kind: 'initiative' | 'card';
+  kind: 'initiative' | 'card' | 'guidance' | 'call';
   title: string;
   /** For initiatives: running, done, failed or killed. */
   status?: string;
@@ -61,6 +75,8 @@ export interface RecapItem {
   volume: number;
   /** Stock price difference now (0.02 = +2%). */
   price: number;
+  /** Credibility difference now (0.03 = +3 points on the 0–100 score). */
+  credibility: number;
   /** Quarters measured. */
   quarters: number;
 }
@@ -81,6 +97,19 @@ export function recapTargets(s: Session): { id: string; quarter: number; kind: R
       const t = { id: c.id, quarter: log.quarter, kind: 'card' as const, title: `${ch?.title ?? c.kind}: ${ch?.label ?? c.choice}`, m: { cardId: c.id } };
       out.push(c.unitId ? { ...t, unitId: c.unitId } : t);
     }
+    // The call: the guide (if not the default cushion) and the answers, each measured on its own.
+    const call = log.call;
+    if (!call) continue;
+    if (call.guide !== DEFAULT_GUIDE) {
+      const read = call.read === 'raise' ? ', read as a raise' : call.read === 'cut' ? ', read as a cut' : ', read as held';
+      const g = call.nextGuidance !== undefined ? ` at ${dollars(call.nextGuidance)}` : '';
+      out.push({ id: `guide-${log.quarter}`, quarter: log.quarter, kind: 'guidance', title: `Guidance: ${guideDef(call.guide).label.toLowerCase()}${g}${read}`, m: { callQuarter: log.quarter, part: 'guide' } });
+    }
+    if (call.answers.length > 0 || call.tone !== 'balanced') {
+      const said = call.answers.map((a) => `${a.kind} with ${ANALYSTS[a.analyst].name.split(' ')[0]}`).join(', ');
+      const tone = call.tone !== 'balanced' ? `${call.tone} tone` : '';
+      out.push({ id: `call-${log.quarter}`, quarter: log.quarter, kind: 'call', title: `Earnings call: ${[tone, said].filter(Boolean).join('; ')}`, m: { callQuarter: log.quarter, part: 'answers' } });
+    }
   }
   return out;
 }
@@ -92,7 +121,7 @@ const ebitdaMargin = (s: Session) => {
 };
 
 /** The effect of one choice: actual minus the counterfactual, over the quarters since it was made. */
-export function measure(actual: Session, cf: Session, since: number, unitId?: string): Pick<RecapItem, 'revenue' | 'eps' | 'margin' | 'volume' | 'price' | 'quarters'> {
+export function measure(actual: Session, cf: Session, since: number, unitId?: string): Pick<RecapItem, 'revenue' | 'eps' | 'margin' | 'volume' | 'price' | 'credibility' | 'quarters'> {
   let revenue = 0;
   let eps = 0;
   for (let q = since; q < actual.quarter; q++) {
@@ -105,6 +134,7 @@ export function measure(actual: Session, cf: Session, since: number, unitId?: st
     margin: ebitdaMargin(actual) - ebitdaMargin(cf),
     volume: volumeOf(actual, unitId) / volumeOf(cf, unitId) - 1,
     price: actual.state.street.price / cf.state.street.price - 1,
+    credibility: actual.state.street.credibility - cf.state.street.credibility,
     quarters: actual.quarter - since,
   };
 }

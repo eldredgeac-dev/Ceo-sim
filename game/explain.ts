@@ -1,9 +1,10 @@
 /** Turns a played quarter into the earnings-call numbers and the "What moved the stock" story. */
 import { explainMove, type MoveCause } from '../engine/attribution';
 import type { EventKind, MacroRegime, QuarterRecord } from '../engine/types';
-import { STREET, autopilotDecisions, streetSetup, type Session } from './session';
-import { ANALYSTS, type AnalystId } from './people';
-import { capitalize, dollars, grade, money } from './format';
+import { guideRead } from '../engine/street';
+import { STREET, type Session } from './session';
+import { ANALYSTS } from './people';
+import { capitalize, grade } from './format';
 
 export interface MoveRow {
   /** 'luck' is company-specific randomness, measured by replaying the quarter without it. */
@@ -44,6 +45,12 @@ function label(cause: MoveCause | 'luck', pts: number, r: QuarterRecord, news?: 
       return 'Credibility';
     case 'surprise':
       return up ? 'EPS beat' : 'EPS miss';
+    case 'guidance': {
+      const read = guideRead(r.guideChange, STREET);
+      return read === 'raise' ? 'Guidance raise' : read === 'cut' ? 'Guidance cut' : 'Guidance held';
+    }
+    case 'call':
+      return 'Your answers on the call';
     case 'events':
       return r.events[0] ? EVENT_NAME[r.events[0].kind] : 'Adverse event';
     case 'news':
@@ -73,6 +80,12 @@ function phrase(cause: MoveCause | 'other' | 'luck', up: boolean, r: QuarterReco
       return up ? 'better credibility' : 'lost credibility';
     case 'surprise':
       return up ? 'the EPS beat' : 'the EPS miss';
+    case 'guidance': {
+      const read = guideRead(r.guideChange, STREET);
+      return read === 'raise' ? 'the guidance raise' : read === 'cut' ? 'the guidance cut' : up ? 'the guide' : 'a guide the Street found light';
+    }
+    case 'call':
+      return up ? 'your answers on the call' : 'a rough earnings call';
     case 'events':
       return `the ${(r.events[0] ? EVENT_NAME[r.events[0].kind] : 'adverse event').toLowerCase()}`;
     case 'news':
@@ -86,12 +99,14 @@ function phrase(cause: MoveCause | 'other' | 'luck', up: boolean, r: QuarterReco
   }
 }
 
-/** Rows in "What moved it" (one more when market and luck have their own lines). */
-const MAX_ROWS = 6;
+/** Rows in "What moved it" before "Everything else". */
+const MAX_ROWS = 7;
 const MIN_PTS = 0.0005;
 
 /** Causes that are not the player's doing, always shown on their own line. */
 const OUTSIDE = new Set(['market', 'luck']);
+/** The Street's read of you, always shown on its own line once there is a call (M2). */
+const PINNED = new Set(['guidance', 'credibility']);
 
 /**
  * The rows of the "What moved it" chart: they add up exactly to the price change. With `moved`
@@ -100,19 +115,32 @@ const OUTSIDE = new Set(['market', 'luck']);
  */
 export function moveRows(r: QuarterRecord, news?: string, moved?: { cause: string; pct: number }[]): MoveRow[] {
   const parts = (moved ?? explainMove(r, STREET)) as { cause: MoveCause | 'luck'; pct: number }[];
-  const fixed = moved ? parts.filter((p) => OUTSIDE.has(p.cause)) : [];
+  const fixed = moved ? parts.filter((p) => OUTSIDE.has(p.cause) || PINNED.has(p.cause)) : [];
   const significant = parts
     .filter((p) => !fixed.includes(p) && Math.abs(p.pct) >= MIN_PTS)
     .sort((a, b) => Math.abs(b.pct) - Math.abs(a.pct));
-  // Market and luck take their own rows; keep room for four other causes and "everything else".
-  const shown = [...fixed, ...significant.slice(0, MAX_ROWS - 1 - (fixed.length ? 1 : 0))];
+  // Market, luck, guidance and credibility take their own rows; the biggest other causes fill the rest.
+  const shown = [...fixed, ...significant.slice(0, Math.max(2, MAX_ROWS - fixed.length))];
   const restTotal = parts.filter((p) => !shown.includes(p)).reduce((a, p) => a + p.pct, 0);
-  const rows: MoveRow[] = shown.map((p) => ({ cause: p.cause, label: label(p.cause, p.pct, r, news), pts: p.pct }));
+  const rows: MoveRow[] = shown.map((p) => ({
+    cause: p.cause,
+    label: p.cause === 'credibility' ? credibilityLabel(r) : label(p.cause, p.pct, r, news),
+    pts: p.pct,
+  }));
   if (Math.abs(restTotal) >= MIN_PTS) rows.push({ cause: 'other', label: 'Everything else', pts: restTotal });
   // Positives first (largest first), then negatives (smallest first), as on the design.
   const pos = rows.filter((x) => x.pts >= 0).sort((a, b) => b.pts - a.pts);
   const neg = rows.filter((x) => x.pts < 0).sort((a, b) => b.pts - a.pts);
   return [...pos, ...neg];
+}
+
+/** The credibility score (0–100) shown to the player. */
+export const credScore = (c: number) => Math.round(c * 100);
+
+function credibilityLabel(r: QuarterRecord): string {
+  const a = credScore(r.credibilityBefore);
+  const b = credScore(r.credibility);
+  return a === b ? `Credibility, ${b}` : `Credibility ${a}→${b}`;
 }
 
 export function moveStory(r: QuarterRecord, rows: MoveRow[], news?: string): string {
@@ -136,50 +164,38 @@ export interface CallSummary {
   revenue: number;
   revenueEstimate: number;
   revenueBeat: boolean;
-  guidanceLine: string;
-  analyst: AnalystId;
-  question: string;
+  guidance: number;
 }
 
+/** The quarter's numbers as the call opens. */
 export function callSummary(s: Session): CallSummary {
   const r = s.records[s.records.length - 1]!;
   const est = s.revenueEstimates[s.revenueEstimates.length - 1]!;
-  const eps = r.income.adjustedEps;
-  const revenue = r.income.revenue;
-  const next = streetSetup(s.state, autopilotDecisions(s.state, s.policy));
-  const lo = next.guidance * 0.98;
-  const hi = next.guidance * 1.02;
-  const epsBeat = r.surprise >= 0;
-  const revenueBeat = revenue >= est;
-  let analyst: AnalystId = 'priya';
-  let question: string;
-  if (r.events.length > 0) {
-    analyst = 'elena';
-    question = `“The ${EVENT_NAME[r.events[0]!.kind].toLowerCase()} cost ${money(r.events[0]!.charge)}. Is that the end of it, or should we model more?”`;
-  } else if (epsBeat && !revenueBeat) {
-    question = '“You beat on EPS but missed on revenue. How much of the beat is cost, and how much is real demand?”';
-  } else if (!epsBeat) {
-    question = '“That’s a miss against your own guidance. What changed inside the quarter, and why should we trust the next guide?”';
-  } else if (r.netDebtToEbitda > 2.3) {
-    analyst = 'elena';
-    question = `“Leverage is ${r.netDebtToEbitda.toFixed(1)}x. What’s your plan if the cycle turns?”`;
-  } else if (r.bookToBill > 1.02) {
-    analyst = 'tom';
-    question = '“Bookings ran ahead of revenue. Is that pricing, share gains or customers pulling orders forward?”';
-  } else {
-    analyst = 'tom';
-    question = '“A clean beat. Where would you put the next dollar: the pipeline, buybacks or a deal?”';
-  }
   return {
-    eps,
+    eps: r.income.adjustedEps,
     consensus: r.consensus,
-    epsBeat,
-    revenue,
+    epsBeat: r.surprise >= 0,
+    revenue: r.income.revenue,
     revenueEstimate: est,
-    revenueBeat,
-    guidanceLine: `Next quarter you guide ${dollars(lo)}–${dollars(hi).slice(1)} a share.`,
-    analyst,
-    question,
+    revenueBeat: r.income.revenue >= est,
+    guidance: r.guidance,
+  };
+}
+
+/** How the call landed: the earnings-day lines of "What moved the stock", and credibility. */
+export function callWrap(s: Session): { surprise: number; guidance: number; call: number; credBefore: number; credAfter: number; read: string; nextGuidance: number } {
+  const r = s.records.at(-1)!;
+  const log = s.history.at(-1);
+  const parts = explainMove(r, STREET);
+  const pick = (c: MoveCause) => parts.find((p) => p.cause === c)?.pct ?? 0;
+  return {
+    surprise: pick('surprise'),
+    guidance: pick('guidance'),
+    call: pick('call'),
+    credBefore: r.credibilityBefore,
+    credAfter: r.credibility,
+    read: log?.call?.read ?? guideRead(r.guideChange, STREET),
+    nextGuidance: r.nextGuidance,
   };
 }
 
@@ -188,7 +204,14 @@ export function cfoMemo(s: Session): string {
   const before = s.records.length > 1 ? s.records[s.records.length - 2]!.credibility : 0.6;
   const g0 = grade(before);
   const g1 = grade(r.credibility);
-  const cred = g1 === g0 ? `Credibility holds at ${g1}.` : r.credibility > before ? `Credibility up to ${g1}.` : `Credibility down to ${g1}.`;
+  const cred =
+    g1 === g0
+      ? `Credibility holds at ${credScore(r.credibility)} (${g1}).`
+      : r.credibility > before
+        ? `Credibility up to ${credScore(r.credibility)} (${g1}).`
+        : `Credibility down to ${credScore(r.credibility)} (${g1}).`;
+  const read = guideRead(r.guideChange, STREET);
+  const guide = read === 'cut' ? ' The Street read our guide as a cut.' : read === 'raise' ? ' The Street read our guide as a raise.' : '';
   const market = explainMove(r, STREET).find((p) => p.cause === 'market')!;
   const tail =
     r.events.length > 0
@@ -200,7 +223,7 @@ export function cfoMemo(s: Session): string {
         : r.surprise >= 0
           ? 'Keep the guide honest and this compounds.'
           : 'One more miss and they stop believing the guide.';
-  return `${cred} ${tail}`;
+  return `${cred}${guide} ${tail}`;
 }
 
 export { ANALYSTS };

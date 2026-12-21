@@ -657,6 +657,153 @@ p {
   color: var(--night-muted);
 }
 
+/* M2 call: guidance, tone, credibility, replies */
+.call-help {
+  margin: 0;
+  font-size: 13px;
+  color: var(--night-muted);
+}
+.answer[aria-pressed='true'] {
+  border: 2px solid var(--gold);
+  padding: 11px 13px;
+}
+.guide-opt .a {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+.guide-opt .g-label {
+  margin-left: auto;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--night-muted);
+}
+.read {
+  font-size: 12px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  padding: 1px 6px;
+  border-radius: 4px;
+}
+.read.raise {
+  color: #6fd39a;
+  background: rgba(111, 211, 154, 0.12);
+}
+.read.hold {
+  color: var(--night-muted);
+  background: rgba(185, 199, 190, 0.12);
+}
+.read.cut {
+  color: #ff8a80;
+  background: rgba(255, 138, 128, 0.12);
+}
+.answer .n.candid {
+  color: #9fd8b4;
+}
+.answer .n.promise {
+  color: #ffb38a;
+}
+.tone-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.tone {
+  all: unset;
+  cursor: pointer;
+  box-sizing: border-box;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 10px;
+  border: 1px solid var(--night-border);
+  background: var(--night-card);
+  color: var(--night-ink);
+  font: 600 14px var(--sans);
+}
+.tone[aria-pressed='true'] {
+  border: 2px solid var(--gold);
+  font-weight: 800;
+}
+.tone:focus-visible {
+  outline: 3px solid var(--gold);
+}
+.cred-meter {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--night-muted);
+}
+.cred-meter strong {
+  font-size: 17px;
+  color: var(--night-ink);
+}
+.cred-bar {
+  flex: 1;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--night-line);
+  overflow: hidden;
+}
+.cred-bar i {
+  display: block;
+  height: 100%;
+  background: var(--gold);
+  border-radius: 3px;
+}
+.cred-grade {
+  font-weight: 700;
+}
+.answer.said {
+  cursor: default;
+  border-color: var(--night-line);
+}
+.analyst-reply {
+  margin: 0;
+  font-family: var(--serif);
+  font-size: 17px;
+  line-height: 1.4;
+}
+.call-effects {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.call-effects .fx {
+  font-size: 12px;
+  font-weight: 700;
+  padding: 3px 8px;
+  border-radius: 6px;
+  background: var(--night-card);
+  border: 1px solid var(--night-border);
+}
+.fx.up {
+  color: #6fd39a;
+}
+.fx.down {
+  color: #ff8a80;
+}
+.fx.later {
+  color: var(--gold);
+}
+.wrap-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 14px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--night-line);
+}
+.muted-night {
+  color: var(--night-muted);
+}
+.call-foot .cred-meter {
+  margin-top: 4px;
+}
+
 /* ---------- What moved ---------- */
 .result {
   padding: 18px 20px 6px;

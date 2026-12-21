@@ -6,19 +6,22 @@ import { industrialCompany, defaultEngineParams, defaultStreetParams } from '../
 import { operateQuarter } from '../engine/accounting';
 import { generateShockPath, zeroShocks } from '../engine/macro';
 import { clamp, netDebt, ttmAdjustedEps, ttmEbitda } from '../engine/metrics';
-import { createCompany, playQuarter } from '../engine/sim';
+import { DEFAULT_SANDBAG, createCompany, playQuarter, quarterGuidance } from '../engine/sim';
 import { explainMove } from '../engine/attribution';
-import { formConsensus } from '../engine/street';
+import { formConsensus, guideRead } from '../engine/street';
 import { Rng } from '../engine/rng';
 import type { CompanyState, Decisions, QuarterRecord, QuarterShocks } from '../engine/types';
+import { callInput, defaultCall, guideDef, type CallLog, type CallState, type GuideOption } from './call';
 import { applyCardPolicy, applyCardQuarter, choiceLabel, cardView, drawCards, EVENT_COOLDOWN } from './cards';
 import { CONSEQUENCES } from './consequences';
 import type { Cause, Fx, Note, Pending } from './fx';
 import { advanceInitiatives, applyInitiatives, emptyOrders, withOrders, type Initiative, type Orders } from './initiatives';
 import { kpiSnapshot, type Kpi } from './kpis';
+import { ANALYSTS } from './people';
+import { quarterTag as quarterTagOf } from './format';
 import { newRivals, peerTsr, reactToPrices, rivalInitiatives, stepRivals, type RivalMove, type RivalState } from './rivals';
 
-export const SAVE_VERSION = 3;
+export const SAVE_VERSION = 4;
 /** Quick Play (design doc §4): a 20-quarter run. */
 export const TENURE_QUARTERS = 20;
 export const ENGINE = defaultEngineParams;
@@ -33,7 +36,7 @@ export interface Policy {
   sales: Record<string, number>;
   /** Dividend as a share of trailing adjusted EPS, reset each Q1. */
   payout: number;
-  /** Guidance shading: 0.03 = guide 3% below the internal forecast. */
+  /** Guidance shading: 0.04 = guide 4% below the internal forecast. Set by your last call's guide. */
   sandbag: number;
 }
 
@@ -69,9 +72,12 @@ export interface QuarterLog {
    * no company-specific luck (same market, same decisions), by cause, plus `luck` = the rest.
    */
   moved: { cause: string; pct: number }[];
+  /** The earnings call that closed the quarter: guidance, tone and answers. */
+  call?: CallLog;
 }
 
-export type Phase = 'briefing' | 'results' | 'ended';
+/** briefing -> call (results are in; guidance and Q&A still open) -> results -> next briefing. */
+export type Phase = 'briefing' | 'call' | 'results' | 'ended';
 
 export interface Session {
   version: number;
@@ -104,7 +110,12 @@ export interface Session {
   kpis: Kpi[];
   /** "Your decisions at work" for the quarter just played (recap.ts), once measured. */
   recap?: import('./recap').RecapItem[];
+  /** During the earnings call: the briefing to re-close from, and the guidance options. */
+  call?: CallState;
 }
+
+const GUIDE_IDS = ['stretch', 'plan', 'conservative', 'sandbag'] as const;
+const ANALYST_NAMES = Object.fromEntries(Object.entries(ANALYSTS).map(([k, v]) => [k, v.name])) as Record<string, string>;
 
 const shockCache = new Map<number, QuarterShocks[]>();
 export function shocksFor(seed: number, quarter: number): QuarterShocks {
@@ -118,7 +129,7 @@ export function shocksFor(seed: number, quarter: number): QuarterShocks {
 
 export function defaultPolicy(): Policy {
   const ones = Object.fromEntries(COMPANY.units.map((u) => [u.id, 1]));
-  return { rd: { ...ones }, capex: { ...ones }, sales: { ...ones }, payout: 0.4, sandbag: 0.03 };
+  return { rd: { ...ones }, capex: { ...ones }, sales: { ...ones }, payout: 0.4, sandbag: DEFAULT_SANDBAG };
 }
 
 export function newSession(seed: number, forced?: CardState[]): Session {
@@ -243,18 +254,26 @@ export function resolveCards(s: Session, cards: CardState[] = s.cards, preview =
   return { decisions, policy, fx };
 }
 
-/** The Street's setup for the coming quarter, as the briefing shows it. */
+/** The Street's setup for the coming quarter, as the briefing shows it: guidance from the last call. */
 export function streetSetup(state: CompanyState, decisions: Decisions) {
   const forecast = operateQuarter(state, decisions, zeroShocks(state.units.length), ENGINE);
-  const guidance = forecast.income.adjustedEps * (1 - clamp(decisions.guidanceSandbag, -0.2, 0.5));
-  const { consensus } = formConsensus(state, guidance, decisions.extras?.investment ?? 0);
+  const investment = Math.max(0, decisions.extras?.investment ?? 0);
+  const guidance = quarterGuidance(state, decisions, investment, ENGINE);
+  const { consensus } = formConsensus(state, guidance, investment);
   return { guidance, consensus, revenueEstimate: forecast.income.revenue };
 }
 
-/** Play the quarter with the player's choices; everything else on autopilot. The rivals play too. */
-export function closeQuarter(s: Session): Session {
+/**
+ * Play the quarter with the player's choices; everything else on autopilot. The rivals play too.
+ * `call` is the earnings call that closes it (guidance, tone, answers); without one, the autopilot
+ * guides at the standing cushion and sticks to the prepared remarks.
+ */
+export function closeQuarter(s: Session, call?: CallLog): Session {
   if (s.phase !== 'briefing') return s;
   const { decisions, policy, fx } = resolveCards(s);
+  const callLog: CallLog = { ...(call ?? defaultCall(policy.sandbag)) };
+  decisions.call = callInput(callLog);
+  policy.sandbag = guideDef(callLog.guide).sandbag;
   const { revenueEstimate } = streetSetup(s.state, decisions);
   const rng = new Rng(s.seed * 4099 + s.quarter * 7333 + 17);
 
@@ -282,9 +301,27 @@ export function closeQuarter(s: Session): Session {
     ...reaction.moves,
     ...initiatives,
   ], Object.fromEntries(s.state.units.map((u) => [u.id, u.priceIndex])));
+  const r = out.record;
+  callLog.nextGuidance = r.nextGuidance;
+  callLog.guideChange = r.guideChange;
+  callLog.read = guideRead(r.guideChange, STREET);
   const pending: Pending[] = [
     ...s.pending,
     ...fx.later.map((p, i) => ({ ...p, cause: (p as Pending).cause, roll: new Rng(s.seed * 92821 + s.quarter * 613 + i * 37 + 5).next() })),
+    // Promises and spin from the call come due later.
+    ...callLog.answers.flatMap((a) => {
+      if (!a.later) return [];
+      const p: Pending = {
+        kind: a.later.kind,
+        fireAt: a.later.fireAt,
+        chance: 1,
+        roll: 0,
+        cause: { quarter: s.quarter, title: `${quarterTagOf(s.quarter)} call, ${ANALYST_NAMES[a.analyst]}`, choice: a.label },
+      };
+      if (a.later.data !== undefined) p.data = a.later.data;
+      if (a.later.unitId) p.unitId = a.later.unitId;
+      return [p];
+    }),
   ];
 
   return {
@@ -317,10 +354,40 @@ export function closeQuarter(s: Session): Session {
         cards: s.cards.map((c) => ({ ...c })),
         orders: s.orders,
         moved,
+        call: callLog,
       },
     ],
     cards: s.cards,
   };
+}
+
+/**
+ * Report the results and open the earnings call. The quarter is closed provisionally (autopilot
+ * call) so the call can show the numbers; each guidance option is read by playing the quarter with
+ * it. The choices made on the call re-close the quarter from the same briefing (finishCall).
+ */
+export function openCall(s: Session): Session {
+  if (s.phase !== 'briefing') return s;
+  const options: GuideOption[] = GUIDE_IDS.map((id) => {
+    const r = closeQuarter(s, { ...defaultCall(0), guide: id }).records.at(-1)!;
+    return {
+      id,
+      sandbag: guideDef(id).sandbag,
+      nextGuidance: r.nextGuidance,
+      view: r.preCallView,
+      change: r.guideChange,
+      read: guideRead(r.guideChange, STREET),
+      move: r.sentimentMove.guidance ?? 0,
+    };
+  });
+  const provisional = closeQuarter(s);
+  return { ...provisional, phase: 'call', call: { from: s, options } };
+}
+
+/** Close the call with the player's guidance, tone and answers. */
+export function finishCall(s: Session, call: CallLog): Session {
+  if (s.phase !== 'call' || !s.call) return s;
+  return closeQuarter(s.call.from, call);
 }
 
 /** Consequences that come due this quarter: cards to deal, headlines to show, the rest kept waiting. */
@@ -460,6 +527,7 @@ export function deserialize(json: string): Session | null {
   try {
     const s = JSON.parse(json) as Session;
     if (s.version !== SAVE_VERSION || typeof s.seed !== 'number' || !s.state || !Array.isArray(s.rivals) || !Array.isArray(s.initiatives)) return null;
+    if (s.phase === 'call' && !s.call) return null;
     return s;
   } catch {
     return null;

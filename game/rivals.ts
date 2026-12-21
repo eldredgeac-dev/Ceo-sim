@@ -7,7 +7,7 @@
  */
 import { industrialCompany, defaultEngineParams, defaultStreetParams } from '../data/industrial';
 import { generateShockPath } from '../engine/macro';
-import { createCompany, playQuarter } from '../engine/sim';
+import { DEFAULT_SANDBAG, createCompany, playQuarter } from '../engine/sim';
 import { Rng } from '../engine/rng';
 import type { CompanyConfig, CompanyState, Decisions, EventKind, MacroRegime, QuarterShocks, UnitShock } from '../engine/types';
 
@@ -287,7 +287,7 @@ export function stepRivals(
       buyback: 0,
       debtChange: debt,
       dividendPerShare: r.state.dividendPerShare,
-      guidanceSandbag: 0.03,
+      guidanceSandbag: DEFAULT_SANDBAG,
       extras: { units: shocks, acquisition },
     };
     const prevRevenue = r.state.trailing[r.state.trailing.length - 1]!.revenue;

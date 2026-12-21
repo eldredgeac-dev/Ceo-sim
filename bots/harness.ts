@@ -45,6 +45,25 @@ export interface GameSummary {
   /** Highest net debt / EBITDA in any recession quarter (0 if none). */
   maxRecessionLeverage: number;
   legacy: LegacyStats | null;
+  /** Each tenure quarter's earnings print: EPS surprise, guide change and the earnings-day reaction. */
+  earnings: EarningsPrint[];
+}
+
+/**
+ * One earnings release. `reaction` is the earnings-day move: the EPS-surprise, guidance and call lines
+ * of "What moved the stock" (the sentiment kicks the release itself causes), as a price return. The
+ * slow re-rating of run-rate earnings, the market and trading noise over the quarter are left out,
+ * as an event study's short window leaves them out.
+ */
+export interface EarningsPrint {
+  surprise: number;
+  guideChange: number;
+  reaction: number;
+}
+
+export function earningsPrint(r: GameResult['records'][number]): EarningsPrint {
+  const m = r.sentimentMove;
+  return { surprise: r.surprise, guideChange: r.guideChange, reaction: Math.exp(m.surprise + (m.guidance ?? 0) + (m.call ?? 0)) - 1 };
 }
 
 /** How the company does for the successor after the CEO leaves (design: tenure scored at exit). */
@@ -123,6 +142,7 @@ export function summarize(g: GameResult, tenure = g.records.length): GameSummary
     exitHealth: last.health,
     maxRecessionLeverage: Math.max(0, ...recs.filter((r) => r.regime === 'recession').map((r) => r.netDebtToEbitda)),
     legacy: legacyStats(g, tenure),
+    earnings: recs.map(earningsPrint),
   };
 }
 
@@ -279,4 +299,52 @@ export function lagProfile(
     out.push(mean(a.map((g, i) => g[field][q]! / ref[i]![field][q]! - 1)));
   }
   return out;
+}
+
+export interface EarningsReactions {
+  /** Mean earnings-day move on every EPS beat. */
+  beat: number;
+  /** Beat with a guidance raise. */
+  beatRaise: number;
+  /** Miss with a guidance cut. */
+  missCut: number;
+  /** OLS slope ratio: reaction per unit guide change / reaction per unit EPS surprise. */
+  guidanceWeight: number;
+  /** Shares of quarters in each bucket. */
+  shares: { beatRaise: number; beatHold: number; beatCut: number; missRaise: number; missHold: number; missCut: number };
+  /** Mean move in each bucket. */
+  means: { beatRaise: number; beatHold: number; beatCut: number; missRaise: number; missHold: number; missCut: number };
+}
+
+/**
+ * Earnings-reaction stats over a set of prints (M2 targets, research §7). The guidance weight is the
+ * OLS slope ratio with both regressors winsorized at the Street's clips: a surprise of 300% on a
+ * near-zero consensus moves the stock no more than one of 10%, and would otherwise flatten the slope.
+ */
+export function earningsReactions(prints: EarningsPrint[], holdBand: number, clips = { surprise: 0.1, guide: 0.12 }): EarningsReactions {
+  const read = (c: number) => (c > holdBand ? 'Raise' : c < -holdBand ? 'Cut' : 'Hold');
+  const buckets: Record<string, number[]> = {};
+  for (const p of prints) (buckets[`${p.surprise >= 0 ? 'beat' : 'miss'}${read(p.guideChange)}`] ??= []).push(p.reaction);
+  const keys = ['beatRaise', 'beatHold', 'beatCut', 'missRaise', 'missHold', 'missCut'] as const;
+  const means = Object.fromEntries(keys.map((k) => [k, buckets[k]?.length ? mean(buckets[k]!) : NaN])) as EarningsReactions['means'];
+  const shares = Object.fromEntries(keys.map((k) => [k, (buckets[k]?.length ?? 0) / prints.length])) as EarningsReactions['shares'];
+  const beats = prints.filter((p) => p.surprise >= 0).map((p) => p.reaction);
+  // OLS of reaction on surprise and guide change (with an intercept), via the 2x2 normal equations on centered data.
+  const n = prints.length;
+  const win = (v: number, c: number) => Math.max(-c, Math.min(c, v));
+  const xs = prints.map((p) => win(p.surprise, clips.surprise));
+  const zs = prints.map((p) => win(p.guideChange, clips.guide));
+  const mx = mean(xs);
+  const mz = mean(zs);
+  const my = mean(prints.map((p) => p.reaction));
+  let sxx = 0, szz = 0, sxz = 0, sxy = 0, szy = 0;
+  for (let i = 0; i < prints.length; i++) {
+    const x = xs[i]! - mx, z = zs[i]! - mz, y = prints[i]!.reaction - my;
+    sxx += x * x; szz += z * z; sxz += x * z; sxy += x * y; szy += z * y;
+  }
+  const det = sxx * szz - sxz * sxz;
+  const bx = (szz * sxy - sxz * szy) / det;
+  const bz = (sxx * szy - sxz * sxy) / det;
+  void n;
+  return { beat: mean(beats), beatRaise: means.beatRaise, missCut: means.missCut, guidanceWeight: bz / bx, shares, means };
 }

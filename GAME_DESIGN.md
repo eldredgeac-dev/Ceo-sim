@@ -25,7 +25,7 @@ The risk is building something too deep to actually play. These rules prevent th
 | **Delegation** | Every system (hiring plan, comp, capex, IR) has an owner exec with an "auto" policy. A strong exec runs it well, a weak one runs it badly. Overriding is optional. |
 | **Cadence** | Quarterly: decision cards, earnings call. **Annual:** headcount plan by division, raise/bonus/equity pool, BU strategy review, board review. Most heavy planning happens 1 out of 4 turns. |
 | **Abstraction** | No individual employees: divisions are headcount + morale + quality. Individuals exist only in the C-suite. |
-| **Card cap** | Three slots a quarter: the **strategy slot** (initiatives, §3a), **one core lever** (pricing, budgets, capital returns, guidance) and **one situation**. Later milestones may raise this, never above 5. Everything else is "Ops Room" (optional). |
+| **Card cap** | Three slots a quarter: the **strategy slot** (initiatives, §3a), **one core lever** (pricing, budgets, capital returns; guidance moved to the earnings call in M2) and **one situation**. Later milestones may raise this, never above 5. Everything else is "Ops Room" (optional). |
 | **Progressive unlock** | Startup/small cap: 1–2 BUs, no bonds, no activists. Mid cap: bond market, tuck-in M&A, credit rating. Large cap: activists, big M&A, spin-offs, the full analyst roster. |
 | **Kill test** | If playtesting shows a system rarely changes decisions, it gets merged or cut. |
 
@@ -198,8 +198,14 @@ Slots: CFO, COO, CTO/CPO, CMO, CHRO, General Counsel, plus BU presidents as you 
 
 ## 10. The Street
 
-- **Consensus and guidance:** 5–8 named analysts. Consensus anchors on your guidance, adjusted for your credibility. Sandbagging makes beats easier but lowers your valuation multiple over time.
-- **Earnings call:** set guidance and tone, then answer 2–3 analyst questions.
+- **Consensus and guidance:** consensus anchors on your guidance, adjusted for your credibility. Sandbagging makes beats easier but lowers your valuation multiple over time.
+- **Earnings call (M2, `game/call.ts`):** every quarter ends on the call.
+  - **Prepared remarks:** the quarter's numbers against the Street, then next quarter's guide (*stretch* 3% over plan, *to plan*, *conservative* with the usual ~3.6% cushion, or *sandbag* 9% under) and a tone (*confident*, *balanced*, *cautious*). Each guide option shows how the Street will read it (raise, hold or cut) before you commit.
+  - **How the Street reads the guide:** analysts compare it with their own pre-call view, their run-rate model less the beat they have learned to expect from you over your own guidance. More than 2% above that is a raise and more than 2% below is a cut. The reaction is about 2–3× the weight of the EPS surprise, scaled by credibility; cuts hit harder than raises help, and misses harder than beats. Calibrated to an EPS beat ≈ +1%, beat-and-raise ≈ +4%, miss-and-cut −5% to −10%, ~76% beat rate (BENCHMARKS.md).
+  - **Q&A:** 2–3 named analysts, each a personality: Priya Shah (the skeptic: rewards candor, punishes spin), Tom Becker (the perma-bull: runs with a good story) and Elena Ruiz (the sector specialist: knows your plants, prices and rivals). Questions are chosen by what actually happened: a miss, a guide cut or raise, revenue or margin slips, a rival's price cut or win, leverage, a running initiative, a consequence that just came back, demand, the macro, the peer group. Each has 2–3 answers: **candid** (credibility up, the stock may dip), **spin** (lifts the stock today; costs credibility if the Street catches it next quarter) and **promise a target** (pops the stock; the promise goes into the consequence queue and comes due on a named quarter's results: kept raises credibility, broken drops it hard).
+  - **Credibility** is a visible 0–100 score with a letter grade. It moves on beats and misses against your own guide, the call's tone and answers, and promises kept or broken. It scales how much the Street believes your guide.
+  - **Sandbagging habit:** the Street tracks your average beat over your own guidance. A habit above the usual cushion lowers your valuation multiple (shown on the Street tab as the sandbagging discount).
+  - Guidance and credibility always get their own rows in "What moved the stock", and the guide and the call each get a line in "Your decisions at work" (measured by replaying the quarter with the usual cushion, or with prepared remarks only).
 - **Macro cycle and rates:** a hidden expansion → late → recession → recovery cycle. Rates drive borrowing costs, multiples and bank interest income.
 - **Capital structure:** credit rating, bond maturities, buybacks, dividends.
 - **Activists:** appear when the stock lags and cash sits idle. They push for spin-offs, buybacks or board seats. Proxy fights are a mini-game.
@@ -245,7 +251,7 @@ Channel stuffing, aggressive accounting estimates, deferred maintenance capex, c
 | M1 | Playable loop on the phone | Decision cards, earnings reveal, "What moved the stock" |
 | Fun pass | Variety and consequences | Situational cards, delayed consequences, three named rivals, quarterly headlines |
 | Core pass 2 | Steer, see, learn (§3a) | Strategic initiatives, operating scoreboard, "Your decisions at work", ~50-card balanced deck |
-| M2 | Earnings call + guidance credibility | |
+| M2 | Earnings call + guidance credibility | Guidance and tone before the call, 2–3 named analysts with results-driven questions, candid/spin/promise answers, visible credibility score, promises in the consequence queue, sandbagging multiple penalty (§10) |
 | M3 | Workforce: divisions, morale, attrition, comp, equity/dilution | Annual planning screen |
 | M4 | Exec team + delegation/auto policies | |
 | M5 | Capital structure + macro | Bonds, ratings, buybacks, dividends |
@@ -258,7 +264,20 @@ Channel stuffing, aggressive accounting estimates, deferred maintenance capex, c
 
 **Rule:** after M1 and every 2 milestones after that, do a real playtest on the phone. If it's not fun yet, fix the core before adding systems.
 
-## 16. Open questions
+## 16. Known issues
+
+Found in the core pass 2 playtest. Logged here to fix **after M2**, not before.
+
+1. **"First option on every card" plays as well as deliberate play.** Always tapping the first option scores about
+   as well as choosing carefully, so the option order may be biased (the first option may too often be the safe or
+   best one).
+2. **Deliberate play only ties the rivals.** Careful play should beat the peer group by 2–4 pts/yr of TSR in about
+   65% of games. Today it only ties them.
+3. **The R&D benchmark flag is red from Q1.** The scoreboard flags R&D % of revenue as out of range from the first
+   quarter. Either make it an intentional opening problem (with a briefing line and a way to fix it) or adjust the
+   starting R&D level or the range.
+
+## 17. Open questions
 - Working title: *The Street*, *Beat & Raise* or *Consensus*?
 - ~~Should rival companies react to you?~~ Yes: three named rivals since the fun pass.
 - Historical scenario starts (e.g., CEO in 2007)?

@@ -169,6 +169,7 @@ describe('dominance check in the balance report', () => {
       maxRecessionLeverage: 0,
       evMultiple: [],
       legacy: null,
+      earnings: [],
     }));
 
   it('flags a strategy that wins everywhere', () => {

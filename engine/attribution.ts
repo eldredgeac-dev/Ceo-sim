@@ -16,6 +16,8 @@ export type MoveCause =
   | 'balanceSheet' // cash, debt, reserves, share count
   | 'credibility' // credibility and sandbagging discount
   | 'surprise' // EPS beat or miss
+  | 'guidance' // next quarter's guide vs the Street's pre-call view
+  | 'call' // the earnings call: tone and answers
   | 'events' // litigation, recalls, failed programs
   | 'news' // news beyond the numbers (deal rumors, an investor day, a voluntary recall)
   | 'reversion' // last quarter's over- or under-reaction fading
@@ -48,7 +50,15 @@ export function explainMove(r: QuarterRecord, sp: StreetParams): MoveContributio
     prev = now;
   }
   const s = r.sentimentMove;
-  logs.push(['surprise', s.surprise], ['events', s.events], ['news', s.news ?? 0], ['reversion', s.reversion], ['noise', s.noise]);
+  logs.push(
+    ['surprise', s.surprise],
+    ['guidance', s.guidance ?? 0],
+    ['call', s.call ?? 0],
+    ['events', s.events],
+    ['news', s.news ?? 0],
+    ['reversion', s.reversion],
+    ['noise', s.noise],
+  );
 
   const capped = Math.log(1 + r.priceReturn);
   const raw = logs.reduce((a, [, x]) => a + x, 0);
