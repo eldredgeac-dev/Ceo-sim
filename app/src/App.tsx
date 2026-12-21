@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
-import { choose, closeQuarter, newSession, serialize, deserialize, startNextQuarter, type Session } from '../../game/session';
+import { choose, closeQuarter, newSession, serialize, deserialize, setOrders, startNextQuarter, type Session } from '../../game/session';
+import { withRecap } from '../../game/recap';
 import { loadGame, saveGame } from './storage';
 import { Nav, type Tab } from './components/bits';
 import { Briefing } from './screens/Briefing';
 import { Decision } from './screens/Decision';
-import { EarningsCall, WhatMoved } from './screens/Results';
+import { DecisionsAtWork, EarningsCall, WhatMoved } from './screens/Results';
+import { Strategy } from './screens/Strategy';
 import { CompanyTab, DecisionsTab, StreetTab, TeamTab } from './screens/Tabs';
 import { Start, TenureReview } from './screens/StartEnd';
 
@@ -13,7 +15,9 @@ type View =
   | { kind: 'start' }
   | { kind: 'main'; tab: Tab }
   | { kind: 'decision'; cardId: string; from: Tab }
+  | { kind: 'strategy'; from: Tab }
   | { kind: 'call' }
+  | { kind: 'recap' }
   | { kind: 'moved' }
   | { kind: 'end' };
 
@@ -94,7 +98,7 @@ export function App() {
     go({ kind: 'start' });
   };
   const closeTheQuarter = () => {
-    update(closeQuarter(s));
+    update(withRecap(closeQuarter(s)));
     go({ kind: 'call' });
   };
 
@@ -117,7 +121,19 @@ export function App() {
     case 'call':
       return (
         <div className="screen dark">
-          <EarningsCall session={s} onNext={() => go({ kind: 'moved' })} />
+          <EarningsCall session={s} onNext={() => go({ kind: 'recap' })} />
+        </div>
+      );
+    case 'recap':
+      return (
+        <div className="screen">
+          <DecisionsAtWork session={s} onNext={() => go({ kind: 'moved' })} />
+        </div>
+      );
+    case 'strategy':
+      return (
+        <div className="screen">
+          <Strategy session={s} onBack={() => go({ kind: 'main', tab: view.from })} onOrders={(o) => update(setOrders(s, o))} />
         </div>
       );
     case 'moved':
@@ -141,10 +157,11 @@ export function App() {
       );
     case 'main': {
       const open = (cardId: string) => go({ kind: 'decision', cardId, from: view.tab });
+      const openStrategy = () => go({ kind: 'strategy', from: view.tab });
       return (
         <div className="screen">
-          {view.tab === 'briefing' && <Briefing session={s} onOpenCard={open} onClose={closeTheQuarter} />}
-          {view.tab === 'decisions' && <DecisionsTab session={s} onOpenCard={open} />}
+          {view.tab === 'briefing' && <Briefing session={s} onOpenCard={open} onOpenStrategy={openStrategy} onClose={closeTheQuarter} />}
+          {view.tab === 'decisions' && <DecisionsTab session={s} onOpenCard={open} onOpenStrategy={openStrategy} />}
           {view.tab === 'company' && <CompanyTab session={s} />}
           {view.tab === 'street' && <StreetTab session={s} />}
           {view.tab === 'team' && <TeamTab onNewGame={newGame} />}

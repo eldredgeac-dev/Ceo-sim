@@ -192,7 +192,8 @@ export function playQuarter(
   // 1. Guidance: management's own no-surprise forecast of this quarter, shaded by its sandbag.
   const forecast = operateQuarter(state, decisions, zeroShocks(state.units.length), p);
   const guidance = forecast.income.adjustedEps * (1 - clamp(decisions.guidanceSandbag, -0.2, 0.5));
-  const { consensus } = formConsensus(state, guidance);
+  const investment = Math.max(0, decisions.extras?.investment ?? 0);
+  const { consensus } = formConsensus(state, guidance, investment);
 
   // 2. The quarter actually happens.
   const r = operateQuarter(state, decisions, shocks, p);
@@ -293,6 +294,7 @@ export function playQuarter(
       pricedLeverage,
       lastConsensus: consensus,
       lastGuidance: guidance,
+      lastInvestment: investment,
       lastSurprise: surprise,
       evMultiple: multiple,
       fairValuePerShare: perShare,

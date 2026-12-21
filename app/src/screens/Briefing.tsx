@@ -1,19 +1,45 @@
 import { useMemo } from 'react';
 import type { Session } from '../../../game/session';
 import { COMPANY, currentNotes, resolveCards, streetSetup } from '../../../game/session';
-import { cardView, choiceSummary } from '../../../game/cards';
+import { cardView, categoryOf, choiceSummary, isCore } from '../../../game/cards';
+import { CATEGORY_LABEL } from '../../../game/events';
+import { bandwidth, initiativeTitle, initiativeDef, running, withOrders } from '../../../game/initiatives';
+import { InitiativeProgress } from './Strategy';
 import { headlines } from '../../../game/news';
 import { dollars, grade, pctDelta, quarterLabel, quarterShort } from '../../../game/format';
 import { PriceChart } from '../components/PriceChart';
 import { Icon } from '../components/bits';
 
-export function Briefing({ session, onOpenCard, onClose }: { session: Session; onOpenCard: (id: string) => void; onClose: () => void }) {
+export function Briefing({
+  session,
+  onOpenCard,
+  onOpenStrategy,
+  onClose,
+}: {
+  session: Session;
+  onOpenCard: (id: string) => void;
+  onOpenStrategy: () => void;
+  onClose: () => void;
+}) {
   const s = session;
   const last = s.records[s.records.length - 1];
   const setup = useMemo(() => streetSetup(s.state, resolveCards(s).decisions), [s]);
   const news = useMemo(() => headlines(s), [s]);
   const notes = currentNotes(s);
   const decided = s.cards.filter((c) => c.choice !== null).length;
+  const list = withOrders(s);
+  // What the initiatives did last quarter: milestones, failures, completions.
+  const progressNews = s.initiatives.flatMap((a) =>
+    a.log.filter((e) => e.quarter === s.quarter - 1 && !/^(Started|Scaled up)/.test(e.text)).map((e) => ({ a, e })),
+  );
+  const active = running(list);
+  const o = s.orders;
+  const ordered = o.start.length + o.scale.length + o.kill.length;
+  const orderText = [
+    ...o.start.map((x) => `Start ${initiativeDef(x.defId).name.toLowerCase()}`),
+    ...o.scale.map((id) => `Scale up ${initiativeTitle(list.find((a) => a.id === id)!).toLowerCase()}`),
+    ...o.kill.map((id) => `Kill ${initiativeTitle(list.find((a) => a.id === id)!).toLowerCase()}`),
+  ].join('; ');
 
   return (
     <>
@@ -29,6 +55,16 @@ export function Briefing({ session, onOpenCard, onClose }: { session: Session; o
           <div className={`news-row ${h.tone}`} key={h.tag} data-testid="headline">
             <div className="news-tag">{h.tag}</div>
             <div className="news-text">{h.text}</div>
+          </div>
+        ))}
+        {progressNews.map(({ a, e }) => (
+          <div className={`news-row back ${e.tone}`} key={`${a.id}-${e.text}`} data-testid="strategy-news">
+            <div className="news-tag">Strategy</div>
+            <div>
+              <div className="news-text">
+                {initiativeTitle(a)}: {e.text}
+              </div>
+            </div>
           </div>
         ))}
         {notes.map((n) => (
@@ -78,11 +114,39 @@ export function Briefing({ session, onOpenCard, onClose }: { session: Session; o
         </div>
       </section>
 
+      <section className="decisions" aria-label="Strategic initiatives">
+        <div className="section-head">
+          <h2>Initiatives</h2>
+          <div className="small muted">
+            {active.length} of {bandwidth(s)} slots
+          </div>
+        </div>
+        {active.length === 0 ? (
+          <div className="init-empty small muted">No initiatives running. You are only reacting. Open the strategy slot to steer.</div>
+        ) : (
+          active.map((a) => (
+            <div className="panel init-panel" key={a.id}>
+              <InitiativeProgress session={s} a={a} />
+            </div>
+          ))
+        )}
+      </section>
+
       <section className="decisions">
         <div className="section-head">
           <h2>This quarter’s decisions</h2>
           <div className="small muted">Rest on autopilot</div>
         </div>
+        <button className={`card-link strategy-link${ordered ? ' done' : ''}`} onClick={onOpenStrategy} data-testid="strategy-card">
+          <div>
+            <div className="t">
+              <span className="tag-cat strategy">Strategy</span>
+              Start, scale or kill an initiative
+            </div>
+            <div className="s">{ordered ? orderText : `${active.length} of ${bandwidth(s)} management slots in use`}</div>
+          </div>
+          {ordered ? Icon.check : Icon.chevron}
+        </button>
         {s.cards.map((c) => {
           const v = cardView(s, c);
           const done = c.choice !== null;
@@ -91,6 +155,7 @@ export function Briefing({ session, onOpenCard, onClose }: { session: Session; o
               <div>
                 <div className="t">
                   {c.cause ? <span className="tag-back">Comes back</span> : null}
+                  {!c.cause && !isCore(c.kind) ? <span className="tag-cat">{CATEGORY_LABEL[categoryOf(c.kind)!]}</span> : null}
                   {v.title}
                 </div>
                 <div className="s">{done ? choiceSummary(s, c) : c.cause ? `From ${quarterLabel(c.cause.quarter)}: ${c.cause.choice}` : v.subtitle}</div>

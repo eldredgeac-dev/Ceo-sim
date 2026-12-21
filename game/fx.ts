@@ -68,7 +68,7 @@ export function shock(fx: Fx, id: string, key: keyof UnitShock, v: number): void
   u[key] = (u[key] ?? 0) + v;
 }
 
-export function add(fx: Fx, key: 'opex' | 'charge' | 'capex' | 'sentiment' | 'credibility', v: number): void {
+export function add(fx: Fx, key: 'opex' | 'charge' | 'capex' | 'sentiment' | 'credibility' | 'wcDays' | 'investment', v: number): void {
   const e = (fx.d.extras ??= {});
   e[key] = (e[key] ?? 0) + v;
 }

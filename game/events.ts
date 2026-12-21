@@ -14,9 +14,23 @@ import { mainRival, moveIn, peerTsr, rivalSpec } from './rivals';
 import type { CardState, Session } from './session';
 import { money } from './format';
 
+/** Balanced categories for the situational deck (core pass 2). */
+export type Category = 'customers' | 'supply' | 'people' | 'product' | 'competitors' | 'legal' | 'finance' | 'opportunity';
+export const CATEGORY_LABEL: Record<Category, string> = {
+  customers: 'Customers',
+  supply: 'Supply chain',
+  people: 'People',
+  product: 'Product & R&D',
+  competitors: 'Competitors',
+  legal: 'Regulatory & legal',
+  finance: 'Finance & capital',
+  opportunity: 'Opportunity',
+};
+
 export interface EventDef {
   /** 'event' cards are dealt by weight; 'consequence' cards only come back from earlier choices. */
   group: 'event' | 'consequence';
+  category: Category;
   /** 0 = not on offer; higher = likelier. */
   weight(s: Session): number;
   /** Pick the unit, rival and anything else the card is about. */
@@ -32,16 +46,16 @@ const SHORT: Record<string, string> = { adhesives: 'Adhesives', materials: 'Mate
 export const unitName = (id?: string) => COMPANY.units.find((u) => u.id === id)?.name ?? '';
 export const unitShort = (id?: string) => SHORT[id ?? ''] ?? unitName(id);
 /** Annual revenue of one of the player's units. */
-const ua = (s: Session, id?: string) => 4 * (s.state.units.find((u) => u.id === id)?.quarterlyRevenue ?? 0);
+export const ua = (s: Session, id?: string) => 4 * (s.state.units.find((u) => u.id === id)?.quarterlyRevenue ?? 0);
 const totalRevenue = (s: Session) => s.state.units.reduce((a, u) => a + 4 * u.quarterlyRevenue, 0);
 /** A dollar amount scaled to the company's size, rounded to $5M. */
-const amt = (s: Session, base: number) => Math.max(5, Math.round((base * totalRevenue(s)) / 10000 / 5) * 5);
-const leverage = (s: Session) => (ttmEbitda(s.state) > 0 ? netDebt(s.state) / ttmEbitda(s.state) : 0);
-const late = (s: Session) => s.state.regime === 'late' || s.state.regime === 'recession';
-const rivalName = (s: Session, c: CardState) => (c.rivalId ? rivalSpec(c.rivalId).short : 'A rival');
-const unitHealth = (s: Session, id?: string) => s.state.units.find((u) => u.id === id)?.health ?? 1;
+export const amt = (s: Session, base: number) => Math.max(5, Math.round((base * totalRevenue(s)) / 10000 / 5) * 5);
+export const leverage = (s: Session) => (ttmEbitda(s.state) > 0 ? netDebt(s.state) / ttmEbitda(s.state) : 0);
+export const late = (s: Session) => s.state.regime === 'late' || s.state.regime === 'recession';
+export const rivalName = (s: Session, c: CardState) => (c.rivalId ? rivalSpec(c.rivalId).short : 'A rival');
+export const unitHealth = (s: Session, id?: string) => s.state.units.find((u) => u.id === id)?.health ?? 1;
 
-function pickUnit(s: Session, rng: Rng): string {
+export function pickUnit(s: Session, rng: Rng): string {
   const total = totalRevenue(s);
   let x = rng.next() * total;
   for (const u of s.state.units) {
@@ -51,7 +65,7 @@ function pickUnit(s: Session, rng: Rng): string {
   return s.state.units[0]!.id;
 }
 
-function setUnitAndRival(s: Session, c: CardState, rng: Rng, unitId?: string) {
+export function setUnitAndRival(s: Session, c: CardState, rng: Rng, unitId?: string) {
   c.unitId = unitId ?? pickUnit(s, rng);
   c.rivalId = mainRival(s.rivals, c.unitId, rng).id;
 }
@@ -68,7 +82,7 @@ interface Spec {
   voices: [PersonId, string][];
 }
 
-function view(x: Spec): CardView {
+export function view(x: Spec): CardView {
   return {
     title: x.title,
     subtitle: x.subtitle,
@@ -83,10 +97,10 @@ function view(x: Spec): CardView {
   };
 }
 
-const opt = (id: string, label: string, action: string, note: string): CardOption => ({ id, label, action, note });
+export const opt = (id: string, label: string, action: string, note: string): CardOption => ({ id, label, action, note });
 
-const CUSTOMERS = ['Halvorsen Auto', 'Pacific Packaging', 'Meridian Aerospace', 'Corwin Building Products', 'Delta Appliance', 'Northgate Medical'];
-const customer = (c: CardState) => CUSTOMERS[Math.floor(Math.abs(c.data ?? 0)) % CUSTOMERS.length]!;
+export const CUSTOMERS = ['Halvorsen Auto', 'Pacific Packaging', 'Meridian Aerospace', 'Corwin Building Products', 'Delta Appliance', 'Northgate Medical'];
+export const customer = (c: CardState) => CUSTOMERS[Math.floor(Math.abs(c.data ?? 0)) % CUSTOMERS.length]!;
 
 // ------------------------------------------------------------------ the deck
 
@@ -94,6 +108,7 @@ export const EVENT_DEFS: Record<string, EventDef> = {
   // -------------------------------------------------------- pressure
   keyCustomer: {
     group: 'event',
+    category: 'customers',
     weight: (s) => {
       if (moveIn(s.rivals, 'courting', s.quarter - 1)) return 7;
       const raised = s.state.units.some((u) => u.priceIndex > 1.04);
@@ -143,6 +158,7 @@ export const EVENT_DEFS: Record<string, EventDef> = {
 
   supplierSpike: {
     group: 'event',
+    category: 'supply',
     weight: (s) => 0.8 + (s.state.regime === 'expansion' || s.state.regime === 'late' ? 0.8 : 0),
     setup: (s, c, rng) => setUnitAndRival(s, c, rng),
     view: (s, c) =>
@@ -178,6 +194,7 @@ export const EVENT_DEFS: Record<string, EventDef> = {
 
   qualityDefect: {
     group: 'event',
+    category: 'product',
     weight: (s) => 0.5 + 3 * (1 - Math.min(...s.state.units.map((u) => u.health))),
     setup: (s, c, rng) => {
       const worst = [...s.state.units].sort((a, b) => a.health - b.health)[0]!;
@@ -216,6 +233,7 @@ export const EVENT_DEFS: Record<string, EventDef> = {
 
   unionContract: {
     group: 'event',
+    category: 'people',
     weight: (s) => (s.quarter >= 1 ? 0.7 : 0),
     setup: (s, c, rng) => setUnitAndRival(s, c, rng),
     view: (s, c) =>
@@ -249,6 +267,7 @@ export const EVENT_DEFS: Record<string, EventDef> = {
 
   competitorPriceCut: {
     group: 'event',
+    category: 'competitors',
     weight: (s) => (moveIn(s.rivals, 'priceCut', s.quarter - 1) ? 9 : 0),
     setup: (s, c) => {
       const m = moveIn(s.rivals, 'priceCut', s.quarter - 1)!;
@@ -288,6 +307,7 @@ export const EVENT_DEFS: Record<string, EventDef> = {
 
   takeoverRumor: {
     group: 'event',
+    category: 'finance',
     weight: (s) => {
       if (s.quarter < 3) return 0;
       const player = (s.state.tsrUnits * s.state.street.price) / s.state.initialPrice;
@@ -328,6 +348,7 @@ export const EVENT_DEFS: Record<string, EventDef> = {
 
   deferMaintenance: {
     group: 'event',
+    category: 'supply',
     weight: (s) => 0.9 + (late(s) ? 0.8 : 0) + ((s.records.at(-1)?.surprise ?? 0) < 0 ? 0.8 : 0),
     setup: (s, c, rng) => {
       setUnitAndRival(s, c, rng);
@@ -364,6 +385,7 @@ export const EVENT_DEFS: Record<string, EventDef> = {
 
   hiringFreeze: {
     group: 'event',
+    category: 'people',
     weight: (s) => 0.6 + (late(s) ? 1.2 : 0),
     view: (s) =>
       view({
@@ -397,6 +419,7 @@ export const EVENT_DEFS: Record<string, EventDef> = {
 
   cyberAttack: {
     group: 'event',
+    category: 'legal',
     weight: () => 0.35,
     view: (s) =>
       view({
@@ -432,6 +455,7 @@ export const EVENT_DEFS: Record<string, EventDef> = {
 
   regulation: {
     group: 'event',
+    category: 'legal',
     weight: () => 0.5,
     setup: (s, c, rng) => setUnitAndRival(s, c, rng, 'adhesives'),
     view: (s) =>
@@ -467,6 +491,7 @@ export const EVENT_DEFS: Record<string, EventDef> = {
 
   tariffs: {
     group: 'event',
+    category: 'legal',
     weight: (s) => (s.state.regime === 'late' || s.state.regime === 'expansion' ? 0.7 : 0.2),
     setup: (s, c, rng) => setUnitAndRival(s, c, rng),
     view: (s, c) =>
@@ -501,6 +526,7 @@ export const EVENT_DEFS: Record<string, EventDef> = {
 
   talentPoach: {
     group: 'event',
+    category: 'people',
     weight: (s) => (moveIn(s.rivals, 'poachTalent', s.quarter - 1) ? 7 : 0.25),
     setup: (s, c, rng) => {
       const m = moveIn(s.rivals, 'poachTalent', s.quarter - 1);
@@ -545,6 +571,7 @@ export const EVENT_DEFS: Record<string, EventDef> = {
 
   distributorMerger: {
     group: 'event',
+    category: 'customers',
     weight: () => 0.5,
     setup: (s, c, rng) => setUnitAndRival(s, c, rng),
     view: (s, c) =>
@@ -580,6 +607,7 @@ export const EVENT_DEFS: Record<string, EventDef> = {
 
   capacityCrunch: {
     group: 'event',
+    category: 'supply',
     weight: (s) => 0.3 + ((s.records.at(-1)?.bookToBill ?? 1) > 1.01 ? 1.5 : 0) + (s.state.regime === 'expansion' || s.state.regime === 'recovery' ? 0.5 : 0),
     setup: (s, c, rng) => setUnitAndRival(s, c, rng),
     view: (s, c) =>
@@ -617,6 +645,7 @@ export const EVENT_DEFS: Record<string, EventDef> = {
 
   energySpike: {
     group: 'event',
+    category: 'supply',
     weight: (s) => 0.4 + (s.state.regime === 'late' ? 0.6 : 0),
     setup: (s, c, rng) => setUnitAndRival(s, c, rng, 'materials'),
     view: (s) =>
@@ -652,6 +681,7 @@ export const EVENT_DEFS: Record<string, EventDef> = {
 
   esgPush: {
     group: 'event',
+    category: 'legal',
     weight: () => 0.4,
     view: (s) =>
       view({
@@ -684,6 +714,7 @@ export const EVENT_DEFS: Record<string, EventDef> = {
 
   customerBankruptcy: {
     group: 'event',
+    category: 'customers',
     weight: (s) => 0.25 + (s.state.regime === 'recession' ? 1.2 : s.state.regime === 'late' ? 0.4 : 0),
     setup: (s, c, rng) => {
       setUnitAndRival(s, c, rng);
@@ -723,6 +754,7 @@ export const EVENT_DEFS: Record<string, EventDef> = {
 
   investorDay: {
     group: 'event',
+    category: 'finance',
     weight: (s) => (s.quarter >= 1 && s.quarter % 4 === 1 && !s.pending.some((p) => p.kind === 'promiseDue') ? 2.5 : 0),
     view: (s) => {
       const m = ebitdaMargin(s);
@@ -759,6 +791,7 @@ export const EVENT_DEFS: Record<string, EventDef> = {
   // -------------------------------------------------------- good news
   bigContract: {
     group: 'event',
+    category: 'opportunity',
     weight: (s) => 0.9 + (s.state.regime === 'expansion' || s.state.regime === 'recovery' ? 0.6 : 0),
     setup: (s, c, rng) => {
       setUnitAndRival(s, c, rng);
@@ -795,6 +828,7 @@ export const EVENT_DEFS: Record<string, EventDef> = {
 
   rivalStumbles: {
     group: 'event',
+    category: 'competitors',
     weight: (s) => (s.rivals.some((r) => (r.last?.events.length ?? 0) > 0) ? 6 : 0.25),
     setup: (s, c, rng) => {
       const hit = s.rivals.find((r) => (r.last?.events.length ?? 0) > 0);
@@ -838,6 +872,7 @@ export const EVENT_DEFS: Record<string, EventDef> = {
 
   acquisitionTarget: {
     group: 'event',
+    category: 'opportunity',
     weight: (s) => (s.quarter >= 1 ? 0.5 + (leverage(s) < 2 ? 0.6 : 0) : 0),
     setup: (s, c, rng) => {
       setUnitAndRival(s, c, rng);
@@ -884,6 +919,7 @@ export const EVENT_DEFS: Record<string, EventDef> = {
 
   stimulus: {
     group: 'event',
+    category: 'opportunity',
     weight: (s) => (s.state.regime === 'recession' || s.state.regime === 'recovery' ? 0.8 : 0.1),
     setup: (s, c, rng) => setUnitAndRival(s, c, rng),
     view: (s, c) =>
@@ -918,6 +954,7 @@ export const EVENT_DEFS: Record<string, EventDef> = {
 
   patentSuit: {
     group: 'event',
+    category: 'legal',
     weight: () => 0.35,
     setup: (s, c, rng) => setUnitAndRival(s, c, rng),
     view: (s, c) =>
@@ -948,6 +985,7 @@ export const EVENT_DEFS: Record<string, EventDef> = {
 
   commodityDrop: {
     group: 'event',
+    category: 'opportunity',
     weight: (s) => 0.4 + (s.state.regime === 'recession' ? 0.7 : 0),
     setup: (s, c, rng) => setUnitAndRival(s, c, rng),
     view: (s, c) =>
@@ -982,6 +1020,7 @@ export const EVENT_DEFS: Record<string, EventDef> = {
 
   productLaunch: {
     group: 'event',
+    category: 'product',
     weight: (s) => 0.5 + ((s.policy.rd.materials ?? 1) > 1.1 || (s.policy.rd.adhesives ?? 1) > 1.1 ? 1.2 : 0),
     setup: (s, c, rng) => {
       const best = [...s.state.units].sort((a, b) => b.capability / b.quarterlyRevenue - a.capability / a.quarterlyRevenue)[0]!;

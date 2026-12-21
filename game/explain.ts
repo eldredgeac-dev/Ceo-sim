@@ -6,7 +6,8 @@ import { ANALYSTS, type AnalystId } from './people';
 import { capitalize, dollars, grade, money } from './format';
 
 export interface MoveRow {
-  cause: MoveCause | 'other';
+  /** 'luck' is company-specific randomness, measured by replaying the quarter without it. */
+  cause: MoveCause | 'other' | 'luck';
   label: string;
   /** Percentage points of price return as a decimal (0.024 = +2.4 pts). */
   pts: number;
@@ -18,9 +19,11 @@ const EVENT_NAME: Record<EventKind, string> = {
   programFailure: 'Failed program',
 };
 
-function label(cause: MoveCause, pts: number, r: QuarterRecord, news?: string): string {
+function label(cause: MoveCause | 'luck', pts: number, r: QuarterRecord, news?: string): string {
   const up = pts >= 0;
   switch (cause) {
+    case 'luck':
+      return up ? 'Good luck' : 'Bad luck';
     case 'market': {
       if (up) return r.regime === 'recovery' ? 'Sector rebound' : 'Market rally';
       const down: Record<MacroRegime, string> = {
@@ -53,8 +56,10 @@ function label(cause: MoveCause, pts: number, r: QuarterRecord, news?: string): 
 }
 
 /** Noun phrases for the one-line story. */
-function phrase(cause: MoveCause | 'other', up: boolean, r: QuarterRecord, news?: string): string {
+function phrase(cause: MoveCause | 'other' | 'luck', up: boolean, r: QuarterRecord, news?: string): string {
   switch (cause) {
+    case 'luck':
+      return up ? 'good luck in demand, costs and trading' : 'bad luck in demand, costs and trading';
     case 'market':
       if (up) return 'a market rally';
       return r.regime === 'late' ? 'rate fears across industrials' : r.regime === 'recession' ? 'recession fears' : 'a market pullback';
@@ -81,16 +86,28 @@ function phrase(cause: MoveCause | 'other', up: boolean, r: QuarterRecord, news?
   }
 }
 
+/** Rows in "What moved it" (one more when market and luck have their own lines). */
 const MAX_ROWS = 6;
 const MIN_PTS = 0.0005;
 
-/** The rows of the "What moved it" chart: they add up exactly to the price change. */
-export function moveRows(r: QuarterRecord, news?: string): MoveRow[] {
-  const parts = explainMove(r, STREET);
-  const significant = parts.filter((p) => Math.abs(p.pct) >= MIN_PTS).sort((a, b) => Math.abs(b.pct) - Math.abs(a.pct));
-  const shown = significant.slice(0, MAX_ROWS - 1);
+/** Causes that are not the player's doing, always shown on their own line. */
+const OUTSIDE = new Set(['market', 'luck']);
+
+/**
+ * The rows of the "What moved it" chart: they add up exactly to the price change. With `moved`
+ * (the quarter replayed without company-specific luck, by cause, plus the luck itself), the market
+ * and luck always get their own lines, so randomness is labeled, not hidden in other rows.
+ */
+export function moveRows(r: QuarterRecord, news?: string, moved?: { cause: string; pct: number }[]): MoveRow[] {
+  const parts = (moved ?? explainMove(r, STREET)) as { cause: MoveCause | 'luck'; pct: number }[];
+  const fixed = moved ? parts.filter((p) => OUTSIDE.has(p.cause)) : [];
+  const significant = parts
+    .filter((p) => !fixed.includes(p) && Math.abs(p.pct) >= MIN_PTS)
+    .sort((a, b) => Math.abs(b.pct) - Math.abs(a.pct));
+  // Market and luck take their own rows; keep room for four other causes and "everything else".
+  const shown = [...fixed, ...significant.slice(0, MAX_ROWS - 1 - (fixed.length ? 1 : 0))];
   const restTotal = parts.filter((p) => !shown.includes(p)).reduce((a, p) => a + p.pct, 0);
-  const rows: MoveRow[] = shown.map((p) => ({ cause: p.cause, label: label(p.cause, p.pct, r), pts: p.pct }));
+  const rows: MoveRow[] = shown.map((p) => ({ cause: p.cause, label: label(p.cause, p.pct, r, news), pts: p.pct }));
   if (Math.abs(restTotal) >= MIN_PTS) rows.push({ cause: 'other', label: 'Everything else', pts: restTotal });
   // Positives first (largest first), then negatives (smallest first), as on the design.
   const pos = rows.filter((x) => x.pts >= 0).sort((a, b) => b.pts - a.pts);

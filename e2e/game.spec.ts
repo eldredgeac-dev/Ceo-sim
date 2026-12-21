@@ -10,15 +10,35 @@ const start = async (page: Page, seed = 7) => {
 const playQuarter = async (page: Page) => {
   await page.getByTestId('close-quarter').click();
   await page.getByTestId('answer').click();
+  await page.getByTestId('recap-next').click();
   await page.getByTestId('next-quarter').click();
 };
+
+/** The phase of the saved game in IndexedDB (saves are async; wait for one to land before reloading). */
+const savedPhase = (page: Page) =>
+  page.evaluate(
+    () =>
+      new Promise<string | null>((resolve) => {
+        const req = indexedDB.open('the-street', 1);
+        req.onerror = () => resolve(null);
+        req.onsuccess = () => {
+          const db = req.result;
+          const get = db.transaction('saves', 'readonly').objectStore('saves').get('current');
+          get.onsuccess = () => {
+            db.close();
+            resolve(get.result ? (JSON.parse(get.result as string) as { phase: string }).phase : null);
+          };
+          get.onerror = () => resolve(null);
+        };
+      }),
+  );
 
 const noSideways = async (page: Page) => {
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   expect(overflow).toBeLessThanOrEqual(0);
 };
 
-test('briefing shows the price, chart, Street view and 3 decision cards', async ({ page }) => {
+test('briefing shows the price, chart, Street view and 3 slots: strategy plus 2 decision cards', async ({ page }) => {
   await start(page);
   await expect(page.getByText('Minnesota Coatings & Adhesives')).toBeVisible();
   await expect(page.getByTestId('quarter-label')).toHaveText('Year 1, Q1');
@@ -28,7 +48,8 @@ test('briefing shows the price, chart, Street view and 3 decision cards', async 
   expect(await chart.locator('[data-candle]').count()).toBeGreaterThanOrEqual(25);
   await expect(chart.locator('[data-earnings]').first()).toBeAttached();
   await expect(page.getByTestId('street-eps')).toHaveText(/^\$\d+\.\d{2}$/);
-  await expect(page.getByTestId('decision-card')).toHaveCount(3);
+  await expect(page.getByTestId('strategy-card')).toBeVisible();
+  await expect(page.getByTestId('decision-card')).toHaveCount(2);
   await expect(page.getByRole('navigation', { name: 'Sections' }).getByRole('button')).toHaveCount(5);
   await noSideways(page);
 });
@@ -50,7 +71,7 @@ test('a decision card previews its effect and records the choice', async ({ page
   const first = page.getByTestId('decision-card').first();
   const title = (await first.locator('.t').textContent())!;
   await first.click();
-  await expect(page.getByText('Decision 1 of 3')).toBeVisible();
+  await expect(page.getByText('Decision 1 of 2')).toBeVisible();
   await expect(page.getByTestId('impact')).toContainText('EPS, next 4 quarters');
   await expect(page.getByTestId('impact')).toContainText('Likely Street reaction');
   const options = page.locator('.seg');
@@ -71,7 +92,12 @@ test('the quarter plays through the earnings call and "What moved the stock"', a
   await expect(page.getByTestId('call-eps')).toContainText(/beat|miss/);
   await noSideways(page);
   await page.getByTestId('answer').click();
+  await expect(page.getByText('Your decisions at work')).toBeVisible();
+  await page.getByTestId('recap-next').click();
   await expect(page.getByText('Q1 results are in')).toBeVisible();
+  // Randomness is labeled: the market and luck each get their own line.
+  await expect(page.locator('[data-testid=move-row][data-cause=market]')).toHaveCount(1);
+  await expect(page.locator('[data-testid=move-row][data-cause=luck]')).toHaveCount(1);
   // The rows add up to the total, and the total is the headline move.
   const pts = await page.locator('[data-testid=move-row] strong').evaluateAll((els) => els.map((e) => Number(e.getAttribute('data-pts'))));
   expect(pts.length).toBeGreaterThanOrEqual(2);
@@ -88,6 +114,7 @@ test('a saved game resumes after a reload', async ({ page }) => {
   await start(page);
   await playQuarter(page);
   const price = await page.getByTestId('share-price').textContent();
+  await expect.poll(() => savedPhase(page)).toBe('briefing');
   await page.reload();
   await expect(page.getByTestId('continue')).toHaveText('Continue: Year 1, Q2');
   await page.getByTestId('continue').click();
@@ -99,6 +126,7 @@ test('a reload during the results picks up at "What moved the stock"', async ({ 
   await start(page);
   await page.getByTestId('close-quarter').click();
   await expect(page.getByText('Q1 earnings call')).toBeVisible();
+  await expect.poll(() => savedPhase(page)).toBe('results');
   await page.reload();
   await page.getByTestId('continue').click();
   await expect(page.getByText('Q1 results are in')).toBeVisible();
@@ -187,5 +215,45 @@ test('an earlier choice comes back, naming the decision', async ({ page }) => {
   const tag = page.locator('.tag-back').first();
   if ((await page.getByTestId('comes-back').count()) > 0) await expect(note).toContainText(/From Year \d, Q\d: /);
   else await expect(tag.locator('xpath=../..')).toContainText(/From Year \d, Q\d: /);
+  await noSideways(page);
+});
+
+test('the strategy slot starts an initiative, the briefing tracks it, and the recap measures it', async ({ page }) => {
+  await start(page, 5);
+  await page.getByTestId('strategy-card').click();
+  await expect(page.getByRole('heading', { name: 'Strategy' })).toBeVisible();
+  await expect(page.getByTestId('strategy-menu-item')).toHaveCount(12);
+  const pricing = page.getByTestId('strategy-menu-item').filter({ hasText: 'Pricing excellence' });
+  await pricing.locator('summary').click();
+  await pricing.getByTestId('start-initiative').click();
+  await expect(page.getByTestId('initiative-running')).toHaveCount(1);
+  await expect(page.getByTestId('bandwidth')).toContainText('1 of 2');
+  await noSideways(page);
+  await page.getByRole('button', { name: 'Back to briefing' }).click();
+  await expect(page.getByTestId('strategy-card')).toContainText('Start pricing excellence');
+  const bar = page.getByTestId('initiative-progress');
+  await expect(bar).toContainText('Pricing excellence');
+  await expect(bar).toContainText('Next: Deal desk set up');
+  await page.getByTestId('close-quarter').click();
+  await page.getByTestId('answer').click();
+  const item = page.getByTestId('recap-item').filter({ hasText: 'Pricing excellence' });
+  await expect(item).toContainText(/revenue, .* EPS, .* margin/);
+  await expect(item).toContainText('Running');
+  await noSideways(page);
+  await page.getByTestId('recap-next').click();
+  await page.getByTestId('next-quarter').click();
+  await expect(page.getByTestId('initiative-progress')).toContainText('1 of 4 qtrs');
+});
+
+test('the Company tab is an operating scoreboard with trends and flags', async ({ page }) => {
+  await start(page);
+  for (let q = 0; q < 3; q++) await playQuarter(page);
+  await page.getByRole('navigation', { name: 'Sections' }).getByRole('button', { name: 'Company' }).click();
+  await expect(page.getByTestId('kpi')).toHaveCount(10);
+  await expect(page.locator('[data-metric=rdPct]')).toContainText('R&D % of revenue');
+  expect(await page.locator('.spark polyline').count()).toBe(10);
+  // This company spends above the industrial R&D range, so the scoreboard flags it.
+  await expect(page.getByTestId('kpi-flag').filter({ hasText: 'R&D at' })).toContainText('above the 2–4.5% industrial range');
+  await expect(page.getByTestId('rd-projects').locator('tbody tr').first()).toBeVisible();
   await noSideways(page);
 });
