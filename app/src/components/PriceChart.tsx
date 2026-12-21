@@ -3,6 +3,7 @@ import type { Session } from '../../../game/session';
 import { tenureTsr } from '../../../game/session';
 import { chartData, priceTicks, type Range } from '../../../game/chart';
 import { pctDelta } from '../../../game/format';
+import { rivalSpec } from '../../../game/rivals';
 
 const RANGES: Range[] = ['1M', '6M', '1Y', 'Tenure'];
 // Geometry from design/1-briefing.html: 316px plot plus a 34px price gutter.
@@ -27,8 +28,8 @@ export function PriceChart({ session, ticker }: { session: Session; ticker: stri
   if (cs.length === 0) {
     body = <div className="chart-empty">Your tenure starts this quarter.</div>;
   } else {
-    const lo = Math.min(...cs.map((c) => Math.min(c.l, c.peer, c.ma)));
-    const hi = Math.max(...cs.map((c) => Math.max(c.h, c.peer, c.ma)));
+    const lo = Math.min(...cs.map((c) => Math.min(c.l, c.ma, ...c.rivals)));
+    const hi = Math.max(...cs.map((c) => Math.max(c.h, c.ma, ...c.rivals)));
     const ticks = priceTicks(lo, hi).filter((t) => t >= lo - (hi - lo) * 0.15 && t <= hi + (hi - lo) * 0.15);
     const yMin = Math.min(lo, ticks[0] ?? lo);
     const yMax = Math.max(hi, ticks[ticks.length - 1] ?? hi);
@@ -48,7 +49,7 @@ export function PriceChart({ session, ticker }: { session: Session; ticker: stri
         className="chart-svg"
         viewBox={`0 0 ${W} ${H}`}
         role="img"
-        aria-label={`${ticker} ${range === 'Tenure' ? 'tenure' : range} price chart: ${data.period.toLowerCase()} candles from $${first.o.toFixed(2)} to $${last.c.toFixed(2)}, ${data.maLabel}, peer line and earnings dates`}
+        aria-label={`${ticker} ${range === 'Tenure' ? 'tenure' : range} price chart: ${data.period.toLowerCase()} candles from $${first.o.toFixed(2)} to $${last.c.toFixed(2)}, ${data.maLabel}, rival lines rebased to the same start, and earnings dates`}
         data-testid="price-chart"
       >
         {ticks.map((t) => (
@@ -59,7 +60,18 @@ export function PriceChart({ session, ticker }: { session: Session; ticker: stri
             </text>
           </g>
         ))}
-        <polyline points={line((i) => y(cs[i]!.peer))} fill="none" stroke="var(--night-dim)" strokeWidth={1.2} strokeDasharray="3 3" />
+        {session.rivals.map((r, k) => (
+          <polyline
+            key={r.id}
+            data-rival={r.id}
+            points={line((i) => y(cs[i]!.rivals[k]!))}
+            fill="none"
+            stroke={rivalSpec(r.id).color}
+            strokeWidth={1.1}
+            strokeDasharray="3 2"
+            opacity={0.85}
+          />
+        ))}
         {cs.map((c, i) => {
           const up = c.c >= c.o;
           const color = up ? 'var(--up)' : 'var(--down)';
@@ -114,10 +126,12 @@ export function PriceChart({ session, ticker }: { session: Session; ticker: stri
           <span className="swatch-ma" />
           {data.maLabel}
         </span>
-        <span>
-          <span className="swatch-peer" />
-          Peers
-        </span>
+        {session.rivals.map((r) => (
+          <span key={r.id}>
+            <span className="peer-swatch" style={{ borderTopColor: rivalSpec(r.id).color, borderTopStyle: 'dashed' }} />
+            {rivalSpec(r.id).ticker}
+          </span>
+        ))}
         <span className="tenure">
           {session.quarter === 0 ? 'Tenure starts now' : `Tenure ${pctDelta(tsr.player)}${tsr.annualized ? '/yr' : ''} vs. peers ${pctDelta(tsr.peers)}`}
         </span>

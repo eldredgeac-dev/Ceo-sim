@@ -26,7 +26,7 @@ export function Decision({
 
   const eps = p.with.eps4 - p.without.eps4;
   const rev = p.with.revenue4 / p.without.revenue4 - 1;
-  const reaction = p.with.valueAfterQuarter / p.without.valueAfterQuarter - 1;
+  const reaction = (p.with.valueAfterQuarter / p.without.valueAfterQuarter) * Math.exp(p.with.news - p.without.news) - 1;
   const r0 = creditRating(p.with.leverageNow);
   const r1 = creditRating(p.with.leverageAfter);
 

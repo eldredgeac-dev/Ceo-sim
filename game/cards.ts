@@ -7,7 +7,11 @@ import { minOperatingCash, netDebt, ttmEbitda } from '../engine/metrics';
 import type { CompanyState, Decisions } from '../engine/types';
 import type { CardState, Policy, Session } from './session';
 import { industrialCompany as COMPANY } from '../data/industrial';
-import { money } from './format';
+import { money, quarterLabel } from './format';
+import { SITUATION_DEFS } from './consequences';
+import { EVENT_DEFS } from './events';
+import type { Fx } from './fx';
+import { rivalSpec } from './rivals';
 import type { PersonId } from './people';
 
 export type CardKind =
@@ -68,6 +72,18 @@ const pctLabel = (x: number) => `${sign(x)}${Math.round(Math.abs(x) * 100)}%`;
 const leverageOf = (s: CompanyState) => (ttmEbitda(s) > 0 ? netDebt(s) / ttmEbitda(s) : 0);
 const spareCash = (s: CompanyState) => Math.floor(Math.max(0, s.balance.cash - minOperatingCash(s)) / 50) * 50;
 
+/** How the rivals in a unit usually answer a price move. */
+function rivalHabits(s: Session, unitId: string, cut: boolean): string {
+  const big = [...s.rivals].sort((a, b) => (b.state.units.find((u) => u.id === unitId)?.quarterlyRevenue ?? 0) - (a.state.units.find((u) => u.id === unitId)?.quarterlyRevenue ?? 0));
+  const [a, b] = big.map((r) => rivalSpec(r.id));
+  if (!a || !b) return '';
+  const habit = (x: typeof a) =>
+    cut
+      ? x.style === 'undercutter' ? `${x.short} will almost surely follow a cut` : x.style === 'matcher' ? `${x.short} usually follows` : `${x.short} rarely bothers`
+      : x.style === 'matcher' ? `${x.short} usually matches a raise` : x.style === 'undercutter' ? `${x.short} often undercuts` : `${x.short} tends to sit still and take share`;
+  return `${habit(a)}; ${habit(b)}. Matching cuts your share loss, undercutting adds to it.`;
+}
+
 /** Levels a standing order can be set to, as multiples of baseline, minus the current one. */
 function levelOptions(current: number, levels: number[], verb: (x: number) => string, note: (x: number) => string): CardOption[] {
   return levels
@@ -90,9 +106,12 @@ export const CARD_DEFS: Record<CardKind, CardDef> = {
         subtitle: cut ? 'Rivals are discounting to hold volume.' : 'Input costs are up. Sales wants a list-price move.',
         context: 'Pricing: shows in revenue this quarter',
         headline: cut ? `Cut ${unitName(c.unitId)} list prices` : `Raise ${unitName(c.unitId)} list prices`,
-        body: cut
-          ? 'A price cut defends volume in a downturn, but it comes straight out of margin and is hard to take back.'
-          : 'A raise lifts revenue and margin this quarter. Customers move some orders to rivals over the next few quarters, and the bigger the raise, the more they move.',
+        body:
+          (cut
+            ? 'A price cut defends volume in a downturn, but it comes straight out of margin and is hard to take back.'
+            : 'A raise lifts revenue and margin this quarter. Customers move some orders to rivals over the next few quarters, and the bigger the raise, the more they move.') +
+          ' ' +
+          rivalHabits(s, c.unitId!, cut),
         question: cut ? 'How deep' : 'How much',
         options: steps.map((x) => ({
           id: `p${x}`,
@@ -371,7 +390,18 @@ export const CARD_DEFS: Record<CardKind, CardDef> = {
   },
 };
 
+export const isCore = (kind: string): kind is CardKind => kind in CARD_DEFS;
+
+/** The card as the player sees it, whichever deck it comes from. */
 export function cardView(s: Session, c: CardState): CardView {
+  if (!isCore(c.kind)) {
+    const def = SITUATION_DEFS[c.kind];
+    if (!def) throw new Error(`Unknown card ${c.kind}`);
+    const v = def.view(s, c);
+    if (c.cause) v.context = `Comes back from ${quarterLabel(c.cause.quarter)}: “${c.cause.choice}”`;
+    if (!v.suggested) v.suggested = v.options[0]?.id;
+    return v;
+  }
   const v = CARD_DEFS[c.kind].view(s, c);
   if (!v.suggested) {
     // Standing orders open on the next step up from today's level, where there is one.
@@ -382,10 +412,43 @@ export function cardView(s: Session, c: CardState): CardView {
   return v;
 }
 
-/** Deal up to 3 cards for the coming quarter, deterministic from the seed and quarter. */
-export function drawCards(s: Session): CardState[] {
+/** Standing-order changes (core levers only), applied before the autopilot builds the quarter. */
+export function applyCardPolicy(s: Session, c: CardState, policy: Policy): void {
+  if (!isCore(c.kind) || !c.choice || c.choice === 'pass') return;
+  CARD_DEFS[c.kind].applyPolicy?.(c, c.choice, policy, s.state);
+}
+
+/** This quarter's effects. Situational cards always resolve: an undecided one takes its default. */
+export function applyCardQuarter(fx: Fx, c: CardState): void {
+  if (isCore(c.kind)) {
+    if (c.choice && c.choice !== 'pass') CARD_DEFS[c.kind].applyQuarter?.(c, c.choice, fx.d, fx.s.state);
+    return;
+  }
+  SITUATION_DEFS[c.kind]!.apply(fx, c, c.choice ?? 'pass');
+}
+
+/** Quarters a dealt event card sits out before it can come again ("no repeats within 4 quarters"). */
+export const EVENT_COOLDOWN = 4;
+/** Core levers rotate too, a little faster. */
+export const CORE_COOLDOWN = 3;
+/** One core lever a quarter, the rest situations. */
+export const CARDS_PER_QUARTER = 3;
+
+const recentlyDealt = (s: Session, kind: string, cooldown: number) => {
+  const last = s.dealt[kind];
+  return last !== undefined && s.quarter - last <= cooldown;
+};
+
+/**
+ * Deal the coming quarter: one core lever (pricing, budgets, capital returns, guidance) and two
+ * situations. Consequence cards that came due take situation slots first. Deterministic from the
+ * seed, the quarter and the state of the game.
+ */
+export function drawCards(s: Session, due: CardState[] = []): CardState[] {
   const rng = new Rng(s.seed * 7919 + s.quarter * 104729 + 13);
-  const candidates: { c: CardState; score: number }[] = [];
+
+  // Core lever: highest priority x jitter among those not dealt recently.
+  const core: { c: CardState; score: number; fresh: boolean }[] = [];
   for (const [kind, def] of Object.entries(CARD_DEFS) as [CardKind, CardDef][]) {
     const unitId = def.perUnit ? COMPANY.units[Math.floor(rng.next() * COMPANY.units.length)]!.id : undefined;
     const p = def.priority(s, unitId);
@@ -394,10 +457,32 @@ export function drawCards(s: Session): CardState[] {
     const c: CardState = { id: `${s.quarter}-${kind}`, kind, choice: null };
     if (unitId) c.unitId = unitId;
     if (def.amount) c.amount = def.amount(s);
-    candidates.push({ c, score: p * jitter });
+    core.push({ c, score: p * jitter, fresh: !recentlyDealt(s, kind, CORE_COOLDOWN) });
   }
-  candidates.sort((a, b) => b.score - a.score);
-  return candidates.slice(0, 3).map((x) => x.c);
+  core.sort((a, b) => Number(b.fresh) - Number(a.fresh) || b.score - a.score);
+  const cards: CardState[] = core.length ? [core[0]!.c] : [];
+
+  // Situations: what came due first, then a weighted draw without replacement.
+  const slots = CARDS_PER_QUARTER - cards.length;
+  const events = due.slice(0, slots);
+  const pool = Object.entries(EVENT_DEFS)
+    .filter(([kind]) => !recentlyDealt(s, kind, EVENT_COOLDOWN) && !events.some((e) => e.kind === kind))
+    .map(([kind, def]) => ({ kind, def, w: def.weight(s) }))
+    .filter((x) => x.w > 0);
+  while (events.length < slots && pool.length > 0) {
+    const total = pool.reduce((a, x) => a + x.w, 0);
+    let r = rng.next() * total;
+    let i = 0;
+    for (; i < pool.length - 1; i++) {
+      r -= pool[i]!.w;
+      if (r <= 0) break;
+    }
+    const pick = pool.splice(i, 1)[0]!;
+    const c: CardState = { id: `${s.quarter}-${pick.kind}`, kind: pick.kind, choice: null };
+    pick.def.setup?.(s, c, rng);
+    events.push(c);
+  }
+  return [...cards, ...events];
 }
 
 /** Short summary of a decided card, for the briefing list. */
@@ -406,4 +491,12 @@ export function choiceSummary(s: Session, c: CardState): string {
   if (c.choice === 'pass') return v.passSummary;
   const o = v.options.find((x) => x.id === c.choice);
   return o ? o.action : v.passSummary;
+}
+
+/** The label of a choice as its button read (for "comes back" causes). */
+export function choiceLabel(s: Session, c: CardState): string {
+  const v = cardView(s, c);
+  const choice = c.choice ?? 'pass';
+  if (choice === 'pass') return v.passLabel;
+  return v.options.find((x) => x.id === choice)?.action ?? v.passLabel;
 }

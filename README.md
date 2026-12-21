@@ -2,14 +2,20 @@
 
 CEO/CFO career simulator. See [GAME_DESIGN.md](GAME_DESIGN.md) for the design.
 
-## Status: M1 (playable quarterly loop on the phone)
+## Status: M1 + fun pass (playtest before M2)
 
-A 5-year Quick Play tenure as CEO of Minnesota Coatings & Adhesives. Each quarter:
+A 5-year Quick Play tenure as CEO of Minnesota Coatings & Adhesives, against three named rivals. Each quarter:
 
-1. **Briefing:** share price, candlestick chart (1M / 6M / 1Y / tenure, 8-period average, peer line, earnings dates), the Street's EPS estimate, your guidance, credibility, the economy, and 3 decision cards.
+1. **Briefing:** three headlines (economy, a rival, the sector), any earlier choices that came back, the share price, a candlestick chart (1M / 6M / 1Y / tenure, 8-period average, the rivals rebased to your start, earnings dates), the Street's EPS estimate, your guidance, credibility, and 3 cards: one core lever and two situations.
 2. **Decision:** one card per screen. Each option shows a no-surprise forecast against passing: EPS and revenue over the next 4 quarters, leverage, credit rating, likely Street reaction. Everything you don't decide runs on autopilot.
 3. **Earnings call:** EPS and revenue against the Street, next quarter's guide, one analyst question. Live Q&A is M2; for now there is one neutral answer.
 4. **What moved the stock:** the quarter's price move split into causes that add up exactly to the move (`engine/attribution.ts`).
+
+**Situations** (`game/events.ts`): 25 event cards drawn by the state of the game (macro phase, margins, leverage, org health, recent choices, what the rivals just did). Examples: a key customer threatening to leave, a supplier price spike, a quality defect, a union contract, a rival's price cut, a takeover rumor, a big contract, a rival stumbling, a bolt-on for sale. Each has two or three real choices plus a default that is what happens if you let it ride. A situation never comes back within 4 quarters.
+
+**Consequences** (`game/consequences.ts`): many choices schedule a delayed effect that resolves 1–4 quarters later as its own card (strike, plant outage, a margin promise coming due, integration trouble) or as a headline. Each one names the decision that caused it. The Decisions tab lists what could still come back.
+
+**Rivals** (`game/rivals.ts`): Vantrell (matches price moves), Ostrander (opportunist: picks off customers and engineers), Bramwell (leveraged discounter). Each is a full engine company in the same macro world with its own luck. They answer your price moves (match, hold or undercut), start price cuts, court your customers, poach engineers and bid for the same deals. They are the peer group for TSR, on the chart and on the Street tab.
 
 The game saves after every step (IndexedDB, with a localStorage fallback) and resumes where you left off. The target screens are in [design/](design/).
 
@@ -22,10 +28,15 @@ engine/   pure TypeScript, deterministic (seeded RNG), no UI deps
   sim.ts          createCompany, playQuarter, runGame (with an optional successor: the legacy window)
   attribution.ts  "What moved the stock": price move split by cause
 game/     the playable session on top of the engine (no DOM)
-  session.ts  new game, autopilot policy, close quarter, previews, save format
-  cards.ts    decision cards, each mapped to an engine lever
-  chart.ts    daily price path that lands on each quarter-end price
-  explain.ts  earnings-call numbers, move labels and the one-line story
+  session.ts       new game, autopilot policy, close quarter, previews, save format
+  cards.ts         core levers (pricing, budgets, capital returns, guidance) and the dealer
+  events.ts        25 situational cards
+  consequences.ts  delayed effects of past choices: cards and headlines
+  rivals.ts        three rival companies and how they behave
+  news.ts          the briefing's three headlines
+  fx.ts            what a choice does: engine extras, rival effects, scheduled consequences
+  chart.ts         daily price path that lands on each quarter-end price
+  explain.ts       earnings-call numbers, move labels and the one-line story
 app/      React + TypeScript + Vite PWA (phone-first)
 data/     industrial company (2 BUs) and all tuning parameters
 bots/     4 strategies + 2 lever probes, batch harness, benchmarks check, balance report

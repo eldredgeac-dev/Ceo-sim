@@ -1,5 +1,6 @@
 import type { Session } from '../../../game/session';
 import { COMPANY, TENURE_QUARTERS, tenureTsr } from '../../../game/session';
+import { RIVAL_SPECS, rivalSpec, rivalTsr } from '../../../game/rivals';
 import { dollars, grade, pctDelta, quarterLabel } from '../../../game/format';
 import { Row } from '../components/bits';
 
@@ -9,14 +10,15 @@ export function Start({ saved, onNew, onContinue }: { saved: Session | null; onN
       <section className="title-block">
         <div className="game-title">The Street</div>
         <p className="lede">
-          You’re the new CEO of {COMPANY.name}. Run it quarter by quarter for {TENURE_QUARTERS / 4} years, and beat the peers on total
-          shareholder return.
+          You’re the new CEO of {COMPANY.name}. Run it quarter by quarter for {TENURE_QUARTERS / 4} years, and beat your rivals,{' '}
+          {RIVAL_SPECS.map((r) => r.short).join(', ').replace(/, ([^,]*)$/, ' and $1')}, on total shareholder return.
         </p>
       </section>
       <div className="page">
         <div className="panel">
           <Row label="Company">{COMPANY.ticker}, two business units</Row>
-          <Row label="Each quarter">Three decisions, then earnings</Row>
+          <Row label="Each quarter">One lever and two situations</Row>
+          <Row label="Your choices">Some come back later</Row>
           <Row label="Everything else">Runs on autopilot</Row>
         </div>
       </div>
@@ -58,6 +60,11 @@ export function TenureReview({ session, onNew }: { session: Session; onNew: () =
       <div className="page">
         <div className="panel">
           <Row label="Peers, per year">{pctDelta(t.peers)}</Row>
+          {session.rivals.map((r) => (
+            <Row key={r.id} label={`${rivalSpec(r.id).name}`}>
+              {pctDelta(Math.pow(rivalTsr(r, session.quarter), 1 / t.years) - 1)}
+            </Row>
+          ))}
           <Row label="Share price">
             {dollars(session.state.initialPrice)} to {dollars(session.state.street.price)}
           </Row>

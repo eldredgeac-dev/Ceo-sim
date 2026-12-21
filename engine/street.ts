@@ -80,7 +80,8 @@ export function fairValuePerShare(v: ValuationInputs, sp: StreetParams): { perSh
   const excessCash = Math.max(0, v.cash - v.minCash);
   const equity = ev - v.debt - v.otherLiabilities + operatingCash + (1 - sp.idleCashHaircut) * excessCash;
   // A distressed equity still has option value: floor at a small fraction of book-free value.
-  const perShare = Math.max(equity, 0.02 * ev) / v.shares;
+  // Never quite zero: a penny a share keeps log returns finite for a wiped-out equity.
+  const perShare = Math.max(equity, 0.02 * ev, 0.01 * v.shares) / v.shares;
   return { perShare, multiple };
 }
 

@@ -74,6 +74,53 @@ const policies: { name: string; policy: Policy }[] = [
 ];
 const SEEDS = [1, 2, 3, 42, 777, 2026];
 
+/** Fuzz with the event-card extras: one-off costs, charges, acquisitions, unit shocks. */
+function extrasPolicy(seed: number): Policy {
+  const base = fuzzPolicy(seed);
+  const rng = new Rng(seed + 1);
+  return (s: CompanyState): Decisions => {
+    const d = base(s);
+    const unitId = s.config.units[Math.floor(rng.next() * s.config.units.length)]!.id;
+    d.extras = {
+      opex: (rng.next() - 0.3) * 200,
+      charge: rng.next() < 0.3 ? rng.next() * 300 : 0,
+      capex: rng.next() * 150,
+      acquisition: rng.next() < 0.15 ? { unitId, price: 200 + rng.next() * 1500, annualRevenue: 100 + rng.next() * 800 } : undefined,
+      units: {
+        [unitId]: {
+          volume: (rng.next() - 0.5) * 0.1,
+          tempVolume: rng.next() * 0.08,
+          shareLoss: (rng.next() - 0.5) * 0.05,
+          margin: (rng.next() - 0.5) * 0.02,
+          health: (rng.next() - 0.5) * 0.1,
+          trend: (rng.next() - 0.5) * 0.02,
+          pipeline: (rng.next() - 0.5) * 0.3,
+        },
+      },
+      sentiment: (rng.next() - 0.5) * 0.1,
+      credibility: (rng.next() - 0.5) * 0.1,
+    };
+    return d;
+  };
+}
+
+describe('event-card extras keep the books', () => {
+  it.each(SEEDS)('balances and ties cash (seed %i)', (seed) => {
+    const { opening, records } = playTraced(extrasPolicy(seed), seed);
+    let prevCash = opening.balance.cash;
+    for (const r of records) {
+      expectBalanced(r.balance);
+      const cf = r.cashFlow;
+      expect(cf.beginningCash).toBe(prevCash);
+      const net = cf.cashFromOperations + cf.cashFromInvesting + cf.cashFromFinancing;
+      expect(Math.abs(cf.netChangeInCash - net)).toBeLessThan(tol(cf.beginningCash, cf.endingCash, cf.cashFromFinancing));
+      expect(Math.abs(cf.beginningCash + cf.netChangeInCash - cf.endingCash)).toBeLessThan(tol(cf.beginningCash, cf.endingCash));
+      expect(cf.endingCash).toBe(r.balance.cash);
+      prevCash = r.balance.cash;
+    }
+  });
+});
+
 describe('opening balance sheet', () => {
   it('balances', () => {
     expectBalanced(createCompany(industrialCompany, P, SP).balance);
@@ -107,7 +154,7 @@ describe.each(policies)('three-statement integrity: $name', ({ policy }) => {
       // Non-cash impairment on the cash-flow statement is the income-statement charge.
       expect(cf.impairment).toBe(r.income.impairment);
       expect(Math.abs(cf.cashFromOperations - cfo)).toBeLessThan(tol(...s));
-      expect(cf.cashFromInvesting).toBe(cf.capex);
+      expect(cf.cashFromInvesting).toBe(cf.capex + cf.acquisitions);
       const cff = cf.debtIssued + cf.debtRepaid + cf.buybacks + cf.dividends;
       expect(Math.abs(cf.cashFromFinancing - cff)).toBeLessThan(tol(...s));
       const net = cf.cashFromOperations + cf.cashFromInvesting + cf.cashFromFinancing;

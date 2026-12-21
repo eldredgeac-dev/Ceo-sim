@@ -18,7 +18,7 @@ const EVENT_NAME: Record<EventKind, string> = {
   programFailure: 'Failed program',
 };
 
-function label(cause: MoveCause, pts: number, r: QuarterRecord): string {
+function label(cause: MoveCause, pts: number, r: QuarterRecord, news?: string): string {
   const up = pts >= 0;
   switch (cause) {
     case 'market': {
@@ -43,6 +43,8 @@ function label(cause: MoveCause, pts: number, r: QuarterRecord): string {
       return up ? 'EPS beat' : 'EPS miss';
     case 'events':
       return r.events[0] ? EVENT_NAME[r.events[0].kind] : 'Adverse event';
+    case 'news':
+      return news && news.length <= 28 ? news : up ? 'Good news flow' : 'Bad news flow';
     case 'reversion':
       return up ? 'Selling fading' : 'Rally fading';
     case 'noise':
@@ -51,7 +53,7 @@ function label(cause: MoveCause, pts: number, r: QuarterRecord): string {
 }
 
 /** Noun phrases for the one-line story. */
-function phrase(cause: MoveCause | 'other', up: boolean, r: QuarterRecord): string {
+function phrase(cause: MoveCause | 'other', up: boolean, r: QuarterRecord, news?: string): string {
   switch (cause) {
     case 'market':
       if (up) return 'a market rally';
@@ -68,6 +70,8 @@ function phrase(cause: MoveCause | 'other', up: boolean, r: QuarterRecord): stri
       return up ? 'the EPS beat' : 'the EPS miss';
     case 'events':
       return `the ${(r.events[0] ? EVENT_NAME[r.events[0].kind] : 'adverse event').toLowerCase()}`;
+    case 'news':
+      return news && news.length <= 28 ? `the ${news.charAt(0).toLowerCase()}${news.slice(1)}` : up ? 'good news' : 'bad news';
     case 'reversion':
       return up ? 'last quarter’s selling easing' : 'last quarter’s rally fading';
     case 'noise':
@@ -81,7 +85,7 @@ const MAX_ROWS = 6;
 const MIN_PTS = 0.0005;
 
 /** The rows of the "What moved it" chart: they add up exactly to the price change. */
-export function moveRows(r: QuarterRecord): MoveRow[] {
+export function moveRows(r: QuarterRecord, news?: string): MoveRow[] {
   const parts = explainMove(r, STREET);
   const significant = parts.filter((p) => Math.abs(p.pct) >= MIN_PTS).sort((a, b) => Math.abs(b.pct) - Math.abs(a.pct));
   const shown = significant.slice(0, MAX_ROWS - 1);
@@ -94,16 +98,16 @@ export function moveRows(r: QuarterRecord): MoveRow[] {
   return [...pos, ...neg];
 }
 
-export function moveStory(r: QuarterRecord, rows: MoveRow[]): string {
+export function moveStory(r: QuarterRecord, rows: MoveRow[], news?: string): string {
   const up = r.priceReturn >= 0;
   const topPos = rows.filter((x) => x.pts > 0 && x.cause !== 'other').sort((a, b) => b.pts - a.pts)[0];
   const topNeg = rows.filter((x) => x.pts < 0 && x.cause !== 'other').sort((a, b) => a.pts - b.pts)[0];
   if (up) {
-    const lead = topPos ? capitalize(phrase(topPos.cause, true, r)) : 'Small moves';
-    return `${lead} lifted the stock${topNeg ? `, more than offsetting ${phrase(topNeg.cause, false, r)}` : ''}.`;
+    const lead = topPos ? capitalize(phrase(topPos.cause, true, r, news)) : 'Small moves';
+    return `${lead} lifted the stock${topNeg ? `, more than offsetting ${phrase(topNeg.cause, false, r, news)}` : ''}.`;
   }
-  const lead = topNeg ? capitalize(phrase(topNeg.cause, false, r)) : 'Small moves';
-  return `${lead} pulled the stock down${topPos ? `, outweighing ${phrase(topPos.cause, true, r)}` : ''}.`;
+  const lead = topNeg ? capitalize(phrase(topNeg.cause, false, r, news)) : 'Small moves';
+  return `${lead} pulled the stock down${topPos ? `, outweighing ${phrase(topPos.cause, true, r, news)}` : ''}.`;
 }
 
 // ------------------------------------------------------------------ earnings call

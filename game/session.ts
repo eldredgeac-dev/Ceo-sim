@@ -6,13 +6,16 @@ import { industrialCompany, defaultEngineParams, defaultStreetParams } from '../
 import { operateQuarter } from '../engine/accounting';
 import { generateShockPath, zeroShocks } from '../engine/macro';
 import { clamp, netDebt, ttmAdjustedEps, ttmEbitda } from '../engine/metrics';
-import { createCompany, playQuarter, runGame } from '../engine/sim';
+import { createCompany, playQuarter } from '../engine/sim';
 import { formConsensus } from '../engine/street';
+import { Rng } from '../engine/rng';
 import type { CompanyState, Decisions, QuarterRecord, QuarterShocks } from '../engine/types';
-import { passive } from '../bots/strategies';
-import { CARD_DEFS, drawCards, type CardKind } from './cards';
+import { applyCardPolicy, applyCardQuarter, choiceLabel, cardView, drawCards, EVENT_COOLDOWN } from './cards';
+import { CONSEQUENCES } from './consequences';
+import type { Cause, Fx, Note, Pending } from './fx';
+import { newRivals, peerTsr, reactToPrices, rivalInitiatives, stepRivals, type RivalMove, type RivalState } from './rivals';
 
-export const SAVE_VERSION = 1;
+export const SAVE_VERSION = 2;
 /** Quick Play (design doc §4): a 20-quarter run. */
 export const TENURE_QUARTERS = 20;
 export const ENGINE = defaultEngineParams;
@@ -33,17 +36,28 @@ export interface Policy {
 
 export interface CardState {
   id: string;
-  kind: CardKind;
+  /** A core lever (cards.ts) or a situation (events.ts, consequences.ts). */
+  kind: string;
   unitId?: string;
+  /** The rival the card is about, if any. */
+  rivalId?: string;
   /** Dollar amount the card is about ($M), where it has one. */
   amount?: number;
-  /** Chosen option id; 'pass' keeps things as they are; null = not decided yet. */
+  /** Card-specific detail (which customer, a target, a delay). */
+  data?: number;
+  /** Pre-drawn luck for outcomes decided when the quarter closes. */
+  roll?: number;
+  /** For a consequence card: the earlier decision it came from. */
+  cause?: Cause;
+  /** Chosen option id; 'pass' takes the default; null = not decided yet (autopilot takes the default). */
   choice: string | null;
 }
 
 export interface QuarterLog {
   quarter: number;
-  choices: { kind: CardKind; unitId?: string; choice: string }[];
+  choices: { kind: string; unitId?: string; choice: string; label: string; title: string }[];
+  /** The biggest piece of news beyond the numbers this quarter, for "What moved the stock". */
+  news?: string;
 }
 
 export type Phase = 'briefing' | 'results' | 'ended';
@@ -60,8 +74,16 @@ export interface Session {
   cards: CardState[];
   /** The Street's revenue estimate for each played quarter. */
   revenueEstimates: number[];
-  /** Peer benchmark: the same company under default management in the same world. */
-  peer: { prices: number[]; tsrUnits: number[] };
+  /** The peer group: three named rivals playing in the same world. */
+  rivals: RivalState[];
+  /** Consequences of past choices still waiting to come back. */
+  pending: Pending[];
+  /** Consequences that came back as headlines, newest last (the current quarter's show on the briefing). */
+  notes: Note[];
+  /** Quarter each card kind was last dealt (no repeats within EVENT_COOLDOWN quarters). */
+  dealt: Record<string, number>;
+  /** Lasting state from past choices (e.g. a hiring freeze in force until a quarter). */
+  flags: Record<string, number>;
   history: QuarterLog[];
 }
 
@@ -83,15 +105,6 @@ export function defaultPolicy(): Policy {
 export function newSession(seed: number): Session {
   const world = generateShockPath(seed, TENURE_QUARTERS, COMPANY.units.length);
   const state = createCompany(COMPANY, ENGINE, STREET, world.startRegime);
-  const peerGame = runGame(COMPANY, passive.decide, seed, TENURE_QUARTERS, ENGINE, STREET);
-  const prices = [peerGame.initialPrice];
-  const tsrUnits = [1];
-  let units = 1;
-  for (const r of peerGame.records) {
-    units *= 1 + r.dividendPerShare / r.price;
-    prices.push(r.price);
-    tsrUnits.push(units);
-  }
   const s: Session = {
     version: SAVE_VERSION,
     seed,
@@ -102,11 +115,22 @@ export function newSession(seed: number): Session {
     policy: defaultPolicy(),
     cards: [],
     revenueEstimates: [],
-    peer: { prices, tsrUnits },
+    rivals: newRivals(world.startRegime),
+    pending: [],
+    notes: [],
+    dealt: {},
+    flags: {},
     history: [],
   };
-  s.cards = drawCards(s);
-  return s;
+  return deal(s, []);
+}
+
+/** Deal a quarter's cards and remember what was dealt. */
+function deal(s: Session, due: CardState[]): Session {
+  const cards = drawCards(s, due);
+  const dealt = { ...s.dealt };
+  for (const c of cards) dealt[c.kind] = s.quarter;
+  return { ...s, cards, dealt };
 }
 
 /** Progressive dividend at the policy payout, reset each Q1; cut when uncovered or stretched. */
@@ -143,13 +167,37 @@ export function autopilotDecisions(state: CompanyState, policy: Policy): Decisio
   };
 }
 
-/** Apply card choices: standing orders change the policy, one-offs change this quarter's decisions. */
-export function resolveCards(state: CompanyState, policy: Policy, cards: CardState[]): { decisions: Decisions; policy: Policy } {
-  const next: Policy = { ...policy, rd: { ...policy.rd }, capex: { ...policy.capex }, sales: { ...policy.sales } };
-  for (const c of cards) if (c.choice && c.choice !== 'pass') CARD_DEFS[c.kind].applyPolicy?.(c, c.choice, next, state);
-  const decisions = autopilotDecisions(state, next);
-  for (const c of cards) if (c.choice && c.choice !== 'pass') CARD_DEFS[c.kind].applyQuarter?.(c, c.choice, decisions, state);
-  return { decisions, policy: next };
+export interface Resolved {
+  decisions: Decisions;
+  policy: Policy;
+  fx: Fx;
+}
+
+/**
+ * Resolve a quarter: standing orders change the policy, the autopilot builds the quarter from it,
+ * then cards and consequences due this quarter add their one-off effects.
+ */
+export function resolveCards(s: Session, cards: CardState[] = s.cards, preview = false): Resolved {
+  const policy: Policy = { ...s.policy, rd: { ...s.policy.rd }, capex: { ...s.policy.capex }, sales: { ...s.policy.sales } };
+  for (const c of cards) applyCardPolicy(s, c, policy);
+  const decisions = autopilotDecisions(s.state, policy);
+  const fx: Fx = { s, d: decisions, policy, preview, later: [], rivals: [], flags: {}, news: [] };
+  const sentiment = () => fx.d.extras?.sentiment ?? 0;
+  for (const n of s.notes) {
+    if (n.quarter !== s.quarter) continue;
+    const s0 = sentiment();
+    CONSEQUENCES[n.kind]?.apply?.(fx, n);
+    fx.news.push({ label: n.text, v: sentiment() - s0 });
+  }
+  for (const c of cards) {
+    const before = fx.later.length;
+    const s0 = sentiment();
+    applyCardQuarter(fx, c);
+    if (sentiment() !== s0) fx.news.push({ label: cardView(s, c).title, v: sentiment() - s0 });
+    // Tag what this card scheduled with the decision that caused it.
+    for (let i = before; i < fx.later.length; i++) (fx.later[i] as Pending).cause = { quarter: s.quarter, title: cardView(s, c).title, choice: choiceLabel(s, c) };
+  }
+  return { decisions, policy, fx };
 }
 
 /** The Street's setup for the coming quarter, as the briefing shows it. */
@@ -160,12 +208,35 @@ export function streetSetup(state: CompanyState, decisions: Decisions) {
   return { guidance, consensus, revenueEstimate: forecast.income.revenue };
 }
 
-/** Play the quarter with the player's choices; everything else on autopilot. */
+/** Play the quarter with the player's choices; everything else on autopilot. The rivals play too. */
 export function closeQuarter(s: Session): Session {
   if (s.phase !== 'briefing') return s;
-  const { decisions, policy } = resolveCards(s.state, s.policy, s.cards);
+  const { decisions, policy, fx } = resolveCards(s);
   const { revenueEstimate } = streetSetup(s.state, decisions);
+  const rng = new Rng(s.seed * 4099 + s.quarter * 7333 + 17);
+
+  // Rivals answer the player's price moves, then make moves of their own.
+  const playerPrice = Object.fromEntries(Object.entries(decisions.units).map(([id, u]) => [id, u.priceChange ?? 0]));
+  const reaction = reactToPrices(s.rivals, playerPrice, s.quarter, rng, ENGINE.priceElasticityLong - ENGINE.priceElasticityShort);
+  for (const [unitId, x] of Object.entries(reaction.playerShare)) {
+    const ex = (decisions.extras ??= {});
+    const u = ((ex.units ??= {})[unitId] ??= {});
+    u.shareLoss = (u.shareLoss ?? 0) + x;
+  }
+  const initiatives = rivalInitiatives(s.rivals, s.state.regime, s.quarter, rng);
+  const rivalPrices = reaction.rivalPrice;
+  for (const { rivalId, move } of initiatives) if (move.kind === 'priceCut') (rivalPrices[rivalId] ??= {})[move.unitId!] = move.size!;
+
   const out = playQuarter(s.state, decisions, shocksFor(s.seed, s.quarter), ENGINE, STREET);
+  const rivals = stepRivals(s.rivals, s.seed, TENURE_QUARTERS, s.quarter, (q) => shocksFor(s.seed, q), rivalPrices, fx.rivals, [
+    ...reaction.moves,
+    ...initiatives,
+  ], Object.fromEntries(s.state.units.map((u) => [u.id, u.priceIndex])));
+  const pending: Pending[] = [
+    ...s.pending,
+    ...fx.later.map((p, i) => ({ ...p, cause: (p as Pending).cause, roll: new Rng(s.seed * 92821 + s.quarter * 613 + i * 37 + 5).next() })),
+  ];
+
   return {
     ...s,
     quarter: s.quarter + 1,
@@ -174,24 +245,79 @@ export function closeQuarter(s: Session): Session {
     records: [...s.records, out.record],
     policy,
     revenueEstimates: [...s.revenueEstimates, revenueEstimate],
+    rivals,
+    pending,
+    flags: { ...s.flags, ...fx.flags },
     history: [
       ...s.history,
       {
         quarter: s.quarter,
-        choices: s.cards.map((c) => ({ kind: c.kind, unitId: c.unitId, choice: c.choice ?? 'pass' })),
+        choices: s.cards.map((c) => ({
+          kind: c.kind,
+          unitId: c.unitId,
+          choice: c.choice ?? 'pass',
+          label: choiceLabel(s, c),
+          title: cardView(s, c).title,
+        })),
+        news: [...fx.news].sort((a, b) => Math.abs(b.v) - Math.abs(a.v))[0]?.label,
       },
     ],
     cards: s.cards,
   };
 }
 
+/** Consequences that come due this quarter: cards to deal, headlines to show, the rest kept waiting. */
+function resolveDue(s: Session): { due: CardState[]; notes: Note[]; pending: Pending[] } {
+  const due: CardState[] = [];
+  const notes: Note[] = [];
+  const pending: Pending[] = [];
+  for (const p of s.pending) {
+    if (p.fireAt > s.quarter) {
+      pending.push(p);
+      continue;
+    }
+    const def = CONSEQUENCES[p.kind];
+    const res = def?.resolve(s, p, p.roll < p.chance);
+    if (!res) continue;
+    if ('card' in res) {
+      const last = s.dealt[res.card];
+      const busy = due.length >= 2 || due.some((c) => c.kind === res.card) || (last !== undefined && s.quarter - last <= EVENT_COOLDOWN);
+      if (busy) {
+        pending.push({ ...p, fireAt: s.quarter + 1 }); // comes back a quarter later
+        continue;
+      }
+      const c: CardState = { id: `${s.quarter}-${res.card}`, kind: res.card, choice: null, cause: p.cause };
+      if (p.unitId) c.unitId = p.unitId;
+      if (p.rivalId) c.rivalId = p.rivalId;
+      if (p.data !== undefined) c.data = p.data;
+      due.push(c);
+    } else {
+      const n: Note = { kind: p.kind, quarter: s.quarter, text: res.text, tone: res.tone, fired: res.fired, cause: p.cause };
+      if (p.unitId) n.unitId = p.unitId;
+      if (p.rivalId) n.rivalId = p.rivalId;
+      if (p.data !== undefined) n.data = p.data;
+      notes.push(n);
+    }
+  }
+  return { due, notes, pending };
+}
+
 /** After the results: deal the next quarter's cards, or end the tenure. */
 export function startNextQuarter(s: Session): Session {
   if (s.phase !== 'results') return s;
   if (s.quarter >= TENURE_QUARTERS) return { ...s, phase: 'ended', cards: [] };
-  const next: Session = { ...s, phase: 'briefing', cards: [] };
-  next.cards = drawCards(next);
-  return next;
+  const { due, notes, pending } = resolveDue(s);
+  const flags = { ...s.flags };
+  for (const [k, v] of Object.entries(flags)) if (k.endsWith('Until') && v < s.quarter) delete flags[k];
+  return deal({ ...s, phase: 'briefing', cards: [], pending, notes: [...s.notes, ...notes].slice(-40), flags }, due);
+}
+
+/** This quarter's consequence headlines. */
+export const currentNotes = (s: Session) => s.notes.filter((n) => n.quarter === s.quarter);
+
+/** Everything a rival did, newest first. */
+export function rivalMoves(s: Session): { rival: RivalState; move: RivalMove }[] {
+  return s.rivals.flatMap((r) => r.moves.map((move) => ({ rival: r, move }))).sort((a, b) => b.move.quarter - a.move.quarter);
 }
 
 export function choose(s: Session, cardId: string, choice: string): Session {
@@ -209,6 +335,8 @@ export interface Preview {
   leverageAfter: number;
   /** Street value per share at the end of this quarter (no surprises, no noise). */
   valueAfterQuarter: number;
+  /** Log move from news beyond the numbers this quarter (rumors, recalls, an investor day). */
+  news: number;
 }
 
 /**
@@ -216,7 +344,8 @@ export interface Preview {
  * this quarter as chosen, the 3 after on autopilot under the resulting policy.
  */
 export function forecast(s: Session, cards: CardState[]): Preview {
-  let { decisions, policy } = resolveCards(s.state, s.policy, cards);
+  let { decisions, policy } = resolveCards(s, cards, true);
+  const news = decisions.extras?.sentiment ?? 0;
   let state = s.state;
   let eps4 = 0;
   let revenue4 = 0;
@@ -232,7 +361,7 @@ export function forecast(s: Session, cards: CardState[]): Preview {
     decisions = autopilotDecisions(state, policy);
   }
   const leverageAfter = ttmEbitda(state) > 0 ? netDebt(state) / ttmEbitda(state) : 0;
-  return { eps4, revenue4, leverageNow, leverageAfter, valueAfterQuarter };
+  return { eps4, revenue4, leverageNow, leverageAfter, valueAfterQuarter, news };
 }
 
 /** Forecast of one card's option against passing on it (other cards as currently chosen). */
@@ -243,12 +372,12 @@ export function previewOption(s: Session, cardId: string, choice: string): { wit
 
 // ------------------------------------------------------------------ scoring
 
-/** Tenure TSR vs the peer benchmark: annualized once a year has passed, cumulative before. */
+/** Tenure TSR vs the peer group (the rivals' average): annualized once a year has passed, cumulative before. */
 export function tenureTsr(s: Session): { player: number; peers: number; years: number; annualized: boolean } {
   const years = s.quarter / 4;
   if (s.quarter === 0) return { player: 0, peers: 0, years, annualized: false };
   const player = (s.state.tsrUnits * s.state.street.price) / s.state.initialPrice;
-  const peers = (s.peer.tsrUnits[s.quarter]! * s.peer.prices[s.quarter]!) / s.peer.prices[0]!;
+  const peers = peerTsr(s.rivals, s.quarter);
   if (years < 1) return { player: player - 1, peers: peers - 1, years, annualized: false };
   const ann = (m: number) => Math.pow(Math.max(m, 1e-6), 1 / years) - 1;
   return { player: ann(player), peers: ann(peers), years, annualized: true };
@@ -263,7 +392,7 @@ export function serialize(s: Session): string {
 export function deserialize(json: string): Session | null {
   try {
     const s = JSON.parse(json) as Session;
-    if (s.version !== SAVE_VERSION || typeof s.seed !== 'number' || !s.state) return null;
+    if (s.version !== SAVE_VERSION || typeof s.seed !== 'number' || !s.state || !Array.isArray(s.rivals)) return null;
     return s;
   } catch {
     return null;
