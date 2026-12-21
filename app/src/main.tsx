@@ -12,7 +12,7 @@ createRoot(document.getElementById('root')!).render(
 );
 
 // Installable and offline-capable where service workers are allowed (not inside sandboxed frames).
-if ('serviceWorker' in navigator && import.meta.env.PROD) {
+if ('serviceWorker' in navigator && import.meta.env.PROD && window.self === window.top) {
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('./sw.js').catch(() => {
       /* not allowed here: the game still runs online */
