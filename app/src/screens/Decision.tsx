@@ -27,6 +27,7 @@ export function Decision({
   const eps = p.with.eps4 - p.without.eps4;
   const rev = p.with.revenue4 / p.without.revenue4 - 1;
   const reaction = (p.with.valueAfterQuarter / p.without.valueAfterQuarter) * Math.exp(p.with.news - p.without.news) - 1;
+  const morale = p.with.morale4 - p.without.morale4;
   const r0 = creditRating(p.with.leverageNow);
   const r1 = creditRating(p.with.leverageAfter);
 
@@ -71,6 +72,14 @@ export function Decision({
         </Row>
         <Row label="Credit rating">{r0 === r1 ? `Stays ${r0}` : `${r0} to ${r1}`}</Row>
         <Row label="Likely Street reaction">{Math.abs(reaction) < 0.0025 ? 'About flat' : pctDelta(reaction)}</Row>
+        {Math.abs(morale) >= 0.5 ? (
+          <Row label="Morale in a year">
+            <span className={morale > 0 ? 'gain' : 'loss'}>
+              {morale > 0 ? '+' : '−'}
+              {Math.abs(morale).toFixed(0)} pts
+            </span>
+          </Row>
+        ) : null}
       </section>
 
       <section className="voices">

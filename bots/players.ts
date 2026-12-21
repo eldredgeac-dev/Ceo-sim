@@ -9,8 +9,11 @@ import { mean, percentile } from '../engine/metrics';
 import { cardView } from '../game/cards';
 import { GUIDES, TONES, callQuestions, guideFor, logAnswer, toneEffect, type AnswerKind, type CallLog, type GuideId, type Question, type ToneId } from '../game/call';
 import { INITIATIVES, cannotStart, freeSlots, initiativeDef, type Orders } from '../game/initiatives';
+import { DIV_IDS, need, type DivId, MARKET_RAISE, STAFF_MIN, SBC_BENCHMARK, nearest, RAISE_STEPS, type AnnualPlan } from '../game/workforce';
 import {
   TENURE_QUARTERS,
+  isPlanQuarter,
+  setPlan,
   choose,
   finishCall,
   newSession,
@@ -37,6 +40,8 @@ export interface Player {
   answer(s: Session, q: Question, rng: Rng): number;
   /** Sticks to the prepared remarks: answers no questions. */
   prepared?: boolean;
+  /** The annual plan, each first quarter (default: the CHRO's plan). */
+  plan?(s: Session, rng: Rng): AnnualPlan;
 }
 
 export interface PlayResult {
@@ -48,6 +53,13 @@ export interface PlayResult {
   edge: number;
   credibility: number;
   answers: Record<AnswerKind, number>;
+  /** Workforce over the tenure: average morale and attrition, SBC as a share of revenue, gross dilution a year. */
+  morale: number;
+  attrition: number;
+  sbcPct: number;
+  dilution: number;
+  /** Net share count change a year (issued less bought back). */
+  netShares: number;
 }
 
 /** Play one full tenure. */
@@ -56,6 +68,7 @@ export function playGame(seed: number, p: Player): PlayResult {
   let s = newSession(seed);
   const answers: Record<AnswerKind, number> = { candid: 0, spin: 0, promise: 0 };
   while (s.phase !== 'ended') {
+    if (p.plan && isPlanQuarter(s.quarter)) s = setPlan(s, p.plan(s, rng));
     s = setOrders(s, p.orders(s, rng));
     for (const c of s.cards) {
       const v = cardView(s, c);
@@ -66,7 +79,22 @@ export function playGame(seed: number, p: Player): PlayResult {
     s = startNextQuarter(s);
   }
   const t = tenureTsr(s);
-  return { seed, player: t.player, peers: t.peers, edge: t.player - t.peers, credibility: s.state.street.credibility, answers };
+  const k = s.kpis;
+  const avg = (f: (x: (typeof k)[number]) => number) => k.reduce((a, x) => a + f(x), 0) / k.length;
+  const revenue = k.reduce((a, x) => a + x.revenue, 0);
+  return {
+    seed,
+    player: t.player,
+    peers: t.peers,
+    edge: t.player - t.peers,
+    credibility: s.state.street.credibility,
+    answers,
+    morale: avg((x) => x.morale ?? 0),
+    attrition: avg((x) => x.attrition ?? 0),
+    sbcPct: k.reduce((a, x) => a + (x.sbcPct ?? 0) * x.revenue, 0) / revenue,
+    dilution: 4 * avg((x) => x.dilution ?? 0),
+    netShares: Math.pow(s.state.sharesOutstanding / COMPANY.sharesOutstanding, 4 / k.length) - 1,
+  };
 }
 
 function playCall(s: Session, p: Player, rng: Rng, tally: Record<AnswerKind, number>): CallLog {
@@ -169,7 +197,9 @@ export function readCard(s: Session, cardId: string, options: string[]): string 
     const eps = o.eps4 !== 0 ? (w.eps4 - o.eps4) / Math.abs(o.eps4) : 0;
     const rev = w.revenue4 / o.revenue4 - 1;
     const levPenalty = Math.max(0, w.leverageAfter - Math.max(3, o.leverageAfter)) * 0.05;
-    const score = reaction + 0.4 * eps + 0.4 * rev - levPenalty;
+    // The screen also shows morale a year out; a careful reader counts a point of it for a little.
+    const morale = 0.001 * (w.morale4 - o.morale4);
+    const score = reaction + 0.4 * eps + 0.4 * rev - levPenalty + morale;
     if (score > bestScore) {
       best = id;
       bestScore = score;
@@ -230,7 +260,7 @@ export function styledAnswer(s: Session, q: Question, style: CallStyle): number 
   return pick('candid') >= 0 ? pick('candid') : 0;
 }
 
-export function deliberate(opts: { name?: string; call?: CallStyle; guide?: GuideId | 'deliberate'; cards?: (s: Session, cardId: string, options: string[], rng: Rng) => string } = {}): Player {
+export function deliberate(opts: { name?: string; call?: CallStyle; guide?: GuideId | 'deliberate'; cards?: (s: Session, cardId: string, options: string[], rng: Rng) => string; plan?: PlanRule | null } = {}): Player {
   const style = opts.call ?? 'deliberate';
   const g = opts.guide ?? 'deliberate';
   return {
@@ -248,7 +278,57 @@ export function deliberate(opts: { name?: string; call?: CallStyle; guide?: Guid
       return r.surprise < 0 || read === 'cut' ? 'cautious' : 'balanced';
     },
     answer: (s, q) => styledAnswer(s, q, style),
+    ...(opts.plan !== null ? { plan: (s: Session) => (opts.plan ?? deliberatePlan)(s, s.plan) } : {}),
   };
+}
+
+// ------------------------------------------------------------------ workforce plans
+
+/** A plan rule: changes to the CHRO's default plan each year. */
+export type PlanRule = (s: Session, plan: AnnualPlan) => AnnualPlan;
+
+const step = (x: number, by: number) => Math.round(Math.min(1.3, Math.max(STAFF_MIN, x + by)) * 100) / 100;
+/** Staffing now: sales and R&D from the plan (the spend orders), the rest from headcount vs need. */
+const staffedNow = (s: Session, p: AnnualPlan, id: DivId) => (id === 'sales' || id === 'rnd' ? p.staffing[id] : s.workforce.divisions[id].headcount / need(s.state, id));
+
+/** Fixed workforce rules a player might adopt, each applied every year. */
+export const PLAN_RULES: Record<string, PlanRule> = {
+  'Always max equity': (_s, p) => ({ ...p, equity: 0.025, refresh: true }),
+  'Never grant equity': (_s, p) => ({ ...p, equity: 0, refresh: false }),
+  'Always cut': (s, p) => ({
+    staffing: Object.fromEntries(DIV_IDS.map((id) => [id, step(staffedNow(s, p, id), -0.1)])) as AnnualPlan['staffing'],
+    raise: 0.01,
+    bonus: 0.5,
+    equity: 0,
+    refresh: false,
+    culture: -1,
+  }),
+  'Cut IT and G&A': (s, p) => ({ ...p, staffing: { ...p.staffing, it: step(staffedNow(s, p, 'it'), -0.15), ga: step(staffedNow(s, p, 'ga'), -0.15) } }),
+  'Pay top of market': (s, p) => ({ ...p, raise: nearest(RAISE_STEPS, MARKET_RAISE[s.state.regime] + 0.03), bonus: 1.5, culture: 1 }),
+  'Lean and mean': (_s, p) => ({ ...p, staffing: Object.fromEntries(DIV_IDS.map((id) => [id, id === 'sales' || id === 'rnd' ? p.staffing[id] : 0.9])) as AnnualPlan['staffing'], bonus: 0.75 }),
+};
+
+/**
+ * How a careful player sets the plan: starts from the CHRO's, pays to fix weak morale, trims the
+ * bonus when morale has room, and holds back new grants when the stock has run up (existing
+ * grants already hold people) but refreshes them when they are underwater.
+ */
+export const deliberatePlan: PlanRule = (s, p) => {
+  const m = s.workforce.morale;
+  const k = s.kpis.at(-1);
+  const plan = { ...p };
+  if (m < 58) {
+    plan.raise = nearest(RAISE_STEPS, p.raise + 0.01);
+    plan.culture = 1;
+  } else if (m > 72) plan.bonus = 0.75;
+  if ((k?.equityHold ?? 1) > 1.4) plan.equity = 0.005;
+  else plan.equity = SBC_BENCHMARK;
+  return plan;
+};
+
+/** Deliberate play with a workforce rule every year. */
+export function planPlayer(name: string, rule: PlanRule): Player {
+  return { ...deliberate({ name, plan: null }), plan: (s) => rule(s, s.plan) };
 }
 
 // ------------------------------------------------------------------ batches
@@ -267,6 +347,11 @@ export interface PlayStats {
   meanTsr: number;
   credibility: number;
   answers: Record<AnswerKind, number>;
+  morale: number;
+  attrition: number;
+  sbcPct: number;
+  dilution: number;
+  netShares: number;
 }
 
 export function runPlayer(p: Player, seeds: number[]): PlayResult[] {
@@ -289,6 +374,11 @@ export function playStats(name: string, rs: PlayResult[]): PlayStats {
     meanTsr: mean(rs.map((r) => r.player)),
     credibility: mean(rs.map((r) => r.credibility)),
     answers,
+    morale: mean(rs.map((r) => r.morale)),
+    attrition: mean(rs.map((r) => r.attrition)),
+    sbcPct: mean(rs.map((r) => r.sbcPct)),
+    dilution: mean(rs.map((r) => r.dilution)),
+    netShares: mean(rs.map((r) => r.netShares)),
   };
 }
 
@@ -326,6 +416,8 @@ export interface PlayerReport {
   call: { rows: { stats: PlayStats; h2h: number }[]; dominant: string | null };
   /** The opening R&D card answered one fixed way, with any dominant answer. */
   opening: { rows: { stats: PlayStats; h2hKeep: number }[]; dominant: string | null };
+  /** Workforce plans: the careful plan, the CHRO's default and fixed rules, with any dominant rule. */
+  workforce: { rows: { stats: PlayStats; h2h: number; h2hDefault: number }[]; dominant: string | null };
   values: Record<string, number>;
 }
 
@@ -349,6 +441,9 @@ export function playerReport(games: number, seedBase: number): PlayerReport {
     run(openingPlayer('refocus', 'Refocus')),
     run(openingPlayer('double', 'Double down')),
   ];
+  const chro = run(deliberate({ name: 'CHRO default plan', plan: null }));
+  const planRules = Object.entries(PLAN_RULES).map(([name, rule]) => run(planPlayer(name, rule)));
+  const wfSet = [chro, ...planRules];
   const row = (x: { name: string; rs: PlayResult[] }, group: PlayerReport['rows'][number]['group']) => ({ stats: playStats(x.name, x.rs), h2h: headToHead(ref.rs, x.rs), group });
   const rows = [row(ref, 'reference'), ...baselines.map((x) => row(x, 'baseline')), ...rules.map((x) => row(x, 'rule')), ...calls.map((x) => row(x, 'call'))];
   const stat = (name: string) => rows.find((r) => r.stats.name === name)!.stats;
@@ -365,12 +460,23 @@ export function playerReport(games: number, seedBase: number): PlayerReport {
     // Only an "always X" style counts: the deliberate mix may be the best way to run a call.
     callDominant: ((d) => (d && d !== 'Deliberate mix' ? 1 : 0))(dominantOf(callSet)),
     openingDominant: dominantOf(openings) ? 1 : 0,
+    // Only a fixed rule counts as dominant; the careful plan (which adapts) may be the best way to plan.
+    workforceDominant: dominantOf(wfSet) ? 1 : 0,
+    workforceH2hMin: Math.min(...planRules.map((x) => headToHead(ref.rs, x.rs))),
+    morale: stat('Deliberate').morale,
+    attrition: stat('Deliberate').attrition,
+    sbcPct: stat('Deliberate').sbcPct,
+    dilution: stat('Deliberate').dilution,
   };
   return {
     games,
     rows,
     call: { rows: callSet.map((x) => ({ stats: playStats(x.name, x.rs), h2h: headToHead(ref.rs, x.rs) })), dominant: dominantOf(callSet) },
     opening: { rows: openings.map((x) => ({ stats: playStats(x.name, x.rs), h2hKeep: headToHead(x.rs, keep) })), dominant: dominantOf(openings) },
+    workforce: {
+      rows: [ref, ...wfSet].map((x) => ({ stats: playStats(x.name, x.rs), h2h: headToHead(ref.rs, x.rs), h2hDefault: headToHead(x.rs, chro.rs) })),
+      dominant: dominantOf(wfSet),
+    },
     values,
   };
 }

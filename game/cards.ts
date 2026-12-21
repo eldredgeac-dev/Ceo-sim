@@ -535,7 +535,7 @@ export const CARDS_PER_QUARTER = 2;
 
 /** Caps on card families the playtest found too frequent: at most one every `gap` quarters. */
 export const CAP_GROUPS: Record<string, { gap: number; kinds: string[] }> = {
-  labor: { gap: 6, kinds: ['unionContract', 'strike'] },
+  labor: { gap: 6, kinds: ['unionContract', 'strike', 'unionDrive'] },
   bids: { gap: 4, kinds: ['acquisitionTarget', 'bigContract', 'supplierDistress', 'takeoverRumor', 'integration'] },
 };
 /** A category at most this many times in any CATEGORY_WINDOW quarters, and never two quarters running. */

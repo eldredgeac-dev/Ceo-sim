@@ -56,9 +56,11 @@ describe('situational deck: variety and caps', () => {
     const byCat: Partial<Record<Category, number>> = {};
     for (const k of kinds) byCat[categoryOf(k)!] = (byCat[categoryOf(k)!] ?? 0) + 1;
     expect(Object.keys(byCat)).toHaveLength(8);
-    for (const n of Object.values(byCat)) {
+    for (const [cat, n] of Object.entries(byCat)) {
       expect(n).toBeGreaterThanOrEqual(5);
-      expect(n).toBeLessThanOrEqual(8);
+      // People grew in M3 with reactive cards that only fire on low morale,
+      // underwater equity or neglected IT and G&A.
+      expect(n).toBeLessThanOrEqual(cat === 'people' ? 13 : 8);
     }
   });
 

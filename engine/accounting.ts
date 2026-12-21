@@ -149,6 +149,8 @@ export function operateQuarter(
   let pipelineStock = 0;
   const events = rollEvents(state, shocks, p);
   const extras = decisions.extras ?? {};
+  const wf = decisions.workforce ?? {};
+  const rdEfficiency = Math.max(0.3, wf.rdEfficiency ?? 1);
   const deal = extras.acquisition;
   const specialCharges = events.reduce((s, e) => s + e.charge, 0) + (extras.charge ?? 0);
   const impairment = events.reduce((s, e) => s + e.impairment, 0);
@@ -269,12 +271,13 @@ export function operateQuarter(
     const extraSales = (salesMultiplier - 1) * p.salesShareOfSga * uc.sgaRatio * rev;
     const unitSga = u.sgaRatio * (1 - p.sgaFixedShare) * rev + u.fixedSga + extraSales;
 
-    const gm = uc.grossMargin + u.marginDrift - p.healthMarginPenalty * (1 - u.health) - capacityPenalty;
+    const gm = uc.grossMargin + u.marginDrift - p.healthMarginPenalty * (1 - u.health) - capacityPenalty + (wf.grossMargin ?? 0);
     const unitCogs = u.volume * (1 - gm); // costs follow volume, so price moves flow to margin
     const rdIntensity = uc.rdRatio * Math.max(0, d.rdMultiplier);
     const unitRd = rdIntensity * rev;
-    u.capability += p.rdSmoothing * (rdIntensity - u.capability);
-    u.pipeline = u.pipeline * (1 - p.pipelineDecay) + unitRd;
+    // R&D productivity (talent, morale, tools) changes what each R&D dollar buys, not what it costs.
+    u.capability += p.rdSmoothing * (rdIntensity * rdEfficiency - u.capability);
+    u.pipeline = u.pipeline * (1 - p.pipelineDecay) + unitRd * rdEfficiency;
     pipelineStock += u.pipeline;
 
     // Bookings: this quarter's orders at the momentum the unit carries into next quarter.
@@ -303,7 +306,10 @@ export function operateQuarter(
 
   const corporate = cfg.corporateCostRatio * revenue;
   const investment = Math.max(0, extras.investment ?? 0);
-  sga += corporate + (extras.opex ?? 0) + investment;
+  const sbc = Math.max(0, wf.sbc ?? 0);
+  sga += corporate + (extras.opex ?? 0) + investment + (wf.opex ?? 0) + sbc;
+  cogs += wf.cogs ?? 0;
+  restructuring += Math.max(0, wf.severance ?? 0);
   excessRd += investment;
   capexTotal += Math.max(0, extras.capex ?? 0);
   // Acquired plant at the capital intensity the revenue needs; the rest of the price is goodwill.
@@ -341,6 +347,7 @@ export function operateQuarter(
     netIncome +
     depreciation +
     impairment +
+    sbc +
     changeReceivables +
     changeInventory +
     changePayables +
@@ -376,8 +383,9 @@ export function operateQuarter(
   const cashFromFinancing = debtIssued + debtRepaid + buybacks + dividends;
   const netChangeInCash = cashFromOperations + cashFromInvesting + cashFromFinancing;
 
-  const sharesOutstanding = state.sharesOutstanding - sharesRepurchased;
-  const avgShares = state.sharesOutstanding - sharesRepurchased / 2;
+  const sharesIssued = Math.max(0, wf.sharesIssued ?? 0);
+  const sharesOutstanding = state.sharesOutstanding - sharesRepurchased + sharesIssued;
+  const avgShares = state.sharesOutstanding - sharesRepurchased / 2 + sharesIssued / 2;
 
   const ppe = bal0.ppe + capexTotal - depreciation + dealPpe;
   const goodwill = bal0.goodwill - impairment + (dealPrice - dealPpe);
@@ -385,7 +393,8 @@ export function operateQuarter(
   const totalLiabilities = payables + restructuringReserve + legalReserve + debt;
   const retainedEarnings = bal0.retainedEarnings + netIncome + dividends;
   const treasuryStock = bal0.treasuryStock + buybacks;
-  const totalEquity = bal0.paidInCapital + retainedEarnings + treasuryStock;
+  const paidInCapital = bal0.paidInCapital + sbc; // shares granted for service
+  const totalEquity = paidInCapital + retainedEarnings + treasuryStock;
 
   const balance: BalanceSheet = {
     cash,
@@ -399,7 +408,7 @@ export function operateQuarter(
     legalReserve,
     debt,
     totalLiabilities,
-    paidInCapital: bal0.paidInCapital,
+    paidInCapital,
     retainedEarnings,
     treasuryStock,
     totalEquity,
@@ -422,6 +431,7 @@ export function operateQuarter(
     specialCharges,
     impairment,
     depreciation,
+    sbc,
     ebit,
     interestExpense,
     interestIncome,
@@ -439,6 +449,7 @@ export function operateQuarter(
     netIncome,
     depreciation,
     impairment,
+    sbc,
     changeReceivables,
     changeInventory,
     changePayables,

@@ -328,11 +328,34 @@ test('the Company tab is an operating scoreboard with trends and flags', async (
   await start(page);
   for (let q = 0; q < 3; q++) await playQuarter(page);
   await page.getByRole('navigation', { name: 'Sections' }).getByRole('button', { name: 'Company' }).click();
-  await expect(page.getByTestId('kpi')).toHaveCount(10);
+  await expect(page.getByTestId('kpi')).toHaveCount(15);
   await expect(page.locator('[data-metric=rdPct]')).toContainText('R&D % of revenue');
-  expect(await page.locator('.spark polyline').count()).toBe(10);
+  for (const m of ['morale', 'attrition', 'headcount', 'sbc', 'dilution']) await expect(page.locator(`[data-metric=${m}]`)).toBeVisible();
+  expect(await page.locator('.spark polyline').count()).toBe(15);
+  await expect(page.getByTestId('workforce')).toBeVisible();
   // This company spends above the industrial R&D range, so the scoreboard flags it.
   await expect(page.getByTestId('kpi-flag').filter({ hasText: 'R&D at' })).toContainText('above the 2–4.5% industrial range');
   await expect(page.getByTestId('rd-projects').locator('tbody tr').first()).toBeVisible();
   await noSideways(page);
+});
+
+test('the annual plan defaults to the CHRO’s, takes a change in under a minute, and the recap measures it', async ({ page }) => {
+  await start(page);
+  await expect(page.getByTestId('people-stats')).toBeVisible();
+  await page.getByTestId('plan-card').click();
+  await expect(page.getByRole('heading', { name: 'Year 1 people plan' })).toBeVisible();
+  await expect(page.getByTestId('plan-division')).toHaveCount(7);
+  await expect(page.getByTestId('plan-default')).toBeDisabled();
+  await expect(page.getByTestId('plan-impact')).toContainText('Same');
+  // A bigger raise and the top equity pool: costs more, dilutes more.
+  await page.getByTestId('plan-raise').getByRole('button', { name: 'More raise' }).click();
+  await page.getByTestId('plan-equity').locator('.seg').last().click();
+  await expect(page.getByTestId('plan-impact')).toContainText('a year');
+  await expect(page.getByTestId('plan-default')).toBeEnabled();
+  await noSideways(page);
+  await page.getByTestId('plan-lock').click();
+  await expect(page.getByTestId('plan-card')).toBeVisible();
+  await page.getByTestId('close-quarter').click();
+  await throughCall(page);
+  await expect(page.getByTestId('recap-item').filter({ hasText: 'Annual plan' })).toBeVisible();
 });

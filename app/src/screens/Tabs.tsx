@@ -1,7 +1,9 @@
 import { useState } from 'react';
 import type { QuarterRecord } from '../../../engine/types';
 import type { Session } from '../../../game/session';
-import { COMPANY, STREET, rivalMoves, tenureTsr } from '../../../game/session';
+import { COMPANY, STREET, isPlanQuarter, rivalMoves, tenureTsr } from '../../../game/session';
+import { DIVISIONS, divisionMorale, equityPosition, need, planSummary } from '../../../game/workforce';
+import { ttmOf } from '../../../game/kpis';
 import { rivalSpec, rivalTsr } from '../../../game/rivals';
 import { moveText } from '../../../game/news';
 import { cardView, choiceSummary } from '../../../game/cards';
@@ -30,7 +32,7 @@ function Header({ title, when }: { title: string; when?: string }) {
   );
 }
 
-export function DecisionsTab({ session, onOpenCard, onOpenStrategy }: { session: Session; onOpenCard: (id: string) => void; onOpenStrategy: () => void }) {
+export function DecisionsTab({ session, onOpenCard, onOpenStrategy, onOpenPlan }: { session: Session; onOpenCard: (id: string) => void; onOpenStrategy: () => void; onOpenPlan: () => void }) {
   const s = session;
   const p = s.policy;
   const active = running(withOrders(s));
@@ -39,6 +41,18 @@ export function DecisionsTab({ session, onOpenCard, onOpenStrategy }: { session:
       <Header title="Decisions" when={quarterLabel(s.quarter)} />
       <div className="page">
         <h1>This quarter’s decisions</h1>
+        {isPlanQuarter(s.quarter) ? (
+          <button className="card-link" onClick={onOpenPlan}>
+            <div>
+              <div className="t">
+                <span className="tag-cat people">Annual plan</span>
+                Headcount, pay and equity
+              </div>
+              <div className="s">{planSummary(s.plan, s.planDefault)}</div>
+            </div>
+            {Icon.chevron}
+          </button>
+        ) : null}
         <button className="card-link" onClick={onOpenStrategy}>
           <div>
             <div className="t">
@@ -99,6 +113,9 @@ export function DecisionsTab({ session, onOpenCard, onOpenStrategy }: { session:
           ))}
           <div className="unit-head">Company</div>
           <Row label="Dividend payout">{pct(p.payout)} of earnings</Row>
+          <Row label="People plan">
+            <span style={{ textAlign: 'right' }}>{planSummary(s.workforce.plan)}</span>
+          </Row>
           <Row label="Guidance">{s.history.at(-1)?.call ? `${guideDef(s.history.at(-1)!.call!.guide).label}, set on each call` : 'Set on each earnings call'}</Row>
         </div>
         <p className="small muted">Decision cards change these. Everything else runs on the default plan.</p>
@@ -122,6 +139,7 @@ export function CompanyTab({ session }: { session: Session }) {
         <h1>{COMPANY.name}</h1>
         <h2>Operating scoreboard</h2>
         <Scoreboard session={s} />
+        <People session={s} />
         <h2>Business units, this quarter</h2>
         <div className="panel">
           {s.state.units.map((u) => {
@@ -150,6 +168,65 @@ export function CompanyTab({ session }: { session: Session }) {
           <Row label="Net debt / EBITDA">{multiple((b.debt - b.cash) / ebitdaTtm)}</Row>
           <Row label="Shares outstanding">{s.state.sharesOutstanding.toFixed(0)}M</Row>
         </div>
+      </div>
+    </>
+  );
+}
+
+/** The workforce by division, pay, equity and the slow-moving systems behind them. */
+function People({ session }: { session: Session }) {
+  const s = session;
+  const w = s.workforce;
+  const eq = equityPosition(w, s.state, s.quarter);
+  const k = s.kpis;
+  const rev = ttmOf(k, (x) => x.revenue);
+  const sbc = ttmOf(k, (x) => (x.sbcPct ?? 0) * x.revenue);
+  const dil = ttmOf(k, (x) => x.dilution);
+  const net = ttmOf(k, (x) => x.netShares);
+  const health = (x: number) => (x >= 0.97 ? 'Sound' : x >= 0.9 ? 'Slipping' : 'Run down');
+  return (
+    <>
+      <h2>People</h2>
+      <div className="panel" data-testid="workforce">
+        <table className="table">
+          <thead>
+            <tr>
+              <th>Division</th>
+              <th>Staffed</th>
+              <th>Morale</th>
+              <th>Talent</th>
+              <th>Leaving</th>
+            </tr>
+          </thead>
+          <tbody>
+            {DIVISIONS.map((d) => {
+              const x = w.divisions[d.id];
+              const staffed = x.headcount / need(s.state, d.id);
+              const m = divisionMorale(w, d.id);
+              return (
+                <tr key={d.id}>
+                  <td>
+                    {d.short} <span className="muted small">{(x.headcount / 1000).toFixed(1)}k</span>
+                  </td>
+                  <td className={staffed < 0.93 ? 'loss' : ''}>{Math.round(staffed * 100)}%</td>
+                  <td className={m < 50 ? 'loss' : m > 72 ? 'gain' : ''}>{Math.round(m)}</td>
+                  <td className={x.quality < 0.95 ? 'loss' : x.quality > 1.03 ? 'gain' : ''}>{Math.round(x.quality * 100)}</td>
+                  <td className={x.attrition > 0.16 ? 'loss' : ''}>{pct(x.attrition)}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+        <div className="small muted kpi-foot">Staffed vs what the business needs. Talent: 100 = an average industrial team. Leaving: attrition a year.</div>
+      </div>
+      <div className="panel" style={{ marginTop: 8 }}>
+        <Row label="Company morale">{Math.round(w.morale)} of 100</Row>
+        <Row label="Pay vs market">{Math.abs(w.payIndex - 1) < 0.0005 ? 'At market' : pctDelta(w.payIndex - 1)}</Row>
+        <Row label="Unvested equity">{eq.underwater > 0.05 ? <span className={eq.underwater > 0.5 ? 'loss' : ''}>{pct(eq.underwater)} underwater</span> : 'Above water'}</Row>
+        <Row label="Stock comp, last 4 qtrs">{k.length ? `${money(sbc)} · ${pct(sbc / rev, 1)} of revenue` : 'After your first quarter'}</Row>
+        <Row label="Dilution, last 4 qtrs">{k.length ? `${pct(dil, 1)} gross · ${pctDelta(net)} net of buybacks` : 'After your first quarter'}</Row>
+        <Row label="IT systems">{health(w.systems)}</Row>
+        <Row label="Finance controls">{health(w.controls)}</Row>
       </div>
     </>
   );

@@ -1357,3 +1357,67 @@ tr.is-init td:first-child {
   font-weight: 700;
   color: var(--brand);
 }
+
+/* ---------- Annual plan (M3) ---------- */
+.plan-row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 4px 10px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--row);
+}
+.plan-label .t {
+  font-size: 15px;
+  font-weight: 700;
+}
+.plan-label .s {
+  font-size: 12px;
+  color: var(--muted);
+  margin-top: 2px;
+}
+.plan-note {
+  grid-column: 1 / -1;
+}
+.plan-foot {
+  padding: 10px 0 8px;
+}
+.plan-block {
+  display: grid;
+  gap: 8px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--row);
+}
+.plan-block:last-child {
+  border-bottom: 0;
+}
+.plan-toggle {
+  width: 100%;
+}
+.stepper {
+  display: grid;
+  grid-template-columns: 44px 56px 44px;
+  align-items: center;
+  gap: 4px;
+}
+.stepper .seg {
+  font-size: 20px;
+  line-height: 1;
+}
+.stepper-value {
+  text-align: center;
+  font-weight: 800;
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}
+.seg:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.tag-cat.people {
+  background: #f3e6cf;
+  color: var(--amber);
+}
+.people-stats {
+  margin-top: 8px;
+}

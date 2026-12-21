@@ -93,6 +93,26 @@ and mixes its answers on the call. The balance report describes each player.
 | Call styles: "always candid", "always spin" or "always promise" dominates (best mean, median and p10 edge, and wins ≥ 60% of same-seed games against every other call style, the deliberate mix included) | none | Unsourced: design target |
 | Opening R&D card: an answer that dominates the others (same test) | none | Unsourced: design target (§16) |
 
+## Workforce (M3)
+
+Measured on the same Quick Play games. **Deliberate** play adapts the annual people plan; the fixed workforce
+rules play everything else deliberately and apply one plan rule every year: always max equity (2.5% of revenue
+plus refreshes), never grant equity, always cut (−10% headcount a year, 1% raises, half bonus, lean culture),
+cut IT and G&A (−15% a year), pay top of market (market raise +3%, 150% bonus, invest in culture) and lean and
+mean (support, ops, IT, marketing and G&A at 90%, 75% bonus). The CHRO's default plan is reported alongside.
+
+| Metric | Target | Source |
+|---|---|---|
+| Deliberate play: stock-based comp, % of revenue | 0.5–1.5% (aim 0.9%) | §3: Damodaran machinery 0.92%, chemicals 0.47–0.68%, electrical equipment 1.36% |
+| Deliberate play: gross dilution a year | 0.5–1.2% (aim 0.8%) | §3: no burn-rate table; accounting-reconciled ~0.5–1.2%, midpoint +0.8% |
+| Deliberate play: voluntary attrition a year | 8–16% | §2: Mercer 2026 all-US average 12.3%, BLS manufacturing quits ~17% |
+| Deliberate play: average morale (0–100) | 55–75 | Unsourced: design target (65 = an ordinary company) |
+| A fixed workforce rule dominates (best mean, median and p10 edge, and wins ≥ 60% of same-seed games against every other rule and the CHRO's plan) | none | Unsourced: design target (M3) |
+| Deliberate plan vs each fixed workforce rule: lowest same-seed win rate | ≥ 50% | Unsourced: design target (M3) |
+
+The game's market merit raise follows §2: about 3.8–4.0% in an expansion or late cycle, 1.5% in a recession
+(§2: 3.5–3.9% normal, 1.3% recession trough). SBC is inside adjusted EPS, as 95% of S&P 500 industrials report it (§3).
+
 ## Conflicts with the research
 
 These are places where a target departs from the research or the research is not used as written.
@@ -116,6 +136,8 @@ These are places where a target departs from the research or the research is not
    (65%) and doesn't chase boom-period rates (82–85%).
 
 ## Change log
+
+- M3 (workforce): added the Workforce table (SBC, dilution, attrition, morale, no dominant workforce rule).
 
 - Playtest fixes (GAME_DESIGN.md §16): added the Quick Play player checks (deliberate play vs the rivals,
   autopilot and random play, fixed positions and simple rules, call styles, the opening R&D card).

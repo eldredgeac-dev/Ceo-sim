@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { choose, finishCall, newSession, openCall, serialize, deserialize, setOrders, startNextQuarter, type Session } from '../../game/session';
+import { choose, finishCall, newSession, openCall, serialize, deserialize, setOrders, setPlan, startNextQuarter, type Session } from '../../game/session';
 import { withRecap } from '../../game/recap';
 import { loadGame, saveGame } from './storage';
 import { Nav, type Tab } from './components/bits';
@@ -8,6 +8,7 @@ import { Decision } from './screens/Decision';
 import { DecisionsAtWork, WhatMoved } from './screens/Results';
 import { CallWrap, EarningsCall } from './screens/Call';
 import { Strategy } from './screens/Strategy';
+import { Plan } from './screens/Plan';
 import { CompanyTab, DecisionsTab, StreetTab, TeamTab } from './screens/Tabs';
 import { Start, TenureReview } from './screens/StartEnd';
 
@@ -17,6 +18,7 @@ type View =
   | { kind: 'main'; tab: Tab }
   | { kind: 'decision'; cardId: string; from: Tab }
   | { kind: 'strategy'; from: Tab }
+  | { kind: 'plan'; from: Tab }
   | { kind: 'call' }
   | { kind: 'callWrap' }
   | { kind: 'recap' }
@@ -152,6 +154,19 @@ export function App() {
           <Strategy session={s} onBack={() => go({ kind: 'main', tab: view.from })} onOrders={(o) => update(setOrders(s, o))} />
         </div>
       );
+    case 'plan':
+      return (
+        <div className="screen">
+          <Plan
+            session={s}
+            onBack={() => go({ kind: 'main', tab: view.from })}
+            onLock={(p) => {
+              update(setPlan(s, p));
+              go({ kind: 'main', tab: view.from });
+            }}
+          />
+        </div>
+      );
     case 'moved':
       return (
         <div className="screen">
@@ -174,10 +189,11 @@ export function App() {
     case 'main': {
       const open = (cardId: string) => go({ kind: 'decision', cardId, from: view.tab });
       const openStrategy = () => go({ kind: 'strategy', from: view.tab });
+      const openPlan = () => go({ kind: 'plan', from: view.tab });
       return (
         <div className="screen">
-          {view.tab === 'briefing' && <Briefing session={s} onOpenCard={open} onOpenStrategy={openStrategy} onClose={closeTheQuarter} />}
-          {view.tab === 'decisions' && <DecisionsTab session={s} onOpenCard={open} onOpenStrategy={openStrategy} />}
+          {view.tab === 'briefing' && <Briefing session={s} onOpenCard={open} onOpenStrategy={openStrategy} onOpenPlan={openPlan} onClose={closeTheQuarter} />}
+          {view.tab === 'decisions' && <DecisionsTab session={s} onOpenCard={open} onOpenStrategy={openStrategy} onOpenPlan={openPlan} />}
           {view.tab === 'company' && <CompanyTab session={s} />}
           {view.tab === 'street' && <StreetTab session={s} />}
           {view.tab === 'team' && <TeamTab onNewGame={newGame} />}

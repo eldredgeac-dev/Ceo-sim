@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import type { Session } from '../../../game/session';
-import { COMPANY, currentNotes, resolveCards, streetSetup } from '../../../game/session';
+import { COMPANY, currentNotes, isPlanQuarter, resolveCards, streetSetup } from '../../../game/session';
+import { planSummary, samePlan } from '../../../game/workforce';
 import { cardView, categoryOf, choiceSummary, isCore, openingBrief } from '../../../game/cards';
 import { CATEGORY_LABEL } from '../../../game/events';
 import { bandwidth, initiativeTitle, initiativeDef, running, withOrders } from '../../../game/initiatives';
@@ -15,11 +16,13 @@ export function Briefing({
   session,
   onOpenCard,
   onOpenStrategy,
+  onOpenPlan,
   onClose,
 }: {
   session: Session;
   onOpenCard: (id: string) => void;
   onOpenStrategy: () => void;
+  onOpenPlan: () => void;
   onClose: () => void;
 }) {
   const s = session;
@@ -124,6 +127,23 @@ export function Briefing({
         </div>
       </section>
 
+      <section className="stats people-stats" aria-label="Your people" data-testid="people-stats">
+        <div>
+          <div className="stat-label">Morale</div>
+          <div className={`stat-value${s.workforce.morale < 50 ? ' loss' : ''}`} data-testid="briefing-morale">
+            {Math.round(s.workforce.morale)}
+          </div>
+        </div>
+        <div>
+          <div className="stat-label">Attrition</div>
+          <div className="stat-value">{Math.round(100 * (s.people.at(-1)?.attrition ?? 0.12))}%</div>
+        </div>
+        <div>
+          <div className="stat-label">People</div>
+          <div className="stat-value">{(Object.values(s.workforce.divisions).reduce((a, d) => a + d.headcount, 0) / 1000).toFixed(1)}k</div>
+        </div>
+      </section>
+
       <section className="decisions" aria-label="Strategic initiatives">
         <div className="section-head">
           <h2>Initiatives</h2>
@@ -147,6 +167,18 @@ export function Briefing({
           <h2>This quarter’s decisions</h2>
           <div className="small muted">Rest on autopilot</div>
         </div>
+        {isPlanQuarter(s.quarter) ? (
+          <button className={`card-link${s.plan !== s.planDefault ? ' done' : ''}`} onClick={onOpenPlan} data-testid="plan-card">
+            <div>
+              <div className="t">
+                <span className="tag-cat people">Annual plan</span>
+                Headcount, pay and equity
+              </div>
+              <div className="s">{samePlan(s.plan, s.planDefault) ? `The CHRO’s plan: ${planSummary(s.plan).toLowerCase()}` : `Your plan: ${planSummary(s.plan, s.planDefault)}`}</div>
+            </div>
+            {s.plan !== s.planDefault ? Icon.check : Icon.chevron}
+          </button>
+        ) : null}
         <button className={`card-link strategy-link${ordered ? ' done' : ''}`} onClick={onOpenStrategy} data-testid="strategy-card">
           <div>
             <div className="t">

@@ -7,6 +7,7 @@ import { industrialCompany as COMPANY, defaultEngineParams as ENGINE } from '../
 import type { CompanyState, QuarterRecord } from '../engine/types';
 import { initiativeDef, initiativeTitle, payoffMultiple, type Initiative } from './initiatives';
 import { quarterShort } from './format';
+import type { WorkforceStats } from './workforce';
 
 export interface Kpi {
   /** Quarters completed when it was taken (1 = after the first quarter). */
@@ -32,16 +33,44 @@ export interface Kpi {
   fcf: number;
   ebitdaMargin: number;
   leverage: number;
+  // People (M3); absent in snapshots taken before the workforce existed.
+  morale?: number;
+  /** Attrition, annualized. */
+  attrition?: number;
+  headcount?: number;
+  /** Stock-based comp as a share of revenue. */
+  sbcPct?: number;
+  /** Shares issued to employees this quarter, as a share of shares outstanding. */
+  dilution?: number;
+  /** Share count change this quarter (issued less bought back), as a share. */
+  netShares?: number;
+  /** Retention value of unvested equity vs a normal year (1 = normal). */
+  equityHold?: number;
+  underwater?: number;
 }
 
-export function kpiSnapshot(prev: Kpi | undefined, r: QuarterRecord, state: CompanyState): Kpi {
+export function kpiSnapshot(prev: Kpi | undefined, r: QuarterRecord, state: CompanyState, people?: WorkforceStats): Kpi {
   const inc = r.income;
   const rev = inc.revenue;
   const salesCap = state.units.reduce((a, u) => a + u.salesCapacity * u.quarterlyRevenue, 0) / Math.max(1, rev);
   const backlog0 = prev?.backlog ?? rev;
   const backlog = Math.max(0, 0.75 * backlog0 + 0.25 * rev + (r.bookings - rev));
   const capex = -r.cashFlow.capex;
+  const sharesBefore = r.sharesOutstanding - (people?.sharesIssued ?? 0) + (r.price > 0 ? r.buybackExecuted / r.price : 0);
+  const peopleKpis: Partial<Kpi> = people
+    ? {
+        morale: people.morale,
+        attrition: people.attrition,
+        headcount: people.headcount,
+        sbcPct: people.sbc / rev,
+        dilution: people.sharesIssued / sharesBefore,
+        netShares: r.sharesOutstanding / sharesBefore - 1,
+        equityHold: people.equityHold,
+        underwater: people.underwater,
+      }
+    : {};
   return {
+    ...peopleKpis,
     quarter: r.quarter,
     revenue: rev,
     orders: r.bookings,
@@ -82,7 +111,12 @@ export type MetricId =
   | 'rdPct'
   | 'capexPct'
   | 'fcfMargin'
-  | 'leverage';
+  | 'leverage'
+  | 'morale'
+  | 'attrition'
+  | 'headcount'
+  | 'sbc'
+  | 'dilution';
 
 /** Industrial ranges from BENCHMARKS.md / research §15 (the master parameter table). */
 export const RANGES = {
@@ -93,7 +127,16 @@ export const RANGES = {
   fcfMargin: [0.06, 0.15],
   ebitdaMargin: [0.14, 0.24],
   leverage: [1.0, 2.8],
+  // People (BENCHMARKS.md, research §2–3): voluntary attrition ~12%, SBC 0.5–1.5% of revenue, gross dilution 0.5–1.2%.
+  attrition: [0.08, 0.16],
+  sbcPct: [0.005, 0.015],
+  dilution: [0.005, 0.012],
 } as const;
+
+/** Sum of the last 4 quarters of a people metric. */
+export function ttmOf(k: Kpi[], f: (x: Kpi) => number | undefined): number {
+  return k.slice(-4).reduce((a, x) => a + (f(x) ?? 0), 0);
+}
 
 const pct1 = (x: number) => `${(x * 100).toFixed(1)}%`;
 const range = (r: readonly [number, number], f: (x: number) => string) => `${f(r[0])}–${f(r[1])}`;
@@ -156,6 +199,22 @@ export function kpiFlags(k: Kpi[], ctx: { rd?: string | null } = {}): KpiFlag[] 
   if (last.leverage > RANGES.leverage[1])
     flag('leverage', last.leverage > 3.5 ? 'red' : 'amber', `Net debt at ${last.leverage.toFixed(1)}x EBITDA, above the ${range(RANGES.leverage, (x) => x.toFixed(1))}x industrial range.`);
   else if (threeRunning(k, (a, b) => b.leverage > a.leverage + 0.02) && last.leverage > 2) flag('leverage', 'amber', 'Leverage up 3 quarters running.');
+
+  // People.
+  if (last.morale !== undefined) {
+    if (last.morale < 50) flag('morale', last.morale < 40 ? 'red' : 'amber', `Morale at ${Math.round(last.morale)} of 100. People are looking: attrition and quality follow.`);
+    else if (threeRunning(k, (a, b) => (b.morale ?? 0) < (a.morale ?? 0) - 0.5)) flag('morale', 'amber', 'Morale down 3 quarters running.');
+  }
+  if (last.attrition !== undefined && last.attrition > RANGES.attrition[1])
+    flag('attrition', last.attrition > 0.22 ? 'red' : 'amber', `Attrition at ${pct1(last.attrition)} a year, above the ${rangePct(RANGES.attrition)} industrial range: recruiting costs and talent suffer.`);
+  if (k.length >= 4 && last.sbcPct !== undefined) {
+    const rev = ttmOf(k, (x) => x.revenue);
+    const sbc = ttmOf(k, (x) => (x.sbcPct ?? 0) * x.revenue) / rev;
+    if (sbc > RANGES.sbcPct[1]) flag('sbc', 'amber', `Stock comp at ${pct1(sbc)} of revenue, above the ${rangePct(RANGES.sbcPct)} industrial range.`);
+    const dil = ttmOf(k, (x) => x.dilution);
+    if (dil > RANGES.dilution[1]) flag('dilution', dil > 0.02 ? 'red' : 'amber', `Grants diluted holders ${pct1(dil)} over the year, above the ${rangePct(RANGES.dilution)} industrial range.`);
+  }
+  if ((last.underwater ?? 0) > 0.5) flag('dilution', 'amber', `${Math.round((last.underwater ?? 0) * 100)}% of unvested grants are underwater: they hold people less. A refresh grant restores it, at more dilution.`);
 
   // Demand.
   if (threeRunning(k, (_a, b) => b.bookToBill < 1)) flag('bookToBill', 'amber', 'Book-to-bill below 1.0 for 3 quarters: orders aren’t replacing shipments.');

@@ -1,5 +1,5 @@
 import type { Session } from '../../../game/session';
-import { RANGES, fcfMargin, kpiFlags, rdProjects, type Kpi, type KpiFlag, type MetricId } from '../../../game/kpis';
+import { RANGES, fcfMargin, kpiFlags, rdProjects, ttmOf, type Kpi, type KpiFlag, type MetricId } from '../../../game/kpis';
 import { rdFlagContext } from '../../../game/cards';
 import { money, multiple, pct, pctDelta, quarterTag } from '../../../game/format';
 
@@ -62,6 +62,30 @@ const METRICS: Metric[] = [
     sub: (_k, all) => (all.length >= 4 ? `${pct(ttmFcf(all, all.length - 1), 1)} of revenue over the year · range ${range(RANGES.fcfMargin)}` : `Range ${range(RANGES.fcfMargin)} of revenue`),
   },
   { id: 'leverage', label: 'Net debt / EBITDA', series: (k) => k.leverage, value: (k) => multiple(k.leverage), sub: () => 'Industrial range 1.0–2.8x' },
+  // People (M3)
+  { id: 'morale', label: 'Morale', series: (k) => k.morale ?? 0, value: (k) => `${Math.round(k.morale ?? 0)}`, sub: () => 'Company, 0–100. Below 50, people start looking.' },
+  {
+    id: 'attrition',
+    label: 'Attrition',
+    series: (k) => k.attrition ?? 0,
+    value: (k) => pct(k.attrition ?? 0, 1),
+    sub: () => `A year, all divisions · range ${range(RANGES.attrition)}`,
+  },
+  { id: 'headcount', label: 'Headcount', series: (k) => k.headcount ?? 0, value: (k) => `${((k.headcount ?? 0) / 1000).toFixed(1)}k`, sub: (k) => `$${Math.round((k.revenue * 4 * 1000) / Math.max(1, k.headcount ?? 1))}K revenue per employee (industrial ~$450K)` },
+  {
+    id: 'sbc',
+    label: 'Stock comp',
+    series: (k) => (k.sbcPct ?? 0) * k.revenue,
+    value: (k) => money((k.sbcPct ?? 0) * k.revenue),
+    sub: (_k, all) => `${pct(ttmOf(all, (x) => (x.sbcPct ?? 0) * x.revenue) / ttmOf(all, (x) => x.revenue), 1)} of revenue over the year · range ${range(RANGES.sbcPct)}`,
+  },
+  {
+    id: 'dilution',
+    label: 'Dilution',
+    series: (k) => k.dilution ?? 0,
+    value: (_k, all) => pct(ttmOf(all, (x) => x.dilution), 1),
+    sub: (_k, all) => `Gross, last 4 qtrs · ${pctDelta(ttmOf(all, (x) => x.netShares))} net of buybacks · range ${range(RANGES.dilution)}`,
+  },
 ];
 
 const worst = (flags: KpiFlag[], id: MetricId) => (flags.some((f) => f.metric === id && f.level === 'red') ? 'red' : flags.some((f) => f.metric === id) ? 'amber' : '');
@@ -101,7 +125,7 @@ export function Scoreboard({ session }: { session: Session }) {
         </div>
       )}
       <div className="panel kpis">
-        {METRICS.map((m) => {
+        {METRICS.filter((m) => last.morale !== undefined || !['morale', 'attrition', 'headcount', 'sbc', 'dilution'].includes(m.id)).map((m) => {
           const tone = worst(flags, m.id);
           const start = k.length - window.length;
           return (
