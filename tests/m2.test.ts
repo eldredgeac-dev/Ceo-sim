@@ -177,14 +177,15 @@ describe('the earnings call in the game', () => {
     expect(analystQuestions(open, 'sandbag').some((q) => q.id === 'guideCut' || q.id === 'sandbag')).toBe(true);
   });
 
-  it('candor builds credibility; spin lifts the stock now and costs credibility', () => {
+  it('candor builds credibility; spin lifts sentiment now and costs credibility', () => {
     const open = openCall(newSession(4));
     const candid = finishCall(open, callWith(open, 'conservative', 'candid'));
     const spun = finishCall(open, callWith(open, 'conservative', 'spin'));
     const plain = finishCall(open, defaultCall(DEFAULT_SANDBAG));
     expect(candid.state.street.credibility).toBeGreaterThan(plain.state.street.credibility);
     expect(spun.state.street.credibility).toBeLessThan(plain.state.street.credibility);
-    expect(spun.state.street.price).toBeGreaterThan(candid.state.street.price);
+    // The lift is in sentiment; the trust it costs can outweigh it in the price.
+    expect(spun.records.at(-1)!.sentimentMove.call!).toBeGreaterThan(candid.records.at(-1)!.sentimentMove.call!);
     // Operations are untouched by the call: same revenue and EPS.
     expect(candid.records.at(-1)!.income.adjustedEps).toBe(spun.records.at(-1)!.income.adjustedEps);
   });

@@ -2,13 +2,8 @@ import { useMemo, useState } from 'react';
 import type { Session } from '../../../game/session';
 import { PERIODS, type BridgePeriod } from '../../../game/bridges';
 import { choicesView, notYou, pathOf, revenueOf, scoreboard, type ChoiceRow, type ScoreGroup, type ScoreLine } from '../../../game/choices';
-import { dollars, moneyDelta, ptsDelta, quarterLabel, quarterTag } from '../../../game/format';
+import { dollars, epsDelta, moneyDelta, ptsDelta, quarterLabel, quarterTag } from '../../../game/format';
 import { PathTable, StackedFall, type FallRow } from '../components/StackedFall';
-
-const epsDelta = (x: number) => {
-  const c = Math.round(x * 100) / 100;
-  return `${c > 0 ? '+' : c < 0 ? '−' : ''}$${Math.abs(c).toFixed(2)}`;
-};
 
 const metaOf = (r: { quarter?: number; by?: string }) => [r.quarter !== undefined ? quarterTag(r.quarter) : '', r.by ? `${r.by} on autopilot` : ''].filter(Boolean).join(' · ');
 

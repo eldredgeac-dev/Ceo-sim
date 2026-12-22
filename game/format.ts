@@ -93,3 +93,11 @@ export function moneyDelta(m: number): string {
 export function ptsDelta(x: number): string {
   return `${points(x)} pt`;
 }
+
+export const sign = (x: number) => (x > 0 ? '+' : x < 0 ? '−' : '');
+
+/** +$0.06 / −$0.14, to the cent. */
+export const epsDelta = (x: number) => {
+  const c = Math.round(x * 100) / 100;
+  return `${sign(c)}$${Math.abs(c).toFixed(2)}`;
+};

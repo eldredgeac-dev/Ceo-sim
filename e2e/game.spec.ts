@@ -72,15 +72,16 @@ test('briefing shows the price, chart, Street view and the slots: strategy plus 
   await expect(chart.locator('[data-earnings]').first()).toBeAttached();
   await expect(page.getByTestId('street-eps')).toHaveText(/^\$\d+\.\d{2}$/);
   await expect(page.getByTestId('strategy-card')).toBeVisible();
-  // Year 1, Q1 has the unit review and the annual plan too, so it deals one card.
+  // Year 1, Q1 has the unit review too, so it deals one card. The people plan runs quietly: nothing needs you.
   await expect(page.getByTestId('units-card')).toBeVisible();
-  await expect(page.getByTestId('plan-card')).toBeVisible();
+  await expect(page.getByTestId('plan-card')).toHaveCount(0);
+  await expect(page.getByTestId('plan-quiet')).toContainText('nothing needs you');
   await expect(page.getByTestId('decision-card')).toHaveCount(1);
   await expect(page.getByRole('navigation', { name: 'Sections' }).getByRole('button')).toHaveCount(5);
   await noSideways(page);
   await playQuarter(page);
   await expect(page.getByTestId('units-card')).toHaveCount(0);
-  await expect(page.getByTestId('plan-card')).toHaveCount(0);
+  await expect(page.getByTestId('plan-quiet')).toHaveCount(0);
   await expect(page.getByTestId('decision-card')).toHaveCount(2);
 });
 
@@ -137,7 +138,7 @@ test('a decision card previews its effect and records the choice', async ({ page
   const first = page.getByTestId('decision-card').first();
   const title = (await first.locator('.t').textContent())!;
   await first.click();
-  await expect(page.getByText('Decision 4 of 4')).toBeVisible();
+  await expect(page.getByText('Decision 3 of 3')).toBeVisible();
   await expect(page.getByTestId('impact')).toContainText('EPS, next 4 quarters');
   await expect(page.getByTestId('impact')).toContainText('Likely Street reaction');
   for (const t of ['3-year view', 'Revenue', 'EPS', 'Value']) await expect(page.getByTestId('long-view')).toContainText(t);
@@ -330,6 +331,8 @@ test('the strategy slot starts an initiative, the briefing tracks it, and the re
   await page.getByTestId('strategy-card').click();
   await expect(page.getByRole('heading', { name: 'Strategy' })).toBeVisible();
   await expect(page.getByTestId('strategy-menu-item')).toHaveCount(12);
+  await expect(page.getByTestId('program-case')).toHaveCount(12);
+  await expect(page.getByTestId('program-case').first()).toContainText(/By |Not within your tenure/);
   const pricing = page.getByTestId('strategy-menu-item').filter({ hasText: 'Pricing excellence' });
   await pricing.locator('summary').click();
   await pricing.getByTestId('start-initiative').click();
@@ -373,7 +376,7 @@ test('the Company tab is an operating scoreboard with trends and flags', async (
 test('the annual plan defaults to the CHRO’s, takes a change in under a minute, and the recap measures it', async ({ page }) => {
   await start(page);
   await expect(page.getByTestId('people-stats')).toBeVisible();
-  await page.getByTestId('plan-card').click();
+  await page.getByTestId('plan-quiet').click();
   await expect(page.getByRole('heading', { name: 'Year 1 people plan' })).toBeVisible();
   await expect(page.getByTestId('plan-division')).toHaveCount(7);
   await expect(page.getByTestId('plan-default')).toBeDisabled();
@@ -385,7 +388,7 @@ test('the annual plan defaults to the CHRO’s, takes a change in under a minute
   await expect(page.getByTestId('plan-default')).toBeEnabled();
   await noSideways(page);
   await page.getByTestId('plan-lock').click();
-  await expect(page.getByTestId('plan-card')).toBeVisible();
+  await expect(page.getByTestId('plan-quiet')).toContainText('Your people plan');
   await page.getByTestId('close-quarter').click();
   await throughCall(page);
   await expect(page.getByTestId('recap-item').filter({ hasText: 'Annual plan' })).toBeVisible();

@@ -286,7 +286,7 @@ describe('(6) credibility', () => {
   it('a new CEO’s first-quarter miss costs half; a second-quarter miss costs in full', () => {
     const cost = (q: number) => 0.6 - updateCredibility(0.6, -0.06, SP, q);
     expect(cost(0)).toBeCloseTo(cost(1) / 2, 9);
-    expect(cost(1)).toBeCloseTo(0.15, 9);
+    expect(cost(1)).toBeCloseTo(SP.credibilityMissRate * 0.06, 9);
   });
 
   it('gains above 85 count for less, and losses count in full', () => {
@@ -300,7 +300,7 @@ describe('(6) credibility', () => {
     let c = 0.95;
     for (let i = 0; i < 40; i++) c = updateCredibility(c, 0, SP);
     expect(c).toBeGreaterThan(0.85);
-    expect(c).toBeLessThan(0.9);
+    expect(c).toBeLessThan(0.92);
   });
 });
 

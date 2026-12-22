@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import type { Session } from '../../../game/session';
 import { COMPANY } from '../../../game/session';
 import {
@@ -16,8 +16,9 @@ import {
   type Initiative,
   type Orders,
 } from '../../../game/initiatives';
-import { money, pct, quarterTag } from '../../../game/format';
+import { epsDelta, money, pct, quarterTag } from '../../../game/format';
 import { programRead } from '../../../game/forecasts';
+import { programCase, programToDate, repeatShare } from '../../../game/payback';
 import { ROLE_INFO, firstName } from '../../../game/execs';
 import { Icon } from '../components/bits';
 
@@ -51,6 +52,33 @@ export function InitiativeProgress({ session, a }: { session: Session; a: Initia
           </>
         ) : null}
       </div>
+    </div>
+  );
+}
+
+/** What a program you ran has earned so far. */
+function ToDate({ s, id }: { s: Session; id: string }) {
+  const p = programToDate(s, id);
+  if (!p) return null;
+  return (
+    <div className="small" data-testid="program-to-date">
+      <strong className={p.eps > 0.005 ? 'gain' : p.eps < -0.005 ? 'loss' : 'muted'}>{epsDelta(p.eps)} EPS so far</strong>
+      {p.paidBack !== null ? `, paid back in ${quarterTag(p.paidBack)}` : ', not paid back yet'}
+    </div>
+  );
+}
+
+/** When a program should pay back, on its owner's read. */
+function Case({ s, defId, unitId, payoff, who }: { s: Session; defId: string; unitId?: string; payoff: number; who: string }) {
+  const c = useMemo(() => programCase(s, defId, unitId, payoff), [s, defId, unitId, payoff]);
+  const again = repeatShare(s, defId, unitId);
+  return (
+    <div className="kv" data-testid="program-case">
+      <span>Payback</span>
+      <span>
+        <strong>{c.payback !== null ? `By ${quarterTag(c.payback)}` : 'Not within your tenure'}</strong>, with {epsDelta(c.total)} EPS in all by the end of your tenure. That is {who}’s expected case, if it clears its gate.
+        {again < 1 ? ` You have done this here before, so it finds about ${Math.round(100 * again)}% as much.` : ''}
+      </span>
     </div>
   );
 }
@@ -144,6 +172,7 @@ export function Strategy({ session, onBack, onOrders }: { session: Session; onBa
                     )}
                   </div>
                   <div className="small muted">{o.kill.includes(a.id) ? 'Killed this quarter. Costs stop.' : a.log.at(-1)?.text}</div>
+                  <ToDate s={s} id={a.id} />
                 </div>
               ))}
             </div>
@@ -173,6 +202,7 @@ export function Strategy({ session, onBack, onOrders }: { session: Session; onBa
               </summary>
               <div className="menu-body">
                 <p>{d.blurb}</p>
+                <Case s={s} defId={d.id} unitId={unitId} payoff={read.payoff.mid} who={who} />
                 <div className="kv">
                   <span>Payoff</span>
                   <span>{d.payoff(s, unitId)}</span>

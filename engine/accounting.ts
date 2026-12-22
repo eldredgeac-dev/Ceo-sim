@@ -179,12 +179,15 @@ export function operateQuarter(
     const x = extras.units?.[uc.id];
     if (x) {
       if (x.margin) u.marginDrift += x.margin;
+      if (x.marginGain) u.marginGain = (u.marginGain ?? 0) + x.marginGain;
       if (x.trend) u.trendDrift = clamp(u.trendDrift + x.trend, -p.trendLimit, p.trendLimit);
       if (x.health) u.health = clamp(u.health + x.health, 0, 1);
       if (x.pipeline) u.pipeline = Math.max(0, u.pipeline * (1 + x.pipeline));
       if (x.shareLoss) u.pendingShareShift += x.shareLoss;
-      if (x.sga) {
-        const ratio = Math.max(uc.sgaFloor, u.sgaRatio + x.sga);
+      if (x.sgaGain) u.sgaGain = (u.sgaGain ?? 0) + x.sgaGain;
+      const sga = (x.sga ?? 0) + (x.sgaGain ?? 0);
+      if (sga) {
+        const ratio = Math.max(uc.sgaFloor, u.sgaRatio + sga);
         u.fixedSga *= ratio / u.sgaRatio;
         u.sgaRatio = ratio;
       }
@@ -250,7 +253,7 @@ export function operateQuarter(
     const rev = u.quarterlyRevenue;
 
     // Cost creep: past SG&A savings drift back toward the unit's natural level.
-    const crept = u.sgaRatio + p.costCreep * (uc.sgaRatio - u.sgaRatio);
+    const crept = u.sgaRatio + p.costCreep * (Math.max(uc.sgaFloor, uc.sgaRatio + (u.sgaGain ?? 0)) - u.sgaRatio);
     u.fixedSga *= crept / u.sgaRatio;
     u.sgaRatio = crept;
 
@@ -281,7 +284,7 @@ export function operateQuarter(
     const extraSales = (salesMultiplier - 1) * p.salesShareOfSga * uc.sgaRatio * rev;
     const unitSga = u.sgaRatio * (1 - p.sgaFixedShare) * rev + u.fixedSga + extraSales;
 
-    const gm = uc.grossMargin + u.marginDrift - p.healthMarginPenalty * (1 - u.health) - capacityPenalty + (wf.grossMargin ?? 0);
+    const gm = uc.grossMargin + u.marginDrift + (u.marginGain ?? 0) - p.healthMarginPenalty * (1 - u.health) - capacityPenalty + (wf.grossMargin ?? 0);
     const unitCogs = u.volume * (1 - gm); // costs follow volume, so price moves flow to margin
     const rdIntensity = uc.rdRatio * Math.max(0, d.rdMultiplier);
     const unitRd = rdIntensity * rev;

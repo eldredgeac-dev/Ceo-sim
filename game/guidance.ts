@@ -10,7 +10,7 @@ import { DEFAULT_CUSHION } from '../engine/street';
 import { hasTrait, normalOf, seat, firstName, ROLE_INFO, type Exec } from './execs';
 import { QUARTER_METRIC, confidenceOf, leanOf, skillOf, type Confidence } from './forecasts';
 import type { GuideId, GuideOption } from './call';
-import type { Session } from './session';
+import { comingSurprise, type Session } from './session';
 
 export interface CfoRead {
   name: string;
@@ -60,21 +60,36 @@ export function phi(z: number): number {
   return z >= 0 ? 0.5 * (1 + y) : 0.5 * (1 - y);
 }
 
-/** How much luck alone moves a quarter's EPS, as a share of it, by phase of the cycle. */
+/** S.d. of a quarter's EPS surprise in an expansion, as a share of EPS. */
+const LUCK_SD = 0.065;
+/** The part of the surprise even a perfect CFO can't see before the quarter is played, as a share of its s.d. */
+const BLIND = 0.35;
+/** The CFO's error on the quarter already under way, before skill: smaller than on a cold forecast. */
+const NEAR_ERROR = 0.05;
+/** What no early read covers (your own next decisions, one-off events), as a share of EPS. */
+const REST_SD = 0.046;
+/** How much luck alone moves a quarter's EPS, relative to an expansion, by phase of the cycle. */
 const LUCK: Record<MacroRegime, number> = { expansion: 1, recovery: 1.15, late: 1.2, recession: 1.5 };
 
-/** The CFO's read of next quarter's adjusted EPS. `truth` is the game's no-surprise forecast. */
-export function cfoRead(s: Session, truth: number, regime: MacroRegime): CfoRead {
+/**
+ * The CFO's read of next quarter's adjusted EPS. `plan` is the game's no-surprise forecast. The books
+ * already hint at how the quarter is going: the CFO sees the coming surprise through their own error,
+ * and leans on that signal as far as it deserves. A strong CFO sees most of it, a weak one little.
+ */
+export function cfoRead(s: Session, plan: number, regime: MacroRegime): CfoRead {
   const e: Exec = seat(s, 'cfo');
-  const m = QUARTER_METRIC.cfo;
-  const scale = Math.abs(truth);
-  const errSd = m.error * skillOf(e) * scale;
+  const scale = Math.max(0.2, Math.abs(plan));
+  const errSd = NEAR_ERROR * skillOf(e) * scale;
   let bias = 0;
   if (hasTrait(e, 'empireBuilder') || hasTrait(e, 'visionary') || hasTrait(e, 'streetDarling')) bias += 0.4;
   if (hasTrait(e, 'riskAverse')) bias -= 0.4;
-  const mid = truth + leanOf(e) * bias * m.error * scale + errSd * normalOf(`${s.seed}|guide|${s.quarter}|${e.id}`);
-  const luck = m.luck * LUCK[regime] * scale;
-  const sd = Math.sqrt(luck ** 2 + errSd ** 2);
+  const luck = LUCK_SD * LUCK[regime] * scale;
+  const signalSd = Math.sqrt(errSd ** 2 + (BLIND * luck) ** 2);
+  const trust = luck ** 2 / (luck ** 2 + signalSd ** 2);
+  const coming = Math.max(-2.5 * luck, Math.min(2.5 * luck, comingSurprise(s).surprise));
+  const signal = coming + signalSd * normalOf(`${s.seed}|guide|${s.quarter}|${e.id}`);
+  const mid = plan + trust * signal + leanOf(e) * bias * NEAR_ERROR * scale;
+  const sd = Math.sqrt(luck ** 2 * (1 - trust) + (REST_SD * LUCK[regime] * scale) ** 2);
   return {
     name: firstName(e),
     title: e.interim ? 'Acting CFO' : ROLE_INFO.cfo.title,
@@ -104,6 +119,18 @@ export function guidanceOutlook(s: Session): GuidanceOutlook | null {
   const rows: GuideRow[] = options.map((o) => ({ ...o, beatChance: phi((cfo.mid - o.nextGuidance) / Math.max(1e-6, cfo.sd)) }));
 
   const signals: Signal[] = [];
+  const ahead = (cfo.mid - truth) / Math.max(0.2, Math.abs(truth));
+  signals.push({
+    label: 'Next quarter',
+    value: ahead > 0.02 ? `${Math.round(100 * ahead)}% ahead of plan` : ahead < -0.02 ? `${Math.round(-100 * ahead)}% behind plan` : 'about on plan',
+    tone: ahead > 0.02 ? 'good' : ahead < -0.02 ? 'bad' : 'neutral',
+    note:
+      ahead > 0.02
+        ? `${cfo.name}’s early read. There is room to guide higher and still beat it.`
+        : ahead < -0.02
+          ? `${cfo.name}’s early read. Your usual cushion may not be enough: a miss costs trust that lasts, a cut mostly costs you this quarter.`
+          : `${cfo.name}’s early read shows nothing unusual.`,
+  });
   const b2b = r.bookToBill;
   signals.push({
     label: 'Orders',

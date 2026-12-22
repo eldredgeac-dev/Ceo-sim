@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import type { Session } from '../../../game/session';
-import { COMPANY, isPlanQuarter, resolveCards, streetSetup } from '../../../game/session';
+import { COMPANY, isPlanQuarter, planCalls, resolveCards, streetSetup } from '../../../game/session';
 import { planSummary, samePlan } from '../../../game/workforce';
 import { cardView, categoryOf, choiceSummary, isCore } from '../../../game/cards';
 import { CATEGORY_LABEL } from '../../../game/events';
@@ -41,6 +41,7 @@ export function Briefing({
   const s = session;
   const last = s.records[s.records.length - 1];
   const setup = useMemo(() => streetSetup(s.state, resolveCards(s).decisions), [s]);
+  const needs = planCalls(s);
   const news = useMemo(() => briefingNews(s), [s]);
   const [more, setMore] = useState(false);
   const decided = s.cards.filter((c) => c.choice !== null).length;
@@ -97,12 +98,12 @@ export function Briefing({
             {samePostures(s.postures, posturesOf(s.book)) ? Icon.chevron : Icon.check}
           </button>
         ) : null}
-        {isPlanQuarter(s.quarter) ? (
+        {needs.length ? (
           <button className={`card-link${s.plan !== s.planDefault ? ' done' : ''}`} onClick={onOpenPlan} data-testid="plan-card">
             <div>
               <div className="t">
-                <span className="tag-cat people">Annual plan</span>
-                Headcount, pay and equity
+                <span className="tag-cat people">People plan</span>
+                {needs[0]}
               </div>
               <div className="s">{samePlan(s.plan, s.planDefault) ? `The CHRO’s plan: ${planSummary(s.plan).toLowerCase()}` : `Your plan: ${planSummary(s.plan, s.planDefault)}`}</div>
             </div>
@@ -208,6 +209,12 @@ export function Briefing({
           ))
         )}
       </section>
+
+      {isPlanQuarter(s.quarter) && !needs.length ? (
+        <button className="quiet-link" onClick={onOpenPlan} data-testid="plan-quiet">
+          {samePlan(s.plan, s.planDefault) ? 'People plan: nothing needs you, so the CHRO’s plan runs this year.' : `Your people plan: ${planSummary(s.plan, s.planDefault)}.`} <span className="link">Review</span>
+        </button>
+      ) : null}
 
       <div className="close-quarter">
         <button className="btn btn-primary" style={{ width: '100%' }} onClick={onClose} data-testid="close-quarter">

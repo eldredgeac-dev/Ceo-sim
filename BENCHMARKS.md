@@ -106,7 +106,7 @@ Checked with game-level bots (`bots/players.ts`) that play full 5-year Quick Pla
 session API against the three rivals: 300 games per player, the same seeds for every player. The **edge** is the
 player's annualized TSR minus the rivals' average, in pts a year. **Deliberate** play reads each card the way the
 decision screen shows it and takes the best option, keeps the strategy slots busy, guides with the usual cushion
-and mixes its answers on the call. The balance report describes each player.
+unless the CFO's read says it won't hold (more cushion) or isn't needed (none), and mixes its answers on the call. The balance report describes each player.
 
 | Metric | Target | Source |
 |---|---|---|
@@ -116,6 +116,8 @@ and mixes its answers on the call. The balance report describes each player.
 | Random play: median edge, and share of games that beat the rivals | below 0; at most 50% | Unsourced: random play should lose |
 | Deliberate play beats every fixed position (first, second, last option everywhere) and simple rule (always sandbag, always stretch, always candid, always spin, always promise): lowest same-seed win rate | ≥ 60% | Unsourced: playtest finding (§16) |
 | Call styles: "always candid", "always spin" or "always promise" dominates (best mean, median and p10 edge, and wins ≥ 60% of same-seed games against every other call style, the deliberate mix included) | none | Unsourced: design target |
+| Guiding on the CFO's read vs always conservative (same-seed win rate) | ≥ 50% | Unsourced: core pass target (the read is worth using) |
+| Deliberate play vs the same play with no strategic programs (same-seed win rate) | ≥ 60% | Unsourced: core pass target (programs pay) |
 | Opening R&D card: an answer that dominates the others (same test) | none | Unsourced: design target (§16) |
 
 ## Workforce (M3)
@@ -188,6 +190,12 @@ These are places where a target departs from the research or the research is not
    (65%) and doesn't chase boom-period rates (82–85%).
 
 ## Change log
+
+- Core pass before M5 (GAME_DESIGN.md §16): added the guidance-read and programs checks. No existing target changed.
+  Programs' margin and SG&A gains last; credibility moves less on one miss (1.7 per unit, at most 0.2), pays more for a
+  close beat and little for a lowball, and is discounted from 75 down; guides below the analysts' model are followed 70%
+  of the way; the guide's pop and the growth multiple are slightly smaller; the economy moves demand 10% more; equity
+  keeps at least 20% of enterprise value; rivals improve a little faster (`RIVAL_PROGRESS`).
 
 - Choices → EPS → stock (GAME_DESIGN.md §3b): added "What drives the stock". No existing target changed. Tuned to meet it:
   quieter, faster-fading sentiment; steadier multiples over the cycle; a slower growth view that doesn't chase the latest

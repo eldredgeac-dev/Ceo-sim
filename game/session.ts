@@ -20,12 +20,12 @@ import { ANALYSTS } from './people';
 import { quarterTag as quarterTagOf } from './format';
 import { applyBook, bookNow, isReviewQuarter, newBook, posturesOf, withPostures, type BuBook, type Postures } from './bu';
 import type { CashMove } from './treasury';
-import { applyPlanPolicy, defaultPlan, newWorkforce, workforceQuarter, type AnnualPlan, type QuarterResult, type Workforce, type WorkforceStats } from './workforce';
+import { planNeeds, applyPlanPolicy, defaultPlan, newWorkforce, workforceQuarter, type AnnualPlan, type QuarterResult, type Workforce, type WorkforceStats } from './workforce';
 import { closeTeam, emptyTeamOrders, hasTeamOrders, ordersText, execEffects, inheritedTeam, newsLabel, orderEffects, presetTeam, seatIncoming, stepClash, type Rec, type Role, type Team, type TeamOrders } from './execs';
 import { delegate, metricValues, quarterForecasts, type QuarterForecast } from './forecasts';
 import { newRivals, peerTsr, reactToPrices, rivalInitiatives, stepRivals, type RivalMove, type RivalState } from './rivals';
 
-export const SAVE_VERSION = 10;
+export const SAVE_VERSION = 11;
 /** The oldest save format whose tenure review still opens. */
 const OLDEST_REVIEW = 8;
 /** Quick Play (design doc §4): a 20-quarter run. */
@@ -546,6 +546,20 @@ export function finishCall(s: Session, call: CallLog): Session {
   return closeQuarter(s.call.from, call);
 }
 
+/**
+ * How far demand, costs and the economy will push next quarter's EPS off plan. It is already drawn
+ * from the seed, but nobody in the game knows it: the CFO sees it through their own error (guidance.ts).
+ * Call with the quarter closed.
+ */
+export function comingSurprise(s: Session): { surprise: number; plan: number } {
+  if (s.quarter >= TENURE_QUARTERS) return { surprise: 0, plan: 1 };
+  const next = startNextQuarter({ ...s, phase: 'results', call: undefined });
+  const { decisions } = resolveCards(next);
+  const eps = (x: QuarterShocks) => playQuarter(next.state, decisions, x, ENGINE, STREET).record.income.adjustedEps;
+  const plan = eps(zeroShocks(next.state.units.length));
+  return { surprise: eps(shocksFor(s.seed, s.quarter)) - plan, plan };
+}
+
 /** Consequences that come due this quarter: cards to deal, headlines to show, the rest kept waiting. */
 function resolveDue(s: Session): { due: CardState[]; notes: Note[]; pending: Pending[] } {
   const due: CardState[] = [];
@@ -618,6 +632,9 @@ export function setPlan(s: Session, plan: AnnualPlan): Session {
   return { ...s, plan };
 }
 
+/** What makes this year's people plan a decision for you (none: the CHRO's plan simply runs). */
+export const planCalls = (s: Session): string[] => (isPlanQuarter(s.quarter) ? planNeeds(s.workforce, s.state, s.quarter, s.people.at(-1)) : []);
+
 /** Set a unit's posture at the annual review (first quarters only, before the quarter is reported). */
 export function setPosture(s: Session, unitId: string, posture: Postures[string]): Session {
   if (s.phase !== 'briefing' || !isReviewQuarter(s.quarter) || !(unitId in s.book)) return s;
@@ -632,10 +649,10 @@ export function setTeamOrders(s: Session, teamOrders: TeamOrders): Session {
 
 /**
  * Where a card sits among this quarter's decisions, counted as the briefing lists them: the unit
- * review and the annual plan (in Q1), the strategy slot, then the cards.
+ * review (in Q1), the people plan if it needs you, the strategy slot, then the cards.
  */
 export function decisionPlace(s: Session, cardId: string): { n: number; of: number } {
-  const before = (isReviewQuarter(s.quarter) ? 1 : 0) + (isPlanQuarter(s.quarter) ? 1 : 0) + 1;
+  const before = (isReviewQuarter(s.quarter) ? 1 : 0) + (planCalls(s).length ? 1 : 0) + 1;
   return { n: before + s.cards.findIndex((c) => c.id === cardId) + 1, of: before + s.cards.length };
 }
 

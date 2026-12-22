@@ -1,15 +1,10 @@
 import { useMemo, useState } from 'react';
 import type { Session } from '../../../game/session';
 import { PERIODS, epsView, revenueView, type BridgePeriod } from '../../../game/bridges';
-import { dollars, pct, quarterLabel } from '../../../game/format';
+import { epsDelta, sign, dollars, pct, quarterLabel } from '../../../game/format';
 import { Waterfall } from '../components/Waterfall';
 import { Icon } from '../components/bits';
 
-const sign = (x: number) => (x > 0 ? '+' : x < 0 ? '−' : '');
-const epsDelta = (x: number) => {
-  const c = Math.round(x * 100) / 100;
-  return `${sign(c)}$${Math.abs(c).toFixed(2)}`;
-};
 const mil = (x: number) => `$${Math.abs(Math.round(x)).toLocaleString('en-US')}M`;
 const milDelta = (x: number) => `${sign(Math.round(x))}${mil(x)}`;
 

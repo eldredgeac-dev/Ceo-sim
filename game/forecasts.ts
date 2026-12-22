@@ -17,7 +17,7 @@ import type { Decisions, QuarterRecord } from '../engine/types';
 import { CAP_GROUPS, cardView, categoryOf, isCore, type CardKind } from './cards';
 import type { Category } from './events';
 import { ROLES, ROLE_INFO, hasTrait, market, normalOf, seat, settleStale, shownRating, type Exec, type Rec, type Role, type Team } from './execs';
-import { INITIATIVES, cannotStart, freeSlots, initiativeDef, previewLuck, type Orders } from './initiatives';
+import { INITIATIVES, cannotStart, freeSlots, initiativeDef, previewLuck, type Orders, repeatFactor, timesDone } from './initiatives';
 import { cashMove } from './treasury';
 import { COMPANY, ENGINE, TENURE_QUARTERS, forecast, setOrders, type CardState, type Preview, type Session } from './session';
 
@@ -461,17 +461,17 @@ export function programRead(s: Session, defId: string, unitId?: string): Program
 /** What a program is worth starting, before this attempt's read (cheap, reliable ones first). */
 export const PROGRAM_VALUE: Record<string, number> = {
   pricing: 1,
-  workingCapital: 0.95,
-  lean: 0.9,
-  costReset: 0.85,
-  product: 0.8,
-  sales: 0.75,
-  automation: 0.7,
+  lean: 0.95,
+  costReset: 0.9,
+  digital: 0.85,
+  boltOn: 0.75,
+  automation: 0.75,
+  workingCapital: 0.7,
   customer: 0.65,
-  digital: 0.6,
-  region: 0.55,
-  platform: 0.5,
-  boltOn: 0.45,
+  sales: 0.65,
+  region: 0.65,
+  product: 0.55,
+  platform: 0.45,
 };
 
 function menu(): { defId: string; unitId?: string }[] {
@@ -492,14 +492,14 @@ export function autoOrders(s: Session): Orders {
   const left = TENURE_QUARTERS - s.quarter;
   const late = s.state.regime === 'late' || s.state.regime === 'recession';
   const ranked = menu()
-    .filter((m) => initiativeDef(m.defId).duration + 1 <= left)
+    .filter((m) => initiativeDef(m.defId).duration + 4 <= left)
     .map((m) => {
       const r = programRead(s, m.defId, m.unitId);
       const risk = r.risk?.mid ?? initiativeDef(m.defId).risk;
       const cycle = late && COST_PROGRAMS.has(m.defId) ? 0.15 : 0;
       // The COO's own judgment of the menu: a weak COO ranks it with noise.
       const noise = 0.5 * skillOf(coo) * normalOf(`${s.seed}|coo-rank|${s.quarter}|${m.defId}|${m.unitId ?? ''}|${coo.id}`);
-      return { m, v: PROGRAM_VALUE[m.defId]! * r.payoff.mid - 0.8 * risk + cycle + noise };
+      return { m, v: PROGRAM_VALUE[m.defId]! * repeatFactor(timesDone(s.initiatives, m.defId, m.unitId)) * r.payoff.mid - 0.8 * risk + cycle + noise };
     })
     .sort((a, b) => b.v - a.v);
   for (const { m, v } of ranked) {
