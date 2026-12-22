@@ -19,8 +19,8 @@ export const SOFT_LANDING = 0.25;
 export const REGIME_DEMAND: Record<MacroRegime, number> = {
   expansion: 0.011,
   late: 0.0,
-  recession: -0.09,
-  recovery: 0.04,
+  recession: -0.115,
+  recovery: 0.075,
 };
 
 /** Where the Fed wants the policy rate in each regime. It gets there in steps (nextPolicyRate). */

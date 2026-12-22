@@ -7,7 +7,6 @@ import { operateQuarter } from '../engine/accounting';
 import { generateShockPath, zeroShocks } from '../engine/macro';
 import { clamp, netDebt, ttmAdjustedEps, ttmEbitda } from '../engine/metrics';
 import { DEFAULT_SANDBAG, createCompany, playQuarter, quarterGuidance } from '../engine/sim';
-import { explainMove } from '../engine/attribution';
 import { formConsensus, guideRead } from '../engine/street';
 import { Rng } from '../engine/rng';
 import type { CompanyState, Decisions, PeriodPoint, QuarterRecord, QuarterShocks } from '../engine/types';
@@ -26,7 +25,7 @@ import { closeTeam, emptyTeamOrders, hasTeamOrders, ordersText, execEffects, inh
 import { delegate, metricValues, quarterForecasts, type QuarterForecast } from './forecasts';
 import { newRivals, peerTsr, reactToPrices, rivalInitiatives, stepRivals, type RivalMove, type RivalState } from './rivals';
 
-export const SAVE_VERSION = 9;
+export const SAVE_VERSION = 10;
 /** The oldest save format whose tenure review still opens. */
 const OLDEST_REVIEW = 8;
 /** Quick Play (design doc §4): a 20-quarter run. */
@@ -80,11 +79,6 @@ export interface QuarterLog {
   /** The cards as dealt and decided, and the strategy orders: enough to replay the quarter exactly. */
   cards: CardState[];
   orders: Orders;
-  /**
-   * "What moved the stock", with randomness split out: the move the quarter would have had with
-   * no company-specific luck (same market, same decisions), by cause, plus `luck` = the rest.
-   */
-  moved: { cause: string; pct: number }[];
   /** The earnings call that closed the quarter: guidance, tone and answers. */
   call?: CallLog;
   /** The annual plan committed this quarter (first quarters only), and the CHRO's default it was set against. */
@@ -166,6 +160,10 @@ export interface Session {
   cash?: CashMove;
   /** Recap counterfactual only: an average team at baseline pay in place of yours. */
   neutralTeam?: boolean;
+  /** Counterfactual only: the company's own luck taken out of every quarter. */
+  calm?: boolean;
+  /** What every choice has done to each quarter so far (ledger.ts), once measured. */
+  ledger?: import('./ledger').Ledger;
 }
 
 const GUIDE_IDS = ['stretch', 'plan', 'conservative', 'sandbag'] as const;
@@ -437,14 +435,8 @@ export function closeQuarter(s: Session, call?: CallLog): Session {
   const rivalPrices = reaction.rivalPrice;
   for (const { rivalId, move } of initiatives) if (move.kind === 'priceCut') (rivalPrices[rivalId] ??= {})[move.unitId!] = move.size!;
 
-  const shocks = shocksFor(s.seed, s.quarter);
+  const shocks = s.calm ? calmShocks(shocksFor(s.seed, s.quarter)) : shocksFor(s.seed, s.quarter);
   const out = playQuarter(s.state, decisions, shocks, ENGINE, STREET);
-  // The same quarter with no company-specific luck: same market, same decisions.
-  const calm = playQuarter(s.state, decisions, calmShocks(shocks), ENGINE, STREET).record;
-  const moved = [
-    ...explainMove(calm, STREET).map((p) => ({ cause: p.cause as string, pct: p.pct })),
-    { cause: 'luck', pct: out.record.priceReturn - calm.priceReturn },
-  ];
   const rivals = stepRivals(s.rivals, s.seed, TENURE_QUARTERS, s.quarter, (q) => shocksFor(s.seed, q), rivalPrices, fx.rivals, [
     ...reaction.moves,
     ...initiatives,
@@ -509,7 +501,6 @@ export function closeQuarter(s: Session, call?: CallLog): Session {
         news: [...fx.news].sort((a, b) => Math.abs(b.v) - Math.abs(a.v))[0]?.label,
         cards: s.cards.map((c) => ({ ...c })),
         orders: s.orders,
-        moved,
         call: callLog,
         ...(isPlanQuarter(s.quarter) ? { plan: s.plan, planDefault: s.planDefault } : {}),
         ...(isReviewQuarter(s.quarter) ? { postures: s.postures } : {}),

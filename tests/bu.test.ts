@@ -10,7 +10,7 @@ import { PERIODS, bridgeEnds, epsView, revenueView, roundToSum } from '../game/b
 import { POSTURES, buAdvice, buStats, isReviewQuarter, posturesOf, stageOf, type Posture } from '../game/bu';
 import { analystQuestions, defaultCall, lowQuality } from '../game/call';
 import { cardView } from '../game/cards';
-import { moveRows } from '../game/explain';
+import { peRows } from '../game/explain';
 import { recap, recapTargets, replay } from '../game/recap';
 import {
   COMPANY,
@@ -310,8 +310,8 @@ describe('EPS quality', () => {
     const parts = explainMove(r, STREET);
     expect(parts.find((p) => p.cause === 'quality')!.pct).toBeLessThan(0);
     expect(sum(parts.map((p) => p.pct))).toBeCloseTo(r.priceReturn, 9);
-    const rows = moveRows(r);
-    expect(rows.some((x) => x.cause === 'quality' && x.label === 'Low-quality EPS')).toBe(true);
+    const quality = peRows(r, 0).find((x) => x.id === 'quality')!;
+    expect(quality.details.some((x) => x.cause === 'quality' && x.label === 'Low-quality EPS')).toBe(true);
   });
 
   it('an analyst asks about it on the call', () => {

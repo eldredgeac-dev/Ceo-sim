@@ -120,6 +120,10 @@ export interface EngineParams {
 export interface StreetParams {
   /** EV / NTM EBITDA multiple by regime. */
   regimeMultiple: Record<MacroRegime, number>;
+  /** Weight of the latest quarter (annualized) in run-rate EBITDA; the trailing year has the rest. */
+  latestQuarterWeight: number;
+  /** How fast the Street's growth views follow the trailing year (share of the gap closed a quarter). */
+  growthSmoothing: number;
   multipleGrowthSlope: number; // multiple turns per 1.00 of expected growth
   referenceGrowth: number;
   leveragePenaltyStart: number;
@@ -558,6 +562,9 @@ export interface QuarterRecord {
   sentimentMove: SentimentMove;
   /** Log price move before the soft cap (the cap scales every cause alike). */
   rawLogMove: number;
+  /** Adjusted EPS over the last four quarters, before and after this one (the E in the P/E). */
+  ttmEpsBefore: number;
+  ttmEps: number;
   /** The quarter's results for the growth bridges, and how the Street read the quality of its EPS growth. */
   point: PeriodPoint;
   quality: EpsQuality;

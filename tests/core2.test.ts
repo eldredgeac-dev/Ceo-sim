@@ -7,7 +7,6 @@ import type { Category } from '../game/events';
 import { INITIATIVES, bandwidth, cannotStart, emptyOrders, freeSlots, progress, quarterCost } from '../game/initiatives';
 import { kpiFlags, type Kpi } from '../game/kpis';
 import { measure, recap, replay, recapTargets } from '../game/recap';
-import { moveRows } from '../game/explain';
 import {
   TENURE_QUARTERS,
   choose,
@@ -224,23 +223,6 @@ describe('"Your decisions at work": measured by counterfactual replay', () => {
     expect(pricing.status).toBe('done');
     expect(Math.abs(pricing.revenue)).toBeGreaterThan(1);
     expect(Math.abs(pricing.margin)).toBeGreaterThan(0.001);
-  });
-});
-
-describe('"What moved the stock": luck and the market on their own lines', () => {
-  it('always shows a market line and a luck line, and the rows add up to the move (to display rounding)', () => {
-    let s = newSession(8);
-    for (let q = 0; q < 8; q++) {
-      s = closeQuarter(s);
-      const r = s.records.at(-1)!;
-      const rows = moveRows(r, s.history.at(-1)!.news, s.history.at(-1)!.moved);
-      expect(rows.some((x) => x.cause === 'market')).toBe(true);
-      expect(rows.some((x) => x.cause === 'luck')).toBe(true);
-      expect(rows.reduce((a, x) => a + x.pts, 0)).toBeCloseTo(r.priceReturn, 3);
-      // Before merging small rows for display, the split is exact.
-      expect(s.history.at(-1)!.moved.reduce((a, x) => a + x.pct, 0)).toBeCloseTo(r.priceReturn, 10);
-      s = startNextQuarter(s);
-    }
   });
 });
 

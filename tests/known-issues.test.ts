@@ -101,7 +101,7 @@ describe('2. deliberate play beats the rivals; autopilot, random and fixed rules
     const flat = Array.from({ length: 5 }, (_, i) => ({ revenue: 100 * Math.pow(1.04, i / 4), volume: 100, adjEps: 1, adjEbitda: 20, point: newSession(1).before[0]! }));
     const real = flat.map((t) => ({ ...t, volume: t.revenue }));
     const g = (t: typeof flat) => expectedGrowth(0.03, t, 0, 0.6, SP, 0).expected;
-    expect(g(real)).toBeGreaterThan(g(flat) + 0.005);
+    expect(g(real)).toBeGreaterThan(g(flat) + 0.02 * SP.growthSmoothing); // the view moves slowly toward the 4% growth
   });
 
   it('credibility tops out at 0.95, whatever the call adds', () => {

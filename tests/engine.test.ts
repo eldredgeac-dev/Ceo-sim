@@ -170,6 +170,7 @@ describe('dominance check in the balance report', () => {
       evMultiple: [],
       legacy: null,
       earnings: [],
+      splits: [],
     }));
 
   it('flags a strategy that wins everywhere', () => {

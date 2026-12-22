@@ -14,7 +14,7 @@ import type {
 import { operateQuarter } from './accounting';
 import { REGIME_DEMAND, START_RATE, generateShockPath, zeroShocks } from './macro';
 import { epsQuality, scalePoint } from './bridge';
-import { clamp, minOperatingCash, netDebtToEbitda } from './metrics';
+import { clamp, minOperatingCash, netDebtToEbitda, ttmAdjustedEps } from './metrics';
 import {
   DEFAULT_CUSHION,
   addCredibility,
@@ -446,6 +446,8 @@ export function playQuarter(
     sentimentBefore: state.street.sentiment,
     sentimentMove,
     rawLogMove,
+    ttmEpsBefore: ttmAdjustedEps(state),
+    ttmEps: ttmAdjustedEps(next),
     point: r.point,
     quality,
   };

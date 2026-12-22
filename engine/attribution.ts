@@ -72,3 +72,92 @@ export function explainMove(r: QuarterRecord, sp: StreetParams): MoveContributio
   const toPct = Math.abs(capped) > 1e-12 ? r.priceReturn / capped : 1;
   return logs.map(([cause, x]) => ({ cause, pct: x * capScale * toPct }));
 }
+
+// ------------------------------------------------------------------ price = EPS x P/E
+
+/** Trailing EPS below this ($ a share, over four quarters) has no meaningful P/E: the split treats it as this much. */
+export const PE_FLOOR = 0.25;
+
+/** What a change in the P/E is made of. */
+export type PeCause = 'growth' | 'credibility' | 'quality' | 'market' | 'sentiment';
+export const PE_CAUSES: PeCause[] = ['growth', 'credibility', 'quality', 'market', 'sentiment'];
+
+/** The finer causes inside each P/E part, for the detail behind a bar. */
+export type PeDetail =
+  | Exclude<MoveCause, 'earnings' | 'balanceSheet'>
+  | 'momentum' // the latest quarter running ahead of (or behind) the trailing year
+  | 'research' // R&D and program spend the Street treats as investment
+  | 'cashEarnings' // EPS that moved more (or less) than cash earnings per share
+  | 'cap'; // a very big move, spread over the next quarters
+
+export interface PriceSplit {
+  /** The quarter's log price move. */
+  total: number;
+  /** Trailing four-quarter adjusted EPS, and the P/E on it, before and after. */
+  epsBefore: number;
+  epsAfter: number;
+  peBefore: number;
+  peAfter: number;
+  /** Log move from EPS and from the P/E: they add up exactly to `total`. */
+  eps: number;
+  pe: number;
+  /** The P/E part by cause (adds up exactly to `pe`), each with its details. */
+  causes: Record<PeCause, number>;
+  details: Record<PeCause, [PeDetail, number][]>;
+}
+
+/**
+ * Price = EPS x P/E, on trailing four-quarter adjusted EPS, in logs. The EPS part is the change in
+ * trailing EPS. The rest is the P/E: the same input swaps as explainMove, with the valuation's own
+ * reading of earnings set against EPS. Where cash earnings per share moved less than EPS did (tax,
+ * buybacks paid for with debt, depreciation), the difference is EPS quality.
+ */
+export function splitPrice(r: QuarterRecord, sp: StreetParams): PriceSplit {
+  let v: ValuationInputs = { ...r.valuationBefore };
+  let prev = Math.log(fairValuePerShare(v, sp).perShare);
+  const swap = (change: Partial<ValuationInputs>) => {
+    v = { ...v, ...change };
+    const now = Math.log(fairValuePerShare(v, sp).perShare);
+    const move = now - prev;
+    prev = now;
+    return move;
+  };
+  const b = r.valuation;
+  const a = r.valuationBefore;
+  // The trailing year first, with the latest quarter in the same proportion as before; then its own momentum.
+  const market = swap({ regime: b.regime, baseMultiple: b.baseMultiple, marketFactor: b.marketFactor });
+  const cash = swap({ ttmEbitda: b.ttmEbitda, lastQuarterEbitda: a.ttmEbitda > 0 ? (a.lastQuarterEbitda * b.ttmEbitda) / a.ttmEbitda : b.lastQuarterEbitda });
+  const momentum = swap({ lastQuarterEbitda: b.lastQuarterEbitda });
+  const research = swap({ excessRd: b.excessRd });
+  const growth = swap({ expectedGrowth: b.expectedGrowth });
+  const mix = swap({ mix: b.mix });
+  const quality = swap({ lowQuality: b.lowQuality });
+  const credibility = swap({ credibility: b.credibility, avgSurprise: b.avgSurprise });
+  const balanceSheet = swap({ debt: b.debt, cash: b.cash, minCash: b.minCash, otherLiabilities: b.otherLiabilities, shares: b.shares, leverage: b.leverage });
+
+  const total = Math.log(1 + r.priceReturn);
+  const price = r.price;
+  const before = price / (1 + r.priceReturn);
+  const eps = Math.log(Math.max(PE_FLOOR, r.ttmEps) / Math.max(PE_FLOOR, r.ttmEpsBefore));
+  const m = r.sentimentMove;
+  const details: PriceSplit['details'] = {
+    growth: [['growth', growth], ['mix', mix], ['momentum', momentum], ['research', research]],
+    credibility: [['surprise', m.surprise], ['guidance', m.guidance ?? 0], ['credibility', credibility], ['call', m.call ?? 0], ['exec', m.exec ?? 0]],
+    quality: [['quality', quality], ['cashEarnings', cash + balanceSheet - eps]],
+    market: [['market', market]],
+    // What the cap holds back stays in sentiment (sim.ts), so it belongs here.
+    sentiment: [['events', m.events], ['news', m.news ?? 0], ['reversion', m.reversion], ['noise', m.noise], ['cap', total - r.rawLogMove]],
+  };
+  const causes = Object.fromEntries(PE_CAUSES.map((k) => [k, details[k].reduce((s, [, x]) => s + x, 0)])) as Record<PeCause, number>;
+  return {
+    total,
+    epsBefore: r.ttmEpsBefore,
+    epsAfter: r.ttmEps,
+    peBefore: before / Math.max(PE_FLOOR, r.ttmEpsBefore),
+    peAfter: price / Math.max(PE_FLOOR, r.ttmEps),
+    eps,
+    pe: total - eps,
+    causes,
+    details,
+  };
+}

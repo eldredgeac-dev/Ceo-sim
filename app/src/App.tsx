@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { choose, finishCall, newSession, openCall, serialize, deserialize, setAutoCash, setAutoStrategy, setOrders, setPlan, setPosture, setTeamOrders, startNextQuarter, type Session } from '../../game/session';
 import type { Role } from '../../game/execs';
-import { withRecap } from '../../game/recap';
+import { withLedger } from '../../game/ledger';
 import { loadGame, saveGame } from './storage';
 import { Nav, TeamContext, type Tab } from './components/bits';
 import { Briefing } from './screens/Briefing';
@@ -9,6 +9,7 @@ import { Decision } from './screens/Decision';
 import { DecisionsAtWork, WhatMoved } from './screens/Results';
 import { CallWrap, EarningsCall } from './screens/Call';
 import { BridgeScreen } from './screens/Bridges';
+import { ChoicesScreen } from './screens/Choices';
 import { UnitReview } from './screens/Units';
 import { Strategy } from './screens/Strategy';
 import { Plan } from './screens/Plan';
@@ -30,6 +31,7 @@ type View =
   | { kind: 'bridges' }
   | { kind: 'units'; from: Tab }
   | { kind: 'recap' }
+  | { kind: 'choices' }
   | { kind: 'moved' }
   | { kind: 'end' };
 
@@ -165,7 +167,7 @@ export function App() {
             key={s.quarter}
             session={s}
             onFinish={(call) => {
-              update(withRecap(finishCall(s, call)));
+              update(withLedger(finishCall(s, call)));
               go({ kind: 'callWrap' });
             }}
           />
@@ -198,7 +200,13 @@ export function App() {
     case 'recap':
       return (
         <div className="screen">
-          <DecisionsAtWork session={s} onNext={() => go({ kind: 'moved' })} />
+          <DecisionsAtWork session={s} onNext={() => go({ kind: 'choices' })} />
+        </div>
+      );
+    case 'choices':
+      return (
+        <div className="screen">
+          <ChoicesScreen session={s} onNext={() => go({ kind: 'moved' })} />
         </div>
       );
     case 'strategy':

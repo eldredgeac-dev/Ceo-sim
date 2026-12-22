@@ -2,7 +2,7 @@
 
 CEO/CFO career simulator. See [GAME_DESIGN.md](GAME_DESIGN.md) for the design.
 
-## Status: business units and growth attribution (GAME_DESIGN.md §5.1, §5.2), after M4, the executive team (§9.1)
+## Status: choices → company → EPS → stock (GAME_DESIGN.md §3b), after business units and growth attribution (§5.1, §5.2)
 
 A 5-year Quick Play tenure as CEO of Minnesota Coatings & Adhesives, against three named rivals. Each quarter:
 
@@ -11,7 +11,8 @@ A 5-year Quick Play tenure as CEO of Minnesota Coatings & Adhesives, against thr
 3. **Guidance** (`game/guidance.ts`, `app/src/screens/Call.tsx`): the quarter's numbers against the Street and your own guide, then the data to set next quarter's guide from: your CFO's EPS range (as good as the CFO), the odds you beat each guide (stretch, to plan, conservative, sandbag), what the Street expects, the signals behind next quarter (orders, the economy, programs, your usual cushion) and your last four quarters. Each option shows how the Street will read it (raise, hold or cut) and the move it causes. The analyst Q&A and tone are switched off for now (`CALL_QA` in `game/call.ts`); the question bank is kept for a later redesign.
 4. **Where growth came from** (`engine/bridge.ts`, `app/src/screens/Bridges.tsx`): waterfalls of EPS by source and revenue by unit and by driver, against last quarter, last year or the quarter before you took over. Sources are labeled quality or financial engineering, and the bars add up exactly.
 5. **Your decisions at work:** each active decision and initiative with its effect so far on revenue, EPS, margin, volume and the stock, measured by replaying the seeded game without that one choice (`game/recap.ts`).
-6. **What moved the stock:** the quarter's price move split into causes that add up exactly to the move (`engine/attribution.ts`), with the market and luck always on their own lines. Luck is measured by replaying the quarter without company-specific randomness.
+6. **How your choices built EPS** (`game/ledger.ts`, `game/choices.ts`, `app/src/screens/Choices.tsx`): a waterfall from last year's same-quarter adjusted EPS to this quarter's (or against last quarter, or tenure to date), with a bar for each choice, one for where choices overlap, and "Market and economy" and "Luck" labeled "not you". The bars add up exactly. Tap one for its path: volume, price, gross margin, SG&A, R&D and interest.
+7. **What moved the stock:** price = EPS × P/E (`engine/attribution.ts`). The move splits exactly into an EPS part, by choice, and a P/E part: growth outlook, credibility and guidance, EPS quality, market and rates, sentiment and luck. The Company tab shows each choice's mark to date on sales, margins and EPS.
 
 **Strategic initiatives** (`game/initiatives.ts`): the Strategy screen offers 12 multi-quarter programs (pricing excellence, 80-20, a product push, a new region, sales expansion, digital/IT, a cost reset, working capital, bolt-on M&A, an R&D platform, automation, customer experience). Each has upfront and per-quarter costs, a 2–8 quarter duration, milestones, a gate where it can fail and a payoff that varies around plan. You run 2 at once in year 1 and 3 after, and can start, scale up or kill one at the start of any quarter. A completed program beats not running it in about 52–80% of seeds, never all of them.
 
@@ -39,7 +40,7 @@ engine/   pure TypeScript, deterministic (seeded RNG), no UI deps
   macro.ts        hidden expansion/late/recession/recovery cycle; pre-drawn shock paths
   sim.ts          createCompany, playQuarter, runGame (with an optional successor: the legacy window)
   bridge.ts       EPS and revenue bridges, and EPS quality
-  attribution.ts  "What moved the stock": price move split by cause
+  attribution.ts  price move split by cause, and as EPS x P/E
 game/     the playable session on top of the engine (no DOM)
   session.ts       new game, autopilot policy, close quarter, previews, save format
   cards.ts         core levers (pricing, budgets, capital returns) and the dealer
@@ -58,6 +59,8 @@ game/     the playable session on top of the engine (no DOM)
   initiatives.ts   strategic initiatives: menu, bandwidth, milestones, payoffs
   kpis.ts          the operating scoreboard and its benchmark flags
   recap.ts         exact replay of a logged game; "Your decisions at work" by counterfactual
+  ledger.ts        every choice's effect on every quarter, by replaying without it
+  choices.ts       EPS by choice, each bar's path, and each choice's mark on the company
   consequences.ts  delayed effects of past choices: cards and headlines
   rivals.ts        three rival companies and how they behave
   news.ts          the briefing's three headlines
@@ -71,7 +74,8 @@ bots/     4 engine strategies + 2 lever probes, batch harness, benchmarks check,
           fixed workforce plans, hiring strategies, unit postures)
 tests/    unit tests: accounting identities, engine levers, attribution, game session, chart, core pass 2, M2 call,
           the playtest fixes (known-issues.test.ts), M3 workforce (workforce.test.ts),
-          M4 executive team (execs.test.ts), business units and bridges (bu.test.ts)
+          M4 executive team (execs.test.ts), business units and bridges (bu.test.ts),
+          choices to EPS to the stock (choices.test.ts)
 e2e/      Playwright tests at the phone viewport (390x844)
 design/   target screens for M1
 reports/  latest balance report
