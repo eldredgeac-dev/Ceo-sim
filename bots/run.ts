@@ -322,16 +322,31 @@ if (FUTURE_TARGETS.length) {
   w();
 }
 
+// ---------------------------------------------------------------- Strategy depth
+{
+  const e = (x: number) => `${x >= 0 ? '+' : '−'}${Math.abs(x * 100).toFixed(1)}`;
+  w('## Strategy depth: repeats, deals and Investor Days');
+  w();
+  w('Each group plays everything else the same way. **Programs:** one at a time all tenure, no other programs. **Acquisitions:** bolt-on programs and deal cards only; "about one a year" runs one bolt-on program at a time (it buys two businesses over two years) and passes on deal cards; "stacking" fills every slot with bolt-ons and takes every deal. **Investor Day:** realistic takes, for each measure, the level worth most on the CFO\'s odds, and only targets likelier hit than missed; the fixed rules take the three likeliest measures at one level.');
+  for (const g of players.depth) {
+    w();
+    w(`| ${g.title} | Median edge | Mean edge | p10 edge | Beats the rivals | Beats the first row |`);
+    w('|---|---:|---:|---:|---:|---:|');
+    g.rows.forEach((r, i) => w(`| ${r.stats.name} | ${e(r.stats.medianEdge)} | ${e(r.stats.meanEdge)} | ${e(r.stats.p10Edge)} | ${pct(r.stats.winShare, 0)} | ${i ? pct(r.h2h, 0) : ''} |`));
+  }
+  w();
+}
+
 // ---------------------------------------------------------------- Fundamentals
 {
   w('## What drives the stock');
   w();
-  w('Price = EPS x P/E, on trailing four-quarter adjusted EPS. Each quarter\'s move is split (in logs, so it adds up exactly) into the EPS change and five causes of a P/E change. Over every 4-quarter window, a part\'s share is its covariance with the price move over the price move\'s variance: the shares add up to 100%, and a part that moves against the price is negative. The last column is sentiment\'s own variance over the price\'s; the check uses the higher of its two numbers.');
+  w('Price = EPS x P/E, on trailing four-quarter adjusted EPS. Each quarter\'s move is split (in logs, so it adds up exactly) into the EPS change and six causes of a P/E change. Over every 4-quarter window, a part\'s share is its covariance with the price move over the price move\'s variance: the shares add up to 100%, and a part that moves against the price is negative. The last column is sentiment\'s own variance over the price\'s; the check uses the higher of its two numbers.');
   w();
-  w('| | EPS change | Growth outlook | Credibility and guidance | EPS quality | Market and rates | Sentiment and luck | s.d. of the move | Sentiment\'s own variance |');
-  w('|---|---:|---:|---:|---:|---:|---:|---:|---:|');
+  w('| | EPS change | Growth outlook | Credibility and guidance | Investor Day | EPS quality | Market and rates | Sentiment and luck | s.d. of the move | Sentiment\'s own variance |');
+  w('|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|');
   for (const [name, d] of [['The four strategies, 10 years', drivers], ['Deliberate Quick Play, 5 years', players.drivers]] as const)
-    w(`| ${name} | ${pct(d.eps, 0)} | ${pct(d.growth, 0)} | ${pct(d.credibility, 0)} | ${pct(d.quality, 0)} | ${pct(d.market, 0)} | ${pct(d.sentiment, 0)} | ${pct(d.sd, 0)} | ${pct(d.sentimentOwn, 0)} |`);
+    w(`| ${name} | ${pct(d.eps, 0)} | ${pct(d.growth, 0)} | ${pct(d.credibility, 0)} | ${pct(d.investorDay, 0)} | ${pct(d.quality, 0)} | ${pct(d.market, 0)} | ${pct(d.sentiment, 0)} | ${pct(d.sd, 0)} | ${pct(d.sentimentOwn, 0)} |`);
   w();
 }
 

@@ -1,4 +1,4 @@
-import type { Player } from '../bots/players';
+import { playDay, type Player } from '../bots/players';
 import { cardView } from '../game/cards';
 import { defaultCall } from '../game/call';
 import { isReviewQuarter } from '../game/bu';
@@ -15,6 +15,7 @@ export function playTo(seed: number, p: Player, measure: (s: Session) => Session
     if (p.plan && isPlanQuarter(s.quarter)) s = setPlan(s, p.plan(s, rng));
     if (p.postures && isReviewQuarter(s.quarter)) for (const [id, x] of Object.entries(p.postures(s, rng))) s = setPosture(s, id, x);
     s = setOrders(s, p.orders(s, rng));
+    s = playDay(s, p);
     for (const c of s.cards) {
       const pick = p.card(s, c.id, cardView(s, c).options.map((o) => o.id), rng);
       if (pick !== null) s = choose(s, c.id, pick);

@@ -57,6 +57,13 @@ export const BENCHMARKS: Benchmark[] = [
   { id: 'ruleH2hMin', label: 'Deliberate play beats every fixed position and simple rule (lowest same-seed win rate)', min: 0.6, unit: 'pct', source: 'Unsourced: playtest finding (§16)' },
   { id: 'readGuideWin', label: 'Guiding on the CFO’s read beats always conservative (same seeds)', min: 0.5, unit: 'pct', source: 'Unsourced: core pass target (the read is worth using)' },
   { id: 'programsWin', label: 'Deliberate play beats the same play with no strategic programs (same seeds)', min: 0.6, unit: 'pct', source: 'Unsourced: core pass target (programs pay)' },
+  { id: 'rotateWin', label: 'A different program each time beats rerunning the same one (same seeds)', min: 0.55, unit: 'pct', source: 'Unsourced: design target (§3a, freshness)' },
+  { id: 'steadyDealsEdge', label: 'About one deal a year against none: mean TSR edge gained', min: -0.005, unit: 'pts', source: 'Unsourced: design target (§7.3, fine at normal capacity)' },
+  { id: 'stackDealsWin', label: 'Stacking deals beats about one a year (same seeds)', max: 0.4, unit: 'pct', source: 'Unsourced: design target (§7.3, usually hurts)' },
+  { id: 'stackDealsEdge', label: 'Stacking deals against none: mean TSR edge gained', max: 0, unit: 'pts', source: 'Unsourced: design target (§7.3, usually hurts)' },
+  { id: 'dayStretchEdge', label: 'Investor Day: realistic targets over always stretch, mean TSR edge gained', min: 0, unit: 'pts', source: 'Unsourced: design target (§10)' },
+  { id: 'dayConservativeEdge', label: 'Investor Day: realistic targets over always conservative, mean TSR edge gained', min: 0, unit: 'pts', source: 'Unsourced: design target (§10)' },
+  { id: 'dayDominant', label: 'Investor Day: fixed rules that dominate (always stretch, always conservative)', max: 0, unit: 'count', source: 'Unsourced: design target (§10)' },
   { id: 'openingDominant', label: 'Opening R&D card: answers that dominate', max: 0, unit: 'count', source: 'Unsourced: design target (§16)' },
   // Workforce (M3): the careful plan's people numbers, and no fixed workforce rule dominating.
   { id: 'sbcPct', label: 'Deliberate play: stock-based comp, % of revenue', min: 0.005, max: 0.015, unit: 'pct', source: '§3: Damodaran machinery 0.92%, chemicals 0.47–0.68%, electrical 1.36%' },

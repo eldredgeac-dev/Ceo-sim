@@ -12,6 +12,8 @@ import { credScore } from '../../../game/explain';
 import { isReviewQuarter, postureSummary, posturesOf, samePostures } from '../../../game/bu';
 import { PriceChart } from '../components/PriceChart';
 import { Icon } from '../components/bits';
+import { DayTrack } from '../components/DayTrack';
+import { canReset, dayOpen, pickLabel } from '../../../game/investorday';
 
 const TEST_ID: Record<NewsLine['tag'], string> = {
   Economy: 'headline',
@@ -21,6 +23,7 @@ const TEST_ID: Record<NewsLine['tag'], string> = {
   Strategy: 'strategy-news',
   Team: 'team-news',
   'Comes back': 'comes-back',
+  'Investor Day': 'day-news',
 };
 
 export function Briefing({
@@ -29,6 +32,7 @@ export function Briefing({
   onOpenStrategy,
   onOpenPlan,
   onOpenUnits,
+  onOpenDay,
   onClose,
 }: {
   session: Session;
@@ -36,6 +40,7 @@ export function Briefing({
   onOpenStrategy: () => void;
   onOpenPlan: () => void;
   onOpenUnits: () => void;
+  onOpenDay: () => void;
   onClose: () => void;
 }) {
   const s = session;
@@ -86,6 +91,18 @@ export function Briefing({
           <h2>Your decisions</h2>
           <div className="small muted">The rest go to your execs</div>
         </div>
+        {dayOpen(s) ? (
+          <button className={`card-link${s.dayPicks.length ? ' done' : ''}`} onClick={onOpenDay} data-testid="day-card">
+            <div>
+              <div className="t">
+                <span className="tag-cat strategy">Investor Day</span>
+                Set your three-year targets
+              </div>
+              <div className="s">{s.dayPicks.length ? pickLabel(s.dayPicks) : 'Leave it, and the CFO gives the Street one safe target'}</div>
+            </div>
+            {s.dayPicks.length ? Icon.check : Icon.chevron}
+          </button>
+        ) : null}
         {isReviewQuarter(s.quarter) ? (
           <button className={`card-link${samePostures(s.postures, posturesOf(s.book)) ? '' : ' done'}`} onClick={onOpenUnits} data-testid="units-card">
             <div>
@@ -209,6 +226,21 @@ export function Briefing({
           ))
         )}
       </section>
+
+      {s.day.now ? (
+        <section className="decisions" aria-label="Investor Day targets">
+          <div className="section-head">
+            <h2>Three-year targets</h2>
+            <div className="small muted">From Investor Day</div>
+          </div>
+          <DayTrack session={s} brief />
+          {canReset(s) ? (
+          <button className={s.dayPicks.length ? 'card-link done' : 'quiet-link day-reset'} onClick={onOpenDay} data-testid="day-reset">
+            {s.dayPicks.length ? `Resetting your targets: ${pickLabel(s.dayPicks)}` : 'Not going to make it? You can reset your targets once, at a cost in credibility.'} {s.dayPicks.length ? '' : <span className="link">Review</span>}
+          </button>
+        ) : null}
+        </section>
+      ) : null}
 
       {isPlanQuarter(s.quarter) && !needs.length ? (
         <button className="quiet-link" onClick={onOpenPlan} data-testid="plan-quiet">

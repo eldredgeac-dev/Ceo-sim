@@ -12,11 +12,13 @@ Seed 7, Year 2, rechecked on main after PR #14. "Seen in code" means the cause w
       phrase is fixed text in `game/call.ts`, so it ignores the real odds. Check the other three guides too.
 - [ ] What moved the stock: PR #13 fixed the grammar, but the headline still quotes a card title ("The news 'Investor
       day: set a target?' lifted the stock"). Give each decision a short past-tense name.
-- [ ] What moved the stock: the headline credits the investor day, but no bar on the screen names it. The big bar is
+- [x] What moved the stock: the headline credits the investor day, but no bar on the screen names it. The big bar is
       "Sentiment and luck, NOT YOU" at +7.6, while "Your decisions at work" gives the investor day +6.1% on the stock.
       Say on both screens whether it was a choice, whose (the CFO, on autopilot), and by how much.
-- [ ] The investor day changed sales, EPS and margin by nothing, yet it led the quarter's stock move. Decide whether a
+      Done in the strategy-depth PR: Investor Day has its own bar.
+- [x] The investor day changed sales, EPS and margin by nothing, yet it led the quarter's stock move. Decide whether a
       promise should move the stock that much.
+      Done in the strategy-depth PR: that card is gone; targets now earn or lose their premium when they are judged.
 - [ ] A new game doesn't say who you are, what's wrong with the company or how you win. Open turn one with that, and
       mark one decision "Start here."
 

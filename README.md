@@ -16,6 +16,8 @@ A 5-year Quick Play tenure as CEO of Minnesota Coatings & Adhesives, against thr
 
 **Strategic initiatives** (`game/initiatives.ts`): the Strategy screen offers 12 multi-quarter programs (pricing excellence, 80-20, a product push, a new region, sales expansion, digital/IT, a cost reset, working capital, bolt-on M&A, an R&D platform, automation, customer experience). Each has upfront and per-quarter costs, a 2–8 quarter duration, milestones, a gate where it can fail and a payoff that varies around plan. You run 2 at once in year 1 and 3 after, and can start, scale up or kill one at the start of any quarter. The gains last, so most programs pay back within two to three years: the menu shows the expected payback and each program's EPS so far (`game/payback.ts`). A repeat in the same place finds half as much.
 
+**Strategy depth:** each program has a freshness per unit that a finished run halves and ten quarters restore, and repeated price raises tire customers the same way (`game/initiatives.ts`, `game/cards.ts`). Acquisitions add integration load that fades over 7 quarters; past the team's capacity, deals go wrong more often (`game/integration.ts`, meter on the Strategy screen and deal cards). At Year 2 Q1 and every three years, **Investor Day** (`game/investorday.ts`, `app/src/screens/InvestorDay.tsx`) has you set one to three public targets with your CFO's odds; the Street pays at once and settles up at the end.
+
 **Business units** (`game/bu.ts`, `app/src/screens/Units.tsx`): three units, each with its own card on the Company tab (revenue, growth, margin, ROIC, capital intensity, stage, Street multiple). Every Q1 you set each one's posture: Invest, Maintain, Harvest, Fix or Exit (a flag for now). Postures move budgets first and growth and margin later. The Street values the company as the sum of its units, and discounts EPS growth that comes from buybacks, tax or one-timers.
 
 **Operating scoreboard** (`game/kpis.ts`, Company tab): revenue and orders, book-to-bill and backlog, sales and R&D pipelines (R&D programs by stage with launch quarter and revenue), gross margin, SG&A % and SG&A vs revenue growth, R&D %, capex, FCF and leverage, each with an 8-quarter sparkline. A metric turns amber or red outside the BENCHMARKS.md industrial range or after 3 quarters moving the wrong way.
@@ -24,7 +26,7 @@ A 5-year Quick Play tenure as CEO of Minnesota Coatings & Adhesives, against thr
 
 **Consequences** (`game/consequences.ts`): many choices schedule a delayed effect that resolves 1–4 quarters later as its own card (strike, plant outage, a margin promise coming due, integration trouble) or as a headline. Each one names the decision that caused it. The Decisions tab lists what could still come back.
 
-**Rivals** (`game/rivals.ts`): Vantrell (matches price moves), Ostrander (opportunist: picks off customers and engineers), Bramwell (leveraged discounter). Each is a full engine company in the same macro world with its own luck. They answer your price moves (match, hold or undercut), start price cuts, court your customers, poach engineers and bid for the same deals. They are the peer group for TSR, on the chart and on the Street tab. They follow your price raises only by matching them (a visible move), and their managements run improvement programs of their own, so running programs keeps pace and running them well gets ahead. Over 300 bot tenures, deliberate play beats the rivals by a median 2.6 pts/yr and in about 61% of games; autopilot and random play lose.
+**Rivals** (`game/rivals.ts`): Vantrell (matches price moves), Ostrander (opportunist: picks off customers and engineers), Bramwell (leveraged discounter). Each is a full engine company in the same macro world with its own luck. They answer your price moves (match, hold or undercut), start price cuts, court your customers, poach engineers and bid for the same deals. They are the peer group for TSR, on the chart and on the Street tab. They follow your price raises only by matching them (a visible move), and their managements run improvement programs of their own, so running programs keeps pace and running them well gets ahead. Over 300 bot tenures, deliberate play beats the rivals by a median 4.0 pts/yr and in about 64% of games; autopilot and random play lose.
 
 **Workforce** (`game/workforce.ts`, `app/src/screens/Plan.tsx`, M3): seven divisions (sales, customer support, R&D/engineering, manufacturing/ops, IT, marketing, G&A), each with headcount, morale and talent quality. Staffing has diminishing returns both ways; cutting IT or G&A saves money now and slowly runs down systems and controls (slower work everywhere, more cyber and outage cards, leaking costs, worse recruiting). Company morale (0–100) follows pay vs market, bonus, equity, culture spend, layoffs, wins, the stock and workload; low morale raises attrition, which drains talent and costs recruiting time and money. Each Year's Q1 brings the **annual plan** (headcount by division, raise, bonus pool, equity pool and refresh, culture), drafted and run by the CHRO; it comes to you as a decision only when something needs you (low morale, high attrition, pay behind market, stretched IT or controls). Equity grants hold people but add stock-based comp and dilution (the default lands at the industrial ~0.9% of revenue and ~0.8% a year); underwater grants lose their hold until refreshed. People cards (`game/events3.ts`) react to morale, attrition, pay, underwater grants, IT and controls. Morale, attrition, headcount, SBC and dilution are on the scoreboard, and a plan that differs from the CHRO's is measured in "Your decisions at work".
 
@@ -57,6 +59,8 @@ game/     the playable session on top of the engine (no DOM)
   bu.ts            business units: stats, lifecycle stage, postures and the annual review
   bridges.ts       the growth bridges as shown: periods, labels, rounding that adds up
   initiatives.ts   strategic initiatives: menu, bandwidth, milestones, payoffs
+  integration.ts   load from acquisitions, the team's capacity, and what going over costs
+  investorday.ts   Investor Day: levels, the CFO's odds, premium, progress, reset and settling
   payback.ts       when a program should pay back, and what it has earned so far
   kpis.ts          the operating scoreboard and its benchmark flags
   recap.ts         exact replay of a logged game; "Your decisions at work" by counterfactual
@@ -76,7 +80,8 @@ bots/     4 engine strategies + 2 lever probes, batch harness, benchmarks check,
 tests/    unit tests: accounting identities, engine levers, attribution, game session, chart, core pass 2, M2 call,
           the playtest fixes (known-issues.test.ts), M3 workforce (workforce.test.ts),
           M4 executive team (execs.test.ts), business units and bridges (bu.test.ts),
-          choices to EPS to the stock (choices.test.ts), the core pass before M5 (core-pass.test.ts)
+          choices to EPS to the stock (choices.test.ts), the core pass before M5 (core-pass.test.ts),
+          freshness, integration load and Investor Day (strategy-depth.test.ts)
 e2e/      Playwright tests at the phone viewport (390x844)
 design/   target screens for M1
 reports/  latest balance report

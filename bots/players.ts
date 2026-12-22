@@ -10,7 +10,8 @@ import { defaultStreetParams } from '../data/industrial';
 import { sentimentShare, splitPoint, varianceShares, type SplitPoint, type VarianceShares } from './harness';
 import { cardView } from '../game/cards';
 import { CALL_QA, GUIDES, TONES, callQuestions, guideFor, logAnswer, toneEffect, type AnswerKind, type CallLog, type GuideId, type Question, type ToneId } from '../game/call';
-import { INITIATIVES, cannotStart, freeSlots, initiativeDef, timesDone, type Orders } from '../game/initiatives';
+import { INITIATIVES, cannotStart, freeSlots, freshness, initiativeDef, running, type Orders } from '../game/initiatives';
+import { DAY_LEVELS, DAY_METRICS, MAX_TARGETS, canReset, cfoOdds, dayOpen, pickAt, setDayPicks, worth, type DayLevel, type DayMetric } from '../game/investorday';
 import { DIV_IDS, need, type DivId, MARKET_RAISE, STAFF_MIN, SBC_BENCHMARK, nearest, RAISE_STEPS, type AnnualPlan } from '../game/workforce';
 import { guidanceOutlook } from '../game/guidance';
 import { ratePath } from '../game/news';
@@ -60,6 +61,10 @@ export interface Player {
   team?(s: Session, rng: Rng): TeamOrders;
   /** Start with a preset team (bot checks of delegation). */
   start?: SessionOptions;
+  /** Investor Day targets, when one is held (default: the CFO's single safe one). */
+  day?(s: Session): { metric: DayMetric; level: DayLevel }[];
+  /** Midway, new targets in place of the old ones (null keeps them). */
+  reset?(s: Session): { metric: DayMetric; level: DayLevel }[] | null;
   /** Whether the COO fills free strategy slots (default: on, as in the app). */
   autoStrategy?: boolean;
 }
@@ -98,6 +103,13 @@ export interface PlayResult {
 }
 
 /** Play one full tenure. */
+/** The bot's Investor Day, or its reset. */
+export function playDay(s: Session, p: Player): Session {
+  if (p.day && dayOpen(s)) return setDayPicks(s, p.day(s));
+  const again = p.reset && canReset(s) ? p.reset(s) : null;
+  return again ? setDayPicks(s, again) : s;
+}
+
 export function playGame(seed: number, p: Player): PlayResult {
   const rng = new Rng(seed * 7919 + 101);
   let s = newSession(seed, undefined, p.start);
@@ -110,6 +122,7 @@ export function playGame(seed: number, p: Player): PlayResult {
     if (p.plan && isPlanQuarter(s.quarter)) s = setPlan(s, p.plan(s, rng));
     if (p.postures && isReviewQuarter(s.quarter)) for (const [id, x] of Object.entries(p.postures(s, rng))) s = setPosture(s, id, x);
     s = setOrders(s, p.orders(s, rng));
+    s = playDay(s, p);
     for (const c of s.cards) {
       const v = cardView(s, c);
       const pick = p.card(s, c.id, v.options.map((o) => o.id), rng);
@@ -320,11 +333,10 @@ export function deliberateOrders(s: Session, preference = PROGRAM_PREFERENCE): O
   return fill(
     s,
     ranked.filter((m) => {
-      // It needs about a year of payoff to earn its cost back, and a repeat in the same place finds half as much.
+      // It needs about a year of payoff to earn its cost back, and a stale program finds only part of it.
       if (initiativeDef(m.defId).duration + PAYBACK_ROOM > left) return false;
-      if (m.defId !== 'costReset' && timesDone(s.initiatives, m.defId, m.unitId) > 0) return false;
       const r = programRead(s, m.defId, m.unitId);
-      return r.payoff.mid >= 0.8 && (!r.risk || r.risk.mid <= 1.6 * initiativeDef(m.defId).risk);
+      return r.payoff.mid * freshness(s.initiatives, m.defId, m.unitId, s.quarter).now >= 0.8 && (!r.risk || r.risk.mid <= 1.6 * initiativeDef(m.defId).risk);
     }),
   );
 }
@@ -363,7 +375,67 @@ export function styledAnswer(s: Session, q: Question, style: CallStyle): number 
   return pick('candid') >= 0 ? pick('candid') : 0;
 }
 
-export function deliberate(opts: { name?: string; call?: CallStyle; guide?: GuideId | 'deliberate'; cards?: (s: Session, cardId: string, options: string[], rng: Rng) => string; plan?: PlanRule | null; team?: TeamRule; postures?: PostureRule } = {}): Player {
+// ------------------------------------------------------------------ strategy depth: Investor Day, repeats, deals
+
+const oddsAt = (s: Session, metric: DayMetric, level: DayLevel) => cfoOdds(s, pickAt(s, metric, level)).odds;
+/** Three targets at one level, whatever the CFO thinks of the odds (but the likeliest three). */
+export const fixedDay = (level: DayLevel) => (s: Session) =>
+  DAY_METRICS.map((metric) => ({ metric, level, odds: oddsAt(s, metric, level) }))
+    .sort((a, b) => b.odds - a.odds)
+    .slice(0, MAX_TARGETS)
+    .map(({ metric, level }) => ({ metric, level }));
+/** Realistic targets: for each measure the level that is worth most on the CFO's odds, and only the ones likelier hit than missed. */
+export function realisticDay(s: Session): { metric: DayMetric; level: DayLevel }[] {
+  const best = DAY_METRICS.map((metric) =>
+    DAY_LEVELS.map((level) => ({ metric, level, odds: oddsAt(s, metric, level) }))
+      .map((x) => ({ ...x, worth: worth(s, x.level, x.odds) }))
+      .sort((a, b) => b.worth - a.worth)[0]!,
+  ).sort((a, b) => b.worth - a.worth);
+  const picks = best.filter((x) => x.worth > 0 && x.odds >= (x.level === 'stretch' ? 0.65 : 0.55)).slice(0, MAX_TARGETS);
+  return (picks.length ? picks : best.slice(0, 1)).map(({ metric, level }) => ({ metric, level }));
+}
+
+/** One program at a time, for the whole tenure: the same one again and again, or a different one each time. */
+export function onePlayer(name: string, rotate: boolean): Player {
+  const programs = PROGRAM_PREFERENCE.slice(0, 8);
+  return {
+    ...deliberate({ name }),
+    autoStrategy: false,
+    orders: (s) => {
+      const none: Orders = { start: [], scale: [], kill: [] };
+      if (running(s.initiatives).length) return none;
+      const first = s.seed % programs.length;
+      const order = rotate ? programs.map((_, i) => programs[(first + s.initiatives.length + i) % programs.length]!) : [programs[first]!];
+      const next = order.find((m) => cannotStart(s, m.defId, m.unitId) === null && initiativeDef(m.defId).duration <= TENURE_QUARTERS - s.quarter);
+      return next ? { ...none, start: [next] } : none;
+    },
+  };
+}
+
+/** Deals only: none, about one a year (one bolt-on program at a time, and deals that fit), or as many as it can. */
+export function dealPlayer(name: string, pace: 'none' | 'steady' | 'stack'): Player {
+  return {
+    ...deliberate({
+      name,
+      cards: (s, id, options) => {
+        const c = s.cards.find((x) => x.id === id)!;
+        if (c.kind !== 'acquisitionTarget') return readCard(s, id, options);
+        return pace === 'stack' ? 'full' : 'pass';
+      },
+    }),
+    autoStrategy: false,
+    orders: (s) => {
+      const none: Orders = { start: [], scale: [], kill: [] };
+      if (pace === 'none' || TENURE_QUARTERS - s.quarter < 10 || (pace === 'steady' && running(s.initiatives).length)) return none;
+      const units = COMPANY.units.map((u) => u.id);
+      const from = s.initiatives.length % units.length;
+      const open = units.map((_, i) => units[(from + i) % units.length]!).filter((u) => cannotStart(s, 'boltOn', u) === null);
+      return { ...none, start: open.slice(0, pace === 'stack' ? freeSlots(s) : 1).map((unitId) => ({ defId: 'boltOn', unitId })) };
+    },
+  };
+}
+
+export function deliberate(opts: { day?: Player['day']; name?: string; call?: CallStyle; guide?: GuideId | 'deliberate'; cards?: (s: Session, cardId: string, options: string[], rng: Rng) => string; plan?: PlanRule | null; team?: TeamRule; postures?: PostureRule } = {}): Player {
   const style = opts.call ?? 'deliberate';
   const g = opts.guide ?? 'deliberate';
   return {
@@ -381,6 +453,7 @@ export function deliberate(opts: { name?: string; call?: CallStyle; guide?: Guid
     },
     answer: (s, q) => styledAnswer(s, q, style),
     ...(opts.plan !== null ? { plan: (s: Session) => (opts.plan ?? deliberatePlan)(s, s.plan) } : {}),
+    day: opts.day ?? realisticDay,
     team: (s) => (opts.team ?? keepTeam)(s),
     postures: (s) => (opts.postures ?? textbookPostures)(s),
   };
@@ -642,6 +715,8 @@ export interface PlayerReport {
   team: { autopilot: PlayStats[]; rows: { stats: PlayStats; h2hKeep: number }[]; dominant: string | null; upgradeWin: number };
   /** Business-unit postures: each fixed pattern and the unit-by-unit review, with any dominant pattern. */
   posture: { rows: { stats: PlayStats; h2h: number; h2hMaintain: number }[]; dominant: string | null };
+  /** Strategy depth: repeats, deals and Investor Days, each against its yardstick (the first row). */
+  depth: { title: string; rows: { stats: PlayStats; h2h: number }[] }[];
   /** What drives the stock over 4-quarter windows in deliberate games. */
   drivers: VarianceShares;
   values: Record<string, number>;
@@ -689,6 +764,11 @@ export function playerReport(games: number, seedBase: number, done: Map<string, 
   const rows = [row(ref, 'reference'), ...baselines.map((x) => row(x, 'baseline')), ...rules.map((x) => row(x, 'rule')), ...calls.map((x) => row(x, 'call'))];
   const stat = (name: string) => rows.find((r) => r.stats.name === name)!.stats;
   const callSet = [{ name: 'Deliberate mix', rs: ref.rs }, ...calls];
+  const dayRules = [run(deliberate({ name: 'Investor Day: always stretch', day: fixedDay('stretch') })), run(deliberate({ name: 'Investor Day: always conservative', day: fixedDay('conservative') }))];
+  const daySet = [{ name: 'Investor Day: realistic', rs: ref.rs }, ...dayRules];
+  const repeat = run(onePlayer('Same program again and again', false));
+  const rotate = run(onePlayer('A different program each time', true));
+  const deals = [run(dealPlayer('No deals', 'none')), run(dealPlayer('About one deal a year', 'steady')), run(dealPlayer('Stacking deals', 'stack'))];
   const noPrograms = run({ ...deliberate({ name: 'No programs' }), orders: () => ({ start: [], scale: [], kill: [] }) });
   const keep = openings[0]!.rs;
   const cons = rules.find((x) => x.name === 'Always conservative')!.rs;
@@ -714,6 +794,14 @@ export function playerReport(games: number, seedBase: number, done: Map<string, 
     programsWin: headToHead(ref.rs, noPrograms.rs),
     // Only an "always X" style counts: the deliberate mix may be the best way to run a call.
     callDominant: ((d) => (d && d !== 'Deliberate mix' ? 1 : 0))(dominantOf(callSet)),
+    rotateWin: headToHead(rotate.rs, repeat.rs),
+    steadyDealsEdge: playStats('', deals[1]!.rs).meanEdge - playStats('', deals[0]!.rs).meanEdge,
+    stackDealsWin: headToHead(deals[2]!.rs, deals[1]!.rs),
+    stackDealsEdge: playStats('', deals[2]!.rs).meanEdge - playStats('', deals[0]!.rs).meanEdge,
+    dayStretchEdge: playStats('', ref.rs).meanEdge - playStats('', dayRules[0]!.rs).meanEdge,
+    dayConservativeEdge: playStats('', ref.rs).meanEdge - playStats('', dayRules[1]!.rs).meanEdge,
+    // Only a fixed rule counts: setting targets on the odds is meant to be the best way.
+    dayDominant: dayRules.some((x) => x.name === dominantOf(daySet)) ? 1 : 0,
     openingDominant: dominantOf(openings) ? 1 : 0,
     // Only a fixed rule counts as dominant; the careful plan (which adapts) may be the best way to plan.
     workforceDominant: dominantOf(wfSet) ? 1 : 0,
@@ -749,6 +837,11 @@ export function playerReport(games: number, seedBase: number, done: Map<string, 
       rows: [{ name: 'Unit by unit', rs: ref.rs }, ...postureSet].map((x) => ({ stats: playStats(x.name, x.rs), h2h: headToHead(ref.rs, x.rs), h2hMaintain: headToHead(x.rs, maintain) })),
       dominant: dominantOf(postureSet),
     },
+    depth: [
+      { title: 'Programs one at a time', rows: [repeat, rotate] },
+      { title: 'Acquisitions', rows: deals },
+      { title: 'Investor Day', rows: daySet },
+    ].map((x) => ({ title: x.title, rows: x.rows.map((y) => ({ stats: playStats(y.name, y.rs), h2h: headToHead(y.rs, x.rows[0]!.rs) })) })),
     drivers,
     values,
   };

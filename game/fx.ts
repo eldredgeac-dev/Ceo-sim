@@ -6,6 +6,7 @@ import type { Decisions, UnitShock } from '../engine/types';
 import type { RivalEffect, RivalMoveKind } from './rivals';
 import type { Policy, Session } from './session';
 import type { DivId, WorkforceFx } from './workforce';
+import type { Deal } from './integration';
 
 /** A delayed effect of a past choice, waiting to come back. */
 export interface Pending {
@@ -58,7 +59,12 @@ export interface Fx {
   news: { label: string; v: number }[];
   /** Effects on the workforce: morale, pay, talent, off-cycle grants (M3). */
   wf: WorkforceFx;
+  /** Businesses bought this quarter (integration.ts). */
+  deals: Deal[];
 }
+
+/** An empty set of effects for a quarter. */
+export const newFx = (s: Session, d: Decisions, policy: Policy, preview = false): Fx => ({ s, d, policy, preview, later: [], rivals: [], flags: {}, news: [], wf: {}, deals: [] });
 
 /** Morale points now, for the company or one division. */
 export function morale(fx: Fx, pts: number, div?: DivId): void {

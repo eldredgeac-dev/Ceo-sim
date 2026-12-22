@@ -5,6 +5,8 @@ import { cardRead, type OptionRead, type Range } from '../../../game/forecasts';
 import { cardQuotes } from '../../../game/quotes';
 import { ROLE_INFO, firstName } from '../../../game/execs';
 import { creditRating, dollarsDelta, multiple, pctDelta } from '../../../game/format';
+import { cardDeal } from '../../../game/integration';
+import { IntegrationMeter } from '../components/Integration';
 import { ExecAvatar, Icon, Row, Voice } from '../components/bits';
 
 /** A range as "lo to hi", or one figure when the exec is sure enough that both ends read the same. */
@@ -38,6 +40,8 @@ export function Decision({
   const [selected, setSelected] = useState(initial);
   const option = v.options.find((o) => o.id === selected)!;
   const lead = read.lead;
+  // A deal, or trouble with one: what the team is already integrating matters here.
+  const deal = card.kind === 'integration' || v.options.some((x) => cardDeal(session, card, x.id) !== null);
   const o: OptionRead = lead.options[selected]!;
   const r0 = creditRating(o.leverageNow);
   const r1 = creditRating(o.leverage.mid);
@@ -72,6 +76,7 @@ export function Decision({
           ))}
         </div>
         <div className="small muted">{option.note}</div>
+        {deal ? <IntegrationMeter session={session} extra={cardDeal(session, card, selected) ?? 0} /> : null}
       </section>
 
       <section className="impact" aria-label="Forecast against passing" data-testid="impact">

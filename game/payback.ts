@@ -6,8 +6,8 @@
 import { zeroShocks } from '../engine/macro';
 import { playQuarter } from '../engine/sim';
 import { bookNow, withPostures } from './bu';
-import type { Fx } from './fx';
-import { applyInitiatives, initiativeDef, repeatFactor, timesDone, type Initiative } from './initiatives';
+import { newFx } from './fx';
+import { applyInitiatives, freshness, initiativeDef, type Initiative } from './initiatives';
 import { epsOf } from './ledger';
 import { ENGINE, STREET, TENURE_QUARTERS, autopilotDecisions, type Session } from './session';
 
@@ -35,14 +35,14 @@ export function paidBackAt(effects: number[]): number | null {
 /** The plan for a program started now. `payoff` is its owner's expected multiple of the plan. */
 export function programCase(s: Session, defId: string, unitId?: string, payoff = 1): ProgramCase {
   const def = initiativeDef(defId);
-  const program: Initiative = { id: 'case', defId, start: s.quarter, scale: 1, status: 'running', roll: 1, luck: payoff, log: [], repeat: timesDone(s.initiatives, defId, unitId), ...(unitId ? { unitId } : {}) };
+  const program: Initiative = { id: 'case', defId, start: s.quarter, scale: 1, status: 'running', roll: 1, luck: payoff, log: [], fresh: freshness(s.initiatives, defId, unitId, s.quarter).now, ...(unitId ? { unitId } : {}) };
   const policy = withPostures(s.policy, bookNow(s));
   const run = (on: boolean) => {
     let state = s.state;
     const eps: number[] = [];
     for (let q = s.quarter; q < TENURE_QUARTERS; q++) {
       const d = autopilotDecisions(state, policy);
-      const fx: Fx = { s: { ...s, state, quarter: q }, d, policy, preview: true, later: [], rivals: [], flags: {}, news: [], wf: {} };
+      const fx = newFx({ ...s, state, quarter: q }, d, policy, true);
       if (on) applyInitiatives(fx, [q - s.quarter >= def.duration ? { ...program, status: 'done' } : program]);
       const out = playQuarter(state, d, zeroShocks(state.units.length), ENGINE, STREET);
       eps.push(out.record.income.adjustedEps);
@@ -65,6 +65,3 @@ export function programToDate(s: Session, id: string): { eps: number; paidBack: 
   const at = paidBackAt(effects);
   return { eps: effects.reduce((a, x) => a + x, 0), paidBack: at === null ? null : item.quarter + at };
 }
-
-/** How much a repeat of this program still finds here, as a share of the first time (1 = never done). */
-export const repeatShare = (s: Session, defId: string, unitId?: string) => repeatFactor(timesDone(s.initiatives, defId, unitId));

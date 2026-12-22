@@ -14,6 +14,7 @@ import { mainRival, moveIn, peerTsr, rivalSpec } from './rivals';
 import type { CardState, Session } from './session';
 import { money } from './format';
 import { nameIn, possessive } from './execs';
+import { buy } from './integration';
 
 /** Balanced categories for the situational deck (core pass 2). */
 export type Category = 'customers' | 'supply' | 'people' | 'product' | 'competitors' | 'legal' | 'finance' | 'opportunity';
@@ -909,11 +910,9 @@ export const EVENT_DEFS: Record<string, EventDef> = {
       const win = choice === 'full' || (choice === 'low' && (fx.preview || (c.roll ?? 1) < 0.45));
       if (win) {
         const priceTag = (choice === 'full' ? 2.4 : 1.9) * rev;
-        fx.d.extras = { ...(fx.d.extras ?? {}), acquisition: { unitId: u, price: priceTag, annualRevenue: rev } };
-        fx.d.debtChange += priceTag;
+        buy(fx, u, priceTag, rev);
         add(fx, 'opex', amt(fx.s, 8));
         toRival(fx, c.rivalId, u, 0, 'lostBusiness');
-        later(fx, 'integration', 2, 0.35, { unitId: u });
       } else {
         fx.rivals.push({ rivalId: c.rivalId!, unitId: u, acquisition: { price: 2.1 * rev, annualRevenue: rev }, move: 'acquired' });
         if (choice === 'low') flag(fx, 'lostDeal', fx.s.quarter);

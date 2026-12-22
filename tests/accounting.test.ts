@@ -85,7 +85,8 @@ function extrasPolicy(seed: number): Policy {
       opex: (rng.next() - 0.3) * 200,
       charge: rng.next() < 0.3 ? rng.next() * 300 : 0,
       capex: rng.next() * 150,
-      acquisition: rng.next() < 0.15 ? { unitId, price: 200 + rng.next() * 1500, annualRevenue: 100 + rng.next() * 800 } : undefined,
+      acquisitions: rng.next() < 0.15 ? [{ unitId, price: 200 + rng.next() * 1500, annualRevenue: 100 + rng.next() * 800 }] : undefined,
+      impairment: rng.next() < 0.1 ? rng.next() * 900 : undefined,
       units: {
         [unitId]: {
           volume: (rng.next() - 0.5) * 0.1,

@@ -157,9 +157,9 @@ export function operateQuarter(
   const extras = decisions.extras ?? {};
   const wf = decisions.workforce ?? {};
   const rdEfficiency = Math.max(0.3, wf.rdEfficiency ?? 1);
-  const deal = extras.acquisition;
+  const deals = extras.acquisitions ?? [];
   const specialCharges = events.reduce((s, e) => s + e.charge, 0) + (extras.charge ?? 0);
-  const impairment = events.reduce((s, e) => s + e.impairment, 0);
+  const impairment = Math.min(Math.max(0, state.balance.goodwill), events.reduce((s, e) => s + e.impairment, 0) + Math.max(0, extras.impairment ?? 0));
   let pipelineWeighted = 0;
   let excessRd = 0;
   const unitResults: { id: string; revenue: number; preDaEbit: number; plant: number }[] = [];
@@ -206,7 +206,8 @@ export function operateQuarter(
       u.volume *= 1 - x.tempVolume;
       u.recallRecovery += x.tempVolume * 0.9;
     }
-    if (deal && deal.unitId === uc.id) {
+    for (const deal of deals) {
+      if (deal.unitId !== uc.id) continue;
       const bought = deal.annualRevenue / 4 / u.priceIndex;
       u.volume += bought;
       u.acquired = (u.acquired ?? 0) + bought;
@@ -326,9 +327,14 @@ export function operateQuarter(
   excessRd += investment;
   capexTotal += Math.max(0, extras.capex ?? 0);
   // Acquired plant at the capital intensity the revenue needs; the rest of the price is goodwill.
-  const dealUnit = deal ? cfg.units.find((u) => u.id === deal.unitId) : undefined;
-  const dealPrice = deal && dealUnit ? Math.max(0, deal.price) : 0;
-  const dealPpe = deal && dealUnit ? Math.min(dealPrice, dealUnit.capitalIntensity * deal.annualRevenue) : 0;
+  let dealPrice = 0;
+  let dealPpe = 0;
+  for (const deal of deals) {
+    const unit = cfg.units.find((u) => u.id === deal.unitId);
+    if (!unit) continue;
+    dealPrice += Math.max(0, deal.price);
+    dealPpe += Math.min(Math.max(0, deal.price), unit.capitalIntensity * deal.annualRevenue);
+  }
   const depreciation = bal0.ppe * p.quarterlyDepreciationRate;
   const grossProfit = revenue - cogs;
   const ebit = grossProfit - rd - sga - restructuring - specialCharges - impairment - depreciation;

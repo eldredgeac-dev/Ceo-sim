@@ -10,6 +10,7 @@ import { COMPANY, closeQuarter, newSession, startNextQuarter, type QuarterLog, t
 import { defaultCall, guideDef, type CallLog } from './call';
 import { ANALYSTS } from './people';
 import { cashMoveText } from './treasury';
+import { isDayQuarter, pickLabel } from './investorday';
 import { planSummary, samePlan } from './workforce';
 import { ROLE_INFO, emptyTeamOrders, hasTeamOrders, type TeamOrders } from './execs';
 
@@ -26,6 +27,8 @@ export type Mutation =
   | { buUnit: string; from: number; to?: number }
   | { teamQuarter: number }
   | { cashQuarter: number }
+  /** The Investor Day targets set (or reset) in a quarter. */
+  | { dayQuarter: number }
   | { neutralTeam: true }
   /** The whole team: no hires, firings or grants, and an average team at baseline pay. */
   | { teamAll: true }
@@ -76,7 +79,8 @@ export function playLogged(s: Session, log: QuarterLog, m?: Mutation): Session {
   const neutral = noTeam || (m && 'neutralTeam' in m) ? { neutralTeam: true } : {};
   const calm = m && 'worldOnly' in m ? { calm: true } : {};
   const cash = all || (m && 'cashQuarter' in m && m.cashQuarter === s.quarter) ? undefined : log.cash;
-  return closeQuarter({ ...s, ...neutral, ...calm, cash, cards, plan, postures, teamOrders, orders: mutateOrders(log.orders, s.quarter, m) }, mutateCall(log.call, s.quarter, m));
+  const dayPicks = all || (m && 'dayQuarter' in m && m.dayQuarter === s.quarter) ? [] : (log.dayPicks ?? []);
+  return closeQuarter({ ...s, ...neutral, ...calm, cash, dayPicks, cards, plan, postures, teamOrders, orders: mutateOrders(log.orders, s.quarter, m) }, mutateCall(log.call, s.quarter, m));
 }
 
 /**
@@ -103,7 +107,7 @@ export interface RecapItem {
   id: string;
   /** Quarter the choice was made (0-based). */
   quarter: number;
-  kind: 'initiative' | 'card' | 'guidance' | 'call' | 'plan' | 'team' | 'bu';
+  kind: 'initiative' | 'card' | 'guidance' | 'call' | 'plan' | 'team' | 'bu' | 'day';
   /** Decided or started by an exec on autopilot (their title), not by you. */
   by?: string;
   title: string;
@@ -157,7 +161,11 @@ export function recapTargets(s: Session): Target[] {
   // The team you have now vs an average one at baseline pay: its direct effects and its cost (M4).
   out.push({ id: 'team-effect', quarter: 0, kind: 'team', title: 'Your executive team vs an average one (their effects on the business and their pay)', m: { neutralTeam: true } });
   for (const log of s.history) {
-    if (log.quarter < s.quarter - 4) continue;
+    if (log.quarter < s.quarter - 4) {
+      // Standing Investor Day targets stay in view until they are settled.
+      if (s.day.now && log.quarter >= s.day.now.quarter) out.push(...quarterTargets(log).filter((t) => t.kind === 'day'));
+      continue;
+    }
     out.push(...quarterTargets(log));
   }
   return out;
@@ -176,6 +184,10 @@ export function quarterTargets(log: QuarterLog): Target[] {
   if (log.team && hasTeamOrders(log.team)) out.push({ id: `team-${log.quarter}`, quarter: log.quarter, kind: 'team', title: `Team: ${teamSummary(log)}`, m: { teamQuarter: log.quarter } });
   // What the CFO did with spare cash on autopilot.
   if (log.cash) out.push({ id: `cash-${log.quarter}`, quarter: log.quarter, kind: 'card', title: `Spare cash: ${cashMoveText(log.cash)}`, by: ROLE_INFO.cfo.title, m: { cashQuarter: log.quarter } });
+  // Investor Day targets, or a reset of them.
+  if (log.dayPicks?.length) {
+    out.push({ id: `day-${log.quarter}`, quarter: log.quarter, kind: 'day', title: `${isDayQuarter(log.quarter) ? 'Investor Day' : 'Investor Day reset'}: ${pickLabel(log.dayPicks)}`, m: { dayQuarter: log.quarter }, ...(log.dayBy ? { by: ROLE_INFO[log.dayBy].title } : {}) });
+  }
   // The annual plan, if it departs from the CHRO's default.
   if (log.plan && log.planDefault && !samePlan(log.plan, log.planDefault)) {
     out.push({ id: `plan-${log.quarter}`, quarter: log.quarter, kind: 'plan', title: `Annual plan: ${planSummary(log.plan, log.planDefault)}`, m: { planQuarter: log.quarter } });

@@ -421,6 +421,8 @@ export interface ValuationInputs {
   mix: number;
   /** Low-quality EPS growth (share count, tax, one-timers) the Street won't pay for, as a growth rate. */
   lowQuality: number;
+  /** Investor Day: turns the Street adds for targets it believes, or takes off for ones you missed. */
+  investorDay?: number;
 }
 
 /** One unit in the Street's sum of the parts. */
@@ -682,8 +684,10 @@ export interface DecisionExtras {
   charge?: number;
   /** Extra capital spending this quarter ($M). */
   capex?: number;
-  /** A bolt-on acquisition, paid in cash this quarter (borrow separately via debtChange). */
-  acquisition?: { unitId: string; price: number; annualRevenue: number };
+  /** Businesses bought this quarter, paid in cash (borrow separately via debtChange). */
+  acquisitions?: { unitId: string; price: number; annualRevenue: number }[];
+  /** Goodwill written off on a deal that went wrong ($M; excluded from adjusted EPS, no cash). */
+  impairment?: number;
   units?: Record<string, UnitShock>;
   /** Log move in the stock from news beyond the numbers. */
   sentiment?: number;
@@ -703,6 +707,8 @@ export interface DecisionExtras {
    * The Street marks a run-down unit down at once; it pays for promised growth only partly.
    */
   outlook?: Record<string, number>;
+  /** Investor Day turns on the multiple from now on (kept until it is set again). */
+  investorDay?: number;
   /** Working-capital days taken out (half from receivables, half from inventory) while it is passed. */
   wcDays?: number;
 }

@@ -70,7 +70,16 @@ try {
     await snap('start');
     await tap('start');
     await snap('first-briefing');
-    for (let q = 0; q < 5; q++) await results(false); // Year 2, Q2: a game with some history
+    for (let q = 0; q < 4; q++) await results(false);
+    // Year 2, Q1: Investor Day.
+    await snap('day-briefing');
+    await tap('day-card');
+    await page.getByTestId('day-margin-base').click();
+    await page.getByTestId('day-fcf-conservative').click();
+    await page.getByTestId('day-roic-stretch').click();
+    await snap('investor-day');
+    await tap('day-done');
+    await results(false); // Year 2, Q2: a game with some history
     await snap('briefing');
     await tap('decision-card');
     await snap('decision');

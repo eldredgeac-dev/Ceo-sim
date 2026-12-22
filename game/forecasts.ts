@@ -17,7 +17,9 @@ import type { Decisions, QuarterRecord } from '../engine/types';
 import { CAP_GROUPS, cardView, categoryOf, isCore, type CardKind } from './cards';
 import type { Category } from './events';
 import { ROLES, ROLE_INFO, hasTrait, market, normalOf, seat, settleStale, shownRating, type Exec, type Rec, type Role, type Team } from './execs';
-import { INITIATIVES, cannotStart, freeSlots, initiativeDef, previewLuck, type Orders, repeatFactor, timesDone } from './initiatives';
+import { INITIATIVES, cannotStart, freeSlots, initiativeDef, effectiveRisk, freshness, previewLuck, type Orders } from './initiatives';
+import { overload } from './integration';
+import { cfoPicks } from './investorday';
 import { cashMove } from './treasury';
 import { COMPANY, ENGINE, TENURE_QUARTERS, forecast, setOrders, type CardState, type Preview, type Session } from './session';
 
@@ -139,6 +141,7 @@ export const RISK_TEXT: Record<string, { good: boolean; text: string }> = {
   strike: { good: false, text: 'a strike' },
   plantOutage: { good: false, text: 'a plant outage' },
   integration: { good: false, text: 'integration trouble' },
+  goodwillTest: { good: false, text: 'you write off part of the price' },
   cobrandVerdict: { good: true, text: 'the distributor takes the line' },
   auditFollowup: { good: false, text: 'the customer moves more orders away' },
   supplierFails: { good: false, text: 'the supplier fails anyway' },
@@ -449,9 +452,10 @@ export function programRead(s: Session, defId: string, unitId?: string): Program
   const mid = Math.max(0.1, 1 + insight * (luck.luck - 1) + lean * bias + sd * normalOf(`${s.seed}|prog|${s.quarter}|${defId}|${unitId ?? ''}|${e.id}`));
   const out: ProgramRead = { exec: e, confidence: confidenceOf(e), payoff: range(mid, sd) };
   if (seesRisks(e)) {
-    const fails = luck.roll < def.risk;
-    const read = def.risk * (fails ? 1 + 1.2 * insight : 1 - 0.5 * insight) * (hasTrait(e, 'riskAverse') ? 1 + 0.6 * lean : 1);
-    const rsd = 0.03 + k * def.risk;
+    const risk = effectiveRisk(def, { scale: 1 }, overload(s));
+    const fails = luck.roll < risk;
+    const read = risk * (fails ? 1 + 1.2 * insight : 1 - 0.5 * insight) * (hasTrait(e, 'riskAverse') ? 1 + 0.6 * lean : 1);
+    const rsd = 0.03 + k * risk;
     const rmid = clamp(read + rsd * normalOf(`${s.seed}|progrisk|${s.quarter}|${defId}|${unitId ?? ''}|${e.id}`), 0.01, 0.9);
     out.risk = { lo: clamp(rmid - 1.28 * rsd, 0, 1), mid: rmid, hi: clamp(rmid + 1.28 * rsd, 0, 1) };
   }
@@ -499,7 +503,7 @@ export function autoOrders(s: Session): Orders {
       const cycle = late && COST_PROGRAMS.has(m.defId) ? 0.15 : 0;
       // The COO's own judgment of the menu: a weak COO ranks it with noise.
       const noise = 0.5 * skillOf(coo) * normalOf(`${s.seed}|coo-rank|${s.quarter}|${m.defId}|${m.unitId ?? ''}|${coo.id}`);
-      return { m, v: PROGRAM_VALUE[m.defId]! * repeatFactor(timesDone(s.initiatives, m.defId, m.unitId)) * r.payoff.mid - 0.8 * risk + cycle + noise };
+      return { m, v: PROGRAM_VALUE[m.defId]! * freshness(s.initiatives, m.defId, m.unitId, s.quarter).now * r.payoff.mid - 0.8 * risk + cycle + noise };
     })
     .sort((a, b) => b.v - a.v);
   for (const { m, v } of ranked) {
@@ -542,7 +546,7 @@ export function delegate(s: Session): Session {
   const cash = onCard ? undefined : move;
   // A clash left alone too long gets settled for you.
   const teamOrders = { ...s.teamOrders, hire };
-  return { ...s, ...(cash ? { cash } : {}), cards, orders, teamOrders: { ...teamOrders, settle: settleStale(s.team, s.quarter, teamOrders) } };
+  return { ...cfoPicks(s), ...(cash ? { cash } : {}), cards, orders, teamOrders: { ...teamOrders, settle: settleStale(s.team, s.quarter, teamOrders) } };
 }
 
 // ------------------------------------------------------------------ the quarter's forecasts (track record)

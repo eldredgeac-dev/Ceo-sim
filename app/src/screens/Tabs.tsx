@@ -20,6 +20,8 @@ import { isReviewQuarter, postureDef, postureSummary, posturesOf, samePostures }
 import { ChoiceScoreboard } from './Choices';
 import { UnitCards } from './Units';
 import { Scoreboard } from '../components/Scoreboard';
+import { DayPanel } from '../components/DayTrack';
+import { dayOpen, pickLabel } from '../../../game/investorday';
 
 const lastN = (s: Session, n: number) => s.records.slice(-n);
 const sum = (rs: QuarterRecord[], f: (r: QuarterRecord) => number) => rs.reduce((a, r) => a + f(r), 0);
@@ -37,7 +39,7 @@ function Header({ title, when }: { title: string; when?: string }) {
   );
 }
 
-export function DecisionsTab({ session, onOpenCard, onOpenStrategy, onOpenPlan, onOpenUnits }: { session: Session; onOpenCard: (id: string) => void; onOpenStrategy: () => void; onOpenPlan: () => void; onOpenUnits: () => void }) {
+export function DecisionsTab({ session, onOpenCard, onOpenStrategy, onOpenPlan, onOpenUnits, onOpenDay }: { session: Session; onOpenCard: (id: string) => void; onOpenStrategy: () => void; onOpenPlan: () => void; onOpenUnits: () => void; onOpenDay: () => void }) {
   const s = session;
   const p = s.policy;
   const active = running(withOrders(s));
@@ -46,6 +48,18 @@ export function DecisionsTab({ session, onOpenCard, onOpenStrategy, onOpenPlan, 
       <Header title="Decisions" when={quarterLabel(s.quarter)} />
       <div className="page">
         <h1>This quarter’s decisions</h1>
+        {dayOpen(s) ? (
+          <button className={`card-link${s.dayPicks.length ? ' done' : ''}`} onClick={onOpenDay}>
+            <div>
+              <div className="t">
+                <span className="tag-cat strategy">Investor Day</span>
+                Set your three-year targets
+              </div>
+              <div className="s">{s.dayPicks.length ? pickLabel(s.dayPicks) : 'Leave it, and the CFO gives the Street one safe target'}</div>
+            </div>
+            {s.dayPicks.length ? Icon.check : Icon.chevron}
+          </button>
+        ) : null}
         {isReviewQuarter(s.quarter) ? (
           <button className={`card-link${samePostures(s.postures, posturesOf(s.book)) ? '' : ' done'}`} onClick={onOpenUnits}>
             <div>
@@ -168,6 +182,7 @@ export function CompanyTab({ session, onOpenUnits, onOpenBridges }: { session: S
           </button>
         ) : null}
         <UnitCards session={s} onReview={onOpenUnits} />
+        <DayPanel session={s} />
         <ChoiceScoreboard session={s} />
         <h2>Operating scoreboard</h2>
         <Scoreboard session={s} />

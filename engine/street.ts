@@ -150,6 +150,8 @@ export function evMultiple(v: ValuationInputs, sp: StreetParams): number {
   m += v.mix;
   // Growth that came from buybacks, tax or one-timers doesn't earn a growth multiple.
   m -= sp.qualitySlope * v.lowQuality;
+  // Investor Day: what the Street believes of your three-year targets, and how the last ones ended.
+  m += v.investorDay ?? 0;
   return clamp(m, sp.minMultiple, sp.maxMultiple) * Math.exp(v.marketFactor);
 }
 

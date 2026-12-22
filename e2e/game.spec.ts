@@ -356,6 +356,41 @@ test('the strategy slot starts an initiative, the briefing tracks it, and the re
   await expect(page.getByTestId('initiative-progress')).toContainText('1 of 4 qtrs');
 });
 
+test('Investor Day: targets with the CFO’s odds, then tracked on the briefing and the Company tab', async ({ page }) => {
+  test.setTimeout(90_000);
+  await start(page, 5);
+  await expect(page.getByTestId('day-card')).toHaveCount(0);
+  await page.getByTestId('strategy-card').click();
+  await expect(page.getByTestId('integration-meter')).toContainText('Integration load');
+  await expect(page.getByTestId('freshness')).toHaveCount(12);
+  await expect(page.getByTestId('freshness').first()).toContainText('100% fresh');
+  await page.getByRole('button', { name: 'Back to briefing' }).click();
+  for (let q = 0; q < 4; q++) await playQuarter(page);
+  await page.getByTestId('day-card').click();
+  await expect(page.getByTestId('day-metric')).toHaveCount(6);
+  await expect(page.getByTestId('day-margin-base')).toContainText(/%.*% odds/);
+  await page.getByTestId('day-margin-base').click();
+  await page.getByTestId('day-fcf-conservative').click();
+  await page.getByTestId('day-roic-base').click();
+  // Three is the most: the rest lock.
+  await expect(page.getByTestId('day-eps-base')).toBeDisabled();
+  await expect(page.getByTestId('day-stakes')).toContainText('If you miss them all');
+  await expect(page.getByTestId('day-done')).toHaveText('Announce 3 targets');
+  await noSideways(page);
+  await page.getByTestId('day-done').click();
+  await page.getByTestId('close-quarter').click();
+  await throughCall(page);
+  await page.getByTestId('recap-next').click();
+  await page.getByTestId('choices-next').click();
+  await expect(page.getByText('Investor Day', { exact: true }).first()).toBeVisible();
+  await noSideways(page);
+  await page.getByTestId('next-quarter').click();
+  await expect(page.getByTestId('day-row')).toHaveCount(3);
+  await page.getByRole('navigation', { name: 'Sections' }).getByRole('button', { name: 'Company' }).click();
+  await expect(page.getByTestId('day-track')).toContainText('CFO’s odds');
+  await noSideways(page);
+});
+
 test('the Company tab is an operating scoreboard with trends and flags', async ({ page }) => {
   await start(page);
   await playQuarter(page);
@@ -499,7 +534,8 @@ test('EPS by choice, then the stock as EPS x P/E: everything adds up, and bars o
   expect((await pts('eps-part')) + (await pts('pe-part'))).toBeCloseTo(await pts('move-total'), 6);
   expect(sum(await values(page.getByTestId('move-eps').getByTestId('move-row')))).toBeCloseTo(await pts('eps-part'), 6);
   expect(sum(await values(page.getByTestId('move-pe').getByTestId('move-row')))).toBeCloseTo(await pts('pe-part'), 6);
-  await expect(page.getByTestId('move-pe').getByTestId('move-row')).toHaveCount(5);
+  // This is Year 2 Q1, so Investor Day (left to the CFO) is a sixth cause.
+  await expect(page.getByTestId('move-pe').getByTestId('move-row')).toHaveCount(6);
   await page.locator('[data-testid=move-row][data-id=credibility]').click();
   await expect(page.getByTestId('move-detail')).toContainText('Guidance');
   await noSideways(page);

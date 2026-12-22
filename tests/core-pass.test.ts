@@ -5,9 +5,9 @@ import { GUIDE_DOWN_WEIGHT, fairValuePerShare, formConsensus } from '../engine/s
 import { BENCHED_CORE } from '../game/cards';
 import { BENCHED, DRAWABLE, SITUATION_DEFS } from '../game/consequences';
 import { guidanceOutlook } from '../game/guidance';
-import { INITIATIVES, REPEAT_PAYOFF, repeatFactor, timesDone, type Initiative } from '../game/initiatives';
+import { FRESH_QUARTERS, INITIATIVES, freshness, withOrders, type Initiative } from '../game/initiatives';
 import { withLedger } from '../game/ledger';
-import { paidBackAt, programCase, programToDate, repeatShare } from '../game/payback';
+import { paidBackAt, programCase, programToDate } from '../game/payback';
 import { STREET, TENURE_QUARTERS, comingSurprise, newSession, openCall, planCalls, startNextQuarter, closeQuarter, type Session } from '../game/session';
 import { playTo } from './play';
 
@@ -38,13 +38,20 @@ describe('strategic programs pay back', () => {
     expect(paidBackAt([0.1, 0.1])).toBe(0);
   });
 
-  it('doing the same program again in the same place finds half as much', () => {
-    const done: Initiative = { id: 'x', defId: 'pricing', unitId: 'industrial', start: 0, scale: 1, status: 'done', roll: 0.5, luck: 1, log: [] };
-    const s: Session = { ...newSession(5), initiatives: [done] };
-    expect(timesDone(s.initiatives, 'pricing', 'industrial')).toBe(1);
-    expect(repeatShare(s, 'pricing', 'industrial')).toBe(REPEAT_PAYOFF);
-    expect(repeatShare(s, 'pricing', 'electronics')).toBe(1);
-    expect(repeatFactor(2)).toBeCloseTo(REPEAT_PAYOFF ** 2, 9);
+  it('a program run again too soon finds half as much, then a quarter, and freshens over about ten quarters', () => {
+    const done: Initiative = { id: 'x', defId: 'pricing', unitId: 'industrial', start: 0, ended: 3, scale: 1, status: 'done', roll: 0.5, luck: 1, log: [] };
+    const s: Session = { ...newSession(5), quarter: 4, initiatives: [done] };
+    const at = (list: Initiative[], q: number, unit = 'industrial') => freshness(list, 'pricing', unit, q);
+    expect(at([done], 4)).toEqual({ now: 0.5, fullAt: 4 + FRESH_QUARTERS });
+    expect(at([done], 4, 'electronics').now).toBe(1);
+    expect(at([done, { ...done, id: 'y', start: 4, ended: 7, fresh: 0.5 }], 8).now).toBe(0.25);
+    expect(at([done], 9).now).toBeCloseTo(0.75, 9);
+    expect(at([done], 4 + FRESH_QUARTERS).now).toBe(1);
+    // One that failed found nothing, so it used nothing up.
+    expect(at([{ ...done, status: 'failed' }], 4).now).toBe(1);
+    // What it starts with is fixed then, and the forecast shows it.
+    const again = withOrders({ ...s, orders: { start: [{ defId: 'pricing', unitId: 'industrial' }], scale: [], kill: [] } }).at(-1)!;
+    expect(again.fresh).toBe(0.5);
     expect(programCase(s, 'pricing', 'industrial').total).toBeLessThan(programCase({ ...s, initiatives: [] }, 'pricing', 'industrial').total);
   });
 

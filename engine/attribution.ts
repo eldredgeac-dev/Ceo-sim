@@ -17,6 +17,7 @@ export type MoveCause =
   | 'quality' // EPS growth from buybacks, tax or one-timers
   | 'balanceSheet' // cash, debt, reserves, share count
   | 'credibility' // credibility and sandbagging discount
+  | 'investorDay' // three-year targets: set, tracked, hit or missed
   | 'surprise' // EPS beat or miss
   | 'guidance' // next quarter's guide vs the Street's pre-call view
   | 'call' // the earnings call: tone and answers
@@ -39,6 +40,7 @@ const GROUPS: [MoveCause, (keyof ValuationInputs)[]][] = [
   ['mix', ['mix']],
   ['quality', ['lowQuality']],
   ['credibility', ['credibility', 'avgSurprise']],
+  ['investorDay', ['investorDay']],
   ['balanceSheet', ['debt', 'cash', 'minCash', 'otherLiabilities', 'shares', 'leverage']],
 ];
 
@@ -79,8 +81,8 @@ export function explainMove(r: QuarterRecord, sp: StreetParams): MoveContributio
 export const PE_FLOOR = 0.25;
 
 /** What a change in the P/E is made of. */
-export type PeCause = 'growth' | 'credibility' | 'quality' | 'market' | 'sentiment';
-export const PE_CAUSES: PeCause[] = ['growth', 'credibility', 'quality', 'market', 'sentiment'];
+export type PeCause = 'growth' | 'credibility' | 'investorDay' | 'quality' | 'market' | 'sentiment';
+export const PE_CAUSES: PeCause[] = ['growth', 'credibility', 'investorDay', 'quality', 'market', 'sentiment'];
 
 /** The finer causes inside each P/E part, for the detail behind a bar. */
 export type PeDetail =
@@ -133,6 +135,7 @@ export function splitPrice(r: QuarterRecord, sp: StreetParams): PriceSplit {
   const mix = swap({ mix: b.mix });
   const quality = swap({ lowQuality: b.lowQuality });
   const credibility = swap({ credibility: b.credibility, avgSurprise: b.avgSurprise });
+  const investorDay = swap({ investorDay: b.investorDay });
   const balanceSheet = swap({ debt: b.debt, cash: b.cash, minCash: b.minCash, otherLiabilities: b.otherLiabilities, shares: b.shares, leverage: b.leverage });
 
   const total = Math.log(1 + r.priceReturn);
@@ -143,6 +146,7 @@ export function splitPrice(r: QuarterRecord, sp: StreetParams): PriceSplit {
   const details: PriceSplit['details'] = {
     growth: [['growth', growth], ['mix', mix], ['momentum', momentum], ['research', research]],
     credibility: [['surprise', m.surprise], ['guidance', m.guidance ?? 0], ['credibility', credibility], ['call', m.call ?? 0], ['exec', m.exec ?? 0]],
+    investorDay: [['investorDay', investorDay]],
     quality: [['quality', quality], ['cashEarnings', cash + balanceSheet - eps]],
     market: [['market', market]],
     // What the cap holds back stays in sentiment (sim.ts), so it belongs here.
