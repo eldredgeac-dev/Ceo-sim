@@ -542,6 +542,8 @@ export function applyCardQuarter(fx: Fx, c: CardState): void {
 export const EVENT_COOLDOWN = 8;
 /** Core levers rotate too, faster. */
 export const CORE_COOLDOWN = 3;
+/** Core levers out of the deck: the dividend moved nothing you could see. It comes back with M5's capital structure. */
+export const BENCHED_CORE = new Set<string>(['dividend']);
 /** Three slots a quarter: the strategy slot (initiatives), one core lever and one situation. */
 export const CARD_SLOTS = 3;
 export const CARDS_PER_QUARTER = 2;
@@ -598,7 +600,7 @@ export function drawCards(s: Session, due: CardState[] = []): CardState[] {
     const unitId = def.perUnit ? COMPANY.units[Math.floor(rng.next() * COMPANY.units.length)]!.id : undefined;
     const p = def.priority(s, unitId);
     const jitter = 0.5 + rng.next();
-    if (p <= 0) continue;
+    if (p <= 0 || BENCHED_CORE.has(kind)) continue;
     const c: CardState = { id: `${s.quarter}-${kind}`, kind, choice: null };
     if (unitId) c.unitId = unitId;
     if (def.amount) c.amount = def.amount(s);

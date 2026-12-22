@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { QuarterRecord } from '../../../engine/types';
 import type { Session } from '../../../game/session';
-import { COMPANY, STREET, isPlanQuarter, rivalMoves, tenureTsr } from '../../../game/session';
+import { COMPANY, STREET, isPlanQuarter, planCalls, rivalMoves, tenureTsr } from '../../../game/session';
 import { DIVISIONS, divisionMorale, equityPosition, need, planSummary } from '../../../game/workforce';
 import { ttmOf } from '../../../game/kpis';
 import { rivalSpec, rivalTsr } from '../../../game/rivals';
@@ -59,11 +59,11 @@ export function DecisionsTab({ session, onOpenCard, onOpenStrategy, onOpenPlan, 
           </button>
         ) : null}
         {isPlanQuarter(s.quarter) ? (
-          <button className="card-link" onClick={onOpenPlan}>
+          <button className="card-link" onClick={onOpenPlan} data-testid="plan-link">
             <div>
               <div className="t">
-                <span className="tag-cat people">Annual plan</span>
-                Headcount, pay and equity
+                <span className="tag-cat people">People plan</span>
+                {planCalls(s)[0] ?? 'The CHRO runs it'}
               </div>
               <div className="s">{planSummary(s.plan, s.planDefault)}</div>
             </div>

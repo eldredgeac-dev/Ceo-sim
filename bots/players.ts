@@ -10,8 +10,9 @@ import { defaultStreetParams } from '../data/industrial';
 import { sentimentShare, splitPoint, varianceShares, type SplitPoint, type VarianceShares } from './harness';
 import { cardView } from '../game/cards';
 import { CALL_QA, GUIDES, TONES, callQuestions, guideFor, logAnswer, toneEffect, type AnswerKind, type CallLog, type GuideId, type Question, type ToneId } from '../game/call';
-import { INITIATIVES, cannotStart, freeSlots, initiativeDef, type Orders } from '../game/initiatives';
+import { INITIATIVES, cannotStart, freeSlots, initiativeDef, timesDone, type Orders } from '../game/initiatives';
 import { DIV_IDS, need, type DivId, MARKET_RAISE, STAFF_MIN, SBC_BENCHMARK, nearest, RAISE_STEPS, type AnnualPlan } from '../game/workforce';
+import { guidanceOutlook } from '../game/guidance';
 import { ratePath } from '../game/news';
 import { rivalTsr } from '../game/rivals';
 import { ROLES, emptyTeamOrders, market, poachChance, shownRating, clashes, payOf, teamCost, type Exec, type Role, type TeamOrders } from '../game/execs';
@@ -287,20 +288,26 @@ export function readCardExact(s: Session, cardId: string, options: string[]): st
 /** Programs a careful player prefers, by what each tends to return (cheap, reliable ones first). */
 export const PROGRAM_PREFERENCE: { defId: string; unitId?: string }[] = [
   { defId: 'pricing', unitId: 'industrial' },
-  { defId: 'workingCapital' },
   { defId: 'lean', unitId: 'industrial' },
-  { defId: 'pricing', unitId: 'electronics' },
   { defId: 'costReset' },
-  { defId: 'product', unitId: 'electronics' },
-  { defId: 'lean', unitId: 'consumer' },
-  { defId: 'sales', unitId: 'industrial' },
-  { defId: 'automation', unitId: 'electronics' },
-  { defId: 'customer', unitId: 'industrial' },
   { defId: 'digital' },
-  { defId: 'region', unitId: 'industrial' },
-  { defId: 'platform', unitId: 'electronics' },
+  { defId: 'pricing', unitId: 'electronics' },
+  { defId: 'lean', unitId: 'electronics' },
+  { defId: 'pricing', unitId: 'consumer' },
+  { defId: 'lean', unitId: 'consumer' },
+  { defId: 'automation', unitId: 'electronics' },
   { defId: 'boltOn', unitId: 'industrial' },
+  { defId: 'automation', unitId: 'industrial' },
+  { defId: 'workingCapital' },
+  { defId: 'customer', unitId: 'industrial' },
+  { defId: 'region', unitId: 'industrial' },
+  { defId: 'sales', unitId: 'industrial' },
+  { defId: 'product', unitId: 'electronics' },
+  { defId: 'platform', unitId: 'electronics' },
 ];
+
+/** Quarters of payoff a careful player wants before the tenure ends. */
+export const PAYBACK_ROOM = 5;
 
 /** Keeps the bandwidth busy with programs that suit the cycle; kills one that has failed its gate. */
 export function deliberateOrders(s: Session, preference = PROGRAM_PREFERENCE): Orders {
@@ -313,11 +320,22 @@ export function deliberateOrders(s: Session, preference = PROGRAM_PREFERENCE): O
   return fill(
     s,
     ranked.filter((m) => {
-      if (initiativeDef(m.defId).duration + 1 > left) return false;
+      // It needs about a year of payoff to earn its cost back, and a repeat in the same place finds half as much.
+      if (initiativeDef(m.defId).duration + PAYBACK_ROOM > left) return false;
+      if (m.defId !== 'costReset' && timesDone(s.initiatives, m.defId, m.unitId) > 0) return false;
       const r = programRead(s, m.defId, m.unitId);
       return r.payoff.mid >= 0.8 && (!r.risk || r.risk.mid <= 1.6 * initiativeDef(m.defId).risk);
     }),
   );
+}
+
+/** Guide by the CFO's read: the usual cushion, more when it probably won't hold, none when a beat looks safe anyway. */
+export function readGuide(s: Session): GuideId {
+  const o = guidanceOutlook(s);
+  if (!o) return 'conservative';
+  const odds = (id: GuideId) => o.rows.find((r) => r.id === id)?.beatChance ?? 0.5;
+  if (odds('conservative') < 0.45) return 'sandbag';
+  return odds('plan') > 0.85 ? 'plan' : 'conservative';
 }
 
 /** Call styles: the deliberate mix, or one answer kind every time. */
@@ -354,8 +372,7 @@ export function deliberate(opts: { name?: string; call?: CallStyle; guide?: Guid
     orders: (s) => deliberateOrders(s),
     guide: (s) => {
       if (g !== 'deliberate') return g;
-      // A careful CFO guides with the usual cushion, a bigger one when credibility is weak.
-      return s.records.at(-1)!.credibility < 0.4 ? 'sandbag' : 'conservative';
+      return readGuide(s);
     },
     tone: (s, guide) => {
       const r = s.records.at(-1)!;
@@ -672,6 +689,7 @@ export function playerReport(games: number, seedBase: number, done: Map<string, 
   const rows = [row(ref, 'reference'), ...baselines.map((x) => row(x, 'baseline')), ...rules.map((x) => row(x, 'rule')), ...calls.map((x) => row(x, 'call'))];
   const stat = (name: string) => rows.find((r) => r.stats.name === name)!.stats;
   const callSet = [{ name: 'Deliberate mix', rs: ref.rs }, ...calls];
+  const noPrograms = run({ ...deliberate({ name: 'No programs' }), orders: () => ({ start: [], scale: [], kill: [] }) });
   const keep = openings[0]!.rs;
   const cons = rules.find((x) => x.name === 'Always conservative')!.rs;
   const share = (rs: PlayResult[], f: (r: PlayResult) => boolean) => rs.filter(f).length / rs.length;
@@ -692,6 +710,8 @@ export function playerReport(games: number, seedBase: number, done: Map<string, 
     randomWin: stat('Random').winShare,
     // Guiding conservatively is what deliberate play mostly does: compare it only with the other rules.
     ruleH2hMin: Math.min(...rows.filter((r) => r.stats.name !== 'Always conservative').filter((r) => r.group === 'rule' || r.group === 'call').map((r) => r.h2h)),
+    readGuideWin: headToHead(ref.rs, cons),
+    programsWin: headToHead(ref.rs, noPrograms.rs),
     // Only an "always X" style counts: the deliberate mix may be the best way to run a call.
     callDominant: ((d) => (d && d !== 'Deliberate mix' ? 1 : 0))(dominantOf(callSet)),
     openingDominant: dominantOf(openings) ? 1 : 0,

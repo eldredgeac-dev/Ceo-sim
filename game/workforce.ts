@@ -286,6 +286,23 @@ export function nearest(steps: readonly number[], x: number): number {
   return steps.reduce((a, b) => (Math.abs(b - x) < Math.abs(a - x) ? b : a));
 }
 
+/**
+ * Why this year's people plan deserves your own look, or none: the CHRO's draft keeps teams at strength
+ * and pay at market, which is right in an ordinary year. In an ordinary year it just runs.
+ */
+export function planNeeds(wf: Workforce, state: CompanyState, quarter: number, last?: WorkforceStats): string[] {
+  const out: string[] = [];
+  if (wf.morale < 58) out.push(`Morale is down to ${Math.round(wf.morale)}`);
+  if (last && last.attrition > 0.155) out.push(`${Math.round(last.attrition * 100)}% of people are leaving a year`);
+  const eq = equityPosition(wf, state, quarter);
+  // Underwater grants only cost you people when they are already restless.
+  if (eq.underwater > 0.4 && (wf.morale < 63 || (last && last.attrition > 0.155))) out.push(`${Math.round(eq.underwater * 100)}% of unvested grants are underwater`);
+  if (wf.payIndex < 0.98) out.push(`Pay is ${((1 - wf.payIndex) * 100).toFixed(1)}% below market`);
+  if (wf.systems < 0.85) out.push('IT systems are falling behind');
+  if (wf.controls < 0.85) out.push('Finance controls are stretched');
+  return out;
+}
+
 export function samePlan(a: AnnualPlan, b: AnnualPlan): boolean {
   return (
     DIV_IDS.every((id) => Math.abs(a.staffing[id] - b.staffing[id]) < 0.001) &&

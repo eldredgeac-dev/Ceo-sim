@@ -184,6 +184,16 @@ export interface StreetParams {
   /** Credibility each surprise event costs management. */
   eventCredibilityHit: number;
   /** Below this credibility the Street derates the multiple ("show-me story"). */
+  /** Credibility won by a beat, as a share of what is left to win. */
+  credibilityBeat: number;
+  /** A beat up to this size counts in full; a bigger one earns this share. */
+  credibilityNear: number;
+  credibilityLowball: number;
+  /** Credibility lost per unit of EPS miss, and the most one miss can cost. */
+  credibilityMissRate: number;
+  credibilityMissMax: number;
+  /** The least a share of the business is worth to equity, however much debt sits above it, as a share of EV. */
+  distressFloor: number;
   credibilityDiscountStart: number;
   credibilityDiscountSlope: number; // multiple turns per unit of credibility below the start
   /** Sum of the parts: multiple turns per 1.00 of a unit's expected growth above the company's. */
@@ -253,6 +263,10 @@ export interface BusinessUnitState {
   trendDrift: number;
   /** Gross-margin drift (input costs / pricing power), redrawn each Q1. */
   marginDrift: number;
+  /** Lasting gross-margin gains from finished programs. Unlike the drift, they don't fade. */
+  marginGain?: number;
+  /** Lasting change in the SG&A ratio from finished programs: costs creep back to this level, not the old one. */
+  sgaGain?: number;
   /** Quarterly volume bought through acquisitions so far (cumulative, at starting prices). */
   acquired?: number;
 }
@@ -647,6 +661,10 @@ export interface UnitShock {
   shareLoss?: number;
   /** Gross-margin change (0.005 = +0.5 pt); fades with the unit's margin drift. */
   margin?: number;
+  /** Lasting gross-margin change: a structural gain that doesn't fade. */
+  marginGain?: number;
+  /** Lasting SG&A ratio change (-0.004 = 0.4 pt of revenue saved for good). */
+  sgaGain?: number;
   /** Organizational health change. */
   health?: number;
   /** Annual growth change (secular drift). */

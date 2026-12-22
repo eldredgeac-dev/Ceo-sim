@@ -16,7 +16,7 @@ import {
   type Role,
 } from '../game/execs';
 import { cardRead, programRead, quarterForecasts, seesRisks, trackRecord, RISK_SIGHT } from '../game/forecasts';
-import { choose, closeQuarter, deserialize, newSession, openCall, serialize, setTeamOrders, startNextQuarter, type Session } from '../game/session';
+import { TENURE_QUARTERS, choose, closeQuarter, deserialize, newSession, openCall, serialize, setTeamOrders, startNextQuarter, type Session } from '../game/session';
 import { cardView } from '../game/cards';
 import { recapTargets } from '../game/recap';
 
@@ -302,12 +302,16 @@ describe('autopilot is only as good as the team', () => {
     for (let seed = 900; seed < 900 + n; seed++) {
       const run = (team: 'strong' | 'weak') => {
         let s = newSession(seed, undefined, { team });
-        for (let q = 0; q < 8; q++) s = startNextQuarter(openCall(s).call ? closeQuarter(openCall(s).call!.from) : s);
+        // A whole tenure: two years is too short for a team to show through the luck.
+        for (let q = 0; q < TENURE_QUARTERS; q++) {
+          s = closeQuarter(s);
+          if (q < TENURE_QUARTERS - 1) s = startNextQuarter(s);
+        }
         return tsr(s);
       };
       if (run('strong') > run('weak')) wins++;
     }
-    expect(wins).toBeGreaterThanOrEqual(0.6 * n);
+    expect(wins).toBeGreaterThanOrEqual(0.75 * n);
   }, 60_000);
 });
 

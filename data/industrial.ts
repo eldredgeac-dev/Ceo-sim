@@ -17,7 +17,7 @@ export const industrialCompany: CompanyConfig = {
       matureGrowth: 0.018,
       lifecycleGrowthPremium: 0,
       lifecycleDecayQuarters: 1,
-      macroBeta: 1.4,
+      macroBeta: 1.54,
       grossMargin: 0.42,
       sgaRatio: 0.175,
       sgaFloor: 0.127,
@@ -34,7 +34,7 @@ export const industrialCompany: CompanyConfig = {
       matureGrowth: 0.028,
       lifecycleGrowthPremium: 0.03,
       lifecycleDecayQuarters: 24,
-      macroBeta: 1.3,
+      macroBeta: 1.43,
       grossMargin: 0.5,
       sgaRatio: 0.19,
       sgaFloor: 0.138,
@@ -51,7 +51,7 @@ export const industrialCompany: CompanyConfig = {
       matureGrowth: -0.007,
       lifecycleGrowthPremium: 0,
       lifecycleDecayQuarters: 1,
-      macroBeta: 0.6,
+      macroBeta: 0.66,
       grossMargin: 0.4,
       sgaRatio: 0.23,
       sgaFloor: 0.17,
@@ -131,7 +131,7 @@ export const defaultStreetParams: StreetParams = {
   regimeMultiple: { expansion: 11.5, late: 11.1, recession: 10.5, recovery: 11.3 },
   latestQuarterWeight: 0,
   growthSmoothing: 0.12,
-  multipleGrowthSlope: 8,
+  multipleGrowthSlope: 7.2,
   referenceGrowth: 0.04,
   leveragePenaltyStart: 1.75,
   leveragePenaltySlope: 0.8,
@@ -148,7 +148,7 @@ export const defaultStreetParams: StreetParams = {
   surpriseSensitivity: 0.2, // M2: a typical beat moves the stock about +1% (research §7)
   missMultiplier: 2.2, // misses cost more than beats earn
   surpriseClip: 0.1,
-  guidanceSensitivity: 0.62, // M2: the guide weighs 2–3x the EPS surprise (research §7)
+  guidanceSensitivity: 0.56, // M2: the guide weighs 2–3x the EPS surprise (research §7)
   guidanceCutMultiplier: 1.6, // miss and cut: −5% to −10%
   guidanceClip: 0.1,
   guidanceHoldBand: 0.02,
@@ -156,11 +156,18 @@ export const defaultStreetParams: StreetParams = {
   guidanceHabitRate: 0.35, // three calls to change a habit
   honeymoonQuarters: 1,
   honeymoonMissShare: 0.5,
+  distressFloor: 0.2, // a levered company that still earns trades at a low P/E, not at zero
+  // EPS swings by several percent a quarter, so an ordinary miss must not wreck a reputation.
+  credibilityBeat: 0.12,
+  credibilityNear: 0.05,
+  credibilityLowball: 0.25,
+  credibilityMissRate: 1.7,
+  credibilityMissMax: 0.2,
   credibilityHigh: 0.85,
   credibilityHighGain: 0.35,
   credibilityUpkeep: 0.1,
   sentimentPersistence: 0.05,
-  idioVol: 0.026,
+  idioVol: 0.028,
   marketVol: 0.013,
   marketPersistence: 0.97,
   sandbagTolerance: 0.036,
@@ -170,8 +177,8 @@ export const defaultStreetParams: StreetParams = {
   eventOverreaction: 1.0,
   eventBaseHit: { litigation: 0.04, recall: 0.06, programFailure: 0.06 },
   eventCredibilityHit: 0.2,
-  credibilityDiscountStart: 0.5,
-  credibilityDiscountSlope: 3.8,
+  credibilityDiscountStart: 0.75,
+  credibilityDiscountSlope: 4,
   // The parts: a unit growing 3 pts faster than the company is worth about a turn more.
   partsGrowthSlope: 20,
   partsMarginSlope: 12,

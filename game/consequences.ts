@@ -365,8 +365,14 @@ export const CONSEQUENCE_CARDS: Record<string, EventDef> = {
 
 /** Every situational card: dealt events plus consequence cards. */
 /** Every situation that can be dealt by weight. */
-export const DRAWABLE: Record<string, EventDef> = { ...EVENT_DEFS, ...MORE_EVENTS, ...PEOPLE_EVENTS };
-export const SITUATION_DEFS: Record<string, EventDef> = { ...DRAWABLE, ...CONSEQUENCE_CARDS };
+const EVERY_EVENT: Record<string, EventDef> = { ...EVENT_DEFS, ...MORE_EVENTS, ...PEOPLE_EVENTS };
+/**
+ * Situations taken out of the deck in the core pass: whatever you chose, they moved neither EPS nor the
+ * stock. The debt and pension ones come back with M5, where they will matter.
+ */
+export const BENCHED = new Set(['pension', 'refinancing', 'taxAudit', 'patentSuit', 'chiefChemist']);
+export const DRAWABLE: Record<string, EventDef> = Object.fromEntries(Object.entries(EVERY_EVENT).filter(([k]) => !BENCHED.has(k)));
+export const SITUATION_DEFS: Record<string, EventDef> = { ...EVERY_EVENT, ...CONSEQUENCE_CARDS };
 Object.assign(CONSEQUENCES, MORE_CONSEQUENCES, CALL_CONSEQUENCES, PEOPLE_CONSEQUENCES);
 
 /** Units the rest of the game may want by name. */
