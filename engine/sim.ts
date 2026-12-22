@@ -345,7 +345,7 @@ export function playQuarter(
   };
   const nextForecast = operateQuarter(nextBase, carryForward(decisions), zeroShocks(state.units.length), p).income.adjustedEps;
   const nextGuidance = nextForecast * (1 - clamp(call.sandbag, -0.2, 0.5));
-  const view = preCallView(nextBase, investment);
+  const view = preCallView(nextBase, investment, nextForecast);
   const change = guideChange(nextGuidance, view);
   const guidanceMove = guidanceReaction(change, credibility, sp);
   const callMove = clamp(call.sentiment ?? 0, -0.15, 0.15);

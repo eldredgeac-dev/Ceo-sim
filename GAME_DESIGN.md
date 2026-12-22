@@ -337,7 +337,21 @@ marks autopilot calls with the exec who made them.
 ## 10. The Street
 
 - **Consensus and guidance:** consensus anchors on your guidance, adjusted for your credibility. Sandbagging makes beats easier but lowers your valuation multiple over time.
-- **Earnings call (M2, `game/call.ts`):** every quarter ends on the call.
+- **Guidance (Dec 2026 playtest change):** the analyst Q&A and the tone choice are **switched off** (`CALL_QA = false` in
+  `game/call.ts`). In play, the answers moved the stock more than the quarter's real decisions did, so results felt random.
+  Each quarter now ends on a **guidance screen** (`game/guidance.ts`) that gives you the data to guide from:
+  - **Your CFO's read** of next quarter's adjusted EPS: a range and a most-likely number. A strong CFO gives a tight,
+    centered range; a weak or interim one a wide range that leans the way their traits pull.
+  - **The odds you beat each guide** on that read (luck widens in late cycle and recession). Over many games the shown
+    odds match how often each guide is actually beaten (tests/guidance.test.ts).
+  - **What the Street expects** before your guide, and the **signals** behind next quarter: orders (book-to-bill), the
+    economy, running programs and your sandbagging habit.
+  - **Your record:** the last four quarters' guide, Street and actual.
+  - **The Street's view now leans on your own forecast** (`VIEW_FORECAST_WEIGHT` = 0.85 in `engine/street.ts`): analysts
+    see most of what you see, so guiding at your usual cushion reads as a hold most quarters instead of a raise every
+    quarter. A raise or a cut now means you moved off your habit or the business turned.
+  - The question bank stays in the code for a later redesign of the call.
+- **Earnings call as built in M2 (switched off for now):**
   - **Prepared remarks:** the quarter's numbers against the Street, then next quarter's guide (*stretch* 3% over plan, *to plan*, *conservative* with the usual ~3.6% cushion, or *sandbag* 9% under) and a tone (*confident*, *balanced*, *cautious*). Each guide option shows how the Street will read it (raise, hold or cut) before you commit.
   - **How the Street reads the guide:** analysts compare it with their own pre-call view, their run-rate model less the beat they have learned to expect from you over your own guidance. More than 2% above that is a raise and more than 2% below is a cut. The reaction is about 2–3× the weight of the EPS surprise, scaled by credibility; cuts hit harder than raises help, and misses harder than beats. Calibrated to an EPS beat ≈ +1%, beat-and-raise ≈ +4%, miss-and-cut −5% to −10%, ~76% beat rate (BENCHMARKS.md).
   - **Q&A:** 2–3 named analysts, each a personality: Priya Shah (the skeptic: rewards candor, punishes spin), Tom Becker (the perma-bull: runs with a good story) and Elena Ruiz (the sector specialist: knows your plants, prices and rivals). Questions are chosen by what actually happened: a miss, a guide cut or raise, revenue or margin slips, a rival's price cut or win, leverage, a running initiative, a consequence that just came back, demand, the macro, the peer group. Each has 2–3 answers: **candid** (credibility up, the stock may dip), **spin** (lifts the stock today; costs credibility if the Street catches it next quarter) and **promise a target** (pops the stock; the promise goes into the consequence queue and comes due on a named quarter's results: kept raises credibility, broken drops it hard).
@@ -407,6 +421,14 @@ Channel stuffing, aggressive accounting estimates, deferred maintenance capex, c
 **Rule:** after M1 and every 2 milestones after that, do a real playtest on the phone. If it's not fun yet, fix the core before adding systems.
 
 ## 16. Known issues
+
+**Dec 2026 playtest (open, to fix in the next pass):** analysts' questions repeated (now moot while the Q&A is off);
+the economy never turned in a 5-year tenure and rivals returned ~25%/yr; one CFO hire set off three exec clashes that
+sat for 7 quarters and repeated as news; exec quotes sometimes argued against their own recommendation; credibility
+topped out at ~95 by year 2; forecasts cover only 4 quarters, so long-term bets look bad; Year 1 Q1 has 5 decisions and
+a long briefing; start screen still says two units; EPS bridge narrative blamed tax/one-timers when SG&A and R&D drove
+the change; the tenure review is lost after a reload.
+
 
 Found in the core pass 2 playtest and fixed in one pass after M2. `npm run balance` now checks all three with game-level
 bots (`bots/players.ts`) that play full Quick Play tenures through the same session API as the app. Numbers below are

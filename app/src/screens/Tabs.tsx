@@ -11,7 +11,7 @@ import { initiativeTitle, running, withOrders } from '../../../game/initiatives'
 import { ANALYSTS, PEOPLE } from '../../../game/people';
 import { dollars, grade, money, multiple, pct, pctDelta, quarterLabel, quarterTag } from '../../../game/format';
 import { openCommitments } from '../../../game/promises';
-import { guideDef } from '../../../game/call';
+import { guideDef, CALL_QA } from '../../../game/call';
 import { credScore } from '../../../game/explain';
 import { guideRead } from '../../../engine/street';
 import { Icon, Row } from '../components/bits';
@@ -132,7 +132,7 @@ export function DecisionsTab({ session, onOpenCard, onOpenStrategy, onOpenPlan, 
           <Row label="People plan">
             <span style={{ textAlign: 'right' }}>{planSummary(s.workforce.plan)}</span>
           </Row>
-          <Row label="Guidance">{s.history.at(-1)?.call ? `${guideDef(s.history.at(-1)!.call!.guide).label}, set on each call` : 'Set on each earnings call'}</Row>
+          <Row label="Guidance">{s.history.at(-1)?.call ? `${guideDef(s.history.at(-1)!.call!.guide).label}, set with each quarter’s results` : 'Set each quarter with your results'}</Row>
         </div>
         <p className="small muted">Decision cards change these, and each unit’s posture scales them up or down. Everything else runs on the default plan.</p>
       </div>
@@ -339,6 +339,8 @@ export function StreetTab({ session }: { session: Session }) {
             </div>
           </>
         ) : null}
+        {CALL_QA ? (
+          <>
         <h2>On the record</h2>
         {openCommitments(s).length === 0 ? (
           <p className="small muted">No promises or claims waiting to be checked. What you promise on a call comes due later.</p>
@@ -361,6 +363,8 @@ export function StreetTab({ session }: { session: Session }) {
             ))}
           </div>
         )}
+          </>
+        ) : null}
         <h2>Earnings record</h2>
         {recent.length === 0 ? (
           <p className="small muted">Your first report is at the end of this quarter.</p>
@@ -390,6 +394,8 @@ export function StreetTab({ session }: { session: Session }) {
             </table>
           </div>
         )}
+        {CALL_QA ? (
+          <>
         <h2>Analysts</h2>
         <div className="panel">
           {Object.values(ANALYSTS).map((a) => (
@@ -406,6 +412,8 @@ export function StreetTab({ session }: { session: Session }) {
             </div>
           ))}
         </div>
+          </>
+        ) : null}
         <p className="small muted">Street multiples range {STREET.regimeMultiple.recession}x to {STREET.regimeMultiple.expansion}x EBITDA over the cycle, before growth, leverage and credibility.</p>
       </div>
     </>

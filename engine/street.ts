@@ -19,11 +19,18 @@ export function formConsensus(state: CompanyState, guidance: number, investment 
  * it has learned to expect from you (a habitual sandbagger's guide is read against a lower bar, so
  * guiding at your usual discount reads as "held", not "cut").
  */
-export function preCallView(next: CompanyState, investment: number): number {
+export function preCallView(next: CompanyState, investment: number, forecast?: number): number {
   const { analystModel } = formConsensus(next, 0, investment);
   const habit = clamp(next.street.guideBeat ?? DEFAULT_GUIDE_BEAT, 0, 0.08);
-  return analystModel * (1 - habit);
+  // Analysts see most of what management sees (orders, backlog, announced plans), so their view
+  // leans toward the company's own forecast. A guide only reads as a raise or a cut when it moves
+  // away from your usual cushion or when the business turned in ways their model missed.
+  const model = forecast === undefined ? analystModel : VIEW_FORECAST_WEIGHT * forecast + (1 - VIEW_FORECAST_WEIGHT) * analystModel;
+  return model * (1 - habit);
 }
+
+/** How much of management's own forecast the Street's pre-call view already contains. */
+export const VIEW_FORECAST_WEIGHT = 0.85;
 
 /** The beat over guidance the Street expects before it has seen any (a typical 3% cushion). */
 export const DEFAULT_GUIDE_BEAT = 0.03;

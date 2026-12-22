@@ -1758,3 +1758,69 @@ tr.is-init td:first-child {
   padding: 12px 14px;
   border-bottom: 0;
 }
+
+/* Guidance outlook (the call is guidance only for now) */
+.outlook-read {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  padding: 12px 14px;
+  background: var(--night-card);
+  border: 1px solid var(--night-border);
+  border-radius: 12px;
+}
+.outlook-read .lbl {
+  font-size: 12px;
+  color: var(--night-muted);
+}
+.outlook-read .num {
+  font-size: 24px;
+  font-weight: 800;
+  font-stretch: 75%;
+  line-height: 1.2;
+}
+.signal {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  font-size: 14px;
+  line-height: 1.35;
+}
+.signal .n {
+  font-size: 13px;
+  color: var(--night-muted);
+}
+.signal .dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  margin-top: 6px;
+  border-radius: 50%;
+  background: var(--night-dim);
+}
+.signal .dot.good {
+  background: #6fd39a;
+}
+.signal .dot.bad {
+  background: #ff8a80;
+}
+.track {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.track th {
+  text-align: left;
+  font-weight: 600;
+  color: var(--night-muted);
+  padding: 4px 0;
+  border-bottom: 1px solid var(--night-line);
+}
+.track td {
+  padding: 5px 0;
+  border-bottom: 1px solid var(--night-line);
+}
+.guide-opt .odds {
+  color: var(--night-ink);
+}
