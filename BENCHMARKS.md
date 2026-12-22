@@ -128,6 +128,18 @@ expensive, the cheapest, for Street cred, best value per dollar, or replace the 
 | A hiring strategy dominates (best mean, median and p10 edge, and wins ≥ 60% of same-seed games against every other strategy) | none | Unsourced: design target (M4) |
 | Upgrading the weak seats beats keeping the inherited team (same-seed win rate) | 55–85% | Unsourced: design target (M4, most but not all games) |
 
+## Business-unit postures
+
+Measured on the same Quick Play games. Each player plays everything else deliberately and differs only in the annual
+unit review. **Unit by unit** (the deliberate player) follows each unit's stage and margin. The fixed patterns hold every
+year: always Maintain, always Invest, always Harvest, always Fix, feed growth and harvest the rest, feed growth and fix
+the rest, and invest then harvest the last two years. Always Exit is left out: it runs the same as Maintain.
+
+| Metric | Target | Source |
+|---|---|---|
+| A fixed posture pattern dominates (best mean, median and p10 edge, and wins ≥ 60% of same-seed games against every other pattern) | none | Unsourced: design target (GAME_DESIGN.md §5) |
+| Unit-by-unit review vs each fixed pattern: lowest same-seed win rate | ≥ 50% | Unsourced: design target (§5) |
+
 ## Conflicts with the research
 
 These are places where a target departs from the research or the research is not used as written.
@@ -151,6 +163,8 @@ These are places where a target departs from the research or the research is not
    (65%) and doesn't chase boom-period rates (82–85%).
 
 ## Change log
+
+- Business units: added the posture table. The test company now has three units.
 
 - M4 (executive team): added the Executive team table (autopilot by team strength, no dominant hiring strategy,
   an upgrade pays in most but not all games). Autopilot's own check is unchanged (it runs the inherited team).

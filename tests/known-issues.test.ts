@@ -65,7 +65,7 @@ describe('1. option order: shuffled, so no fixed position is a strategy', () => 
 
   it('keeps core-lever scales in order (low to high)', () => {
     const s = newSession(5);
-    const c: CardState = { id: '0-pricing', kind: 'pricing', unitId: 'adhesives', choice: null };
+    const c: CardState = { id: '0-pricing', kind: 'pricing', unitId: 'industrial', choice: null };
     const steps = cardView(s, c).options.map((o) => Number(o.id.slice(1)));
     expect(steps).toEqual([...steps].sort((a, b) => Math.abs(a) - Math.abs(b)));
   });
@@ -74,8 +74,8 @@ describe('1. option order: shuffled, so no fixed position is a strategy', () => 
 describe('2. deliberate play beats the rivals; autopilot, random and fixed rules do not', () => {
   it('a price raise above what rivals do loses extra share, and the forecast shows it', () => {
     const s = newSession(8);
-    const card = (x: number): CardState => ({ id: 'x-pricing', kind: 'pricing', unitId: 'adhesives', choice: `p${x}` });
-    const loss = (x: number) => resolveCards(s, [card(x)], true).decisions.extras?.units?.adhesives?.shareLoss ?? 0;
+    const card = (x: number): CardState => ({ id: 'x-pricing', kind: 'pricing', unitId: 'industrial', choice: `p${x}` });
+    const loss = (x: number) => resolveCards(s, [card(x)], true).decisions.extras?.units?.industrial?.shareLoss ?? 0;
     expect(loss(PRICE_IN_LINE)).toBe(0);
     expect(loss(0.06)).toBeGreaterThan(0.05);
   });
@@ -85,9 +85,9 @@ describe('2. deliberate play beats the rivals; autopilot, random and fixed rules
     const shocks = (q: number) => shocksFor(11, q);
     const after = stepRivals(rivals, 11, TENURE_QUARTERS, 0, shocks, {}, [], []);
     for (const r of after) for (const u of r.state.units) expect(u.priceIndex).toBeCloseTo(1, 6);
-    const cut = stepRivals(rivals, 11, TENURE_QUARTERS, 0, shocks, { bramwell: { adhesives: -0.04 } }, [], []);
+    const cut = stepRivals(rivals, 11, TENURE_QUARTERS, 0, shocks, { bramwell: { industrial: -0.04 } }, [], []);
     const next = stepRivals(cut, 11, TENURE_QUARTERS, 1, shocks, {}, [], []);
-    const idx = (rs: typeof rivals) => rs.find((r) => r.id === 'bramwell')!.state.units.find((u) => u.id === 'adhesives')!.priceIndex;
+    const idx = (rs: typeof rivals) => rs.find((r) => r.id === 'bramwell')!.state.units.find((u) => u.id === 'industrial')!.priceIndex;
     expect(idx(cut)).toBeLessThan(0.97);
     expect(idx(next)).toBeGreaterThan(idx(cut));
   });
@@ -98,7 +98,7 @@ describe('2. deliberate play beats the rivals; autopilot, random and fixed rules
   });
 
   it('the Street’s growth view looks through price: volume growth, not price-driven revenue', () => {
-    const flat = Array.from({ length: 5 }, (_, i) => ({ revenue: 100 * Math.pow(1.04, i / 4), volume: 100, adjEps: 1, adjEbitda: 20 }));
+    const flat = Array.from({ length: 5 }, (_, i) => ({ revenue: 100 * Math.pow(1.04, i / 4), volume: 100, adjEps: 1, adjEbitda: 20, point: newSession(1).before[0]! }));
     const real = flat.map((t) => ({ ...t, volume: t.revenue }));
     const g = (t: typeof flat) => expectedGrowth(0.03, t, 0, 0.6, SP, 0).expected;
     expect(g(real)).toBeGreaterThan(g(flat) + 0.005);

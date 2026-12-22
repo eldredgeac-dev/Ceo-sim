@@ -8,6 +8,7 @@ import type {
   EngineParams,
   IncomeStatement,
   MacroRegime,
+  PeriodPoint,
   QuarterShocks,
 } from './types';
 import { REGIME_DEMAND, REGIME_RISK_FREE, nextRegime } from './macro';
@@ -37,6 +38,11 @@ export interface OperateResult {
   bookings: number;
   /** Risk-adjusted value of R&D programs in development (leading indicator). */
   pipelineValue: number;
+  /** Cumulative average-share effects of buybacks and grants after this quarter. */
+  sharesBought: number;
+  sharesIssued: number;
+  /** The quarter, compact, for the growth bridges. */
+  point: PeriodPoint;
 }
 
 const money = (x: number) => '$' + x.toFixed(0) + 'M';
@@ -156,7 +162,7 @@ export function operateQuarter(
   const impairment = events.reduce((s, e) => s + e.impairment, 0);
   let pipelineWeighted = 0;
   let excessRd = 0;
-  const unitResults: { id: string; revenue: number; preDaEbit: number }[] = [];
+  const unitResults: { id: string; revenue: number; preDaEbit: number; plant: number }[] = [];
 
   const units: BusinessUnitState[] = state.units.map((u0, i) => {
     const uc = cfg.units[i]!;
@@ -197,7 +203,11 @@ export function operateQuarter(
       u.volume *= 1 - x.tempVolume;
       u.recallRecovery += x.tempVolume * 0.9;
     }
-    if (deal && deal.unitId === uc.id) u.volume += deal.annualRevenue / 4 / u.priceIndex;
+    if (deal && deal.unitId === uc.id) {
+      const bought = deal.annualRevenue / 4 / u.priceIndex;
+      u.volume += bought;
+      u.acquired = (u.acquired ?? 0) + bought;
+    }
 
     // Events that hit this unit.
     for (const e of events) {
@@ -300,7 +310,7 @@ export function operateQuarter(
     sga += unitSga;
     capexTotal += unitCapex;
     pipelineWeighted += rdGrowthBoost(u.capability, uc.rdRatio, p) * rev;
-    unitResults.push({ id: uc.id, revenue: rev, preDaEbit: rev - unitCogs - unitRd - unitSga });
+    unitResults.push({ id: uc.id, revenue: rev, preDaEbit: rev - unitCogs - unitRd - unitSga, plant: uc.capitalIntensity * rev });
     return u;
   });
 
@@ -326,7 +336,8 @@ export function operateQuarter(
   const interestIncome = (bal0.cash * Math.max(0, riskFreeRate - p.cashYieldDiscount)) / 4;
   const pretaxIncome = ebit - interestExpense + interestIncome;
   // Symmetric (losses earn a refund); goodwill impairment is not deductible.
-  const tax = (pretaxIncome + impairment) * cfg.taxRate;
+  const taxRate = clamp(cfg.taxRate + (extras.taxRate ?? 0) + p.taxRateVol * (shocks.tax ?? 0), 0.05, 0.4);
+  const tax = (pretaxIncome + impairment) * taxRate;
   const netIncome = pretaxIncome - tax;
   const adjustedEbitda = ebit + restructuring + specialCharges + impairment + depreciation;
 
@@ -414,11 +425,13 @@ export function operateQuarter(
     totalEquity,
   };
 
-  // Allocate D&A to units by revenue for segment reporting.
+  // Allocate D&A to units by the plant they need, for segment reporting.
+  const plant = unitResults.reduce((s, r) => s + r.plant, 0);
   const byUnit = unitResults.map((r) => ({
     id: r.id,
     revenue: r.revenue,
-    ebit: r.preDaEbit - (revenue > 0 ? (depreciation * r.revenue) / revenue : 0),
+    ebit: r.preDaEbit - (plant > 0 ? (depreciation * r.plant) / plant : 0),
+    ebitda: r.preDaEbit,
   }));
 
   const income: IncomeStatement = {
@@ -432,6 +445,8 @@ export function operateQuarter(
     impairment,
     depreciation,
     sbc,
+    oneOffOpex: extras.opex ?? 0,
+    taxRate,
     ebit,
     interestExpense,
     interestIncome,
@@ -440,9 +455,39 @@ export function operateQuarter(
     netIncome,
     avgShares,
     eps: netIncome / avgShares,
-    adjustedEps: (netIncome + (restructuring + specialCharges) * (1 - cfg.taxRate) + impairment) / avgShares,
+    adjustedEps: (netIncome + (restructuring + specialCharges) * (1 - taxRate) + impairment) / avgShares,
     adjustedEbitda,
     byUnit,
+  };
+
+  // Cumulative share effects, on the average-share basis EPS uses: this quarter's flows count half now, half next quarter.
+  const bought0 = state.sharesBought ?? 0;
+  const issued0 = state.sharesIssued ?? 0;
+  const point: PeriodPoint = {
+    revenue,
+    cogs,
+    depreciation,
+    rd,
+    sga: sga - income.oneOffOpex,
+    interest: interestExpense - interestIncome,
+    taxRate,
+    oneOffOpex: income.oneOffOpex,
+    charges: restructuring + specialCharges,
+    impairment,
+    shares: avgShares,
+    bought: bought0 + sharesRepurchased / 2,
+    issued: issued0 + sharesIssued / 2,
+    eps: income.eps,
+    adjustedEps: income.adjustedEps,
+    units: units.map((u, i) => ({
+      id: u.id,
+      revenue: u.quarterlyRevenue,
+      volume: u.volume,
+      price: u.priceIndex,
+      acquired: u.acquired ?? 0,
+      ebitda: byUnit[i]!.ebitda,
+      ebit: byUnit[i]!.ebit,
+    })),
   };
 
   const cashFlow: CashFlowStatement = {
@@ -486,5 +531,8 @@ export function operateQuarter(
     events,
     bookings,
     pipelineValue: pipelineStock * p.pipelineValueMultiple,
+    sharesBought: bought0 + sharesRepurchased,
+    sharesIssued: issued0 + sharesIssued,
+    point,
   };
 }

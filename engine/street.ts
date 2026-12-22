@@ -1,4 +1,4 @@
-import type { CompanyState, MacroRegime, StreetParams, StreetState, TrailingPoint, ValuationInputs } from './types';
+import type { CompanyState, MacroRegime, PartValue, StreetParams, StreetState, TrailingPoint, ValuationInputs } from './types';
 import { clamp } from './metrics';
 
 /**
@@ -111,7 +111,42 @@ export function evMultiple(v: ValuationInputs, sp: StreetParams): number {
   m -= fear * sp.distressSlope * Math.max(0, v.leverage - sp.distressStart);
   m -= sp.sandbagPenalty * Math.max(0, v.avgSurprise - sp.sandbagTolerance);
   m -= sp.credibilityDiscountSlope * Math.max(0, sp.credibilityDiscountStart - v.credibility);
+  // The parts: a dollar of EBITDA earned in a faster-growing, richer-margin unit is worth more turns.
+  m += v.mix;
+  // Growth that came from buybacks, tax or one-timers doesn't earn a growth multiple.
+  m -= sp.qualitySlope * v.lowQuality;
   return clamp(m, sp.minMultiple, sp.maxMultiple) * Math.exp(v.marketFactor);
+}
+
+/**
+ * Sum of the parts: each unit is worth the company multiple plus a spread for its own growth (vs the
+ * company's) and its own margin (vs an ordinary industrial segment). Weighted by EBITDA, the spreads
+ * give the turns the portfolio's mix adds. `prev` holds last quarter's growth views (none = the start);
+ * `outlook` is growth an announced strategy should still add or cost.
+ */
+export function sumOfParts(prev: PartValue[], trailing: TrailingPoint[], sp: StreetParams, outlook: Record<string, number> = {}, credibility = 0.6): { parts: PartValue[]; mix: number } {
+  const now = trailing[trailing.length - 1]!.point;
+  const then = (trailing[trailing.length - 5] ?? trailing[0]!).point;
+  const ttm = trailing.slice(-4);
+  const sum = (id: string, k: 'revenue' | 'ebitda') => ttm.reduce((a, t) => a + (t.point.units.find((u) => u.id === id)?.[k] ?? 0), 0);
+  const rows = now.units.map((u) => {
+    const before = then.units.find((x) => x.id === u.id);
+    const g = clamp(yoy(u.volume, before?.volume ?? u.volume), -0.15, 0.2);
+    const was = prev.find((x) => x.id === u.id)?.growth;
+    const revenue = sum(u.id, 'revenue');
+    return { id: u.id, growth: was === undefined ? g : 0.75 * was + 0.25 * g, revenue, ebitda: Math.max(0, sum(u.id, 'ebitda')) };
+  });
+  const revenue = rows.reduce((a, r) => a + r.revenue, 0);
+  const ebitda = rows.reduce((a, r) => a + r.ebitda, 0);
+  const growth = rows.reduce((a, r) => a + r.growth * r.revenue, 0) / Math.max(1e-9, revenue);
+  const parts = rows.map((r) => {
+    const margin = r.ebitda / Math.max(1e-9, r.revenue);
+    const ahead = outlook[r.id] ?? 0;
+    const view = ahead < 0 ? ahead * sp.partsOutlookFear : ahead * sp.partsOutlookCredit * credibility;
+    const spread = sp.partsGrowthSlope * (r.growth - growth + view) + sp.partsMarginSlope * (margin - sp.partsReferenceMargin);
+    return { id: r.id, growth: r.growth, margin, weight: ebitda > 0 ? r.ebitda / ebitda : 0, spread: clamp(spread, -sp.partsMaxSpread, sp.partsMaxSpread) };
+  });
+  return { parts, mix: parts.reduce((a, x) => a + x.weight * x.spread, 0) };
 }
 
 /** Fundamental value per share: EV on forward EBITDA, less debt, plus cash (idle cash at a haircut). */

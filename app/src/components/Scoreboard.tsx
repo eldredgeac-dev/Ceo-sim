@@ -158,7 +158,7 @@ export function Scoreboard({ session }: { session: Session }) {
           <tbody>
             {projects.map((p, i) => (
               <tr key={i} className={p.initiative ? 'is-init' : ''}>
-                <td>{p.name.replace('Industrial Adhesives', 'Adhesives').replace('Advanced Materials', 'Materials')}</td>
+                <td>{p.name}</td>
                 <td>{p.stage}</td>
                 <td className="nowrap">{quarterTag(p.launchQuarter)}</td>
                 <td>{money(p.revenue)}</td>

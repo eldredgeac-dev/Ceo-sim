@@ -43,9 +43,11 @@ export interface EventDef {
 
 // ------------------------------------------------------------------ helpers
 
-const SHORT: Record<string, string> = { adhesives: 'Adhesives', materials: 'Materials' };
+/** The key input each unit buys, and the kind of small maker that fits it. */
+const INPUT: Record<string, string> = { industrial: 'resin', electronics: 'specialty film', consumer: 'packaging' };
+const BOLT_ON: Record<string, string> = { industrial: 'sealants', electronics: 'optical films', consumer: 'home-care products' };
 export const unitName = (id?: string) => COMPANY.units.find((u) => u.id === id)?.name ?? '';
-export const unitShort = (id?: string) => SHORT[id ?? ''] ?? unitName(id);
+export const unitShort = (id?: string) => COMPANY.units.find((u) => u.id === id)?.short ?? '';
 /** Annual revenue of one of the player's units. */
 export const ua = (s: Session, id?: string) => 4 * (s.state.units.find((u) => u.id === id)?.quarterlyRevenue ?? 0);
 const totalRevenue = (s: Session) => s.state.units.reduce((a, u) => a + 4 * u.quarterlyRevenue, 0);
@@ -166,7 +168,7 @@ export const EVENT_DEFS: Record<string, EventDef> = {
       view({
         title: 'Key supplier raises prices 12%',
         subtitle: `Hits ${unitShort(c.unitId)} margins this quarter.`,
-        headline: `Your main ${c.unitId === 'adhesives' ? 'resin' : 'specialty fiber'} supplier raises prices 12%`,
+        headline: `Your main ${INPUT[c.unitId ?? ''] ?? 'raw-material'} supplier raises prices 12%`,
         body: `The supplier is the only qualified source for most of ${unitName(c.unitId)}. Absorbing it costs about 1.2 points of the unit’s gross margin. Passing it on risks volume if rivals don’t follow.`,
         question: 'How to handle it',
         options: [
@@ -410,7 +412,7 @@ export const EVENT_DEFS: Record<string, EventDef> = {
         add(fx, 'opex', -amt(fx.s, 40));
         for (const u of fx.s.state.units) shock(fx, u.id, 'health', -0.03);
         flag(fx, 'freezeUntil', fx.s.quarter + 3);
-        later(fx, 'launchSlips', 2, 0.7, { unitId: 'materials' });
+        later(fx, 'launchSlips', 2, 0.7, { unitId: 'electronics' });
       } else if (choice === 'targeted') {
         add(fx, 'opex', -amt(fx.s, 20));
         for (const u of fx.s.state.units) shock(fx, u.id, 'health', -0.01);
@@ -459,7 +461,7 @@ export const EVENT_DEFS: Record<string, EventDef> = {
     group: 'event',
     category: 'legal',
     weight: () => 0.5,
-    setup: (s, c, rng) => setUnitAndRival(s, c, rng, 'adhesives'),
+    setup: (s, c, rng) => setUnitAndRival(s, c, rng, 'industrial'),
     view: (s) =>
       view({
         title: 'New solvent rules',
@@ -469,7 +471,7 @@ export const EVENT_DEFS: Record<string, EventDef> = {
         question: 'Your plan',
         options: [
           opt('comply', 'Comply now', 'Install scrubbers now', `${money(amt(s, 100))} of capex. No fines, and a small boost with ESG holders.`),
-          opt('exit', 'Exit line', 'Exit the oldest product line', 'About 2.5% of Adhesives volume goes. Margin improves slightly.'),
+          opt('exit', 'Exit line', 'Exit the oldest product line', 'About 2.5% of Industrial volume goes. Margin improves slightly.'),
         ],
         pass: ['Lobby, wait', 'Waiting on the rule'],
         voices: [
@@ -535,7 +537,7 @@ export const EVENT_DEFS: Record<string, EventDef> = {
       if (m) {
         c.unitId = m.move.unitId!;
         c.rivalId = m.rival.id;
-      } else setUnitAndRival(s, c, rng, 'materials');
+      } else setUnitAndRival(s, c, rng, 'electronics');
     },
     view: (s, c) =>
       view({
@@ -649,13 +651,13 @@ export const EVENT_DEFS: Record<string, EventDef> = {
     group: 'event',
     category: 'supply',
     weight: (s) => 0.4 + (s.state.regime === 'late' ? 0.6 : 0),
-    setup: (s, c, rng) => setUnitAndRival(s, c, rng, 'materials'),
+    setup: (s, c, rng) => setUnitAndRival(s, c, rng, 'electronics'),
     view: (s) =>
       view({
         title: 'Natural gas prices double',
-        subtitle: 'Materials runs gas-fired kilns.',
+        subtitle: 'Electronics runs gas-fired kilns.',
         headline: 'Natural gas prices double after a cold snap',
-        body: `Energy is a fifth of Advanced Materials’ cost. At today’s prices it costs about a point of the unit’s gross margin. Futures say prices ease within a year, but futures have been wrong before.`,
+        body: `Energy is a fifth of Transportation & Electronics’ cost. At today’s prices it costs about a point of the unit’s gross margin. Futures say prices ease within a year, but futures have been wrong before.`,
         question: 'How to handle it',
         options: [
           opt('surcharge', 'Surcharge 2%', 'Add an energy surcharge', 'Protects margin. Some customers will shop around.'),
@@ -888,7 +890,7 @@ export const EVENT_DEFS: Record<string, EventDef> = {
         subtitle: `${money(rev)} of revenue. ${rivalName(s, c)} is bidding.`,
         context: 'Deal: borrow to buy',
         headline: `Buy a ${money(rev)}-revenue ${unitShort(c.unitId).toLowerCase()} business`,
-        body: `A family-owned maker of specialty ${c.unitId === 'adhesives' ? 'sealants' : 'composites'} is selling. It earns about 20% EBITDA margins and fits ${unitName(c.unitId)}. ${rivalName(s, c)} has made an offer. You’d fund it with debt.`,
+        body: `A family-owned maker of specialty ${BOLT_ON[c.unitId ?? ''] ?? 'coatings'} is selling. It earns about 20% EBITDA margins and fits ${unitName(c.unitId)}. ${rivalName(s, c)} has made an offer. You’d fund it with debt.`,
         question: 'Your offer',
         options: [
           opt('full', `Pay ${money(2.4 * rev)}`, `Offer ${money(2.4 * rev)} (12x EBITDA)`, 'Wins it. Adds revenue and leverage now; integration has its own risks.'),
@@ -1023,10 +1025,10 @@ export const EVENT_DEFS: Record<string, EventDef> = {
   productLaunch: {
     group: 'event',
     category: 'product',
-    weight: (s) => 0.5 + ((s.policy.rd.materials ?? 1) > 1.1 || (s.policy.rd.adhesives ?? 1) > 1.1 ? 1.2 : 0),
+    weight: (s) => 0.5 + (Object.values(s.policy.rd).some((x) => x > 1.1) || Object.values(s.book).some((b) => b.posture === 'invest') ? 1.2 : 0),
     setup: (s, c, rng) => {
       const best = [...s.state.units].sort((a, b) => b.capability / b.quarterlyRevenue - a.capability / a.quarterlyRevenue)[0]!;
-      setUnitAndRival(s, c, rng, rng.next() < 0.6 ? 'materials' : best.id);
+      setUnitAndRival(s, c, rng, rng.next() < 0.6 ? 'electronics' : best.id);
     },
     view: (s, c) =>
       view({

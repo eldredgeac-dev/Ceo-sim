@@ -279,7 +279,7 @@ export const MORE_EVENTS: Record<string, EventDef> = {
         question: 'How to respond',
         options: [
           opt('managers', 'Fix managers', 'Fund a manager-training program', `${money(amt(s, 15))}. Morale recovers over the year.`),
-          opt('raise', 'Raise pay', 'Give operations a 4% raise', 'Fast. Costs about 0.2 pt of margin in both units for good.'),
+          opt('raise', 'Raise pay', 'Give operations a 4% raise', 'Fast. Costs about 0.2 pt of margin in every unit for good.'),
         ],
         pass: ['Note it', 'Survey noted'],
         voices: [
@@ -689,6 +689,39 @@ export const MORE_EVENTS: Record<string, EventDef> = {
     },
   },
 
+  taxPlanning: {
+    group: 'event',
+    category: 'finance',
+    weight: (s) => (s.quarter >= 1 && !(s.policy.taxCut && s.quarter < s.policy.taxCut.until) ? 0.6 : 0),
+    view: (s) =>
+      view({
+        title: 'A plan to cut your tax rate',
+        subtitle: 'Your auditors say patents could move offshore.',
+        headline: 'Your tax advisers propose moving patents offshore',
+        body: 'Profits earned on those patents would be taxed at about half your current rate. EPS goes up without selling anything more. The Street can tell the difference, and so can the tax authority.',
+        question: 'How far to go',
+        options: [
+          opt('full', 'Go all in', 'Move the whole portfolio', `${money(amt(s, 20))} in fees. About 3 points off the tax rate for three years. The authority may challenge it.`),
+          opt('light', 'Light version', 'Use the credits you already qualify for', `${money(amt(s, 5))} in fees. About 1 point off the tax rate for two years. Nobody will object.`),
+        ],
+        pass: ['Leave it', 'Tax structure unchanged'],
+        voices: [
+          ['cfo', 'It’s legal, and it’s worth cents a share every quarter. Just don’t call it growth on the call.'],
+          ['gc', 'Three companies did this last year. Two of them are in court.'],
+        ],
+      }),
+    apply: (fx, _c, choice) => {
+      if (choice === 'full') {
+        add(fx, 'opex', amt(fx.s, 20));
+        fx.policy.taxCut = { until: fx.s.quarter + 13, rate: 0.03 };
+        later(fx, 'taxChallenge', 6, 0.45);
+      } else if (choice === 'light') {
+        add(fx, 'opex', amt(fx.s, 5));
+        fx.policy.taxCut = { until: fx.s.quarter + 9, rate: 0.01 };
+      }
+    },
+  },
+
   taxAudit: {
     group: 'event',
     category: 'legal',
@@ -1037,6 +1070,16 @@ export const MORE_CONSEQUENCES: Record<string, ConsequenceDef> = {
     resolve: (_s, p, f) => (f ? note(`The in-country ${short(p.unitId)} plant is running. Export-controlled sales are back.`, 'good') : note('The in-country partner plant is stuck in permits.', 'bad', false)),
     apply: (fx, n) => {
       if (n.fired) shock(fx, n.unitId!, 'volume', 0.022);
+    },
+  },
+  taxChallenge: {
+    resolve: (_s, _p, f) => (f ? note('The tax authority struck down your patent structure. You owe back taxes, and the rate goes back up.', 'bad') : note('Your patent structure passed its first tax review.', 'good', false)),
+    apply: (fx, n) => {
+      if (n.fired) {
+        add(fx, 'charge', amt(fx.s, 120));
+        add(fx, 'credibility', -0.02);
+        fx.policy.taxCut = { until: fx.s.quarter, rate: 0 };
+      }
     },
   },
   taxRuling: {

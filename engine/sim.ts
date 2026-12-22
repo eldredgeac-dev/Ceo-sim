@@ -13,6 +13,7 @@ import type {
 } from './types';
 import { operateQuarter } from './accounting';
 import { REGIME_DEMAND, REGIME_RISK_FREE, generateShockPath, zeroShocks } from './macro';
+import { epsQuality, scalePoint } from './bridge';
 import { clamp, minOperatingCash, netDebtToEbitda } from './metrics';
 import {
   epsSurprise,
@@ -27,6 +28,7 @@ import {
   nextGuideBeat,
   preCallView,
   smoothBaseMultiple,
+  sumOfParts,
   surpriseReaction,
   updateCredibility,
 } from './street';
@@ -136,12 +138,14 @@ export function createCompany(
       lastSurprise: 0,
       evMultiple: 0,
       fairValuePerShare: 0,
+      parts: [],
       valuation: {} as ValuationInputs, // set below, once the opening valuation is known
     },
     trailing: [0, 1, 2, 3].map(() => ({
       revenue: qRevenue,
       adjEps: 0,
       adjEbitda: roughQEbitda,
+      point: undefined as never, // replaced below, once the warm-up quarter is known
     })),
     tsrUnits: 1,
     initialPrice: 1,
@@ -149,18 +153,24 @@ export function createCompany(
 
   // Warm-up: one no-surprise quarter (not committed) gives a consistent trailing year for the Street.
   const warm = operateQuarter(state, baselineDecisions(state), zeroShocks(units.length), p);
-  const gq = startGrowth + REGIME_DEMAND[startRegime];
+  // The year before you took over: each unit back-cast at its own growth.
+  const unitGrowth = config.units.map((uc) => uc.matureGrowth + uc.lifecycleGrowthPremium + uc.macroBeta * REGIME_DEMAND[startRegime]);
   state.trailing = [4, 3, 2, 1].map((k) => {
-    const f = Math.pow(1 + gq, -k / 4);
+    const point = scalePoint(warm.point, unitGrowth.map((g) => Math.pow(1 + g, -k / 4)));
     return {
-      revenue: warm.income.revenue * f,
-      volume: warm.income.revenue * f,
-      adjEps: warm.income.adjustedEps * f,
-      adjEbitda: warm.income.adjustedEbitda * f,
+      revenue: point.revenue,
+      volume: point.revenue,
+      adjEps: point.adjustedEps,
+      adjEbitda: (warm.income.adjustedEbitda * point.revenue) / warm.point.revenue,
+      point,
     };
   });
   const ttm = state.trailing.reduce((s, t) => s + t.adjEbitda, 0);
   const lev = netDebtToEbitda(config.debt, config.cash, ttm);
+  // The Street starts from each unit's long-run growth (its lifecycle), as it does for the company.
+  const parts0 = config.units.map((uc) => ({ id: uc.id, growth: uc.matureGrowth + uc.lifecycleGrowthPremium, margin: 0, weight: 0, spread: 0 }));
+  const sotp = sumOfParts(parts0, state.trailing, sp);
+  state.street.parts = sotp.parts;
   const valuation0: ValuationInputs = {
       regime: startRegime,
       baseMultiple: sp.regimeMultiple[startRegime],
@@ -177,6 +187,8 @@ export function createCompany(
       marketFactor: 0,
       credibility: 0.6,
       excessRd: 0,
+      mix: sotp.mix,
+      lowQuality: 0,
   };
   const { perShare, multiple } = fairValuePerShare(valuation0, sp);
   state.street.valuation = valuation0;
@@ -265,8 +277,12 @@ export function playQuarter(
       volume: r.units.reduce((a, u) => a + u.quarterlyRevenue / Math.max(0.01, u.priceIndex), 0),
       adjEps: r.income.adjustedEps,
       adjEbitda: r.income.adjustedEbitda,
+      point: r.point,
     },
   ].slice(-8);
+  // How good is the EPS growth, and which units earn the EBITDA?
+  const quality = epsQuality(trailing[trailing.length - 5]!.point, r.point, sp);
+  const { parts, mix } = sumOfParts(state.street.parts, trailing, sp, decisions.extras?.outlook, state.street.credibility);
   const { expected, pipelineCredit } = expectedGrowth(
     state.street.expectedGrowth,
     trailing,
@@ -297,6 +313,8 @@ export function playQuarter(
       marketFactor,
       credibility,
       excessRd: r.excessRd,
+      mix,
+      lowQuality: quality.discounted,
   };
   const { perShare, multiple } = fairValuePerShare(valuation, sp);
   // Event shock: the Street overreacts to bad news beyond the reserve it deducts.
@@ -319,6 +337,8 @@ export function playQuarter(
     units: r.units,
     balance: r.balance,
     sharesOutstanding: r.sharesOutstanding,
+    sharesBought: r.sharesBought,
+    sharesIssued: r.sharesIssued,
     dividendPerShare: dps,
     trailing,
     street: { ...state.street, avgSurprise, guideBeat, expectedGrowth: expected, credibility, lastInvestment: investment },
@@ -361,6 +381,8 @@ export function playQuarter(
     units: r.units,
     balance: r.balance,
     sharesOutstanding: r.sharesOutstanding,
+    sharesBought: r.sharesBought,
+    sharesIssued: r.sharesIssued,
     dividendPerShare: dps,
     trailing,
     tsrUnits: state.tsrUnits * (1 + dps / price),
@@ -384,6 +406,7 @@ export function playQuarter(
       evMultiple: multiple,
       fairValuePerShare: perShare,
       valuation,
+      parts,
     },
   };
 
@@ -421,6 +444,8 @@ export function playQuarter(
     sentimentBefore: state.street.sentiment,
     sentimentMove,
     rawLogMove,
+    point: r.point,
+    quality,
   };
   return { state: next, record };
 }

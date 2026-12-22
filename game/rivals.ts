@@ -37,10 +37,10 @@ export const RIVAL_SPECS: RivalSpec[] = [
     short: 'Vantrell',
     ticker: 'VTRL',
     style: 'matcher',
-    revenue: { adhesives: 7500, materials: 2500 },
+    revenue: { industrial: 6000, electronics: 2200, consumer: 1800 },
     marginShift: -0.01,
     leverage: 0.9,
-    blurb: 'The biggest adhesives maker. Follows price moves and rarely starts a fight.',
+    blurb: 'The biggest industrial supplier. Follows price moves and rarely starts a fight.',
     color: '#8FB3E8',
   },
   {
@@ -49,10 +49,10 @@ export const RIVAL_SPECS: RivalSpec[] = [
     short: 'Ostrander',
     ticker: 'OSTR',
     style: 'opportunist',
-    revenue: { adhesives: 1200, materials: 5200 },
+    revenue: { industrial: 1000, electronics: 4900, consumer: 500 },
     marginShift: 0.01,
     leverage: 0.7,
-    blurb: 'Specialty materials, rich margins. Picks off customers and engineers when you slip.',
+    blurb: 'Electronics materials, rich margins. Picks off customers and engineers when you slip.',
     color: '#C9A2E6',
   },
   {
@@ -61,10 +61,10 @@ export const RIVAL_SPECS: RivalSpec[] = [
     short: 'Bramwell',
     ticker: 'BRWL',
     style: 'undercutter',
-    revenue: { adhesives: 3600, materials: 700 },
+    revenue: { industrial: 2400, electronics: 400, consumer: 1500 },
     marginShift: -0.02,
     leverage: 1.5,
-    blurb: 'Leveraged discounter. Buys volume with price, especially when times are hard.',
+    blurb: 'Leveraged discounter in industrial and consumer tapes. Buys volume with price, especially when times are hard.',
     color: '#7FCFC4',
   },
 ];
@@ -233,6 +233,12 @@ export function reactToPrices(
   return out;
 }
 
+/** The unit whose customers a rival goes after. */
+const courted = (rng: Rng) => {
+  const x = rng.next();
+  return x < 0.45 ? 'industrial' : x < 0.8 ? 'electronics' : 'consumer';
+};
+
 /** Moves a rival starts on its own this quarter (they show up as the player's cards next quarter). */
 export function rivalInitiatives(rivals: RivalState[], regime: MacroRegime, quarter: number, rng: Rng): { rivalId: string; move: RivalMove }[] {
   const out: { rivalId: string; move: RivalMove }[] = [];
@@ -247,8 +253,8 @@ export function rivalInitiatives(rivals: RivalState[], regime: MacroRegime, quar
     const court = style === 'opportunist' ? 0.1 : 0.04;
     const poach = style === 'opportunist' ? 0.07 : 0.03;
     if (roll < cut) out.push({ rivalId: r.id, move: { quarter, kind: 'priceCut', unitId: focus, size: -0.03 } });
-    else if (roll < cut + court) out.push({ rivalId: r.id, move: { quarter, kind: 'courting', unitId: rng.next() < 0.5 ? 'adhesives' : 'materials' } });
-    else if (roll < cut + court + poach) out.push({ rivalId: r.id, move: { quarter, kind: 'poachTalent', unitId: rng.next() < 0.6 ? 'materials' : 'adhesives' } });
+    else if (roll < cut + court) out.push({ rivalId: r.id, move: { quarter, kind: 'courting', unitId: courted(rng) } });
+    else if (roll < cut + court + poach) out.push({ rivalId: r.id, move: { quarter, kind: 'poachTalent', unitId: rng.next() < 0.6 ? 'electronics' : 'industrial' } });
   }
   return out;
 }

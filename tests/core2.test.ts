@@ -116,16 +116,16 @@ describe('strategic initiatives', () => {
       expect(d.perQuarter + d.upfront).toBeGreaterThan(0);
       expect(d.milestones.filter((m) => m.gate)).toHaveLength(1);
       expect(d.risk).toBeGreaterThan(0);
-      expect(d.payoff(s, 'adhesives').length).toBeGreaterThan(10);
+      expect(d.payoff(s, 'industrial').length).toBeGreaterThan(10);
     }
   });
 
   it('runs in limited bandwidth: 2 slots in year 1, 3 after', () => {
     let s = newSession(5);
     expect(bandwidth(s)).toBe(2);
-    s = setOrders(s, { ...emptyOrders(), start: [{ defId: 'pricing' }, { defId: 'lean' }] });
+    s = setOrders(s, { ...emptyOrders(), start: [{ defId: 'pricing', unitId: 'industrial' }, { defId: 'lean', unitId: 'industrial' }] });
     expect(freeSlots(s)).toBe(0);
-    expect(cannotStart(s, 'customer')).toMatch(/bandwidth/);
+    expect(cannotStart(s, 'customer', 'consumer')).toMatch(/bandwidth/);
     for (let q = 0; q < 4; q++) s = startNextQuarter(closeQuarter(s));
     expect(bandwidth(s)).toBe(3);
   });
@@ -157,7 +157,7 @@ describe('strategic initiatives', () => {
       let done = 0;
       let wins = 0;
       for (const seed of seeds) {
-        const unitId = d.scope === 'unit' ? (seed % 2 ? 'adhesives' : 'materials') : undefined;
+        const unitId = d.scope === 'unit' ? (seed % 2 ? 'industrial' : 'electronics') : undefined;
         const s = autopilot(seed, unitId ? { defId: d.id, unitId } : { defId: d.id });
         const a = s.initiatives[0]!;
         if (a.status !== 'done') continue;
@@ -172,7 +172,7 @@ describe('strategic initiatives', () => {
 
   it('can fail at its gate, which stops its costs', () => {
     const failed = INITIATIVES.flatMap((d) =>
-      Array.from({ length: 12 }, (_, i) => autopilot(200 + i, d.scope === 'unit' ? { defId: d.id, unitId: 'materials' } : { defId: d.id }).initiatives[0]!),
+      Array.from({ length: 12 }, (_, i) => autopilot(200 + i, d.scope === 'unit' ? { defId: d.id, unitId: 'electronics' } : { defId: d.id }).initiatives[0]!),
     ).filter((a) => a.status === 'failed');
     expect(failed.length).toBeGreaterThan(10);
     for (const a of failed) expect(a.log.at(-1)!.text).toMatch(/^Failed at/);
@@ -183,7 +183,7 @@ describe('"Your decisions at work": measured by counterfactual replay', () => {
   // A game with choices on every card and two initiatives.
   function played(seed: number, quarters: number): Session {
     let s = newSession(seed);
-    s = setOrders(s, { ...emptyOrders(), start: [{ defId: 'pricing' }, { defId: 'product', unitId: 'materials' }] });
+    s = setOrders(s, { ...emptyOrders(), start: [{ defId: 'pricing', unitId: 'industrial' }, { defId: 'product', unitId: 'electronics' }] });
     for (;;) {
       for (const c of s.cards) s = choose(s, c.id, cardView(s, c).options[0]!.id);
       s = closeQuarter(s);
@@ -192,7 +192,7 @@ describe('"Your decisions at work": measured by counterfactual replay', () => {
     }
   }
   // A seed where the pricing program pays off (it can also fail at its gate).
-  const s = [42, 43, 44, 45, 46].map((seed) => played(seed, 9)).find((x) => x.initiatives.find((a) => a.defId === 'pricing')?.status === 'done')!;
+  const s = [42, 43, 44, 45, 46, 47, 48, 49, 50].map((seed) => played(seed, 9)).find((x) => x.initiatives.find((a) => a.defId === 'pricing')?.status === 'done')!;
 
   it('replays the logged session exactly', () => {
     const r = replay(s.seed, s.history);
@@ -220,7 +220,7 @@ describe('"Your decisions at work": measured by counterfactual replay', () => {
   });
 
   it('shows a real effect for a decision that matters', () => {
-    const pricing = recap(s).find((i) => i.id.endsWith('-pricing'))!;
+    const pricing = recap(s).find((i) => i.id.includes('-pricing-') && i.kind === 'initiative')!;
     expect(pricing.status).toBe('done');
     expect(Math.abs(pricing.revenue)).toBeGreaterThan(1);
     expect(Math.abs(pricing.margin)).toBeGreaterThan(0.001);

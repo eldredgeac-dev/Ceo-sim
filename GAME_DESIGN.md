@@ -115,6 +115,59 @@ Each year in the **BU strategy review** you set each BU's posture:
 
 **R&D → new BUs:** R&D programs are bets with a hit probability (helped by CTO quality, R&D headcount and skill). A successful program graduates into a new **emerging BU** with its own growth curve. Failed programs are written off. The Street rewards a visible pipeline, depending on credibility.
 
+### 5.1 As built (light version, after M4)
+
+Pulled forward from M6. Still to come: selling or spinning off a unit (§7.4), R&D programs that graduate into new units,
+and market share per unit.
+
+- **Three units** at Minnesota Coatings & Adhesives (`data/industrial.ts`):
+
+  | Unit | Sales | Underlying growth | EBITDA margin | R&D | Plant per $1 of sales | Starts as |
+  |---|---:|---:|---:|---:|---:|---|
+  | Safety & Industrial | $4.5B | 1.8% | ~21% | 3.5% | $0.35 | Mature |
+  | Transportation & Electronics | $3.5B | 5.8%, fading toward 2.8% | ~23% | 8% | $0.42 | Growth |
+  | Consumer | $2.0B | −0.7% | ~15% | 2% | $0.25 | Declining |
+
+  Consumer barely feels a recession; the other two do. The Company tab shows a card per unit: revenue, growth,
+  operating margin, ROIC, capital intensity, the multiple the Street would pay for it alone, lifecycle stage and posture.
+- **Lifecycle stage** is read once a year from underlying growth (the cycle taken out): emerging ≥ 5.5% and under a
+  quarter of company sales, growth ≥ 3.5%, mature ≥ 0.75%, otherwise declining. It moves at most one step a year.
+- **Programs target a unit.** Pricing, lean and customer experience join the unit programs, with costs scaled to the
+  unit. Only digital, cost reset and working capital stay company-wide.
+- **The annual unit review** (`game/bu.ts`, every Q1) sets each unit's posture. Budgets move over about a year, growth and
+  margin over about two, and what a posture has built or damaged fades slowly after you change it.
+
+  | Posture | R&D / capex / marketing | Growth (a year, once it works) | Gross margin | Also |
+  |---|---|---|---|---|
+  | Invest | +25% / +20% / +10% | +3.4 pts emerging, +2.6 growth, +0.4 mature, +0.1 declining | none | Costs EPS for years |
+  | Maintain | as ordered | none | none | |
+  | Harvest | −28% / −24% / −12% | −4.5 pts emerging, −3.5 growth, −2.2 mature, −0.5 declining | +0.7 pt | Small morale and quality cost |
+  | Fix | as ordered | −0.6 pts | +0.6 pt, more the weaker the margin | 2% of sales charged up front, 1.2% of sales in program costs for a year |
+  | Exit | as ordered | none | none | A flag only: the unit runs as on Maintain until divestitures arrive |
+
+- **Sum of the parts.** The Street gives each unit its own multiple: 0.3 turns per point of growth above the company's, and
+  0.12 turns per point of EBITDA margin above 20.5%, weighted by EBITDA. Mix shift toward faster, richer units raises the
+  company's multiple ("Business mix" in "What moved the stock"). A harvested unit is marked down the day you announce it, by a bit more than the growth it will lose;
+  promised growth earns about a fifth of its value ahead of time, more with credibility. Without that markdown, "invest for
+  three years, then harvest the last two" beat every other pattern in the bot checks.
+- Each posture gets a line in "Your decisions at work", measured by replaying the game with that unit on Maintain.
+
+### 5.2 Growth attribution (as built)
+
+The quarter recap has a new screen, **Where growth came from** (also on the Company tab), with a toggle: against last
+quarter, the same quarter last year, or tenure to date (the quarter before you took over).
+
+- **EPS bridge** (`engine/bridge.ts`): a waterfall in reported EPS with bars for volume, acquisitions, price, gross margin, SG&A,
+  R&D, interest, tax rate, share count (buybacks net of stock-comp dilution, both shown) and one-time items. The bars add up
+  exactly, and the cents on screen are rounded so they add up too. Order matters in any bridge: volume is
+  valued at the old gross margin, price drops straight through, and the gross-margin bar is what is left (input costs,
+  productivity, unit mix, plant depreciation). Tax, then shares, then one-timers come after operations.
+- **Labels:** volume, price, gross margin and SG&A are *quality*. Tax, share count and one-time items are *financial
+  engineering*. R&D, interest and acquisitions are neither.
+- **Revenue bridge:** one waterfall by unit, one by driver (volume, price, acquisitions), and a table of both.
+- **Tax** now varies a little each quarter, and a finance card offers a patent structure that cuts the rate by about 3 points,
+  with a 45% chance the authority strikes it down.
+
 ## 6. Workforce, morale and retention
 
 ### 6.1 Divisions
@@ -291,6 +344,9 @@ marks autopilot calls with the exec who made them.
   - **Credibility** is a visible 0–100 score with a letter grade. It moves on beats and misses against your own guide, the call's tone and answers, and promises kept or broken. It scales how much the Street believes your guide.
   - **Sandbagging habit:** the Street tracks your average beat over your own guidance. A habit above the usual cushion lowers your valuation multiple (shown on the Street tab as the sandbagging discount).
   - Guidance and credibility always get their own rows in "What moved the stock", and the guide and the call each get a line in "Your decisions at work" (measured by replaying the quarter with the usual cushion, or with prepared remarks only).
+- **EPS quality:** the Street splits each year's adjusted EPS growth into operations and financial engineering (§5.2). From 40%
+  engineered it starts to discount, fully by 75%: 5% growth that is all buybacks and tax costs half a turn. It shows as
+  "Low-quality EPS" in "What moved the stock" and on the Street tab, and once half the growth is engineered an analyst asks about it.
 - **Macro cycle and rates:** a hidden expansion → late → recession → recovery cycle. Rates drive borrowing costs, multiples and bank interest income.
 - **Capital structure:** credit rating, bond maturities, buybacks, dividends.
 - **Activists:** appear when the stock lags and cash sits idle. They push for spin-offs, buybacks or board seats. Proxy fights are a mini-game.
@@ -339,8 +395,9 @@ Channel stuffing, aggressive accounting estimates, deferred maintenance capex, c
 | M2 | Earnings call + guidance credibility | Guidance and tone before the call, 2–3 named analysts with results-driven questions, candid/spin/promise answers, visible credibility score, promises in the consequence queue, sandbagging multiple penalty (§10) |
 | **M3** | Workforce: divisions, morale, attrition, comp, equity/dilution | Annual planning screen. *Built* (§6.4) |
 | **M4** | Exec team + delegation/auto policies | Forecast ranges by exec, recommendations, hiring market, loyalty and poaching, track record. *Built* (§9.1), after M3 |
+| **Units** | Growth attribution + unit strategy (light §5) | EPS and revenue bridges, 3 BUs with cards, annual postures, sum of the parts, EPS quality. *Built* (§5.1, §5.2) |
 | M5 | Capital structure + macro | Bonds, ratings, buybacks, dividends |
-| M6 | BUs, R&D → new BU, divestitures | |
+| M6 | R&D → new BU, divestitures (Exit gets a buyer) | |
 | M7 | M&A (3 tiers, financing mix, integration, goodwill) | |
 | M8 | Tech, staples and bank sectors | |
 | M9 | Activists, takeovers, gray zone | |
@@ -358,11 +415,11 @@ from the latest report (300 games per player, the same seeds for every player).
 1. **"First option on every card" played as well as deliberate play.** *Fixed.* Situation options, and the opening
    R&D card, now show in a per-card random order (stable for that card, so a reload doesn't reshuffle). Core levers
    keep their scales in order, low to high, because a shuffled scale is unreadable. The first option everywhere now
-   loses to the rivals (−0.4 pts/yr median edge), and deliberate play beats it in 87% of same-seed games. No fixed
+   loses to the rivals (−4.5 pts/yr median edge), and deliberate play beats it in 95% of same-seed games. No fixed
    position or simple rule comes close: deliberate play beats "second option", "last option", "always sandbag",
-   "always stretch", "always candid", "always spin" and "always promise" in 77–99% of same-seed games.
+   "always stretch", "always candid", "always spin" and "always promise" in 69–100% of same-seed games.
 2. **Deliberate play only tied the rivals.** *Fixed.* Deliberate play now beats the peer group by a median
-   **+3.4 pts/yr** and in **64%** of games (after M4). Random play loses; autopilot now depends on the team (below). What changed:
+   **+3.2 pts/yr** and in **62%** of games (after business units). Random play loses; autopilot now depends on the team (below). What changed:
    - **No more price spillover.** Rivals used to drift up toward the player's price level every quarter, so a
      raise lifted the whole peer group and the player's gains were shared. Now a rival follows a raise only by
      matching it, which is a move of its own and shows on the Street tab. After a price war, a rival works its
@@ -374,24 +431,29 @@ from the latest report (300 games per player, the same seeds for every player).
    - **Rivals improve too.** Each rival's management runs its own improvement programs: a steady margin and growth
      inflow that builds to a plateau. Running programs keeps you level with peers; running them well, with good
      cards and a good call, pulls you ahead. Program payoffs were trimmed by 25% to match. A completed program
-     still beats not running it in about 52–80% of seeds, depending on the program (rechecked after M3).
+     still beats not running it in about 52–80% of seeds, depending on the program (rechecked after M3; the platform bet's payoff was raised once units got smaller).
    - **Credibility is a scarce resource.** It tops out at 0.95 however the call goes. Candor adds little once the
      Street already trusts you. A broken promise costs more (credibility −0.15, stock −5%). So "always candid" and
      "always promise" each lose to a mix that is candid on bad news, promises only targets inside the plan and
      spends spare credibility on a little spin after a good quarter. No single call style dominates.
 3. **The R&D benchmark flag was red from Q1 with no context.** *Fixed: an intentional opening decision.* Y1 Q1
    always deals **"The R&D you inherited"** in the core-lever slot, and the first briefing leads with an *Opening*
-   line: R&D runs at 4.9% of revenue, above the 2–4.5% industrial range, because your predecessor bet on Advanced
-   Materials (7% of its sales). The choices are to **trim** Materials R&D into the range (EPS now, slower growth
-   later), **refocus** by cutting Adhesives R&D to fund Materials (inside the range; Adhesives growth slips),
+   line: R&D runs at 4.8% of revenue, above the 2–4.5% industrial range, because your predecessor bet on Transportation
+   & Electronics (8% of its sales). The choices are to **trim** Electronics R&D into the range (EPS now, slower growth
+   later), **refocus** by cutting Industrial R&D to fund Electronics (inside the range; Industrial growth slips),
    **double down**, or **keep the bet** (the default). If you keep or double the bet, the scoreboard flag says so
-   ("Your call in Y1 Q1: you kept the inherited bet on Advanced Materials") and stays amber, never red. No answer
-   dominates: each one's median edge lands between +3.0 and +3.8 pts/yr.
+   ("Your call in Y1 Q1: you kept the inherited bet on Electronics") and stays amber, never red. No answer
+   dominates: each one's median edge lands between +2.5 and +3.2 pts/yr.
 
-Autopilot (M4): how much it loses now depends on the team running it: +0.5 pts/yr (mean) with a strong team, −1.4
-with the one you inherit, −5.2 with a weak one (§9.1, latest report). Whether that feels right for
+Autopilot (M4): how much it loses now depends on the team running it: −1.2 pts/yr (mean) with a strong team, −3.2
+with the one you inherit, −7.1 with a weak one (§9.1, latest report). Whether that feels right for
 players who use autopilot to move quickly (§3, "a quarter in under 2 minutes on autopilot") is worth checking in the
 next playtest.
+
+Business units: two of 45 checks are out of range in the latest report. Buyback-heavy still leaves a better legacy than
+the passive plan in 70.5% of games (target 45–60%, 66.6% before), and autopilot with a weak team trails by 7.1 pts/yr
+(target 3 to 7). Reviewing unit by unit has the best mean and median edge of all the posture patterns, but the lead is
+small: "invest, then harvest the last two years" wins 48% of same-seed games against it.
 
 ## 17. Open questions
 - Working title: *The Street*, *Beat & Raise* or *Consensus*?

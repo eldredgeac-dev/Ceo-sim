@@ -301,7 +301,8 @@ describe('in the game', () => {
 });
 
 describe('no single workforce strategy dominates (bots)', () => {
-  const seeds = Array.from({ length: 16 }, (_, i) => 500 + i);
+  // 16 games was small enough for luck to crown a rule; 48 is steady.
+  const seeds = Array.from({ length: 48 }, (_, i) => 500 + i);
   const set = [
     { name: 'Deliberate', rs: runPlayer(deliberate(), seeds) },
     ...Object.entries(PLAN_RULES).map(([name, rule]) => ({ name, rs: runPlayer(planPlayer(name, rule), seeds) })),

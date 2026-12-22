@@ -11,11 +11,13 @@ import { GUIDES, TONES, callQuestions, guideFor, logAnswer, toneEffect, type Ans
 import { INITIATIVES, cannotStart, freeSlots, initiativeDef, type Orders } from '../game/initiatives';
 import { DIV_IDS, need, type DivId, MARKET_RAISE, STAFF_MIN, SBC_BENCHMARK, nearest, RAISE_STEPS, type AnnualPlan } from '../game/workforce';
 import { ROLES, emptyTeamOrders, market, poachChance, shownRating, clashes, payOf, teamCost, type Exec, type Role, type TeamOrders } from '../game/execs';
+import { POSTURES, buAdvice, isReviewQuarter, stageNow, type Postures } from '../game/bu';
 import { cardRead, programRead, scoreOption, PICK_BAR } from '../game/forecasts';
 import {
   TENURE_QUARTERS,
   isPlanQuarter,
   setPlan,
+  setPosture,
   setTeamOrders,
   setAutoStrategy,
   type SessionOptions,
@@ -36,6 +38,8 @@ export interface Player {
   name: string;
   /** Choice id for a card, from the options as shown (or 'pass'); null leaves it to the lead exec. */
   card(s: Session, cardId: string, options: string[], rng: Rng): string | null;
+  /** The annual business-unit review: a posture for each unit (default: keep last year's). */
+  postures?(s: Session, rng: Rng): Postures;
   /** The strategy slot: programs to start, scale or kill this quarter. */
   orders(s: Session, rng: Rng): Orders;
   /** Guidance and tone, from the options as shown. */
@@ -89,6 +93,7 @@ export function playGame(seed: number, p: Player): PlayResult {
   while (s.phase !== 'ended') {
     if (p.team) s = setTeamOrders(s, p.team(s, rng));
     if (p.plan && isPlanQuarter(s.quarter)) s = setPlan(s, p.plan(s, rng));
+    if (p.postures && isReviewQuarter(s.quarter)) for (const [id, x] of Object.entries(p.postures(s, rng))) s = setPosture(s, id, x);
     s = setOrders(s, p.orders(s, rng));
     for (const c of s.cards) {
       const v = cardView(s, c);
@@ -184,6 +189,7 @@ export const random: Player = {
   guide: (_s, rng) => GUIDES[Math.floor(rng.next() * GUIDES.length)]!.id,
   tone: (_s, _g, rng) => TONES[Math.floor(rng.next() * TONES.length)]!.id,
   answer: (_s, q, rng) => Math.floor(rng.next() * q.answers.length),
+  postures: (_s, rng) => Object.fromEntries(COMPANY.units.map((u) => [u.id, POSTURES[Math.floor(rng.next() * POSTURES.length)]!.id])),
 };
 
 function shuffled<T>(xs: T[], rng: Rng): T[] {
@@ -204,6 +210,7 @@ export function positional(pos: number, name: string): Player {
     orders: (s) => fill(s, pos >= 0 ? menu() : [...menu()].reverse()),
     guide: () => at(GUIDES).id,
     tone: () => at(TONES).id,
+    postures: () => Object.fromEntries(COMPANY.units.map((u) => [u.id, at(POSTURES).id])),
     answer: (_s, q) => (pos >= 0 ? Math.min(pos, q.answers.length - 1) : Math.max(0, q.answers.length + pos)),
   };
 }
@@ -255,18 +262,20 @@ export function readCardExact(s: Session, cardId: string, options: string[]): st
 
 /** Programs a careful player prefers, by what each tends to return (cheap, reliable ones first). */
 export const PROGRAM_PREFERENCE: { defId: string; unitId?: string }[] = [
-  { defId: 'pricing' },
+  { defId: 'pricing', unitId: 'industrial' },
   { defId: 'workingCapital' },
-  { defId: 'lean' },
+  { defId: 'lean', unitId: 'industrial' },
+  { defId: 'pricing', unitId: 'electronics' },
   { defId: 'costReset' },
-  { defId: 'product', unitId: 'materials' },
-  { defId: 'sales', unitId: 'adhesives' },
-  { defId: 'automation' },
-  { defId: 'customer' },
+  { defId: 'product', unitId: 'electronics' },
+  { defId: 'lean', unitId: 'consumer' },
+  { defId: 'sales', unitId: 'industrial' },
+  { defId: 'automation', unitId: 'electronics' },
+  { defId: 'customer', unitId: 'industrial' },
   { defId: 'digital' },
-  { defId: 'region', unitId: 'adhesives' },
-  { defId: 'platform', unitId: 'materials' },
-  { defId: 'boltOn', unitId: 'adhesives' },
+  { defId: 'region', unitId: 'industrial' },
+  { defId: 'platform', unitId: 'electronics' },
+  { defId: 'boltOn', unitId: 'industrial' },
 ];
 
 /** Keeps the bandwidth busy with programs that suit the cycle; kills one that has failed its gate. */
@@ -312,7 +321,7 @@ export function styledAnswer(s: Session, q: Question, style: CallStyle): number 
   return pick('candid') >= 0 ? pick('candid') : 0;
 }
 
-export function deliberate(opts: { name?: string; call?: CallStyle; guide?: GuideId | 'deliberate'; cards?: (s: Session, cardId: string, options: string[], rng: Rng) => string; plan?: PlanRule | null; team?: TeamRule } = {}): Player {
+export function deliberate(opts: { name?: string; call?: CallStyle; guide?: GuideId | 'deliberate'; cards?: (s: Session, cardId: string, options: string[], rng: Rng) => string; plan?: PlanRule | null; team?: TeamRule; postures?: PostureRule } = {}): Player {
   const style = opts.call ?? 'deliberate';
   const g = opts.guide ?? 'deliberate';
   return {
@@ -332,8 +341,30 @@ export function deliberate(opts: { name?: string; call?: CallStyle; guide?: Guid
     answer: (s, q) => styledAnswer(s, q, style),
     ...(opts.plan !== null ? { plan: (s: Session) => (opts.plan ?? deliberatePlan)(s, s.plan) } : {}),
     team: (s) => (opts.team ?? keepTeam)(s),
+    postures: (s) => (opts.postures ?? textbookPostures)(s),
   };
 }
+
+// ------------------------------------------------------------------ business-unit postures
+
+/** A posture rule: what each unit's posture should be at the annual review. */
+export type PostureRule = (s: Session) => Postures;
+
+const everyUnit = (f: (id: string, s: Session) => Postures[string]): PostureRule => (s) => Object.fromEntries(COMPANY.units.map((u) => [u.id, f(u.id, s)]));
+
+/** The careful player's review: each unit by its own stage and margin, as the exec on its card advises. */
+export const textbookPostures: PostureRule = everyUnit((id, s) => buAdvice(s, id).posture);
+
+/** Fixed posture patterns a player might adopt, held every year. */
+export const POSTURE_RULES: Record<string, PostureRule> = {
+  'Always Maintain': everyUnit(() => 'maintain'),
+  'Always Invest': everyUnit(() => 'invest'),
+  'Always Harvest': everyUnit(() => 'harvest'),
+  'Always Fix': everyUnit(() => 'fix'),
+  'Feed growth, harvest the rest': everyUnit((id, s) => (['emerging', 'growth'].includes(stageNow(s, id)) ? 'invest' : 'harvest')),
+  'Invest, then harvest the last two years': everyUnit((_id, s) => (s.quarter < TENURE_QUARTERS - 8 ? 'invest' : 'harvest')),
+  'Feed growth, fix the rest': everyUnit((id, s) => (['emerging', 'growth'].includes(stageNow(s, id)) ? 'invest' : 'fix')),
+};
 
 // ------------------------------------------------------------------ hiring (M4)
 
@@ -568,13 +599,22 @@ export interface PlayerReport {
   workforce: { rows: { stats: PlayStats; h2h: number; h2hDefault: number }[]; dominant: string | null };
   /** The executive team (M4): autopilot by team strength, and hiring strategies with any dominant one. */
   team: { autopilot: PlayStats[]; rows: { stats: PlayStats; h2hKeep: number }[]; dominant: string | null; upgradeWin: number };
+  /** Business-unit postures: each fixed pattern and the unit-by-unit review, with any dominant pattern. */
+  posture: { rows: { stats: PlayStats; h2h: number; h2hMaintain: number }[]; dominant: string | null };
   values: Record<string, number>;
 }
 
-/** Every player over the same seeds: the numbers behind the Quick Play checks in BENCHMARKS.md. */
-export function playerReport(games: number, seedBase: number): PlayerReport {
+/**
+ * Every player over the same seeds: the numbers behind the Quick Play checks in BENCHMARKS.md. `done` holds games already played (by player
+ * name, in seed order) and collects the rest, so a run can be split across processes.
+ */
+export function playerReport(games: number, seedBase: number, done: Map<string, PlayResult[]> = new Map()): PlayerReport {
   const seeds = Array.from({ length: games }, (_, i) => seedBase + i);
-  const run = (p: Player) => ({ name: p.name, rs: runPlayer(p, seeds) });
+  const run = (p: Player) => {
+    const rs = done.get(p.name) ?? runPlayer(p, seeds);
+    done.set(p.name, rs);
+    return { name: p.name, rs };
+  };
   const ref = run(deliberate());
   const baselines = [run(autopilot), run(random)];
   const rules = [
@@ -594,6 +634,8 @@ export function playerReport(games: number, seedBase: number): PlayerReport {
   const chro = run(deliberate({ name: 'CHRO default plan', plan: null }));
   const planRules = Object.entries(PLAN_RULES).map(([name, rule]) => run(planPlayer(name, rule)));
   const wfSet = [chro, ...planRules];
+  const postureSet = Object.entries(POSTURE_RULES).map(([name, rule]) => run(deliberate({ name, postures: rule })));
+  const maintain = postureSet[0]!.rs;
   const autoTeams = [run({ ...autopilot, name: 'Autopilot, strong team', start: { team: 'strong' } }), run({ ...autopilot, name: 'Autopilot, weak team', start: { team: 'weak' } })];
   const upgrade = run(teamPlayer('Upgrade the weak seats', upgradeTeam));
   const hiring = Object.entries(TEAM_RULES).map(([name, rule]) => run(teamPlayer(name, rule)));
@@ -617,6 +659,9 @@ export function playerReport(games: number, seedBase: number): PlayerReport {
     // Only a fixed rule counts as dominant; the careful plan (which adapts) may be the best way to plan.
     workforceDominant: dominantOf(wfSet) ? 1 : 0,
     workforceH2hMin: Math.min(...planRules.map((x) => headToHead(ref.rs, x.rs))),
+    // Only a fixed pattern counts as dominant; the unit-by-unit review (which adapts) may be the best way to run it.
+    postureDominant: dominantOf(postureSet) ? 1 : 0,
+    postureH2hMin: Math.min(...postureSet.map((x) => headToHead(ref.rs, x.rs))),
     autopilotStrongEdge: playStats('', autoTeams[0]!.rs).meanEdge,
     autopilotWeakEdge: playStats('', autoTeams[1]!.rs).meanEdge,
     hiringDominant: dominantOf(teamSet) ? 1 : 0,
@@ -640,6 +685,10 @@ export function playerReport(games: number, seedBase: number): PlayerReport {
       rows: teamSet.map((x) => ({ stats: playStats(x.name, x.rs), h2hKeep: headToHead(x.rs, ref.rs) })),
       dominant: dominantOf(teamSet),
       upgradeWin: headToHead(upgrade.rs, ref.rs),
+    },
+    posture: {
+      rows: [{ name: 'Unit by unit', rs: ref.rs }, ...postureSet].map((x) => ({ stats: playStats(x.name, x.rs), h2h: headToHead(ref.rs, x.rs), h2hMaintain: headToHead(x.rs, maintain) })),
+      dominant: dominantOf(postureSet),
     },
     values,
   };

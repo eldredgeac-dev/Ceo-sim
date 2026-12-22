@@ -100,7 +100,7 @@ describe('game session', () => {
     let moves = 0;
     for (const seed of [1, 2, 3, 4, 5]) {
       let s = newSession(seed);
-      const pricing = { id: 'p', kind: 'pricing', unitId: 'adhesives', choice: 'p0.04' };
+      const pricing = { id: 'p', kind: 'pricing', unitId: 'industrial', choice: 'p0.04' };
       s = closeQuarter({ ...s, cards: [pricing] });
       moves += s.rivals.flatMap((r) => r.moves).filter((m) => ['matched', 'held', 'undercut'].includes(m.kind)).length;
     }
@@ -109,7 +109,7 @@ describe('game session', () => {
 
   it('applies a card choice to the engine', () => {
     let s = newSession(21);
-    const pricing = { id: 'test-pricing', kind: 'pricing', unitId: 'adhesives', choice: null };
+    const pricing = { id: 'test-pricing', kind: 'pricing', unitId: 'industrial', choice: null };
     s = { ...s, cards: [pricing] };
     const base = closeQuarter(choose(s, 'test-pricing', 'pass'));
     const raised = closeQuarter(choose(s, 'test-pricing', 'p0.04'));
@@ -120,8 +120,8 @@ describe('game session', () => {
     const s = playTo(4, 2);
     const kinds = [...Object.keys(CARD_DEFS), ...Object.keys(DRAWABLE), ...Object.keys(CONSEQUENCE_CARDS)];
     for (const kind of kinds) {
-      const card: CardState = { id: `t-${kind}`, kind, unitId: 'materials', rivalId: 'vantrell', amount: 500, data: 0.2, roll: 0.9, choice: null };
-      if (kind === 'competitorPriceCut' || kind === 'talentPoach') card.unitId = 'adhesives';
+      const card: CardState = { id: `t-${kind}`, kind, unitId: 'electronics', rivalId: 'vantrell', amount: 500, data: 0.2, roll: 0.9, choice: null };
+      if (kind === 'competitorPriceCut' || kind === 'talentPoach') card.unitId = 'industrial';
       const t = { ...s, cards: [card] };
       const v = cardView(t, card);
       expect(v.options.length).toBeGreaterThanOrEqual(isCore(kind) ? 1 : 2);
@@ -140,7 +140,7 @@ describe('game session', () => {
     const s = playTo(4, 3);
     for (const [kind, def] of Object.entries(CONSEQUENCES)) {
       for (const fires of [true, false]) {
-        const p = { kind, fireAt: s.quarter, chance: 1, roll: fires ? 0 : 0.99, unitId: 'adhesives', rivalId: 'ostrander', data: 0.2, cause: { quarter: 0, title: 'T', choice: 'C' } };
+        const p = { kind, fireAt: s.quarter, chance: 1, roll: fires ? 0 : 0.99, unitId: 'industrial', rivalId: 'ostrander', data: 0.2, cause: { quarter: 0, title: 'T', choice: 'C' } };
         const res = def.resolve(s, p, fires);
         if (res && 'card' in res) expect(CONSEQUENCE_CARDS[res.card]).toBeDefined();
         if (res && 'text' in res) expect(res.text.length).toBeGreaterThan(10);
@@ -248,7 +248,7 @@ describe('situational cards', () => {
   it('fires a scheduled consequence 1-4 quarters later', () => {
     // Defer maintenance with the outage certain to come up (roll below the odds).
     let s = newSession(31);
-    const card: CardState = { id: 'm', kind: 'deferMaintenance', unitId: 'adhesives', rivalId: 'bramwell', data: 2, choice: 'defer' };
+    const card: CardState = { id: 'm', kind: 'deferMaintenance', unitId: 'industrial', rivalId: 'bramwell', data: 2, choice: 'defer' };
     s = closeQuarter({ ...s, cards: [card] });
     const p = s.pending.find((x) => x.kind === 'plantOutage')!;
     expect(p.fireAt).toBe(2);

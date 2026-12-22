@@ -59,6 +59,9 @@ export const BENCHMARKS: Benchmark[] = [
   { id: 'hiringDominant', label: 'Hiring strategies that dominate (most expensive, cheapest, Street cred, ...)', max: 0, unit: 'count', source: 'Unsourced: design target (M4)' },
   { id: 'upgradeWin', label: 'Upgrading the weak seats beats keeping the team (same seeds)', min: 0.55, max: 0.85, unit: 'pct', source: 'Unsourced: design target (M4, most but not all games)' },
   { id: 'workforceH2hMin', label: 'Deliberate plan vs each fixed workforce rule (lowest same-seed win rate)', min: 0.5, unit: 'pct', source: 'Unsourced: design target (M3)' },
+  // Business-unit postures: no fixed pattern dominates, and reading each unit pays.
+  { id: 'postureDominant', label: 'Unit postures: fixed patterns that dominate (always Invest, always Harvest, ...)', max: 0, unit: 'count', source: 'Unsourced: design target (§5)' },
+  { id: 'postureH2hMin', label: 'Unit-by-unit review vs each fixed posture pattern (lowest same-seed win rate)', min: 0.5, unit: 'pct', source: 'Unsourced: design target (§5)' },
 ];
 
 /** Targets for later milestones: listed in the report, not checked yet. */

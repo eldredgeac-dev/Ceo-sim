@@ -248,7 +248,7 @@ const STAGES: { stage: RdProject['stage']; share: number; lead: number; odds: nu
 export function rdProjects(state: CompanyState, quarter: number, initiatives: Initiative[]): RdProject[] {
   const out: RdProject[] = [];
   for (const u of state.units) {
-    const name = COMPANY.units.find((x) => x.id === u.id)?.name ?? u.id;
+    const name = COMPANY.units.find((x) => x.id === u.id)?.short ?? u.id;
     for (const st of STAGES) {
       const value = u.pipeline * st.share * ENGINE.pipelineValueMultiple;
       out.push({ name: `${name} programs`, unitId: u.id, stage: st.stage, launchQuarter: quarter + st.lead, revenue: Math.round(value * st.odds * 0.6) });

@@ -1620,3 +1620,141 @@ tr.is-init td:first-child {
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 6px;
 }
+
+/* ---------- Growth bridges (waterfalls) ---------- */
+.moved.flush {
+  margin: 0;
+}
+.seg.small-text {
+  font-size: 13px;
+}
+.fall {
+  margin-top: 6px;
+}
+.fall .bar-row {
+  height: 34px;
+}
+.fall .bar-row .lbl {
+  width: 104px;
+  line-height: 1.15;
+}
+.fall .bar-row strong {
+  flex: none;
+  min-width: 62px;
+  margin-left: 0;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.fall-track {
+  position: relative;
+  flex: 1;
+  height: 100%;
+}
+.fall-bar {
+  position: absolute;
+  top: 10px;
+  height: 14px;
+  border-radius: 3px;
+}
+.fall-bar.pos {
+  background: var(--gain);
+}
+.fall-bar.neg {
+  background: var(--loss);
+}
+.fall-link {
+  position: absolute;
+  top: -10px;
+  height: 20px;
+  width: 1px;
+  background: var(--axis);
+}
+.fall-link.through {
+  height: 34px;
+}
+.fall-mark {
+  position: absolute;
+  top: 8px;
+  height: 18px;
+  width: 3px;
+  margin-left: -1px;
+  border-radius: 2px;
+  background: var(--ink);
+}
+.fall-end .lbl {
+  color: var(--muted);
+}
+.fall-note {
+  margin: 2px 0 6px;
+}
+.src-tag {
+  display: block;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--brand);
+}
+.src-tag.engineering {
+  color: var(--amber);
+}
+.src-split {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  border-top: 1px solid var(--row);
+  margin-top: 8px;
+  padding: 8px 0 4px;
+}
+.src-split strong {
+  display: block;
+  font-size: 16px;
+}
+
+/* ---------- Business units ---------- */
+.bu-card {
+  padding-bottom: 10px;
+}
+.bu-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+.bu-head .chip {
+  flex: none;
+}
+.bu-stats {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px 10px;
+  padding: 8px 0;
+}
+.bu-value {
+  font-size: 16px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.bu-foot strong {
+  color: var(--ink);
+}
+.chip.stage-emerging,
+.chip.stage-growth {
+  color: var(--gain);
+}
+.chip.stage-declining {
+  color: var(--amber);
+}
+.postures {
+  grid-template-columns: repeat(5, 1fr);
+  gap: 4px;
+  margin: 10px 0 8px;
+}
+.postures .seg {
+  font-size: 12.5px;
+  padding: 0;
+}
+.bu-total {
+  padding: 12px 14px;
+  border-bottom: 0;
+}

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { choose, finishCall, newSession, openCall, serialize, deserialize, setAutoStrategy, setOrders, setPlan, setTeamOrders, startNextQuarter, type Session } from '../../game/session';
+import { choose, finishCall, newSession, openCall, serialize, deserialize, setAutoStrategy, setOrders, setPlan, setPosture, setTeamOrders, startNextQuarter, type Session } from '../../game/session';
 import type { Role } from '../../game/execs';
 import { withRecap } from '../../game/recap';
 import { loadGame, saveGame } from './storage';
@@ -8,6 +8,8 @@ import { Briefing } from './screens/Briefing';
 import { Decision } from './screens/Decision';
 import { DecisionsAtWork, WhatMoved } from './screens/Results';
 import { CallWrap, EarningsCall } from './screens/Call';
+import { BridgeScreen } from './screens/Bridges';
+import { UnitReview } from './screens/Units';
 import { Strategy } from './screens/Strategy';
 import { Plan } from './screens/Plan';
 import { CompanyTab, DecisionsTab, StreetTab } from './screens/Tabs';
@@ -24,6 +26,9 @@ type View =
   | { kind: 'hire'; role: Role }
   | { kind: 'call' }
   | { kind: 'callWrap' }
+  | { kind: 'bridge' }
+  | { kind: 'bridges' }
+  | { kind: 'units'; from: Tab }
   | { kind: 'recap' }
   | { kind: 'moved' }
   | { kind: 'end' };
@@ -162,7 +167,25 @@ export function App() {
     case 'callWrap':
       return (
         <div className="screen dark">
-          <CallWrap session={s} onNext={() => go({ kind: 'recap' })} />
+          <CallWrap session={s} onNext={() => go({ kind: 'bridge' })} />
+        </div>
+      );
+    case 'bridge':
+      return (
+        <div className="screen">
+          <BridgeScreen session={s} onNext={() => go({ kind: 'recap' })} />
+        </div>
+      );
+    case 'bridges':
+      return (
+        <div className="screen">
+          <BridgeScreen session={s} onBack={() => go({ kind: 'main', tab: 'company' })} />
+        </div>
+      );
+    case 'units':
+      return (
+        <div className="screen">
+          <UnitReview session={s} onBack={() => go({ kind: 'main', tab: view.from })} onSet={(id, p) => update(setPosture(s, id, p))} />
         </div>
       );
     case 'recap':
@@ -213,11 +236,12 @@ export function App() {
       const open = (cardId: string) => go({ kind: 'decision', cardId, from: view.tab });
       const openStrategy = () => go({ kind: 'strategy', from: view.tab });
       const openPlan = () => go({ kind: 'plan', from: view.tab });
+      const openUnits = () => go({ kind: 'units', from: view.tab });
       return (
         <div className="screen">
-          {view.tab === 'briefing' && <Briefing session={s} onOpenCard={open} onOpenStrategy={openStrategy} onOpenPlan={openPlan} onClose={closeTheQuarter} />}
-          {view.tab === 'decisions' && <DecisionsTab session={s} onOpenCard={open} onOpenStrategy={openStrategy} onOpenPlan={openPlan} />}
-          {view.tab === 'company' && <CompanyTab session={s} />}
+          {view.tab === 'briefing' && <Briefing session={s} onOpenCard={open} onOpenStrategy={openStrategy} onOpenPlan={openPlan} onOpenUnits={openUnits} onClose={closeTheQuarter} />}
+          {view.tab === 'decisions' && <DecisionsTab session={s} onOpenCard={open} onOpenStrategy={openStrategy} onOpenPlan={openPlan} onOpenUnits={openUnits} />}
+          {view.tab === 'company' && <CompanyTab session={s} onOpenUnits={openUnits} onOpenBridges={() => go({ kind: 'bridges' })} />}
           {view.tab === 'street' && <StreetTab session={s} />}
           {view.tab === 'team' && (
             <TeamTab

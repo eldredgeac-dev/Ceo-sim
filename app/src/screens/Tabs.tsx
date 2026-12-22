@@ -15,12 +15,15 @@ import { guideDef } from '../../../game/call';
 import { credScore } from '../../../game/explain';
 import { guideRead } from '../../../engine/street';
 import { Icon, Row } from '../components/bits';
+import { isReviewQuarter, postureDef, postureSummary, posturesOf, samePostures } from '../../../game/bu';
+import { UnitCards } from './Units';
 import { Scoreboard } from '../components/Scoreboard';
 
 const lastN = (s: Session, n: number) => s.records.slice(-n);
 const sum = (rs: QuarterRecord[], f: (r: QuarterRecord) => number) => rs.reduce((a, r) => a + f(r), 0);
 /** Multiple turns the Street takes off for a habit of beating by too much (design doc §10). */
 const sandbagTurns = (s: Session) => STREET.sandbagPenalty * Math.max(0, s.state.street.avgSurprise - STREET.sandbagTolerance);
+const turns = (x: number) => `${x < 0 ? '−' : '+'}${Math.abs(x).toFixed(1)}x multiple`;
 const level = (x: number) => (Math.abs(x - 1) < 0.01 ? 'Baseline' : pctDelta(x - 1, 0));
 
 function Header({ title, when }: { title: string; when?: string }) {
@@ -32,7 +35,7 @@ function Header({ title, when }: { title: string; when?: string }) {
   );
 }
 
-export function DecisionsTab({ session, onOpenCard, onOpenStrategy, onOpenPlan }: { session: Session; onOpenCard: (id: string) => void; onOpenStrategy: () => void; onOpenPlan: () => void }) {
+export function DecisionsTab({ session, onOpenCard, onOpenStrategy, onOpenPlan, onOpenUnits }: { session: Session; onOpenCard: (id: string) => void; onOpenStrategy: () => void; onOpenPlan: () => void; onOpenUnits: () => void }) {
   const s = session;
   const p = s.policy;
   const active = running(withOrders(s));
@@ -41,6 +44,18 @@ export function DecisionsTab({ session, onOpenCard, onOpenStrategy, onOpenPlan }
       <Header title="Decisions" when={quarterLabel(s.quarter)} />
       <div className="page">
         <h1>This quarter’s decisions</h1>
+        {isReviewQuarter(s.quarter) ? (
+          <button className={`card-link${samePostures(s.postures, posturesOf(s.book)) ? '' : ' done'}`} onClick={onOpenUnits}>
+            <div>
+              <div className="t">
+                <span className="tag-cat strategy">Unit review</span>
+                Invest, maintain, harvest, fix or exit
+              </div>
+              <div className="s">{postureSummary(s.postures)}</div>
+            </div>
+            {samePostures(s.postures, posturesOf(s.book)) ? Icon.chevron : Icon.check}
+          </button>
+        ) : null}
         {isPlanQuarter(s.quarter) ? (
           <button className="card-link" onClick={onOpenPlan}>
             <div>
@@ -106,6 +121,7 @@ export function DecisionsTab({ session, onOpenCard, onOpenStrategy, onOpenPlan }
           {COMPANY.units.map((u) => (
             <div key={u.id}>
               <div className="unit-head">{u.name}</div>
+              <Row label="Posture">{postureDef(s.book[u.id]!.posture).label}</Row>
               <Row label="R&D">{level(p.rd[u.id] ?? 1)}</Row>
               <Row label="Capex">{level(p.capex[u.id] ?? 1)}</Row>
               <Row label="Sales team">{level(p.sales[u.id] ?? 1)}</Row>
@@ -118,13 +134,13 @@ export function DecisionsTab({ session, onOpenCard, onOpenStrategy, onOpenPlan }
           </Row>
           <Row label="Guidance">{s.history.at(-1)?.call ? `${guideDef(s.history.at(-1)!.call!.guide).label}, set on each call` : 'Set on each earnings call'}</Row>
         </div>
-        <p className="small muted">Decision cards change these. Everything else runs on the default plan.</p>
+        <p className="small muted">Decision cards change these, and each unit’s posture scales them up or down. Everything else runs on the default plan.</p>
       </div>
     </>
   );
 }
 
-export function CompanyTab({ session }: { session: Session }) {
+export function CompanyTab({ session, onOpenUnits, onOpenBridges }: { session: Session; onOpenUnits: () => void; onOpenBridges: () => void }) {
   const s = session;
   const ttm = lastN(s, 4);
   const b = s.state.balance;
@@ -137,23 +153,19 @@ export function CompanyTab({ session }: { session: Session }) {
       <Header title="Company" when={quarterLabel(s.quarter)} />
       <div className="page">
         <h1>{COMPANY.name}</h1>
+        {s.records.length ? (
+          <button className="card-link" onClick={onOpenBridges} data-testid="bridges-link">
+            <div>
+              <div className="t">Where growth came from</div>
+              <div className="s">EPS and revenue, by source and by unit</div>
+            </div>
+            {Icon.chevron}
+          </button>
+        ) : null}
+        <UnitCards session={s} onReview={onOpenUnits} />
         <h2>Operating scoreboard</h2>
         <Scoreboard session={s} />
         <People session={s} />
-        <h2>Business units, this quarter</h2>
-        <div className="panel">
-          {s.state.units.map((u) => {
-            const byUnit = s.records.at(-1)?.income.byUnit.find((x) => x.id === u.id);
-            return (
-              <div key={u.id}>
-                <div className="unit-head">{u.name}</div>
-                <Row label="Revenue">{money(u.quarterlyRevenue)}</Row>
-                {byUnit ? <Row label="Operating margin">{pct(byUnit.ebit / Math.max(1, byUnit.revenue), 1)}</Row> : null}
-                <Row label="Price level vs start">{pctDelta(u.priceIndex - 1)}</Row>
-              </div>
-            );
-          })}
-        </div>
         <h2>Last four quarters</h2>
         <div className="panel">
           <Row label="Revenue">{money(revTtm)}</Row>
@@ -245,6 +257,10 @@ export function StreetTab({ session }: { session: Session }) {
         </h1>
         <div className="panel">
           <Row label="EV / EBITDA">{multiple(s.state.street.evMultiple || s.state.street.valuation.baseMultiple)}</Row>
+          <Row label="Business mix, in the multiple">{turns(s.state.street.valuation.mix)}</Row>
+          <Row label="Low-quality EPS growth">
+            <span data-testid="street-quality">{s.state.street.valuation.lowQuality > 0.001 ? <span className="loss">{turns(-STREET.qualitySlope * s.state.street.valuation.lowQuality)}</span> : 'None'}</span>
+          </Row>
           <Row label="Credibility">
             <span data-testid="street-cred">
               {credScore(s.state.street.credibility)} of 100 ({grade(s.state.street.credibility)})

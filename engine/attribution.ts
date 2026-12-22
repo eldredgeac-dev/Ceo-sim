@@ -13,6 +13,8 @@ export type MoveCause =
   | 'market' // market multiple, rates and the macro cycle
   | 'earnings' // run-rate EBITDA
   | 'growth' // the Street's growth outlook
+  | 'mix' // sum of the parts: which units earn the EBITDA
+  | 'quality' // EPS growth from buybacks, tax or one-timers
   | 'balanceSheet' // cash, debt, reserves, share count
   | 'credibility' // credibility and sandbagging discount
   | 'surprise' // EPS beat or miss
@@ -34,6 +36,8 @@ const GROUPS: [MoveCause, (keyof ValuationInputs)[]][] = [
   ['market', ['regime', 'baseMultiple', 'marketFactor']],
   ['earnings', ['ttmEbitda', 'lastQuarterEbitda', 'excessRd']],
   ['growth', ['expectedGrowth']],
+  ['mix', ['mix']],
+  ['quality', ['lowQuality']],
   ['credibility', ['credibility', 'avgSurprise']],
   ['balanceSheet', ['debt', 'cash', 'minCash', 'otherLiabilities', 'shares', 'leverage']],
 ];

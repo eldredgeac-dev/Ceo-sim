@@ -72,6 +72,7 @@ export function generateShockPath(seed: number, quarters: number, unitCount: num
       eventSeverity: rng.normal(),
       sentiment: rng.normal(),
       market: rng.normal(),
+      tax: rng.normal(),
     });
   }
   return { startRegime, shocks };
@@ -94,5 +95,6 @@ export function zeroShocks(unitCount: number, keepRegime = true): QuarterShocks 
     eventSeverity: 0,
     sentiment: 0,
     market: 0,
+    tax: 0,
   };
 }
