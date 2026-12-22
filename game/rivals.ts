@@ -76,7 +76,7 @@ export const rivalSpec = (id: string) => RIVAL_SPECS.find((r) => r.id === id)!;
  * drift, which decays 10% a quarter) and annual growth (into the trend, which decays 5%). A player who
  * runs no programs of their own falls behind; one who runs them well pulls ahead.
  */
-export const RIVAL_PROGRESS = { margin: 0.0006, trend: 0.00026 };
+export const RIVAL_PROGRESS = { margin: 0.0003, trend: 0.00013 };
 
 export type RivalMoveKind =
   | 'matched' // matched the player's price rise

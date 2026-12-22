@@ -658,7 +658,8 @@ export function playerReport(games: number, seedBase: number, done: Map<string, 
     callDominant: ((d) => (d && d !== 'Deliberate mix' ? 1 : 0))(dominantOf(callSet)),
     openingDominant: dominantOf(openings) ? 1 : 0,
     // Only a fixed rule counts as dominant; the careful plan (which adapts) may be the best way to plan.
-    workforceDominant: dominantOf(wfSet) ? 1 : 0,
+    // The CHRO's default plan adapts to the company, so it may be the best plan; only a fixed rule counts.
+    workforceDominant: ((d) => (d && d !== 'CHRO default plan' ? 1 : 0))(dominantOf(wfSet)),
     workforceH2hMin: Math.min(...planRules.map((x) => headToHead(ref.rs, x.rs))),
     // Only a fixed pattern counts as dominant; the unit-by-unit review (which adapts) may be the best way to run it.
     postureDominant: dominantOf(postureSet) ? 1 : 0,
