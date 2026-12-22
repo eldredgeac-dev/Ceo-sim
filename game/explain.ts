@@ -1,15 +1,19 @@
 /** Turns a played quarter into the earnings-call numbers and the "What moved the stock" story. */
-import { explainMove, type MoveCause } from '../engine/attribution';
+import { PE_CAUSES, PE_FLOOR, splitPrice, type PeCause, type PeDetail } from '../engine/attribution';
 import type { EventKind, MacroRegime, QuarterRecord } from '../engine/types';
 import { guideRead } from '../engine/street';
 import { STREET, type Session } from './session';
 import { ANALYSTS } from './people';
-import { capitalize, grade } from './format';
+import { roundToSum } from './bridges';
+import { changeParts, choiceRows, type ChoiceRow } from './choices';
+import { capitalize, dollars, grade } from './format';
 import { nameIn } from './execs';
 
+/** What can move the stock: trailing EPS, or one of the finer causes inside the P/E. */
+type Cause = 'eps' | PeDetail;
+
 export interface MoveRow {
-  /** 'luck' is company-specific randomness, measured by replaying the quarter without it. */
-  cause: MoveCause | 'other' | 'luck';
+  cause: Cause;
   label: string;
   /** Percentage points of price return as a decimal (0.024 = +2.4 pts). */
   pts: number;
@@ -21,13 +25,11 @@ const EVENT_NAME: Record<EventKind, string> = {
   programFailure: 'Failed program',
 };
 
-function label(cause: MoveCause | 'luck', pts: number, r: QuarterRecord, news?: string, exec?: string): string {
+function label(cause: PeDetail, pts: number, r: QuarterRecord, news?: string, exec?: string): string {
   const up = pts >= 0;
   switch (cause) {
     case 'exec':
       return exec ?? (up ? 'Executive hires' : 'Executive departures');
-    case 'luck':
-      return up ? 'Good luck' : 'Bad luck';
     case 'market': {
       if (up) return r.regime === 'recovery' ? 'Sector rebound' : 'Market rally';
       const down: Record<MacroRegime, string> = {
@@ -38,18 +40,22 @@ function label(cause: MoveCause | 'luck', pts: number, r: QuarterRecord, news?: 
       };
       return down[r.regime];
     }
-    case 'earnings':
-      return 'Earnings power';
     case 'growth':
-      return 'Growth outlook';
+      return 'Growth the Street expects';
+    case 'momentum':
+      return up ? 'Latest quarter ahead of the year' : 'Latest quarter behind the year';
+    case 'research':
+      return 'R&D and program spend it counts as investment';
     case 'mix':
       return 'Business mix';
     case 'quality':
       return up ? 'Better EPS quality' : 'Low-quality EPS';
-    case 'balanceSheet':
-      return 'Balance sheet';
+    case 'cashEarnings':
+      return up ? 'Cash earnings and debt better than EPS' : 'EPS ran ahead of cash earnings and debt';
+    case 'cap':
+      return up ? 'Part of the fall still to come' : 'Part of the rise still to come';
     case 'credibility':
-      return 'Credibility';
+      return credibilityLabel(r);
     case 'surprise':
       return up ? 'EPS beat' : 'EPS miss';
     case 'guidance': {
@@ -78,25 +84,29 @@ function execPhrase(label: string): string {
 }
 
 /** Noun phrases for the one-line story. */
-function phrase(cause: MoveCause | 'other' | 'luck', up: boolean, r: QuarterRecord, news?: string, exec?: string): string {
+function phrase(cause: Cause, up: boolean, r: QuarterRecord, news?: string, exec?: string): string {
   switch (cause) {
     case 'exec':
       return exec ? execPhrase(exec) : up ? 'the new executive' : 'the executive departures';
-    case 'luck':
-      return up ? 'good luck in demand, costs and trading' : 'bad luck in demand, costs and trading';
     case 'market':
       if (up) return 'a market rally';
       return r.regime === 'late' ? 'rate fears across industrials' : r.regime === 'recession' ? 'recession fears' : 'a market pullback';
-    case 'earnings':
-      return up ? 'higher run-rate earnings' : 'lower run-rate earnings';
+    case 'eps':
+      return up ? 'higher EPS' : 'lower EPS';
+    case 'momentum':
+      return up ? 'a strong latest quarter' : 'a soft latest quarter';
+    case 'research':
+      return up ? 'R&D the Street counts as investment' : 'less R&D the Street counts as investment';
     case 'growth':
       return up ? 'a better growth outlook' : 'a weaker growth outlook';
     case 'mix':
       return up ? 'a richer business mix' : 'a poorer business mix';
     case 'quality':
       return up ? 'better-quality EPS growth' : 'EPS growth from buybacks, tax and one-timers';
-    case 'balanceSheet':
-      return up ? 'a stronger balance sheet' : 'a weaker balance sheet';
+    case 'cashEarnings':
+      return up ? 'cash earnings and debt holding up better than EPS' : 'EPS running ahead of cash earnings and debt';
+    case 'cap':
+      return up ? 'sellers taking their time' : 'buyers taking their time';
     case 'credibility':
       return up ? 'better credibility' : 'lost credibility';
     case 'surprise':
@@ -116,45 +126,107 @@ function phrase(cause: MoveCause | 'other' | 'luck', up: boolean, r: QuarterReco
       return up ? 'last quarter’s selling easing' : 'last quarter’s rally fading';
     case 'noise':
       return up ? 'buying interest' : 'selling pressure';
-    case 'other':
-      return 'smaller effects';
   }
 }
 
-/** Rows in "What moved it" before "Everything else". */
-const MAX_ROWS = 7;
-const MIN_PTS = 0.0005;
+// ------------------------------------------------------------------ price = EPS x P/E
 
-/** Causes that are not the player's doing, always shown on their own line. */
-const OUTSIDE = new Set(['market', 'luck']);
-/** The Street's read of you, always shown on its own line once there is a call (M2); exec changes too (M4). */
-const PINNED = new Set(['guidance', 'credibility']);
-const PINNED_IF_ANY = new Set(['exec', 'quality']);
+export const PE_LABEL: Record<PeCause, string> = {
+  growth: 'Growth outlook',
+  credibility: 'Credibility and guidance',
+  quality: 'EPS quality',
+  market: 'Market and rates',
+  sentiment: 'Sentiment and luck',
+};
+/** P/E causes that are not the player's doing. */
+export const PE_NOT_YOU = new Set<PeCause>(['market', 'sentiment']);
+
+export interface PeRow {
+  id: PeCause;
+  label: string;
+  /** Points of price return as shown (0.024 = +2.4 pts). */
+  pts: number;
+  notYou: boolean;
+  /** What is inside, adding up to `pts` as shown. */
+  details: MoveRow[];
+}
+
+export interface PriceView {
+  ret: number;
+  /** The two parts of the move, in points as shown: they add up to `ret`. */
+  eps: { before: number; after: number; pts: number };
+  pe: { before: number; after: number; pts: number };
+  /** The EPS part by decision bar, and the P/E part by cause: each adds up to its part. */
+  epsRows: ChoiceRow[];
+  /** Points of return for a dollar of trailing EPS. */
+  epsScale: number;
+  peRows: PeRow[];
+  story: string;
+}
+
+/** Points are shown to a tenth. */
+const POINT = 0.001;
+const MIN_PTS = 0.0005;
+/** The Street's read of you always shows, even when it did not move the stock. */
+const ALWAYS = new Set<PeDetail>(['guidance', 'credibility']);
+
+/** From logs to points of price return, so that parts of the log move add up to the return. */
+const toPoints = (total: number, ret: number) => (Math.abs(total) > 1e-9 ? ret / total : 1);
+
+/** Every finer cause of the P/E move, in points. */
+export function peCauses(r: QuarterRecord): { cause: PeDetail; pts: number }[] {
+  const x = splitPrice(r, STREET);
+  const k = toPoints(x.total, r.priceReturn);
+  return PE_CAUSES.flatMap((c) => x.details[c].map(([cause, v]) => ({ cause, pts: v * k })));
+}
+
+/** The P/E part by cause, each with its details, as shown. */
+export function peRows(r: QuarterRecord, total: number, news?: string, exec?: string): PeRow[] {
+  const x = splitPrice(r, STREET);
+  const k = toPoints(x.total, r.priceReturn);
+  const shown = roundToSum(PE_CAUSES.map((c) => x.causes[c] * k), total, POINT);
+  return PE_CAUSES.map((id, i) => {
+    const details = x.details[id];
+    const pts = roundToSum(details.map(([, v]) => v * k), shown[i]!, POINT);
+    const rows = details.map(([cause], j) => ({ cause, label: label(cause, pts[j]!, r, news, exec), pts: pts[j]! }));
+    return { id, label: PE_LABEL[id], pts: shown[i]!, notYou: PE_NOT_YOU.has(id), details: rows.filter((d) => ALWAYS.has(d.cause) || Math.abs(d.pts) >= MIN_PTS) };
+  });
+}
 
 /**
- * The rows of the "What moved it" chart: they add up exactly to the price change. With `moved`
- * (the quarter replayed without company-specific luck, by cause, plus the luck itself), the market
- * and luck always get their own lines, so randomness is labeled, not hidden in other rows.
+ * "What moved the stock": price = EPS x P/E. The EPS part is trailing four-quarter adjusted EPS. This
+ * quarter joins that sum and the same quarter last year drops out, so its change is exactly the
+ * year-over-year change in "How your choices built EPS", and the same bars explain it.
  */
-export function moveRows(r: QuarterRecord, news?: string, moved?: { cause: string; pct: number }[], exec?: string): MoveRow[] {
-  const parts = (moved ?? explainMove(r, STREET)) as { cause: MoveCause | 'luck'; pct: number }[];
-  const fixed = moved ? parts.filter((p) => OUTSIDE.has(p.cause) || PINNED.has(p.cause) || (PINNED_IF_ANY.has(p.cause) && Math.abs(p.pct) >= MIN_PTS)) : [];
-  const significant = parts
-    .filter((p) => !fixed.includes(p) && Math.abs(p.pct) >= MIN_PTS)
-    .sort((a, b) => Math.abs(b.pct) - Math.abs(a.pct));
-  // Market, luck, guidance and credibility take their own rows; the biggest other causes fill the rest.
-  const shown = [...fixed, ...significant.slice(0, Math.max(2, MAX_ROWS - fixed.length))];
-  const restTotal = parts.filter((p) => !shown.includes(p)).reduce((a, p) => a + p.pct, 0);
-  const rows: MoveRow[] = shown.map((p) => ({
-    cause: p.cause,
-    label: p.cause === 'credibility' ? credibilityLabel(r) : label(p.cause, p.pct, r, news, exec),
-    pts: p.pct,
-  }));
-  if (Math.abs(restTotal) >= MIN_PTS) rows.push({ cause: 'other', label: 'Everything else', pts: restTotal });
-  // Positives first (largest first), then negatives (smallest first), as on the design.
-  const pos = rows.filter((x) => x.pts >= 0).sort((a, b) => b.pts - a.pts);
-  const neg = rows.filter((x) => x.pts < 0).sort((a, b) => b.pts - a.pts);
-  return [...pos, ...neg];
+export function priceView(s: Session): PriceView {
+  const r = s.records.at(-1)!;
+  const log = s.history.at(-1);
+  const x = splitPrice(r, STREET);
+  const k = toPoints(x.total, r.priceReturn);
+  const ret = Math.round(r.priceReturn / POINT) * POINT;
+  const [eps, pe] = roundToSum([x.eps * k, x.pe * k], ret, POINT) as [number, number];
+  const change = x.epsAfter - x.epsBefore;
+  const perDollar = Math.abs(change) > 1e-9 ? x.eps / change : 1 / Math.max(PE_FLOOR, x.epsAfter);
+  const to = s.records.length - 1;
+  const rows = moveRowsOf(r, log?.news, log?.execNews);
+  return {
+    ret,
+    eps: { before: x.epsBefore, after: x.epsAfter, pts: eps },
+    pe: { before: x.peBefore, after: x.peAfter, pts: pe },
+    epsRows: s.ledger ? choiceRows(changeParts(s, to - 4, to), eps, POINT, perDollar * k) : [],
+    epsScale: perDollar * k,
+    peRows: peRows(r, pe, log?.news, log?.execNews),
+    story: `${moveStory(r, rows, log?.news, log?.execNews)} EPS over the last year went from ${dollars(x.epsBefore)} to ${dollars(x.epsAfter)}, and the P/E from ${x.peBefore.toFixed(1)} to ${x.peAfter.toFixed(1)}.`,
+  };
+}
+
+/** EPS and every P/E cause side by side, for the one-line story. */
+export function moveRowsOf(r: QuarterRecord, news?: string, exec?: string): MoveRow[] {
+  const x = splitPrice(r, STREET);
+  return [
+    { cause: 'eps', label: 'EPS', pts: x.eps * toPoints(x.total, r.priceReturn) },
+    ...peCauses(r).map((c) => ({ cause: c.cause, label: label(c.cause, c.pts, r, news, exec), pts: c.pts })),
+  ];
 }
 
 /** The credibility score (0–100) shown to the player. */
@@ -168,8 +240,8 @@ function credibilityLabel(r: QuarterRecord): string {
 
 export function moveStory(r: QuarterRecord, rows: MoveRow[], news?: string, exec?: string): string {
   const up = r.priceReturn >= 0;
-  const topPos = rows.filter((x) => x.pts > 0 && x.cause !== 'other').sort((a, b) => b.pts - a.pts)[0];
-  const topNeg = rows.filter((x) => x.pts < 0 && x.cause !== 'other').sort((a, b) => a.pts - b.pts)[0];
+  const topPos = rows.filter((x) => x.pts > 0).sort((a, b) => b.pts - a.pts)[0];
+  const topNeg = rows.filter((x) => x.pts < 0).sort((a, b) => a.pts - b.pts)[0];
   if (up) {
     const lead = topPos ? capitalize(phrase(topPos.cause, true, r, news, exec)) : 'Small moves';
     return `${lead} lifted the stock${topNeg ? `, more than offsetting ${phrase(topNeg.cause, false, r, news, exec)}` : ''}.`;
@@ -209,8 +281,8 @@ export function callSummary(s: Session): CallSummary {
 export function callWrap(s: Session): { surprise: number; guidance: number; call: number; credBefore: number; credAfter: number; read: string; nextGuidance: number } {
   const r = s.records.at(-1)!;
   const log = s.history.at(-1);
-  const parts = explainMove(r, STREET);
-  const pick = (c: MoveCause) => parts.find((p) => p.cause === c)?.pct ?? 0;
+  const parts = peCauses(r);
+  const pick = (c: PeDetail) => parts.find((p) => p.cause === c)?.pts ?? 0;
   return {
     surprise: pick('surprise'),
     guidance: pick('guidance'),
@@ -235,12 +307,12 @@ export function cfoMemo(s: Session): string {
         : `Credibility down to ${credScore(r.credibility)} (${g1}).`;
   const read = guideRead(r.guideChange, STREET);
   const guide = read === 'cut' ? ' The Street read our guide as a cut.' : read === 'raise' ? ' The Street read our guide as a raise.' : '';
-  const market = explainMove(r, STREET).find((p) => p.cause === 'market')!;
+  const market = peCauses(r).find((p) => p.cause === 'market')!;
   const tail =
     r.events.length > 0
       ? `${nameIn(s, 'gc')} has the reserve set; the Street will watch for more.`
-      : Math.abs(market.pct) > 0.02
-        ? market.pct < 0
+      : Math.abs(market.pts) > 0.02
+        ? market.pts < 0
           ? 'The market move is out of our hands.'
           : 'The market did some of the lifting this time.'
         : r.surprise >= 0

@@ -25,6 +25,19 @@ research says, the reason is under [Conflicts](#conflicts-with-the-research).
 | Share of 10-year tenures with negative TSR | 10–25% | Unsourced: follows from p10 |
 | EPS beat rate | 65–80% (aim ~76%) | §7: 75–77% (10-yr average), 78% (5-yr), 65% in shock quarters, 82–85% in booms |
 
+## What drives the stock
+
+Price = EPS × P/E, on the last four quarters' adjusted EPS. Each quarter's log price move splits exactly into the EPS
+change and five causes of a P/E change (`splitPrice`). Over every 4-quarter window, a part's share is its covariance with
+the price move over the variance of the price move, so shares add up to 100%. For sentiment and luck, the check uses the
+higher of that share and its own variance over the price's.
+
+| Metric | Target | Source |
+|---|---|---|
+| EPS change: share of 4-quarter stock variance, 4 strategies pooled | ≥ 60% | Unsourced: playtest target (GAME_DESIGN.md §3b) |
+| Sentiment and luck: share of 4-quarter stock variance, 4 strategies pooled | ≤ 30% | Unsourced: playtest target |
+| The same two, for deliberate Quick Play (5-year tenures) | ≥ 60%, ≤ 30% | Unsourced: playtest target |
+
 ## Valuation sanity check
 
 | Metric | Target | Source |
@@ -175,6 +188,12 @@ These are places where a target departs from the research or the research is not
    (65%) and doesn't chase boom-period rates (82–85%).
 
 ## Change log
+
+- Choices → EPS → stock (GAME_DESIGN.md §3b): added "What drives the stock". No existing target changed. Tuned to meet it:
+  quieter, faster-fading sentiment; steadier multiples over the cycle; a slower growth view that doesn't chase the latest
+  quarter; larger demand swings in recession and recovery; smaller unit demand noise. To keep decisions paying off with a
+  steadier P/E, pricing excellence, lean, product push and digital pay more, R&D adds slightly more growth, and rivals
+  barely improve on their own (`RIVAL_PROGRESS`).
 
 - Playtest fix pass before M5 (GAME_DESIGN.md §16): added the world and guidance table (macro cycle, Fed moves,
   rivals' TSR, no gain from always guiding conservatively).

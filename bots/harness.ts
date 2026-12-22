@@ -1,6 +1,8 @@
 import type { CompanyConfig, EngineParams, StreetParams } from '../engine/types';
 import { runGame, type GameResult, type Policy } from '../engine/sim';
 import { mean, percentile, stdev } from '../engine/metrics';
+import { PE_CAUSES, splitPrice, type PeCause } from '../engine/attribution';
+import { defaultStreetParams } from '../data/industrial';
 import type { Strategy } from './strategies';
 
 export interface BatchOptions {
@@ -47,6 +49,53 @@ export interface GameSummary {
   legacy: LegacyStats | null;
   /** Each tenure quarter's earnings print: EPS surprise, guide change and the earnings-day reaction. */
   earnings: EarningsPrint[];
+  /** Each tenure quarter's price move as EPS x P/E (logs). */
+  splits: SplitPoint[];
+}
+
+/** One quarter's log price move: the EPS part and the P/E part by cause. */
+export type SplitPoint = { total: number; eps: number } & Record<PeCause, number>;
+
+export function splitPoint(r: GameResult['records'][number], street: StreetParams): SplitPoint {
+  const x = splitPrice(r, street);
+  return { total: x.total, eps: x.eps, ...x.causes };
+}
+
+/** Quarters in the window the fundamentals checks look over. */
+export const SPLIT_WINDOW = 4;
+
+export type VarianceShares = Record<'eps' | PeCause, number> & { sd: number; sentimentOwn: number };
+
+/** The sentiment check: the worse of its share of the price's variance and its own variance against the price's. */
+export const sentimentShare = (v: VarianceShares): number => Math.max(v.sentiment, v.sentimentOwn);
+
+/**
+ * What drives the stock over 4-quarter windows: each part's covariance with the price move as a share
+ * of the price move's variance. The parts add up exactly to the move, so the shares add up to 1. A part
+ * that moves against the price has a negative share.
+ * `sentimentOwn` is sentiment's own variance over the price's: noise that cancels out can't hide there.
+ */
+export function varianceShares(games: SplitPoint[][], window = SPLIT_WINDOW): VarianceShares {
+  const keys = ['total', 'eps', ...PE_CAUSES] as const;
+  const sums = Object.fromEntries(keys.map((k) => [k, [] as number[]])) as Record<(typeof keys)[number], number[]>;
+  for (const g of games)
+    for (let q = window; q <= g.length; q++)
+      for (const k of keys) {
+        let x = 0;
+        for (let i = q - window; i < q; i++) x += g[i]![k];
+        sums[k].push(x);
+      }
+  const mt = mean(sums.total);
+  const n = sums.total.length;
+  const cov = (k: (typeof keys)[number], j: (typeof keys)[number] = 'total') => {
+    const m = mean(sums[k]);
+    const mj = j === 'total' ? mt : mean(sums[j]);
+    let s = 0;
+    for (let i = 0; i < n; i++) s += (sums[k][i]! - m) * (sums[j][i]! - mj);
+    return s / n;
+  };
+  const v = cov('total');
+  return { sd: Math.sqrt(v), sentimentOwn: cov('sentiment', 'sentiment') / v, ...(Object.fromEntries((['eps', ...PE_CAUSES] as const).map((k) => [k, cov(k) / v])) as Record<'eps' | PeCause, number>) };
 }
 
 /**
@@ -102,7 +151,7 @@ function legacyStats(g: GameResult, exit: number): LegacyStats | null {
 }
 
 /** Summarize a game; tenure stats use the first `tenure` quarters, the rest is legacy. */
-export function summarize(g: GameResult, tenure = g.records.length): GameSummary {
+export function summarize(g: GameResult, tenure = g.records.length, street: StreetParams = defaultStreetParams): GameSummary {
   const recs = g.records.slice(0, tenure);
   const last = recs[recs.length - 1]!;
   let units = 1;
@@ -143,6 +192,7 @@ export function summarize(g: GameResult, tenure = g.records.length): GameSummary
     maxRecessionLeverage: Math.max(0, ...recs.filter((r) => r.regime === 'recession').map((r) => r.netDebtToEbitda)),
     legacy: legacyStats(g, tenure),
     earnings: recs.map(earningsPrint),
+    splits: recs.map((r) => splitPoint(r, street)),
   };
 }
 
@@ -155,7 +205,7 @@ export function runBatch(strategies: Strategy[], opts: BatchOptions): Map<string
       const legacy = opts.legacyQuarters ?? 0;
       const succession = legacy > 0 && opts.successor ? { exitQuarter: opts.quarters, successor: opts.successor } : undefined;
       const g = runGame(opts.config, s.decide, opts.seedBase + i, opts.quarters + legacy, opts.engine, opts.street, succession);
-      games.push(summarize(g, opts.quarters));
+      games.push(summarize(g, opts.quarters, opts.street));
     }
     out.set(s.id, games);
   }

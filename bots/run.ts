@@ -17,7 +17,9 @@ import {
   pairedDiff,
   pairedWinRate,
   runBatch,
+  sentimentShare,
   strategyStats,
+  varianceShares,
   type GameSummary,
 } from './harness';
 import { BENCHMARKS, FUTURE_TARGETS, fmtBench, passes, rangeText } from './benchmarks';
@@ -155,6 +157,9 @@ values.beatMove = reactions.beat;
 values.beatRaiseMove = reactions.beatRaise;
 values.missCutMove = reactions.missCut;
 values.guidanceWeight = reactions.guidanceWeight;
+const drivers = varianceShares(all.map((g) => g.splits));
+values.epsVarShare = drivers.eps;
+values.sentimentVarShare = sentimentShare(drivers);
 Object.assign(values, players.values);
 const benchRows = BENCHMARKS.map((b) => ({ b, v: values[b.id]!, ok: passes(b, values[b.id]!) }));
 const passed = benchRows.filter((r) => r.ok).length;
@@ -314,6 +319,19 @@ if (FUTURE_TARGETS.length) {
   }
   w();
   w(players.posture.dominant ? `**${players.posture.dominant} dominates** (best mean, median and p10, and wins ≥60% head to head against every other pattern).` : 'No fixed posture pattern dominates: none has the best mean, median and p10 while winning ≥60% head to head against every other.');
+  w();
+}
+
+// ---------------------------------------------------------------- Fundamentals
+{
+  w('## What drives the stock');
+  w();
+  w('Price = EPS x P/E, on trailing four-quarter adjusted EPS. Each quarter\'s move is split (in logs, so it adds up exactly) into the EPS change and five causes of a P/E change. Over every 4-quarter window, a part\'s share is its covariance with the price move over the price move\'s variance: the shares add up to 100%, and a part that moves against the price is negative. The last column is sentiment\'s own variance over the price\'s; the check uses the higher of its two numbers.');
+  w();
+  w('| | EPS change | Growth outlook | Credibility and guidance | EPS quality | Market and rates | Sentiment and luck | s.d. of the move | Sentiment\'s own variance |');
+  w('|---|---:|---:|---:|---:|---:|---:|---:|---:|');
+  for (const [name, d] of [['The four strategies, 10 years', drivers], ['Deliberate Quick Play, 5 years', players.drivers]] as const)
+    w(`| ${name} | ${pct(d.eps, 0)} | ${pct(d.growth, 0)} | ${pct(d.credibility, 0)} | ${pct(d.quality, 0)} | ${pct(d.market, 0)} | ${pct(d.sentiment, 0)} | ${pct(d.sd, 0)} | ${pct(d.sentimentOwn, 0)} |`);
   w();
 }
 

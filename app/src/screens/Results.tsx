@@ -1,12 +1,14 @@
 import { useMemo } from 'react';
 import type { Session } from '../../../game/session';
 import { COMPANY, TENURE_QUARTERS } from '../../../game/session';
-import { cfoMemo, moveRows, moveStory } from '../../../game/explain';
+import { cfoMemo, priceView } from '../../../game/explain';
 import { dollars, dollarsDelta, grade, money, moneyDelta, pctDelta, points, ptsDelta, quarterLabel, quarterShort, quarterTag } from '../../../game/format';
 import type { RecapItem } from '../../../game/recap';
 import { QUARTER_METRIC, type QuarterForecast } from '../../../game/forecasts';
 import { ROLE_INFO } from '../../../game/execs';
 import { Voice } from '../components/bits';
+import { PathTable, StackedFall } from '../components/StackedFall';
+import { ChoiceDetail, choiceBar } from './Choices';
 
 /** One forecast figure in its own units. */
 function fmt(f: QuarterForecast, x: number): string {
@@ -44,23 +46,18 @@ export function TrackRecord({ forecasts }: { forecasts: QuarterForecast[] }) {
   );
 }
 
+/** "What moved the stock": price = EPS x P/E. First the two halves, then what is inside each. */
 export function WhatMoved({ session, onNext }: { session: Session; onNext: () => void }) {
   const r = session.records[session.records.length - 1]!;
-  const log = session.history.at(-1);
-  const news = log?.news;
-  const moved = log?.moved;
-  const exec = log?.execNews;
-  const rows = useMemo(() => moveRows(r, news, moved, exec), [r, news, moved, exec]);
-  const story = moveStory(r, rows, news, exec);
+  const v = useMemo(() => priceView(session), [session]);
   const q = session.quarter - 1;
-  const max = Math.max(...rows.map((x) => Math.abs(x.pts)), 1e-9);
-  const scale = 80 / max;
   const up = r.priceReturn >= 0;
   const ended = session.quarter >= TENURE_QUARTERS;
+  const tone = (x: number) => (x > 0 ? 'gain' : x < 0 ? 'loss' : 'muted');
   return (
     <>
       <header className="topbar">
-        <div className="name">{quarterShort(q)} results are in</div>
+        <div className="name">What moved the stock</div>
         <div className="when">{quarterLabel(q)}</div>
       </header>
 
@@ -71,39 +68,70 @@ export function WhatMoved({ session, onNext }: { session: Session; onNext: () =>
         <div className={`big-move ${up ? 'gain' : 'loss'}`} data-testid="big-move">
           {pctDelta(r.priceReturn)}
         </div>
-        <p className="story">{story}</p>
+        <p className="story">{v.story}</p>
       </section>
 
-      <section className="moved" aria-label="What moved it, in percentage points">
-        <h2>What moved it</h2>
-        {rows.map((x) => {
-          const w = Math.max(1, Math.abs(x.pts) * scale);
-          return (
-            <div className={`bar-row${x.cause === 'luck' || x.cause === 'market' ? ' outside' : ''}`} key={x.cause} data-testid="move-row" data-cause={x.cause}>
-              <span className="lbl">
-                {x.label}
-                {x.cause === 'luck' || x.cause === 'market' ? <span className="not-you">not you</span> : null}
-              </span>
-              <div className="bar-track" aria-hidden="true">
-                <div className="bar-zero" />
-                <div className={`bar ${x.pts >= 0 ? 'pos' : 'neg'}`} style={x.pts >= 0 ? { width: w } : { left: 85 - w, width: w }} />
-              </div>
-              <strong className={x.pts >= 0 ? 'gain' : 'loss'} data-pts={x.pts}>
-                {points(x.pts)}
-              </strong>
-            </div>
-          );
-        })}
+      <section className="moved" aria-label="Price is EPS times P/E">
+        <h2>Price = EPS × P/E</h2>
+        <div className="src-split price-split" data-testid="price-split">
+          <div>
+            <span className="src-tag">EPS change</span>
+            <strong className={tone(v.eps.pts)} data-testid="eps-part" data-pts={v.eps.pts}>
+              {points(v.eps.pts)}
+            </strong>
+            <span className="small muted">
+              {dollars(v.eps.before)} to {dollars(v.eps.after)}, last 4 quarters
+            </span>
+          </div>
+          <div>
+            <span className="src-tag">P/E change</span>
+            <strong className={tone(v.pe.pts)} data-testid="pe-part" data-pts={v.pe.pts}>
+              {points(v.pe.pts)}
+            </strong>
+            <span className="small muted">
+              {v.pe.before.toFixed(1)} to {v.pe.after.toFixed(1)} times
+            </span>
+          </div>
+        </div>
         <div className="total-row">
           <span>Total, in % points</span>
-          <span className={up ? 'gain' : 'loss'} data-testid="move-total">
-            {points(r.priceReturn)}
+          <span className={up ? 'gain' : 'loss'} data-testid="move-total" data-pts={v.ret}>
+            {points(v.ret)}
           </span>
         </div>
       </section>
 
+      <section className="moved" aria-label="The EPS part, by choice">
+        <h2>EPS change, by choice</h2>
+        <p className="small muted">This quarter replaced the same quarter last year in the 4-quarter total. Tap a bar for how it got there.</p>
+        <StackedFall
+          testid="move"
+          part="eps"
+          rows={v.epsRows.map((x) => ({ ...choiceBar(x), detail: <ChoiceDetail row={x} unit={0.001} fmt={points} per="in points of the stock’s move" scale={v.epsScale} /> }))}
+          delta={points}
+          total={{ label: 'EPS change', value: v.eps.pts }}
+        />
+      </section>
+
+      <section className="moved" aria-label="The P/E part, by cause">
+        <h2>P/E change, by cause</h2>
+        <StackedFall
+          testid="move"
+          part="pe"
+          rows={v.peRows.map((x) => ({
+            id: x.id,
+            label: x.label,
+            value: x.pts,
+            notYou: x.notYou,
+            detail: x.details.length ? <PathTable lines={x.details.map((d) => ({ id: d.cause, label: d.label, value: d.pts }))} fmt={points} /> : <p className="small muted">No change this quarter.</p>,
+          }))}
+          delta={points}
+          total={{ label: 'P/E change', value: v.pe.pts }}
+        />
+      </section>
+
       <p className="small muted moved-note">
-        Market is the whole sector’s move. Luck is what this quarter’s demand, cost, execution and trading surprises did, measured by replaying the quarter without them.
+        The P/E is the price over the last four quarters’ adjusted EPS. “Not you” is the market, the economy, luck and trading noise.
       </p>
 
       <section className="voices memo">
@@ -193,7 +221,7 @@ export function DecisionsAtWork({ session, onNext }: { session: Session; onNext:
       </div>
       <div className="btn-single">
         <button className="btn btn-primary" style={{ width: '100%' }} onClick={onNext} data-testid="recap-next">
-          What moved the stock
+          How your choices built EPS
         </button>
       </div>
     </>

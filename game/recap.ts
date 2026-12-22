@@ -22,21 +22,33 @@ export type Mutation =
   | { initiativeId: string }
   | { callQuarter: number; part: 'guide' | 'answers' }
   | { planQuarter: number }
-  | { buUnit: string; from: number }
+  /** One posture, from the review that set it until the next change (`to`, if there was one). */
+  | { buUnit: string; from: number; to?: number }
   | { teamQuarter: number }
   | { cashQuarter: number }
-  | { neutralTeam: true };
+  | { neutralTeam: true }
+  /** The whole team: no hires, firings or grants, and an average team at baseline pay. */
+  | { teamAll: true }
+  /** Every choice at once: the company on its default plan. */
+  | { everything: true }
+  /** Every choice at once, no situation cards, and none of the company's own luck: only the market and the economy. */
+  | { worldOnly: true };
+
+/** True when the run takes every choice back. */
+const takesAll = (m?: Mutation) => !!m && ('everything' in m || 'worldOnly' in m);
 
 /** The guide the autopilot would have given. */
 export const DEFAULT_GUIDE = defaultCall(guideDef('conservative').sandbag).guide;
 
 function mutateCall(call: CallLog | undefined, quarter: number, m?: Mutation): CallLog | undefined {
+  if (takesAll(m)) return { ...defaultCall(guideDef(DEFAULT_GUIDE).sandbag) };
   if (!call || !m || !('callQuarter' in m) || m.callQuarter !== quarter) return call;
   if (m.part === 'guide') return { ...call, guide: DEFAULT_GUIDE };
   return { ...call, tone: 'balanced', toneSentiment: 0, toneCredibility: 0, answers: [] };
 }
 
 function mutateOrders(orders: Orders, quarter: number, m?: Mutation): Orders {
+  if (takesAll(m)) return { start: [], scale: [], kill: [] };
   if (!m || !('initiativeId' in m)) return orders;
   const id = m.initiativeId;
   return {
@@ -44,6 +56,27 @@ function mutateOrders(orders: Orders, quarter: number, m?: Mutation): Orders {
     scale: orders.scale.filter((x) => x !== id),
     kill: orders.kill.filter((x) => x !== id),
   };
+}
+
+/** Play one logged quarter from its briefing to its results, optionally taking one choice back. */
+export function playLogged(s: Session, log: QuarterLog, m?: Mutation): Session {
+  const all = takesAll(m);
+  let cards = s.cards;
+  if (all) cards = m && 'worldOnly' in m ? [] : cards.map((c) => ({ ...c, choice: 'pass' }));
+  else if (m && 'cardId' in m) cards = cards.map((c) => (c.id === m.cardId ? { ...c, choice: 'pass' } : c));
+  // The annual plan as logged, or (when it is the choice taken back) the CHRO's default for that briefing.
+  const plan = all || (m && 'planQuarter' in m && m.planQuarter === s.quarter) ? s.planDefault : (log.plan ?? s.plan);
+  // The unit postures as reviewed, or (when one is taken back) that unit on Maintain while it was in force.
+  let postures = log.postures ?? s.postures;
+  if (all) postures = Object.fromEntries(Object.keys(postures).map((id) => [id, 'maintain' as const]));
+  else if (m && 'buUnit' in m && s.quarter >= m.from && s.quarter < (m.to ?? Infinity)) postures = { ...postures, [m.buUnit]: 'maintain' };
+  // Team orders as logged, or none (when they are the choice taken back).
+  const noTeam = all || (m && 'teamAll' in m);
+  const teamOrders: TeamOrders = noTeam || (m && 'teamQuarter' in m && m.teamQuarter === s.quarter) ? emptyTeamOrders() : (log.team ?? emptyTeamOrders());
+  const neutral = noTeam || (m && 'neutralTeam' in m) ? { neutralTeam: true } : {};
+  const calm = m && 'worldOnly' in m ? { calm: true } : {};
+  const cash = all || (m && 'cashQuarter' in m && m.cashQuarter === s.quarter) ? undefined : log.cash;
+  return closeQuarter({ ...s, ...neutral, ...calm, cash, cards, plan, postures, teamOrders, orders: mutateOrders(log.orders, s.quarter, m) }, mutateCall(log.call, s.quarter, m));
 }
 
 /**
@@ -55,19 +88,7 @@ export function replayFrom(from: Session, history: QuarterLog[], upTo: number, m
   let s = from;
   for (;;) {
     onBriefing?.(s);
-    const log = history[s.quarter]!;
-    let cards = s.cards;
-    if (m && 'cardId' in m) cards = cards.map((c) => (c.id === m.cardId ? { ...c, choice: 'pass' } : c));
-    // The annual plan as logged, or (when it is the choice taken back) the CHRO's default for that briefing.
-    const plan = m && 'planQuarter' in m && m.planQuarter === s.quarter ? s.planDefault : (log.plan ?? s.plan);
-    // The unit postures as reviewed, or (when one is taken back) that unit on Maintain from then on.
-    let postures = log.postures ?? s.postures;
-    if (m && 'buUnit' in m && s.quarter >= m.from) postures = { ...postures, [m.buUnit]: 'maintain' };
-    // Team orders as logged, or none (when they are the choice taken back).
-    const teamOrders: TeamOrders = m && 'teamQuarter' in m && m.teamQuarter === s.quarter ? emptyTeamOrders() : (log.team ?? emptyTeamOrders());
-    const neutral = m && 'neutralTeam' in m ? { neutralTeam: true } : {};
-    const cash = m && 'cashQuarter' in m && m.cashQuarter === s.quarter ? undefined : log.cash;
-    s = closeQuarter({ ...s, ...neutral, cash, cards, plan, postures, teamOrders, orders: mutateOrders(log.orders, s.quarter, m) }, mutateCall(log.call, s.quarter, m));
+    s = playLogged(s, history[s.quarter]!, m);
     if (s.quarter >= upTo) return s;
     s = startNextQuarter(s, history[s.quarter]!.cards);
   }
@@ -108,9 +129,20 @@ export interface RecapItem {
   shares: number;
 }
 
-/** What to measure: initiatives still in play, and non-default choices from the last 4 quarters (annual plans: the last year's). */
-export function recapTargets(s: Session): { id: string; quarter: number; kind: RecapItem['kind']; title: string; status?: string; unitId?: string; by?: string; m: Mutation }[] {
-  const out: ReturnType<typeof recapTargets> = [];
+export interface Target {
+  id: string;
+  quarter: number;
+  kind: RecapItem['kind'];
+  title: string;
+  status?: string;
+  unitId?: string;
+  by?: string;
+  m: Mutation;
+}
+
+/** What "Your decisions at work" measures: initiatives still in play, and non-default choices from the last 4 quarters (annual plans: the last year's). */
+export function recapTargets(s: Session): Target[] {
+  const out: Target[] = [];
   for (const a of s.initiatives) {
     if (a.status === 'killed' && (a.ended ?? 0) < s.quarter - 4) continue;
     const t = { id: a.id, quarter: a.start, kind: 'initiative' as const, title: initiativeTitle(a), status: a.status, m: { initiativeId: a.id }, ...(a.by ? { by: ROLE_INFO[a.by].title } : {}) };
@@ -126,33 +158,40 @@ export function recapTargets(s: Session): { id: string; quarter: number; kind: R
   out.push({ id: 'team-effect', quarter: 0, kind: 'team', title: 'Your executive team vs an average one (their effects on the business and their pay)', m: { neutralTeam: true } });
   for (const log of s.history) {
     if (log.quarter < s.quarter - 4) continue;
-    for (const c of log.cards) {
-      if (!c.choice || c.choice === 'pass') continue;
-      const ch = log.choices.find((x) => x.kind === c.kind && x.unitId === c.unitId);
-      const t = { id: c.id, quarter: log.quarter, kind: 'card' as const, title: `${ch?.title ?? c.kind}: ${ch?.label ?? c.choice}`, m: { cardId: c.id }, ...(c.by ? { by: ROLE_INFO[c.by].title } : {}) };
-      out.push(c.unitId ? { ...t, unitId: c.unitId } : t);
-    }
-    // Team changes: hires, firings, retention grants, settled clashes, measured against keeping things as they were.
-    if (log.team && hasTeamOrders(log.team)) out.push({ id: `team-${log.quarter}`, quarter: log.quarter, kind: 'team', title: `Team: ${teamSummary(log)}`, m: { teamQuarter: log.quarter } });
-    // What the CFO did with spare cash on autopilot.
-    if (log.cash) out.push({ id: `cash-${log.quarter}`, quarter: log.quarter, kind: 'card', title: `Spare cash: ${cashMoveText(log.cash)}`, by: ROLE_INFO.cfo.title, m: { cashQuarter: log.quarter } });
-    // The annual plan, if it departs from the CHRO's default.
-    if (log.plan && log.planDefault && !samePlan(log.plan, log.planDefault)) {
-      out.push({ id: `plan-${log.quarter}`, quarter: log.quarter, kind: 'plan', title: `Annual plan: ${planSummary(log.plan, log.planDefault)}`, m: { planQuarter: log.quarter } });
-    }
-    // The call: the guide (if not the default cushion) and the answers, each measured on its own.
-    const call = log.call;
-    if (!call) continue;
-    if (call.guide !== DEFAULT_GUIDE) {
-      const read = call.read === 'raise' ? ', read as a raise' : call.read === 'cut' ? ', read as a cut' : ', read as held';
-      const g = call.nextGuidance !== undefined ? ` at ${dollars(call.nextGuidance)}` : '';
-      out.push({ id: `guide-${log.quarter}`, quarter: log.quarter, kind: 'guidance', title: `Guidance: ${guideDef(call.guide).label.toLowerCase()}${g}${read}`, m: { callQuarter: log.quarter, part: 'guide' } });
-    }
-    if (call.answers.length > 0 || call.tone !== 'balanced') {
-      const said = call.answers.map((a) => `${a.kind} with ${ANALYSTS[a.analyst].name.split(' ')[0]}`).join(', ');
-      const tone = call.tone !== 'balanced' ? `${call.tone} tone` : '';
-      out.push({ id: `call-${log.quarter}`, quarter: log.quarter, kind: 'call', title: `Earnings call: ${[tone, said].filter(Boolean).join('; ')}`, m: { callQuarter: log.quarter, part: 'answers' } });
-    }
+    out.push(...quarterTargets(log));
+  }
+  return out;
+}
+
+/** Every non-default choice made in one quarter, besides initiatives and postures. */
+export function quarterTargets(log: QuarterLog): Target[] {
+  const out: Target[] = [];
+  for (const c of log.cards) {
+    if (!c.choice || c.choice === 'pass') continue;
+    const ch = log.choices.find((x) => x.kind === c.kind && x.unitId === c.unitId);
+    const t = { id: c.id, quarter: log.quarter, kind: 'card' as const, title: `${ch?.title ?? c.kind}: ${ch?.label ?? c.choice}`, m: { cardId: c.id }, ...(c.by ? { by: ROLE_INFO[c.by].title } : {}) };
+    out.push(c.unitId ? { ...t, unitId: c.unitId } : t);
+  }
+  // Team changes: hires, firings, retention grants, settled clashes, measured against keeping things as they were.
+  if (log.team && hasTeamOrders(log.team)) out.push({ id: `team-${log.quarter}`, quarter: log.quarter, kind: 'team', title: `Team: ${teamSummary(log)}`, m: { teamQuarter: log.quarter } });
+  // What the CFO did with spare cash on autopilot.
+  if (log.cash) out.push({ id: `cash-${log.quarter}`, quarter: log.quarter, kind: 'card', title: `Spare cash: ${cashMoveText(log.cash)}`, by: ROLE_INFO.cfo.title, m: { cashQuarter: log.quarter } });
+  // The annual plan, if it departs from the CHRO's default.
+  if (log.plan && log.planDefault && !samePlan(log.plan, log.planDefault)) {
+    out.push({ id: `plan-${log.quarter}`, quarter: log.quarter, kind: 'plan', title: `Annual plan: ${planSummary(log.plan, log.planDefault)}`, m: { planQuarter: log.quarter } });
+  }
+  // The call: the guide (if not the default cushion) and the answers, each measured on its own.
+  const call = log.call;
+  if (!call) return out;
+  if (call.guide !== DEFAULT_GUIDE) {
+    const read = call.read === 'raise' ? ', read as a raise' : call.read === 'cut' ? ', read as a cut' : ', read as held';
+    const g = call.nextGuidance !== undefined ? ` at ${dollars(call.nextGuidance)}` : '';
+    out.push({ id: `guide-${log.quarter}`, quarter: log.quarter, kind: 'guidance', title: `Guidance: ${guideDef(call.guide).label.toLowerCase()}${g}${read}`, m: { callQuarter: log.quarter, part: 'guide' } });
+  }
+  if (call.answers.length > 0 || call.tone !== 'balanced') {
+    const said = call.answers.map((a) => `${a.kind} with ${ANALYSTS[a.analyst].name.split(' ')[0]}`).join(', ');
+    const tone = call.tone !== 'balanced' ? `${call.tone} tone` : '';
+    out.push({ id: `call-${log.quarter}`, quarter: log.quarter, kind: 'call', title: `Earnings call: ${[tone, said].filter(Boolean).join('; ')}`, m: { callQuarter: log.quarter, part: 'answers' } });
   }
   return out;
 }
@@ -200,11 +239,6 @@ export function recap(s: Session): RecapItem[] {
     if (t.unitId) item.unitId = t.unitId;
     return item;
   });
-}
-
-/** The session with this quarter's recap measured (done once, when the quarter closes). */
-export function withRecap(s: Session): Session {
-  return { ...s, recap: recap(s) };
 }
 
 export const recapWhen = (q: number) => quarterShort(q);

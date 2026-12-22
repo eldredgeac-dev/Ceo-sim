@@ -21,6 +21,7 @@ const playQuarter = async (page: Page) => {
   await page.getByTestId('close-quarter').click();
   await throughCall(page);
   await page.getByTestId('recap-next').click();
+  await page.getByTestId('choices-next').click();
   await page.getByTestId('next-quarter').click();
 };
 
@@ -208,7 +209,7 @@ test('a reload during guidance restarts it; after it, picks up at "What moved th
   await expect.poll(() => savedPhase(page)).toBe('results');
   await page.reload();
   await page.getByTestId('continue').click();
-  await expect(page.getByText('Q1 results are in')).toBeVisible();
+  await expect(page.getByTestId('price-split')).toBeVisible();
   await page.getByTestId('next-quarter').click();
   await expect(page.getByTestId('quarter-label')).toHaveText('Year 1, Q2');
 });
@@ -347,6 +348,7 @@ test('the strategy slot starts an initiative, the briefing tracks it, and the re
   await expect(item).toContainText('Running');
   await noSideways(page);
   await page.getByTestId('recap-next').click();
+  await page.getByTestId('choices-next').click();
   await page.getByTestId('next-quarter').click();
   await expect(page.getByTestId('initiative-progress')).toContainText('1 of 4 qtrs');
 });
@@ -457,6 +459,54 @@ test('the growth bridges add up on screen, over all three periods', async ({ pag
   }
   await expect(page.getByTestId('unit-bridge-row')).toHaveCount(3);
   await expect(page.getByTestId('eps-split')).toContainText('financial engineering');
+});
+
+test('EPS by choice, then the stock as EPS x P/E: everything adds up, and bars open', async ({ page }) => {
+  await start(page, 5);
+  await page.getByTestId('strategy-card').click();
+  const pricing = page.getByTestId('strategy-menu-item').filter({ hasText: 'Pricing excellence' });
+  await pricing.locator('summary').click();
+  await pricing.getByTestId('start-initiative').click();
+  await page.getByRole('button', { name: 'Back to briefing' }).click();
+  for (let q = 0; q < 4; q++) await playQuarter(page);
+  await page.getByTestId('close-quarter').click();
+  await throughCall(page);
+  await page.getByTestId('recap-next').click();
+  const values = (l: ReturnType<Page['locator']>) => l.evaluateAll((els) => els.map((e) => Number((e as HTMLElement).dataset.value)));
+  const sum = (xs: number[]) => xs.reduce((a, x) => a + x, 0);
+  const num = (s: string | null) => Number(s!.replace(/[$+]/g, '').replace('−', '-'));
+  for (const period of ['quarter', 'tenure', 'year']) {
+    await page.getByTestId(`period-${period}`).click();
+    const change = num(await page.getByTestId('choices-to').textContent()) - num(await page.getByTestId('choices-from').textContent());
+    expect(sum(await values(page.getByTestId('choices-row')))).toBeCloseTo(change, 6);
+    expect(num(await page.getByTestId('choices-total').textContent())).toBeCloseTo(change, 6);
+    await noSideways(page);
+  }
+  // The market and luck are labeled; the pricing program has its own bar, and opens to its path to EPS.
+  for (const id of ['market', 'luck']) await expect(page.locator(`[data-testid=choices-row][data-id=${id}]`)).toContainText('not you');
+  const bar = page.locator('[data-testid=choices-row][data-id="0-pricing-industrial"]');
+  await bar.click();
+  await expect(page.getByTestId('detail-revenue')).toContainText('price +$');
+  for (const line of ['volume', 'price', 'grossMargin', 'sga', 'rd', 'interest']) await expect(page.locator(`[data-testid=path-line][data-id=${line}]`)).toBeVisible();
+  expect(sum(await values(page.getByTestId('path-line')))).toBeCloseTo(Number(await bar.getAttribute('data-value')), 6);
+  await noSideways(page);
+
+  await page.getByTestId('choices-next').click();
+  const pts = async (id: string) => Number(await page.getByTestId(id).getAttribute('data-pts'));
+  expect((await pts('eps-part')) + (await pts('pe-part'))).toBeCloseTo(await pts('move-total'), 6);
+  expect(sum(await values(page.getByTestId('move-eps').getByTestId('move-row')))).toBeCloseTo(await pts('eps-part'), 6);
+  expect(sum(await values(page.getByTestId('move-pe').getByTestId('move-row')))).toBeCloseTo(await pts('pe-part'), 6);
+  await expect(page.getByTestId('move-pe').getByTestId('move-row')).toHaveCount(5);
+  await page.locator('[data-testid=move-row][data-id=credibility]').click();
+  await expect(page.getByTestId('move-detail')).toContainText('Guidance');
+  await noSideways(page);
+  await page.getByTestId('next-quarter').click();
+
+  // The Company tab: the same choice, to date.
+  await page.getByRole('navigation', { name: 'Sections' }).getByRole('button', { name: 'Company' }).click();
+  await expect(page.getByTestId('score-total')).toBeVisible();
+  await expect(page.locator('[data-testid=score-line][data-id="0-pricing-industrial"]')).toContainText(/\$[\d.,]+[MB].*pt.*pt.*\$\d\.\d{2}/);
+  await noSideways(page);
 });
 
 test('the annual unit review sets postures, and the unit cards show them', async ({ page }) => {

@@ -17,6 +17,7 @@ import { credScore } from '../../../game/explain';
 import { DEFAULT_CUSHION, guideRead } from '../../../engine/street';
 import { Icon, Row } from '../components/bits';
 import { isReviewQuarter, postureDef, postureSummary, posturesOf, samePostures } from '../../../game/bu';
+import { ChoiceScoreboard } from './Choices';
 import { UnitCards } from './Units';
 import { Scoreboard } from '../components/Scoreboard';
 
@@ -167,6 +168,7 @@ export function CompanyTab({ session, onOpenUnits, onOpenBridges }: { session: S
           </button>
         ) : null}
         <UnitCards session={s} onReview={onOpenUnits} />
+        <ChoiceScoreboard session={s} />
         <h2>Operating scoreboard</h2>
         <Scoreboard session={s} />
         <People session={s} />

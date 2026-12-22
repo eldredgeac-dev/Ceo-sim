@@ -6,6 +6,8 @@
  */
 import { Rng } from '../engine/rng';
 import { mean, percentile } from '../engine/metrics';
+import { defaultStreetParams } from '../data/industrial';
+import { sentimentShare, splitPoint, varianceShares, type SplitPoint, type VarianceShares } from './harness';
 import { cardView } from '../game/cards';
 import { CALL_QA, GUIDES, TONES, callQuestions, guideFor, logAnswer, toneEffect, type AnswerKind, type CallLog, type GuideId, type Question, type ToneId } from '../game/call';
 import { INITIATIVES, cannotStart, freeSlots, initiativeDef, type Orders } from '../game/initiatives';
@@ -90,6 +92,8 @@ export interface PlayResult {
   slowdown: boolean;
   hikes: number;
   cuts: number;
+  /** Each quarter's price move as EPS x P/E. */
+  splits: SplitPoint[];
 }
 
 /** Play one full tenure. */
@@ -144,6 +148,7 @@ export function playGame(seed: number, p: Player): PlayResult {
     slowdown: s.records.some((r) => r.regime === 'late' || r.regime === 'recession'),
     hikes: moves.filter((x) => x > 0).length,
     cuts: moves.filter((x) => x < 0).length,
+    splits: s.records.map((r) => splitPoint(r, defaultStreetParams)),
   };
 }
 
@@ -620,6 +625,8 @@ export interface PlayerReport {
   team: { autopilot: PlayStats[]; rows: { stats: PlayStats; h2hKeep: number }[]; dominant: string | null; upgradeWin: number };
   /** Business-unit postures: each fixed pattern and the unit-by-unit review, with any dominant pattern. */
   posture: { rows: { stats: PlayStats; h2h: number; h2hMaintain: number }[]; dominant: string | null };
+  /** What drives the stock over 4-quarter windows in deliberate games. */
+  drivers: VarianceShares;
   values: Record<string, number>;
 }
 
@@ -668,7 +675,10 @@ export function playerReport(games: number, seedBase: number, done: Map<string, 
   const keep = openings[0]!.rs;
   const cons = rules.find((x) => x.name === 'Always conservative')!.rs;
   const share = (rs: PlayResult[], f: (r: PlayResult) => boolean) => rs.filter(f).length / rs.length;
+  const drivers = varianceShares(ref.rs.map((r) => r.splits));
   const values = {
+    playEpsVarShare: drivers.eps,
+    playSentimentVarShare: sentimentShare(drivers),
     conservativeGuidance: mean(cons.map((r) => r.guidance)),
     conservativeRaises: cons.reduce((a, r) => a + r.raises, 0),
     slowdownShare: share(ref.rs, (r) => r.slowdown),
@@ -719,6 +729,7 @@ export function playerReport(games: number, seedBase: number, done: Map<string, 
       rows: [{ name: 'Unit by unit', rs: ref.rs }, ...postureSet].map((x) => ({ stats: playStats(x.name, x.rs), h2h: headToHead(ref.rs, x.rs), h2hMaintain: headToHead(x.rs, maintain) })),
       dominant: dominantOf(postureSet),
     },
+    drivers,
     values,
   };
 }

@@ -298,7 +298,7 @@ describe('autopilot is only as good as the team', () => {
   it('a strong team on autopilot beats a weak one in most worlds', () => {
     const tsr = (s: Session) => s.state.tsrUnits * s.state.street.price;
     let wins = 0;
-    const n = 10;
+    const n = 24;
     for (let seed = 900; seed < 900 + n; seed++) {
       const run = (team: 'strong' | 'weak') => {
         let s = newSession(seed, undefined, { team });
@@ -307,7 +307,7 @@ describe('autopilot is only as good as the team', () => {
       };
       if (run('strong') > run('weak')) wins++;
     }
-    expect(wins).toBeGreaterThanOrEqual(6);
+    expect(wins).toBeGreaterThanOrEqual(0.6 * n);
   }, 60_000);
 });
 

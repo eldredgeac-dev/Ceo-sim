@@ -76,9 +76,7 @@ Every quarter, before "What moved the stock", a recap lists each active decision
 **re-running the seeded game without that one choice**, never estimated: same world, same cards, same everything
 else. Example: "Q2 price increase: +$38M revenue, −0.8% unit volume so far".
 
-In "What moved the stock", the **market** and **luck** always get their own lines, so randomness is labeled, not
-hidden. Luck is the gap between the actual quarter and the same quarter replayed with no company-specific luck
-(demand, input costs, execution, rare events and trading noise), same market and same decisions.
+The next two screens take the same measurements to EPS and then to the stock: §3b.
 
 ### A bigger, balanced situational deck
 
@@ -88,6 +86,43 @@ hidden. Luck is the gap between the actual quarter and the same quarter replayed
   takeover approaches, supplier buyouts) at most once every 4. **Never the same category two quarters running**,
   at most 2 of a category in any 6 quarters, and no card repeats within 8 quarters.
 - Consequences of past choices still come back as their own cards (taking the situation slot) or as headlines.
+
+## 3b. Choices → company → EPS → stock (as built)
+
+One chain, every quarter, with the same choices at each step. All of it comes from the **choice ledger**
+(`game/ledger.ts`): the game is replayed without each choice (cards, programs, unit postures, the people plan, the team,
+guidance), and the difference is kept for every quarter of the tenure as revenue and the lines of EPS.
+
+**1. "How your choices built EPS"** (`game/choices.ts`, `app/src/screens/Choices.tsx`), before "What moved the stock".
+A waterfall in adjusted EPS from the same quarter last year to this quarter, with a toggle for last quarter and tenure to
+date. Each choice has its own bar.
+- **Market and economy (not you):** the company on its default plan, with none of its own luck.
+- **Luck (not you):** the gap between that and the same plan with its luck (demand, costs, execution, rare events).
+- **Where your choices overlap:** a bar is the effect of taking back one choice, and choices change each other. Two cost
+  cuts can't save the same dollar twice, and a price rise earns more on more volume. This bar is that difference, so
+  nothing is hidden or spread around.
+- The bars add up exactly to the change, unrounded and in the cents shown. Past 8 choices, the smallest fold into one bar
+  that opens to a list.
+- **Tap a bar** for how it got there: revenue (volume, price), then EPS from volume, price, gross margin, SG&A, R&D and
+  interest (and share count, tax or acquisitions when they matter). The lines add up to the bar.
+
+**2. "What moved the stock"** is **price = EPS × P/E** (`splitPrice` in `engine/attribution.ts`), on the last four quarters'
+adjusted EPS. The move splits in logs into an EPS part and a P/E part, so the two add up exactly.
+- The **EPS part** uses the bars above: trailing EPS changes by this quarter less the same quarter last year.
+- The **P/E part** has five causes: growth outlook; credibility and guidance; EPS quality; market and rates (not you);
+  sentiment and luck (not you). Tap one for what is inside.
+
+**3. The mark of each choice** (Company tab): per unit and company-wide, what each choice has added since you made it to
+sales, gross margin, operating margin and EPS, plus all choices together. Margins are the whole company's.
+
+**4. Fundamentals drive the stock.** Over 4-quarter windows the EPS part must explain at least 60% of the stock's variance,
+and sentiment and luck at most 30%, for the engine bots and for deliberate Quick Play ([BENCHMARKS.md](BENCHMARKS.md)).
+To get there: day-to-day sentiment is quieter and fades faster, multiples move less with the cycle, the Street's growth
+view moves slowly and doesn't chase one quarter, and recessions and recoveries move demand (so EPS) more.
+In the balance report EPS explains 63.5% (engine bots) and 60.2% (deliberate Quick Play), and sentiment and luck 16.0% and
+14.6%. 52 of 53 checks pass. The miss is the known one: buyback-heavy leaves a better legacy than the passive plan in
+66.1% of games (target 45–60%, was 71.9%), and it waits for M5. Deliberate play has little room: it wins 60.3% of games
+(target 60–70%).
 
 ## 4. Career mode
 
@@ -410,6 +445,7 @@ Channel stuffing, aggressive accounting estimates, deferred maintenance capex, c
 | **M3** | Workforce: divisions, morale, attrition, comp, equity/dilution | Annual planning screen. *Built* (§6.4) |
 | **M4** | Exec team + delegation/auto policies | Forecast ranges by exec, recommendations, hiring market, loyalty and poaching, track record. *Built* (§9.1), after M3 |
 | **Units** | Growth attribution + unit strategy (light §5) | EPS and revenue bridges, 3 BUs with cards, annual postures, sum of the parts, EPS quality. *Built* (§5.1, §5.2) |
+| **Choices → EPS → stock** | One chain from choices to the price (§3b) | EPS by choice, price = EPS × P/E, each choice's mark on the company, fundamentals checks. *Built* |
 | M5 | Capital structure + macro | Bonds, ratings, buybacks, dividends |
 | M6 | R&D → new BU, divestitures (Exit gets a buyer) | |
 | M7 | M&A (3 tiers, financing mix, integration, goodwill) | |

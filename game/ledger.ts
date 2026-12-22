@@ -1,0 +1,170 @@
+/**
+ * The choice ledger: what every decision of the tenure has done to each quarter's results so far.
+ * Each choice is measured like "Your decisions at work" (recap.ts), by replaying the seeded game
+ * without it. Two more replays split the rest: the company with every choice taken back, and the same
+ * with none of its own luck, which leaves only the market and the economy. So any change in EPS is
+ * the market, plus luck, plus your choices, and the parts add up exactly.
+ *
+ * EPS here is adjusted EPS, the number the Street quotes and prices.
+ */
+import { epsBridge, revenueBridge, type EpsBarId } from '../engine/bridge';
+import type { PeriodPoint } from '../engine/types';
+import { measure, playLogged, quarterTargets, recapTargets, type Mutation, type RecapItem, type Target } from './recap';
+import { initiativeTitle } from './initiatives';
+import { ROLE_INFO } from './execs';
+import { postureDef } from './bu';
+import { COMPANY, newSession, startNextQuarter, type QuarterLog, type Session } from './session';
+
+/** The ways a choice reaches EPS, in the order of the growth bridges. */
+export const PARTS: EpsBarId[] = ['volume', 'acquisitions', 'price', 'grossMargin', 'sga', 'rd', 'interest', 'tax', 'shares', 'oneTime'];
+
+/** One quarter's effect: EPS by part ($ a share), then dollars ($M): revenue, its volume, price and acquired parts, gross profit and operating profit. */
+export type Effect = number[];
+const DOLLARS = ['revenue', 'volumeRevenue', 'priceRevenue', 'acquiredRevenue', 'grossProfit', 'operatingProfit'] as const;
+export type DollarKey = (typeof DOLLARS)[number];
+export const EFFECT_SIZE = PARTS.length + DOLLARS.length;
+export const partOf = (e: Effect, id: EpsBarId): number => e[PARTS.indexOf(id)]!;
+export const dollarsOf = (e: Effect, k: DollarKey): number => e[PARTS.length + DOLLARS.indexOf(k)]!;
+/** The whole EPS effect. */
+export const epsOf = (e: Effect): number => e.slice(0, PARTS.length).reduce((a, x) => a + x, 0);
+export const noEffect = (): Effect => Array.from({ length: EFFECT_SIZE }, () => 0);
+export const plus = (a: Effect, b: Effect, sign = 1): Effect => a.map((x, i) => x + sign * b[i]!);
+
+/** The quarter without one-time charges: adjusted EPS. */
+const adjusted = (p: PeriodPoint): PeriodPoint => ({ ...p, charges: 0, impairment: 0, eps: p.adjustedEps });
+export const grossProfit = (p: PeriodPoint) => p.revenue - p.cogs;
+export const operatingProfit = (p: PeriodPoint) => grossProfit(p) - p.depreciation - p.rd - p.sga - p.oneOffOpex;
+
+/** From one quarter's results to another's: EPS by part, and the dollars. */
+export function effectBetween(from: PeriodPoint, to: PeriodPoint): Effect {
+  const bars = epsBridge(adjusted(from), adjusted(to)).bars;
+  const rev = revenueBridge(from, to);
+  return [...PARTS.map((id) => bars.find((b) => b.id === id)!.value), to.revenue - from.revenue, rev.volume, rev.price, rev.acquisitions, grossProfit(to) - grossProfit(from), operatingProfit(to) - operatingProfit(from)];
+}
+
+export interface LedgerItem {
+  id: string;
+  /** Quarter the choice was made (0-based). */
+  quarter: number;
+  kind: RecapItem['kind'];
+  title: string;
+  /** An exec's call on autopilot (their title), not yours. */
+  by?: string;
+  unitId?: string;
+  status?: string;
+  /** Its effect on each quarter from `quarter` on: actual results less the replay without it. */
+  effects: Effect[];
+}
+
+export interface Ledger {
+  /** Quarters measured. */
+  quarters: number;
+  items: LedgerItem[];
+  /** The company on its default plan with none of its own luck, each quarter. */
+  world: PeriodPoint[];
+  /** What the company's own luck did to that, each quarter. */
+  luck: Effect[];
+  /** What all your choices did together, each quarter. */
+  choices: Effect[];
+}
+
+/** Every choice worth a bar: initiatives, unit postures, the team as a whole, and each quarter's cards, plans, guides and calls. */
+export function ledgerTargets(s: Session): Target[] {
+  const out: Target[] = s.initiatives.map((a) => ({
+    id: a.id,
+    quarter: a.start,
+    kind: 'initiative',
+    title: initiativeTitle(a),
+    status: a.status,
+    m: { initiativeId: a.id },
+    ...(a.by ? { by: ROLE_INFO[a.by].title } : {}),
+    ...(a.unitId ? { unitId: a.unitId } : {}),
+  }));
+  // Each posture a unit was put on, for as long as it lasted.
+  for (const u of COMPANY.units) {
+    const reviews = s.history.flatMap((log) => (log.postures?.[u.id] ? [{ quarter: log.quarter, posture: log.postures[u.id]! }] : []));
+    const changes = reviews.filter((r, i) => r.posture !== reviews[i - 1]?.posture);
+    changes.forEach(({ quarter, posture }, i) => {
+      if (posture === 'maintain' || posture === 'exit') return;
+      const to = changes[i + 1]?.quarter;
+      out.push({ id: `bu-${u.id}-${quarter}`, quarter, kind: 'bu', title: `${u.short}: ${postureDef(posture).label} posture`, unitId: u.id, m: { buUnit: u.id, from: quarter, ...(to !== undefined ? { to } : {}) } });
+    });
+  }
+  // Hires, pay and what the team does to the business belong together: one bar for the team.
+  out.push({ id: 'team-effect', quarter: 0, kind: 'team', title: 'Your executive team', m: { teamAll: true } });
+  for (const log of s.history) out.push(...quarterTargets(log).filter((t) => t.kind !== 'team'));
+  return out;
+}
+
+// ------------------------------------------------------------------ the replays
+
+interface Runs {
+  seed: number;
+  history: QuarterLog[];
+  /** The game as played: each quarter's briefing. */
+  briefings: Session[];
+  actual: Session;
+  /** Each counterfactual so far, at the results of the last quarter measured. */
+  by: Map<string, Session>;
+}
+
+/** The last game's replays, kept so that each new quarter only plays one more quarter of each. */
+let runs: Runs | null = null;
+
+const sameStart = (r: Runs, s: Session) => r.seed === s.seed && r.history.length <= s.history.length && r.history.every((h, i) => h === s.history[i]);
+
+/** Bring a counterfactual (starting at quarter `from`) up to date. */
+function advance(r: Runs, s: Session, key: string, from: number, m: Mutation): Session {
+  let run = r.by.get(key);
+  if (!run) run = playLogged(r.briefings[from]!, s.history[from]!, m);
+  while (run.quarter < s.quarter) run = playLogged(startNextQuarter(run, s.history[run.quarter]!.cards), s.history[run.quarter]!, m);
+  r.by.set(key, run);
+  return run;
+}
+
+/** Bring the replays up to the quarter just played. */
+function runsFor(s: Session): Runs {
+  const r: Runs = runs && sameStart(runs, s) ? { ...runs, by: new Map(runs.by), briefings: [...runs.briefings] } : { seed: s.seed, history: [], briefings: [], actual: undefined as unknown as Session, by: new Map() };
+  for (let q = r.history.length; q < s.quarter; q++) {
+    const b = q === 0 ? newSession(s.seed, s.history[0]!.cards) : startNextQuarter(r.actual, s.history[q]!.cards);
+    r.briefings.push(b);
+    r.actual = playLogged(b, s.history[q]!);
+  }
+  r.history = s.history;
+  return r;
+}
+
+const pointOf = (s: Session, q: number) => s.records[q]!.point;
+
+/** Measure every choice of the tenure for the quarter just played: the ledger, and "Your decisions at work" from the same replays. */
+export function withLedger(s: Session): Session {
+  if (s.phase !== 'results' || s.history.length === 0) return s;
+  const r = runsFor(s);
+  const key = (m: Mutation) => JSON.stringify('to' in m ? { ...m, to: undefined } : m);
+  const run = (from: number, m: Mutation) => advance(r, s, key(m), from, m);
+  const quarters = Array.from({ length: s.quarter }, (_, q) => q);
+  const nothing = run(0, { everything: true });
+  const world = run(0, { worldOnly: true });
+  const items = ledgerTargets(s).map((t): LedgerItem => {
+    const cf = run(t.quarter, t.m);
+    const { m: _m, title, ...rest } = t;
+    // Card titles are often questions: "Cut overhead?: Cut 25%".
+    return { ...rest, title: title.replace('?: ', ': '), effects: quarters.slice(t.quarter).map((q) => effectBetween(pointOf(cf, q), pointOf(s, q))) };
+  });
+  const recap = recapTargets(s).map((t): RecapItem => {
+    const { m, ...rest } = t;
+    return { ...rest, ...measure(s, run(t.quarter, m), t.quarter, t.unitId) };
+  });
+  runs = r;
+  return {
+    ...s,
+    recap,
+    ledger: {
+      quarters: s.quarter,
+      items,
+      world: quarters.map((q) => pointOf(world, q)),
+      luck: quarters.map((q) => effectBetween(pointOf(world, q), pointOf(nothing, q))),
+      choices: quarters.map((q) => effectBetween(pointOf(nothing, q), pointOf(s, q))),
+    },
+  };
+}

@@ -120,7 +120,7 @@ export function expectedGrowth(
   const historical = 0.9 * revG + 0.1 * epsG;
   const pipelineCredit = sp.pipelineCreditWeight * credibility * pipelineSignal;
   const prevHistorical = prevExpected - prevPipelineCredit;
-  const smoothed = 0.75 * prevHistorical + 0.25 * historical;
+  const smoothed = (1 - sp.growthSmoothing) * prevHistorical + sp.growthSmoothing * historical;
   return { expected: smoothed + pipelineCredit, pipelineCredit };
 }
 
@@ -164,7 +164,7 @@ export function sumOfParts(prev: PartValue[], trailing: TrailingPoint[], sp: Str
     const g = clamp(yoy(u.volume, before?.volume ?? u.volume), -0.15, 0.2);
     const was = prev.find((x) => x.id === u.id)?.growth;
     const revenue = sum(u.id, 'revenue');
-    return { id: u.id, growth: was === undefined ? g : 0.75 * was + 0.25 * g, revenue, ebitda: Math.max(0, sum(u.id, 'ebitda')) };
+    return { id: u.id, growth: was === undefined ? g : (1 - sp.growthSmoothing) * was + sp.growthSmoothing * g, revenue, ebitda: Math.max(0, sum(u.id, 'ebitda')) };
   });
   const revenue = rows.reduce((a, r) => a + r.revenue, 0);
   const ebitda = rows.reduce((a, r) => a + r.ebitda, 0);
@@ -184,7 +184,8 @@ export function fairValuePerShare(v: ValuationInputs, sp: StreetParams): { perSh
   const multiple = evMultiple(v, sp);
   const addBack = sp.rdAddBackWeight * v.credibility * v.excessRd * 4;
   // Run-rate leans on the trailing year; the latest quarter adds some weight.
-  const runRate = 0.75 * v.ttmEbitda + 0.25 * v.lastQuarterEbitda * 4 + addBack;
+  const w = sp.latestQuarterWeight;
+  const runRate = (1 - w) * v.ttmEbitda + w * v.lastQuarterEbitda * 4 + addBack;
   const ntmEbitda = Math.max(0, runRate * (1 + clamp(v.expectedGrowth, -0.1, 0.15)));
   const ev = multiple * ntmEbitda;
   const operatingCash = Math.min(v.cash, v.minCash);

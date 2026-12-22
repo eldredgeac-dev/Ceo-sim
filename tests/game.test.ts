@@ -24,7 +24,7 @@ import { CONSEQUENCE_CARDS, CONSEQUENCES, DRAWABLE } from '../game/consequences'
 import { headlines } from '../game/news';
 import { RIVAL_SPECS } from '../game/rivals';
 import { DAYS_PER_QUARTER, PRE_QUARTERS, chartData, tradingDays } from '../game/chart';
-import { moveRows, moveStory, callSummary } from '../game/explain';
+import { moveRowsOf, moveStory, callSummary } from '../game/explain';
 
 function playTo(seed: number, quarters: number, pick: (s: Session) => Session = (s) => s): Session {
   let s = newSession(seed);
@@ -49,11 +49,10 @@ describe('"What moved the stock" attribution', () => {
     }
   });
 
-  it('keeps the total when rows are merged for display', () => {
+  it('splits into EPS and every P/E cause, which add up, and tells it in a sentence', () => {
     for (const r of g.records) {
-      const rows = moveRows(r);
-      expect(rows.length).toBeLessThanOrEqual(8);
-      expect(rows.reduce((a, x) => a + x.pts, 0)).toBeCloseTo(r.priceReturn, 3);
+      const rows = moveRowsOf(r);
+      expect(rows.reduce((a, x) => a + x.pts, 0)).toBeCloseTo(r.priceReturn, 9);
       expect(moveStory(r, rows).length).toBeGreaterThan(10);
     }
   });

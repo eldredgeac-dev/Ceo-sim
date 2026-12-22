@@ -24,7 +24,7 @@ export const industrialCompany: CompanyConfig = {
       rdRatio: 0.035,
       capexRatio: 0.05,
       capitalIntensity: 0.35,
-      revenueVol: 0.013,
+      revenueVol: 0.01,
     },
     {
       id: 'electronics',
@@ -41,7 +41,7 @@ export const industrialCompany: CompanyConfig = {
       rdRatio: 0.08,
       capexRatio: 0.075,
       capitalIntensity: 0.42,
-      revenueVol: 0.017,
+      revenueVol: 0.013,
     },
     {
       id: 'consumer',
@@ -58,7 +58,7 @@ export const industrialCompany: CompanyConfig = {
       rdRatio: 0.02,
       capexRatio: 0.035,
       capitalIntensity: 0.25,
-      revenueVol: 0.012,
+      revenueVol: 0.009,
     },
   ],
   sharesOutstanding: 500,
@@ -77,16 +77,16 @@ export const defaultEngineParams: EngineParams = {
   arDays: 60,
   inventoryDays: 75,
   apDays: 45,
-  sgaFixedShare: 0.5,
+  sgaFixedShare: 0.7,
   fixedCostCatchUp: 0.08,
   inflation: 0.025,
   rdSmoothing: 0.3,
-  rdGrowthElasticity: 0.03,
+  rdGrowthElasticity: 0.037,
   rdPipelineVol: 1.0,
-  trendVol: 0.045,
+  trendVol: 0.055,
   trendPersistence: 0.95,
   trendLimit: 0.1,
-  marginVol: 0.015,
+  marginVol: 0.04,
   marginPersistence: 0.9,
   marginLimit: 0.08,
   costCutDamage: 0.35,
@@ -128,11 +128,13 @@ export const defaultEngineParams: EngineParams = {
 };
 
 export const defaultStreetParams: StreetParams = {
-  regimeMultiple: { expansion: 11.5, late: 10.5, recession: 9.0, recovery: 11.0 },
-  multipleGrowthSlope: 20,
+  regimeMultiple: { expansion: 11.5, late: 11.1, recession: 10.5, recovery: 11.3 },
+  latestQuarterWeight: 0,
+  growthSmoothing: 0.12,
+  multipleGrowthSlope: 8,
   referenceGrowth: 0.04,
   leveragePenaltyStart: 1.75,
-  leveragePenaltySlope: 1.5,
+  leveragePenaltySlope: 0.8,
   distressStart: 4.0,
   distressSlope: 2.5,
   recessionLeverageMultiplier: 2,
@@ -143,10 +145,10 @@ export const defaultStreetParams: StreetParams = {
   minMultiple: 6,
   maxMultiple: 20,
   pipelineCreditWeight: 0.5,
-  surpriseSensitivity: 0.22, // M2: a typical beat moves the stock about +1% (research §7)
+  surpriseSensitivity: 0.2, // M2: a typical beat moves the stock about +1% (research §7)
   missMultiplier: 2.2, // misses cost more than beats earn
   surpriseClip: 0.1,
-  guidanceSensitivity: 0.75, // M2: the guide weighs 2–3x the EPS surprise (research §7)
+  guidanceSensitivity: 0.62, // M2: the guide weighs 2–3x the EPS surprise (research §7)
   guidanceCutMultiplier: 1.6, // miss and cut: −5% to −10%
   guidanceClip: 0.1,
   guidanceHoldBand: 0.02,
@@ -157,9 +159,9 @@ export const defaultStreetParams: StreetParams = {
   credibilityHigh: 0.85,
   credibilityHighGain: 0.35,
   credibilityUpkeep: 0.1,
-  sentimentPersistence: 0.7,
-  idioVol: 0.013,
-  marketVol: 0.0285,
+  sentimentPersistence: 0.05,
+  idioVol: 0.026,
+  marketVol: 0.013,
   marketPersistence: 0.97,
   sandbagTolerance: 0.036,
   sandbagPenalty: 25,
@@ -169,14 +171,14 @@ export const defaultStreetParams: StreetParams = {
   eventBaseHit: { litigation: 0.04, recall: 0.06, programFailure: 0.06 },
   eventCredibilityHit: 0.2,
   credibilityDiscountStart: 0.5,
-  credibilityDiscountSlope: 5,
+  credibilityDiscountSlope: 3.8,
   // The parts: a unit growing 3 pts faster than the company is worth about a turn more.
-  partsGrowthSlope: 30,
+  partsGrowthSlope: 20,
   partsMarginSlope: 12,
   partsReferenceMargin: 0.205,
   partsMaxSpread: 4,
   partsOutlookCredit: 0.35,
-  partsOutlookFear: 1.3,
+  partsOutlookFear: 2.3,
   // EPS quality: 5% growth, all of it buybacks and tax, costs half a turn.
   qualitySlope: 10,
   qualityShareStart: 0.4,
