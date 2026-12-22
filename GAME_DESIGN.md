@@ -418,11 +418,12 @@ from the latest report (300 games per player, the same seeds for every player).
 1. **"First option on every card" played as well as deliberate play.** *Fixed.* Situation options, and the opening
    R&D card, now show in a per-card random order (stable for that card, so a reload doesn't reshuffle). Core levers
    keep their scales in order, low to high, because a shuffled scale is unreadable. The first option everywhere now
-   loses to the rivals (−4.5 pts/yr median edge), and deliberate play beats it in 95% of same-seed games. No fixed
-   position or simple rule comes close: deliberate play beats "second option", "last option", "always sandbag",
-   "always stretch", "always candid", "always spin" and "always promise" in 69–100% of same-seed games.
+   loses to the rivals (−4.6 pts/yr median edge), and deliberate play beats it in 91% of same-seed games.
+   Deliberate play beats "second option", "last option", "always sandbag",
+   "always stretch", "always candid", "always spin" and "always promise" in 58–97% of same-seed games ("always
+   candid" is the closest).
 2. **Deliberate play only tied the rivals.** *Fixed.* Deliberate play now beats the peer group by a median
-   **+3.2 pts/yr** and in **62%** of games (after business units). Random play loses; autopilot now depends on the team (below). What changed:
+   **+2.7 pts/yr** and in **60%** of games (after the pre-M5 fix pass). Random play loses; autopilot now depends on the team (below). What changed:
    - **No more price spillover.** Rivals used to drift up toward the player's price level every quarter, so a
      raise lifted the whole peer group and the player's gains were shared. Now a rival follows a raise only by
      matching it, which is a move of its own and shows on the Street tab. After a price war, a rival works its
@@ -446,17 +447,27 @@ from the latest report (300 games per player, the same seeds for every player).
    later), **refocus** by cutting Industrial R&D to fund Electronics (inside the range; Industrial growth slips),
    **double down**, or **keep the bet** (the default). If you keep or double the bet, the scoreboard flag says so
    ("Your call in Y1 Q2: you kept the inherited bet on Electronics") and stays amber, never red. No answer
-   dominates: each one's median edge lands between +2.5 and +3.2 pts/yr.
+   dominates: each one's median edge lands between +1.3 and +2.7 pts/yr. Trimming also costs 2% of Electronics volume.
 
-Autopilot (M4): how much it loses now depends on the team running it: −1.2 pts/yr (mean) with a strong team, −3.2
-with the one you inherit, −7.1 with a weak one (§9.1, latest report). Whether that feels right for
+Autopilot (M4): how much it loses now depends on the team running it: −0.7 pts/yr (mean) with a strong team, −3.1
+with the one you inherit, −6.5 with a weak one (§9.1, latest report). Whether that feels right for
 players who use autopilot to move quickly (§3, "a quarter in under 2 minutes on autopilot") is worth checking in the
 next playtest.
 
-Business units: two of 45 checks are out of range in the latest report. Buyback-heavy still leaves a better legacy than
-the passive plan in 70.5% of games (target 45–60%, 66.6% before), and autopilot with a weak team trails by 7.1 pts/yr
-(target 3 to 7). Reviewing unit by unit has the best mean and median edge of all the posture patterns, but the lead is
-small: "invest, then harvest the last two years" wins 48% of same-seed games against it.
+Business units: reviewing unit by unit has the best median edge of all the posture patterns and beats each of them in
+more than half of same-seed games.
+
+### Playtest fix pass before M5
+
+- **Guidance was free money.** The Street now expects your plan less your usual cushion, so "always conservative" never
+  reads as a raise and gains nothing from guidance. A habit of big beats costs more of the multiple than it did.
+- **The economy rarely turned.** 94% of 5-year tenures now see a slowdown or a recession, and the Fed both raises and
+  cuts in 89%. The rivals' median TSR is 9.9%, at the top of the 7–10% target.
+- **Also fixed:** stacked clashes and repeated news (§9.1), quotes that contradicted the recommendation, repeated analyst
+  questions, credibility that stuck near the top (§10), long bets judged on 4 quarters (a 3-year view on every card),
+  and a crowded Year 1, Q1 (the R&D opening moved to Q2).
+- **Still open:** 48 of 50 checks pass. Buyback-heavy leaves a better legacy than the passive plan in 71.9% of games
+  (target 45–60%, 70.5% before), and deliberate play beats "always candid" in 58.3% of same-seed games (target 60%).
 
 ## 17. Open questions
 - Working title: *The Street*, *Beat & Raise* or *Consensus*?
