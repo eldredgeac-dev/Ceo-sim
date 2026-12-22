@@ -146,8 +146,16 @@ export function logAnswer(q: Question, a: Answer): CallAnswerLog {
   return out;
 }
 
+/**
+ * The analyst Q&A and the tone choice are switched off for now (playtest, Dec 2026: the answers moved
+ * the stock more than the decisions did). The call is guidance only. The question bank below is kept
+ * for a later redesign; `analystQuestions` still builds it for tests.
+ */
+export const CALL_QA = false;
+
 /** Tone effects, given how the quarter and the guide read. */
 export function toneEffect(tone: ToneId, r: QuarterRecord, read: GuideRead): { sentiment: number; credibility: number } {
+  if (!CALL_QA) return { sentiment: 0, credibility: 0 };
   const trust = 0.5 + r.credibility;
   const bad = r.surprise < 0 || read === 'cut';
   switch (tone) {
@@ -805,6 +813,11 @@ function context(s: Session, opt: GuideOption): Ctx {
  * so the first answer is not always the same kind.
  */
 export function callQuestions(s: Session, guide: GuideId): Question[] {
+  return CALL_QA ? analystQuestions(s, guide) : [];
+}
+
+/** The question bank's pick for this quarter, whether or not the Q&A is switched on. */
+export function analystQuestions(s: Session, guide: GuideId): Question[] {
   const opt = s.call?.options.find((o) => o.id === guide);
   if (!opt || s.records.length === 0) return [];
   const c = context(s, opt);

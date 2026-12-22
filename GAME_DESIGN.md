@@ -340,7 +340,18 @@ marks autopilot calls with the exec who made them.
 ## 10. The Street
 
 - **Consensus and guidance:** consensus anchors on your guidance, adjusted for your credibility. Sandbagging makes beats easier but lowers your valuation multiple over time.
-- **Earnings call (M2, `game/call.ts`):** every quarter ends on the call.
+- **Guidance (Dec 2026 playtest change):** the analyst Q&A and the tone choice are **switched off** (`CALL_QA = false` in
+  `game/call.ts`). In play, the answers moved the stock more than the quarter's real decisions did, so results felt random.
+  Each quarter now ends on a **guidance screen** (`game/guidance.ts`) that gives you the data to guide from:
+  - **Your CFO's read** of next quarter's adjusted EPS: a range and a most-likely number. A strong CFO gives a tight,
+    centered range; a weak or interim one a wide range that leans the way their traits pull.
+  - **The odds you beat each guide** on that read (luck widens in late cycle and recession). Over many games the shown
+    odds match how often each guide is actually beaten (tests/guidance.test.ts).
+  - **What the Street expects** before your guide, and the **signals** behind next quarter: orders (book-to-bill), the
+    economy, running programs and your sandbagging habit.
+  - **Your record:** the last four quarters' guide, Street and actual.
+  - The question bank stays in the code for a later redesign of the call.
+- **Earnings call as built in M2 (switched off for now):**
   - **Prepared remarks:** the quarter's numbers against the Street, then next quarter's guide (*stretch* 3% over plan, *to plan*, *conservative* with the usual ~3.6% cushion, or *sandbag* 9% under) and a tone (*confident*, *balanced*, *cautious*). Each guide option shows how the Street will read it (raise, hold or cut) before you commit.
   - **How the Street reads the guide:** analysts anchor on your habit: they expect your plan less the cushion you usually keep, learned over your last few calls. The usual cushion is a hold, whatever its size. More than 2% above that is a raise and more than 2% below is a cut. The reaction is about 2–3× the weight of the EPS surprise, scaled by credibility; cuts hit harder than raises help, and misses harder than beats. Calibrated to an EPS beat ≈ +1%, beat-and-raise ≈ +4%, miss-and-cut −5% to −10%, ~76% beat rate (BENCHMARKS.md).
   - **Q&A:** 2–3 named analysts, each a personality: Priya Shah (the skeptic: rewards candor, punishes spin), Tom Becker (the perma-bull: runs with a good story) and Elena Ruiz (the sector specialist: knows your plants, prices and rivals). Questions are chosen by what actually happened: a miss, a guide cut or raise, revenue or margin slips, a rival's price cut or win, leverage, a running initiative, a consequence that just came back, demand, the macro, the peer group, plus everyday questions. None repeats within 4 quarters, and the sandbagging question needs 3 quarters of big beats first. Each has 2–3 answers: **candid** (credibility up, the stock may dip), **spin** (lifts the stock today; costs credibility if the Street catches it next quarter) and **promise a target** (pops the stock; the promise goes into the consequence queue and comes due on a named quarter's results: kept raises credibility, broken drops it hard).
@@ -410,6 +421,7 @@ Channel stuffing, aggressive accounting estimates, deferred maintenance capex, c
 **Rule:** after M1 and every 2 milestones after that, do a real playtest on the phone. If it's not fun yet, fix the core before adding systems.
 
 ## 16. Known issues
+
 
 Found in the core pass 2 playtest and fixed in one pass after M2. `npm run balance` now checks all three with game-level
 bots (`bots/players.ts`) that play full Quick Play tenures through the same session API as the app. Numbers below are

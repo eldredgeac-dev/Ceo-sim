@@ -10,7 +10,7 @@ import type { MacroRegime, QuarterRecord } from '../engine/types';
 import { autopilot, deliberate, runPlayer } from '../bots/players';
 import { CARD_DEFS, cardView } from '../game/cards';
 import { SITUATION_DEFS } from '../game/consequences';
-import { QUESTION_GAP, SANDBAG_BEAT, callQuestions, defaultCall, logAnswer, sandbagEvidence, type GuideId } from '../game/call';
+import { QUESTION_GAP, SANDBAG_BEAT, analystQuestions, defaultCall, logAnswer, sandbagEvidence, type GuideId } from '../game/call';
 import { CLASH_GAP, CLASH_REMINDER, CLASH_STALE, ROLES, clashNews, clashes, emptyTeamOrders, feuds, peacemaker, stepClash, type Exec, type Role, type Team } from '../game/execs';
 import { cardRead, delegate } from '../game/forecasts';
 import { NEWS_LINES, briefingNews, economyHeadlines, ratePath } from '../game/news';
@@ -246,7 +246,7 @@ describe('(5) analyst questions', () => {
     let s = newSession(seed);
     while (s.phase !== 'ended') {
       const open = openCall(s);
-      const qs = callQuestions(open, guide);
+      const qs = analystQuestions(open, guide);
       asked.push(qs.map((q) => q.id));
       if (qs.some((q) => q.id === 'sandbag')) expect(sandbagEvidence(open.records).length).toBeGreaterThanOrEqual(3);
       s = startNextQuarter(finishCall(open, { ...defaultCall(0), guide, answers: qs.map((q) => logAnswer(q, q.answers[0]!)) }));
