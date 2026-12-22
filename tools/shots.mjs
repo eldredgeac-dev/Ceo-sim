@@ -1,0 +1,97 @@
+// Takes phone screenshots of every main screen, folded and unfolded, for a person or a reviewer to look at.
+//   npm run shots                          all screens into shots/
+//   npm run shots -- --only briefing,moved
+//   npm run shots -- --out shots/before    keep a set to compare with
+import { chromium } from '@playwright/test';
+import { spawn, spawnSync } from 'node:child_process';
+import { existsSync, mkdirSync } from 'node:fs';
+
+const arg = (n, d) => {
+  const i = process.argv.indexOf(`--${n}`);
+  return i > 0 ? process.argv[i + 1] : d;
+};
+const out = arg('out', 'shots');
+const only = arg('only', '').split(',').filter(Boolean);
+const seed = arg('seed', '7');
+const PORT = 4174;
+const SIZES = { folded: { width: 390, height: 844 }, unfolded: { width: 760, height: 844 } };
+const RESULT_NAMES = { wrap: 'wrap-up', bridge: 'growth', recap: 'decisions-at-work', choices: 'eps-by-choice' };
+mkdirSync(out, { recursive: true });
+
+if (spawnSync('npx', ['vite', 'build'], { stdio: ['ignore', 'ignore', 'inherit'] }).status !== 0) process.exit(1);
+const server = spawn(process.execPath, ['node_modules/vite/bin/vite.js', 'preview', '--port', String(PORT), '--strictPort'], { stdio: 'ignore' });
+const url = `http://localhost:${PORT}/?seed=${seed}`;
+for (let i = 0; ; i++) {
+  if (server.exitCode !== null) throw new Error(`Port ${PORT} is busy: stop the other preview first.`);
+  if (await fetch(url).then((r) => r.ok, () => false)) break;
+  if (i > 50) throw new Error('The preview server did not start.');
+  await new Promise((r) => setTimeout(r, 200));
+}
+const system = ['/opt/pw-browsers/chromium', '/usr/bin/google-chrome'].find(existsSync);
+const browser = await chromium.launch().catch(() => chromium.launch({ executablePath: system, args: ['--no-sandbox'] }));
+
+const errors = [];
+const seen = new Set();
+let taken = 0;
+try {
+  for (const [size, viewport] of Object.entries(SIZES)) {
+    const page = await browser.newPage({ viewport, deviceScaleFactor: 2, hasTouch: true });
+    page.setDefaultTimeout(10_000);
+    page.on('pageerror', (e) => errors.push(`${size}: ${e.message}`));
+    const tap = (id) => page.getByTestId(id).first().click();
+    const tab = (name) => page.getByRole('navigation', { name: 'Sections' }).getByRole('button', { name }).click();
+    const snap = async (name) => {
+      seen.add(name);
+      if (only.length && !only.includes(name)) return;
+      await page.waitForTimeout(350);
+      await page.screenshot({ path: `${out}/${name}-${size}.png`, fullPage: true });
+      taken++;
+    };
+    const results = async (take) => {
+      const s = take ? snap : async () => {};
+      await tap('close-quarter');
+      await s('guidance');
+      await tap('open-line');
+      // The results screens each end in a "<name>-next" button, so a new screen is picked up by itself.
+      for (let i = 0; ; i++) {
+        const button = page.locator('[data-testid$="-next"], [data-testid="next-quarter"]').first();
+        const id = await button.getAttribute('data-testid');
+        if (id === 'next-quarter') break;
+        if (i > 12) throw new Error('The results never reached "next-quarter".');
+        const name = id.replace(/-next$/, '');
+        await s(RESULT_NAMES[name] ?? name);
+        await button.click();
+      }
+      await s('moved');
+      await tap('next-quarter');
+    };
+
+    await page.goto(url);
+    await snap('start');
+    await tap('start');
+    await snap('first-briefing');
+    for (let q = 0; q < 5; q++) await results(false); // Year 2, Q2: a game with some history
+    await snap('briefing');
+    await tap('decision-card');
+    await snap('decision');
+    await page.getByRole('button', { name: /back/i }).first().click();
+    await tap('strategy-card');
+    await snap('strategy');
+    await page.getByRole('button', { name: /back/i }).first().click();
+    for (const t of ['Decisions', 'Company', 'Street', 'Team']) {
+      await tab(t);
+      await snap(t.toLowerCase());
+    }
+    await tab('Briefing');
+    await results(true);
+    await page.close();
+  }
+} finally {
+  await browser.close();
+  server.kill();
+}
+const unknown = only.filter((n) => !seen.has(n));
+if (unknown.length) console.error(`No screen called: ${unknown.join(', ')}. Screens: ${[...seen].join(', ')}`);
+if (errors.length) console.error(`Page errors:\n${errors.join('\n')}`);
+console.log(`${taken} screenshots in ${out}/ (${taken ? [...seen].filter((n) => !only.length || only.includes(n)).join(', ') : 'none'})`);
+process.exit(errors.length || unknown.length ? 1 : 0);
