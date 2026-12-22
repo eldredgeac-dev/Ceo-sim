@@ -150,7 +150,7 @@ export function DecisionsAtWork({ session, onNext }: { session: Session; onNext:
       </header>
       <div className="page">
         <p className="small muted" style={{ marginTop: 0 }}>
-          Each line is measured, not estimated: the same world replayed without that one choice (for guidance, with the usual cushion; for a call, with only the prepared remarks; for a people plan, with the CHRO’s; for the team, with an average one). Lines marked “on autopilot” were your execs’ calls. Figures are totals since you made it.
+          Each line is measured, not estimated: the same world replayed without that one choice (for guidance, with the usual cushion; for a call, with only the prepared remarks; for a people plan, with the CHRO’s; for a unit’s posture, on Maintain; for the team, with an average one). Lines marked “on autopilot” were your execs’ calls. Figures are totals since you made it.
         </p>
         {items.length === 0 ? (
           <div className="panel recap-empty" data-testid="recap-empty">
@@ -167,6 +167,7 @@ export function DecisionsAtWork({ session, onNext }: { session: Session; onNext:
                   {i.status ? <span className={`chip ${i.status}`}>{STATUS[i.status]}</span> : null}
                   {i.kind === 'guidance' || i.kind === 'call' ? <span className="chip running">{i.kind === 'guidance' ? 'Guidance' : 'Call'}</span> : null}
                   {i.kind === 'plan' ? <span className="chip running">People</span> : null}
+                  {i.kind === 'bu' ? <span className="chip running">Unit</span> : null}
                   {i.kind === 'team' ? <span className="chip running">Team</span> : null}
                   {i.by ? <span className="chip by" data-testid="by-exec">{i.by} on autopilot</span> : null}
                 </div>

@@ -9,6 +9,7 @@ import { InitiativeProgress } from './Strategy';
 import { headlines } from '../../../game/news';
 import { dollars, grade, pctDelta, quarterLabel, quarterShort } from '../../../game/format';
 import { credScore } from '../../../game/explain';
+import { isReviewQuarter, postureSummary, posturesOf, samePostures } from '../../../game/bu';
 import { PriceChart } from '../components/PriceChart';
 import { Icon } from '../components/bits';
 import { ROLES, ROLE_INFO, UNHAPPY, clashes, firstName } from '../../../game/execs';
@@ -18,12 +19,14 @@ export function Briefing({
   onOpenCard,
   onOpenStrategy,
   onOpenPlan,
+  onOpenUnits,
   onClose,
 }: {
   session: Session;
   onOpenCard: (id: string) => void;
   onOpenStrategy: () => void;
   onOpenPlan: () => void;
+  onOpenUnits: () => void;
   onClose: () => void;
 }) {
   const s = session;
@@ -188,6 +191,18 @@ export function Briefing({
           <h2>This quarter’s decisions</h2>
           <div className="small muted">The rest go to your execs</div>
         </div>
+        {isReviewQuarter(s.quarter) ? (
+          <button className={`card-link${samePostures(s.postures, posturesOf(s.book)) ? '' : ' done'}`} onClick={onOpenUnits} data-testid="units-card">
+            <div>
+              <div className="t">
+                <span className="tag-cat strategy">Unit review</span>
+                Invest, maintain, harvest, fix or exit
+              </div>
+              <div className="s">{postureSummary(s.postures)}</div>
+            </div>
+            {samePostures(s.postures, posturesOf(s.book)) ? Icon.chevron : Icon.check}
+          </button>
+        ) : null}
         {isPlanQuarter(s.quarter) ? (
           <button className={`card-link${s.plan !== s.planDefault ? ' done' : ''}`} onClick={onOpenPlan} data-testid="plan-card">
             <div>

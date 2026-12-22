@@ -80,7 +80,7 @@ export const CONSEQUENCES: Record<string, ConsequenceDef> = {
     },
   },
   launchSlips: {
-    resolve: (_s, _p, f) => (f ? note('The hiring freeze left the Materials launch team short. The launch slipped a year.', 'bad') : null),
+    resolve: (_s, _p, f) => (f ? note('The hiring freeze left the Electronics launch team short. The launch slipped a year.', 'bad') : null),
     apply: (fx, n) => {
       shock(fx, n.unitId!, 'trend', -0.006);
       shock(fx, n.unitId!, 'pipeline', -0.08);

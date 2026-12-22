@@ -1,0 +1,144 @@
+import { useMemo } from 'react';
+import { COMPANY, forecast, type Session } from '../../../game/session';
+import { POSTURES, STAGE_LABEL, buAdvice, buStats, budgetShift, isReviewQuarter, postureDef, stageNow, type BuStats, type Posture } from '../../../game/bu';
+import { money, moneyDelta, multiple, pct, pctDelta, quarterLabel, quarterTag } from '../../../game/format';
+import { Icon, Voice } from '../components/bits';
+
+function Stats({ b }: { b: BuStats }) {
+  const cells: [string, string, string?][] = [
+    ['Revenue', money(b.revenue)],
+    ['Growth', pctDelta(b.growth), b.growth < 0 ? 'loss' : 'gain'],
+    ['Op. margin', pct(b.operatingMargin, 1)],
+    ['ROIC', pct(b.roic, 1)],
+    ['Capital', `$${b.capitalIntensity.toFixed(2)}`],
+    ['Street pays', multiple(b.multiple)],
+  ];
+  return (
+    <div className="bu-stats">
+      {cells.map(([k, v, c]) => (
+        <div key={k}>
+          <div className="stat-label">{k}</div>
+          <div className={`bu-value ${c ?? ''}`}>{v}</div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** The business units on the Company tab: one card each. */
+export function UnitCards({ session, onReview }: { session: Session; onReview: () => void }) {
+  const s = session;
+  const stats = useMemo(() => buStats(s.state), [s]);
+  const open = s.phase === 'briefing' && isReviewQuarter(s.quarter);
+  return (
+    <>
+      <h2>Business units</h2>
+      {stats.map((b) => {
+        const u = s.state.units.find((x) => x.id === b.id)!;
+        const book = s.book[b.id]!;
+        const posture = open ? s.postures[b.id]! : book.posture;
+        // The stage is read once a year, at the review.
+        const stage = stageNow(s, b.id);
+        return (
+          <div className="panel bu-card" key={b.id} data-testid="bu-card" data-unit={b.id}>
+            <div className="bu-head">
+              <span className="unit-head">{b.name}</span>
+              <span className={`chip stage-${stage}`} data-testid="bu-stage">
+                {STAGE_LABEL[stage]}
+              </span>
+            </div>
+            <Stats b={b} />
+            <div className="small muted bu-foot">
+              {pct(b.share)} of revenue. {Math.abs(u.priceIndex - 1) < 0.0005 ? 'Prices are where you found them.' : `Prices ${pctDelta(u.priceIndex - 1)} since you started.`} Posture: <strong data-testid="bu-posture">{postureDef(posture).label}</strong>
+              {book.since >= 0 && posture === book.posture ? ` since ${quarterTag(book.since)}` : ''}
+              {posture === 'exit' ? ', flagged for sale' : ''}.
+            </div>
+          </div>
+        );
+      })}
+      <p className="small muted">Last four quarters; growth is the latest quarter against a year ago. Margin and ROIC are before corporate costs. Capital is plant per $1 of sales. “Street pays” is the EV/EBITDA multiple of the unit on its own.</p>
+      {open ? (
+        <button className="card-link" onClick={onReview} data-testid="bu-review-link">
+          <div>
+            <div className="t">Annual unit review</div>
+            <div className="s">Set each unit’s posture for the year</div>
+          </div>
+          {Icon.chevron}
+        </button>
+      ) : (
+        <p className="small muted">You set each unit’s posture at the annual review, every Q1.</p>
+      )}
+    </>
+  );
+}
+
+const plus = (x: number) => (Math.abs(x) < 0.5 ? 'no change' : moneyDelta(x));
+
+/** The annual business-unit review: a posture for each unit. */
+export function UnitReview({ session, onBack, onSet }: { session: Session; onBack: () => void; onSet: (unitId: string, p: Posture) => void }) {
+  const s = session;
+  const stats = useMemo(() => buStats(s.state), [s.state]);
+  // A year of EPS with the postures as set, against every unit on Maintain.
+  const eps = useMemo(() => {
+    const flat = Object.fromEntries(COMPANY.units.map((u) => [u.id, 'maintain' as const]));
+    const base = forecast({ ...s, postures: flat }, s.cards).eps4;
+    return forecast(s, s.cards).eps4 / base - 1;
+  }, [s]);
+  return (
+    <>
+      <header className="backbar">
+        <button className="iconbtn" aria-label="Back to briefing" onClick={onBack}>
+          {Icon.back}
+        </button>
+        <div className="small muted">Annual unit review · {quarterLabel(s.quarter)}</div>
+      </header>
+      <div className="page">
+        <h1>Which units get the money?</h1>
+        <p className="small muted">
+          Set once a year. A posture moves the unit’s budgets over about a year, and its growth and margin over two. The Street values the company as the sum of its units, so a mix that grows faster and earns more is worth a higher multiple.
+        </p>
+        {stats.map((b) => {
+          const posture = s.postures[b.id]!;
+          const def = postureDef(posture);
+          const x = budgetShift(s.state, s.policy, b.id, posture);
+          const advice = buAdvice(s, b.id);
+          return (
+            <section className="panel bu-card" key={b.id} aria-label={b.name} data-testid="review-unit" data-unit={b.id}>
+              <div className="bu-head">
+                <span className="unit-head">{b.name}</span>
+                <span className={`chip stage-${stageNow(s, b.id)}`}>{STAGE_LABEL[stageNow(s, b.id)]}</span>
+              </div>
+              <Stats b={b} />
+              <Voice who={advice.who}>
+                {postureDef(advice.posture).label}. {advice.text}
+              </Voice>
+              <div className="segmented postures" role="group" aria-label={`Posture for ${b.name}`}>
+                {POSTURES.map((p) => (
+                  <button key={p.id} className="seg" aria-pressed={posture === p.id} onClick={() => onSet(b.id, p.id)} data-testid={`posture-${p.id}`}>
+                    {p.label}
+                  </button>
+                ))}
+              </div>
+              <p className="small">{def.blurb}</p>
+              <p className="small muted bu-foot" data-testid="budget-shift">
+                A year, against Maintain: R&amp;D {plus(x.rd)}, capex {plus(x.capex)}, marketing {plus(x.marketing)}
+                {x.charge ? `, and a ${money(x.charge)} charge this quarter` : ''}.
+              </p>
+            </section>
+          );
+        })}
+        <div className="panel impact-row bu-total">
+          <span>EPS, next 4 quarters, against all on Maintain</span>
+          <strong className={eps >= 0.0005 ? 'gain' : eps <= -0.0005 ? 'loss' : ''} data-testid="review-eps">
+            {Math.abs(eps) < 0.0005 ? 'No change' : pctDelta(eps)}
+          </strong>
+        </div>
+      </div>
+      <div className="btn-single">
+        <button className="btn btn-primary" style={{ width: '100%' }} onClick={onBack} data-testid="review-done">
+          Lock in for the year
+        </button>
+      </div>
+    </>
+  );
+}

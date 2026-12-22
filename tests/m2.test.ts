@@ -243,7 +243,7 @@ describe('the earnings call in the game', () => {
   });
 
   it('replays exactly with the logged calls, and measures guidance and the call in "Your decisions at work"', () => {
-    const s = playCalls(14, 4, 'spin', 'stretch');
+    const s = playCalls(17, 4, 'spin', 'stretch');
     const again = replay(s.seed, s.history);
     expect(again.state.street.price).toBe(s.state.street.price);
     expect(again.state.street.credibility).toBe(s.state.street.credibility);

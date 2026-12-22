@@ -10,7 +10,7 @@ import { DEFAULT_SANDBAG, createCompany, playQuarter, quarterGuidance } from '..
 import { explainMove } from '../engine/attribution';
 import { formConsensus, guideRead } from '../engine/street';
 import { Rng } from '../engine/rng';
-import type { CompanyState, Decisions, QuarterRecord, QuarterShocks } from '../engine/types';
+import type { CompanyState, Decisions, PeriodPoint, QuarterRecord, QuarterShocks } from '../engine/types';
 import { callInput, defaultCall, guideDef, type CallLog, type CallState, type GuideOption } from './call';
 import { applyCardPolicy, applyCardQuarter, choiceLabel, cardView, drawCards, EVENT_COOLDOWN } from './cards';
 import { CONSEQUENCES } from './consequences';
@@ -19,12 +19,13 @@ import { advanceInitiatives, applyInitiatives, emptyOrders, running, withOrders,
 import { kpiSnapshot, type Kpi } from './kpis';
 import { ANALYSTS } from './people';
 import { quarterTag as quarterTagOf } from './format';
+import { applyBook, bookNow, isReviewQuarter, newBook, posturesOf, withPostures, type BuBook, type Postures } from './bu';
 import { applyPlanPolicy, defaultPlan, newWorkforce, workforceQuarter, type AnnualPlan, type QuarterResult, type Workforce, type WorkforceStats } from './workforce';
 import { closeTeam, emptyTeamOrders, hasTeamOrders, ordersText, execEffects, inheritedTeam, newsLabel, orderEffects, presetTeam, seatIncoming, type Rec, type Role, type Team, type TeamOrders } from './execs';
 import { delegate, metricValues, quarterForecasts, type QuarterForecast } from './forecasts';
 import { newRivals, peerTsr, reactToPrices, rivalInitiatives, stepRivals, type RivalMove, type RivalState } from './rivals';
 
-export const SAVE_VERSION = 6;
+export const SAVE_VERSION = 7;
 /** Quick Play (design doc §4): a 20-quarter run. */
 export const TENURE_QUARTERS = 20;
 export const ENGINE = defaultEngineParams;
@@ -41,6 +42,8 @@ export interface Policy {
   payout: number;
   /** Guidance shading: 0.04 = guide 4% below the internal forecast. Set by your last call's guide. */
   sandbag: number;
+  /** A tax structure in force: points off the effective rate through a quarter. */
+  taxCut?: { until: number; rate: number };
 }
 
 export interface CardState {
@@ -84,6 +87,8 @@ export interface QuarterLog {
   /** The annual plan committed this quarter (first quarters only), and the CHRO's default it was set against. */
   plan?: AnnualPlan;
   planDefault?: AnnualPlan;
+  /** The postures set at the annual business-unit review (first quarters only). */
+  postures?: Postures;
   /** Team orders given this quarter (hires, firings, retention grants, settled clashes). */
   team?: TeamOrders;
   /** Each exec's forecast of their number for the quarter, and what happened (the track record). */
@@ -138,6 +143,12 @@ export interface Session {
   planDefault: AnnualPlan;
   /** Workforce snapshot, one per played quarter. */
   people: WorkforceStats[];
+  /** Each business unit's posture and what it has done to growth and margin so far (bu.ts). */
+  book: BuBook;
+  /** The postures as drafted for this year's review (they take effect when a first quarter is reported). */
+  postures: Postures;
+  /** The four quarters before you took over, for the growth bridges. */
+  before: PeriodPoint[];
   /** The executive team (M4). */
   team: Team;
   /** Hires, firings, retention grants and settled clashes ordered this quarter. */
@@ -197,6 +208,9 @@ export function newSession(seed: number, forced?: CardState[], opts: SessionOpti
     plan: undefined as unknown as AnnualPlan,
     planDefault: undefined as unknown as AnnualPlan,
     people: [],
+    book: newBook(state),
+    postures: posturesOf(newBook(state)),
+    before: state.trailing.slice(-4).map((t) => t.point),
     team: opts.team ? presetTeam(seed, opts.team) : inheritedTeam(seed),
     teamOrders: emptyTeamOrders(),
   };
@@ -260,8 +274,10 @@ export function autopilotDecisions(state: CompanyState, policy: Policy): Decisio
       priceChange: 0,
     };
   }
+  const tax = policy.taxCut && state.quarter < policy.taxCut.until ? policy.taxCut.rate : 0;
   return {
     units,
+    ...(tax ? { extras: { taxRate: -tax } } : {}),
     costCutProgram: 0,
     buyback: 0,
     debtChange: 0,
@@ -272,7 +288,10 @@ export function autopilotDecisions(state: CompanyState, policy: Policy): Decisio
 
 export interface Resolved {
   decisions: Decisions;
+  /** Standing orders after this quarter's cards. */
   policy: Policy;
+  /** The business units' postures once this quarter has been played. */
+  book: BuBook;
   fx: Fx;
   /** The workforce through this quarter, before the engine plays it. */
   people: QuarterResult;
@@ -335,7 +354,11 @@ export function resolveCards(s: Session, cards: CardState[] = s.cards, preview =
   // The annual plan sets the sales and R&D teams first; a card this quarter can still change them.
   if (isPlanQuarter(s.quarter)) applyPlanPolicy(s.state, s.plan, policy);
   for (const c of cards) applyCardPolicy(s, c, policy);
-  const decisions = autopilotDecisions(s.state, policy);
+  // Each unit's posture scales the budgets for the year, on top of the standing orders.
+  const bus = bookNow(s);
+  const budgets = withPostures(policy, bus);
+  const decisions = autopilotDecisions(s.state, budgets);
+  const book = applyBook(bus, s.state, decisions, s.quarter);
   const fx: Fx = { s, d: decisions, policy, preview, later: [], rivals: [], flags: {}, news: [], wf: {} };
   const sentiment = () => fx.d.extras?.sentiment ?? 0;
   for (const n of s.notes) {
@@ -361,11 +384,11 @@ export function resolveCards(s: Session, cards: CardState[] = s.cards, preview =
     // Tag what this card scheduled with the decision that caused it.
     for (let i = before; i < fx.later.length; i++) (fx.later[i] as Pending).cause = { quarter: s.quarter, title: cardView(s, c).title, choice: choiceLabel(s, c) };
   }
-  const people = applyPeople(s, decisions, policy, fx, s.workforce, s.quarter, {
+  const people = applyPeople(s, decisions, budgets, fx, s.workforce, s.quarter, {
     plan: isPlanQuarter(s.quarter) ? s.plan : undefined,
     running: running(withOrders(s)).length,
   });
-  return { decisions, policy, fx, people };
+  return { decisions, policy, book, fx, people };
 }
 
 /** The Street's setup for the coming quarter, as the briefing shows it: guidance from the last call. */
@@ -384,7 +407,7 @@ export function streetSetup(state: CompanyState, decisions: Decisions) {
  */
 export function closeQuarter(s: Session, call?: CallLog): Session {
   if (s.phase !== 'briefing') return s;
-  const { decisions, policy, fx, people } = resolveCards(s);
+  const { decisions, policy, book, fx, people } = resolveCards(s);
   const callLog: CallLog = { ...(call ?? defaultCall(policy.sandbag)) };
   decisions.call = callInput(callLog);
   policy.sandbag = guideDef(callLog.guide).sandbag;
@@ -456,6 +479,7 @@ export function closeQuarter(s: Session, call?: CallLog): Session {
     kpis: [...s.kpis, kpiSnapshot(s.kpis.at(-1), out.record, out.state, people.stats)],
     workforce: people.wf,
     people: [...s.people, people.stats],
+    book,
     team: closeTeam(s, s.cards),
     teamOrders: emptyTeamOrders(),
     recap: undefined,
@@ -476,6 +500,7 @@ export function closeQuarter(s: Session, call?: CallLog): Session {
         moved,
         call: callLog,
         ...(isPlanQuarter(s.quarter) ? { plan: s.plan, planDefault: s.planDefault } : {}),
+        ...(isReviewQuarter(s.quarter) ? { postures: s.postures } : {}),
         team: s.teamOrders,
         ...(hasTeamOrders(s.teamOrders) ? { teamText: ordersText(s) } : {}),
         forecasts,
@@ -566,6 +591,7 @@ export function startNextQuarter(s: Session, forced?: CardState[]): Session {
     next.planDefault = defaultPlan(s.workforce, s.state, s.quarter, s.policy, team.seats.chro.ratings.competence);
     next.plan = next.planDefault;
   }
+  if (isReviewQuarter(s.quarter)) next.postures = posturesOf(s.book);
   return deal(next, due, forced);
 }
 
@@ -586,6 +612,12 @@ export function calmShocks(x: QuarterShocks): QuarterShocks {
 export function setPlan(s: Session, plan: AnnualPlan): Session {
   if (s.phase !== 'briefing' || !isPlanQuarter(s.quarter)) return s;
   return { ...s, plan };
+}
+
+/** Set a unit's posture at the annual review (first quarters only, before the quarter is reported). */
+export function setPosture(s: Session, unitId: string, posture: Postures[string]): Session {
+  if (s.phase !== 'briefing' || !isReviewQuarter(s.quarter) || !(unitId in s.book)) return s;
+  return { ...s, postures: { ...s.postures, [unitId]: posture } };
 }
 
 /** Set this quarter's team orders (the Team tab). */
@@ -634,7 +666,7 @@ export interface Preview {
  */
 export function forecast(s: Session, cards: CardState[]): Preview {
   const resolved = resolveCards(s, cards, true);
-  let { decisions, people } = resolved;
+  let { decisions, people, book } = resolved;
   const { policy, fx } = resolved;
   const news = decisions.extras?.sentiment ?? 0;
   const run = running(withOrders(s)).length;
@@ -652,11 +684,14 @@ export function forecast(s: Session, cards: CardState[]): Preview {
     if (q === 0) valueAfterQuarter = out.record.fairValuePerShare;
     state = out.state;
     if (q === 3) break;
-    decisions = autopilotDecisions(state, policy);
     const quarter = s.quarter + q + 1;
+    book = bookNow({ book, postures: {}, quarter, state });
+    const budgets = withPostures(policy, book);
+    decisions = autopilotDecisions(state, budgets);
+    book = applyBook(book, state, decisions, quarter);
     const ahead = { ...s, state };
     const plan = isPlanQuarter(quarter) ? defaultPlan(wf, state, quarter, policy, s.team.seats.chro.ratings.competence) : undefined;
-    wf = applyPeople(ahead, decisions, policy, { wf: {} } as Fx, wf, quarter, { plan, running: run }).wf;
+    wf = applyPeople(ahead, decisions, budgets, { wf: {} } as Fx, wf, quarter, { plan, running: run }).wf;
   }
   const leverageAfter = ttmEbitda(state) > 0 ? netDebt(state) / ttmEbitda(state) : 0;
   return { eps4, revenue4, leverageNow, leverageAfter, valueAfterQuarter, news, morale4: wf.morale, later: fx.later.map((l) => ({ kind: l.kind, delay: l.fireAt - s.quarter, chance: l.chance })) };
@@ -690,7 +725,7 @@ export function serialize(s: Session): string {
 export function deserialize(json: string): Session | null {
   try {
     const s = JSON.parse(json) as Session;
-    if (s.version !== SAVE_VERSION || typeof s.seed !== 'number' || !s.state || !Array.isArray(s.rivals) || !Array.isArray(s.initiatives) || !s.workforce || !s.plan || !s.team || !s.teamOrders) return null;
+    if (s.version !== SAVE_VERSION || typeof s.seed !== 'number' || !s.state || !Array.isArray(s.rivals) || !Array.isArray(s.initiatives) || !s.workforce || !s.plan || !s.team || !s.teamOrders || !s.book || !s.postures || !Array.isArray(s.before)) return null;
     if (s.phase === 'call' && !s.call) return null;
     return s;
   } catch {

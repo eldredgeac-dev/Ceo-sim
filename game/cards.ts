@@ -66,9 +66,8 @@ interface CardDef {
   applyQuarter?(c: CardState, choice: string, d: Decisions, state: CompanyState): void;
 }
 
-const SHORT: Record<string, string> = { adhesives: 'Adhesives', materials: 'Materials' };
 const unitName = (id?: string) => COMPANY.units.find((u) => u.id === id)?.name ?? '';
-const unitShort = (id?: string) => SHORT[id ?? ''] ?? unitName(id);
+const unitShort = (id?: string) => COMPANY.units.find((u) => u.id === id)?.short ?? '';
 
 const sign = (x: number) => (x > 0 ? '+' : '−');
 const pctLabel = (x: number) => `${sign(x)}${Math.round(Math.abs(x) * 100)}%`;
@@ -103,22 +102,23 @@ export const PRICE_OVERREACH = 2;
 
 /** The industrial R&D range (share of revenue), as the scoreboard flags it. */
 const RD_RANGE = [0.02, 0.045] as const;
-/** The opening card's levels: Materials R&D trimmed into the range, or Adhesives R&D cut to fund it. */
+/** The opening card's levels: Electronics R&D trimmed into the range, or Industrial R&D cut to fund it. */
 export const RD_TRIM = 0.65;
 export const RD_REFOCUS = 0.75;
 const pctText = (x: number) => `${(x * 100).toFixed(1)}%`;
 
 /** R&D as a share of revenue at the start, by unit and for the company. */
-export function openingRd(s: Session): { adhesives: number; materials: number; total: number; materialsCost: number } {
+export function openingRd(s: Session): { industrial: number; electronics: number; total: number; electronicsCost: number } {
   const rev = (id: string) => s.state.units.find((u) => u.id === id)?.quarterlyRevenue ?? 0;
   const ratio = (id: string) => COMPANY.units.find((u) => u.id === id)?.rdRatio ?? 0;
-  const total = rev('adhesives') + rev('materials');
   const cost = (id: string) => rev(id) * ratio(id) * (s.policy.rd[id] ?? 1);
+  const total = COMPANY.units.reduce((a, u) => a + rev(u.id), 0);
+  const spend = COMPANY.units.reduce((a, u) => a + cost(u.id), 0);
   return {
-    adhesives: ratio('adhesives') * (s.policy.rd.adhesives ?? 1),
-    materials: ratio('materials') * (s.policy.rd.materials ?? 1),
-    total: total > 0 ? (cost('adhesives') + cost('materials')) / total : 0,
-    materialsCost: total > 0 ? cost('materials') / total : 0,
+    industrial: ratio('industrial') * (s.policy.rd.industrial ?? 1),
+    electronics: ratio('electronics') * (s.policy.rd.electronics ?? 1),
+    total: total > 0 ? spend / total : 0,
+    electronicsCost: total > 0 ? cost('electronics') / total : 0,
   };
 }
 
@@ -126,16 +126,18 @@ export function openingRd(s: Session): { adhesives: number; materials: number; t
 export function openingBrief(s: Session): string | null {
   if (s.quarter !== 0 || !s.cards.some((c) => c.kind === 'rdOpening')) return null;
   const r = openingRd(s);
-  return `R&D runs at ${pctText(r.total)} of revenue, above the ${pctText(RD_RANGE[0])}–${pctText(RD_RANGE[1])} industrial range: your predecessor’s bet on Advanced Materials. Deciding what to do with it is your first call.`;
+  return `R&D runs at ${pctText(r.total)} of revenue, above the ${pctText(RD_RANGE[0])}–${pctText(RD_RANGE[1])} industrial range: your predecessor’s bet on Transportation & Electronics. Deciding what to do with it is your first call.`;
 }
 
 /** Why R&D sits where it does, if it is there by the player's own opening call. */
 export function rdFlagContext(s: Session): string | null {
+  const fed = COMPANY.units.filter((u) => s.book[u.id]?.posture === 'invest').map((u) => u.short);
+  if (fed.length) return `Your Invest posture at ${fed.join(' and ')} adds to it.`;
   const first = s.history[0]?.cards.find((c) => c.kind === 'rdOpening');
   if (!first) return null;
   const choice = first.choice ?? 'pass';
-  if (choice === 'pass') return 'Your call in Y1 Q1: you kept the inherited bet on Advanced Materials.';
-  if (choice === 'double') return 'Your call in Y1 Q1: you doubled down on Advanced Materials.';
+  if (choice === 'pass') return 'Your call in Y1 Q1: you kept the inherited bet on Electronics.';
+  if (choice === 'double') return 'Your call in Y1 Q1: you doubled down on Electronics.';
   return null;
 }
 
@@ -262,45 +264,45 @@ export const CARD_DEFS: Record<CardKind, CardDef> = {
       return {
         title: 'The R&D you inherited',
         subtitle: `R&D runs at ${pctText(share.total)} of revenue, above the ${pctText(RD_RANGE[0])}–${pctText(RD_RANGE[1])} industrial range.`,
-        context: 'Opening decision: standing order for both units',
+        context: 'Opening decision: standing order for the R&D budgets',
         headline: 'Decide on the R&D bet you inherited',
         body:
-          `Your predecessor bet on Advanced Materials: it spends ${pctText(share.materials)} of its sales on R&D, against ${pctText(share.adhesives)} at Industrial Adhesives. ` +
+          `Your predecessor bet on Transportation & Electronics: it spends ${pctText(share.electronics)} of its sales on R&D, against ${pctText(share.industrial)} at Safety & Industrial. ` +
           `That puts the company at ${pctText(share.total)}, above the industrial range, and the scoreboard will flag it until you act or own it. ` +
-          'Trimming lifts EPS within the year but slows Materials growth in a year or two. Backing the bet costs EPS now; it pays off only if the pipeline delivers, and the Street gives it credit only while it trusts you.',
+          'Trimming lifts EPS within the year but slows Electronics growth in a year or two. Backing the bet costs EPS now; it pays off only if the pipeline delivers, and the Street gives it credit only while it trusts you.',
         question: 'What to do with it',
         options: [
           {
             id: 'trim',
             label: 'Trim',
-            action: 'Trim Materials R&D into the range',
-            note: `Materials R&D to ${pctText(share.materials * RD_TRIM)} of sales; the company lands near ${pctText(share.total - share.materialsCost * (1 - RD_TRIM))}. EPS up within the year, growth slower later.`,
+            action: 'Trim Electronics R&D into the range',
+            note: `Electronics R&D to ${pctText(share.electronics * RD_TRIM)} of sales; the company lands near ${pctText(share.total - share.electronicsCost * (1 - RD_TRIM))}. EPS up within the year, growth slower later.`,
           },
           {
             id: 'refocus',
             label: 'Refocus',
-            action: 'Fund Materials by cutting Adhesives R&D',
-            note: `Keeps the Materials bet and pays for it by cutting Adhesives R&D to ${pctText(share.adhesives * RD_REFOCUS)} of sales. Inside the range; Adhesives growth slips over time.`,
+            action: 'Fund Electronics by cutting Industrial R&D',
+            note: `Keeps the Electronics bet and pays for it by cutting Industrial R&D to ${pctText(share.industrial * RD_REFOCUS)} of sales. Inside the range; Industrial growth slips over time.`,
           },
           {
             id: 'double',
             label: 'Double down',
-            action: 'Raise Materials R&D another 30%',
+            action: 'Raise Electronics R&D another 30%',
             note: 'A bigger bet: more launches if it works, lower EPS for a year or more, and a flag that stays on.',
           },
         ],
         passLabel: 'Keep the bet',
         passSummary: `Kept the inherited R&D bet (${pctText(share.total)} of revenue)`,
         voices: [
-          { who: 'cto', text: 'Materials has two programs that could become real businesses. Cut now and we hand them to Ostrander.' },
+          { who: 'cto', text: 'Electronics has two programs that could become real businesses. Cut now and we hand them to Ostrander.' },
           { who: 'cfo', text: 'We spend more on R&D than anyone we compare with. Either the Street sees the pipeline, or it sees the margin gap.' },
         ],
       };
     },
     applyPolicy: (_c, choice, p) => {
-      if (choice === 'trim') p.rd.materials = RD_TRIM;
-      else if (choice === 'refocus') p.rd.adhesives = RD_REFOCUS;
-      else if (choice === 'double') p.rd.materials = 1.3;
+      if (choice === 'trim') p.rd.electronics = RD_TRIM;
+      else if (choice === 'refocus') p.rd.industrial = RD_REFOCUS;
+      else if (choice === 'double') p.rd.electronics = 1.3;
     },
   },
 
@@ -342,7 +344,7 @@ export const CARD_DEFS: Record<CardKind, CardDef> = {
       title: 'Cut overhead?',
       subtitle: 'The COO has a restructuring plan ready.',
       context: 'One-off program: charge this quarter, savings after',
-      headline: 'Cut overhead across both units',
+      headline: 'Cut overhead across every unit',
       body: 'A restructuring takes out SG&A for good, after a one-time charge the Street mostly looks through. Deep cuts drain morale, and a run-down organization has more recalls and grows slower.',
       question: 'How much of the excess overhead',
       options: [

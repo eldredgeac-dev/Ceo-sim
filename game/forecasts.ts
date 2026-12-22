@@ -18,7 +18,7 @@ import { CAP_GROUPS, cardView, categoryOf, isCore, type CardKind } from './cards
 import type { Category } from './events';
 import { ROLES, ROLE_INFO, hasTrait, market, normalOf, seat, shownRating, type Exec, type Rec, type Role, type Team } from './execs';
 import { INITIATIVES, cannotStart, freeSlots, initiativeDef, previewLuck, type Orders } from './initiatives';
-import { ENGINE, TENURE_QUARTERS, forecast, setOrders, type CardState, type Preview, type Session } from './session';
+import { COMPANY, ENGINE, TENURE_QUARTERS, forecast, setOrders, type CardState, type Preview, type Session } from './session';
 
 // ------------------------------------------------------------------ who reads what
 
@@ -147,6 +147,7 @@ export const RISK_TEXT: Record<string, { good: boolean; text: string }> = {
   catchUp: { good: true, text: 'you win the share back' },
   localPlant: { good: true, text: 'the local plant opens' },
   taxRuling: { good: false, text: 'you owe the full claim' },
+  taxChallenge: { good: false, text: 'the tax authority strikes the structure down' },
   activistReturns: { good: false, text: 'the activist comes back for more' },
   pensionCall: { good: false, text: 'the pension gap gets funded at twice the cost' },
   rateShock: { good: false, text: 'rates bite on floating debt' },
@@ -179,7 +180,7 @@ function truthOf(s: Session, card: CardState, options: string[]): Truth {
     byState = new Map();
     truthCache.set(s.state, byState);
   }
-  const key = `${card.id}|${JSON.stringify(s.orders)}|${JSON.stringify(s.plan)}|${ROLES.map((r) => s.team.seats[r].id).join(',')}|${JSON.stringify(s.teamOrders)}|${s.cards.map((c) => c.id).join(',')}`;
+  const key = `${card.id}|${JSON.stringify(s.orders)}|${JSON.stringify(s.plan)}|${JSON.stringify(s.postures)}|${ROLES.map((r) => s.team.seats[r].id).join(',')}|${JSON.stringify(s.teamOrders)}|${s.cards.map((c) => c.id).join(',')}`;
   const hit = byState.get(key);
   if (hit) return hit;
   // Other cards as dealt: the read of one card doesn't move when you decide another.
@@ -450,8 +451,7 @@ export const PROGRAM_VALUE: Record<string, number> = {
 };
 
 function menu(): { defId: string; unitId?: string }[] {
-  const units = ['adhesives', 'materials'];
-  return INITIATIVES.flatMap((d) => (d.scope === 'unit' ? units.map((u) => ({ defId: d.id, unitId: u })) : [{ defId: d.id }]));
+  return INITIATIVES.flatMap((d) => (d.scope === 'unit' ? COMPANY.units.map((u) => ({ defId: d.id, unitId: u.id })) : [{ defId: d.id }]));
 }
 
 /**

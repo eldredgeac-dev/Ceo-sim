@@ -5,7 +5,8 @@
  */
 import { initiativeId, initiativeTitle, type Orders } from './initiatives';
 import { dollars, quarterShort } from './format';
-import { closeQuarter, newSession, startNextQuarter, type QuarterLog, type Session } from './session';
+import { postureDef } from './bu';
+import { COMPANY, closeQuarter, newSession, startNextQuarter, type QuarterLog, type Session } from './session';
 import { defaultCall, guideDef, type CallLog } from './call';
 import { ANALYSTS } from './people';
 import { planSummary, samePlan } from './workforce';
@@ -20,6 +21,7 @@ export type Mutation =
   | { initiativeId: string }
   | { callQuarter: number; part: 'guide' | 'answers' }
   | { planQuarter: number }
+  | { buUnit: string; from: number }
   | { teamQuarter: number }
   | { neutralTeam: true };
 
@@ -56,10 +58,13 @@ export function replayFrom(from: Session, history: QuarterLog[], upTo: number, m
     if (m && 'cardId' in m) cards = cards.map((c) => (c.id === m.cardId ? { ...c, choice: 'pass' } : c));
     // The annual plan as logged, or (when it is the choice taken back) the CHRO's default for that briefing.
     const plan = m && 'planQuarter' in m && m.planQuarter === s.quarter ? s.planDefault : (log.plan ?? s.plan);
+    // The unit postures as reviewed, or (when one is taken back) that unit on Maintain from then on.
+    let postures = log.postures ?? s.postures;
+    if (m && 'buUnit' in m && s.quarter >= m.from) postures = { ...postures, [m.buUnit]: 'maintain' };
     // Team orders as logged, or none (when they are the choice taken back).
     const teamOrders: TeamOrders = m && 'teamQuarter' in m && m.teamQuarter === s.quarter ? emptyTeamOrders() : (log.team ?? emptyTeamOrders());
     const neutral = m && 'neutralTeam' in m ? { neutralTeam: true } : {};
-    s = closeQuarter({ ...s, ...neutral, cards, plan, teamOrders, orders: mutateOrders(log.orders, s.quarter, m) }, mutateCall(log.call, s.quarter, m));
+    s = closeQuarter({ ...s, ...neutral, cards, plan, postures, teamOrders, orders: mutateOrders(log.orders, s.quarter, m) }, mutateCall(log.call, s.quarter, m));
     if (s.quarter >= upTo) return s;
     s = startNextQuarter(s, history[s.quarter]!.cards);
   }
@@ -74,7 +79,7 @@ export interface RecapItem {
   id: string;
   /** Quarter the choice was made (0-based). */
   quarter: number;
-  kind: 'initiative' | 'card' | 'guidance' | 'call' | 'plan' | 'team';
+  kind: 'initiative' | 'card' | 'guidance' | 'call' | 'plan' | 'team' | 'bu';
   /** Decided or started by an exec on autopilot (their title), not by you. */
   by?: string;
   title: string;
@@ -107,6 +112,12 @@ export function recapTargets(s: Session): { id: string; quarter: number; kind: R
     if (a.status === 'killed' && (a.ended ?? 0) < s.quarter - 4) continue;
     const t = { id: a.id, quarter: a.start, kind: 'initiative' as const, title: initiativeTitle(a), status: a.status, m: { initiativeId: a.id }, ...(a.by ? { by: ROLE_INFO[a.by].title } : {}) };
     out.push(a.unitId ? { ...t, unitId: a.unitId } : t);
+  }
+  // Each unit's posture, against running it on Maintain since it was set.
+  for (const [id, b] of Object.entries(s.book)) {
+    if (b.since < 0 || b.posture === 'maintain' || b.posture === 'exit') continue;
+    const unit = COMPANY.units.find((u) => u.id === id)!.short;
+    out.push({ id: `bu-${id}-${b.since}`, quarter: b.since, kind: 'bu', title: `${unit}: ${postureDef(b.posture).label} posture`, unitId: id, m: { buUnit: id, from: b.since } });
   }
   // The team you have now vs an average one at baseline pay: its direct effects and its cost (M4).
   out.push({ id: 'team-effect', quarter: 0, kind: 'team', title: 'Your executive team vs an average one (their effects on the business and their pay)', m: { neutralTeam: true } });

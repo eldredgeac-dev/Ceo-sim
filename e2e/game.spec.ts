@@ -18,6 +18,9 @@ const throughCall = async (page: Page) => {
   }
   await expect(page.getByTestId('wrap-move')).toBeVisible();
   await page.getByTestId('wrap-next').click();
+  // Where growth came from, then "Your decisions at work".
+  await expect(page.getByTestId('eps-bridge')).toBeVisible();
+  await page.getByTestId('bridge-next').click();
 };
 
 /** Close the quarter on autopilot and go through the call and results. */
@@ -150,6 +153,8 @@ test('the quarter plays through the earnings call and "What moved the stock"', a
   await expect(page.getByTestId('cred-score')).toHaveText(/^\d+$/);
   await noSideways(page);
   await page.getByTestId('wrap-next').click();
+  await expect(page.getByText('Where growth came from')).toBeVisible();
+  await page.getByTestId('bridge-next').click();
   await expect(page.getByText('Your decisions at work')).toBeVisible();
   // The guide and the call are measured like any other decision.
   await expect(page.getByTestId('recap-item').filter({ hasText: 'Guidance: stretch' })).toBeVisible();
@@ -395,11 +400,65 @@ test('the Team tab shows six execs; a hire from the market joins the next quarte
 });
 
 test('the recap shows each exec’s forecast against what happened, and autopilot calls by exec', async ({ page }) => {
-  await start(page, 33); // a world where the CMO acts on an undecided card
+  await start(page, 24); // a world where the CTO acts on an undecided card
 
   await page.getByTestId('close-quarter').click();
   await throughCall(page);
   await expect(page.getByTestId('forecast-row')).toHaveCount(6);
   await expect(page.getByTestId('by-exec').first()).toContainText('on autopilot');
   await noSideways(page);
+});
+
+test('the growth bridges add up on screen, over all three periods', async ({ page }) => {
+  await start(page);
+  await playQuarter(page);
+  await page.getByTestId('close-quarter').click();
+  await page.getByTestId('open-line').click();
+  for (let i = 0; i < 3; i++) {
+    await page.getByTestId('answer').first().click();
+    const label = (await page.getByTestId('call-next').textContent()) ?? '';
+    await page.getByTestId('call-next').click();
+    if (label.includes('Close')) break;
+  }
+  await page.getByTestId('wrap-next').click();
+  const num = (s: string | null) => Number(s!.replace(/[$,M+]/g, '').replace('−', '-'));
+  for (const period of ['quarter', 'year', 'tenure']) {
+    await page.getByTestId(`period-${period}`).click();
+    await expect(page.getByTestId(`period-${period}`)).toHaveAttribute('aria-pressed', 'true');
+    for (const id of ['eps-bridge', 'unit-bridge', 'driver-bridge']) {
+      const bars = await page.getByTestId(`${id}-row`).locator('strong').allTextContents();
+      const from = num(await page.getByTestId(`${id}-from`).textContent());
+      const to = num(await page.getByTestId(`${id}-to`).textContent());
+      expect(bars.map(num).reduce((a, x) => a + x, 0)).toBeCloseTo(to - from, 6);
+      expect(num(await page.getByTestId(`${id}-total`).textContent())).toBeCloseTo(to - from, 6);
+    }
+    await noSideways(page);
+  }
+  await expect(page.getByTestId('unit-bridge-row')).toHaveCount(3);
+  await expect(page.getByTestId('eps-split')).toContainText('financial engineering');
+});
+
+test('the annual unit review sets postures, and the unit cards show them', async ({ page }) => {
+  await start(page);
+  await page.getByTestId('units-card').click();
+  await expect(page.getByTestId('review-unit')).toHaveCount(3);
+  const unit = page.locator('[data-testid="review-unit"][data-unit="electronics"]');
+  await expect(unit.getByTestId('posture-maintain')).toHaveAttribute('aria-pressed', 'true');
+  await unit.getByTestId('posture-invest').click();
+  await expect(unit.getByTestId('posture-invest')).toHaveAttribute('aria-pressed', 'true');
+  await expect(unit.getByTestId('budget-shift')).toContainText(/R&D \+\$\d+M/);
+  await expect(page.getByTestId('review-eps')).toContainText('−');
+  await noSideways(page);
+  await page.getByTestId('review-done').click();
+  await expect(page.getByTestId('units-card')).toContainText('Electronics: invest');
+  await playQuarter(page);
+  // The review comes once a year.
+  await expect(page.getByTestId('units-card')).toHaveCount(0);
+  await page.getByRole('navigation', { name: 'Sections' }).getByRole('button', { name: 'Company' }).click();
+  await expect(page.getByTestId('bu-card')).toHaveCount(3);
+  await expect(page.locator('[data-testid="bu-card"][data-unit="electronics"]').getByTestId('bu-posture')).toHaveText('Invest');
+  await expect(page.locator('[data-testid="bu-card"][data-unit="consumer"]').getByTestId('bu-stage')).toHaveText('Declining');
+  await noSideways(page);
+  await page.getByTestId('bridges-link').click();
+  await expect(page.getByTestId('eps-bridge')).toBeVisible();
 });

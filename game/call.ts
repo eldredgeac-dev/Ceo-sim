@@ -8,6 +8,7 @@
 import { DEFAULT_SANDBAG } from '../engine/sim';
 import type { GuideRead } from '../engine/street';
 import type { CallInput, EventKind, QuarterRecord } from '../engine/types';
+import { epsBridge } from '../engine/bridge';
 import { Rng } from '../engine/rng';
 import { industrialCompany as COMPANY } from '../data/industrial';
 import { ANALYSTS, type AnalystId } from './people';
@@ -263,7 +264,7 @@ function promise(c: Ctx, a: AnalystId, label: (by: string) => string, p: { kind:
 }
 
 const EVENT_NAME: Record<EventKind, string> = { litigation: 'litigation charge', recall: 'product recall', programFailure: 'failed program' };
-const unitShort = (id?: string) => (id === 'adhesives' ? 'Adhesives' : id === 'materials' ? 'Materials' : 'the unit');
+const unitShort = (id?: string) => COMPANY.units.find((u) => u.id === id)?.short ?? 'the unit';
 
 interface QuestionDef {
   id: string;
@@ -276,6 +277,17 @@ interface QuestionDef {
 const rivalMovesNow = (c: Ctx) => c.s.rivals.flatMap((r) => r.moves.filter((m) => m.quarter === c.q).map((m) => ({ rival: r, move: m })));
 const runningPrograms = (c: Ctx) => c.s.initiatives.map((a, i) => ({ a, i })).filter(({ a }) => a.status === 'running');
 const programEnd = (a: { start: number; defId: string }) => a.start + initiativeDef(a.defId).duration - 1;
+
+/** Did buybacks, tax and one-timers make up most of a real rise in EPS? */
+export const lowQuality = (r: QuarterRecord) => r.quality.growth > 0.02 && r.quality.share >= 0.5;
+
+/** The biggest engineered source of this year's EPS growth, in words. */
+function qualitySource(c: Ctx): string {
+  const then = c.yearAgo?.point ?? c.s.before.at(c.q - 4)!;
+  const bars = epsBridge(then, c.r.point).bars.filter((b) => b.kind === 'engineering' && b.value > 0).sort((x, y) => y.value - x.value);
+  const name: Partial<Record<(typeof bars)[number]['id'], string>> = { shares: 'a smaller share count', tax: 'a lower tax rate', oneTime: 'one-time items' };
+  return bars.slice(0, 2).map((b) => name[b.id]!).join(' and ') || 'not from operations';
+}
 
 const QUESTIONS: QuestionDef[] = [
   {
@@ -302,6 +314,23 @@ const QUESTIONS: QuestionDef[] = [
         answers: [
           candid(c, a, 'The reserve may grow; we’ll update you', -0.008, 0.05),
           spin(c, a, 'One-time, and fully behind us', { kind: 'spinEvent', k: 3 }, 0.015),
+        ],
+      };
+    },
+  },
+  {
+    // EPS grew, but mostly from the share count, the tax rate or one-timers (engine/bridge.ts epsQuality).
+    id: 'epsQuality',
+    analysts: ['priya', 'elena'],
+    priority: (c) => (lowQuality(c.r) ? 4.2 : 0),
+    build: (c, a) => {
+      const x = c.r.quality;
+      return {
+        text: `“EPS is up ${pct(x.growth, 0)} on last year, but by my math ${x.share >= 0.995 ? 'all' : pct(x.share, 0)} of that is ${qualitySource(c)}. Where is the growth in the business itself?”`,
+        answers: [
+          candid(c, a, 'Fair. Operations have to carry more of it', -0.006, 0.045),
+          spin(c, a, 'EPS is EPS, and capital returns are part of the story', { kind: 'spinRevenue', k: 2, data: 0 }, 0.01, -0.03),
+          ...promise(c, a, (by) => `Revenue grows 2% by ${by}`, { kind: 'promiseRevenue', k: 3, data: c.r.income.revenue * 1.02 }),
         ],
       };
     },

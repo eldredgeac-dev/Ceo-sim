@@ -99,9 +99,11 @@ export const SCALE_RISK = 0.05;
 // ------------------------------------------------------------------ helpers
 
 const totalRevenue = (s: Session) => s.state.units.reduce((a, u) => a + 4 * u.quarterlyRevenue, 0);
-/** A $M amount scaled to the company's size (base is for $10B of revenue), rounded to $5M. */
-export const sized = (s: Session, base: number) => (base <= 0 ? 0 : Math.max(5, Math.round((base * totalRevenue(s)) / 10000 / 5) * 5));
+/** A $M amount scaled to the company's size (base is for $10B of revenue), rounded to $1M. */
+export const sized = (s: Session, base: number) => (base <= 0 ? 0 : Math.max(1, Math.round((base * totalRevenue(s)) / 10000)));
 const unitRev = (s: Session, id?: string) => 4 * (s.state.units.find((u) => u.id === id)?.quarterlyRevenue ?? 0);
+/** A unit program's cost scales with the unit it targets: a small unit is cheaper to change, but not in proportion. */
+export const unitCostScale = (s: Session, id?: string) => (id ? 0.25 + (0.75 * COMPANY.units.length * unitRev(s, id)) / Math.max(1, totalRevenue(s)) : 1);
 const allUnits = () => COMPANY.units.map((u) => u.id);
 const units = (a: Initiative) => (a.unitId ? [a.unitId] : allUnits());
 const pts = (x: number) => `${(x * 100).toFixed(1)} pt`;
@@ -113,59 +115,59 @@ export const INITIATIVES: InitiativeDef[] = [
   {
     id: 'pricing',
     name: 'Pricing excellence',
-    blurb: 'Deal desk, price waterfalls and discount discipline across both units.',
-    scope: 'company',
+    blurb: 'Deal desk, price waterfalls and discount discipline in one unit.',
+    scope: 'unit',
     duration: 4,
-    upfront: 10,
-    perQuarter: 8,
+    upfront: 6,
+    perQuarter: 5,
     risk: 0.15,
     milestones: [
       { at: 1, text: 'Deal desk set up' },
       { at: 2, text: 'Price waterfall mapped', gate: true },
       { at: 3, text: 'New price lists live' },
     ],
-    payoff: () => `About +1.2% realized price and ${pts(0.003)} of gross margin from less leakage. If it lands badly, customers push back and shop around.`,
+    payoff: () => `About +2% realized price in the unit and ${pts(0.005)} of gross margin from less leakage. If it lands badly, customers push back and shop around.`,
     failure: 'Sales pushes back and the new lists never stick. The costs are sunk.',
     effects: (fx, a, k, m) => {
       if (k !== 3) return;
       for (const u of units(a)) {
-        price(fx, u, 0.012 * m);
-        shock(fx, u, 'margin', 0.003 * m);
+        price(fx, u, 0.02 * m);
+        shock(fx, u, 'margin', 0.005 * m);
         // A clumsy rollout: key accounts take the new lists as a reason to re-bid.
-        if (m < 0.6) shock(fx, u, 'shareLoss', 0.035);
+        if (m < 0.6) shock(fx, u, 'shareLoss', 0.06);
       }
     },
   },
   {
     id: 'lean',
     name: 'Lean ops / 80-20',
-    blurb: 'Exit the unprofitable tail of products and customers, then re-lay the plants.',
-    scope: 'company',
+    blurb: 'Exit the unprofitable tail of products and customers, then re-lay the plants, one unit at a time.',
+    scope: 'unit',
     duration: 6,
-    upfront: 25,
-    perQuarter: 12,
+    upfront: 15,
+    perQuarter: 7,
     risk: 0.2,
     milestones: [
       { at: 1, text: 'Profit by product line mapped' },
       { at: 3, text: 'Tail products exited', gate: true },
       { at: 5, text: 'Plants re-laid out' },
     ],
-    payoff: () => `Gives up about 3% of volume, then adds ${pts(0.016)} of gross margin and trims SG&A.`,
+    payoff: () => `Gives up about 5% of the unit’s volume, then adds ${pts(0.028)} of gross margin and trims SG&A.`,
     failure: 'The tail is cut but the plants never get simpler. You lose the volume without the margin.',
     effects: (fx, a, k, m) => {
       for (const u of units(a)) {
         if (k === 3) {
-          shock(fx, u, 'volume', -0.03);
-          shock(fx, u, 'health', -0.03);
+          shock(fx, u, 'volume', -0.05);
+          shock(fx, u, 'health', -0.04);
         }
         if (k === 5) {
-          shock(fx, u, 'margin', 0.016 * m);
-          shock(fx, u, 'sga', -0.004 * m);
+          shock(fx, u, 'margin', 0.028 * m);
+          shock(fx, u, 'sga', -0.007 * m);
         }
       }
     },
     onFail: (fx, a) => {
-      for (const u of units(a)) shock(fx, u, 'volume', -0.02);
+      for (const u of units(a)) shock(fx, u, 'volume', -0.035);
     },
   },
   {
@@ -350,7 +352,7 @@ export const INITIATIVES: InitiativeDef[] = [
   {
     id: 'platform',
     name: 'R&D platform bet',
-    blurb: 'A new materials platform: years of spend, a big prize if it works.',
+    blurb: 'A new technology platform: years of spend, a big prize if it works.',
     scope: 'unit',
     duration: 8,
     upfront: 0,
@@ -361,14 +363,14 @@ export const INITIATIVES: InitiativeDef[] = [
       { at: 5, text: 'Platform proof of concept', gate: true },
       { at: 7, text: 'First platform products ship' },
     ],
-    payoff: (s, unitId) => `+1.5 pts of annual growth in the unit and 2% volume at launch (${money(0.02 * unitRev(s, unitId))} a year).`,
+    payoff: (s, unitId) => `+1.8 pts of annual growth in the unit and 2.5% volume at launch (${money(0.025 * unitRev(s, unitId))} a year).`,
     failure: 'The proof of concept fails. The pipeline takes the write-down.',
     effects: (fx, a, k, m) => {
       const u = a.unitId!;
       if (k < 7) shock(fx, u, 'pipeline', 0.04);
       if (k === 7) {
-        shock(fx, u, 'trend', 0.015 * m);
-        shock(fx, u, 'volume', 0.02 * m);
+        shock(fx, u, 'trend', 0.018 * m);
+        shock(fx, u, 'volume', 0.025 * m);
       }
     },
     onFail: (fx, a) => shock(fx, a.unitId!, 'pipeline', -0.15),
@@ -399,23 +401,23 @@ export const INITIATIVES: InitiativeDef[] = [
   {
     id: 'customer',
     name: 'Customer experience program',
-    blurb: 'Lead times, on-time delivery and a single service desk for key accounts.',
-    scope: 'company',
+    blurb: 'Lead times, on-time delivery and a single service desk for one unit’s key accounts.',
+    scope: 'unit',
     duration: 4,
-    upfront: 5,
-    perQuarter: 12,
+    upfront: 3,
+    perQuarter: 8,
     risk: 0.15,
     milestones: [
       { at: 1, text: 'Service desk live' },
       { at: 2, text: 'Lead times cut', gate: true },
       { at: 3, text: 'On-time delivery above 95%' },
     ],
-    payoff: () => 'Wins about 1.5% share in both units over the following year and lifts morale.',
+    payoff: () => 'Wins about 2.7% share in the unit over the following year and lifts morale.',
     failure: 'Lead times don’t move. Customers notice the promise more than the change.',
     effects: (fx, a, k, m) => {
       if (k !== 3) return;
       for (const u of units(a)) {
-        shock(fx, u, 'shareLoss', -0.015 * m);
+        shock(fx, u, 'shareLoss', -0.027 * m);
         shock(fx, u, 'health', 0.02);
       }
     },
@@ -503,13 +505,18 @@ export const payoffMultiple = (a: Initiative) => PAYOFF_SCALE * a.luck * (a.scal
 /** What a program delivers against its plan, before luck (tuned so running programs keeps pace with the rivals' own). */
 export const PAYOFF_SCALE = 0.75;
 
+/** Unit programs were priced for a unit half the company's size; the average unit is now a third of it. */
+const UNIT_COST = 0.75;
+const programSize = (s: Session, unitId?: string) => (unitId ? UNIT_COST * unitCostScale(s, unitId) : 1);
+
 /** Cost of one quarter of the program ($M). */
 export function quarterCost(s: Session, a: Initiative, k: number): { opex: number; capex: number } {
   const def = initiativeDef(a.defId);
   const scaled = a.scale > 1 && a.scaledAt !== undefined && s.quarter >= a.scaledAt ? SCALE_COST : 1;
-  let opex = sized(s, def.perQuarter) * scaled;
-  if (k === 0) opex += sized(s, def.upfront);
-  const capex = def.capex && def.capex.at === k ? sized(s, def.capex.amount) * (a.scale > 1 ? 1.25 : 1) : 0;
+  const size = programSize(s, a.unitId);
+  let opex = sized(s, def.perQuarter * size) * scaled;
+  if (k === 0) opex += sized(s, def.upfront * size);
+  const capex = def.capex && def.capex.at === k ? sized(s, def.capex.amount * size) * (a.scale > 1 ? 1.25 : 1) : 0;
   return { opex, capex };
 }
 
@@ -582,14 +589,13 @@ export function progress(s: Session, a: Initiative): { done: number; total: numb
 export function initiativeTitle(a: Initiative): string {
   const def = initiativeDef(a.defId);
   if (!a.unitId) return def.name;
-  const short = a.unitId === 'adhesives' ? 'Adhesives' : a.unitId === 'materials' ? 'Materials' : a.unitId;
-  return `${def.name}: ${short}`;
+  return `${def.name}: ${COMPANY.units.find((u) => u.id === a.unitId)?.short ?? a.unitId}`;
 }
 
-/** Total plan cost ($M) of a program at today's size. */
-export function planCost(s: Session, def: InitiativeDef): { opex: number; capex: number } {
-  return {
-    opex: sized(s, def.upfront) + sized(s, def.perQuarter) * def.duration,
-    capex: def.capex ? sized(s, def.capex.amount) : 0,
-  };
+/** Plan costs ($M) of a program at today's size: up front, each quarter, any capex, and the running total. */
+export function planCost(s: Session, def: InitiativeDef, unitId?: string): { upfront: number; perQuarter: number; opex: number; capex: number } {
+  const size = programSize(s, unitId);
+  const upfront = sized(s, def.upfront * size);
+  const perQuarter = sized(s, def.perQuarter * size);
+  return { upfront, perQuarter, opex: upfront + perQuarter * def.duration, capex: def.capex ? sized(s, def.capex.amount * size) : 0 };
 }

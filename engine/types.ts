@@ -6,6 +6,8 @@ export type MacroRegime = 'expansion' | 'late' | 'recession' | 'recovery';
 export interface BusinessUnitConfig {
   id: string;
   name: string;
+  /** Name used in running text and on small screens. */
+  short: string;
   /** Starting annual revenue. */
   annualRevenue: number;
   /** Long-run organic growth once mature. */
@@ -107,6 +109,8 @@ export interface EngineParams {
   legalReservePayout: number; // per quarter, share of the reserve paid in cash
   // Capacity
   capacityMarginPenalty: number; // gross margin lost per unit of capacity shortfall
+  // Tax
+  taxRateVol: number; // s.d. of one quarter's effective tax rate (discrete items)
   // Finance
   baseSpread: number;
   maxLeverageForBuybacks: number; // net debt / EBITDA covenant on buybacks
@@ -167,6 +171,26 @@ export interface StreetParams {
   /** Below this credibility the Street derates the multiple ("show-me story"). */
   credibilityDiscountStart: number;
   credibilityDiscountSlope: number; // multiple turns per unit of credibility below the start
+  /** Sum of the parts: multiple turns per 1.00 of a unit's expected growth above the company's. */
+  partsGrowthSlope: number;
+  /** Sum of the parts: multiple turns per 1.00 of a unit's EBITDA margin above `partsReferenceMargin`. */
+  partsMarginSlope: number;
+  partsReferenceMargin: number;
+  /** Most a unit's own multiple can sit above or below the company's (turns). */
+  partsMaxSpread: number;
+  /** Share of a unit's promised growth the Street pays for ahead of time, at full credibility (run-down units are marked in full). */
+  partsOutlookCredit: number;
+  /** Growth about to be lost counts this many times over, right away. */
+  partsOutlookFear: number;
+  /**
+   * EPS quality: multiple turns lost per 1.00 of year-over-year EPS growth that came from share count,
+   * tax or one-timers. Phases in as their share of the growth goes from `qualityShareStart` to `qualityShareFull`.
+   */
+  qualitySlope: number;
+  qualityShareStart: number;
+  qualityShareFull: number;
+  /** EPS growth beyond this adds no further discount. */
+  qualityGrowthClip: number;
 }
 
 export type EventKind = 'litigation' | 'recall' | 'programFailure';
@@ -214,6 +238,48 @@ export interface BusinessUnitState {
   trendDrift: number;
   /** Gross-margin drift (input costs / pricing power), redrawn each Q1. */
   marginDrift: number;
+  /** Quarterly volume bought through acquisitions so far (cumulative, at starting prices). */
+  acquired?: number;
+}
+
+/** One unit in one quarter, as the growth bridges and the sum of the parts read it. */
+export interface UnitPoint {
+  id: string;
+  revenue: number;
+  volume: number;
+  price: number;
+  /** Cumulative acquired quarterly volume (see BusinessUnitState.acquired). */
+  acquired: number;
+  /** Before D&A and corporate costs. */
+  ebitda: number;
+  /** After D&A, before corporate costs. */
+  ebit: number;
+}
+
+/** One quarter's results, compact: everything an EPS or revenue bridge needs from either end. */
+export interface PeriodPoint {
+  revenue: number;
+  cogs: number;
+  depreciation: number;
+  rd: number;
+  /** SG&A without one-off operating items. */
+  sga: number;
+  /** Interest expense less interest income. */
+  interest: number;
+  /** Effective tax rate on income before impairments. */
+  taxRate: number;
+  /** One-off operating items (inside adjusted EPS), restructuring and special charges, pre-tax; negative = a gain. */
+  oneOffOpex: number;
+  charges: number;
+  /** Goodwill impairment (not deductible). */
+  impairment: number;
+  shares: number;
+  /** Cumulative effect on average shares of buybacks (positive = retired) and of grants vesting. */
+  bought: number;
+  issued: number;
+  eps: number;
+  adjustedEps: number;
+  units: UnitPoint[];
 }
 
 export interface TrailingPoint {
@@ -222,6 +288,7 @@ export interface TrailingPoint {
   volume?: number;
   adjEps: number;
   adjEbitda: number;
+  point: PeriodPoint;
 }
 
 export interface BalanceSheet {
@@ -257,6 +324,10 @@ export interface IncomeStatement {
   depreciation: number;
   /** Stock-based compensation inside SG&A (non-cash). */
   sbc?: number;
+  /** One-off operating items inside SG&A (negative = a gain). */
+  oneOffOpex: number;
+  /** Effective tax rate on income before impairments. */
+  taxRate: number;
   ebit: number;
   interestExpense: number;
   interestIncome: number;
@@ -268,7 +339,7 @@ export interface IncomeStatement {
   /** EPS excluding restructuring, special charges and impairment (what the Street models). */
   adjustedEps: number;
   adjustedEbitda: number;
-  byUnit: { id: string; revenue: number; ebit: number }[];
+  byUnit: { id: string; revenue: number; ebit: number; ebitda: number }[];
 }
 
 export interface CashFlowStatement {
@@ -317,6 +388,23 @@ export interface ValuationInputs {
   credibility: number;
   /** Quarterly R&D above baseline; partly treated as investment rather than expense. */
   excessRd: number;
+  /** Sum of the parts: turns added (or lost) because of which units earn the EBITDA. */
+  mix: number;
+  /** Low-quality EPS growth (share count, tax, one-timers) the Street won't pay for, as a growth rate. */
+  lowQuality: number;
+}
+
+/** One unit in the Street's sum of the parts. */
+export interface PartValue {
+  id: string;
+  /** The Street's expected growth for the unit. */
+  growth: number;
+  /** Trailing EBITDA margin before corporate costs. */
+  margin: number;
+  /** Share of the company's EBITDA. */
+  weight: number;
+  /** Turns above or below the company multiple. */
+  spread: number;
 }
 
 /** The log sentiment move of one quarter, split by cause (before the soft cap). */
@@ -374,6 +462,8 @@ export interface StreetState {
   fairValuePerShare: number;
   /** Inputs of the last valuation (the baseline for explaining the next move). */
   valuation: ValuationInputs;
+  /** The sum of the parts behind the last valuation. */
+  parts: PartValue[];
 }
 
 export interface CompanyState {
@@ -385,12 +475,27 @@ export interface CompanyState {
   balance: BalanceSheet;
   sharesOutstanding: number;
   dividendPerShare: number;
+  /** Cumulative effect on average shares of buybacks and of employee grants (for the share-count bar). */
+  sharesBought?: number;
+  sharesIssued?: number;
   street: StreetState;
   /** Street-visible trailing results, newest last (seeded with a synthetic prior year). */
   trailing: TrailingPoint[];
   /** Units of stock held by a buy-and-hold investor who started with 1 share (dividends reinvested). */
   tsrUnits: number;
   initialPrice: number;
+}
+
+/** How much of the year-over-year EPS growth the Street treats as financial engineering. */
+export interface EpsQuality {
+  /** Adjusted EPS growth over the same quarter last year. */
+  growth: number;
+  /** The part of it from share count, tax and one-off items. */
+  financial: number;
+  /** Their share of the growth, 0..1 (0 when EPS didn't grow). */
+  share: number;
+  /** Growth the Street won't pay for (0 when enough of it is operating). */
+  discounted: number;
 }
 
 export interface QuarterRecord {
@@ -437,6 +542,9 @@ export interface QuarterRecord {
   sentimentMove: SentimentMove;
   /** Log price move before the soft cap (the cap scales every cause alike). */
   rawLogMove: number;
+  /** The quarter's results for the growth bridges, and how the Street read the quality of its EPS growth. */
+  point: PeriodPoint;
+  quality: EpsQuality;
 }
 
 export interface UnitDecision {
@@ -547,6 +655,13 @@ export interface DecisionExtras {
    * as investment, like R&D above baseline (more so when it trusts management).
    */
   investment?: number;
+  /** Change in this quarter's effective tax rate (-0.03 = 3 points lower). */
+  taxRate?: number;
+  /**
+   * Growth (a year) each unit's announced strategy should still add or cost, before it shows in results.
+   * The Street marks a run-down unit down at once; it pays for promised growth only partly.
+   */
+  outlook?: Record<string, number>;
   /** Working-capital days taken out (half from receivables, half from inventory) while it is passed. */
   wcDays?: number;
 }
@@ -567,4 +682,5 @@ export interface QuarterShocks {
   eventSeverity: number; // standard normal
   sentiment: number; // standard normal (company-specific)
   market: number; // standard normal (market-wide)
+  tax: number; // standard normal: discrete tax items
 }

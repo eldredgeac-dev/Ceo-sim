@@ -12,7 +12,6 @@ import {
   progress,
   quarterCost,
   running,
-  sized,
   withOrders,
   type Initiative,
   type Orders,
@@ -152,11 +151,11 @@ export function Strategy({ session, onBack, onOrders }: { session: Session; onBa
         ) : null}
 
         <h2>The menu</h2>
-        <p className="small muted">Start any of these at the start of a quarter. Costs scale with the company’s size.</p>
+        <p className="small muted">Start any of these at the start of a quarter. Costs scale with the size of the unit, or of the company.</p>
         {INITIATIVES.map((d) => {
           const unitId = d.scope === 'unit' ? (units[d.id] ?? COMPANY.units[0]!.id) : undefined;
           const why = cannotStart(s, d.id, unitId);
-          const cost = planCost(s, d);
+          const cost = planCost(s, d, unitId);
           const read = programRead(s, d.id, unitId);
           const who = firstName(read.exec);
           const riskRange = read.risk ? `${Math.round(100 * read.risk.lo)}–${Math.round(100 * read.risk.hi)}%` : null;
@@ -181,8 +180,8 @@ export function Strategy({ session, onBack, onOrders }: { session: Session; onBa
                 <div className="kv">
                   <span>Costs</span>
                   <span>
-                    {d.upfront ? `${money(sized(s, d.upfront))} up front, ` : ''}
-                    {money(sized(s, d.perQuarter))} a quarter
+                    {d.upfront ? `${money(cost.upfront)} up front, ` : ''}
+                    {money(cost.perQuarter)} a quarter
                     {cost.capex ? `, ${money(cost.capex)} of capex in quarter ${d.capex!.at + 1}` : ''}
                   </span>
                 </div>
@@ -210,10 +209,10 @@ export function Strategy({ session, onBack, onOrders }: { session: Session; onBa
                   ))}
                 </ol>
                 {d.scope === 'unit' ? (
-                  <div className="segmented" style={{ gridTemplateColumns: '1fr 1fr' }}>
+                  <div className="segmented" style={{ gridTemplateColumns: '1fr 1fr 1fr' }}>
                     {COMPANY.units.map((u) => (
                       <button key={u.id} className="seg" aria-pressed={unitId === u.id} onClick={() => setUnits({ ...units, [d.id]: u.id })}>
-                        {u.name}
+                        {u.short}
                       </button>
                     ))}
                   </div>

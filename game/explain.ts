@@ -42,6 +42,10 @@ function label(cause: MoveCause | 'luck', pts: number, r: QuarterRecord, news?: 
       return 'Earnings power';
     case 'growth':
       return 'Growth outlook';
+    case 'mix':
+      return 'Business mix';
+    case 'quality':
+      return up ? 'Better EPS quality' : 'Low-quality EPS';
     case 'balanceSheet':
       return 'Balance sheet';
     case 'credibility':
@@ -79,6 +83,10 @@ function phrase(cause: MoveCause | 'other' | 'luck', up: boolean, r: QuarterReco
       return up ? 'higher run-rate earnings' : 'lower run-rate earnings';
     case 'growth':
       return up ? 'a better growth outlook' : 'a weaker growth outlook';
+    case 'mix':
+      return up ? 'a richer business mix' : 'a poorer business mix';
+    case 'quality':
+      return up ? 'better-quality EPS growth' : 'EPS growth from buybacks, tax and one-timers';
     case 'balanceSheet':
       return up ? 'a stronger balance sheet' : 'a weaker balance sheet';
     case 'credibility':
@@ -112,7 +120,7 @@ const MIN_PTS = 0.0005;
 const OUTSIDE = new Set(['market', 'luck']);
 /** The Street's read of you, always shown on its own line once there is a call (M2); exec changes too (M4). */
 const PINNED = new Set(['guidance', 'credibility']);
-const PINNED_IF_ANY = new Set(['exec']);
+const PINNED_IF_ANY = new Set(['exec', 'quality']);
 
 /**
  * The rows of the "What moved it" chart: they add up exactly to the price change. With `moved`
