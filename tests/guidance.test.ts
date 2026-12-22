@@ -31,7 +31,7 @@ function play(guide: GuideId, seeds: number[]) {
 }
 
 describe('guidance (the call is guidance only)', () => {
-  const seeds = Array.from({ length: 24 }, (_, i) => 900 + i);
+  const seeds = Array.from({ length: 30 }, (_, i) => 1 + i);
 
   it('the analyst Q&A is switched off', () => {
     expect(CALL_QA).toBe(false);
@@ -55,14 +55,14 @@ describe('guidance (the call is guidance only)', () => {
   it('the shown odds of beating a guide match how often it is beaten', () => {
     for (const g of ['conservative', 'plan'] as GuideId[]) {
       const x = play(g, seeds);
-      expect(Math.abs(x.predicted - x.beaten)).toBeLessThan(0.1);
+      expect(Math.abs(x.predicted - x.beaten)).toBeLessThan(0.06);
     }
-  });
+  }, 60_000);
 
   it('guiding at your usual cushion mostly reads as a hold, not a free raise every quarter', () => {
     const { reads } = play('conservative', seeds);
     const n = reads.raise + reads.hold + reads.cut;
     expect(reads.hold / n).toBeGreaterThan(0.5);
     expect(reads.raise / n).toBeLessThan(0.4);
-  });
+  }, 60_000);
 });

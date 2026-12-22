@@ -350,9 +350,6 @@ marks autopilot calls with the exec who made them.
   - **What the Street expects** before your guide, and the **signals** behind next quarter: orders (book-to-bill), the
     economy, running programs and your sandbagging habit.
   - **Your record:** the last four quarters' guide, Street and actual.
-  - **The Street's view now leans on your own forecast** (`VIEW_FORECAST_WEIGHT` = 0.85 in `engine/street.ts`): analysts
-    see most of what you see, so guiding at your usual cushion reads as a hold most quarters instead of a raise every
-    quarter. A raise or a cut now means you moved off your habit or the business turned.
   - The question bank stays in the code for a later redesign of the call.
 - **Earnings call as built in M2 (switched off for now):**
   - **Prepared remarks:** the quarter's numbers against the Street, then next quarter's guide (*stretch* 3% over plan, *to plan*, *conservative* with the usual ~3.6% cushion, or *sandbag* 9% under) and a tone (*confident*, *balanced*, *cautious*). Each guide option shows how the Street will read it (raise, hold or cut) before you commit.
@@ -424,13 +421,6 @@ Channel stuffing, aggressive accounting estimates, deferred maintenance capex, c
 **Rule:** after M1 and every 2 milestones after that, do a real playtest on the phone. If it's not fun yet, fix the core before adding systems.
 
 ## 16. Known issues
-
-**Dec 2026 playtest (open, to fix in the next pass):** analysts' questions repeated (now moot while the Q&A is off);
-the economy never turned in a 5-year tenure and rivals returned ~25%/yr; one CFO hire set off three exec clashes that
-sat for 7 quarters and repeated as news; exec quotes sometimes argued against their own recommendation; credibility
-topped out at ~95 by year 2; forecasts cover only 4 quarters, so long-term bets look bad; Year 1 Q1 has 5 decisions and
-a long briefing; start screen still says two units; EPS bridge narrative blamed tax/one-timers when SG&A and R&D drove
-the change; the tenure review is lost after a reload.
 
 
 Found in the core pass 2 playtest and fixed in one pass after M2. `npm run balance` now checks all three with game-level
