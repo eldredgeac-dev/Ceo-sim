@@ -9,7 +9,7 @@ import { availableParallelism } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { dirname } from 'node:path';
 import { industrialCompany, defaultEngineParams, defaultStreetParams } from '../data/industrial';
-import { ALL_STRATEGIES, PROBES, passive, rdHeavy, type Strategy } from './strategies';
+import { ALL_STRATEGIES, PROBES, passive, rdHeavy, variedGuides, type Strategy } from './strategies';
 import {
   earningsReactions,
   dominanceVerdict,
@@ -56,9 +56,9 @@ if (process.argv.includes('--slice')) {
   process.exit(0);
 }
 
-/** Every Quick Play bot over all the seeds, split across the machine's cores (same results as one process). */
+/** Every Quick Play bot over all the seeds, split across the machine's cores (same results as one process; this one only waits meanwhile). */
 async function playAll(): Promise<Map<string, PlayResult[]>> {
-  const workers = Math.max(1, Math.min(playerGames, availableParallelism() - 1));
+  const workers = Math.max(1, Math.min(playerGames, availableParallelism()));
   const size = Math.ceil(playerGames / workers);
   const slices = Array.from({ length: workers }, (_, i) => [seedBase + i * size, Math.min(size, playerGames - i * size)] as const).filter(([, n]) => n > 0);
   const parts = await Promise.all(
@@ -88,6 +88,7 @@ const playing = playAll();
 const results = runBatch(ALL_STRATEGIES, { ...common, quarters });
 const probes = runBatch(PROBES, { ...common, quarters, legacyQuarters: 0 });
 const earlyExit = runBatch(ALL_STRATEGIES, { ...common, quarters: EARLY_EXIT_QUARTERS });
+const guideRuns = runBatch([variedGuides], { ...common, quarters, legacyQuarters: 0 }).get(variedGuides.id)!;
 const players = playerReport(playerGames, seedBase, await playing);
 const elapsed = (Date.now() - t0) / 1000;
 
@@ -146,7 +147,7 @@ const values: Record<string, number> = {
   buybackLegacyWin:
     results.get('buyback')!.filter((g, i) => g.legacy!.tsr > ref[i]!.legacy!.tsr).length / ref.length,
 };
-const reactions = earningsReactions(all.flatMap((g) => g.earnings), defaultStreetParams.guidanceHoldBand, {
+const reactions = earningsReactions([...all, ...guideRuns].flatMap((g) => g.earnings), defaultStreetParams.guidanceHoldBand, {
   surprise: defaultStreetParams.surpriseClip,
   guide: defaultStreetParams.guidanceClip,
 });
@@ -225,9 +226,9 @@ if (FUTURE_TARGETS.length) {
   w();
   w(`Bots play full 5-year Quick Play tenures through the game's own session API (cards, the strategy slot, the earnings call) against the three rivals: ${players.games} games each, the same seeds for every player. The edge is the player's annualized TSR minus the rivals' average, in pts a year. "Deliberate wins" is the share of same-seed games where deliberate play ends with the higher TSR.`);
   w();
-  w('- **Deliberate:** reads every card the way the decision screen shows it (EPS and revenue over the next 4 quarters, leverage, the likely Street reaction, each option against passing) and takes the best, passing unless an option clearly helps. Keeps the strategy slots busy, cost programs first in a downturn, nothing that can\'t finish in the tenure. Guides with the usual cushion (more when credibility is weak), goes cautious after a miss or a cut, answers candidly on bad news and promises only targets inside the plan.');
+  w('- **Deliberate:** reads every card the way the decision screen shows it (EPS and revenue over the next 4 quarters, value in 3 years, leverage, the likely Street reaction, each option against passing) and takes the best, passing unless an option clearly helps. Keeps the strategy slots busy, cost programs first in a downturn, nothing that can\'t finish in the tenure. Guides with the usual cushion (more when credibility is weak), goes cautious after a miss or a cut, answers candidly on bad news and promises only targets inside the plan.');
   w('- **Autopilot:** passes on every card, starts nothing, sticks to the prepared remarks. **Random:** any option or pass, programs half the time, any guide, tone and answer.');
-  w('- **Fixed positions** take the option at that place on every card, the program at that place on the menu, and that guide, tone and answer. Situation options are shuffled per card, so a position is not a strategy there; core levers keep their scales in order. **Always sandbag / stretch** and the call styles play the cards deliberately and fix only the guide or the answers.');
+  w('- **Fixed positions** take the option at that place on every card, the program at that place on the menu, and that guide, tone and answer. Situation options are shuffled per card, so a position is not a strategy there; core levers keep their scales in order. **Always sandbag / stretch / conservative** and the call styles play the cards deliberately and fix only the guide or the answers.');
   w();
   w('| Player | Median edge | Mean edge | p10 edge | Beats the rivals | Deliberate wins |');
   w('|---|---:|---:|---:|---:|---:|');
@@ -245,7 +246,7 @@ if (FUTURE_TARGETS.length) {
   w('|---|---:|---:|---:|---:|---:|');
   for (const r of players.call.rows) w(statRow(r.stats, r.stats.name === 'Deliberate mix' ? '' : pct(r.h2h, 0)));
   w();
-  w(`**Opening R&D card** (Y1 Q1), answered one way every game, the rest played deliberately: ${players.opening.dominant ? `${players.opening.dominant} dominates.` : 'no answer dominates.'}`);
+  w(`**Opening R&D card** (Y1 Q2), answered one way every game, the rest played deliberately: ${players.opening.dominant ? `${players.opening.dominant} dominates.` : 'no answer dominates.'}`);
   w();
   w('| Answer | Median edge | Mean edge | p10 edge | Beats the rivals | Beats "keep" same seed |');
   w('|---|---:|---:|---:|---:|---:|');

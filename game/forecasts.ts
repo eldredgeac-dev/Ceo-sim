@@ -16,7 +16,7 @@ import { operateQuarter } from '../engine/accounting';
 import type { Decisions, QuarterRecord } from '../engine/types';
 import { CAP_GROUPS, cardView, categoryOf, isCore, type CardKind } from './cards';
 import type { Category } from './events';
-import { ROLES, ROLE_INFO, hasTrait, market, normalOf, seat, shownRating, type Exec, type Rec, type Role, type Team } from './execs';
+import { ROLES, ROLE_INFO, hasTrait, market, normalOf, seat, settleStale, shownRating, type Exec, type Rec, type Role, type Team } from './execs';
 import { INITIATIVES, cannotStart, freeSlots, initiativeDef, previewLuck, type Orders } from './initiatives';
 import { COMPANY, ENGINE, TENURE_QUARTERS, forecast, setOrders, type CardState, type Preview, type Session } from './session';
 
@@ -199,6 +199,10 @@ export interface OptionRead {
   eps: Range;
   /** Revenue over 4 quarters, vs passing (0.01 = +1%). */
   revenue: Range;
+  /** The 3-year view, vs passing: revenue and adjusted EPS in year 3, and value per share by then (dividends included). */
+  revenueY3: Range;
+  epsY3: Range;
+  valueY3: Range;
   /** The likely Street reaction this quarter (0.01 = +1%). */
   reaction: Range;
   /** Morale in a year, vs passing (points). */
@@ -222,6 +226,8 @@ export interface ExecRead {
 
 export interface CardRead {
   lead: ExecRead;
+  /** How any other exec reads the card (for what they say about it). */
+  readBy(role: Role): ExecRead;
   /** The second voice (absent if the seat is vacant). */
   second?: ExecRead;
   /** Who reads the hidden risks, and whether they can see them. */
@@ -232,29 +238,34 @@ export interface CardRead {
 }
 
 /** How each exec weighs the Street reaction, EPS, revenue, morale and risk when picking (their agenda). */
-const AGENDA: Record<Role, { reaction: number; eps: number; revenue: number; morale: number; risk: number }> = {
-  cfo: { reaction: 1.2, eps: 1.4, revenue: 0.6, morale: 0.5, risk: 1 },
-  coo: { reaction: 1, eps: 1.2, revenue: 0.8, morale: 0.8, risk: 1 },
-  cto: { reaction: 0.8, eps: 0.6, revenue: 1.5, morale: 1, risk: 0.8 },
-  cmo: { reaction: 1, eps: 0.7, revenue: 1.5, morale: 0.6, risk: 0.8 },
-  gc: { reaction: 0.8, eps: 0.8, revenue: 0.6, morale: 0.8, risk: 2.5 },
-  chro: { reaction: 0.6, eps: 0.6, revenue: 0.6, morale: 3, risk: 1 },
+const AGENDA: Record<Role, { reaction: number; eps: number; revenue: number; morale: number; risk: number; long: number }> = {
+  cfo: { reaction: 1.2, eps: 1.4, revenue: 0.6, morale: 0.5, risk: 1, long: 0.8 },
+  coo: { reaction: 1, eps: 1.2, revenue: 0.8, morale: 0.8, risk: 1, long: 1 },
+  cto: { reaction: 0.8, eps: 0.6, revenue: 1.5, morale: 1, risk: 0.8, long: 1.6 },
+  cmo: { reaction: 1, eps: 0.7, revenue: 1.5, morale: 0.6, risk: 0.8, long: 1.1 },
+  gc: { reaction: 0.8, eps: 0.8, revenue: 0.6, morale: 0.8, risk: 2.5, long: 0.8 },
+  chro: { reaction: 0.6, eps: 0.6, revenue: 0.6, morale: 3, risk: 1, long: 1 },
 };
-export const NEUTRAL_AGENDA = { reaction: 1, eps: 1, revenue: 1, morale: 1, risk: 1 };
+export const NEUTRAL_AGENDA = { reaction: 1, eps: 1, revenue: 1, morale: 1, risk: 1, long: 1 };
+/** Weight of the 3-year value in a pick: enough to matter for a long bet, not enough to excuse a bad year. */
+export const LONG_WEIGHT = 0.15;
 
 /**
  * Score an option the way the decision screen invites you to: the Street reaction most, then a
- * year of EPS and revenue, a little for morale, steering clear of leverage above 3x and weighing
+ * year of EPS and revenue, some for where value stands in 3 years, a little for morale, steering clear of leverage above 3x and weighing
  * the risks the exec flagged. The deliberate bot uses it with neutral weights.
  */
 export function scoreOption(o: OptionRead, baseEps4: number, w = NEUTRAL_AGENDA): number {
   const eps = baseEps4 !== 0 ? o.eps.mid / Math.abs(baseEps4) : 0;
   const lev = Math.max(0, o.leverage.mid - Math.max(3, o.leverageNow)) * 0.05;
   const risk = o.risks.reduce((a, r) => a + (r.good ? 0.006 : -0.012) * r.odds.mid, 0);
-  return w.reaction * o.reaction.mid + 0.4 * w.eps * eps + 0.4 * w.revenue * o.revenue.mid - lev + 0.001 * w.morale * o.morale.mid + w.risk * risk;
+  return w.reaction * o.reaction.mid + 0.4 * w.eps * eps + 0.4 * w.revenue * o.revenue.mid + LONG_WEIGHT * w.long * o.valueY3.mid - lev + 0.001 * w.morale * o.morale.mid + w.risk * risk;
 }
 /** An option has to beat passing by this much to be worth doing. */
 export const PICK_BAR = 0.002;
+
+/** How much wider an exec's 3-year ranges are than their one-year ones. */
+const FAR_SIGHT = 1.5;
 
 function readOption(s: Session, card: CardState, choice: string, t: Truth, e: Exec, riskExec: Exec): OptionRead {
   const w = t.with[choice]!;
@@ -268,10 +279,13 @@ function readOption(s: Session, card: CardState, choice: string, t: Truth, e: Ex
     reaction: (w.valueAfterQuarter / o.valueAfterQuarter) * Math.exp(w.news - o.news) - 1,
     morale: w.morale4 - o.morale4,
     leverage: w.leverageAfter - o.leverageAfter,
+    epsY3: w.epsY3 - o.epsY3,
+    revenueY3: w.revenueY3 / o.revenueY3 - 1,
+    valueY3: w.valueY3 / o.valueY3 - 1,
   };
-  const floor = { eps: 0.004 * Math.abs(o.eps4), revenue: 0.002, reaction: 0.004, morale: 1, leverage: 0.05 };
+  const floor = { epsY3: 0.004 * Math.abs(o.epsY3), revenueY3: 0.002, valueY3: 0.004, eps: 0.004 * Math.abs(o.eps4), revenue: 0.002, reaction: 0.004, morale: 1, leverage: 0.05 };
   // Trait and agenda: which way this exec's numbers lean on this option.
-  const bias = { eps: 0, revenue: 0, reaction: 0, morale: 0, leverage: 0 };
+  const bias = { epsY3: 0, revenueY3: 0, valueY3: 0, eps: 0, revenue: 0, reaction: 0, morale: 0, leverage: 0 };
   const growth = d.revenue > 0;
   const cut = d.eps > 0 && d.revenue <= 0;
   if (hasTrait(e, 'empireBuilder') && growth) {
@@ -292,8 +306,13 @@ function readOption(s: Session, card: CardState, choice: string, t: Truth, e: Ex
     bias.revenue -= 0.3 * Math.max(Math.abs(d.revenue), floor.revenue);
     bias.reaction -= 0.3 * Math.max(Math.abs(d.reaction), floor.reaction);
   }
+  // Three years out, the same leanings, and everyone sees less clearly.
+  const rel = (m: 'eps' | 'revenue' | 'reaction') => bias[m] / Math.max(Math.abs(d[m]), floor[m]);
+  bias.epsY3 = rel('eps') * Math.max(Math.abs(d.epsY3), floor.epsY3);
+  bias.revenueY3 = rel('revenue') * Math.max(Math.abs(d.revenueY3), floor.revenueY3);
+  bias.valueY3 = rel('reaction') * Math.max(Math.abs(d.valueY3), floor.valueY3);
   const est = (m: keyof typeof d) => {
-    const sd = k * Math.max(Math.abs(d[m]), floor[m]);
+    const sd = (m.endsWith('Y3') ? FAR_SIGHT : 1) * k * Math.max(Math.abs(d[m]), floor[m]);
     return range(d[m] + lean * bias[m] + sd * z(m), sd);
   };
   const lev = est('leverage');
@@ -321,6 +340,9 @@ function readOption(s: Session, card: CardState, choice: string, t: Truth, e: Ex
     choice,
     eps: est('eps'),
     revenue: est('revenue'),
+    revenueY3: est('revenueY3'),
+    epsY3: est('epsY3'),
+    valueY3: est('valueY3'),
     reaction: est('reaction'),
     morale: est('morale'),
     leverage: { lo: o.leverageAfter + lev.lo, mid: o.leverageAfter + lev.mid, hi: o.leverageAfter + lev.hi },
@@ -334,7 +356,7 @@ function agendaOf(e: Exec) {
   const a = AGENDA[e.role];
   const k = 1 + TUNE.silo * (1 - e.ratings.competence / 100);
   const w = (x: number) => Math.max(0, 1 + (x - 1) * k);
-  return { reaction: w(a.reaction), eps: w(a.eps), revenue: w(a.revenue), morale: w(a.morale), risk: w(a.risk) };
+  return { reaction: w(a.reaction), eps: w(a.eps), revenue: w(a.revenue), morale: w(a.morale), risk: w(a.risk), long: w(a.long) };
 }
 
 function execRead(s: Session, card: CardState, options: string[], t: Truth, e: Exec, riskExec: Exec): ExecRead {
@@ -359,10 +381,11 @@ export function cardRead(s: Session, cardId: string): CardRead {
   const options = cardView(s, card).options.map((o) => o.id);
   const t = truthOf(s, card, options);
   const riskExec = seat(s, riskRole(card.kind));
-  const lead = execRead(s, card, options, t, seat(s, leadRole(card.kind)), riskExec);
+  const read = (e: Exec) => execRead(s, card, options, t, e, riskExec);
+  const lead = read(seat(s, leadRole(card.kind)));
   const second2 = seat(s, secondRole(card.kind));
-  const out: CardRead = { lead, riskExec, riskSeen: seesRisks(riskExec), baseEps4: t.pass.eps4 };
-  if (!second2.interim) out.second = execRead(s, card, options, t, second2, riskExec);
+  const out: CardRead = { lead, readBy: (role) => read(seat(s, role)), riskExec, riskSeen: seesRisks(riskExec), baseEps4: t.pass.eps4 };
+  if (!second2.interim) out.second = read(second2);
   return out;
 }
 
@@ -511,7 +534,9 @@ export function delegate(s: Session): Session {
     const pick = [...market(s, role)].sort((a, b) => shownRating(s, b, 'competence').mid - shownRating(s, a, 'competence').mid)[0];
     if (pick) hire[role] = pick.id;
   }
-  return { ...s, cards, orders, teamOrders: { ...s.teamOrders, hire } };
+  // A clash left alone too long gets settled for you.
+  const teamOrders = { ...s.teamOrders, hire };
+  return { ...s, cards, orders, teamOrders: { ...teamOrders, settle: settleStale(s.team, s.quarter, teamOrders) } };
 }
 
 // ------------------------------------------------------------------ the quarter's forecasts (track record)

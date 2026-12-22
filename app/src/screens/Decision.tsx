@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import type { Session } from '../../../game/session';
 import { cardView } from '../../../game/cards';
 import { cardRead, type OptionRead, type Range } from '../../../game/forecasts';
+import { cardQuotes } from '../../../game/quotes';
 import { ROLE_INFO, firstName } from '../../../game/execs';
 import { creditRating, dollarsDelta, multiple, pctDelta } from '../../../game/format';
 import { ExecAvatar, Icon, Row, Voice } from '../components/bits';
@@ -32,6 +33,7 @@ export function Decision({
   const card = session.cards[index]!;
   const v = cardView(session, card);
   const read = useMemo(() => cardRead(session, cardId), [session, cardId]);
+  const quotes = useMemo(() => cardQuotes(session, cardId, read), [session, cardId, read]);
   const initial = v.options.find((o) => o.id === card.choice)?.id ?? v.suggested ?? v.options[0]!.id;
   const [selected, setSelected] = useState(initial);
   const option = v.options.find((o) => o.id === selected)!;
@@ -87,6 +89,25 @@ export function Decision({
         <Row label="Revenue, next 4 quarters">
           <span className={tone(o.revenue, 0.0005)}>{span(o.revenue, (x) => pctDelta(x))}</span>
         </Row>
+        <div className="long-view" data-testid="long-view">
+          <div className="lv-head">
+            3-year view <span className="muted">in year 3, against passing</span>
+          </div>
+          <div className="lv-grid">
+            {(
+              [
+                ['Revenue', o.revenueY3, (x: number) => pctDelta(x), 0.0005],
+                ['EPS', o.epsY3, dollarsDelta, 0.004],
+                ['Value a share', o.valueY3, (x: number) => pctDelta(x), 0.0005],
+              ] as const
+            ).map(([label, r, f, eps]) => (
+              <div key={label}>
+                <div className="stat-label">{label}</div>
+                <div className={`lv-value ${tone(r, eps)}`}>{span(r, f)}</div>
+              </div>
+            ))}
+          </div>
+        </div>
         <Row label="Net debt / EBITDA in a year">
           {span(o.leverage, multiple)} <span className="muted">(now {multiple(o.leverageNow)})</span>
         </Row>
@@ -118,25 +139,32 @@ export function Decision({
 
       <section className="recs" aria-label="Recommendations" data-testid="recs">
         <h2>{disagree ? 'Your team disagrees' : recs.length > 1 ? 'Your team agrees' : 'Recommendation'}</h2>
-        {recs.map((x) => (
+        {recs.map((x, i) => (
           <div className="rec" key={x.exec.role}>
-            <ExecAvatar e={x.exec} size={28} />
-            <span>
-              <strong>{firstName(x.exec)}</strong> <span className="muted">{x.exec.interim ? '' : ROLE_INFO[x.exec.role].title}</span>
-            </span>
-            <span className="rec-pick">{labelOf(x.pick)}</span>
+            <div className="rec-top">
+              <ExecAvatar e={x.exec} size={28} />
+              <span>
+                <strong>{firstName(x.exec)}</strong> <span className="muted">{x.exec.interim ? '' : ROLE_INFO[x.exec.role].title}</span>
+              </span>
+              <span className="rec-pick">{labelOf(x.pick)}</span>
+            </div>
+            <div className="rec-quote" data-testid="rec-quote">
+              {quotes.recs[i]!.text}
+            </div>
           </div>
         ))}
         <div className="small muted">Leave it undecided and {firstName(lead.exec)} makes the call when you report.</div>
       </section>
 
-      <section className="voices">
-        {v.voices.map((x) => (
-          <Voice key={x.who} who={x.who}>
-            {x.text}
-          </Voice>
-        ))}
-      </section>
+      {quotes.others.length ? (
+        <section className="voices">
+          {quotes.others.map((x) => (
+            <Voice key={x.who} who={x.who}>
+              {x.text}
+            </Voice>
+          ))}
+        </section>
+      ) : null}
 
       <div className="spacer" />
       <div className="btn-row">

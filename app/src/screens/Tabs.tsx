@@ -13,7 +13,7 @@ import { dollars, grade, money, multiple, pct, pctDelta, quarterLabel, quarterTa
 import { openCommitments } from '../../../game/promises';
 import { guideDef } from '../../../game/call';
 import { credScore } from '../../../game/explain';
-import { guideRead } from '../../../engine/street';
+import { DEFAULT_CUSHION, guideRead } from '../../../engine/street';
 import { Icon, Row } from '../components/bits';
 import { isReviewQuarter, postureDef, postureSummary, posturesOf, samePostures } from '../../../game/bu';
 import { UnitCards } from './Units';
@@ -265,6 +265,9 @@ export function StreetTab({ session }: { session: Session }) {
             <span data-testid="street-cred">
               {credScore(s.state.street.credibility)} of 100 ({grade(s.state.street.credibility)})
             </span>
+          </Row>
+          <Row label="Your usual guidance cushion">
+            <span data-testid="street-cushion">{pct(Math.abs(s.state.street.cushion ?? DEFAULT_CUSHION), 1)} {(s.state.street.cushion ?? DEFAULT_CUSHION) < 0 ? 'over' : 'under'} plan</span>
           </Row>
           <Row label="Your usual beat over guidance">{pctDelta(s.state.street.guideBeat ?? 0.03)}</Row>
           <Row label="Sandbagging discount">

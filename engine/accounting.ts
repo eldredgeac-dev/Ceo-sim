@@ -11,7 +11,7 @@ import type {
   PeriodPoint,
   QuarterShocks,
 } from './types';
-import { REGIME_DEMAND, REGIME_RISK_FREE, nextRegime } from './macro';
+import { REGIME_DEMAND, nextPolicyRate, nextRegime } from './macro';
 import { clamp, netDebtToEbitda, ttmEbitda } from './metrics';
 
 const DAYS_PER_QUARTER = 91.25;
@@ -135,7 +135,7 @@ export function operateQuarter(
 ): OperateResult {
   const cfg = state.config;
   const regime = nextRegime(state.regime, shocks.regimeDraw);
-  const riskFreeRate = REGIME_RISK_FREE[regime];
+  const riskFreeRate = nextPolicyRate(state.riskFreeRate, regime);
   const quarter = state.quarter; // 0-based index of the quarter being played
   const isFirstQuarterOfYear = quarter % 4 === 0;
   const bal0 = state.balance;

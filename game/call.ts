@@ -7,6 +7,7 @@
  */
 import { DEFAULT_SANDBAG } from '../engine/sim';
 import type { GuideRead } from '../engine/street';
+import { mean } from '../engine/metrics';
 import type { CallInput, EventKind, QuarterRecord } from '../engine/types';
 import { epsBridge } from '../engine/bridge';
 import { Rng } from '../engine/rng';
@@ -33,8 +34,8 @@ export interface GuideDef {
 export const GUIDES: GuideDef[] = [
   { id: 'stretch', label: 'Stretch', sandbag: -0.03, blurb: '3% above your own plan. Lifts the stock now; a likely miss next quarter.' },
   { id: 'plan', label: 'To plan', sandbag: 0, blurb: 'Your plan, no cushion. A coin flip on beating it.' },
-  { id: 'conservative', label: 'Conservative', sandbag: DEFAULT_SANDBAG, blurb: 'A small cushion under plan, as most companies guide.' },
-  { id: 'sandbag', label: 'Sandbag', sandbag: 0.09, blurb: '9% under plan. An easy beat next quarter, but the guide reads low and the habit costs you multiple.' },
+  { id: 'conservative', label: 'Conservative', sandbag: DEFAULT_SANDBAG, blurb: 'A small cushion under plan, as most companies guide. Once it is your habit, it reads as a hold.' },
+  { id: 'sandbag', label: 'Sandbag', sandbag: 0.09, blurb: '9% under plan. An easy beat next quarter, but the guide reads as a cut until it is your habit, and the habit costs you multiple.' },
 ];
 export const guideDef = (id: GuideId) => GUIDES.find((g) => g.id === id)!;
 /** The guide option nearest a standing sandbag. */
@@ -54,7 +55,7 @@ export interface GuideOption {
   sandbag: number;
   /** Next quarter's guided adjusted EPS. */
   nextGuidance: number;
-  /** The Street's view going in (its model, less the beat it expects from you). */
+  /** The guide the Street expects going in (your plan as it sees it, less your usual cushion). */
   view: number;
   change: number;
   read: GuideRead;
@@ -205,6 +206,9 @@ function dueAt(c: Ctx, k: number): number | undefined {
   return target > c.q ? target + 1 : undefined;
 }
 
+/** Candor on an everyday question: nothing went wrong, so it proves little. */
+const EASY_CANDOR = 0.015;
+
 function candid(c: Ctx, a: AnalystId, label: string, sentiment = -0.005, credibility = 0.04): Answer {
   const m = MOD[a];
   const sent = sentiment * (sentiment < 0 ? m.candidSent : 1);
@@ -243,7 +247,7 @@ function spin(c: Ctx, a: AnalystId, label: string, check?: { kind: SpinKind; k: 
 }
 
 /** A promise answer, or nothing if no quarter is left to check it in. */
-function promise(c: Ctx, a: AnalystId, label: (by: string) => string, p: { kind: PromiseKind; k: number; data?: number; unitId?: string }, sentiment = 0.02): Answer[] {
+function promise(c: Ctx, a: AnalystId, label: (by: string) => string, p: { kind: PromiseKind; k: number; data?: number; unitId?: string }, sentiment = 0.028): Answer[] {
   const fireAt = dueAt(c, p.k);
   if (fireAt === undefined) return [];
   const by = quarterTag(fireAt - 1);
@@ -268,6 +272,8 @@ const unitShort = (id?: string) => COMPANY.units.find((u) => u.id === id)?.short
 
 interface QuestionDef {
   id: string;
+  /** Questions on one topic are alternatives: a call asks at most one of them. */
+  topic?: string;
   /** Who asks it, in order of preference. */
   analysts: AnalystId[];
   priority(c: Ctx): number;
@@ -289,9 +295,28 @@ function qualitySource(c: Ctx): string {
   return bars.slice(0, 2).map((b) => name[b.id]!).join(' and ') || 'not from operations';
 }
 
+/** A question is not asked again for this many quarters. */
+export const QUESTION_GAP = 4;
+/** Was this question asked on one of the last QUESTION_GAP calls? */
+const asked = (c: Ctx, id: string) =>
+  c.s.history.some((h) => h.quarter < c.q && c.q - h.quarter <= QUESTION_GAP && h.call?.answers.some((a) => a.q === id));
+
+/** Beating your own guide by this much is a big cushion, not a good quarter. */
+export const SANDBAG_BEAT = 0.055;
+/** Quarters of it the Street wants to see, of the last four, before it says so. */
+export const SANDBAG_EVIDENCE = 3;
+/** Your beats over your own guide, in the recent quarters where they were big. */
+export function sandbagEvidence(records: QuarterRecord[]): number[] {
+  return records
+    .slice(-4)
+    .map((r) => (r.income.adjustedEps - r.guidance) / Math.max(0.02, Math.abs(r.guidance)))
+    .filter((x) => x >= SANDBAG_BEAT);
+}
+
 const QUESTIONS: QuestionDef[] = [
   {
     id: 'miss',
+    topic: 'miss',
     analysts: ['priya', 'elena'],
     priority: (c) => (c.r.surprise < 0 ? 5 : 0),
     build: (c, a) => ({
@@ -301,6 +326,54 @@ const QUESTIONS: QuestionDef[] = [
         spin(c, a, 'Timing: orders slipped into next quarter', { kind: 'spinBeat', k: 1 }),
         ...promise(c, a, (by) => `Commit: we beat the ${by} guide`, { kind: 'promiseBeat', k: 1 }),
       ],
+    }),
+  },
+  {
+    id: 'missAgain',
+    topic: 'miss',
+    analysts: ['elena', 'priya'],
+    priority: (c) => (c.r.surprise < 0 && asked(c, 'miss') ? 4.9 : 0),
+    build: (c, a) => ({
+      text: `“That’s another miss inside a year: ${dollars(c.r.income.adjustedEps)}, and we were at ${dollars(c.r.consensus)}. Is the problem the business, or the forecast?”`,
+      answers: [
+        candid(c, a, 'The forecast. We’re changing how we build it', -0.006, 0.05),
+        spin(c, a, 'Neither. Two bad breaks in a row', { kind: 'spinBeat', k: 1 }),
+        ...promise(c, a, (by) => `Commit: no miss in ${by}`, { kind: 'promiseBeat', k: 1 }),
+      ],
+    }),
+  },
+  {
+    id: 'missPattern',
+    topic: 'miss',
+    analysts: ['priya', 'elena'],
+    priority: (c) => (c.r.surprise < 0 && asked(c, 'missAgain') ? 4.8 : 0),
+    build: (c, a) => ({
+      text: '“This is becoming a pattern. What would you tell a holder who is thinking of selling today?”',
+      answers: [candid(c, a, 'I’d understand it. We have to earn this back', -0.008, 0.06), spin(c, a, 'They’d be selling at the bottom', { kind: 'spinBeat', k: 2 }, 0.014)],
+    }),
+  },
+  {
+    id: 'missFix',
+    topic: 'miss',
+    analysts: ['elena', 'priya'],
+    priority: (c) => (c.r.surprise < 0 && asked(c, 'missPattern') ? 4.7 : 0),
+    build: (c, a) => ({
+      text: `“${dollars(c.r.income.adjustedEps)}, short again. Name one thing you’re doing differently from last quarter.”`,
+      answers: [
+        candid(c, a, 'We’re cutting the plan to what we can hit', -0.006, 0.05),
+        spin(c, a, 'The plan is right. It needs time', { kind: 'spinBeat', k: 2 }),
+        ...promise(c, a, (by) => `Judge us on ${by}: we beat it`, { kind: 'promiseBeat', k: 1 }),
+      ],
+    }),
+  },
+  {
+    id: 'missBoard',
+    topic: 'miss',
+    analysts: ['priya', 'elena'],
+    priority: (c) => (c.r.surprise < 0 && asked(c, 'missFix') ? 4.6 : 0),
+    build: (c, a) => ({
+      text: '“Five misses in a little over a year. What does the board say when you show them these numbers?”',
+      answers: [candid(c, a, 'What you’d expect. They want it fixed, and so do I', -0.007, 0.06), spin(c, a, 'They’re fully behind the plan', { kind: 'spinBeat', k: 1 })],
     }),
   },
   {
@@ -337,6 +410,7 @@ const QUESTIONS: QuestionDef[] = [
   },
   {
     id: 'guideCut',
+    topic: 'guideCut',
     analysts: ['priya', 'elena'],
     priority: (c) => (c.opt.read === 'cut' ? 4 : 0),
     build: (c, a) => ({
@@ -345,6 +419,19 @@ const QUESTIONS: QuestionDef[] = [
         candid(c, a, 'The business is slower than we planned', -0.008, 0.05),
         spin(c, a, 'Pure conservatism. We expect to beat it', { kind: 'spinBeat', k: 1 }),
         ...promise(c, a, (by) => `Growth is back by ${by}`, { kind: 'promiseRevenue', k: 3, data: c.r.income.revenue * 1.02 }),
+      ],
+    }),
+  },
+  {
+    id: 'guideCutAgain',
+    topic: 'guideCut',
+    analysts: ['elena', 'priya'],
+    priority: (c) => (c.opt.read === 'cut' && asked(c, 'guideCut') ? 3.9 : 0),
+    build: (c, a) => ({
+      text: `“${dollars(c.opt.nextGuidance)}. You’ve lowered the bar again. How do we know this is the last cut?”`,
+      answers: [
+        candid(c, a, 'You don’t. We guide to what we see', -0.007, 0.05),
+        spin(c, a, 'This is the floor', { kind: 'spinBeat', k: 1 }),
       ],
     }),
   },
@@ -485,9 +572,10 @@ const QUESTIONS: QuestionDef[] = [
   {
     id: 'sandbag',
     analysts: ['priya'],
-    priority: (c) => ((c.s.state.street.guideBeat ?? 0) > 0.055 || c.opt.id === 'sandbag' ? 3 : 0),
+    // Only with the evidence in: three of the last four quarters well over your own guide.
+    priority: (c) => (sandbagEvidence(c.s.records).length >= SANDBAG_EVIDENCE ? 3 : 0),
     build: (c, a) => ({
-      text: `“You’ve beaten your own guide by about ${pct(Math.max(0.03, c.s.state.street.guideBeat ?? 0), 0)} a quarter. Why should we take the guide seriously?”`,
+      text: `“You’ve beaten your own guide by about ${pct(mean(sandbagEvidence(c.s.records)), 0)} in ${sandbagEvidence(c.s.records).length === 4 ? 'each of the last four quarters' : 'three of the last four quarters'}. Why should we take the guide seriously?”`,
       answers: [
         candid(c, a, 'Fair. We’ll guide closer to plan', 0, 0.05),
         spin(c, a, 'We just keep executing', undefined, 0.01, -0.025),
@@ -553,8 +641,8 @@ const QUESTIONS: QuestionDef[] = [
   },
   {
     id: 'outlook',
-    analysts: ['elena', 'priya'],
-    priority: () => 0.8,
+    analysts: ['elena', 'priya', 'tom'],
+    priority: () => 1,
     build: (c, a) => ({
       text: '“Walk us through next quarter by unit. Anything we should know that isn’t in the guide?”',
       answers: [
@@ -569,10 +657,126 @@ const QUESTIONS: QuestionDef[] = [
     analysts: ['tom', 'elena', 'priya'],
     priority: () => 1,
     build: (c, a) => ({
-      text: '“A clean quarter. Where does the next dollar go: the pipeline, buybacks or a deal?”',
+      text: '“Where does the next dollar go: the pipeline, buybacks or a deal?”',
       answers: [
         candid(c, a, 'Fund the plan and the dividend. No surprises', 0.002, 0.02),
         spin(c, a, 'We have a deep pipeline of deals', undefined, 0.01, -0.02),
+      ],
+    }),
+  },
+  {
+    id: 'pricePower',
+    analysts: ['elena', 'tom', 'priya'],
+    priority: () => 1,
+    build: (c, a) => ({
+      text: '“How much of this year’s growth is price, and how much more can you take before customers push back?”',
+      answers: [
+        candid(c, a, 'Most of the easy price is behind us', -0.003, EASY_CANDOR),
+        spin(c, a, 'Customers pay for quality. There’s room left', { kind: 'spinRevenue', k: 2, data: c.r.income.revenue }),
+        ...promise(c, a, (by) => `Margin holds at ${pct(c.margin - 0.003, 1)} through ${by}`, { kind: 'promiseMargin', k: 2, data: c.margin - 0.003 }),
+      ],
+    }),
+  },
+  {
+    id: 'pipeline',
+    analysts: ['elena', 'tom', 'priya'],
+    priority: () => 1,
+    build: (c, a) => ({
+      text: '“What’s in the R&D pipeline that we can’t see yet, and when does it reach revenue?”',
+      answers: [
+        candid(c, a, 'Two or three years out. Some of it will fail', -0.003, EASY_CANDOR),
+        spin(c, a, 'The best pipeline this company has had', { kind: 'spinRevenue', k: 3, data: c.r.income.revenue * 1.01 }, 0.014),
+      ],
+    }),
+  },
+  {
+    id: 'weakUnit',
+    analysts: ['elena', 'tom', 'priya'],
+    priority: () => 1,
+    build: (c, a) => ({
+      text: '“Three businesses, one management team. Which one would you worry about if you were me?”',
+      answers: [
+        candid(c, a, `${unitLabel('consumer')}. It’s a mature market`, -0.004, EASY_CANDOR),
+        spin(c, a, 'None of them. The mix is the strength', { kind: 'spinRevenue', k: 2, data: c.r.income.revenue }),
+        ...promise(c, a, (by) => `None. Add them up and we beat ${by}`, { kind: 'promiseBeat', k: 1 }),
+      ],
+    }),
+  },
+  {
+    id: 'cashFlow',
+    analysts: ['elena', 'tom', 'priya'],
+    priority: () => 1,
+    build: (c, a) => ({
+      text: '“Talk about cash. How much of your earnings turn into free cash flow, and does that hold?”',
+      answers: [
+        candid(c, a, 'Working capital moves it around quarter to quarter', -0.002, EASY_CANDOR),
+        spin(c, a, 'Cash follows earnings. Always has', undefined, 0.009, -0.02),
+        ...promise(c, a, (by) => `Net debt stays under ${Math.max(1.5, c.r.netDebtToEbitda + 0.2).toFixed(1)}x through ${by}`, { kind: 'promiseLeverage', k: 3, data: Math.max(1.5, c.r.netDebtToEbitda + 0.2) }, 0.012),
+      ],
+    }),
+  },
+  {
+    id: 'labor',
+    analysts: ['elena', 'tom', 'priya'],
+    priority: () => 1,
+    build: (c, a) => ({
+      text: '“What are you seeing in wages and hiring? Can you keep the people you need?”',
+      answers: [
+        candid(c, a, 'It’s our tightest cost line. We pay to keep the best', -0.003, EASY_CANDOR),
+        spin(c, a, 'No trouble at all. People want to work here', undefined, 0.009, -0.02),
+        ...promise(c, a, (by) => `Wages are in the plan. We beat ${by}`, { kind: 'promiseBeat', k: 1 }),
+      ],
+    }),
+  },
+  {
+    id: 'inputs',
+    analysts: ['elena', 'tom', 'priya'],
+    priority: () => 1,
+    build: (c, a) => ({
+      text: '“Where are raw materials heading, and how fast can you pass a move through?”',
+      answers: [
+        candid(c, a, 'We lag costs by a quarter or two', -0.003, EASY_CANDOR),
+        spin(c, a, 'We’re hedged. It won’t touch margins', { kind: 'spinMargin', k: 2, data: c.margin - 0.002 }),
+        ...promise(c, a, (by) => `It’s covered. We beat our number for ${by}`, { kind: 'promiseBeat', k: 1 }),
+      ],
+    }),
+  },
+  {
+    id: 'customers',
+    analysts: ['elena', 'tom', 'priya'],
+    priority: () => 1,
+    build: (c, a) => ({
+      text: '“Your distributors sound careful with inventory. What are they telling you?”',
+      answers: [
+        candid(c, a, 'They’re ordering closer to need', -0.004, EASY_CANDOR),
+        spin(c, a, 'They’re leaning in with us', { kind: 'spinRevenue', k: 1, data: c.r.income.revenue }),
+        ...promise(c, a, (by) => `Revenue holds at ${money(c.r.income.revenue)} in ${by}`, { kind: 'promiseRevenue', k: 2, data: c.r.income.revenue }),
+      ],
+    }),
+  },
+  {
+    id: 'deals',
+    analysts: ['elena', 'tom', 'priya'],
+    priority: () => 1,
+    build: (c, a) => ({
+      text: '“Bankers say the sector is full of bolt-ons for sale. What’s your discipline on price?”',
+      answers: [
+        candid(c, a, 'We walk away more often than we buy', 0.001, EASY_CANDOR),
+        spin(c, a, 'We always find the good ones first', undefined, 0.01, -0.02),
+        ...promise(c, a, (by) => `We don’t need one. We beat ${by} on our own`, { kind: 'promiseBeat', k: 1 }),
+      ],
+    }),
+  },
+  {
+    id: 'longTerm',
+    analysts: ['elena', 'tom', 'priya'],
+    priority: () => 1,
+    build: (c, a) => ({
+      text: '“Skip the quarter. What does this company look like in three years?”',
+      answers: [
+        candid(c, a, 'A little bigger and a little better. No moonshots', -0.002, EASY_CANDOR),
+        spin(c, a, 'You won’t recognize it', { kind: 'spinRevenue', k: 4, data: c.r.income.revenue * 1.03 }, 0.014),
+        ...promise(c, a, (by) => `Revenue is 4% higher by ${by}`, { kind: 'promiseRevenue', k: 4, data: c.r.income.revenue * 1.04 }),
       ],
     }),
   },
@@ -597,7 +801,7 @@ function context(s: Session, opt: GuideOption): Ctx {
 
 /**
  * The call's questions: two, or three when the quarter gives the analysts a lot to ask about. Each
- * from a different analyst, the most pressing first. Answer order is shuffled (deterministically),
+ * from a different analyst, the most pressing first, and none asked in the last QUESTION_GAP quarters. Answer order is shuffled (deterministically),
  * so the first answer is not always the same kind.
  */
 export function callQuestions(s: Session, guide: GuideId): Question[] {
@@ -606,17 +810,20 @@ export function callQuestions(s: Session, guide: GuideId): Question[] {
   const c = context(s, opt);
   const rng = new Rng(s.seed * 5023 + c.q * 389 + 11);
   const ranked = QUESTIONS.map((d) => ({ d, p: d.priority(c), jitter: rng.next() }))
-    .filter((x) => x.p > 0)
+    .filter((x) => x.p > 0 && !asked(c, x.d.id))
     .sort((a, b) => b.p - a.p || a.jitter - b.jitter);
   const big = ranked.filter((x) => x.p >= 3).length;
   const count = ranked[0] && ranked[0].p >= 4 && big >= 2 ? 3 : big >= 3 ? 3 : 2;
   const used = new Set<AnalystId>();
+  const topics = new Set<string>();
   const out: Question[] = [];
   for (const { d } of ranked) {
     if (out.length >= count) break;
+    if (d.topic && topics.has(d.topic)) continue;
     const a = d.analysts.find((x) => !used.has(x));
     if (!a) continue;
     used.add(a);
+    if (d.topic) topics.add(d.topic);
     const built = d.build(c, a);
     const answers = [...built.answers];
     for (let i = answers.length - 1; i > 0; i--) {

@@ -202,12 +202,12 @@ function randomTenure(seed: number): { s: Session; dealt: string[][] } {
 describe('situational cards', () => {
   const games = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(randomTenure);
 
-  it('deal one core lever and one situation every quarter', () => {
+  it('deal one core lever and one situation every quarter, and only the situation in Y1 Q1', () => {
     for (const { dealt } of games)
-      for (const kinds of dealt) {
-        expect(kinds).toHaveLength(2);
-        expect(kinds.filter((k) => isCore(k))).toHaveLength(1);
-      }
+      dealt.forEach((kinds, q) => {
+        expect(kinds).toHaveLength(q === 0 ? 1 : 2);
+        expect(kinds.filter((k) => isCore(k))).toHaveLength(q === 0 ? 0 : 1);
+      });
   });
 
   it('never repeat a situation within 8 quarters', () => {
@@ -238,7 +238,8 @@ describe('situational cards', () => {
       back += s.notes.length + dealt.flat().filter((k) => k in CONSEQUENCE_CARDS).length;
       for (const n of s.notes) {
         expect(n.cause.quarter).toBeLessThan(n.quarter);
-        expect(n.quarter - n.cause.quarter).toBeLessThanOrEqual(5);
+        // The longest delay in the deck is the tax authority’s, six quarters.
+        expect(n.quarter - n.cause.quarter).toBeLessThanOrEqual(6);
         expect(n.cause.choice.length).toBeGreaterThan(1);
       }
     }

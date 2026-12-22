@@ -37,6 +37,12 @@ export const BENCHMARKS: Benchmark[] = [
   { id: 'h2hMax', label: 'Head-to-head win rate, highest pair', max: 0.75, unit: 'pct', source: 'Unsourced: balance target' },
   { id: 'buybackRecessionLeverage', label: 'Buyback-heavy: tenures >3.5x ND/EBITDA in a recession', max: 0.1, unit: 'pct', source: '§4 (3.5x = top of industrial range)' },
   { id: 'buybackLegacyWin', label: 'Buyback-heavy legacy TSR beats Passive (exit at yr 10)', min: 0.45, max: 0.6, unit: 'pct', source: 'Unsourced: balance target' },
+  // The world of a tenure (macro cycle and the peer group), and the guidance check.
+  { id: 'slowdownShare', label: '5-year tenures with a slowdown or a recession', min: 0.6, unit: 'pct', source: 'Unsourced: playtest target (most tenures)' },
+  { id: 'fedBothWays', label: '5-year tenures where the Fed both raises and cuts', min: 0.6, unit: 'pct', source: 'Unsourced: playtest target (most tenures)' },
+  { id: 'rivalTsr', label: 'Rivals: median 5-year annualized TSR', min: 0.07, max: 0.1, unit: 'pct', source: '§8, as the 10-yr median (playtest target)' },
+  { id: 'conservativeGuidance', label: 'Always conservative: what guidance adds to the stock over a tenure (mean)', max: 0, unit: 'pct', source: 'Unsourced: playtest finding (a normal cushion is a hold)' },
+  { id: 'conservativeRaises', label: 'Always conservative: guides that read as a raise', max: 0, unit: 'count', source: 'Unsourced: playtest finding' },
   // Quick Play (game layer): 5-year tenures against the three rivals, played by bots/players.ts.
   { id: 'deliberateEdge', label: 'Deliberate play: median TSR edge over the rivals', min: 0.02, max: 0.04, unit: 'pts', source: 'Unsourced: playtest target (GAME_DESIGN.md §16)' },
   { id: 'deliberateWin', label: 'Deliberate play: games that beat the rivals', min: 0.6, max: 0.7, unit: 'pct', source: 'Unsourced: playtest target, aim ~65%' },

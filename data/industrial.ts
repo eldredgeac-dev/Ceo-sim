@@ -150,12 +150,19 @@ export const defaultStreetParams: StreetParams = {
   guidanceCutMultiplier: 1.6, // miss and cut: −5% to −10%
   guidanceClip: 0.1,
   guidanceHoldBand: 0.02,
+  guidanceSlack: 0.03, // analysts' models are noisy: a small shortfall is not a cut
+  guidanceHabitRate: 0.35, // three calls to change a habit
+  honeymoonQuarters: 1,
+  honeymoonMissShare: 0.5,
+  credibilityHigh: 0.85,
+  credibilityHighGain: 0.35,
+  credibilityUpkeep: 0.1,
   sentimentPersistence: 0.7,
-  idioVol: 0.01,
-  marketVol: 0.027,
+  idioVol: 0.013,
+  marketVol: 0.0285,
   marketPersistence: 0.97,
-  sandbagTolerance: 0.03,
-  sandbagPenalty: 15,
+  sandbagTolerance: 0.036,
+  sandbagPenalty: 25,
   maxLogDrop: 0.5,
   maxLogGain: 0.35,
   eventOverreaction: 1.0,

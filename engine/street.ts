@@ -14,15 +14,30 @@ export function formConsensus(state: CompanyState, guidance: number, investment 
   return { consensus: c * guidance + (1 - c) * analystModel, analystModel };
 }
 
+/** A guide: the plan less a cushion of `sandbag` (a stretch if negative), whatever the sign of the plan. */
+export function shade(plan: number, sandbag: number): number {
+  return plan - Math.abs(plan) * clamp(sandbag, -0.2, 0.5);
+}
+
+/** The guidance cushion the Street assumes before it has seen one (the industry's usual). */
+export const DEFAULT_CUSHION = 0.036;
+
 /**
- * The Street's view of next quarter going into the call: its own run-rate model, shaded by the beat
- * it has learned to expect from you (a habitual sandbagger's guide is read against a lower bar, so
- * guiding at your usual discount reads as "held", not "cut").
+ * The guide the Street expects from you on this call. It knows your habit (`street.cushion`), so it
+ * expects your plan less your usual cushion: a guide at your habit is a hold, and only a guide above
+ * your habit is a raise. If the plan itself has fallen well short of the analysts' model (more than
+ * `guidanceSlack`), the shortfall is news, and the same guide reads as a cut.
  */
-export function preCallView(next: CompanyState, investment: number): number {
+export function preCallView(next: CompanyState, investment: number, plan: number, sp: StreetParams): number {
   const { analystModel } = formConsensus(next, 0, investment);
-  const habit = clamp(next.street.guideBeat ?? DEFAULT_GUIDE_BEAT, 0, 0.08);
-  return analystModel * (1 - habit);
+  const slack = sp.guidanceSlack * Math.abs(analystModel);
+  return shade(Math.max(plan, analystModel - slack), next.street.cushion ?? DEFAULT_CUSHION);
+}
+
+/** The habit after one more call. A one-off stretch or sandbag moves it, but the Street forgives extremes. */
+export function nextCushion(prev: number | undefined, sandbag: number, sp: StreetParams): number {
+  const was = prev ?? DEFAULT_CUSHION;
+  return was + sp.guidanceHabitRate * (clamp(sandbag, -0.05, 0.12) - was);
 }
 
 /** The beat over guidance the Street expects before it has seen any (a typical 3% cushion). */
@@ -61,10 +76,25 @@ export function epsSurprise(actual: number, consensus: number): number {
   return (actual - consensus) / Math.max(Math.abs(consensus), 0.02);
 }
 
-/** Beats build credibility slowly, misses destroy it fast. */
-export function updateCredibility(credibility: number, surprise: number): number {
-  if (surprise >= -0.01) return clamp(credibility + 0.06 * (1 - credibility), 0.1, 0.95);
-  return clamp(credibility - Math.min(0.3, 2.5 * -surprise), 0.1, 0.95);
+export const CREDIBILITY_MIN = 0.1;
+export const CREDIBILITY_MAX = 0.95;
+
+/** Add to (or take from) credibility. Gains above `credibilityHigh` count for less: near the top there is little left to prove. */
+export function addCredibility(c: number, delta: number, sp: StreetParams): number {
+  if (delta <= 0) return clamp(c + delta, CREDIBILITY_MIN, CREDIBILITY_MAX);
+  const full = Math.min(delta, Math.max(0, sp.credibilityHigh - c));
+  return clamp(c + full + sp.credibilityHighGain * (delta - full), CREDIBILITY_MIN, CREDIBILITY_MAX);
+}
+
+/**
+ * Beats build credibility slowly, misses destroy it fast. A new CEO gets a honeymoon: misses in the
+ * first `honeymoonQuarters` cost half. High credibility fades unless it is kept up.
+ */
+export function updateCredibility(credibility: number, surprise: number, sp: StreetParams, quarter = Infinity): number {
+  const faded = credibility - sp.credibilityUpkeep * Math.max(0, credibility - sp.credibilityHigh);
+  if (surprise >= -0.01) return addCredibility(faded, 0.06 * (1 - faded), sp);
+  const share = quarter < sp.honeymoonQuarters ? sp.honeymoonMissShare : 1;
+  return addCredibility(faded, -share * Math.min(0.3, 2.5 * -surprise), sp);
 }
 
 function yoy(now: number, then: number): number {

@@ -10,9 +10,11 @@ import { cardView } from '../game/cards';
 import { GUIDES, TONES, callQuestions, guideFor, logAnswer, toneEffect, type AnswerKind, type CallLog, type GuideId, type Question, type ToneId } from '../game/call';
 import { INITIATIVES, cannotStart, freeSlots, initiativeDef, type Orders } from '../game/initiatives';
 import { DIV_IDS, need, type DivId, MARKET_RAISE, STAFF_MIN, SBC_BENCHMARK, nearest, RAISE_STEPS, type AnnualPlan } from '../game/workforce';
+import { ratePath } from '../game/news';
+import { rivalTsr } from '../game/rivals';
 import { ROLES, emptyTeamOrders, market, poachChance, shownRating, clashes, payOf, teamCost, type Exec, type Role, type TeamOrders } from '../game/execs';
 import { POSTURES, buAdvice, isReviewQuarter, stageNow, type Postures } from '../game/bu';
-import { cardRead, programRead, scoreOption, PICK_BAR } from '../game/forecasts';
+import { cardRead, programRead, scoreOption, LONG_WEIGHT, PICK_BAR } from '../game/forecasts';
 import {
   TENURE_QUARTERS,
   isPlanQuarter,
@@ -80,6 +82,14 @@ export interface PlayResult {
   hires: number;
   poached: number;
   delegated: number;
+  /** Everything guidance did to the stock over the tenure (sum of log moves), and how often a guide read as a raise. */
+  guidance: number;
+  raises: number;
+  /** The world: each rival's annualized TSR, a slowdown or recession at some point, Fed hikes and cuts. */
+  rivalTsrs: number[];
+  slowdown: boolean;
+  hikes: number;
+  cuts: number;
 }
 
 /** Play one full tenure. */
@@ -107,6 +117,8 @@ export function playGame(seed: number, p: Player): PlayResult {
     s = startNextQuarter(s);
   }
   const t = tenureTsr(s);
+  const rates = ratePath(s);
+  const moves = rates.slice(1).map((x, i) => x - rates[i]!);
   const k = s.kpis;
   const avg = (f: (x: (typeof k)[number]) => number) => k.reduce((a, x) => a + f(x), 0) / k.length;
   const revenue = k.reduce((a, x) => a + x.revenue, 0);
@@ -126,6 +138,12 @@ export function playGame(seed: number, p: Player): PlayResult {
     hires: s.history.reduce((a, h) => a + Object.keys(h.team?.hire ?? {}).length, 0),
     poached: s.team.alumni.filter((x) => x.why === 'poached').length,
     delegated,
+    guidance: s.records.reduce((a, r) => a + (r.sentimentMove.guidance ?? 0), 0),
+    raises: s.history.filter((h) => h.call?.read === 'raise').length,
+    rivalTsrs: s.rivals.map((r) => Math.pow(rivalTsr(r, s.quarter), 4 / s.quarter) - 1),
+    slowdown: s.records.some((r) => r.regime === 'late' || r.regime === 'recession'),
+    hikes: moves.filter((x) => x > 0).length,
+    cuts: moves.filter((x) => x < 0).length,
   };
 }
 
@@ -251,7 +269,8 @@ export function readCardExact(s: Session, cardId: string, options: string[]): st
     const rev = w.revenue4 / o.revenue4 - 1;
     const levPenalty = Math.max(0, w.leverageAfter - Math.max(3, o.leverageAfter)) * 0.05;
     const morale = 0.001 * (w.morale4 - o.morale4);
-    const score = reaction + 0.4 * eps + 0.4 * rev - levPenalty + morale;
+    const long = LONG_WEIGHT * (w.valueY3 / o.valueY3 - 1);
+    const score = reaction + 0.4 * eps + 0.4 * rev + long - levPenalty + morale;
     if (score > bestScore) {
       best = id;
       bestScore = score;
@@ -299,8 +318,8 @@ export function deliberateOrders(s: Session, preference = PROGRAM_PREFERENCE): O
 /** Call styles: the deliberate mix, or one answer kind every time. */
 export type CallStyle = 'deliberate' | AnswerKind;
 
-/** Credibility above which a careful CFO will spend a little on spin after a good quarter. */
-export const SPARE_CREDIBILITY = 0.75;
+/** Credibility above which a careful CFO will spend a little on spin after a good quarter: near the top, where gains count for less. */
+export const SPARE_CREDIBILITY = 0.84;
 
 /** Answer a question in a style. Deliberate: candid on bad news, a promise only on one it can keep. */
 export function styledAnswer(s: Session, q: Question, style: CallStyle): number {
@@ -623,6 +642,7 @@ export function playerReport(games: number, seedBase: number, done: Map<string, 
     run(positional(-1, 'Last option everywhere')),
     run(deliberate({ guide: 'sandbag', name: 'Always sandbag' })),
     run(deliberate({ guide: 'stretch', name: 'Always stretch' })),
+    run(deliberate({ guide: 'conservative', name: 'Always conservative' })),
   ];
   const calls = [run(deliberate({ call: 'candid', name: 'Always candid' })), run(deliberate({ call: 'spin', name: 'Always spin' })), run(deliberate({ call: 'promise', name: 'Always promise' }))];
   const openings = [
@@ -645,14 +665,22 @@ export function playerReport(games: number, seedBase: number, done: Map<string, 
   const stat = (name: string) => rows.find((r) => r.stats.name === name)!.stats;
   const callSet = [{ name: 'Deliberate mix', rs: ref.rs }, ...calls];
   const keep = openings[0]!.rs;
+  const cons = rules.find((x) => x.name === 'Always conservative')!.rs;
+  const share = (rs: PlayResult[], f: (r: PlayResult) => boolean) => rs.filter(f).length / rs.length;
   const values = {
+    conservativeGuidance: mean(cons.map((r) => r.guidance)),
+    conservativeRaises: cons.reduce((a, r) => a + r.raises, 0),
+    slowdownShare: share(ref.rs, (r) => r.slowdown),
+    fedBothWays: share(ref.rs, (r) => r.hikes > 0 && r.cuts > 0),
+    rivalTsr: percentile(ref.rs.flatMap((r) => r.rivalTsrs), 0.5),
     deliberateEdge: stat('Deliberate').medianEdge,
     deliberateWin: stat('Deliberate').winShare,
     autopilotEdge: stat('Autopilot').medianEdge,
     autopilotWin: stat('Autopilot').winShare,
     randomEdge: stat('Random').medianEdge,
     randomWin: stat('Random').winShare,
-    ruleH2hMin: Math.min(...rows.filter((r) => r.group === 'rule' || r.group === 'call').map((r) => r.h2h)),
+    // Guiding conservatively is what deliberate play mostly does: compare it only with the other rules.
+    ruleH2hMin: Math.min(...rows.filter((r) => r.stats.name !== 'Always conservative').filter((r) => r.group === 'rule' || r.group === 'call').map((r) => r.h2h)),
     // Only an "always X" style counts: the deliberate mix may be the best way to run a call.
     callDominant: ((d) => (d && d !== 'Deliberate mix' ? 1 : 0))(dominantOf(callSet)),
     openingDominant: dominantOf(openings) ? 1 : 0,

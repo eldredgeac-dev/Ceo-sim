@@ -6,7 +6,7 @@ import { explainMove } from '../engine/attribution';
 import { formConsensus, guidanceReaction, guideRead, surpriseReaction } from '../engine/street';
 import { generateShockPath } from '../engine/macro';
 import { mean } from '../engine/metrics';
-import { ALL_STRATEGIES, passive } from '../bots/strategies';
+import { ALL_STRATEGIES, passive, variedGuides } from '../bots/strategies';
 import { earningsReactions, runBatch } from '../bots/harness';
 import { BENCHMARKS, passes } from '../bots/benchmarks';
 import {
@@ -121,7 +121,9 @@ describe('earnings reactions are calibrated to research §7', () => {
   it('beat ≈ +1%, beat-and-raise ≈ +4%, miss-and-cut −5% to −10%, guidance 2–3x, ~76% beats', () => {
     const res = runBatch(ALL_STRATEGIES, { games: 120, quarters: 40, seedBase: 1, config: industrialCompany, engine: P, street: SP });
     const all = [...res.values()].flat();
-    const e = earningsReactions(all.flatMap((g) => g.earnings), SP.guidanceHoldBand, { surprise: SP.surpriseClip, guide: SP.guidanceClip });
+    // A fixed cushion always reads as a hold, so raises and cuts come from a CEO who varies the guide.
+    const mixed = runBatch([variedGuides], { games: 120, quarters: 40, seedBase: 1, config: industrialCompany, engine: P, street: SP }).get(variedGuides.id)!;
+    const e = earningsReactions([...all, ...mixed].flatMap((g) => g.earnings), SP.guidanceHoldBand, { surprise: SP.surpriseClip, guide: SP.guidanceClip });
     const check = (id: string, v: number) => expect(passes(BENCHMARKS.find((b) => b.id === id)!, v), `${id} = ${v}`).toBe(true);
     check('beatMove', e.beat);
     check('beatRaiseMove', e.beatRaise);
@@ -166,7 +168,7 @@ describe('the earnings call in the game', () => {
           expect(x.text.length).toBeGreaterThan(30);
         }
         // A miss is the first thing asked about.
-        if (open.records.at(-1)!.surprise < 0) expect(qs[0]!.id).toBe('miss');
+        if (open.records.at(-1)!.surprise < 0) expect(qs[0]!.id).toMatch(/^miss/);
         s = startNextQuarter(finishCall(open, callWith(open, 'conservative', 'candid')));
       }
     }

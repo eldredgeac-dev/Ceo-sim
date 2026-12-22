@@ -3,6 +3,7 @@ import {
   BASE_TEAM_COST,
   ROLES,
   clashes,
+  stepClash,
   emptyTeamOrders,
   execEffects,
   inheritedTeam,
@@ -154,7 +155,7 @@ describe('information quality: forecasts are ranges, and better execs give bette
   it('each card carries one or two recommendations, and they sometimes disagree', () => {
     let disagree = 0;
     for (const seed of seeds) {
-      const s = newSession(seed);
+      const s = startNextQuarter(closeQuarter(newSession(seed)));
       for (const c of s.cards) {
         const r = cardRead(s, c.id);
         const recs = [r.lead, r.second].filter(Boolean);
@@ -200,6 +201,7 @@ describe('drama: loyalty, poaching and clashes', () => {
     s = { ...s, team: { ...s.team, settled: {} } };
     s = withExec(s, 'cfo', { traits: ['costCutter'] });
     s = withExec(s, 'cto', { traits: ['empireBuilder'] });
+    s = { ...s, team: stepClash({ ...s.team, calmUntil: 0 }, 0) };
     const open = clashes(s.team, s.quarter);
     expect(open.length).toBeGreaterThan(0);
     expect(execEffects(s.team, s.quarter).morale).toBeLessThan(execEffects({ ...s.team, settled: Object.fromEntries(open.map((c) => [c.key, 99])) }, s.quarter).morale);
