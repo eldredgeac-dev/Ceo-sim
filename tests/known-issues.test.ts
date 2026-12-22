@@ -135,8 +135,10 @@ describe('2. deliberate play beats the rivals; autopilot, random and fixed rules
 });
 
 describe('3. the R&D level is an opening decision', () => {
-  it('Y1 Q1 deals the R&D you inherited, and the first briefing explains it', () => {
-    const s = newSession(21);
+  it('Y1 Q2 deals the R&D you inherited, and that briefing explains it', () => {
+    expect(newSession(21).cards.map((c) => c.kind)).not.toContain('rdOpening');
+    expect(openingBrief(newSession(21))).toBeNull();
+    const s = startNextQuarter(closeQuarter(newSession(21)));
     expect(s.cards.map((c) => c.kind)).toContain('rdOpening');
     expect(openingBrief(s)).toMatch(/R&D runs at \d\.\d% of revenue, above the 2\.0%–4\.5% industrial range/);
     const v = cardView(s, s.cards.find((c) => c.kind === 'rdOpening')!);
@@ -145,24 +147,27 @@ describe('3. the R&D level is an opening decision', () => {
     expect(CARD_DEFS.rdOpening.priority(s)).toBe(0);
   });
 
-  it('is never dealt again after Q1, and the briefing line goes away', () => {
+  it('is never dealt again after Q2, and the briefing line goes away', () => {
     const all = briefings(22);
-    expect(all.slice(1).every((s) => !s.cards.some((c) => c.kind === 'rdOpening'))).toBe(true);
-    expect(all.slice(1).every((s) => openingBrief(s) === null)).toBe(true);
+    expect(all.slice(2).every((s) => !s.cards.some((c) => c.kind === 'rdOpening'))).toBe(true);
+    expect(all.slice(2).every((s) => openingBrief(s) === null)).toBe(true);
   });
 
   it('keeping the bet: the scoreboard flag names your own call instead of flagging it cold', () => {
     let s = newSession(23);
     s = startNextQuarter(closeQuarter(s));
+    // Before the call is made, the flag says whose bet it is.
+    expect(rdFlagContext(s)).toMatch(/predecessor’s bet/);
+    s = startNextQuarter(closeQuarter(choose(s, '1-rdOpening', 'pass')));
     const f = kpiFlags(s.kpis, { rd: rdFlagContext(s) }).find((x) => x.metric === 'rdPct')!;
-    expect(f.text).toMatch(/Your call in Y1 Q1: you kept the inherited bet/);
+    expect(f.text).toMatch(/Your call in Y1 Q2: you kept the inherited bet/);
     expect(f.level).toBe('amber');
   });
 
   it('trimming or refocusing brings R&D inside the industrial range', () => {
     for (const choice of ['trim', 'refocus']) {
       let s = newSession(24);
-      s = choose(s, '0-rdOpening', choice);
+      s = choose(startNextQuarter(closeQuarter(s)), '1-rdOpening', choice);
       for (let q = 0; q < 3; q++) s = startNextQuarter(closeQuarter(s));
       expect(s.kpis.at(-1)!.rdPct, choice).toBeLessThan(0.045);
       expect(kpiFlags(s.kpis, { rd: rdFlagContext(s) }).some((x) => x.metric === 'rdPct'), choice).toBe(false);

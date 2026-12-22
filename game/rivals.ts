@@ -71,12 +71,15 @@ export const RIVAL_SPECS: RivalSpec[] = [
 
 export const rivalSpec = (id: string) => RIVAL_SPECS.find((r) => r.id === id)!;
 
+/** The rivals' CEOs are not new: no honeymoon. */
+const RIVAL_STREET = { ...defaultStreetParams, honeymoonQuarters: 0 };
+
 /**
  * What the rivals' own improvement programs add each quarter, per unit: gross margin (into margin
  * drift, which decays 10% a quarter) and annual growth (into the trend, which decays 5%). A player who
  * runs no programs of their own falls behind; one who runs them well pulls ahead.
  */
-export const RIVAL_PROGRESS = { margin: 0.0006, trend: 0.00026 };
+export const RIVAL_PROGRESS = { margin: 0.0003, trend: 0.00013 };
 
 export type RivalMoveKind =
   | 'matched' // matched the player's price rise
@@ -318,7 +321,7 @@ export function stepRivals(
       },
     };
     const prevRevenue = r.state.trailing[r.state.trailing.length - 1]!.revenue;
-    const out = playQuarter(r.state, d, rivalShocks(seed, i, quarters, playerShocks, quarter), defaultEngineParams, defaultStreetParams);
+    const out = playQuarter(r.state, d, rivalShocks(seed, i, quarters, playerShocks, quarter), defaultEngineParams, RIVAL_STREET);
     const rec = out.record;
     const own = moves.filter((m) => m.rivalId === r.id).map((m) => m.move);
     const fromEffects = effects

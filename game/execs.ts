@@ -109,6 +109,12 @@ export interface Team {
   incoming: Partial<Record<Role, Exec>>;
   /** Clashes you settled, by key, and the quarter the settlement lasts until. */
   settled: Record<string, number>;
+  /** The one clash on the boil, and the quarter it started. Other feuds stay quiet until it is over. */
+  clash?: { key: string; since: number };
+  /** No new clash starts before this quarter. */
+  calmUntil?: number;
+  /** Clashes your execs settled for you, announced at the briefing of `quarter`. */
+  peace?: { quarter: number; text: string };
   /** Departures you didn't order (poaching), announced at the briefing of `quarter`. */
   news: TeamNews[];
   alumni: Departure[];
@@ -123,7 +129,7 @@ export interface TeamOrders {
   /** A retention grant: costs a year's pay, restores loyalty. */
   retain: Role[];
   /** Settle a clash: back one side, or split their turf. */
-  settle: { key: string; pick: 'a' | 'b' | 'split' }[];
+  settle: { key: string; pick: 'a' | 'b' | 'split'; /** Settled by this exec on autopilot, not by you. */ by?: Role }[];
 }
 
 export const emptyTeamOrders = (): TeamOrders => ({ fire: [], hire: {}, retain: [], settle: [] });
@@ -283,7 +289,9 @@ export function inheritedTeam(seed: number): Team {
   });
   // A team that has worked together for years has made peace with all but one of its feuds.
   const t: Team = { seats, incoming: {}, settled: {}, news: [], alumni: [] };
-  for (const c of clashes(t, 0).slice(1)) t.settled[c.key] = 999;
+  for (const c of feuds(t, 0).slice(1)) t.settled[c.key] = 999;
+  // The last one stays quiet through your first quarter.
+  t.calmUntil = 1;
   return t;
 }
 
@@ -377,8 +385,56 @@ export interface Clash {
   traits: [Trait, Trait];
 }
 
-/** Clashing traits on the team now, not yet settled. */
+/** A clash left alone this long is settled for you by the CHRO (or another exec) on autopilot. */
+export const CLASH_STALE = 6;
+/** The news repeats a running clash this often. */
+export const CLASH_REMINDER = 4;
+/** Quiet quarters after a clash ends, before another can start. */
+export const CLASH_GAP = 2;
+
+/** The clash on the boil now, if any: at most one at a time. */
 export function clashes(t: Team, quarter: number): Clash[] {
+  if (!t.clash) return [];
+  return feuds(t, quarter).filter((c) => c.key === t.clash!.key);
+}
+
+/** At each briefing: a clash that is over makes way for the next feud, after a quiet spell. */
+export function stepClash(t: Team, quarter: number): Team {
+  if (clashes(t, quarter).length) return t;
+  const { clash: ended, ...rest } = t;
+  const calmUntil = ended ? quarter + CLASH_GAP : (t.calmUntil ?? 0);
+  if (calmUntil > quarter) return { ...rest, calmUntil };
+  const next = feuds(t, quarter)[0];
+  return next ? { ...rest, calmUntil, clash: { key: next.key, since: quarter } } : { ...rest, calmUntil };
+}
+
+/** The clash line for this quarter's news: when it starts, then a reminder every CLASH_REMINDER quarters. */
+export function clashNews(t: Team, quarter: number): string | null {
+  const c = clashes(t, quarter)[0];
+  if (!c) return null;
+  const age = quarter - t.clash!.since;
+  if (age % CLASH_REMINDER !== 0) return null;
+  const pair = `${firstName(c.a)} and ${firstName(c.b)}`;
+  return age === 0 ? `${pair} are clashing. Settle it on the Team tab.` : `${pair} are still clashing, a year on. Settle it on the Team tab.`;
+}
+
+/** Who steps in on a stale clash: the CHRO, unless they are part of it or only acting; then the best leader outside it. */
+export function peacemaker(t: Team, c: Clash): Exec | null {
+  const free = ROLES.map((r) => t.seats[r]).filter((e) => !e.interim && e.id !== c.a.id && e.id !== c.b.id);
+  return free.find((e) => e.role === 'chro') ?? free.sort((x, y) => y.ratings.leadership - x.ratings.leadership)[0] ?? null;
+}
+
+/** On autopilot: a clash you have left for CLASH_STALE quarters gets its turf split, unless you already ruled on it. */
+export function settleStale(t: Team, quarter: number, orders: TeamOrders): TeamOrders['settle'] {
+  const c = clashes(t, quarter)[0];
+  if (!c || quarter - t.clash!.since < CLASH_STALE || orders.settle.some((x) => x.key === c.key)) return orders.settle;
+  if ([c.a.role, c.b.role].some((r) => orders.fire.includes(r) || orders.hire[r])) return orders.settle; // one of them is leaving
+  const by = peacemaker(t, c);
+  return by ? [...orders.settle, { key: c.key, pick: 'split', by: by.role }] : orders.settle;
+}
+
+/** Every pair whose traits clash and who have not settled it, on the boil or not. */
+export function feuds(t: Team, quarter: number): Clash[] {
   const out: Clash[] = [];
   const execs = ROLES.map((r) => t.seats[r]).filter((e) => !e.interim);
   for (const [x, y] of CLASH_PAIRS) {
@@ -446,7 +502,7 @@ export function execEffects(t: Team, quarter: number, neutral = false): ExecEffe
     rd: 1 + k * 0.3 * (c('cto') - 0.6),
     recruiting: 1 + k * 0.25 * (c('chro') - 0.6),
     attrition: 1 - k * 0.2 * (c('chro') - 0.6),
-    morale: k * 8 * (lead - 0.6) - CLASH_MORALE * Math.min(2, clashes(t, quarter).length),
+    morale: k * 8 * (lead - 0.6) - CLASH_MORALE * clashes(t, quarter).length,
     opex: (teamCost(t) - BASE_TEAM_COST) / 4,
   };
 }
@@ -513,7 +569,8 @@ export function ordersText(s: Session): string {
   for (const x of o.settle) {
     const c = clashes(t, s.quarter).find((k) => k.key === x.key);
     if (!c) continue;
-    parts.push(x.pick === 'split' ? `split ${firstName(c.a)}’s and ${firstName(c.b)}’s turf` : `backed ${firstName(x.pick === 'a' ? c.a : c.b)} over ${firstName(x.pick === 'a' ? c.b : c.a)}`);
+    if (x.by) parts.push(`${nameIn(s, x.by)} split ${firstName(c.a)}’s and ${firstName(c.b)}’s turf`);
+    else parts.push(x.pick === 'split' ? `split ${firstName(c.a)}’s and ${firstName(c.b)}’s turf` : `backed ${firstName(x.pick === 'a' ? c.a : c.b)} over ${firstName(x.pick === 'a' ? c.b : c.a)}`);
   }
   return parts.join('; ');
 }
@@ -545,6 +602,8 @@ export function closeTeam(s: Session, cards: { recs?: Rec[]; choice: string | nu
   const q = s.quarter;
   const seats = Object.fromEntries(ROLES.map((r) => [r, { ...s.team.seats[r] }])) as Record<Role, Exec>;
   const t: Team = { seats, incoming: { ...s.team.incoming }, settled: { ...s.team.settled }, news: s.team.news.filter((n) => n.quarter > q), alumni: [...s.team.alumni] };
+  if (s.team.clash) t.clash = s.team.clash;
+  if (s.team.calmUntil !== undefined) t.calmUntil = s.team.calmUntil;
   const bump = (e: Exec, x: number) => {
     if (!e.interim) e.loyalty = clamp(e.loyalty + x, 0, 100);
   };
@@ -573,6 +632,7 @@ export function closeTeam(s: Session, cards: { recs?: Rec[]; choice: string | nu
     const c = clashes(s.team, q).find((k) => k.key === x.key);
     if (!c) continue;
     t.settled[c.key] = q + 8;
+    if (x.by) t.peace = { quarter: q + 1, text: `${nameIn(s, x.by)} settled it between ${firstName(c.a)} and ${firstName(c.b)}: their turf is split. Cost: $${SPLIT_COST}M and a little goodwill.` };
     if (x.pick === 'split') {
       bump(seats[c.a.role], -5);
       bump(seats[c.b.role], -5);

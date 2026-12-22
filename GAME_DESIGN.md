@@ -317,6 +317,9 @@ can be poached by a rival (likelier if Poachable, rarely if Loyal); it's announc
 the stock. A retention grant (a year's pay) restores loyalty. Clashing traits (Cost Cutter vs Empire Builder,
 Visionary vs Risk Averse, Street Darling vs Risk Averse) cost 3 morale points a quarter each and wear on both execs'
 loyalty until you settle them on the Team tab: back one (the other loses 20 loyalty) or split their turf ($4M).
+Only one clash is active at a time, with a 2-quarter break between them. The news mentions it once, then again after 4
+quarters. After 6 quarters the CHRO (or a neutral exec, if the CHRO is in it) splits the turf on autopilot.
+What an exec says on a card always supports the choice they recommend (`game/quotes.ts`).
 
 **Delegation.** Cards you leave undecided go to the lead exec when you report the quarter. They act on their own
 read, biases included, and hold unless their read clearly beats passing. The COO starts one program at a time in a
@@ -339,15 +342,15 @@ marks autopilot calls with the exec who made them.
 - **Consensus and guidance:** consensus anchors on your guidance, adjusted for your credibility. Sandbagging makes beats easier but lowers your valuation multiple over time.
 - **Earnings call (M2, `game/call.ts`):** every quarter ends on the call.
   - **Prepared remarks:** the quarter's numbers against the Street, then next quarter's guide (*stretch* 3% over plan, *to plan*, *conservative* with the usual ~3.6% cushion, or *sandbag* 9% under) and a tone (*confident*, *balanced*, *cautious*). Each guide option shows how the Street will read it (raise, hold or cut) before you commit.
-  - **How the Street reads the guide:** analysts compare it with their own pre-call view, their run-rate model less the beat they have learned to expect from you over your own guidance. More than 2% above that is a raise and more than 2% below is a cut. The reaction is about 2–3× the weight of the EPS surprise, scaled by credibility; cuts hit harder than raises help, and misses harder than beats. Calibrated to an EPS beat ≈ +1%, beat-and-raise ≈ +4%, miss-and-cut −5% to −10%, ~76% beat rate (BENCHMARKS.md).
-  - **Q&A:** 2–3 named analysts, each a personality: Priya Shah (the skeptic: rewards candor, punishes spin), Tom Becker (the perma-bull: runs with a good story) and Elena Ruiz (the sector specialist: knows your plants, prices and rivals). Questions are chosen by what actually happened: a miss, a guide cut or raise, revenue or margin slips, a rival's price cut or win, leverage, a running initiative, a consequence that just came back, demand, the macro, the peer group. Each has 2–3 answers: **candid** (credibility up, the stock may dip), **spin** (lifts the stock today; costs credibility if the Street catches it next quarter) and **promise a target** (pops the stock; the promise goes into the consequence queue and comes due on a named quarter's results: kept raises credibility, broken drops it hard).
-  - **Credibility** is a visible 0–100 score with a letter grade. It moves on beats and misses against your own guide, the call's tone and answers, and promises kept or broken. It scales how much the Street believes your guide.
+  - **How the Street reads the guide:** analysts anchor on your habit: they expect your plan less the cushion you usually keep, learned over your last few calls. The usual cushion is a hold, whatever its size. More than 2% above that is a raise and more than 2% below is a cut. The reaction is about 2–3× the weight of the EPS surprise, scaled by credibility; cuts hit harder than raises help, and misses harder than beats. Calibrated to an EPS beat ≈ +1%, beat-and-raise ≈ +4%, miss-and-cut −5% to −10%, ~76% beat rate (BENCHMARKS.md).
+  - **Q&A:** 2–3 named analysts, each a personality: Priya Shah (the skeptic: rewards candor, punishes spin), Tom Becker (the perma-bull: runs with a good story) and Elena Ruiz (the sector specialist: knows your plants, prices and rivals). Questions are chosen by what actually happened: a miss, a guide cut or raise, revenue or margin slips, a rival's price cut or win, leverage, a running initiative, a consequence that just came back, demand, the macro, the peer group, plus everyday questions. None repeats within 4 quarters, and the sandbagging question needs 3 quarters of big beats first. Each has 2–3 answers: **candid** (credibility up, the stock may dip), **spin** (lifts the stock today; costs credibility if the Street catches it next quarter) and **promise a target** (pops the stock; the promise goes into the consequence queue and comes due on a named quarter's results: kept raises credibility, broken drops it hard).
+  - **Credibility** is a visible 0–100 score with a letter grade. It moves on beats and misses against your own guide, the call's tone and answers, and promises kept or broken. It scales how much the Street believes your guide. A first-quarter miss costs a new CEO half. Above 85, gains count for about a third and a tenth of the excess fades each quarter, so a top score needs upkeep.
   - **Sandbagging habit:** the Street tracks your average beat over your own guidance. A habit above the usual cushion lowers your valuation multiple (shown on the Street tab as the sandbagging discount).
   - Guidance and credibility always get their own rows in "What moved the stock", and the guide and the call each get a line in "Your decisions at work" (measured by replaying the quarter with the usual cushion, or with prepared remarks only).
 - **EPS quality:** the Street splits each year's adjusted EPS growth into operations and financial engineering (§5.2). From 40%
   engineered it starts to discount, fully by 75%: 5% growth that is all buybacks and tax costs half a turn. It shows as
   "Low-quality EPS" in "What moved the stock" and on the Street tab, and once half the growth is engineered an analyst asks about it.
-- **Macro cycle and rates:** a hidden expansion → late → recession → recovery cycle. Rates drive borrowing costs, multiples and bank interest income.
+- **Macro cycle and rates:** a hidden expansion → late → recession → recovery cycle, with some soft landings. Most 5-year tenures see a slowdown or a recession. The Fed steps toward a target rate for each phase, up and down. Rates drive borrowing costs, multiples and bank interest income.
 - **Capital structure:** credit rating, bond maturities, buybacks, dividends.
 - **Activists:** appear when the stock lags and cash sits idle. They push for spin-offs, buybacks or board seats. Proxy fights are a mini-game.
 - **Inbound takeover bids:** accept, reject or find a white knight.
@@ -415,11 +418,12 @@ from the latest report (300 games per player, the same seeds for every player).
 1. **"First option on every card" played as well as deliberate play.** *Fixed.* Situation options, and the opening
    R&D card, now show in a per-card random order (stable for that card, so a reload doesn't reshuffle). Core levers
    keep their scales in order, low to high, because a shuffled scale is unreadable. The first option everywhere now
-   loses to the rivals (−4.5 pts/yr median edge), and deliberate play beats it in 95% of same-seed games. No fixed
-   position or simple rule comes close: deliberate play beats "second option", "last option", "always sandbag",
-   "always stretch", "always candid", "always spin" and "always promise" in 69–100% of same-seed games.
+   loses to the rivals (−4.6 pts/yr median edge), and deliberate play beats it in 91% of same-seed games.
+   Deliberate play beats "second option", "last option", "always sandbag",
+   "always stretch", "always candid", "always spin" and "always promise" in 58–97% of same-seed games ("always
+   candid" is the closest).
 2. **Deliberate play only tied the rivals.** *Fixed.* Deliberate play now beats the peer group by a median
-   **+3.2 pts/yr** and in **62%** of games (after business units). Random play loses; autopilot now depends on the team (below). What changed:
+   **+2.7 pts/yr** and in **60%** of games (after the pre-M5 fix pass). Random play loses; autopilot now depends on the team (below). What changed:
    - **No more price spillover.** Rivals used to drift up toward the player's price level every quarter, so a
      raise lifted the whole peer group and the player's gains were shared. Now a rival follows a raise only by
      matching it, which is a move of its own and shows on the Street tab. After a price war, a rival works its
@@ -436,24 +440,34 @@ from the latest report (300 games per player, the same seeds for every player).
      Street already trusts you. A broken promise costs more (credibility −0.15, stock −5%). So "always candid" and
      "always promise" each lose to a mix that is candid on bad news, promises only targets inside the plan and
      spends spare credibility on a little spin after a good quarter. No single call style dominates.
-3. **The R&D benchmark flag was red from Q1 with no context.** *Fixed: an intentional opening decision.* Y1 Q1
-   always deals **"The R&D you inherited"** in the core-lever slot, and the first briefing leads with an *Opening*
+3. **The R&D benchmark flag was red from Q1 with no context.** *Fixed: an intentional opening decision.* Y1 Q2
+   (Q1 until the pre-M5 fix pass) always deals **"The R&D you inherited"** in the core-lever slot, and that briefing leads with an *Opening*
    line: R&D runs at 4.8% of revenue, above the 2–4.5% industrial range, because your predecessor bet on Transportation
    & Electronics (8% of its sales). The choices are to **trim** Electronics R&D into the range (EPS now, slower growth
    later), **refocus** by cutting Industrial R&D to fund Electronics (inside the range; Industrial growth slips),
    **double down**, or **keep the bet** (the default). If you keep or double the bet, the scoreboard flag says so
-   ("Your call in Y1 Q1: you kept the inherited bet on Electronics") and stays amber, never red. No answer
-   dominates: each one's median edge lands between +2.5 and +3.2 pts/yr.
+   ("Your call in Y1 Q2: you kept the inherited bet on Electronics") and stays amber, never red. No answer
+   dominates: each one's median edge lands between +1.3 and +2.7 pts/yr. Trimming also costs 2% of Electronics volume.
 
-Autopilot (M4): how much it loses now depends on the team running it: −1.2 pts/yr (mean) with a strong team, −3.2
-with the one you inherit, −7.1 with a weak one (§9.1, latest report). Whether that feels right for
+Autopilot (M4): how much it loses now depends on the team running it: −0.7 pts/yr (mean) with a strong team, −3.1
+with the one you inherit, −6.5 with a weak one (§9.1, latest report). Whether that feels right for
 players who use autopilot to move quickly (§3, "a quarter in under 2 minutes on autopilot") is worth checking in the
 next playtest.
 
-Business units: two of 45 checks are out of range in the latest report. Buyback-heavy still leaves a better legacy than
-the passive plan in 70.5% of games (target 45–60%, 66.6% before), and autopilot with a weak team trails by 7.1 pts/yr
-(target 3 to 7). Reviewing unit by unit has the best mean and median edge of all the posture patterns, but the lead is
-small: "invest, then harvest the last two years" wins 48% of same-seed games against it.
+Business units: reviewing unit by unit has the best median edge of all the posture patterns and beats each of them in
+more than half of same-seed games.
+
+### Playtest fix pass before M5
+
+- **Guidance was free money.** The Street now expects your plan less your usual cushion, so "always conservative" never
+  reads as a raise and gains nothing from guidance. A habit of big beats costs more of the multiple than it did.
+- **The economy rarely turned.** 94% of 5-year tenures now see a slowdown or a recession, and the Fed both raises and
+  cuts in 89%. The rivals' median TSR is 9.9%, at the top of the 7–10% target.
+- **Also fixed:** stacked clashes and repeated news (§9.1), quotes that contradicted the recommendation, repeated analyst
+  questions, credibility that stuck near the top (§10), long bets judged on 4 quarters (a 3-year view on every card),
+  and a crowded Year 1, Q1 (the R&D opening moved to Q2).
+- **Still open:** 48 of 50 checks pass. Buyback-heavy leaves a better legacy than the passive plan in 71.9% of games
+  (target 45–60%, 70.5% before), and deliberate play beats "always candid" in 58.3% of same-seed games (target 60%).
 
 ## 17. Open questions
 - Working title: *The Street*, *Beat & Raise* or *Consensus*?

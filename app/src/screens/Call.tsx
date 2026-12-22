@@ -1,10 +1,11 @@
 import { useMemo, useState } from 'react';
 import type { Session } from '../../../game/session';
-import { COMPANY } from '../../../game/session';
+import { COMPANY, STREET } from '../../../game/session';
+import { DEFAULT_CUSHION, addCredibility } from '../../../engine/street';
 import { GUIDES, TONES, callQuestions, guideFor, logAnswer, toneEffect, type Answer, type CallAnswerLog, type CallLog, type GuideId, type ToneId } from '../../../game/call';
 import { ANALYSTS, callSummary, callWrap, credScore } from '../../../game/explain';
 import { openCommitments } from '../../../game/promises';
-import { dollars, grade, money, pctDelta, points, quarterShort, quarterTag } from '../../../game/format';
+import { dollars, grade, money, pct, pctDelta, points, quarterShort, quarterTag } from '../../../game/format';
 
 type Step = { kind: 'remarks' } | { kind: 'question'; i: number; answered?: Answer };
 
@@ -62,11 +63,14 @@ export function EarningsCall({ session, onFinish }: { session: Session; onFinish
   const [tone, setTone] = useState<ToneId>('balanced');
   const [step, setStep] = useState<Step>({ kind: 'remarks' });
   const [answers, setAnswers] = useState<CallAnswerLog[]>([]);
+  // The habit the Street read this call's guide against (this quarter's guide isn't in it yet).
+  const usual = s.call?.from.state.street.cushion ?? DEFAULT_CUSHION;
   const opt = options.find((o) => o.id === guide)!;
   const questions = useMemo(() => callQuestions(s, guide), [s, guide]);
   const toneFx = toneEffect(tone, r, opt.read);
   // Credibility as the call goes: the quarter's result, plus tone and answers so far.
-  const cred = r.credibility + toneFx.credibility + answers.reduce((a, x) => a + x.credibility, 0);
+  const cred = addCredibility(r.credibility, toneFx.credibility + answers.reduce((a, x) => a + x.credibility, 0), STREET);
+  const honeymoon = q < STREET.honeymoonQuarters && r.surprise < -0.01;
   const credDelta = cred - r.credibilityBefore;
 
   const finish = (all: CallAnswerLog[]) =>
@@ -96,7 +100,10 @@ export function EarningsCall({ session, onFinish }: { session: Session; onFinish
           {money(c.revenue)} <span className={c.revenueBeat ? 'beat' : 'miss'}>{c.revenueBeat ? 'beat' : 'miss'}</span>
         </div>
       </div>
-      <div className="wide">You had guided {dollars(c.guidance)} a share.</div>
+      <div className="wide">
+        You had guided {dollars(c.guidance)} a share.
+        {honeymoon ? <span data-testid="honeymoon"> You’re new: this miss cost half the usual credibility.</span> : null}
+      </div>
     </section>
   );
 
@@ -108,7 +115,7 @@ export function EarningsCall({ session, onFinish }: { session: Session; onFinish
         <section className="answers" aria-label="Guidance for next quarter">
           <h2>Guide {quarterShort(s.quarter)} at</h2>
           <p className="call-help">
-            The Street expects about {dollars(opt.view)} going in. Raise, hold or cut is how it reads your guide; sandbag or stretch is how the guide compares with your own plan.
+            The Street expects a guide near {dollars(opt.view)}: your plan, less your usual {pct(Math.max(0, usual), 1)} cushion. Guide with less cushion than usual and it reads as a raise; with more, as a cut.
           </p>
           {options.map((o) => {
             const g = GUIDES.find((x) => x.id === o.id)!;
@@ -271,7 +278,7 @@ export function CallWrap({ session, onNext }: { session: Session; onNext: () => 
         <h2 style={{ marginTop: 8 }}>Credibility</h2>
         <CredMeter value={w.credAfter} delta={w.credAfter - w.credBefore} />
         <p className="call-help">
-          Was {credScore(w.credBefore)}. Beats and candor build it slowly; misses, spin that gets caught and broken promises cost it fast. Higher credibility makes your guide move the stock more and keeps your multiple up.
+          Was {credScore(w.credBefore)}. Beats and candor build it slowly, and above 85 slower still, with a little fading each quarter; misses, spin that gets caught and broken promises cost it fast. Higher credibility makes your guide move the stock more and keeps your multiple up.
         </p>
         {made.length ? (
           <>

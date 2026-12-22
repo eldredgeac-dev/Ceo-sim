@@ -298,6 +298,41 @@ p {
   font-size: 12px;
   color: var(--muted);
 }
+.news-more {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  border: 0;
+  border-top: 1px solid var(--row);
+  background: none;
+  color: var(--brand);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.long-view {
+  padding: 10px 0;
+  border-bottom: 1px solid var(--row);
+}
+.lv-head {
+  font-size: 13px;
+  font-weight: 700;
+}
+.lv-head .muted {
+  font-weight: 400;
+}
+.lv-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 6px;
+}
+.lv-value {
+  font-size: 13px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
 .tag-back {
   display: inline-block;
   margin-right: 6px;
@@ -1490,10 +1525,17 @@ tr.is-init td:first-child {
   font-weight: 800;
   margin: 0;
 }
-.rec {
+.rec-top {
   display: flex;
   align-items: center;
   gap: 10px;
+}
+.rec-quote {
+  margin-top: 6px;
+  font-family: var(--serif);
+  line-height: 1.4;
+}
+.rec {
   background: var(--card);
   border-radius: 10px;
   padding: 8px 12px;

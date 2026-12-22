@@ -21,11 +21,11 @@ import { ANALYSTS } from './people';
 import { quarterTag as quarterTagOf } from './format';
 import { applyBook, bookNow, isReviewQuarter, newBook, posturesOf, withPostures, type BuBook, type Postures } from './bu';
 import { applyPlanPolicy, defaultPlan, newWorkforce, workforceQuarter, type AnnualPlan, type QuarterResult, type Workforce, type WorkforceStats } from './workforce';
-import { closeTeam, emptyTeamOrders, hasTeamOrders, ordersText, execEffects, inheritedTeam, newsLabel, orderEffects, presetTeam, seatIncoming, type Rec, type Role, type Team, type TeamOrders } from './execs';
+import { closeTeam, emptyTeamOrders, hasTeamOrders, ordersText, execEffects, inheritedTeam, newsLabel, orderEffects, presetTeam, seatIncoming, stepClash, type Rec, type Role, type Team, type TeamOrders } from './execs';
 import { delegate, metricValues, quarterForecasts, type QuarterForecast } from './forecasts';
 import { newRivals, peerTsr, reactToPrices, rivalInitiatives, stepRivals, type RivalMove, type RivalState } from './rivals';
 
-export const SAVE_VERSION = 7;
+export const SAVE_VERSION = 8;
 /** Quick Play (design doc §4): a 20-quarter run. */
 export const TENURE_QUARTERS = 20;
 export const ENGINE = defaultEngineParams;
@@ -585,7 +585,7 @@ export function startNextQuarter(s: Session, forced?: CardState[]): Session {
   const { due, notes, pending } = resolveDue(s);
   const flags = { ...s.flags };
   for (const [k, v] of Object.entries(flags)) if (k.endsWith('Until') && v < s.quarter) delete flags[k];
-  const team = seatIncoming(s.team, s.quarter);
+  const team = stepClash(seatIncoming(s.team, s.quarter), s.quarter);
   const next = { ...s, phase: 'briefing' as const, cards: [], pending, notes: [...s.notes, ...notes].slice(-40), flags, team };
   if (isPlanQuarter(s.quarter)) {
     next.planDefault = defaultPlan(s.workforce, s.state, s.quarter, s.policy, team.seats.chro.ratings.competence);
@@ -648,6 +648,10 @@ export interface Preview {
   eps4: number;
   /** Revenue over the next 4 quarters. */
   revenue4: number;
+  /** The 3-year view: revenue and adjusted EPS in year 3, and the Street's value per share by then plus the dividends paid on the way. */
+  revenueY3: number;
+  epsY3: number;
+  valueY3: number;
   leverageNow: number;
   leverageAfter: number;
   /** Street value per share at the end of this quarter (no surprises, no noise). */
@@ -660,9 +664,12 @@ export interface Preview {
   later: { kind: string; delay: number; chance: number }[];
 }
 
+/** How far the long view looks. */
+export const LONG_QUARTERS = 12;
+
 /**
- * Management's no-surprise forecast of the next 4 quarters with a given set of card choices:
- * this quarter as chosen, the 3 after on autopilot under the resulting policy.
+ * Management's no-surprise forecast of the next 4 quarters, and of year 3, with a given set of card
+ * choices: this quarter as chosen, the rest on autopilot under the resulting policy.
  */
 export function forecast(s: Session, cards: CardState[]): Preview {
   const resolved = resolveCards(s, cards, true);
@@ -675,15 +682,34 @@ export function forecast(s: Session, cards: CardState[]): Preview {
   let eps4 = 0;
   let revenue4 = 0;
   let valueAfterQuarter = 0;
+  let revenueY3 = 0;
+  let epsY3 = 0;
+  let dividends = 0;
+  let value = 0;
+  let leverageAfter = 0;
+  let morale4 = 0;
   const leverageNow = ttmEbitda(state) > 0 ? netDebt(state) / ttmEbitda(state) : 0;
   const quiet = zeroShocks(state.units.length);
-  for (let q = 0; q < 4; q++) {
+  for (let q = 0; q < LONG_QUARTERS; q++) {
     const out = playQuarter(state, decisions, quiet, ENGINE, STREET);
-    eps4 += out.record.income.adjustedEps;
-    revenue4 += out.record.income.revenue;
+    const { adjustedEps, revenue } = out.record.income;
+    if (q < 4) {
+      eps4 += adjustedEps;
+      revenue4 += revenue;
+    }
+    if (q >= LONG_QUARTERS - 4) {
+      epsY3 += adjustedEps;
+      revenueY3 += revenue;
+    }
+    dividends += out.record.dividendPerShare;
+    value = out.record.fairValuePerShare;
     if (q === 0) valueAfterQuarter = out.record.fairValuePerShare;
     state = out.state;
-    if (q === 3) break;
+    if (q === 3) {
+      leverageAfter = ttmEbitda(state) > 0 ? netDebt(state) / ttmEbitda(state) : 0;
+      morale4 = wf.morale;
+    }
+    if (q === LONG_QUARTERS - 1) break;
     const quarter = s.quarter + q + 1;
     book = bookNow({ book, postures: {}, quarter, state });
     const budgets = withPostures(policy, book);
@@ -693,8 +719,7 @@ export function forecast(s: Session, cards: CardState[]): Preview {
     const plan = isPlanQuarter(quarter) ? defaultPlan(wf, state, quarter, policy, s.team.seats.chro.ratings.competence) : undefined;
     wf = applyPeople(ahead, decisions, budgets, { wf: {} } as Fx, wf, quarter, { plan, running: run }).wf;
   }
-  const leverageAfter = ttmEbitda(state) > 0 ? netDebt(state) / ttmEbitda(state) : 0;
-  return { eps4, revenue4, leverageNow, leverageAfter, valueAfterQuarter, news, morale4: wf.morale, later: fx.later.map((l) => ({ kind: l.kind, delay: l.fireAt - s.quarter, chance: l.chance })) };
+  return { eps4, revenue4, revenueY3, epsY3, valueY3: value + dividends, leverageNow, leverageAfter, valueAfterQuarter, news, morale4, later: fx.later.map((l) => ({ kind: l.kind, delay: l.fireAt - s.quarter, chance: l.chance })) };
 }
 
 /** Forecast of one card's option against passing on it (other cards as currently chosen). */

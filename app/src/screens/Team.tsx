@@ -11,7 +11,9 @@ import {
   SPLIT_COST,
   TRAITS,
   UNHAPPY,
+  CLASH_STALE,
   clashes,
+  peacemaker,
   firstName,
   market,
   payOf,
@@ -218,7 +220,7 @@ export function TeamTab({
                       Split ({money(SPLIT_COST)})
                     </button>
                   </div>
-                  <div className="small muted">Backing one costs the other a lot of loyalty. Splitting the turf costs a reorganization and a little of both.</div>
+                  <div className="small muted">Backing one costs the other a lot of loyalty. Splitting the turf costs a reorganization and a little of both. Leave it and {(() => { const p = peacemaker(s.team, c); return p ? firstName(p) : 'the team'; })()} will split it by {quarterLabel(s.team.clash!.since + CLASH_STALE)}.</div>
                 </div>
               );
             })}

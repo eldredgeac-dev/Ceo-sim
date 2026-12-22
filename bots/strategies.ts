@@ -45,12 +45,12 @@ export const passive: Strategy = {
 };
 
 /**
- * Leverage target by the rate cycle, read from interest rates (public information):
- * peak rates signal a late cycle, cut rates a recession.
+ * Leverage target by the cycle (public by the time it shows in the economy news):
+ * less debt late in the cycle and in a recession.
  */
 export function buybackLeverageTarget(s: CompanyState): number {
-  if (s.riskFreeRate >= 0.05) return 1.5; // late cycle: de-lever before the turn
-  if (s.riskFreeRate <= 0.025) return 1.5; // recession: no new debt, pay down
+  if (s.regime === 'late') return 1.5; // late cycle: de-lever before the turn
+  if (s.regime === 'recession') return 1.5; // recession: no new debt, pay down
   return 2.5;
 }
 
@@ -123,3 +123,20 @@ export const costCutter: Strategy = {
 };
 
 export const ALL_STRATEGIES: Strategy[] = [passive, buybackHeavy, rdHeavy, costCutter];
+
+/**
+ * Passive, but the guide changes from call to call (usual cushion, plan, stretch, deep cushion). Not a
+ * strategy to compare: it supplies the raises and cuts that the earnings-reaction checks measure, since
+ * a fixed cushion now always reads as a hold.
+ */
+export const variedGuides: Strategy = {
+  id: 'guides',
+  name: 'Varied guides',
+  description: 'Passive, with a different guide each quarter.',
+  decide: (s) => {
+    const mix = [0.036, 0, 0.036, 0.09, 0.036, 0.036, -0.03, 0.036];
+    // A fixed scramble of the quarter and the share price: varied, but the same for the same world.
+    const i = Math.abs(Math.floor(s.street.price * 97) + s.quarter * 5) % mix.length;
+    return { ...base(s), guidanceSandbag: mix[i]! };
+  },
+};

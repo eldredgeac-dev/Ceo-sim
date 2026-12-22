@@ -12,10 +12,12 @@ import type {
   ValuationInputs,
 } from './types';
 import { operateQuarter } from './accounting';
-import { REGIME_DEMAND, REGIME_RISK_FREE, generateShockPath, zeroShocks } from './macro';
+import { REGIME_DEMAND, START_RATE, generateShockPath, zeroShocks } from './macro';
 import { epsQuality, scalePoint } from './bridge';
 import { clamp, minOperatingCash, netDebtToEbitda } from './metrics';
 import {
+  DEFAULT_CUSHION,
+  addCredibility,
   epsSurprise,
   expectedGrowth,
   formConsensus,
@@ -25,8 +27,10 @@ import {
   capMove,
   guidanceReaction,
   guideChange,
+  nextCushion,
   nextGuideBeat,
   preCallView,
+  shade,
   smoothBaseMultiple,
   sumOfParts,
   surpriseReaction,
@@ -36,7 +40,7 @@ import {
 export type Policy = (state: CompanyState) => Decisions;
 
 /** Default guidance cushion: guide this far below the internal forecast (research §7: ~76% of companies beat). */
-export const DEFAULT_SANDBAG = 0.036;
+export const DEFAULT_SANDBAG = DEFAULT_CUSHION;
 
 /** Default management: baseline spend, no programs, no buybacks, keep the current dividend. */
 export function baselineDecisions(state: CompanyState): Decisions {
@@ -102,7 +106,7 @@ export function createCompany(
     config,
     quarter: 0,
     regime: startRegime,
-    riskFreeRate: REGIME_RISK_FREE[startRegime],
+    riskFreeRate: START_RATE[startRegime],
     units,
     balance: {
       cash: config.cash,
@@ -231,7 +235,7 @@ export function quarterGuidance(state: CompanyState, decisions: Decisions, inves
     return issued - perShare(investment - (state.street.guidedInvestment ?? 0));
   }
   const forecast = operateQuarter(state, decisions, zeroShocks(state.units.length), p);
-  return forecast.income.adjustedEps * (1 - clamp(decisions.guidanceSandbag, -0.2, 0.5));
+  return shade(forecast.income.adjustedEps, decisions.guidanceSandbag);
 }
 
 /**
@@ -260,13 +264,10 @@ export function playQuarter(
   // Bad news nobody saw coming costs management some credibility too.
   const extras = decisions.extras ?? {};
   const call: CallInput = decisions.call ?? { sandbag: decisions.guidanceSandbag };
-  const credibility = clamp(
-    updateCredibility(state.street.credibility, surprise) -
-      sp.eventCredibilityHit * r.events.length +
-      (extras.credibility ?? 0) +
-      (call.credibility ?? 0),
-    0.1,
-    0.95,
+  const credibility = addCredibility(
+    updateCredibility(state.street.credibility, surprise, sp, state.quarter),
+    (extras.credibility ?? 0) - sp.eventCredibilityHit * r.events.length + (call.credibility ?? 0),
+    sp,
   );
   const avgSurprise = 0.8 * state.street.avgSurprise + 0.2 * surprise;
   const guideBeat = nextGuideBeat(state.street.guideBeat, r.income.adjustedEps, guidance);
@@ -344,8 +345,8 @@ export function playQuarter(
     street: { ...state.street, avgSurprise, guideBeat, expectedGrowth: expected, credibility, lastInvestment: investment },
   };
   const nextForecast = operateQuarter(nextBase, carryForward(decisions), zeroShocks(state.units.length), p).income.adjustedEps;
-  const nextGuidance = nextForecast * (1 - clamp(call.sandbag, -0.2, 0.5));
-  const view = preCallView(nextBase, investment);
+  const nextGuidance = shade(nextForecast, call.sandbag);
+  const view = preCallView(nextBase, investment, nextForecast, sp);
   const change = guideChange(nextGuidance, view);
   const guidanceMove = guidanceReaction(change, credibility, sp);
   const callMove = clamp(call.sentiment ?? 0, -0.15, 0.15);
@@ -394,6 +395,7 @@ export function playQuarter(
       credibility,
       avgSurprise,
       guideBeat,
+      cushion: nextCushion(state.street.cushion, call.sandbag, sp),
       expectedGrowth: expected,
       pipelineCredit,
       pricedLeverage,

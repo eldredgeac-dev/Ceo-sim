@@ -1,4 +1,3 @@
-import { nameIn } from './execs';
 /**
  * Decision cards (design doc §3: at most 5 a quarter; M1 deals 3). Each card maps to an engine
  * lever. Standing orders change the autopilot's policy; one-offs change only this quarter.
@@ -105,6 +104,8 @@ const RD_RANGE = [0.02, 0.045] as const;
 /** The opening card's levels: Electronics R&D trimmed into the range, or Industrial R&D cut to fund it. */
 export const RD_TRIM = 0.65;
 export const RD_REFOCUS = 0.75;
+/** Electronics volume that leaves with the programs a trim cancels. */
+export const RD_TRIM_LOSS = 0.02;
 const pctText = (x: number) => `${(x * 100).toFixed(1)}%`;
 
 /** R&D as a share of revenue at the start, by unit and for the company. */
@@ -122,22 +123,25 @@ export function openingRd(s: Session): { industrial: number; electronics: number
   };
 }
 
-/** The first briefing's line on the opening decision, while it is still open. */
+/** The opening decision comes in your second quarter: the first already has the unit review and the annual plan. */
+export const OPENING_QUARTER = 1;
+
+/** The briefing's line on the opening decision, in the quarter it is dealt. */
 export function openingBrief(s: Session): string | null {
-  if (s.quarter !== 0 || !s.cards.some((c) => c.kind === 'rdOpening')) return null;
+  if (s.quarter !== OPENING_QUARTER || !s.cards.some((c) => c.kind === 'rdOpening')) return null;
   const r = openingRd(s);
-  return `R&D runs at ${pctText(r.total)} of revenue, above the ${pctText(RD_RANGE[0])}–${pctText(RD_RANGE[1])} industrial range: your predecessor’s bet on Transportation & Electronics. Deciding what to do with it is your first call.`;
+  return `R&D runs at ${pctText(r.total)} of revenue, above the ${pctText(RD_RANGE[0])}–${pctText(RD_RANGE[1])} industrial range. Your call this quarter.`;
 }
 
 /** Why R&D sits where it does, if it is there by the player's own opening call. */
 export function rdFlagContext(s: Session): string | null {
   const fed = COMPANY.units.filter((u) => s.book[u.id]?.posture === 'invest').map((u) => u.short);
   if (fed.length) return `Your Invest posture at ${fed.join(' and ')} adds to it.`;
-  const first = s.history[0]?.cards.find((c) => c.kind === 'rdOpening');
-  if (!first) return null;
+  const first = s.history[OPENING_QUARTER]?.cards.find((c) => c.kind === 'rdOpening');
+  if (!first) return s.quarter <= OPENING_QUARTER ? 'Your predecessor’s bet. You decide what to do with it in Y1 Q2.' : null;
   const choice = first.choice ?? 'pass';
-  if (choice === 'pass') return 'Your call in Y1 Q1: you kept the inherited bet on Electronics.';
-  if (choice === 'double') return 'Your call in Y1 Q1: you doubled down on Electronics.';
+  if (choice === 'pass') return 'Your call in Y1 Q2: you kept the inherited bet on Electronics.';
+  if (choice === 'double') return 'Your call in Y1 Q2: you doubled down on Electronics.';
   return null;
 }
 
@@ -234,7 +238,7 @@ export const CARD_DEFS: Record<CardKind, CardDef> = {
       const current = s.policy.rd[c.unitId!] ?? 1;
       return {
         title: `Set the ${unitShort(c.unitId)} R&D budget`,
-        subtitle: `R&D is ${levelText(current)}. ${nameIn(s, 'cto')} wants more.`,
+        subtitle: `R&D is ${levelText(current)}. The labs are asking for more.`,
         context: 'Standing order: pipeline moves now, revenue in 1–2 years',
         headline: `Set the ${unitName(c.unitId)} R&D budget`,
         body: 'The pipeline value moves within a quarter, but revenue only after a year or more. The Street gives partial credit for a visible pipeline, more if it trusts you.',
@@ -256,7 +260,7 @@ export const CARD_DEFS: Record<CardKind, CardDef> = {
   },
 
   rdOpening: {
-    // The opening decision (Y1 Q1 only): dealt by drawCards, never drawn at random.
+    // The opening decision (Y1 Q2 only): dealt by drawCards, never drawn at random.
     shuffle: true,
     priority: () => 0,
     view: (s) => {
@@ -276,7 +280,7 @@ export const CARD_DEFS: Record<CardKind, CardDef> = {
             id: 'trim',
             label: 'Trim',
             action: 'Trim Electronics R&D into the range',
-            note: `Electronics R&D to ${pctText(share.electronics * RD_TRIM)} of sales; the company lands near ${pctText(share.total - share.electronicsCost * (1 - RD_TRIM))}. EPS up within the year, growth slower later.`,
+            note: `Electronics R&D to ${pctText(share.electronics * RD_TRIM)} of sales; the company lands near ${pctText(share.total - share.electronicsCost * (1 - RD_TRIM))}. EPS up within the year, growth slower later. About ${pctText(RD_TRIM_LOSS)} of Electronics volume leaves with the cancelled programs.`,
           },
           {
             id: 'refocus',
@@ -303,6 +307,12 @@ export const CARD_DEFS: Record<CardKind, CardDef> = {
       if (choice === 'trim') p.rd.electronics = RD_TRIM;
       else if (choice === 'refocus') p.rd.industrial = RD_REFOCUS;
       else if (choice === 'double') p.rd.electronics = 1.3;
+    },
+    applyQuarter: (_c, choice, d) => {
+      if (choice !== 'trim') return;
+      const units = ((d.extras ??= {}).units ??= {});
+      const u = (units.electronics ??= {});
+      u.volume = (u.volume ?? 0) - RD_TRIM_LOSS;
     },
   },
 
@@ -595,12 +605,13 @@ export function drawCards(s: Session, due: CardState[] = []): CardState[] {
     core.push({ c, score: p * jitter, fresh: !recentlyDealt(s, kind, CORE_COOLDOWN) });
   }
   core.sort((a, b) => Number(b.fresh) - Number(a.fresh) || b.score - a.score);
-  // Y1 Q1 opens on the R&D you inherited (the core-lever slot).
-  const opening: CardState = { id: '0-rdOpening', kind: 'rdOpening', choice: null };
-  const cards: CardState[] = s.quarter === 0 ? [opening] : core.length ? [core[0]!.c] : [];
+  // Year 1 is spread out: Q1 has the unit review, the annual plan and one situation; Q2 brings the R&D
+  // you inherited (in the core-lever slot).
+  const opening: CardState = { id: `${OPENING_QUARTER}-rdOpening`, kind: 'rdOpening', choice: null };
+  const cards: CardState[] = s.quarter === 0 ? [] : s.quarter === OPENING_QUARTER ? [opening] : core.length ? [core[0]!.c] : [];
 
   // The situation: a consequence that came due first, else a weighted draw under the caps.
-  const slots = CARDS_PER_QUARTER - cards.length;
+  const slots = s.quarter === 0 ? 1 : CARDS_PER_QUARTER - cards.length;
   const events = due.slice(0, slots);
   const candidates = (strict: boolean) =>
     Object.entries(DRAWABLE)

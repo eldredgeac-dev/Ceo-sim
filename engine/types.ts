@@ -154,6 +154,17 @@ export interface StreetParams {
   guidanceClip: number;
   /** Guide changes smaller than this (either way) read as "held". */
   guidanceHoldBand: number;
+  /** How far your plan can fall short of the analysts' model before the shortfall reads as a cut. */
+  guidanceSlack: number;
+  /** How fast the Street learns a new guidance habit (EWMA weight on the latest call). */
+  guidanceHabitRate: number;
+  /** A new CEO's first quarters: a miss costs `honeymoonMissShare` of the usual credibility. */
+  honeymoonQuarters: number;
+  honeymoonMissShare: number;
+  /** Above this, credibility gains count for `credibilityHighGain` and `credibilityUpkeep` of the excess fades each quarter. */
+  credibilityHigh: number;
+  credibilityHighGain: number;
+  credibilityUpkeep: number;
   sentimentPersistence: number;
   idioVol: number; // quarterly idiosyncratic sentiment s.d.
   marketVol: number; // quarterly market-wide multiple s.d. (log)
@@ -443,6 +454,11 @@ export interface StreetState {
    * reads a guide against a bar that low (default 0.03 before any history).
    */
   guideBeat?: number;
+  /**
+   * EWMA of the cushion you actually guide with (guide = plan x (1 - cushion)): your habit. A guide at
+   * your habit reads as a hold (default 0.036, the usual cushion).
+   */
+  cushion?: number;
   /** Street's expected long-run growth (historical trend + pipeline credit). */
   expectedGrowth: number;
   /** Part of expectedGrowth that is credit for the visible R&D pipeline. */

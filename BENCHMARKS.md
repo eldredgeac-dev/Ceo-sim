@@ -62,9 +62,9 @@ trailing or forward. Treat this check as a sanity check only, not a tuning targe
 The **earnings-day move** is the EPS-surprise, guidance and call lines of "What moved the stock": the
 kicks the release itself gives the stock, as an event study's short window measures them. The slower
 re-rating of run-rate earnings, the market and trading noise are left out. A guide reads as a **raise**
-or a **cut** when it is more than 2% above or below the Street's pre-call view (its run-rate model less
-the beat it has learned to expect from you), otherwise **held**. Bots take the default call: guidance
-at their standing cushion, no Q&A.
+or a **cut** when it is more than 2% above or below the Street's pre-call view (your plan less the cushion
+it has learned you keep), otherwise **held**. Bots take the default call: guidance at their standing
+cushion, no Q&A. A standing cushion always reads as a hold, so the sample adds a strategy that varies its guide.
 
 | Metric | Target | Source |
 |---|---|---|
@@ -74,6 +74,18 @@ at their standing cushion, no Q&A.
 | Weight of the guide change vs the EPS surprise | 2–3× | §7. Measured as the ratio of OLS slopes of the earnings-day move on the guide change and on the EPS surprise, both winsorized at their ±10% clips. |
 
 The beat rate target (65–80%, aim ~76%) is in the stock behavior table above.
+
+## The world and guidance over a tenure
+
+Measured on the same Quick Play games as the players below.
+
+| Metric | Target | Source |
+|---|---|---|
+| 5-year tenures with a slowdown (late cycle) or a recession | ≥ 60% | Unsourced: playtest target ("most tenures") |
+| 5-year tenures where the Fed both raises and cuts | ≥ 60% | Unsourced: playtest target |
+| Rivals: median 5-year annualized TSR | 7–10% | §8, the same range as the 10-year median |
+| "Always conservative": what guidance adds to the stock over a tenure (mean) | ≤ 0 | Unsourced: playtest finding (a usual cushion is a hold) |
+| "Always conservative": guides that read as a raise | none | Unsourced: playtest finding |
 
 ## Quick Play players (game layer)
 
@@ -163,6 +175,9 @@ These are places where a target departs from the research or the research is not
    (65%) and doesn't chase boom-period rates (82–85%).
 
 ## Change log
+
+- Playtest fix pass before M5 (GAME_DESIGN.md §16): added the world and guidance table (macro cycle, Fed moves,
+  rivals' TSR, no gain from always guiding conservatively).
 
 - Business units: added the posture table. The test company now has three units.
 
