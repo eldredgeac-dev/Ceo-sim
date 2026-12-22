@@ -189,12 +189,18 @@ const COLORS = ['#0E5A43', '#2E4237', '#3B5446', '#137A3F', '#9A5B00', '#55645B'
 /** The team you inherit: the names from the opening, their quality drawn per world. */
 const INHERITED: Record<Role, keyof typeof PEOPLE> = { cfo: 'cfo', coo: 'coo', cto: 'cto', cmo: 'cmo', gc: 'gc', chro: 'chro' };
 
-function pickTraits(rng: Rng, n = 2): Trait[] {
+/** Traits one person can't have at once: every pair that clashes between two people, and the plain opposites. */
+export const CONTRADICTIONS: [Trait, Trait][] = [...CLASH_PAIRS, ['costCutter', 'visionary'], ['empireBuilder', 'riskAverse'], ['loyal', 'poachable']];
+export const contradicts = (a: Trait, b: Trait) => CONTRADICTIONS.some(([x, y]) => (x === a && y === b) || (x === b && y === a));
+
+/** The Street cred a Street Darling has at least. Analysts can't love someone they don't rate. */
+export const DARLING_STREET = 70;
+
+function pickTraits(rng: Rng, n = 2, never: Trait[] = []): Trait[] {
   const out: Trait[] = [];
   while (out.length < n) {
     const t = TRAIT_IDS[Math.floor(rng.next() * TRAIT_IDS.length)]!;
-    if (out.includes(t)) continue;
-    if ((t === 'loyal' && out.includes('poachable')) || (t === 'poachable' && out.includes('loyal'))) continue;
+    if (out.includes(t) || never.includes(t) || out.some((x) => contradicts(x, t))) continue;
     out.push(t);
   }
   return out;
@@ -210,6 +216,10 @@ export function assessWidth(chroCompetence: number): number {
 function makeExec(opts: { id: string; role: Role; name: string; color: string; ratings: Ratings; traits: Trait[]; since: number; assess: number; rng: Rng; loyalty: number; priced?: 'seen' | 'true' }): Exec {
   const { rng } = opts;
   const seen = { competence: rng.normal(), leadership: rng.normal(), integrity: rng.normal(), street: rng.normal() };
+  // A Street Darling's standing is public: high, and no assessment puts it below what it is.
+  const darling = opts.traits.includes('streetDarling');
+  const ratings = darling ? { ...opts.ratings, street: Math.max(DARLING_STREET, opts.ratings.street) } : opts.ratings;
+  if (darling) seen.street = Math.abs(seen.street);
   const e: Exec = {
     id: opts.id,
     role: opts.role,
@@ -220,7 +230,7 @@ function makeExec(opts: { id: string; role: Role; name: string; color: string; r
       .join('')
       .slice(0, 2),
     color: opts.color,
-    ratings: opts.ratings,
+    ratings,
     seen,
     assess: opts.assess,
     traits: opts.traits,
@@ -302,9 +312,9 @@ export function presetTeam(seed: number, level: 'strong' | 'weak'): Team {
   for (const role of ROLES) {
     const e = t.seats[role];
     const c = level === 'strong' ? 86 : 32;
-    const traits: Trait[] = level === 'strong' ? ['loyal', (['visionary', 'costCutter', 'streetDarling'] as Trait[])[Math.floor(rng.next() * 3)]!] : pickTraits(rng).map((x) => (x === 'loyal' ? 'riskAverse' : x));
+    const traits: Trait[] = level === 'strong' ? ['loyal', (['visionary', 'costCutter', 'streetDarling'] as Trait[])[Math.floor(rng.next() * 3)]!] : pickTraits(rng, 2, ['loyal', 'streetDarling']);
     const ratings = { competence: c + Math.round(3 * rng.normal()), leadership: level === 'strong' ? 78 : 45, integrity: level === 'strong' ? 80 : 50, street: level === 'strong' ? 75 : 42 };
-    t.seats[role] = makeExec({ id: `${level}-${role}`, role, name: e.name, color: e.color, ratings, traits: [...new Set(traits)], since: -8, assess: assessWidth(60), rng, loyalty: 70, priced: 'true' });
+    t.seats[role] = makeExec({ id: `${level}-${role}`, role, name: e.name, color: e.color, ratings, traits, since: -8, assess: assessWidth(60), rng, loyalty: 70, priced: 'true' });
   }
   return t;
 }

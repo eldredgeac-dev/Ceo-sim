@@ -1866,3 +1866,9 @@ tr.is-init td:first-child {
 .guide-opt .odds {
   color: var(--night-ink);
 }
+
+/* R&D programs: product names need room, so keep the columns apart. */
+.rd-table th + th,
+.rd-table td + td {
+  padding-left: 8px;
+}

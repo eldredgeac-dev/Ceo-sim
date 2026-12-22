@@ -69,11 +69,19 @@ function label(cause: MoveCause | 'luck', pts: number, r: QuarterRecord, news?: 
   }
 }
 
+/** The team-news label (execs.newsLabel) as a noun phrase: "the CFO exit", "the loss of the CFO to a rival". */
+function execPhrase(label: string): string {
+  const poached = /^(.+) poached$/.exec(label);
+  if (poached) return `the loss of the ${poached[1]} to a rival`;
+  // Keep acronyms and titles as they are (CFO, General Counsel); lower-case an ordinary first word.
+  return `the ${label.replace(/^(New|Executive)\b/, (w) => w.toLowerCase())}`;
+}
+
 /** Noun phrases for the one-line story. */
 function phrase(cause: MoveCause | 'other' | 'luck', up: boolean, r: QuarterRecord, news?: string, exec?: string): string {
   switch (cause) {
     case 'exec':
-      return exec ? `the ${exec.charAt(0).toLowerCase()}${exec.slice(1)}` : up ? 'the new executive' : 'the executive departures';
+      return exec ? execPhrase(exec) : up ? 'the new executive' : 'the executive departures';
     case 'luck':
       return up ? 'good luck in demand, costs and trading' : 'bad luck in demand, costs and trading';
     case 'market':
@@ -102,7 +110,8 @@ function phrase(cause: MoveCause | 'other' | 'luck', up: boolean, r: QuarterReco
     case 'events':
       return `the ${(r.events[0] ? EVENT_NAME[r.events[0].kind] : 'adverse event').toLowerCase()}`;
     case 'news':
-      return news && news.length <= 28 ? `the ${news.charAt(0).toLowerCase()}${news.slice(1)}` : up ? 'good news' : 'bad news';
+      // Card titles and headlines come as sentences and questions, so quote them.
+      return news && news.length <= 28 ? `the news “${news}”` : up ? 'good news' : 'bad news';
     case 'reversion':
       return up ? 'last quarter’s selling easing' : 'last quarter’s rally fading';
     case 'noise':

@@ -238,21 +238,42 @@ export interface RdProject {
   initiative?: boolean;
 }
 
-const STAGES: { stage: RdProject['stage']; share: number; lead: number; odds: number }[] = [
-  { stage: 'Concept', share: 0.4, lead: 7, odds: 0.25 },
-  { stage: 'Development', share: 0.35, lead: 4, odds: 0.5 },
-  { stage: 'Launch', share: 0.25, lead: 1, odds: 0.85 },
+const STAGES: { stage: RdProject['stage']; share: number; odds: number }[] = [
+  { stage: 'Launch', share: 0.25, odds: 0.85 },
+  { stage: 'Development', share: 0.35, odds: 0.5 },
+  { stage: 'Concept', share: 0.4, odds: 0.25 },
 ];
+/** Quarters a program spends in each stage before it moves to the next. */
+export const STAGE_QUARTERS = 3;
 
-/** The R&D pipeline by stage, with each unit's base programs and any R&D initiatives. */
+/** What each unit's labs are working on, in launch order. */
+export const PRODUCT_NAMES: Record<string, string[]> = {
+  industrial: ['ToughBond adhesive', 'ClearAir respirator', 'ColdSet coating', 'GripLine abrasives', 'SealFast membrane', 'QuietEar plugs', 'IronCoat lining', 'BondCure epoxy', 'SafeStep coating'],
+  electronics: ['ThermaLink filler', 'ClearView film', 'VoltGuard EV tape', 'SignalMesh coating', 'FlexTrace adhesive', 'CoolPlate fluid', 'LensBond adhesive', 'SkyShield film', 'WaferHold tape'],
+  consumer: ['EasyPeel hooks', 'FreshSeal wrap', 'QuickMend tape', 'ScrubRight pads', 'PaintPro tape', 'StickBack notes', 'ComfortStrip bandages', 'DryGrip mats', 'GlowLine tape'],
+};
+
+/**
+ * The R&D pipeline by stage, with each unit's base programs and any R&D initiatives. A named program
+ * enters as a concept and moves up a stage every STAGE_QUARTERS until it launches.
+ */
 export function rdProjects(state: CompanyState, quarter: number, initiatives: Initiative[]): RdProject[] {
   const out: RdProject[] = [];
+  const cohort = Math.floor(quarter / STAGE_QUARTERS);
   for (const u of state.units) {
-    const name = COMPANY.units.find((x) => x.id === u.id)?.short ?? u.id;
-    for (const st of STAGES) {
+    const names = PRODUCT_NAMES[u.id];
+    const short = COMPANY.units.find((x) => x.id === u.id)?.short ?? u.id;
+    STAGES.forEach((st, i) => {
+      const n = cohort + i;
       const value = u.pipeline * st.share * ENGINE.pipelineValueMultiple;
-      out.push({ name: `${name} programs`, unitId: u.id, stage: st.stage, launchQuarter: quarter + st.lead, revenue: Math.round(value * st.odds * 0.6) });
-    }
+      out.push({
+        name: names ? names[n % names.length]! : `${short} program ${n + 1}`,
+        unitId: u.id,
+        stage: st.stage,
+        launchQuarter: (n + 1) * STAGE_QUARTERS,
+        revenue: Math.round(value * st.odds * 0.6),
+      });
+    });
   }
   for (const a of initiatives) {
     if (a.status !== 'running' || (a.defId !== 'product' && a.defId !== 'platform')) continue;

@@ -1,3 +1,4 @@
+import { CASH_LINE } from '../../../game/treasury';
 import { useState } from 'react';
 import type { Session } from '../../../game/session';
 import {
@@ -158,12 +159,13 @@ export function TeamTab({
   session,
   onOrders,
   onAutoStrategy,
+  onAutoCash,
   onHire,
   onNewGame,
 }: {
   session: Session;
   onOrders: (o: TeamOrders) => void;
-  onAutoStrategy: (on: boolean) => void;
+  onAutoStrategy: (on: boolean) => void; onAutoCash: (on: boolean) => void;
   onHire: (role: Role) => void;
   onNewGame: () => void;
 }) {
@@ -244,6 +246,13 @@ export function TeamTab({
               <div className="small muted">On autopilot the COO keeps a slot open for you and starts one program at a time.</div>
             </span>
             <input type="checkbox" checked={s.autoStrategy !== false} onChange={(ev) => onAutoStrategy(ev.target.checked)} data-testid="auto-strategy" />
+          </label>
+          <label className="impact-row toggle-row">
+            <span>
+              Let the CFO use spare cash
+              <div className="small muted">Above {money(CASH_LINE)}, the CFO repays debt, buys back stock or holds it. Your own call on a cash card stands for a year.</div>
+            </span>
+            <input type="checkbox" checked={s.autoCash !== false} onChange={(ev) => onAutoCash(ev.target.checked)} data-testid="auto-cash" />
           </label>
         </section>
 

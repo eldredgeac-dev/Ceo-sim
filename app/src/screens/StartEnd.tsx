@@ -4,6 +4,8 @@ import { RIVAL_SPECS, rivalSpec, rivalTsr } from '../../../game/rivals';
 import { dollars, grade, pctDelta, quarterLabel } from '../../../game/format';
 import { Row } from '../components/bits';
 
+const COUNT = ['no', 'one', 'two', 'three', 'four', 'five', 'six'];
+
 export function Start({ saved, onNew, onContinue }: { saved: Session | null; onNew: () => void; onContinue: () => void }) {
   return (
     <>
@@ -16,8 +18,8 @@ export function Start({ saved, onNew, onContinue }: { saved: Session | null; onN
       </section>
       <div className="page">
         <div className="panel">
-          <Row label="Company">{COMPANY.ticker}, two business units</Row>
-          <Row label="Each quarter">One lever and two situations</Row>
+          <Row label="Company">{COMPANY.ticker}, {COUNT[COMPANY.units.length]} business units</Row>
+          <Row label="Each quarter">Strategy, one core lever and one situation</Row>
           <Row label="Your choices">Some come back later</Row>
           <Row label="Everything else">Runs on autopilot</Row>
         </div>
@@ -31,6 +33,11 @@ export function Start({ saved, onNew, onContinue }: { saved: Session | null; onN
         <button className={`btn ${saved && saved.phase !== 'ended' ? 'btn-outline' : 'btn-primary'}`} onClick={onNew} data-testid="start">
           {saved && saved.phase !== 'ended' ? 'Start over' : 'Start as CEO'}
         </button>
+        {saved?.phase === 'ended' ? (
+          <button className="btn btn-outline" onClick={onContinue} data-testid="last-review">
+            Your last tenure review
+          </button>
+        ) : null}
       </div>
     </>
   );

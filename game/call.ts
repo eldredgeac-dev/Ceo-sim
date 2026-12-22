@@ -14,7 +14,7 @@ import { Rng } from '../engine/rng';
 import { industrialCompany as COMPANY } from '../data/industrial';
 import { ANALYSTS, type AnalystId } from './people';
 import { dollars, money, pct, quarterTag } from './format';
-import { initiativeDef, initiativeTitle } from './initiatives';
+import { initiativeDef, initiativeTitle, quarterCost } from './initiatives';
 import { rivalSpec } from './rivals';
 import { unitRevenue, type PromiseKind, type SpinKind } from './promises';
 import { TENURE_QUARTERS, type Session } from './session';
@@ -328,7 +328,7 @@ const QUESTIONS: QuestionDef[] = [
     analysts: ['priya', 'elena'],
     priority: (c) => (c.r.surprise < 0 ? 5 : 0),
     build: (c, a) => ({
-      text: `“${dollars(c.r.income.adjustedEps)} against a Street at ${dollars(c.r.consensus)}. That’s a miss on your own guide. What changed inside the quarter, and why should we trust the next one?”`,
+      text: `“${dollars(c.r.income.adjustedEps)} against a Street at ${dollars(c.r.consensus)}. That’s a miss ${c.r.income.adjustedEps < c.r.guidance ? 'on your own guide' : 'against the Street'}. What changed inside the quarter, and why should we trust the next one?”`,
       answers: [
         candid(c, a, 'Own it: we planned the quarter badly', -0.006, 0.05),
         spin(c, a, 'Timing: orders slipped into next quarter', { kind: 'spinBeat', k: 1 }),
@@ -536,8 +536,10 @@ const QUESTIONS: QuestionDef[] = [
     build: (c, a) => {
       const { a: prog, i } = runningPrograms(c)[0]!;
       const end = programEnd(prog);
+      // This program's own running cost, not every program's together (nor its upfront cost).
+      const cost = quarterCost({ ...c.s, quarter: c.q }, prog, Math.max(1, c.q - prog.start)).opex;
       return {
-        text: `“You’re spending ${money(c.s.state.street.lastInvestment ?? 0)} a quarter on ${initiativeTitle(prog).toLowerCase()}. When do we see a return?”`,
+        text: `“You’re spending ${money(cost)} a quarter on ${initiativeTitle(prog).toLowerCase()}. When do we see a return?”`,
         answers: [
           candid(c, a, `It costs EPS until ${quarterTag(end)}, then it pays`, -0.005, 0.04),
           spin(c, a, 'The payback is already showing', { kind: 'spinProgram', k: Math.max(1, end - c.q), data: i }),

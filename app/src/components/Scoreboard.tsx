@@ -146,7 +146,7 @@ export function Scoreboard({ session }: { session: Session }) {
       </div>
       <h2>R&amp;D pipeline by stage</h2>
       <div className="panel">
-        <table className="table" data-testid="rd-projects">
+        <table className="table rd-table" data-testid="rd-projects">
           <thead>
             <tr>
               <th>Program</th>
