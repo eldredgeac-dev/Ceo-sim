@@ -16,7 +16,7 @@ import { cardRead, delegate } from '../game/forecasts';
 import { NEWS_LINES, briefingNews, economyHeadlines, ratePath } from '../game/news';
 import { STANCE, cardQuotes, supports } from '../game/quotes';
 import { replay } from '../game/recap';
-import { TENURE_QUARTERS, choose, closeQuarter, finishCall, newSession, openCall, startNextQuarter, type CardState, type Session } from '../game/session';
+import { TENURE_QUARTERS, choose, closeQuarter, finishCall, newSession, openCall, resolveCards, startNextQuarter, type CardState, type Session } from '../game/session';
 
 const SEEDS = Array.from({ length: 40 }, (_, i) => 1 + i);
 
@@ -348,6 +348,12 @@ describe('(8) the first briefing', () => {
         for (let i = 0; i < n; i++) expect(news[i]!.tag).toBe('Comes back');
       }
     expect(back).toBeGreaterThan(0);
+  });
+
+  it('trimming the inherited R&D costs some Electronics volume, so it is not a free lunch', () => {
+    const s = startNextQuarter(closeQuarter(newSession(9)));
+    const volume = (choice: string) => resolveCards(choose(s, '1-rdOpening', choice)).decisions.extras?.units?.electronics?.volume ?? 0;
+    expect(volume('trim') - volume('pass')).toBeCloseTo(-0.02, 9);
   });
 
   it('a decision made in Q2 still replays exactly', () => {

@@ -104,6 +104,8 @@ const RD_RANGE = [0.02, 0.045] as const;
 /** The opening card's levels: Electronics R&D trimmed into the range, or Industrial R&D cut to fund it. */
 export const RD_TRIM = 0.65;
 export const RD_REFOCUS = 0.75;
+/** Electronics volume that leaves with the programs a trim cancels. */
+export const RD_TRIM_LOSS = 0.02;
 const pctText = (x: number) => `${(x * 100).toFixed(1)}%`;
 
 /** R&D as a share of revenue at the start, by unit and for the company. */
@@ -278,7 +280,7 @@ export const CARD_DEFS: Record<CardKind, CardDef> = {
             id: 'trim',
             label: 'Trim',
             action: 'Trim Electronics R&D into the range',
-            note: `Electronics R&D to ${pctText(share.electronics * RD_TRIM)} of sales; the company lands near ${pctText(share.total - share.electronicsCost * (1 - RD_TRIM))}. EPS up within the year, growth slower later.`,
+            note: `Electronics R&D to ${pctText(share.electronics * RD_TRIM)} of sales; the company lands near ${pctText(share.total - share.electronicsCost * (1 - RD_TRIM))}. EPS up within the year, growth slower later. About ${pctText(RD_TRIM_LOSS)} of Electronics volume leaves with the cancelled programs.`,
           },
           {
             id: 'refocus',
@@ -305,6 +307,12 @@ export const CARD_DEFS: Record<CardKind, CardDef> = {
       if (choice === 'trim') p.rd.electronics = RD_TRIM;
       else if (choice === 'refocus') p.rd.industrial = RD_REFOCUS;
       else if (choice === 'double') p.rd.electronics = 1.3;
+    },
+    applyQuarter: (_c, choice, d) => {
+      if (choice !== 'trim') return;
+      const units = ((d.extras ??= {}).units ??= {});
+      const u = (units.electronics ??= {});
+      u.volume = (u.volume ?? 0) - RD_TRIM_LOSS;
     },
   },
 
