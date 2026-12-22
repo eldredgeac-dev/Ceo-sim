@@ -67,10 +67,10 @@ function play(seed: number, quarters: number, plan?: (s: Session) => AnnualPlan)
 
 describe('the opening workforce', () => {
   const s = newSession(3);
-  it('has seven divisions at full strength, market pay and average talent', () => {
+  it('has seven divisions at full strength, market pay and talent around average', () => {
     expect(Object.keys(s.workforce.divisions).sort()).toEqual([...DIV_IDS].sort());
     for (const d of DIVISIONS) {
-      expect(s.workforce.divisions[d.id].quality).toBe(1);
+      expect(Math.abs(s.workforce.divisions[d.id].quality - 1)).toBeLessThan(0.17); // around average: see smaller-bugs.test.ts
       expect(s.workforce.divisions[d.id].headcount).toBeGreaterThan(0);
     }
     expect(s.workforce.morale).toBe(65);

@@ -2,6 +2,7 @@
  * Decision cards (design doc §3: at most 5 a quarter; M1 deals 3). Each card maps to an engine
  * lever. Standing orders change the autopilot's policy; one-offs change only this quarter.
  */
+import { spareCashOf } from './treasury';
 import { Rng } from '../engine/rng';
 import { minOperatingCash, netDebt, ttmEbitda } from '../engine/metrics';
 import type { CompanyState, Decisions } from '../engine/types';
@@ -71,7 +72,6 @@ const unitShort = (id?: string) => COMPANY.units.find((u) => u.id === id)?.short
 const sign = (x: number) => (x > 0 ? '+' : '−');
 const pctLabel = (x: number) => `${sign(x)}${Math.round(Math.abs(x) * 100)}%`;
 const leverageOf = (s: CompanyState) => (ttmEbitda(s) > 0 ? netDebt(s) / ttmEbitda(s) : 0);
-const spareCash = (s: CompanyState) => Math.floor(Math.max(0, s.balance.cash - minOperatingCash(s)) / 50) * 50;
 
 /** How the rivals in a unit usually answer a price move. */
 function rivalHabits(s: Session, unitId: string, cut: boolean): string {
@@ -375,9 +375,9 @@ export const CARD_DEFS: Record<CardKind, CardDef> = {
   },
 
   spareCash: {
-    amount: (s) => spareCash(s.state),
+    amount: (s) => spareCashOf(s.state),
     priority: (s) => {
-      const x = spareCash(s.state);
+      const x = spareCashOf(s.state);
       if (x < 200) return 0;
       return 2 + (20 * x) / (s.state.street.price * s.state.sharesOutstanding);
     },

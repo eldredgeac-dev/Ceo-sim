@@ -11,6 +11,7 @@
  * Sales and R&D headcount are the engine's sales and R&D spend (the autopilot's standing orders):
  * the plan sets those, and this module adds what talent and morale do to their productivity.
  */
+import { Rng } from '../engine/rng';
 import { industrialCompany as COMPANY } from '../data/industrial';
 import { clamp } from '../engine/metrics';
 import type { CompanyState, MacroRegime, UnitShock, WorkforceInput } from '../engine/types';
@@ -110,6 +111,8 @@ export interface DivisionState {
   headcount: number;
   /** Talent quality vs the market (1 = average for an industrial; 0.6–1.25). */
   quality: number;
+  /** Where this division's talent settles when pay, culture and recruiting are average (1 if unset). */
+  base?: number;
   /** Division morale relative to the company's (points). */
   mod: number;
   /** Attrition last quarter, annualized. */
@@ -295,9 +298,22 @@ export function samePlan(a: AnnualPlan, b: AnnualPlan): boolean {
 }
 
 /** The opening workforce: fully staffed at market pay, with three years of standard grants outstanding. */
-export function newWorkforce(state: CompanyState): Workforce {
+/** How far apart the inherited divisions' talent runs (0.08 = up to 8 points either side of average). */
+export const TALENT_SPREAD = 0.08;
+
+/** Each division's inherited talent: strong and weak teams, average over the whole company. */
+function inheritedTalent(state: CompanyState, seed: number): Record<DivId, number> {
+  const rng = new Rng(seed * 3571 + 17);
+  rng.next();
+  const raw = DIVISIONS.map((d) => ({ id: d.id, x: TALENT_SPREAD * (2 * rng.next() - 1), hc: need(state, d.id) }));
+  const mean = raw.reduce((a, r) => a + r.x * r.hc, 0) / raw.reduce((a, r) => a + r.hc, 0);
+  return Object.fromEntries(raw.map((r) => [r.id, 1 + r.x - mean])) as Record<DivId, number>;
+}
+
+export function newWorkforce(state: CompanyState, seed?: number): Workforce {
+  const talent = seed === undefined ? undefined : inheritedTalent(state, seed);
   const divisions = Object.fromEntries(
-    DIVISIONS.map((d) => [d.id, { headcount: need(state, d.id), quality: 1, mod: 0, attrition: d.attrition }]),
+    DIVISIONS.map((d) => [d.id, { headcount: need(state, d.id), quality: talent?.[d.id] ?? 1, base: talent?.[d.id] ?? 1, mod: 0, attrition: d.attrition }]),
   ) as Record<DivId, DivisionState>;
   const annual = SBC_BENCHMARK * revenueOf(state) * 4;
   const price = state.street.price;
@@ -447,7 +463,7 @@ export function workforceQuarter(wf0: Workforce, ctx: QuarterContext): QuarterRe
     const cutShare = Math.max(0, (x.headcount - left - hc) / Math.max(1, x.headcount));
     // Talent: people learn and the culture develops them toward a level; attrition above normal takes
     // the experienced ones; new hires come in at what pay and the recruiting machine can attract.
-    const qTarget = 1 + 0.04 * plan.culture + 0.25 * (wf.payIndex - 1) + 0.1 * (recruiting - 1);
+    const qTarget = (x.base ?? 1) + 0.04 * plan.culture + 0.25 * (wf.payIndex - 1) + 0.1 * (recruiting - 1);
     const excess = Math.max(0, rate - d.attrition * LABOR_MARKET[regime]);
     let q = x.quality + 0.05 * (qTarget - x.quality) - 0.4 * (excess / 4) + (fx.quality?.[d.id] ?? 0);
     q = clamp(q, 0.6, 1.25);
@@ -456,7 +472,7 @@ export function workforceQuarter(wf0: Workforce, ctx: QuarterContext): QuarterRe
     // Division morale: overwork when understaffed, a little slack when over, layoffs in the division.
     const overwork = -45 * Math.max(0, 1 - s) + 8 * Math.min(0.15, Math.max(0, s - 1));
     const mod = 0.65 * x.mod + 0.35 * overwork - 60 * cutShare + (fx.div?.[d.id] ?? 0);
-    wf.divisions[d.id] = { headcount: hc, quality: q, mod: clamp(mod, -40, 20), attrition: rate, needLast: n };
+    wf.divisions[d.id] = { headcount: hc, quality: q, base: x.base ?? 1, mod: clamp(mod, -40, 20), attrition: rate, needLast: n };
 
     // Costs vs the baseline cost structure: headcount vs need (plan divisions only), pay vs market,
     // bonus vs target, and recruiting beyond normal backfill.

@@ -9,6 +9,7 @@ import { postureDef } from './bu';
 import { COMPANY, closeQuarter, newSession, startNextQuarter, type QuarterLog, type Session } from './session';
 import { defaultCall, guideDef, type CallLog } from './call';
 import { ANALYSTS } from './people';
+import { cashMoveText } from './treasury';
 import { planSummary, samePlan } from './workforce';
 import { ROLE_INFO, emptyTeamOrders, hasTeamOrders, type TeamOrders } from './execs';
 
@@ -23,6 +24,7 @@ export type Mutation =
   | { planQuarter: number }
   | { buUnit: string; from: number }
   | { teamQuarter: number }
+  | { cashQuarter: number }
   | { neutralTeam: true };
 
 /** The guide the autopilot would have given. */
@@ -64,7 +66,8 @@ export function replayFrom(from: Session, history: QuarterLog[], upTo: number, m
     // Team orders as logged, or none (when they are the choice taken back).
     const teamOrders: TeamOrders = m && 'teamQuarter' in m && m.teamQuarter === s.quarter ? emptyTeamOrders() : (log.team ?? emptyTeamOrders());
     const neutral = m && 'neutralTeam' in m ? { neutralTeam: true } : {};
-    s = closeQuarter({ ...s, ...neutral, cards, plan, postures, teamOrders, orders: mutateOrders(log.orders, s.quarter, m) }, mutateCall(log.call, s.quarter, m));
+    const cash = m && 'cashQuarter' in m && m.cashQuarter === s.quarter ? undefined : log.cash;
+    s = closeQuarter({ ...s, ...neutral, cash, cards, plan, postures, teamOrders, orders: mutateOrders(log.orders, s.quarter, m) }, mutateCall(log.call, s.quarter, m));
     if (s.quarter >= upTo) return s;
     s = startNextQuarter(s, history[s.quarter]!.cards);
   }
@@ -131,6 +134,8 @@ export function recapTargets(s: Session): { id: string; quarter: number; kind: R
     }
     // Team changes: hires, firings, retention grants, settled clashes, measured against keeping things as they were.
     if (log.team && hasTeamOrders(log.team)) out.push({ id: `team-${log.quarter}`, quarter: log.quarter, kind: 'team', title: `Team: ${teamSummary(log)}`, m: { teamQuarter: log.quarter } });
+    // What the CFO did with spare cash on autopilot.
+    if (log.cash) out.push({ id: `cash-${log.quarter}`, quarter: log.quarter, kind: 'card', title: `Spare cash: ${cashMoveText(log.cash)}`, by: ROLE_INFO.cfo.title, m: { cashQuarter: log.quarter } });
     // The annual plan, if it departs from the CHRO's default.
     if (log.plan && log.planDefault && !samePlan(log.plan, log.planDefault)) {
       out.push({ id: `plan-${log.quarter}`, quarter: log.quarter, kind: 'plan', title: `Annual plan: ${planSummary(log.plan, log.planDefault)}`, m: { planQuarter: log.quarter } });

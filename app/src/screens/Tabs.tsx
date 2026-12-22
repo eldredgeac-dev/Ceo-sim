@@ -11,6 +11,7 @@ import { initiativeTitle, running, withOrders } from '../../../game/initiatives'
 import { ANALYSTS, PEOPLE } from '../../../game/people';
 import { dollars, grade, money, multiple, pct, pctDelta, quarterLabel, quarterTag } from '../../../game/format';
 import { openCommitments } from '../../../game/promises';
+import { cashPolicyText } from '../../../game/treasury';
 import { guideDef, CALL_QA } from '../../../game/call';
 import { credScore } from '../../../game/explain';
 import { DEFAULT_CUSHION, guideRead } from '../../../engine/street';
@@ -129,6 +130,9 @@ export function DecisionsTab({ session, onOpenCard, onOpenStrategy, onOpenPlan, 
           ))}
           <div className="unit-head">Company</div>
           <Row label="Dividend payout">{pct(p.payout)} of earnings</Row>
+          <Row label="Spare cash">
+            <span style={{ textAlign: 'right' }}>{cashPolicyText(s)}</span>
+          </Row>
           <Row label="People plan">
             <span style={{ textAlign: 'right' }}>{planSummary(s.workforce.plan)}</span>
           </Row>

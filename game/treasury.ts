@@ -1,0 +1,61 @@
+/**
+ * Spare cash on autopilot (the light version; capital structure proper is M5). When nobody decides
+ * what to do with cash beyond a line, the CFO does: pay down debt, buy back stock or hold.
+ */
+import type { CompanyState } from '../engine/types';
+import { minOperatingCash, netDebt, ttmEbitda } from '../engine/metrics';
+import { hasTrait, seat } from './execs';
+import { money } from './format';
+import type { CardState, Session } from './session';
+
+/** Spare cash ($M) the CFO leaves alone. Beyond it, they act. */
+export const CASH_LINE = 400;
+/** What the CFO keeps on hand after acting ($M). */
+export const CASH_CUSHION = 150;
+/** Net debt / EBITDA above which debt comes first (lower for a Risk Averse CFO). */
+export const DEBT_FIRST = 2;
+/** If you chose to keep the cash yourself, the CFO leaves it alone this many quarters. */
+export const KEEP_QUARTERS = 4;
+
+export interface CashMove {
+  action: 'paydown' | 'buyback';
+  /** $M. */
+  amount: number;
+}
+
+/** Cash above what operations need, in steps of $50M. */
+export const spareCashOf = (s: CompanyState) => Math.floor(Math.max(0, s.balance.cash - minOperatingCash(s)) / 50) * 50;
+
+/** What the CFO would do with spare cash now: a move, or hold it (in a recession, once debt is low). */
+export function cfoCashCall(s: Session): CashMove['action'] | 'hold' {
+  const ebitda = ttmEbitda(s.state);
+  const leverage = ebitda > 0 ? netDebt(s.state) / ebitda : Infinity;
+  const line = DEBT_FIRST - (hasTrait(seat(s, 'cfo'), 'riskAverse') ? 0.5 : 0);
+  if (leverage > line && s.state.balance.debt > 0) return 'paydown';
+  return s.state.regime === 'recession' ? 'hold' : 'buyback';
+}
+
+const choseCash = (c: CardState) => c.kind === 'spareCash' && c.choice !== null && !c.by;
+
+/** The CFO's move with spare cash this quarter, or nothing: below the line, holding, or it was your call. */
+export function cashMove(s: Session): CashMove | undefined {
+  if (s.autoCash === false) return undefined;
+  const spare = spareCashOf(s.state);
+  if (spare < CASH_LINE) return undefined;
+  // Your own calls stand: anything you decided on cash or debt this quarter, and "keep it" for a year.
+  if (s.cards.some((c) => choseCash(c) || (c.kind === 'leveredBuyback' && c.choice !== null && c.choice !== 'pass'))) return undefined;
+  if (s.history.some((h) => s.quarter - h.quarter <= KEEP_QUARTERS && h.cards.some((c) => choseCash(c) && c.choice === 'pass'))) return undefined;
+  const action = cfoCashCall(s);
+  if (action === 'hold') return undefined;
+  const amount = spare - CASH_CUSHION;
+  return { action, amount: action === 'paydown' ? Math.min(amount, Math.floor(s.state.balance.debt)) : amount };
+}
+
+export const cashMoveText = (m: CashMove) => (m.action === 'paydown' ? `repaid ${money(m.amount)} of debt` : `bought back ${money(m.amount)} of stock`);
+
+/** The standing order in words, for the Decisions tab. */
+export function cashPolicyText(s: Session): string {
+  if (s.autoCash === false) return 'Held until you decide';
+  const now = { paydown: 'repays debt', buyback: 'buys back stock', hold: 'holds it for now' }[cfoCashCall(s)];
+  return `Above ${money(CASH_LINE)}, the CFO ${now}`;
+}

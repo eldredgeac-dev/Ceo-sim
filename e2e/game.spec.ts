@@ -136,7 +136,7 @@ test('a decision card previews its effect and records the choice', async ({ page
   const first = page.getByTestId('decision-card').first();
   const title = (await first.locator('.t').textContent())!;
   await first.click();
-  await expect(page.getByText('Decision 1 of 1')).toBeVisible();
+  await expect(page.getByText('Decision 4 of 4')).toBeVisible();
   await expect(page.getByTestId('impact')).toContainText('EPS, next 4 quarters');
   await expect(page.getByTestId('impact')).toContainText('Likely Street reaction');
   for (const t of ['3-year view', 'Revenue', 'EPS', 'Value']) await expect(page.getByTestId('long-view')).toContainText(t);
@@ -256,8 +256,27 @@ test('a full 5-year tenure ends in a review', async ({ page }) => {
   for (let q = 0; q < 20; q++) await playQuarter(page);
   await expect(page.getByText('Tenure review')).toBeVisible();
   await expect(page.getByTestId('tenure-tsr')).toHaveText(/%$/);
+  const tsr = (await page.getByTestId('tenure-tsr').textContent())!;
+  await expect.poll(() => savedPhase(page)).toBe('ended');
+  // The review survives a reload...
+  await page.reload();
+  await expect(page.getByText('Tenure review')).toBeVisible();
+  await expect(page.getByTestId('tenure-tsr')).toHaveText(tsr);
+  // ...and stays one tap away on the start screen until a new game starts.
   await page.getByTestId('play-again').click();
   await expect(page.getByTestId('start')).toHaveText('Start as CEO');
+  await expect(page.getByText('three business units')).toBeVisible();
+  await expect(page.getByText('Strategy, one core lever and one situation')).toBeVisible();
+  await noSideways(page);
+  await page.getByTestId('last-review').click();
+  await expect(page.getByTestId('tenure-tsr')).toHaveText(tsr);
+  await page.getByTestId('play-again').click();
+  await page.getByTestId('start').click();
+  await expect(page.getByTestId('quarter-label')).toHaveText('Year 1, Q1');
+  await expect.poll(() => savedPhase(page)).toBe('briefing');
+  await page.reload();
+  await expect(page.getByTestId('continue')).toBeVisible();
+  await expect(page.getByTestId('last-review')).toHaveCount(0);
 });
 
 test('the briefing leads with three headlines, and the chart draws the rivals', async ({ page }) => {

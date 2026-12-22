@@ -118,21 +118,43 @@ export function epsView(s: Session, period: BridgePeriod): EpsView {
     buybacks: cents((rows.find((r) => r.id === 'shares')?.value ?? 0) - cents(b.dilution)),
     dilution: cents(b.dilution),
     adjusted: e.to.adjustedEps,
-    story: epsStory(cents(to - from), quality, engineering),
+    story: epsStory(cents(to - from), quality, engineering, rows),
   };
 }
 
-function epsStory(change: number, quality: number, engineering: number): string {
+/** Bars in words, as what pulled EPS down and what lifted it. */
+const EPS_WORDS: Record<EpsBarId, [down: string, up: string]> = {
+  volume: ['lower volume', 'higher volume'],
+  acquisitions: ['acquisitions', 'acquisitions'],
+  price: ['lower prices', 'higher prices'],
+  grossMargin: ['gross margin', 'gross margin'],
+  sga: ['SG&A', 'lower SG&A'],
+  rd: ['R&D', 'lower R&D'],
+  interest: ['interest', 'lower interest'],
+  tax: ['a higher tax rate', 'a lower tax rate'],
+  shares: ['a higher share count', 'a lower share count'],
+  oneTime: ['one-time items', 'one-time items'],
+};
+
+/** The largest bars in one direction, with their size as shown: one, or two if the second is at least half the first. */
+function biggest(rows: BridgeRow[], sign: 1 | -1): string {
+  const [a, b] = rows.filter((r) => r.value * sign > 0).sort((x, y) => sign * (y.value - x.value));
+  const name = (r: BridgeRow) => `${EPS_WORDS[r.id as EpsBarId][sign < 0 ? 0 : 1]} (${sign < 0 ? '−' : '+'}${usd(r.value)})`;
+  if (!a) return '';
+  return b && Math.abs(b.value) >= Math.abs(a.value) / 2 ? `${name(a)} and ${name(b)}` : name(a);
+}
+
+/** One sentence on the change, naming the bars that actually did it. */
+export function epsStory(change: number, quality: number, engineering: number, rows: BridgeRow[]): string {
   if (change === 0) return 'EPS is flat.';
   const moved = `EPS is ${change > 0 ? 'up' : 'down'} ${usd(change)}.`;
   if (change > 0) {
-    if (engineering >= change * 0.5 && engineering > quality) return `${moved} Most of it is financial engineering, not the business. The Street won’t pay much for that.`;
-    if (quality >= change * 0.5) return `${moved} Most of it came from the business itself: volume, price and margins.`;
-    return `${moved} No single kind of source explains it.`;
+    const lead = `Biggest lift: ${biggest(rows, 1)}.`;
+    if (engineering >= change * 0.5 && engineering > quality) return `${moved} Most of it is financial engineering, not the business. ${lead} The Street won’t pay much for that.`;
+    if (quality >= change * 0.5) return `${moved} Most of it came from the business itself. ${lead}`;
+    return `${moved} ${lead}`;
   }
-  if (quality < 0 && quality <= engineering) return `${moved} The business itself earned less${engineering > 0 ? ', and financial engineering hid some of it' : ''}.`;
-  if (engineering < 0) return `${moved} One-time items, tax or the share count did most of the damage.`;
-  return `${moved} You spent more on R&D or interest than the business added.`;
+  return `${moved} Biggest drag: ${biggest(rows, -1)}.${engineering > 0 && quality < 0 ? ' Financial engineering hid some of it.' : ''}`;
 }
 
 const unitShort = (id: string) => COMPANY.units.find((u) => u.id === id)?.short ?? id;

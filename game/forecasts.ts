@@ -18,6 +18,7 @@ import { CAP_GROUPS, cardView, categoryOf, isCore, type CardKind } from './cards
 import type { Category } from './events';
 import { ROLES, ROLE_INFO, hasTrait, market, normalOf, seat, settleStale, shownRating, type Exec, type Rec, type Role, type Team } from './execs';
 import { INITIATIVES, cannotStart, freeSlots, initiativeDef, previewLuck, type Orders } from './initiatives';
+import { cashMove } from './treasury';
 import { COMPANY, ENGINE, TENURE_QUARTERS, forecast, setOrders, type CardState, type Preview, type Session } from './session';
 
 // ------------------------------------------------------------------ who reads what
@@ -534,9 +535,14 @@ export function delegate(s: Session): Session {
     const pick = [...market(s, role)].sort((a, b) => shownRating(s, b, 'competence').mid - shownRating(s, a, 'competence').mid)[0];
     if (pick) hire[role] = pick.id;
   }
+  // Spare cash past the line: the CFO acts, on the card if it is on the table, else on their own.
+  const move = cashMove(s);
+  const onCard = cards.find((c) => c.kind === 'spareCash' && c.by);
+  if (onCard && move && onCard.choice === 'pass') onCard.choice = move.action;
+  const cash = onCard ? undefined : move;
   // A clash left alone too long gets settled for you.
   const teamOrders = { ...s.teamOrders, hire };
-  return { ...s, cards, orders, teamOrders: { ...teamOrders, settle: settleStale(s.team, s.quarter, teamOrders) } };
+  return { ...s, ...(cash ? { cash } : {}), cards, orders, teamOrders: { ...teamOrders, settle: settleStale(s.team, s.quarter, teamOrders) } };
 }
 
 // ------------------------------------------------------------------ the quarter's forecasts (track record)

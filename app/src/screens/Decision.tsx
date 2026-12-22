@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import type { Session } from '../../../game/session';
+import { decisionPlace, type Session } from '../../../game/session';
 import { cardView } from '../../../game/cards';
 import { cardRead, type OptionRead, type Range } from '../../../game/forecasts';
 import { cardQuotes } from '../../../game/quotes';
@@ -29,8 +29,8 @@ export function Decision({
   onBack: () => void;
   onChoose: (choice: string) => void;
 }) {
-  const index = session.cards.findIndex((c) => c.id === cardId);
-  const card = session.cards[index]!;
+  const card = session.cards.find((c) => c.id === cardId)!;
+  const at = decisionPlace(session, cardId);
   const v = cardView(session, card);
   const read = useMemo(() => cardRead(session, cardId), [session, cardId]);
   const quotes = useMemo(() => cardQuotes(session, cardId, read), [session, cardId, read]);
@@ -52,7 +52,7 @@ export function Decision({
           {Icon.back}
         </button>
         <div className="small muted">
-          Decision {index + 1} of {session.cards.length}
+          Decision {at.n} of {at.of}
         </div>
       </header>
 

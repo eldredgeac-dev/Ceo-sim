@@ -20,12 +20,15 @@ import { kpiSnapshot, type Kpi } from './kpis';
 import { ANALYSTS } from './people';
 import { quarterTag as quarterTagOf } from './format';
 import { applyBook, bookNow, isReviewQuarter, newBook, posturesOf, withPostures, type BuBook, type Postures } from './bu';
+import type { CashMove } from './treasury';
 import { applyPlanPolicy, defaultPlan, newWorkforce, workforceQuarter, type AnnualPlan, type QuarterResult, type Workforce, type WorkforceStats } from './workforce';
 import { closeTeam, emptyTeamOrders, hasTeamOrders, ordersText, execEffects, inheritedTeam, newsLabel, orderEffects, presetTeam, seatIncoming, stepClash, type Rec, type Role, type Team, type TeamOrders } from './execs';
 import { delegate, metricValues, quarterForecasts, type QuarterForecast } from './forecasts';
 import { newRivals, peerTsr, reactToPrices, rivalInitiatives, stepRivals, type RivalMove, type RivalState } from './rivals';
 
-export const SAVE_VERSION = 8;
+export const SAVE_VERSION = 9;
+/** The oldest save format whose tenure review still opens. */
+const OLDEST_REVIEW = 8;
 /** Quick Play (design doc §4): a 20-quarter run. */
 export const TENURE_QUARTERS = 20;
 export const ENGINE = defaultEngineParams;
@@ -95,6 +98,8 @@ export interface QuarterLog {
   forecasts?: QuarterForecast[];
   /** The team news that moved the stock this quarter, as "What moved the stock" labels it. */
   execNews?: string;
+  /** What the CFO did with spare cash on autopilot. */
+  cash?: CashMove;
   /** The team orders in words. */
   teamText?: string;
 }
@@ -155,6 +160,10 @@ export interface Session {
   teamOrders: TeamOrders;
   /** Let the COO fill free strategy slots on autopilot (default on). */
   autoStrategy?: boolean;
+  /** Off: spare cash waits for you. On (default): the CFO acts on it past a line (game/treasury.ts). */
+  autoCash?: boolean;
+  /** The CFO's move with spare cash this quarter, set when the quarter is reported. */
+  cash?: CashMove;
   /** Recap counterfactual only: an average team at baseline pay in place of yours. */
   neutralTeam?: boolean;
 }
@@ -204,7 +213,7 @@ export function newSession(seed: number, forced?: CardState[], opts: SessionOpti
     initiatives: [],
     orders: emptyOrders(),
     kpis: [],
-    workforce: newWorkforce(state),
+    workforce: newWorkforce(state, seed),
     plan: undefined as unknown as AnnualPlan,
     planDefault: undefined as unknown as AnnualPlan,
     people: [],
@@ -384,6 +393,8 @@ export function resolveCards(s: Session, cards: CardState[] = s.cards, preview =
     // Tag what this card scheduled with the decision that caused it.
     for (let i = before; i < fx.later.length; i++) (fx.later[i] as Pending).cause = { quarter: s.quarter, title: cardView(s, c).title, choice: choiceLabel(s, c) };
   }
+  if (s.cash?.action === 'buyback') decisions.buyback += s.cash.amount;
+  if (s.cash?.action === 'paydown') decisions.debtChange -= s.cash.amount;
   const people = applyPeople(s, decisions, budgets, fx, s.workforce, s.quarter, {
     plan: isPlanQuarter(s.quarter) ? s.plan : undefined,
     running: running(withOrders(s)).length,
@@ -482,6 +493,7 @@ export function closeQuarter(s: Session, call?: CallLog): Session {
     book,
     team: closeTeam(s, s.cards),
     teamOrders: emptyTeamOrders(),
+    cash: undefined,
     recap: undefined,
     history: [
       ...s.history,
@@ -505,6 +517,7 @@ export function closeQuarter(s: Session, call?: CallLog): Session {
         ...(hasTeamOrders(s.teamOrders) ? { teamText: ordersText(s) } : {}),
         forecasts,
         ...(execNews ? { execNews } : {}),
+        ...(s.cash ? { cash: s.cash } : {}),
       },
     ],
     cards: s.cards,
@@ -626,9 +639,23 @@ export function setTeamOrders(s: Session, teamOrders: TeamOrders): Session {
   return { ...s, teamOrders };
 }
 
+/**
+ * Where a card sits among this quarter's decisions, counted as the briefing lists them: the unit
+ * review and the annual plan (in Q1), the strategy slot, then the cards.
+ */
+export function decisionPlace(s: Session, cardId: string): { n: number; of: number } {
+  const before = (isReviewQuarter(s.quarter) ? 1 : 0) + (isPlanQuarter(s.quarter) ? 1 : 0) + 1;
+  return { n: before + s.cards.findIndex((c) => c.id === cardId) + 1, of: before + s.cards.length };
+}
+
 /** Let the COO fill free strategy slots on autopilot, or not. */
 export function setAutoStrategy(s: Session, on: boolean): Session {
   return { ...s, autoStrategy: on };
+}
+
+/** Let the CFO put spare cash to work on autopilot, or not. */
+export function setAutoCash(s: Session, on: boolean): Session {
+  return { ...s, autoCash: on };
 }
 
 /** Set this quarter's strategy orders (the strategy slot). */
@@ -750,7 +777,9 @@ export function serialize(s: Session): string {
 export function deserialize(json: string): Session | null {
   try {
     const s = JSON.parse(json) as Session;
-    if (s.version !== SAVE_VERSION || typeof s.seed !== 'number' || !s.state || !Array.isArray(s.rivals) || !Array.isArray(s.initiatives) || !s.workforce || !s.plan || !s.team || !s.teamOrders || !s.book || !s.postures || !Array.isArray(s.before)) return null;
+    // A finished game is only read (the tenure review), so an older one still opens.
+    const readable = s.version === SAVE_VERSION || (s.phase === 'ended' && s.version >= OLDEST_REVIEW);
+    if (!readable || typeof s.seed !== 'number' || !s.state || !Array.isArray(s.rivals) || !Array.isArray(s.initiatives) || !s.workforce || !s.plan || !s.team || !s.teamOrders || !s.book || !s.postures || !Array.isArray(s.before)) return null;
     if (s.phase === 'call' && !s.call) return null;
     return s;
   } catch {

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { choose, finishCall, newSession, openCall, serialize, deserialize, setAutoStrategy, setOrders, setPlan, setPosture, setTeamOrders, startNextQuarter, type Session } from '../../game/session';
+import { choose, finishCall, newSession, openCall, serialize, deserialize, setAutoCash, setAutoStrategy, setOrders, setPlan, setPosture, setTeamOrders, startNextQuarter, type Session } from '../../game/session';
 import type { Role } from '../../game/execs';
 import { withRecap } from '../../game/recap';
 import { loadGame, saveGame } from './storage';
@@ -65,7 +65,12 @@ export function App() {
       const fromHot = hot()?.data?.save ? deserialize(hot()!.data!.save!) : null;
       const found = s ?? fromHot;
       setSaved(found);
-      setView({ kind: 'start' });
+      // A finished tenure reopens on its review, until a new game starts.
+      if (found?.phase === 'ended') {
+        latest.current = found;
+        setSession(found);
+        setView({ kind: 'end' });
+      } else setView({ kind: 'start' });
     });
   }, []);
 
@@ -104,8 +109,10 @@ export function App() {
 
   const s = session;
   const newGame = () => {
-    void saveGame(null);
-    setSaved(null);
+    // The last tenure review stays until the next game's first save replaces it.
+    const keep = s.phase === 'ended' ? s : null;
+    if (!keep) void saveGame(null);
+    setSaved(keep);
     setSession(null);
     latest.current = null;
     go({ kind: 'start' });
@@ -248,6 +255,7 @@ export function App() {
               session={s}
               onOrders={(o) => update(setTeamOrders(s, o))}
               onAutoStrategy={(on) => update(setAutoStrategy(s, on))}
+              onAutoCash={(on) => update(setAutoCash(s, on))}
               onHire={(role) => go({ kind: 'hire', role })}
               onNewGame={newGame}
             />
