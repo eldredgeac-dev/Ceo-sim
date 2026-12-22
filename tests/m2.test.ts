@@ -18,7 +18,7 @@ import {
   startNextQuarter,
   type Session,
 } from '../game/session';
-import { GUIDES, callQuestions, defaultCall, logAnswer, type CallLog, type GuideId } from '../game/call';
+import { GUIDES, analystQuestions, defaultCall, logAnswer, type CallLog, type GuideId } from '../game/call';
 import { CONSEQUENCES } from '../game/consequences';
 import { promiseKept, spinCaught } from '../game/promises';
 import { recap, replay } from '../game/recap';
@@ -27,7 +27,7 @@ import type { Pending } from '../game/fx';
 
 /** Answer every question of a call with the given kind where offered (else the first answer). */
 function callWith(s: Session, guide: GuideId, kind: 'candid' | 'spin' | 'promise', tone: CallLog['tone'] = 'balanced'): CallLog {
-  const qs = callQuestions(s, guide);
+  const qs = analystQuestions(s, guide);
   const answers = qs.map((q) => logAnswer(q, q.answers.find((a) => a.kind === kind) ?? q.answers[0]!));
   return { ...defaultCall(0), guide, tone, answers };
 }
@@ -157,7 +157,7 @@ describe('the earnings call in the game', () => {
       let s = newSession(seed);
       for (let q = 0; q < 6; q++) {
         const open = openCall(s);
-        const qs = callQuestions(open, 'conservative');
+        const qs = analystQuestions(open, 'conservative');
         expect(qs.length).toBeGreaterThanOrEqual(2);
         expect(qs.length).toBeLessThanOrEqual(3);
         expect(new Set(qs.map((x) => x.analyst)).size).toBe(qs.length);
@@ -176,7 +176,7 @@ describe('the earnings call in the game', () => {
 
   it('asks about the guide when it reads as a cut', () => {
     const open = openCall(newSession(3));
-    expect(callQuestions(open, 'sandbag').some((q) => q.id === 'guideCut' || q.id === 'sandbag')).toBe(true);
+    expect(analystQuestions(open, 'sandbag').some((q) => q.id === 'guideCut' || q.id === 'sandbag')).toBe(true);
   });
 
   it('candor builds credibility; spin lifts the stock now and costs credibility', () => {

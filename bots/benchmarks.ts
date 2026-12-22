@@ -51,7 +51,6 @@ export const BENCHMARKS: Benchmark[] = [
   { id: 'randomEdge', label: 'Random play: median TSR edge over the rivals', max: 0, unit: 'pts', source: 'Unsourced: random play should lose' },
   { id: 'randomWin', label: 'Random play: games that beat the rivals', max: 0.5, unit: 'pct', source: 'Unsourced: random play should lose' },
   { id: 'ruleH2hMin', label: 'Deliberate play beats every fixed position and simple rule (lowest same-seed win rate)', min: 0.6, unit: 'pct', source: 'Unsourced: playtest finding (§16)' },
-  { id: 'callDominant', label: 'Call styles: "always candid / spin / promise" that dominate', max: 0, unit: 'count', source: 'Unsourced: design target' },
   { id: 'openingDominant', label: 'Opening R&D card: answers that dominate', max: 0, unit: 'count', source: 'Unsourced: design target (§16)' },
   // Workforce (M3): the careful plan's people numbers, and no fixed workforce rule dominating.
   { id: 'sbcPct', label: 'Deliberate play: stock-based comp, % of revenue', min: 0.005, max: 0.015, unit: 'pct', source: '§3: Damodaran machinery 0.92%, chemicals 0.47–0.68%, electrical 1.36%' },

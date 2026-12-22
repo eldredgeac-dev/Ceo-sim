@@ -240,7 +240,8 @@ if (FUTURE_TARGETS.length) {
       : players.call.dominant
         ? `**${players.call.dominant} dominates.**`
         : 'no style dominates.';
-  w(`**Call styles** (cards played deliberately): ${callVerdict}`);
+  if (players.call.rows.length > 1) w(`**Call styles** (cards played deliberately): ${callVerdict}`);
+  else w('**Call styles:** the analyst Q&A is switched off; the call is guidance only.');
   w();
   w('| Call style | Median edge | Mean edge | p10 edge | Beats the rivals | Deliberate mix wins |');
   w('|---|---:|---:|---:|---:|---:|');

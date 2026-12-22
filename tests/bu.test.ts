@@ -8,7 +8,7 @@ import { zeroShocks } from '../engine/macro';
 import { deliberate, playGame, POSTURE_RULES, runPlayer, dominantOf } from '../bots/players';
 import { PERIODS, bridgeEnds, epsView, revenueView, roundToSum } from '../game/bridges';
 import { POSTURES, buAdvice, buStats, isReviewQuarter, posturesOf, stageOf, type Posture } from '../game/bu';
-import { callQuestions, defaultCall, lowQuality } from '../game/call';
+import { analystQuestions, defaultCall, lowQuality } from '../game/call';
 import { cardView } from '../game/cards';
 import { moveRows } from '../game/explain';
 import { recap, recapTargets, replay } from '../game/recap';
@@ -318,7 +318,7 @@ describe('EPS quality', () => {
     let s = openCall(newSession(6));
     const low = leveraged(8).find((x) => lowQuality(x))!;
     s = { ...s, records: [{ ...low, surprise: 0.02, events: [] }] };
-    const q = callQuestions(s, 'conservative').find((x) => x.id === 'epsQuality')!;
+    const q = analystQuestions(s, 'conservative').find((x) => x.id === 'epsQuality')!;
     expect(q.text).toMatch(/smaller share count/);
     expect(q.answers.map((x) => x.kind)).toEqual(expect.arrayContaining(['candid', 'spin']));
     expect(finishCall(openCall(newSession(6)), defaultCall(0.036)).phase).toBe('results');

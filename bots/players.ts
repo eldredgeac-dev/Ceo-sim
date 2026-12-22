@@ -7,7 +7,7 @@
 import { Rng } from '../engine/rng';
 import { mean, percentile } from '../engine/metrics';
 import { cardView } from '../game/cards';
-import { GUIDES, TONES, callQuestions, guideFor, logAnswer, toneEffect, type AnswerKind, type CallLog, type GuideId, type Question, type ToneId } from '../game/call';
+import { CALL_QA, GUIDES, TONES, callQuestions, guideFor, logAnswer, toneEffect, type AnswerKind, type CallLog, type GuideId, type Question, type ToneId } from '../game/call';
 import { INITIATIVES, cannotStart, freeSlots, initiativeDef, type Orders } from '../game/initiatives';
 import { DIV_IDS, need, type DivId, MARKET_RAISE, STAFF_MIN, SBC_BENCHMARK, nearest, RAISE_STEPS, type AnnualPlan } from '../game/workforce';
 import { ratePath } from '../game/news';
@@ -644,7 +644,8 @@ export function playerReport(games: number, seedBase: number, done: Map<string, 
     run(deliberate({ guide: 'stretch', name: 'Always stretch' })),
     run(deliberate({ guide: 'conservative', name: 'Always conservative' })),
   ];
-  const calls = [run(deliberate({ call: 'candid', name: 'Always candid' })), run(deliberate({ call: 'spin', name: 'Always spin' })), run(deliberate({ call: 'promise', name: 'Always promise' }))];
+  // The analyst Q&A is switched off (CALL_QA in game/call.ts), so call styles play identically.
+  const calls = CALL_QA ? [run(deliberate({ call: 'candid', name: 'Always candid' })), run(deliberate({ call: 'spin', name: 'Always spin' })), run(deliberate({ call: 'promise', name: 'Always promise' }))] : [];
   const openings = [
     run(openingPlayer('pass', 'Keep the bet')),
     run(openingPlayer('trim', 'Trim')),
