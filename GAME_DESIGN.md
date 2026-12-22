@@ -435,7 +435,7 @@ from the latest report (300 games per player, the same seeds for every player).
    "always stretch", "always candid", "always spin" and "always promise" in 58–97% of same-seed games ("always
    candid" is the closest).
 2. **Deliberate play only tied the rivals.** *Fixed.* Deliberate play now beats the peer group by a median
-   **+2.7 pts/yr** and in **60%** of games (after the pre-M5 fix pass). Random play loses; autopilot now depends on the team (below). What changed:
+   **+2.6 pts/yr** and in **61%** of games (after the smaller-bugs pass). Random play loses; autopilot now depends on the team (below). What changed:
    - **No more price spillover.** Rivals used to drift up toward the player's price level every quarter, so a
      raise lifted the whole peer group and the player's gains were shared. Now a rival follows a raise only by
      matching it, which is a move of its own and shows on the Street tab. After a price war, a rival works its
@@ -478,8 +478,20 @@ more than half of same-seed games.
 - **Also fixed:** stacked clashes and repeated news (§9.1), quotes that contradicted the recommendation, repeated analyst
   questions, credibility that stuck near the top (§10), long bets judged on 4 quarters (a 3-year view on every card),
   and a crowded Year 1, Q1 (the R&D opening moved to Q2).
-- **Still open:** 48 of 50 checks pass. Buyback-heavy leaves a better legacy than the passive plan in 71.9% of games
-  (target 45–60%, 70.5% before), and deliberate play beats "always candid" in 58.3% of same-seed games (target 60%).
+
+### Smaller-bugs pass before M5
+
+- **Spare cash (light version).** On autopilot, cash more than $400M above what operations need no longer sits. The CFO
+  repays debt above 2x net debt/EBITDA (1.5x if Risk Averse), holds in a recession, and otherwise buys back stock,
+  keeping $150M. Keeping the cash yourself stands for a year, and the Team tab has a switch. M5 replaces this.
+- **Exec traits** can't contradict each other (Cost Cutter with Visionary, for one), and a Street Darling has at least
+  70 Street cred.
+- **Division talent** was real but flat: every division started at 100 and barely moved. Inherited divisions now
+  start, and settle, at different levels, averaging 100 across the company.
+- **Rivals improve more slowly** (`RIVAL_PROGRESS`, a fifth of the old rate). Deliberate play beats them in 61% of
+  games, up from 58.7% (target 60–70%). Their median TSR is 8.7%, down from 10.0%.
+- **Still open:** 48 of 49 checks pass. Buyback-heavy leaves a better legacy than the passive plan in 71.9% of games
+  (target 45–60%). That waits for M5.
 
 ## 17. Open questions
 - Working title: *The Street*, *Beat & Raise* or *Consensus*?
