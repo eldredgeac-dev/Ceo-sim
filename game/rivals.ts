@@ -79,7 +79,7 @@ const RIVAL_STREET = { ...defaultStreetParams, honeymoonQuarters: 0 };
  * drift, which decays 10% a quarter) and annual growth (into the trend, which decays 5%). A player who
  * runs no programs of their own falls behind; one who runs them well pulls ahead.
  */
-export const RIVAL_PROGRESS = { margin: 0.00001, trend: 0.000005 };
+export const RIVAL_PROGRESS = { margin: 0.0004, trend: 0.0002 };
 
 export type RivalMoveKind =
   | 'matched' // matched the player's price rise
@@ -291,7 +291,7 @@ export function stepRivals(
     // that builds to a plateau (margin drift decays, so it settles near step / (1 - persistence)).
     const shocks: Record<string, UnitShock> = {};
     for (const u of r.state.units) shocks[u.id] = { margin: RIVAL_PROGRESS.margin, trend: RIVAL_PROGRESS.trend };
-    let acquisition: { unitId: string; price: number; annualRevenue: number } | undefined;
+    const acquisitions: { unitId: string; price: number; annualRevenue: number }[] = [];
     let debt = 0;
     for (const e of effects) {
       if (e.rivalId !== r.id) continue;
@@ -301,7 +301,7 @@ export function stepRivals(
         sh.volume = (sh.volume ?? 0) + e.revenue / rev;
       }
       if (e.acquisition) {
-        acquisition = { unitId: e.unitId, ...e.acquisition };
+        acquisitions.push({ unitId: e.unitId, ...e.acquisition });
         debt += e.acquisition.price;
       }
     }
@@ -312,7 +312,7 @@ export function stepRivals(
       debtChange: debt,
       dividendPerShare: r.state.dividendPerShare,
       guidanceSandbag: DEFAULT_SANDBAG,
-      extras: { units: shocks, acquisition },
+      extras: { units: shocks, acquisitions },
       // Rivals pay the industrial norm in stock too: SBC about 0.9% of revenue, about 0.8% dilution a year.
       workforce: {
         sbc: RIVAL_SBC * r.state.units.reduce((a, u) => a + u.quarterlyRevenue, 0),

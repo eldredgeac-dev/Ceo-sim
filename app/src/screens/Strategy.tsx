@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import type { Session } from '../../../game/session';
 import { COMPANY } from '../../../game/session';
 import {
@@ -6,6 +6,8 @@ import {
   bandwidth,
   cannotStart,
   freeSlots,
+  freshness,
+  boltLoad,
   initiativeDef,
   initiativeTitle,
   planCost,
@@ -16,10 +18,13 @@ import {
   type Initiative,
   type Orders,
 } from '../../../game/initiatives';
-import { money, pct, quarterTag } from '../../../game/format';
+import { epsDelta, money, pct, quarterTag } from '../../../game/format';
 import { programRead } from '../../../game/forecasts';
+import { programCase, programToDate } from '../../../game/payback';
 import { ROLE_INFO, firstName } from '../../../game/execs';
 import { Icon } from '../components/bits';
+import { meter } from '../../../game/integration';
+import { IntegrationMeter } from '../components/Integration';
 
 /** A progress bar with the next milestone, as on the briefing. */
 export function InitiativeProgress({ session, a }: { session: Session; a: Initiative }) {
@@ -51,6 +56,31 @@ export function InitiativeProgress({ session, a }: { session: Session; a: Initia
           </>
         ) : null}
       </div>
+    </div>
+  );
+}
+
+/** What a program you ran has earned so far. */
+function ToDate({ s, id }: { s: Session; id: string }) {
+  const p = programToDate(s, id);
+  if (!p) return null;
+  return (
+    <div className="small" data-testid="program-to-date">
+      <strong className={p.eps > 0.005 ? 'gain' : p.eps < -0.005 ? 'loss' : 'muted'}>{epsDelta(p.eps)} EPS so far</strong>
+      {p.paidBack !== null ? `, paid back in ${quarterTag(p.paidBack)}` : ', not paid back yet'}
+    </div>
+  );
+}
+
+/** When a program should pay back, on its owner's read. */
+function Case({ s, defId, unitId, payoff, who }: { s: Session; defId: string; unitId?: string; payoff: number; who: string }) {
+  const c = useMemo(() => programCase(s, defId, unitId, payoff), [s, defId, unitId, payoff]);
+  return (
+    <div className="kv" data-testid="program-case">
+      <span>Payback</span>
+      <span>
+        <strong>{c.payback !== null ? `By ${quarterTag(c.payback)}` : 'Not within your tenure'}</strong>, with {epsDelta(c.total)} EPS in all by the end of your tenure. That is {who}’s expected case, if it clears its gate.
+      </span>
     </div>
   );
 }
@@ -93,6 +123,8 @@ export function Strategy({ session, onBack, onOrders }: { session: Session; onBa
           </div>
         </div>
 
+        <IntegrationMeter session={s} />
+
         <h2>Running</h2>
         {active.length === 0 ? <p className="small muted">Nothing running. Pick from the menu below.</p> : null}
         {active.map((a) => {
@@ -105,6 +137,7 @@ export function Strategy({ session, onBack, onOrders }: { session: Session; onBa
               <div className="small muted">
                 {money(cost.opex)} this quarter{cost.capex ? ` plus ${money(cost.capex)} of capex` : ''}
                 {a.scale > 1 ? '. Scaled up.' : '.'}
+                {a.fresh !== undefined ? ` Started at ${pct(a.fresh)} freshness, so it finds that share of its plan.` : ''}
               </div>
               <div className="init-actions">
                 {isNew ? (
@@ -144,6 +177,7 @@ export function Strategy({ session, onBack, onOrders }: { session: Session; onBa
                     )}
                   </div>
                   <div className="small muted">{o.kill.includes(a.id) ? 'Killed this quarter. Costs stop.' : a.log.at(-1)?.text}</div>
+                  <ToDate s={s} id={a.id} />
                 </div>
               ))}
             </div>
@@ -151,13 +185,16 @@ export function Strategy({ session, onBack, onOrders }: { session: Session; onBa
         ) : null}
 
         <h2>The menu</h2>
-        <p className="small muted">Start any of these at the start of a quarter. Costs scale with the size of the unit, or of the company.</p>
+        <p className="small muted">Start any of these at the start of a quarter. Costs scale with the size of the unit, or of the company. A program that pays off uses up half its freshness there: run it again too soon and it finds less.</p>
         {INITIATIVES.map((d) => {
           const unitId = d.scope === 'unit' ? (units[d.id] ?? COMPANY.units[0]!.id) : undefined;
           const why = cannotStart(s, d.id, unitId);
           const cost = planCost(s, d, unitId);
           const read = programRead(s, d.id, unitId);
           const who = firstName(read.exec);
+          const fresh = freshness(s.initiatives, d.id, unitId, s.quarter);
+          // Units where this program is not fully fresh (company-wide programs: just the one).
+          const stale = (d.scope === 'unit' ? COMPANY.units.map((u) => ({ name: u.short, f: freshness(s.initiatives, d.id, u.id, s.quarter) })) : [{ name: '', f: fresh }]).filter((x) => x.f.now < 1);
           const riskRange = read.risk ? `${Math.round(100 * read.risk.lo)}–${Math.round(100 * read.risk.hi)}%` : null;
           return (
             <details className="menu-item" key={d.id} data-testid="strategy-menu-item">
@@ -167,16 +204,38 @@ export function Strategy({ session, onBack, onOrders }: { session: Session; onBa
                   <div className="s">
                     {d.duration} qtrs · {money(cost.opex)}
                     {cost.capex ? ` + ${money(cost.capex)} capex` : ''} · {riskRange ? `${riskRange} risk` : 'risk unknown'}
+                    {stale.length ? '' : <span data-testid="freshness"> · 100% fresh</span>}
                   </div>
+                  {stale.map((x) => (
+                    <div className="s stale" key={x.name} data-testid="freshness">
+                      {x.name ? `${x.name}: ` : ''}
+                      {pct(x.f.now)} fresh, fully back {quarterTag(x.f.fullAt!)}
+                    </div>
+                  ))}
                 </div>
                 {Icon.chevron}
               </summary>
               <div className="menu-body">
                 <p>{d.blurb}</p>
+                <Case s={s} defId={d.id} unitId={unitId} payoff={read.payoff.mid} who={who} />
+                <div className="kv" data-testid="freshness-detail">
+                  <span>Freshness</span>
+                  <span>
+                    {fresh.fullAt === null
+                      ? `100%${unitId ? ` in ${COMPANY.units.find((u) => u.id === unitId)!.short}` : ''}: it can find its whole plan.`
+                      : `${pct(fresh.now)}${unitId ? ` in ${COMPANY.units.find((u) => u.id === unitId)!.short}` : ''}. Started now, it finds that share of its plan. Fully back by ${quarterTag(fresh.fullAt)}.`}
+                  </span>
+                </div>
                 <div className="kv">
                   <span>Payoff</span>
                   <span>{d.payoff(s, unitId)}</span>
                 </div>
+                {d.id === 'boltOn' && unitId ? (
+                  <div className="kv" data-testid="bolt-load">
+                    <span>Load</span>
+                    <span>Each of its two deals adds about {boltLoad(s, unitId)} to your integration load, in quarters 4 and 7. By then today’s {meter(s).load} will have eased.</span>
+                  </div>
+                ) : null}
                 <div className="kv">
                   <span>Costs</span>
                   <span>
@@ -188,7 +247,7 @@ export function Strategy({ session, onBack, onOrders }: { session: Session; onBa
                 <div className="kv" data-testid="program-read">
                   <span>{who}’s read</span>
                   <span>
-                    {read.payoff.lo.toFixed(1)}x to {read.payoff.hi.toFixed(1)}x the plan’s payoff, if started now ({read.confidence} confidence, {read.exec.interim ? 'acting' : ROLE_INFO[read.exec.role].title})
+                    {(read.payoff.lo * fresh.now).toFixed(1)}x to {(read.payoff.hi * fresh.now).toFixed(1)}x the plan’s payoff, if started now ({read.confidence} confidence, {read.exec.interim ? 'acting' : ROLE_INFO[read.exec.role].title})
                   </span>
                 </div>
                 <div className="kv">
@@ -218,7 +277,7 @@ export function Strategy({ session, onBack, onOrders }: { session: Session; onBa
                   </div>
                 ) : null}
                 <button className="btn btn-primary" disabled={!!why} onClick={() => start(d.id, unitId)} data-testid="start-initiative">
-                  {why ?? `Start ${d.name.toLowerCase()}`}
+                  {why ?? `Start ${d.name.charAt(0).toLowerCase()}${d.name.slice(1)}`}
                 </button>
               </div>
             </details>

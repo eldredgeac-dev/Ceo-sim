@@ -316,6 +316,7 @@ export function playQuarter(
       excessRd: r.excessRd,
       mix,
       lowQuality: quality.discounted,
+      investorDay: extras.investorDay ?? state.street.valuation.investorDay ?? 0,
   };
   const { perShare, multiple } = fairValuePerShare(valuation, sp);
   // Event shock: the Street overreacts to bad news beyond the reserve it deducts.

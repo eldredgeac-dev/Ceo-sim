@@ -11,6 +11,8 @@ import { CallWrap, EarningsCall } from './screens/Call';
 import { BridgeScreen } from './screens/Bridges';
 import { ChoicesScreen } from './screens/Choices';
 import { UnitReview } from './screens/Units';
+import { InvestorDay } from './screens/InvestorDay';
+import { setDayPicks } from '../../game/investorday';
 import { Strategy } from './screens/Strategy';
 import { Plan } from './screens/Plan';
 import { CompanyTab, DecisionsTab, StreetTab } from './screens/Tabs';
@@ -30,6 +32,7 @@ type View =
   | { kind: 'bridge' }
   | { kind: 'bridges' }
   | { kind: 'units'; from: Tab }
+  | { kind: 'day'; from: Tab }
   | { kind: 'recap' }
   | { kind: 'choices' }
   | { kind: 'moved' }
@@ -197,6 +200,12 @@ export function App() {
           <UnitReview session={s} onBack={() => go({ kind: 'main', tab: view.from })} onSet={(id, p) => update(setPosture(s, id, p))} />
         </div>
       );
+    case 'day':
+      return (
+        <div className="screen">
+          <InvestorDay session={s} onBack={() => go({ kind: 'main', tab: view.from })} onSet={(picks) => update(setDayPicks(s, picks))} />
+        </div>
+      );
     case 'recap':
       return (
         <div className="screen">
@@ -252,10 +261,11 @@ export function App() {
       const openStrategy = () => go({ kind: 'strategy', from: view.tab });
       const openPlan = () => go({ kind: 'plan', from: view.tab });
       const openUnits = () => go({ kind: 'units', from: view.tab });
+      const openDay = () => go({ kind: 'day', from: view.tab });
       return (
         <div className="screen">
-          {view.tab === 'briefing' && <Briefing session={s} onOpenCard={open} onOpenStrategy={openStrategy} onOpenPlan={openPlan} onOpenUnits={openUnits} onClose={closeTheQuarter} />}
-          {view.tab === 'decisions' && <DecisionsTab session={s} onOpenCard={open} onOpenStrategy={openStrategy} onOpenPlan={openPlan} onOpenUnits={openUnits} />}
+          {view.tab === 'briefing' && <Briefing session={s} onOpenCard={open} onOpenStrategy={openStrategy} onOpenPlan={openPlan} onOpenUnits={openUnits} onOpenDay={openDay} onClose={closeTheQuarter} />}
+          {view.tab === 'decisions' && <DecisionsTab session={s} onOpenCard={open} onOpenStrategy={openStrategy} onOpenPlan={openPlan} onOpenUnits={openUnits} onOpenDay={openDay} />}
           {view.tab === 'company' && <CompanyTab session={s} onOpenUnits={openUnits} onOpenBridges={() => go({ kind: 'bridges' })} />}
           {view.tab === 'street' && <StreetTab session={s} />}
           {view.tab === 'team' && (

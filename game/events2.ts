@@ -6,6 +6,7 @@
 import { add, flag, later, price, shock, toRival, type Fx } from './fx';
 import { money } from './format';
 import { nameIn, possessive } from './execs';
+import { SUPPLIER_LOAD } from './integration';
 import { peerTsr, rivalSpec } from './rivals';
 import type { Session } from './session';
 import {
@@ -211,6 +212,7 @@ export const MORE_EVENTS: Record<string, EventDef> = {
       if (choice === 'buy') {
         add(fx, 'capex', amt(fx.s, 60));
         fx.d.debtChange += amt(fx.s, 60);
+        fx.deals.push({ quarter: fx.s.quarter, unitId: u, price: amt(fx.s, 60), revenue: 0, load: SUPPLIER_LOAD });
         shock(fx, u, 'margin', 0.004);
         toRival(fx, c.rivalId, u, 0, 'lostBusiness');
       } else if (choice === 'lend') {
@@ -759,7 +761,7 @@ export const MORE_EVENTS: Record<string, EventDef> = {
   activist: {
     group: 'event',
     category: 'finance',
-    weight: (s) => (s.quarter >= 4 ? 0.2 + (tsrGap(s) < -0.08 ? 2.5 : tsrGap(s) < 0 ? 0.6 : 0) : 0),
+    weight: (s) => (s.quarter >= 4 ? 0.2 + (tsrGap(s) < -0.08 ? 2.5 : tsrGap(s) < 0 ? 0.6 : 0) + (s.flags.activistUntil ? 1.5 : 0) : 0),
     view: (s) =>
       view({
         title: 'An activist buys 4% of you',
@@ -792,6 +794,42 @@ export const MORE_EVENTS: Record<string, EventDef> = {
         add(fx, 'opex', amt(fx.s, 25));
         add(fx, 'sentiment', -0.02);
         for (const u of fx.s.state.units) shock(fx, u.id, 'health', -0.01);
+      }
+    },
+  },
+
+  shortReport: {
+    group: 'event',
+    category: 'finance',
+    weight: (s) => (s.quarter >= 2 ? 0.4 + (s.state.street.credibility < 0.45 ? 0.8 : 0) : 0),
+    view: (s) =>
+      view({
+        title: 'A short seller goes after you',
+        subtitle: 'A 40-page report says your cash flow is weaker than it looks.',
+        headline: 'Short seller Gravelpoint publishes a report on the company',
+        body: 'Gravelpoint has bet against the stock and says your distributors are sitting on unsold goods. Most of it is wrong, but holders are calling.',
+        question: 'How to answer',
+        options: [
+          opt('open', 'Open the books', 'Publish distributor inventory and take every question', `${money(amt(s, 10))} of audit and advisers. Credibility goes up.`),
+          opt('sue', 'Sue', 'Sue Gravelpoint for defamation', `${money(amt(s, 18))} of legal fees. Some holders like the fight; some wonder what you are hiding.`),
+        ],
+        pass: ['Ignore it', 'No answer to the short seller'],
+        voices: [
+          ['cfo', 'The numbers are clean. I’d rather show them than argue about them.'],
+          ['gc', 'We could win in court, two years from now. The stock trades tomorrow.'],
+        ],
+      }),
+    apply: (fx, _c, choice) => {
+      if (choice === 'open') {
+        add(fx, 'opex', amt(fx.s, 10));
+        add(fx, 'credibility', 0.03);
+      } else if (choice === 'sue') {
+        add(fx, 'opex', amt(fx.s, 18));
+        add(fx, 'credibility', -0.01);
+        add(fx, 'sentiment', 0.01);
+      } else {
+        add(fx, 'credibility', -0.02);
+        add(fx, 'sentiment', -0.03);
       }
     },
   },

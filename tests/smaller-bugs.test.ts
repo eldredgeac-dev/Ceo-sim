@@ -8,7 +8,7 @@ import { money } from '../game/format';
 import { quarterCost } from '../game/initiatives';
 import { PRODUCT_NAMES, rdProjects } from '../game/kpis';
 import { recapTargets, replay } from '../game/recap';
-import { SAVE_VERSION, closeQuarter, decisionPlace, deserialize, newSession, openCall, serialize, setAutoCash, setOrders, startNextQuarter, tenureTsr, type Session } from '../game/session';
+import { SAVE_VERSION, closeQuarter, decisionPlace, planCalls, deserialize, newSession, openCall, serialize, setAutoCash, setOrders, startNextQuarter, tenureTsr, type Session } from '../game/session';
 import { CASH_LINE, KEEP_QUARTERS, cashMove, cfoCashCall, spareCashOf } from '../game/treasury';
 import { DIVISIONS, need } from '../game/workforce';
 
@@ -106,11 +106,15 @@ describe('4: exec traits don’t contradict each other or the ratings', () => {
 });
 
 describe('5: the decision counter counts what the briefing lists', () => {
-  it('Q1: unit review, annual plan, strategy, one card; Q2: strategy and two cards', () => {
+  it('Q1: unit review, strategy, one card, and the people plan only if it needs you; Q2: strategy and two cards', () => {
     const s = newSession(7);
-    expect(decisionPlace(s, s.cards[0]!.id)).toEqual({ n: 4, of: 4 });
+    expect(decisionPlace(s, s.cards[0]!.id)).toEqual({ n: 3, of: 3 });
+    const low = { ...s, workforce: { ...s.workforce, morale: 45 } };
+    expect(planCalls(low)[0]).toMatch(/Morale is down to 45/);
+    expect(decisionPlace(low, low.cards[0]!.id)).toEqual({ n: 4, of: 4 });
     const q2 = step(s);
     expect(q2.cards.map((c) => decisionPlace(q2, c.id))).toEqual([{ n: 2, of: 3 }, { n: 3, of: 3 }]);
+    expect(planCalls(q2)).toEqual([]);
   });
 });
 
@@ -165,8 +169,10 @@ describe('7: the CFO acts on spare cash', () => {
       expect(replay(end.seed, end.history).state.street.price).toBe(end.state.street.price);
     }
     expect(moves).toBeGreaterThan(6);
-    const hoard = tenure(2, (s) => setAutoCash(s, false)).end;
-    expect(spareCashOf(hoard.state)).toBeGreaterThan(spareCashOf(TENURES[1]!.end.state));
+    // With the CFO's sweeps off, the same games end with more cash idle.
+    const idle = (ends: Session[]) => ends.reduce((t, x) => t + spareCashOf(x.state), 0);
+    const hoards = TENURES.map((_, i) => tenure(i + 1, (s) => setAutoCash(s, false)).end);
+    expect(idle(hoards)).toBeGreaterThan(idle(TENURES.map((x) => x.end)));
     const s = TENURES[0]!.end;
     const last = s.history.filter((h) => h.cash).at(-1)!;
     const shown = recapTargets({ ...s, quarter: last.quarter + 1, history: s.history.slice(0, last.quarter + 1) }).find((t) => t.id === `cash-${last.quarter}`)!;

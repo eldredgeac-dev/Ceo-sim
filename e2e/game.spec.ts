@@ -72,15 +72,16 @@ test('briefing shows the price, chart, Street view and the slots: strategy plus 
   await expect(chart.locator('[data-earnings]').first()).toBeAttached();
   await expect(page.getByTestId('street-eps')).toHaveText(/^\$\d+\.\d{2}$/);
   await expect(page.getByTestId('strategy-card')).toBeVisible();
-  // Year 1, Q1 has the unit review and the annual plan too, so it deals one card.
+  // Year 1, Q1 has the unit review too, so it deals one card. The people plan runs quietly: nothing needs you.
   await expect(page.getByTestId('units-card')).toBeVisible();
-  await expect(page.getByTestId('plan-card')).toBeVisible();
+  await expect(page.getByTestId('plan-card')).toHaveCount(0);
+  await expect(page.getByTestId('plan-quiet')).toContainText('nothing needs you');
   await expect(page.getByTestId('decision-card')).toHaveCount(1);
   await expect(page.getByRole('navigation', { name: 'Sections' }).getByRole('button')).toHaveCount(5);
   await noSideways(page);
   await playQuarter(page);
   await expect(page.getByTestId('units-card')).toHaveCount(0);
-  await expect(page.getByTestId('plan-card')).toHaveCount(0);
+  await expect(page.getByTestId('plan-quiet')).toHaveCount(0);
   await expect(page.getByTestId('decision-card')).toHaveCount(2);
 });
 
@@ -137,7 +138,7 @@ test('a decision card previews its effect and records the choice', async ({ page
   const first = page.getByTestId('decision-card').first();
   const title = (await first.locator('.t').textContent())!;
   await first.click();
-  await expect(page.getByText('Decision 4 of 4')).toBeVisible();
+  await expect(page.getByText('Decision 3 of 3')).toBeVisible();
   await expect(page.getByTestId('impact')).toContainText('EPS, next 4 quarters');
   await expect(page.getByTestId('impact')).toContainText('Likely Street reaction');
   for (const t of ['3-year view', 'Revenue', 'EPS', 'Value']) await expect(page.getByTestId('long-view')).toContainText(t);
@@ -330,6 +331,8 @@ test('the strategy slot starts an initiative, the briefing tracks it, and the re
   await page.getByTestId('strategy-card').click();
   await expect(page.getByRole('heading', { name: 'Strategy' })).toBeVisible();
   await expect(page.getByTestId('strategy-menu-item')).toHaveCount(12);
+  await expect(page.getByTestId('program-case')).toHaveCount(12);
+  await expect(page.getByTestId('program-case').first()).toContainText(/By |Not within your tenure/);
   const pricing = page.getByTestId('strategy-menu-item').filter({ hasText: 'Pricing excellence' });
   await pricing.locator('summary').click();
   await pricing.getByTestId('start-initiative').click();
@@ -353,6 +356,41 @@ test('the strategy slot starts an initiative, the briefing tracks it, and the re
   await expect(page.getByTestId('initiative-progress')).toContainText('1 of 4 qtrs');
 });
 
+test('Investor Day: targets with the CFO’s odds, then tracked on the briefing and the Company tab', async ({ page }) => {
+  test.setTimeout(90_000);
+  await start(page, 5);
+  await expect(page.getByTestId('day-card')).toHaveCount(0);
+  await page.getByTestId('strategy-card').click();
+  await expect(page.getByTestId('integration-meter')).toContainText('Integration load');
+  await expect(page.getByTestId('freshness')).toHaveCount(12);
+  await expect(page.getByTestId('freshness').first()).toContainText('100% fresh');
+  await page.getByRole('button', { name: 'Back to briefing' }).click();
+  for (let q = 0; q < 4; q++) await playQuarter(page);
+  await page.getByTestId('day-card').click();
+  await expect(page.getByTestId('day-metric')).toHaveCount(6);
+  await expect(page.getByTestId('day-margin-base')).toContainText(/%.*% odds/);
+  await page.getByTestId('day-margin-base').click();
+  await page.getByTestId('day-fcf-conservative').click();
+  await page.getByTestId('day-roic-base').click();
+  // Three is the most: the rest lock.
+  await expect(page.getByTestId('day-eps-base')).toBeDisabled();
+  await expect(page.getByTestId('day-stakes')).toContainText('If you miss them all');
+  await expect(page.getByTestId('day-done')).toHaveText('Announce 3 targets');
+  await noSideways(page);
+  await page.getByTestId('day-done').click();
+  await page.getByTestId('close-quarter').click();
+  await throughCall(page);
+  await page.getByTestId('recap-next').click();
+  await page.getByTestId('choices-next').click();
+  await expect(page.getByText('Investor Day', { exact: true }).first()).toBeVisible();
+  await noSideways(page);
+  await page.getByTestId('next-quarter').click();
+  await expect(page.getByTestId('day-row')).toHaveCount(3);
+  await page.getByRole('navigation', { name: 'Sections' }).getByRole('button', { name: 'Company' }).click();
+  await expect(page.getByTestId('day-track')).toContainText('CFO’s odds');
+  await noSideways(page);
+});
+
 test('the Company tab is an operating scoreboard with trends and flags', async ({ page }) => {
   await start(page);
   await playQuarter(page);
@@ -373,7 +411,7 @@ test('the Company tab is an operating scoreboard with trends and flags', async (
 test('the annual plan defaults to the CHRO’s, takes a change in under a minute, and the recap measures it', async ({ page }) => {
   await start(page);
   await expect(page.getByTestId('people-stats')).toBeVisible();
-  await page.getByTestId('plan-card').click();
+  await page.getByTestId('plan-quiet').click();
   await expect(page.getByRole('heading', { name: 'Year 1 people plan' })).toBeVisible();
   await expect(page.getByTestId('plan-division')).toHaveCount(7);
   await expect(page.getByTestId('plan-default')).toBeDisabled();
@@ -385,7 +423,7 @@ test('the annual plan defaults to the CHRO’s, takes a change in under a minute
   await expect(page.getByTestId('plan-default')).toBeEnabled();
   await noSideways(page);
   await page.getByTestId('plan-lock').click();
-  await expect(page.getByTestId('plan-card')).toBeVisible();
+  await expect(page.getByTestId('plan-quiet')).toContainText('Your people plan');
   await page.getByTestId('close-quarter').click();
   await throughCall(page);
   await expect(page.getByTestId('recap-item').filter({ hasText: 'Annual plan' })).toBeVisible();
@@ -496,7 +534,8 @@ test('EPS by choice, then the stock as EPS x P/E: everything adds up, and bars o
   expect((await pts('eps-part')) + (await pts('pe-part'))).toBeCloseTo(await pts('move-total'), 6);
   expect(sum(await values(page.getByTestId('move-eps').getByTestId('move-row')))).toBeCloseTo(await pts('eps-part'), 6);
   expect(sum(await values(page.getByTestId('move-pe').getByTestId('move-row')))).toBeCloseTo(await pts('pe-part'), 6);
-  await expect(page.getByTestId('move-pe').getByTestId('move-row')).toHaveCount(5);
+  // This is Year 2 Q1, so Investor Day (left to the CFO) is a sixth cause.
+  await expect(page.getByTestId('move-pe').getByTestId('move-row')).toHaveCount(6);
   await page.locator('[data-testid=move-row][data-id=credibility]').click();
   await expect(page.getByTestId('move-detail')).toContainText('Guidance');
   await noSideways(page);

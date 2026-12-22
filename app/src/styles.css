@@ -2026,3 +2026,163 @@ tr.is-init td:first-child {
   font: 700 14px var(--sans);
   cursor: pointer;
 }
+
+/* ---------- A decision that runs on its own, one tap away ---------- */
+.quiet-link {
+  display: block;
+  width: calc(100% - 40px);
+  min-height: 44px;
+  margin: 0 20px;
+  padding: 8px 0;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font: 13px/1.4 var(--sans);
+  text-align: left;
+  cursor: pointer;
+}
+.quiet-link .link {
+  color: var(--brand);
+  font-weight: 700;
+}
+.quiet-link:focus-visible {
+  outline: 3px solid var(--gold);
+}
+
+/* ---------- Integration load ---------- */
+.integration {
+  background: var(--card);
+  border-radius: 12px;
+  padding: 12px 14px;
+}
+.integration-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 14px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.integration-bar {
+  position: relative;
+  height: 10px;
+  margin: 8px 0;
+  border-radius: 5px;
+  background: var(--row);
+}
+.integration-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: 5px;
+  background: var(--brand);
+}
+.integration.tight .integration-fill.add {
+  background: var(--amber);
+}
+.integration.over .integration-fill.add {
+  background: var(--loss);
+}
+.integration.good .integration-fill.add:not(:only-of-type) {
+  opacity: 0.55;
+}
+.integration-cap {
+  position: absolute;
+  top: -4px;
+  width: 3px;
+  height: 18px;
+  margin-left: -1px;
+  border-radius: 1px;
+  background: var(--ink);
+}
+.integration.over .integration-head strong {
+  color: var(--loss);
+}
+.block .integration {
+  margin-top: 4px;
+}
+
+/* ---------- Investor Day ---------- */
+.day-metric {
+  padding: 12px 14px;
+  border: 2px solid transparent;
+}
+.day-metric.on {
+  border-color: var(--brand);
+}
+.day-levels {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin-top: 8px;
+}
+.day-seg {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  padding: 8px 4px;
+  font-variant-numeric: tabular-nums;
+}
+.day-level,
+.day-odds {
+  font-size: 12px;
+  font-weight: 600;
+}
+.day-goal {
+  font-size: 17px;
+  font-weight: 700;
+}
+.day-row {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 9px 0;
+  border-top: 1px solid var(--row);
+}
+.day-row:first-child {
+  border-top: 0;
+}
+.day-row-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+.day-name {
+  font-size: 15px;
+  font-weight: 700;
+}
+.day-foot {
+  margin: 0;
+  padding: 8px 0;
+  border-top: 1px solid var(--row);
+}
+.chip.day-ahead {
+  background: #dcefe3;
+  color: var(--gain);
+}
+.chip.day-close,
+.chip.stale {
+  background: #f3e6cf;
+  color: var(--amber);
+}
+.chip.day-behind {
+  background: #f6dedc;
+  color: var(--loss);
+}
+.decisions .day-track {
+  margin: 0;
+}
+.day-metric .unit-head {
+  margin-top: 0;
+  padding-top: 0;
+}
+.decisions .day-track + .quiet-link {
+  width: 100%;
+  margin: 0;
+}
+.decisions + .close-quarter {
+  margin-top: 16px;
+}
+.menu-item .s.stale {
+  color: var(--amber);
+  font-weight: 600;
+}

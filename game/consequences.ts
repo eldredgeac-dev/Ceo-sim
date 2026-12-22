@@ -13,6 +13,7 @@ import { add, shock, toRival, type Fx, type Note, type Pending } from './fx';
 import { money } from './format';
 import { rivalSpec } from './rivals';
 import type { Session } from './session';
+import { WRITE_OFF } from './integration';
 
 type Tone = Note['tone'];
 export type Resolution = { card: string } | { text: string; tone: Tone; fired: boolean } | null;
@@ -197,6 +198,16 @@ export const CONSEQUENCES: Record<string, ConsequenceDef> = {
   plantOutage: {
     resolve: (_s, p, f) => (f ? { card: 'plantOutage' } : note(`The ${u(p.unitId)} lines you skipped maintenance on held up. So far.`, 'neutral', false)),
   },
+  goodwillTest: {
+    resolve: (_s, p, f) => (f ? note(`The ${u(p.unitId)} deal isn’t worth what you paid. You write off ${money(WRITE_OFF * (p.data ?? 0))} of goodwill.`, 'bad') : null),
+    apply: (fx, n) => {
+      if (!n.fired) return;
+      const e = (fx.d.extras ??= {});
+      e.impairment = (e.impairment ?? 0) + WRITE_OFF * (n.data ?? 0);
+      add(fx, 'sentiment', -0.02);
+      add(fx, 'credibility', -0.03);
+    },
+  },
   integration: {
     resolve: (_s, _p, f) => (f ? { card: 'integration' } : note('The acquisition is integrated ahead of plan.', 'good', false)),
     apply: (fx, n) => {
@@ -365,8 +376,15 @@ export const CONSEQUENCE_CARDS: Record<string, EventDef> = {
 
 /** Every situational card: dealt events plus consequence cards. */
 /** Every situation that can be dealt by weight. */
-export const DRAWABLE: Record<string, EventDef> = { ...EVENT_DEFS, ...MORE_EVENTS, ...PEOPLE_EVENTS };
-export const SITUATION_DEFS: Record<string, EventDef> = { ...DRAWABLE, ...CONSEQUENCE_CARDS };
+const EVERY_EVENT: Record<string, EventDef> = { ...EVENT_DEFS, ...MORE_EVENTS, ...PEOPLE_EVENTS };
+/**
+ * Situations taken out of the deck in the core pass: whatever you chose, they moved neither EPS nor the
+ * stock. The debt and pension ones come back with M5, where they will matter.
+ * The one-year margin promise at an investor day gave way to the real Investor Day (investorday.ts).
+ */
+export const BENCHED = new Set(['pension', 'refinancing', 'taxAudit', 'patentSuit', 'chiefChemist', 'investorDay']);
+export const DRAWABLE: Record<string, EventDef> = Object.fromEntries(Object.entries(EVERY_EVENT).filter(([k]) => !BENCHED.has(k)));
+export const SITUATION_DEFS: Record<string, EventDef> = { ...EVERY_EVENT, ...CONSEQUENCE_CARDS };
 Object.assign(CONSEQUENCES, MORE_CONSEQUENCES, CALL_CONSEQUENCES, PEOPLE_CONSEQUENCES);
 
 /** Units the rest of the game may want by name. */

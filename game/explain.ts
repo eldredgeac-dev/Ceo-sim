@@ -56,6 +56,8 @@ function label(cause: PeDetail, pts: number, r: QuarterRecord, news?: string, ex
       return up ? 'Part of the fall still to come' : 'Part of the rise still to come';
     case 'credibility':
       return credibilityLabel(r);
+    case 'investorDay':
+      return up ? 'Investor Day targets' : 'Investor Day targets missed or cut';
     case 'surprise':
       return up ? 'EPS beat' : 'EPS miss';
     case 'guidance': {
@@ -109,6 +111,8 @@ function phrase(cause: Cause, up: boolean, r: QuarterRecord, news?: string, exec
       return up ? 'sellers taking their time' : 'buyers taking their time';
     case 'credibility':
       return up ? 'better credibility' : 'lost credibility';
+    case 'investorDay':
+      return up ? 'your Investor Day targets' : 'missed Investor Day targets';
     case 'surprise':
       return up ? 'the EPS beat' : 'the EPS miss';
     case 'guidance': {
@@ -134,6 +138,7 @@ function phrase(cause: Cause, up: boolean, r: QuarterRecord, news?: string, exec
 export const PE_LABEL: Record<PeCause, string> = {
   growth: 'Growth outlook',
   credibility: 'Credibility and guidance',
+  investorDay: 'Investor Day',
   quality: 'EPS quality',
   market: 'Market and rates',
   sentiment: 'Sentiment and luck',

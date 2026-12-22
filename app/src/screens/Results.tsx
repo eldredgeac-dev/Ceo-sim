@@ -6,6 +6,7 @@ import { dollars, dollarsDelta, grade, money, moneyDelta, pctDelta, points, ptsD
 import type { RecapItem } from '../../../game/recap';
 import { QUARTER_METRIC, type QuarterForecast } from '../../../game/forecasts';
 import { ROLE_INFO } from '../../../game/execs';
+import { resultText } from '../../../game/investorday';
 import { Voice } from '../components/bits';
 import { PathTable, StackedFall } from '../components/StackedFall';
 import { ChoiceDetail, choiceBar } from './Choices';
@@ -49,6 +50,7 @@ export function TrackRecord({ forecasts }: { forecasts: QuarterForecast[] }) {
 /** "What moved the stock": price = EPS x P/E. First the two halves, then what is inside each. */
 export function WhatMoved({ session, onNext }: { session: Session; onNext: () => void }) {
   const r = session.records[session.records.length - 1]!;
+  const judged = session.day.results.find((r) => r.quarter === session.quarter - 1);
   const v = useMemo(() => priceView(session), [session]);
   const q = session.quarter - 1;
   const up = r.priceReturn >= 0;
@@ -69,6 +71,7 @@ export function WhatMoved({ session, onNext }: { session: Session; onNext: () =>
           {pctDelta(r.priceReturn)}
         </div>
         <p className="story">{v.story}</p>
+        {judged ? <p className="small" data-testid="day-judged">{resultText(judged)}</p> : null}
       </section>
 
       <section className="moved" aria-label="Price is EPS times P/E">
@@ -195,6 +198,7 @@ export function DecisionsAtWork({ session, onNext }: { session: Session; onNext:
                   {i.status ? <span className={`chip ${i.status}`}>{STATUS[i.status]}</span> : null}
                   {i.kind === 'guidance' || i.kind === 'call' ? <span className="chip running">{i.kind === 'guidance' ? 'Guidance' : 'Call'}</span> : null}
                   {i.kind === 'plan' ? <span className="chip running">People</span> : null}
+                  {i.kind === 'day' ? <span className="chip running">Targets</span> : null}
                   {i.kind === 'bu' ? <span className="chip running">Unit</span> : null}
                   {i.kind === 'team' ? <span className="chip running">Team</span> : null}
                   {i.by ? <span className="chip by" data-testid="by-exec">{i.by} on autopilot</span> : null}

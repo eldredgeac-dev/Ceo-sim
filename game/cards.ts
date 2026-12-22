@@ -63,7 +63,7 @@ interface CardDef {
   amount?(s: Session): number;
   view(s: Session, c: CardState): CardView;
   applyPolicy?(c: CardState, choice: string, policy: Policy, state: CompanyState): void;
-  applyQuarter?(c: CardState, choice: string, d: Decisions, state: CompanyState): void;
+  applyQuarter?(c: CardState, choice: string, d: Decisions, state: CompanyState, s: Session): void;
 }
 
 const unitName = (id?: string) => COMPANY.units.find((u) => u.id === id)?.name ?? '';
@@ -98,6 +98,27 @@ const levelText = (x: number) => (Math.abs(x - 1) < 0.01 ? 'at baseline' : `${pc
 export const PRICE_IN_LINE = 0.03;
 /** Extra share lost per point of raise above PRICE_IN_LINE (lost bids, on top of the elasticity). */
 export const PRICE_OVERREACH = 2;
+/** Customers remember a raise this long: a year's raises in a unit add up. */
+export const PRICE_MEMORY = 4;
+
+const priceThen = (s: Session, unitId: string, ago: number) => {
+  const i = s.records.length - ago - 1;
+  return i >= 0 ? (s.records[i]!.point.units.find((u) => u.id === unitId)?.price ?? 1) : 1;
+};
+/**
+ * Price fatigue: how much a unit's prices are already up over the last year (raises of every kind, less
+ * any cuts), and when customers have forgotten it.
+ */
+export function priceFatigue(s: Session, unitId: string): { raised: number; restedAt: number | null } {
+  const upNow = (memory: number) => Math.max(0, priceThen(s, unitId, 0) / priceThen(s, unitId, memory) - 1);
+  const raised = upNow(PRICE_MEMORY);
+  if (raised < 0.0005) return { raised: 0, restedAt: null };
+  let k = PRICE_MEMORY;
+  while (k > 0 && upNow(k) >= 0.0005) k--;
+  return { raised, restedAt: s.quarter + PRICE_MEMORY - k };
+}
+/** Share lost on top of the usual response: a year's raises count together, past what rivals are doing. */
+export const raiseLoss = (raised: number, x: number) => PRICE_OVERREACH * Math.max(0, Math.min(x, raised + x - PRICE_IN_LINE));
 
 /** The industrial R&D range (share of revenue), as the scoreboard flags it. */
 const RD_RANGE = [0.02, 0.045] as const;
@@ -153,9 +174,14 @@ export const CARD_DEFS: Record<CardKind, CardDef> = {
       const u = unitShort(c.unitId);
       const cut = s.state.regime === 'recession';
       const steps = cut ? [-0.02, -0.04] : [0.02, 0.04, 0.06];
+      const tired = cut ? { raised: 0, restedAt: null } : priceFatigue(s, c.unitId!);
+      const extra = (x: number) => {
+        const more = raiseLoss(tired.raised, x) - raiseLoss(0, x);
+        return more > 0.0005 ? ` Coming on top of the last raise, it costs ${pctText(more)} more of the unit’s volume.` : '';
+      };
       return {
         title: cut ? `Cut ${u} prices?` : `Raise ${u} prices?`,
-        subtitle: cut ? 'Rivals are discounting to hold volume.' : 'Input costs are up. Sales wants a list-price move.',
+        subtitle: cut ? 'Rivals are discounting to hold volume.' : tired.raised ? `Up ${pctText(tired.raised)} in a year already. Customers are tired of raises.` : 'Input costs are up. Sales wants a list-price move.',
         context: 'Pricing: shows in revenue this quarter',
         headline: cut ? `Cut ${unitName(c.unitId)} list prices` : `Raise ${unitName(c.unitId)} list prices`,
         body:
@@ -163,13 +189,16 @@ export const CARD_DEFS: Record<CardKind, CardDef> = {
             ? 'A price cut defends volume in a downturn, but it comes straight out of margin and is hard to take back.'
             : 'A raise lifts revenue and margin this quarter. Customers move some orders to rivals over the next few quarters, and the bigger the raise, the more they move.') +
           ' ' +
+          (tired.raised
+            ? `Prices here are already up ${pctText(tired.raised)} over the last year, and customers count the raises together: each one within a year loses more share. They’ll have forgotten by ${quarterLabel(tired.restedAt!)}. `
+            : '') +
           rivalHabits(s, c.unitId!, cut),
         question: cut ? 'How deep' : 'How much',
         options: steps.map((x) => ({
           id: `p${x}`,
           label: pctLabel(x),
           action: `${cut ? 'Cut' : 'Raise'} prices ${Math.round(Math.abs(x) * 100)}%`,
-          note: Math.abs(x) >= 0.05 ? 'Above what rivals are doing. Expect lost bids.' : Math.abs(x) >= 0.04 ? 'Ahead of rivals. Some customers will shop around.' : 'In line with rivals.',
+          note: (Math.abs(x) >= 0.05 ? 'Above what rivals are doing. Expect lost bids.' : Math.abs(x) >= 0.04 ? 'Ahead of rivals. Some customers will shop around.' : 'In line with rivals.') + extra(x),
         })),
         passLabel: 'Hold',
         passSummary: 'Prices held',
@@ -184,17 +213,18 @@ export const CARD_DEFS: Record<CardKind, CardDef> = {
             ],
       };
     },
-    applyQuarter: (c, choice, d) => {
+    applyQuarter: (c, choice, d, _state, s) => {
       const u = d.units[c.unitId!];
       if (!u) return;
       const x = Number(choice.slice(1));
-      u.priceChange = x;
+      u.priceChange = (u.priceChange ?? 0) + x;
       // A raise above what rivals are doing loses bids on top of the usual volume response.
-      const over = Math.max(0, x - PRICE_IN_LINE);
-      if (over > 0) {
+      // Raises within a year count together, so each one loses more.
+      const lost = raiseLoss(priceFatigue(s, c.unitId!).raised, x);
+      if (lost > 0) {
         const ux = ((d.extras ??= {}).units ??= {});
         const e = (ux[c.unitId!] ??= {});
-        e.shareLoss = (e.shareLoss ?? 0) + PRICE_OVERREACH * over;
+        e.shareLoss = (e.shareLoss ?? 0) + lost;
       }
     },
   },
@@ -532,7 +562,7 @@ export function applyCardPolicy(s: Session, c: CardState, policy: Policy): void 
 /** This quarter's effects. Situational cards always resolve: an undecided one takes its default. */
 export function applyCardQuarter(fx: Fx, c: CardState): void {
   if (isCore(c.kind)) {
-    if (c.choice && c.choice !== 'pass') CARD_DEFS[c.kind].applyQuarter?.(c, c.choice, fx.d, fx.s.state);
+    if (c.choice && c.choice !== 'pass') CARD_DEFS[c.kind].applyQuarter?.(c, c.choice, fx.d, fx.s.state, fx.s);
     return;
   }
   SITUATION_DEFS[c.kind]!.apply(fx, c, c.choice ?? 'pass');
@@ -542,6 +572,10 @@ export function applyCardQuarter(fx: Fx, c: CardState): void {
 export const EVENT_COOLDOWN = 8;
 /** Core levers rotate too, faster. */
 export const CORE_COOLDOWN = 3;
+/** Pricing can come back within the year: whether to go to the well again is the decision. */
+export const PRICING_COOLDOWN = 1;
+/** Core levers out of the deck: the dividend moved nothing you could see. It comes back with M5's capital structure. */
+export const BENCHED_CORE = new Set<string>(['dividend']);
 /** Three slots a quarter: the strategy slot (initiatives), one core lever and one situation. */
 export const CARD_SLOTS = 3;
 export const CARDS_PER_QUARTER = 2;
@@ -598,11 +632,11 @@ export function drawCards(s: Session, due: CardState[] = []): CardState[] {
     const unitId = def.perUnit ? COMPANY.units[Math.floor(rng.next() * COMPANY.units.length)]!.id : undefined;
     const p = def.priority(s, unitId);
     const jitter = 0.5 + rng.next();
-    if (p <= 0) continue;
+    if (p <= 0 || BENCHED_CORE.has(kind)) continue;
     const c: CardState = { id: `${s.quarter}-${kind}`, kind, choice: null };
     if (unitId) c.unitId = unitId;
     if (def.amount) c.amount = def.amount(s);
-    core.push({ c, score: p * jitter, fresh: !recentlyDealt(s, kind, CORE_COOLDOWN) });
+    core.push({ c, score: p * jitter, fresh: !recentlyDealt(s, kind, kind === 'pricing' ? PRICING_COOLDOWN : CORE_COOLDOWN) });
   }
   core.sort((a, b) => Number(b.fresh) - Number(a.fresh) || b.score - a.score);
   // Year 1 is spread out: Q1 has the unit review, the annual plan and one situation; Q2 brings the R&D

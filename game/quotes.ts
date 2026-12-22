@@ -87,6 +87,7 @@ export const STANCE: Record<string, Partial<Record<Role, Stance>>> = {
   taxPlanning: { cfo: ['full', 'light'], gc: ['light', 'pass'] },
   taxAudit: { gc: ['settle', 'pass'], cfo: ['settle'] },
   activist: { cfo: ['buyback'] },
+  shortReport: { cfo: ['open'], gc: ['open', 'pass'] },
   creditWatch: { cfo: ['dividend'] },
   pension: { cfo: ['fund'] },
   refinancing: { cfo: ['fixed'] },

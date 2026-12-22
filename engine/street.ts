@@ -1,16 +1,20 @@
 import type { CompanyState, MacroRegime, PartValue, StreetParams, StreetState, TrailingPoint, ValuationInputs } from './types';
 import { clamp } from './metrics';
 
+/** How far analysts follow a guide that is below their own model, even from a CEO they doubt. */
+export const GUIDE_DOWN_WEIGHT = 0.7;
+
 /**
  * Consensus (design doc §10): anchors on management guidance, weighted by credibility;
- * the rest is the analysts' own run-rate model.
+ * the rest is the analysts' own run-rate model. A guide below their model is followed nearly all the
+ * way down whoever gives it: nobody stays above a company that says it will earn less.
  */
 export function formConsensus(state: CompanyState, guidance: number, investment = 0): { consensus: number; analystModel: number } {
   const last = state.trailing[state.trailing.length - 1]!;
   // Announced program spend is known: analysts take last quarter's out and this quarter's in.
   const perShare = (x: number) => (x * (1 - state.config.taxRate)) / state.sharesOutstanding;
   const analystModel = (last.adjEps + perShare(state.street.lastInvestment ?? 0)) * (1 + state.street.expectedGrowth / 4) - perShare(investment);
-  const c = state.street.credibility;
+  const c = guidance < analystModel ? Math.max(state.street.credibility, GUIDE_DOWN_WEIGHT) : state.street.credibility;
   return { consensus: c * guidance + (1 - c) * analystModel, analystModel };
 }
 
@@ -92,9 +96,10 @@ export function addCredibility(c: number, delta: number, sp: StreetParams): numb
  */
 export function updateCredibility(credibility: number, surprise: number, sp: StreetParams, quarter = Infinity): number {
   const faded = credibility - sp.credibilityUpkeep * Math.max(0, credibility - sp.credibilityHigh);
-  if (surprise >= -0.01) return addCredibility(faded, 0.06 * (1 - faded), sp);
+  // Landing near the guide earns trust; a blowout says the guide was a lowball and earns little.
+  if (surprise >= -0.01) return addCredibility(faded, sp.credibilityBeat * (1 - faded) * (surprise <= sp.credibilityNear ? 1 : sp.credibilityLowball), sp);
   const share = quarter < sp.honeymoonQuarters ? sp.honeymoonMissShare : 1;
-  return addCredibility(faded, -share * Math.min(0.3, 2.5 * -surprise), sp);
+  return addCredibility(faded, -share * Math.min(sp.credibilityMissMax, sp.credibilityMissRate * -surprise), sp);
 }
 
 function yoy(now: number, then: number): number {
@@ -145,6 +150,8 @@ export function evMultiple(v: ValuationInputs, sp: StreetParams): number {
   m += v.mix;
   // Growth that came from buybacks, tax or one-timers doesn't earn a growth multiple.
   m -= sp.qualitySlope * v.lowQuality;
+  // Investor Day: what the Street believes of your three-year targets, and how the last ones ended.
+  m += v.investorDay ?? 0;
   return clamp(m, sp.minMultiple, sp.maxMultiple) * Math.exp(v.marketFactor);
 }
 
@@ -191,9 +198,9 @@ export function fairValuePerShare(v: ValuationInputs, sp: StreetParams): { perSh
   const operatingCash = Math.min(v.cash, v.minCash);
   const excessCash = Math.max(0, v.cash - v.minCash);
   const equity = ev - v.debt - v.otherLiabilities + operatingCash + (1 - sp.idleCashHaircut) * excessCash;
-  // A distressed equity still has option value: floor at a small fraction of book-free value.
+  // A distressed equity still has option value while the business earns: a floor as a share of its enterprise value.
   // Never quite zero: a penny a share keeps log returns finite for a wiped-out equity.
-  const perShare = Math.max(equity, 0.02 * ev, 0.01 * v.shares) / v.shares;
+  const perShare = Math.max(equity, sp.distressFloor * ev, 0.01 * v.shares) / v.shares;
   return { perShare, multiple };
 }
 

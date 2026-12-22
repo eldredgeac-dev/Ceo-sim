@@ -9,6 +9,7 @@ import { COMPANY, currentNotes, type Session } from './session';
 import { openingBrief } from './cards';
 import { ROLES, ROLE_INFO, UNHAPPY, clashNews } from './execs';
 import { initiativeTitle } from './initiatives';
+import { dayOpen, resultText } from './investorday';
 
 export interface Headline {
   tag: 'Economy' | 'Rivals' | 'Sector';
@@ -228,7 +229,7 @@ export function headlines(s: Session): Headline[] {
 
 /** One line in the briefing's news box. */
 export interface NewsLine {
-  tag: Headline['tag'] | 'Opening' | 'Strategy' | 'Team' | 'Comes back';
+  tag: Headline['tag'] | 'Opening' | 'Strategy' | 'Team' | 'Comes back' | 'Investor Day';
   text: string;
   tone: Headline['tone'];
   /** The earlier decision it came from. */
@@ -250,6 +251,9 @@ export function briefingNews(s: Session): NewsLine[] {
   const turned = s.quarter > 0 && before !== undefined && before !== s.state.regime;
   headlines(s).forEach((h, i) => push(h.tag === 'Economy' && turned ? 2 : 4 + 0.1 * i, h));
   for (const n of currentNotes(s)) push(0, { tag: 'Comes back', text: n.text, tone: n.tone, cause: `From ${quarterLabel(n.cause.quarter)}: ${n.cause.choice}` });
+  const day = s.day.results.at(-1);
+  if (day && day.quarter === s.quarter - 1) push(0.5, { tag: 'Investor Day', text: resultText(day), tone: day.targets.every((t) => t.hit) ? 'good' : 'bad' });
+  if (dayOpen(s)) push(0.6, { tag: 'Investor Day', text: 'It’s Investor Day. The Street wants to hear where the company will be in three years.', tone: 'neutral' });
   const opening = openingBrief(s);
   if (opening) push(3, { tag: 'Opening', text: opening, tone: 'neutral' });
   for (const a of s.initiatives)

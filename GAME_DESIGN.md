@@ -25,7 +25,7 @@ The risk is building something too deep to actually play. These rules prevent th
 | **Delegation** | Every system (hiring plan, comp, capex, IR) has an owner exec with an "auto" policy. A strong exec runs it well, a weak one runs it badly. Overriding is optional. |
 | **Cadence** | Quarterly: decision cards, earnings call. **Annual:** headcount plan by division, raise/bonus/equity pool, BU strategy review, board review. Most heavy planning happens 1 out of 4 turns. |
 | **Abstraction** | No individual employees: divisions are headcount + morale + quality. Individuals exist only in the C-suite. |
-| **Card cap** | Three slots a quarter: the **strategy slot** (initiatives, §3a), **one core lever** (pricing, budgets, capital returns; guidance moved to the earnings call in M2) and **one situation**. Later milestones may raise this, never above 5. Everything else is "Ops Room" (optional). |
+| **Card cap** | Three slots a quarter (an Investor Day, §10, comes on top, once every three years): the **strategy slot** (initiatives, §3a), **one core lever** (pricing, budgets, capital returns; guidance moved to the earnings call in M2) and **one situation**. Later milestones may raise this, never above 5. Everything else is "Ops Room" (optional). |
 | **Progressive unlock** | Startup/small cap: 1–2 BUs, no bonds, no activists. Mid cap: bond market, tuck-in M&A, credit rating. Large cap: activists, big M&A, spin-offs, the full analyst roster. |
 | **Kill test** | If playtesting shows a system rarely changes decisions, it gets merged or cut. |
 
@@ -48,6 +48,17 @@ Every later system plugs into them.
   everything else (price, volume, share, margin, SG&A, working capital, pipeline, growth). The realized payoff
   varies around plan, so a completed program usually pays, but not always. The rivals run programs of their
   own (§16), so running programs keeps pace with the peer group; choosing and running them well gets ahead.
+- **Gains last (core pass before M5).** A program's margin and SG&A gains stay in the cost structure instead of
+  fading, so most programs earn their cost back within two to three years. The menu shows when each should pay
+  back and what it adds to EPS by the end of your tenure, on its owner's read (`game/payback.ts`); running and
+  finished programs show EPS so far and the quarter they paid back. One started in the last year rarely
+  pays back.
+- **Freshness (strategy depth).** Each program has a freshness of 0–100% in each unit (company programs have one). A run
+  that finishes uses up half of what was there, and the next run pays out at freshness × plan: about 50% for a second run
+  straight after, 25% for a third. It comes back over 10 quarters. The menu shows it once it is below 100%, with the
+  quarter it is fully back; the details say what a run started now would find. Failed and killed programs use none.
+- **Price fatigue** works the same way on the core pricing lever. Customers add up the raises of the last four quarters,
+  so each further raise inside a year loses more share. The card says how much more, and when they will have forgotten.
 - **Management bandwidth:** 2 slots in year 1, 3 after. CEO skills (§8) add more later. Choosing what *not* to
   do matters.
 - **Start, scale up or kill** any program at the start of a quarter. Scaling costs 60% more a quarter for 40%
@@ -80,7 +91,7 @@ The next two screens take the same measurements to EPS and then to the stock: §
 
 ### A bigger, balanced situational deck
 
-- **About 50 situational cards** in 8 categories: customers, supply chain, people, product & R&D, competitors,
+- **About 50 situational cards** (five that moved nothing were taken out of the deck in the core pass, §16) in 8 categories: customers, supply chain, people, product & R&D, competitors,
   regulatory & legal, finance & capital, and opportunities & good news. Each has 2–3 real choices and a default.
 - **Caps:** union and labor cards at most once every 6 quarters; bids (acquisition targets, contract bids,
   takeover approaches, supplier buyouts) at most once every 4. **Never the same category two quarters running**,
@@ -109,7 +120,7 @@ date. Each choice has its own bar.
 **2. "What moved the stock"** is **price = EPS × P/E** (`splitPrice` in `engine/attribution.ts`), on the last four quarters'
 adjusted EPS. The move splits in logs into an EPS part and a P/E part, so the two add up exactly.
 - The **EPS part** uses the bars above: trailing EPS changes by this quarter less the same quarter last year.
-- The **P/E part** has five causes: growth outlook; credibility and guidance; EPS quality; market and rates (not you);
+- The **P/E part** has six causes: growth outlook; credibility and guidance; Investor Day (§10); EPS quality; market and rates (not you);
   sentiment and luck (not you). Tap one for what is inside.
 
 **3. The mark of each choice** (Company tab): per unit and company-wide, what each choice has added since you made it to
@@ -119,8 +130,8 @@ sales, gross margin, operating margin and EPS, plus all choices together. Margin
 and sentiment and luck at most 30%, for the engine bots and for deliberate Quick Play ([BENCHMARKS.md](BENCHMARKS.md)).
 To get there: day-to-day sentiment is quieter and fades faster, multiples move less with the cycle, the Street's growth
 view moves slowly and doesn't chase one quarter, and recessions and recoveries move demand (so EPS) more.
-In the balance report EPS explains 63.5% (engine bots) and 60.2% (deliberate Quick Play), and sentiment and luck 16.0% and
-14.6%. 52 of 53 checks pass. The miss is the known one: buyback-heavy leaves a better legacy than the passive plan in
+When it was built, EPS explained 63.5% (engine bots) and 60.2% (deliberate Quick Play), and sentiment and luck 16.0% and
+14.6%. 52 of 53 checks passed. The miss was the known one: buyback-heavy leaves a better legacy than the passive plan in
 66.1% of games (target 45–60%, was 71.9%), and it waits for M5. Deliberate play has little room: it wins 60.3% of games
 (target 60–70%).
 
@@ -245,6 +256,9 @@ This is a strong built-in tension loop: stock falls → grants underwater → at
   plus one-off shocks from beats and misses, milestones and card choices. **Attrition** = the division's normal
   rate × morale × pay × equity hold × the job market. Attrition above normal drains talent; leavers cost recruiting
   time and money; layoffs cost severance (≈30% of a year's pay) and morale.
+- **On demand (core pass before M5).** The CHRO's plan runs by default. It becomes a decision on the briefing only when
+  something needs you: low morale, high attrition, underwater grants while people are restless, pay behind market, or
+  stretched IT and finance controls (`planNeeds`). Otherwise the briefing has one quiet line to review or change it.
 - **The annual plan** (Q1 each year): headcount by division (70–130% of need), raise, bonus pool, equity pool and an
   optional refresh grant, culture spend. The CHRO drafts a sensible default (market raise, target bonus, the 0.9%
   equity norm, refresh only when most grants are underwater), so keeping it takes one tap.
@@ -285,6 +299,17 @@ The Street reacts to the deal and the financing separately ("good asset, bad pri
 ### 7.3 Post-deal
 - **Integration:** a short multi-quarter process with a risk of morale hits, culture clash or key-talent loss.
 - **Goodwill:** overpaying shows up later as an impairment charge.
+
+**As built (strategy depth, `game/integration.ts`), ahead of the full M7:**
+- Every acquisition (each deal of a bolt-on program, a deal card, a supplier buyout) adds **integration load**, more for a
+  bigger target. It fades to nothing over 7 quarters.
+- **Capacity** is 100 with an average team. A strong COO counts most, then the CHRO, then the CFO, who stands in for deal
+  skill until CEO skills exist (§8).
+- Over capacity, everything about deals gets worse in step: a bolt-on program is likelier to fail (other programs a
+  little), synergies fall short, morale and key talent slip each quarter, integration trouble is likelier, and a deal has
+  higher odds of a goodwill write-off five quarters after it closes. A write-off is a one-time charge, outside adjusted EPS.
+- The **meter** is on the Strategy screen and on deal cards, where it shows the load with this deal and what going over costs.
+- One deal a year fits an ordinary team. Three in a year usually hurt.
 
 ### 7.4 Divestitures
 For any BU or part of a BU:
@@ -374,12 +399,15 @@ marks autopilot calls with the exec who made them.
 
 ## 10. The Street
 
-- **Consensus and guidance:** consensus anchors on your guidance, adjusted for your credibility. Sandbagging makes beats easier but lowers your valuation multiple over time.
+- **Consensus and guidance:** consensus anchors on your guidance, adjusted for your credibility. A guide below the analysts' own model is followed at least 70% of the way down, whoever gives it. Sandbagging makes beats easier but lowers your valuation multiple over time.
 - **Guidance (Dec 2026 playtest change):** the analyst Q&A and the tone choice are **switched off** (`CALL_QA = false` in
   `game/call.ts`). In play, the answers moved the stock more than the quarter's real decisions did, so results felt random.
   Each quarter now ends on a **guidance screen** (`game/guidance.ts`) that gives you the data to guide from:
   - **Your CFO's read** of next quarter's adjusted EPS: a range and a most-likely number. A strong CFO gives a tight,
     centered range; a weak or interim one a wide range that leans the way their traits pull.
+  - **An early look at the quarter (core pass before M5).** The CFO sees part of how next quarter is really shaping up,
+    through their own error, so "3% behind plan" is news you can act on: cut now and take a small hit, or hold and risk
+    a miss that costs trust. The better the CFO, the better the look; it is never certain.
   - **The odds you beat each guide** on that read (luck widens in late cycle and recession). Over many games the shown
     odds match how often each guide is actually beaten (tests/guidance.test.ts).
   - **What the Street expects** before your guide, and the **signals** behind next quarter: orders (book-to-bill), the
@@ -390,9 +418,23 @@ marks autopilot calls with the exec who made them.
   - **Prepared remarks:** the quarter's numbers against the Street, then next quarter's guide (*stretch* 3% over plan, *to plan*, *conservative* with the usual ~3.6% cushion, or *sandbag* 9% under) and a tone (*confident*, *balanced*, *cautious*). Each guide option shows how the Street will read it (raise, hold or cut) before you commit.
   - **How the Street reads the guide:** analysts anchor on your habit: they expect your plan less the cushion you usually keep, learned over your last few calls. The usual cushion is a hold, whatever its size. More than 2% above that is a raise and more than 2% below is a cut. The reaction is about 2–3× the weight of the EPS surprise, scaled by credibility; cuts hit harder than raises help, and misses harder than beats. Calibrated to an EPS beat ≈ +1%, beat-and-raise ≈ +4%, miss-and-cut −5% to −10%, ~76% beat rate (BENCHMARKS.md).
   - **Q&A:** 2–3 named analysts, each a personality: Priya Shah (the skeptic: rewards candor, punishes spin), Tom Becker (the perma-bull: runs with a good story) and Elena Ruiz (the sector specialist: knows your plants, prices and rivals). Questions are chosen by what actually happened: a miss, a guide cut or raise, revenue or margin slips, a rival's price cut or win, leverage, a running initiative, a consequence that just came back, demand, the macro, the peer group, plus everyday questions. None repeats within 4 quarters, and the sandbagging question needs 3 quarters of big beats first. Each has 2–3 answers: **candid** (credibility up, the stock may dip), **spin** (lifts the stock today; costs credibility if the Street catches it next quarter) and **promise a target** (pops the stock; the promise goes into the consequence queue and comes due on a named quarter's results: kept raises credibility, broken drops it hard).
-  - **Credibility** is a visible 0–100 score with a letter grade. It moves on beats and misses against your own guide, the call's tone and answers, and promises kept or broken. It scales how much the Street believes your guide. A first-quarter miss costs a new CEO half. Above 85, gains count for about a third and a tenth of the excess fades each quarter, so a top score needs upkeep.
+  - **Credibility** is a visible 0–100 score with a letter grade. It moves on beats and misses against your own guide (a beat of more than 5% earns only a quarter as much: the guide was a lowball), the call's tone and answers, and promises kept or broken. It scales how much the Street believes your guide. A first-quarter miss costs a new CEO half. Above 85, gains count for about a third and a tenth of the excess fades each quarter, so a top score needs upkeep.
   - **Sandbagging habit:** the Street tracks your average beat over your own guidance. A habit above the usual cushion lowers your valuation multiple (shown on the Street tab as the sandbagging discount).
   - Guidance and credibility always get their own rows in "What moved the stock", and the guide and the call each get a line in "Your decisions at work" (measured by replaying the quarter with the usual cushion, or with prepared remarks only).
+- **Investor Day (as built in the strategy-depth pass, `game/investorday.ts`):** at Year 2 Q1, and every three years after.
+  - Pick **one to three targets** out of revenue growth, operating margin, adjusted EPS, net debt/EBITDA, cash conversion
+    and ROIC, each at **Conservative, Base or Stretch**. Every level shows its number and your CFO's odds of hitting it,
+    for the plan as it stands.
+  - **Announcing re-rates the multiple at once:** more for bolder targets, scaled by credibility.
+  - **Progress** (on track, could go either way, behind) shows on the briefing and the Company tab.
+  - **At the end** each target is judged on its own. A hit adds to the multiple and to credibility. A miss takes back what
+    the Street paid and more, costs credibility and makes an activist likelier for six quarters. A miss costs more than a
+    hit pays, so only promise what you expect to reach.
+  - **One reset** midway replaces all the targets. It costs 10 points of credibility, the old premium comes back out, and
+    the Street pays half as much for the new ones.
+  - The second Investor Day of a five-year tenure falls in its last year, so you are judged on the first year of the plan
+    at a third of the stakes. Leave the day blank and your CFO sets one safe target.
+  - It has its own bar in "What moved the stock". It replaced the old one-year margin-promise card.
 - **EPS quality:** the Street splits each year's adjusted EPS growth into operations and financial engineering (§5.2). From 40%
   engineered it starts to discount, fully by 75%: 5% growth that is all buybacks and tax costs half a turn. It shows as
   "Low-quality EPS" in "What moved the stock" and on the Street tab, and once half the growth is engineered an analyst asks about it.
@@ -446,6 +488,8 @@ Channel stuffing, aggressive accounting estimates, deferred maintenance capex, c
 | **M4** | Exec team + delegation/auto policies | Forecast ranges by exec, recommendations, hiring market, loyalty and poaching, track record. *Built* (§9.1), after M3 |
 | **Units** | Growth attribution + unit strategy (light §5) | EPS and revenue bridges, 3 BUs with cards, annual postures, sum of the parts, EPS quality. *Built* (§5.1, §5.2) |
 | **Choices → EPS → stock** | One chain from choices to the price (§3b) | EPS by choice, price = EPS × P/E, each choice's mark on the company, fundamentals checks. *Built* |
+| **Core pass** | Make choices count before M5 (§16) | Programs that pay back, an early read for guidance, people plan on demand, leaner deck. *Built* |
+| **Strategy depth** | Variety pays, deals need digesting, promises get judged | Freshness, price fatigue, integration load, Investor Day. *Built* (§3a, §7.3, §10) |
 | M5 | Capital structure + macro | Bonds, ratings, buybacks, dividends |
 | M6 | R&D → new BU, divestitures (Exit gets a buyer) | |
 | M7 | M&A (3 tiers, financing mix, integration, goodwill) | |
@@ -526,8 +570,47 @@ more than half of same-seed games.
   start, and settle, at different levels, averaging 100 across the company.
 - **Rivals improve more slowly** (`RIVAL_PROGRESS`, a fifth of the old rate). Deliberate play beats them in 61% of
   games, up from 58.7% (target 60–70%). Their median TSR is 8.7%, down from 10.0%.
-- **Still open:** 48 of 49 checks pass. Buyback-heavy leaves a better legacy than the passive plan in 71.9% of games
+- **Still open (at the time):** 48 of 49 checks pass. Buyback-heavy leaves a better legacy than the passive plan in 71.9% of games
   (target 45–60%). That waits for M5.
+
+### Core pass before M5
+
+An analysis of the game so far found that programs added to EPS in only about a third of cases, always guiding
+conservatively beat careful guiding, the people plan rarely mattered, and a few cards moved nothing. Fixed:
+
+- **Programs pay back** (§3a). Their gains used to fade 10% a year (margin) and creep back within quarters (SG&A).
+- **Guidance has something to read** (§10): the CFO's early look, analysts who follow a guide down, and little credit
+  for lowballing.
+- **The people plan is on demand** (§6.4).
+- **Cards that moved neither EPS nor the stock are out of the deck:** the dividend lever, pension, refinancing, tax
+  audit, patent suit and the chief chemist. The dividend, pension and refinancing cards return with M5's capital structure.
+- **No more near-zero stocks.** A levered company that still earned over $1 a share could fall to $0.70. Equity now keeps
+  at least 20% of the business's value (`distressFloor`).
+- **More slack.** Careful play beats the rivals in 65.0% of games by 3.2 pts a year (was 60.3%), autopilot in 46.3%.
+  Playing the same games with programs beats skipping them 66% of the time, and guiding on the CFO's read beats always
+  guiding conservatively 53% of the time: a small edge, so guidance is worth reading but not decisive.
+- EPS explains 66.8% (engine bots) and 61.1% (deliberate Quick Play) of the stock's moves; sentiment and luck 9.5% and
+  10.1%. 54 of 55 checks pass. Still open: buyback-heavy leaves a better legacy than the passive plan in 67.9% of
+  games (target 45–60%), which waits for M5.
+
+### Strategy depth (before M5)
+
+Three rules so the same good move doesn't win every time: freshness (§3a), integration load (§7.3) and Investor Day (§10).
+From the full report (300 games a player, the same seeds):
+
+- A different program each time beats rerunning the same one in 68% of games.
+- About one deal a year beats no deals by 1.6 pts a year. Stacking deals beats one a year in 12% of games, and loses 4.7
+  pts a year to no deals.
+- Realistic Investor Day targets beat always stretch by 3.9 pts a year and always conservative by 0.4. The second gap is
+  small: safe targets are a fair choice, not a trap.
+- Programs are about a third smaller than before, in cost and payoff alike, and vary more around plan. The plan shown is
+  now what a program averages. Digital / IT modernization kept its cost and pays less, because it never lost.
+- The one-year margin promise card is out of the deck; a short seller's report took its place.
+- **Still open:** 57 of 62 checks pass. Buyback-heavy's legacy (67.9%, target 45–60%) waits for M5. Four slipped a little:
+  EPS explains 57.9% of the stock in deliberate Quick Play (target 60%), because Investor Day now moves the multiple;
+  careful play's median edge is just over 4.0 (target 2 to 4); guiding on the CFO's read beats always conservative in 48%
+  of games (target 50%); and reviewing units one by one beats "invest, then harvest the last two years" in only 45%
+  (target 50%).
 
 ## 17. Open questions
 - Working title: *The Street*, *Beat & Raise* or *Consensus*?

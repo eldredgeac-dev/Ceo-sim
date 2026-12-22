@@ -157,9 +157,9 @@ export function operateQuarter(
   const extras = decisions.extras ?? {};
   const wf = decisions.workforce ?? {};
   const rdEfficiency = Math.max(0.3, wf.rdEfficiency ?? 1);
-  const deal = extras.acquisition;
+  const deals = extras.acquisitions ?? [];
   const specialCharges = events.reduce((s, e) => s + e.charge, 0) + (extras.charge ?? 0);
-  const impairment = events.reduce((s, e) => s + e.impairment, 0);
+  const impairment = Math.min(Math.max(0, state.balance.goodwill), events.reduce((s, e) => s + e.impairment, 0) + Math.max(0, extras.impairment ?? 0));
   let pipelineWeighted = 0;
   let excessRd = 0;
   const unitResults: { id: string; revenue: number; preDaEbit: number; plant: number }[] = [];
@@ -179,12 +179,15 @@ export function operateQuarter(
     const x = extras.units?.[uc.id];
     if (x) {
       if (x.margin) u.marginDrift += x.margin;
+      if (x.marginGain) u.marginGain = (u.marginGain ?? 0) + x.marginGain;
       if (x.trend) u.trendDrift = clamp(u.trendDrift + x.trend, -p.trendLimit, p.trendLimit);
       if (x.health) u.health = clamp(u.health + x.health, 0, 1);
       if (x.pipeline) u.pipeline = Math.max(0, u.pipeline * (1 + x.pipeline));
       if (x.shareLoss) u.pendingShareShift += x.shareLoss;
-      if (x.sga) {
-        const ratio = Math.max(uc.sgaFloor, u.sgaRatio + x.sga);
+      if (x.sgaGain) u.sgaGain = (u.sgaGain ?? 0) + x.sgaGain;
+      const sga = (x.sga ?? 0) + (x.sgaGain ?? 0);
+      if (sga) {
+        const ratio = Math.max(uc.sgaFloor, u.sgaRatio + sga);
         u.fixedSga *= ratio / u.sgaRatio;
         u.sgaRatio = ratio;
       }
@@ -203,7 +206,8 @@ export function operateQuarter(
       u.volume *= 1 - x.tempVolume;
       u.recallRecovery += x.tempVolume * 0.9;
     }
-    if (deal && deal.unitId === uc.id) {
+    for (const deal of deals) {
+      if (deal.unitId !== uc.id) continue;
       const bought = deal.annualRevenue / 4 / u.priceIndex;
       u.volume += bought;
       u.acquired = (u.acquired ?? 0) + bought;
@@ -250,7 +254,7 @@ export function operateQuarter(
     const rev = u.quarterlyRevenue;
 
     // Cost creep: past SG&A savings drift back toward the unit's natural level.
-    const crept = u.sgaRatio + p.costCreep * (uc.sgaRatio - u.sgaRatio);
+    const crept = u.sgaRatio + p.costCreep * (Math.max(uc.sgaFloor, uc.sgaRatio + (u.sgaGain ?? 0)) - u.sgaRatio);
     u.fixedSga *= crept / u.sgaRatio;
     u.sgaRatio = crept;
 
@@ -281,7 +285,7 @@ export function operateQuarter(
     const extraSales = (salesMultiplier - 1) * p.salesShareOfSga * uc.sgaRatio * rev;
     const unitSga = u.sgaRatio * (1 - p.sgaFixedShare) * rev + u.fixedSga + extraSales;
 
-    const gm = uc.grossMargin + u.marginDrift - p.healthMarginPenalty * (1 - u.health) - capacityPenalty + (wf.grossMargin ?? 0);
+    const gm = uc.grossMargin + u.marginDrift + (u.marginGain ?? 0) - p.healthMarginPenalty * (1 - u.health) - capacityPenalty + (wf.grossMargin ?? 0);
     const unitCogs = u.volume * (1 - gm); // costs follow volume, so price moves flow to margin
     const rdIntensity = uc.rdRatio * Math.max(0, d.rdMultiplier);
     const unitRd = rdIntensity * rev;
@@ -323,9 +327,14 @@ export function operateQuarter(
   excessRd += investment;
   capexTotal += Math.max(0, extras.capex ?? 0);
   // Acquired plant at the capital intensity the revenue needs; the rest of the price is goodwill.
-  const dealUnit = deal ? cfg.units.find((u) => u.id === deal.unitId) : undefined;
-  const dealPrice = deal && dealUnit ? Math.max(0, deal.price) : 0;
-  const dealPpe = deal && dealUnit ? Math.min(dealPrice, dealUnit.capitalIntensity * deal.annualRevenue) : 0;
+  let dealPrice = 0;
+  let dealPpe = 0;
+  for (const deal of deals) {
+    const unit = cfg.units.find((u) => u.id === deal.unitId);
+    if (!unit) continue;
+    dealPrice += Math.max(0, deal.price);
+    dealPpe += Math.min(Math.max(0, deal.price), unit.capitalIntensity * deal.annualRevenue);
+  }
   const depreciation = bal0.ppe * p.quarterlyDepreciationRate;
   const grossProfit = revenue - cogs;
   const ebit = grossProfit - rd - sga - restructuring - specialCharges - impairment - depreciation;
