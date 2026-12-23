@@ -7,7 +7,9 @@
  */
 import { industrialCompany, defaultEngineParams, defaultStreetParams } from '../data/industrial';
 import { generateShockPath } from '../engine/macro';
-import { DEFAULT_SANDBAG, createCompany, playQuarter } from '../engine/sim';
+import { splitPrice } from '../engine/attribution';
+import { mean, ttmAdjustedEps } from '../engine/metrics';
+import { DEFAULT_SANDBAG, createCompany, playQuarter, reportQuarter } from '../engine/sim';
 import { Rng } from '../engine/rng';
 import type { CompanyConfig, CompanyState, Decisions, EventKind, MacroRegime, QuarterShocks, UnitShock } from '../engine/types';
 
@@ -79,7 +81,7 @@ const RIVAL_STREET = { ...defaultStreetParams, honeymoonQuarters: 0 };
  * drift, which decays 10% a quarter) and annual growth (into the trend, which decays 5%). A player who
  * runs no programs of their own falls behind; one who runs them well pulls ahead.
  */
-export const RIVAL_PROGRESS = { margin: 0.00075, trend: 0.000375 };
+export const RIVAL_PROGRESS = { margin: 0.00056, trend: 0.00028 };
 
 export type RivalMoveKind =
   | 'matched' // matched the player's price rise
@@ -112,7 +114,17 @@ export interface RivalState {
   /** Recent moves, newest last. */
   moves: RivalMove[];
   /** Last played quarter at a glance. */
-  last?: { priceReturn: number; surprise: number; events: EventKind[]; revenueGrowth: number };
+  last?: {
+    priceReturn: number;
+    surprise: number;
+    events: EventKind[];
+    revenueGrowth: number;
+    /** The parts of `priceReturn` from its own EPS, and from the market and rates in its P/E (missing in older saves). */
+    fromEps?: number;
+    fromMarket?: number;
+  };
+  /** Trailing EPS when your tenure began (missing in older saves). */
+  startEps?: number;
 }
 
 /** Effects the player's choices have on a rival this quarter. */
@@ -160,7 +172,7 @@ function rivalShocks(seed: number, index: number, quarters: number, player: (q: 
 export function newRivals(startRegime: MacroRegime): RivalState[] {
   return RIVAL_SPECS.map((spec) => {
     const state = createCompany(rivalConfig(spec), defaultEngineParams, defaultStreetParams, startRegime);
-    return { id: spec.id, state, prices: [state.street.price], tsrUnits: [1], moves: [] };
+    return { id: spec.id, state, prices: [state.street.price], tsrUnits: [1], moves: [], startEps: ttmAdjustedEps(state) };
   });
 }
 
@@ -277,7 +289,8 @@ export function stepRivals(
   effects: RivalEffect[],
   moves: { rivalId: string; move: RivalMove }[],
 ): RivalState[] {
-  return rivals.map((r, i) => {
+  // Everyone reports first, then the Street reacts: a miss the other rivals shared costs a rival less trust too.
+  const quarterOf = rivals.map((r, i) => {
     const units: Decisions['units'] = {};
     for (const u of r.state.units) {
       // After a price war, a rival works its prices back up toward where it started. It doesn't
@@ -320,9 +333,17 @@ export function stepRivals(
         sharesIssued: (RIVAL_DILUTION / 4) * r.state.sharesOutstanding,
       },
     };
+    const shock = rivalShocks(seed, i, quarters, playerShocks, quarter);
+    return { d, shock, reported: reportQuarter(r.state, d, shock, defaultEngineParams) };
+  });
+  return rivals.map((r, i) => {
+    const { d, shock, reported } = quarterOf[i]!;
     const prevRevenue = r.state.trailing[r.state.trailing.length - 1]!.revenue;
-    const out = playQuarter(r.state, d, rivalShocks(seed, i, quarters, playerShocks, quarter), defaultEngineParams, RIVAL_STREET);
+    const others = quarterOf.filter((_, j) => j !== i).map((x) => x.reported.surprise);
+    const out = playQuarter(r.state, d, shock, defaultEngineParams, RIVAL_STREET, { reported, ...(others.length ? { surprise: mean(others) } : {}) });
     const rec = out.record;
+    const split = splitPrice(rec, RIVAL_STREET);
+    const points = Math.abs(split.total) > 1e-9 ? rec.priceReturn / split.total : 1;
     const own = moves.filter((m) => m.rivalId === r.id).map((m) => m.move);
     const fromEffects = effects
       .filter((e) => e.rivalId === r.id && e.move)
@@ -338,10 +359,18 @@ export function stepRivals(
         surprise: rec.surprise,
         events: rec.events.map((e) => e.kind),
         revenueGrowth: rec.income.revenue / prevRevenue - 1,
+        fromEps: split.eps * points,
+        fromMarket: split.causes.market * points,
       },
     };
   });
 }
+
+/** The rivals' average EPS surprise in the quarter just played: how much of a miss hit the whole sector. */
+export const peerSurprise = (rivals: RivalState[]): number | undefined => {
+  const xs = rivals.flatMap((r) => (r.last ? [r.last.surprise] : []));
+  return xs.length ? mean(xs) : undefined;
+};
 
 /** Total return multiple of a rival since the tenure began. */
 export function rivalTsr(r: RivalState, quarter: number): number {

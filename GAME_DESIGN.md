@@ -106,6 +106,9 @@ guidance), and the difference is kept for every quarter of the tenure as revenue
   pipelines, and morale. Each has two comparisons: **last year**, and **your effect**, which is today's number less the same game
   with no choices made. Then each unit, and up to two warnings from the scoreboard, plus any unit whose margin fell 3 points in a
   year. The stock isn't mentioned.
+- **Against your rivals** (`game/peers.ts`), on both screens: your sales growth, change in operating margin and EPS growth against the
+  three rivals' average, and the gap in points, taken from the figures shown. A recession cuts everyone; the gap is how you ran the
+  company. The stock panel adds the stock's own move. EPS growth is left out when last year's EPS was under $0.10.
 - **Are your decisions paying off?** EPS with no choices, your choices, and EPS as reported. Then every choice, sorted by what was
   measured: **paying off** (EPS so far is up), **not paid back yet** (down so far, but still being built or now adding), **costing
   you**, or **little effect**. Each shows its EPS so far and this quarter, and the other numbers it moves most. A program also
@@ -113,6 +116,8 @@ guidance), and the difference is kept for every quarter of the tenure as revenue
   quarter that did it, and what would have happened without the choice.
   A program's plan is what its owner's forecast, on the day it started, said it would have added by now, and when it should
   pay back.
+- **Every change in credibility is named with its cause** (`game/credibility.ts`), in points that add up to the change: "Litigation reserve
+  −10". It shows on the guidance screen and in the stock panel.
 - **The stock comes last,** in one panel: the move, and how much came from EPS and from the P/E. Every cause (2 below), and what your
   guidance and Investor Day targets did, are one tap away.
 - The execs' forecasts against what happened are on the Team tab.
@@ -132,8 +137,11 @@ date. Each choice has its own bar.
 
 **2. "What moved the stock"** is **price = EPS × P/E** (`splitPrice` in `engine/attribution.ts`), on the last four quarters'
 adjusted EPS. The move splits in logs into an EPS part and a P/E part, so the two add up exactly.
-- The **headline** in the stock panel names the biggest bar each way, with its number (`moveStory` in `game/explain.ts`). It is built from the
-  bars as shown, so it can't name something hidden inside one.
+- The **headline** in the stock panel sets your stock against the rivals' average, then names the biggest bar each way, with its number
+  (`moveStory` in `game/explain.ts`). It is built from the bars as shown, so it can't name something hidden inside one.
+- **The market comes in two bars,** in EPS and in the P/E: what moved the rivals' stocks too, and what only you felt. The shared bar is never
+  in the headline, because it says nothing about you. The rivals' own luck stays out of your bars. Bot check: across deliberate games the
+  biggest bar named is the market or the economy in under 35% of quarters (2.7% when built).
 - The **EPS part** uses the bars above: trailing EPS changes by this quarter less the same quarter last year.
 - **News from your choices** gets its own P/E bar in the quarters that have some: how you answered an activist, a recall, a promise that
   came due. A takeover rumor you left alone, and its fading, stay in sentiment and luck. The balance report still counts all news there.
@@ -151,6 +159,19 @@ When it was built, EPS explained 63.5% (engine bots) and 60.2% (deliberate Quick
 14.6%. 52 of 53 checks passed. The miss was the known one: buyback-heavy leaves a better legacy than the passive plan in
 66.1% of games (target 45–60%, was 71.9%), and it waits for M5. Deliberate play has little room: it wins 60.3% of games
 (target 60–70%).
+
+## 3c. The tenure review (as built)
+
+One scrolling report card at the end (`game/review.ts`, `app/src/screens/StartEnd.tsx`), in this order:
+- **Your return against your rivals,** in points a year, split into EPS growth, P/E change and dividends, for you and for the rivals as one
+  basket (a third of the money in each). The columns and the gaps add up exactly. The opening line says which part made most of the gap.
+- **Your best and worst three decisions,** each measured by replaying the tenure without it: what a share from day one is worth at the end,
+  dividends included, and the EPS it added. Ranked by value. Calls made on autopilot count and are labeled. The team has its own section.
+- **Investor Day promises** kept and missed, **programs** with the EPS they added and when they paid back, **the team** with real ratings
+  (no longer a range) against whoever you inherited, and **credibility** from day one with its biggest rises and falls.
+- **The company you leave:** sales growth, EBITDA margin, net debt / EBITDA and R&D pipeline, your first year against your last.
+
+The decisions are measured once, with the last quarter, and kept in the save. A review saved before this opens without the new parts.
 
 ## 4. Career mode
 
@@ -403,8 +424,8 @@ can be poached by a rival (likelier if Poachable, rarely if Loyal); it's announc
 the stock. A retention grant (a year's pay) restores loyalty. Clashing traits (Cost Cutter vs Empire Builder,
 Visionary vs Risk Averse, Street Darling vs Risk Averse) cost 3 morale points a quarter each and wear on both execs'
 loyalty until you settle them on the Team tab: back one (the other loses 20 loyalty) or split their turf ($4M).
-Only one clash is active at a time, with a 2-quarter break between them. The news mentions it once, then again after 4
-quarters. After 6 quarters the CHRO (or a neutral exec, if the CHRO is in it) splits the turf on autopilot.
+Only one clash is active at a time, with a 2-quarter break between them. The news mentions it once and
+says who steps in: if you leave it for 2 quarters, the CHRO (or a neutral exec, if the CHRO is in it) splits the turf.
 What an exec says on a card always supports the choice they recommend (`game/quotes.ts`), and argues it from their own
 job: every adviser has a written line for every choice they could back (`game/advice.ts`), and no line is used twice in the
 deck. The core levers, which come round often, rotate through a few.
@@ -452,6 +473,11 @@ marks autopilot calls with the exec who made them.
     fine and the false alarm costs a quarter of what you have. The same guide every quarter tells the Street nothing and
     earns neither, so the CFO's read is worth using. Each option shows what it puts at stake, and the next results say how
     it turned out.
+  - **A miss costs what was yours** (`missShare` in `engine/street.ts`). The penalty scales with your surprise less the rivals' average that
+    quarter, down to a floor of 35%. If the rivals did fine, you pay in full. The rivals are judged the same way against each other.
+  - **Low credibility comes back faster.** Below 50, a beat earns more of what is left to win: up to 2.5 times as much near zero.
+  - **A new CEO gets half blame** in the first quarter, for a miss and for a company event (a litigation reserve, a recall, a failed
+    program). The results say so.
   - **Judged to the cent.** EPS beats, misses or lands in line with the Street and your guide on the cents everyone sees.
     The same number to the cent is in line: no surprise, no move, no credibility lost. A raise you hit to the cent counts as delivered.
   - **What the Street expects** before your guide, and the **signals** behind next quarter: orders (book-to-bill), the
@@ -792,6 +818,17 @@ From the full report (300 games a player, the same seeds):
 - The plan in dollars, choices higher up when folded, wider odds at both ends (§10), "Your team says: Hold", and why a choice moved
   credibility (§3b).
 - The only rule touched is the CFO's odds, which the careful bot also guides from.
+
+### Feel pass before M6 (Dec 2026)
+
+- You against the rivals on both results screens and in the headline (§3b), fairer credibility (§10), every credibility change named, a
+  tenure review that explains the job (§3c), clashes settled after 2 quarters (§9.1).
+- Doing nothing is an answer in the row with the rest on every decision card, with one confirm button. The guidance button names your
+  guide and stays in reach.
+- **Tuned:** cheaper misses lifted the rivals too, so a miss costs 1.9 per unit (was 1.7) and rivals improve a quarter more slowly
+  (`RIVAL_PROGRESS`).
+- **Known limits:** guiding on the CFO's read is worth less than before, because a miss the rivals share costs less: about 0.9 points a year
+  over always guiding conservatively (was 1.3, over 240 games). Luck is still the biggest bar the headline names in about 4 quarters of 10.
 
 ## 17. Open questions
 - Working title: *The Street*, *Beat & Raise* or *Consensus*?

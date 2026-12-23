@@ -23,11 +23,11 @@ import { quarterTag as quarterTagOf } from './format';
 import { applyBook, bookNow, isReviewQuarter, newBook, posturesOf, withPostures, type BuBook, type Postures } from './bu';
 import type { CashMove } from './treasury';
 import { planNeeds, applyPlanPolicy, defaultPlan, newWorkforce, workforceQuarter, type AnnualPlan, type QuarterResult, type Workforce, type WorkforceStats } from './workforce';
-import { choiceNews, choiceNewsIsYours, returnNews, returnNewsIsYours } from './newsnames';
+import { choiceNews, choiceNewsIsYours, choiceTrust, newsTitle, returnNews, returnNewsIsYours } from './newsnames';
 import { closeTeam, emptyTeamOrders, hasTeamOrders, ordersText, execEffects, inheritedTeam, newsLabel, orderEffects, presetTeam, seatIncoming, stepClash, type Rec, type Role, type Team, type TeamOrders } from './execs';
 import { OPENING_BONDS } from './capital';
 import { delegate, metricValues, quarterForecasts, type QuarterForecast } from './forecasts';
-import { newRivals, peerTsr, reactToPrices, rivalInitiatives, stepRivals, type RivalMove, type RivalState } from './rivals';
+import { newRivals, peerSurprise, peerTsr, reactToPrices, rivalInitiatives, stepRivals, type RivalMove, type RivalState } from './rivals';
 
 export const SAVE_VERSION = 13;
 /** The oldest save format whose tenure review still opens. */
@@ -88,6 +88,8 @@ export interface QuarterLog {
   newsName?: string;
   /** The part of that news your choices caused: its log move, its biggest name, and the name of the rest. */
   newsOwn?: OwnNews;
+  /** What you did or what came back that moved credibility, by name, before the squeeze near the top or bottom (credibility.ts). */
+  trust?: { name: string; v: number }[];
   /** The cards as dealt and decided, and the strategy orders: enough to replay the quarter exactly. */
   cards: CardState[];
   orders: Orders;
@@ -187,6 +189,8 @@ export interface Session {
   calm?: boolean;
   /** What every choice has done to each quarter so far (ledger.ts), once measured. */
   ledger?: import('./ledger').Ledger;
+  /** What every choice did to the whole tenure (review.ts), measured once with the last quarter's results. */
+  review?: import('./review').TenureEffect[];
 }
 
 const GUIDE_IDS = ['stretch', 'plan', 'conservative', 'sandbag'] as const;
@@ -409,10 +413,13 @@ export function resolveCards(s: Session, cards: CardState[] = s.cards, preview =
   const book = applyBook(bus, s.state, decisions, s.quarter);
   const fx = newFx(s, decisions, policy, preview);
   const sentiment = () => fx.d.extras?.sentiment ?? 0;
+  const trust = () => fx.d.extras?.credibility ?? 0;
   for (const n of s.notes) {
     if (n.quarter !== s.quarter) continue;
     const s0 = sentiment();
+    const t0 = trust();
     CONSEQUENCES[n.kind]?.apply?.(fx, n);
+    if (trust() !== t0) fx.trust.push({ name: newsTitle(returnNews(n) ?? n.cause.title), v: trust() - t0 });
     if (sentiment() !== s0) fx.news.push({ name: returnNews(n), v: sentiment() - s0, yours: returnNewsIsYours(n) });
   }
   applyInitiatives(fx, withOrders(s));
@@ -422,12 +429,17 @@ export function resolveCards(s: Session, cards: CardState[] = s.cards, preview =
   if (team.opex) add(fx, 'opex', team.opex);
   for (const n of team.news) {
     add(fx, 'exec', n.move);
-    if (n.credibility) add(fx, 'credibility', n.credibility);
+    if (n.credibility) {
+      add(fx, 'credibility', n.credibility);
+      fx.trust.push({ name: n.text, v: n.credibility });
+    }
   }
   for (const c of cards) {
     const before = fx.later.length;
     const s0 = sentiment();
+    const t0 = trust();
     applyCardQuarter(fx, c);
+    if (trust() !== t0) fx.trust.push({ name: choiceTrust(c, cardView(s, c).title, choiceLabel(s, c)), v: trust() - t0 });
     if (sentiment() !== s0) fx.news.push({ name: choiceNews(c), v: sentiment() - s0, yours: choiceNewsIsYours(c) });
     // Tag what this card scheduled with the decision that caused it.
     for (let i = before; i < fx.later.length; i++) (fx.later[i] as Pending).cause = { quarter: s.quarter, title: cardView(s, c).title, choice: choiceLabel(s, c) };
@@ -478,11 +490,17 @@ export function closeQuarter(s: Session, call?: CallLog): Session {
   for (const { rivalId, move } of initiatives) if (move.kind === 'priceCut') (rivalPrices[rivalId] ??= {})[move.unitId!] = move.size!;
 
   const shocks = s.calm ? calmShocks(shocksFor(s.seed, s.quarter)) : shocksFor(s.seed, s.quarter);
+  // The rivals report too: how much of a miss hit everyone decides what it costs you.
+  const rivals = stepRivals(s.rivals, s.seed, TENURE_QUARTERS, s.quarter, (q) => shocksFor(s.seed, q), rivalPrices, fx.rivals, [
+    ...reaction.moves,
+    ...initiatives,
+  ]);
+  const sector = peerSurprise(rivals);
   // Investor Day: the Street re-rates on the announcement, and settles up with the last quarter's results.
   const told = announce(s);
   const street = (day: DayBook, credibility: number) => {
     const extras = { ...decisions.extras, investorDay: dayTurns(day), credibility: (decisions.extras?.credibility ?? 0) + credibility };
-    return playQuarter(s.state, { ...decisions, extras }, shocks, ENGINE, STREET);
+    return playQuarter(s.state, { ...decisions, extras }, shocks, ENGINE, STREET, { surprise: sector });
   };
   let out = street(told.day, told.credibility);
   const day = settle(told.day, [...s.records, out.record].slice(-4), s.quarter);
@@ -490,10 +508,11 @@ export function closeQuarter(s: Session, call?: CallLog): Session {
   if (settled) out = street(day, told.credibility + settled.credibility);
   const missed: Record<string, number> = settled?.targets.some((t) => !t.hit) ? { activistUntil: s.quarter + ACTIVIST_QUARTERS } : {};
   const { dayBy: _dayBy, ...kept } = s;
-  const rivals = stepRivals(s.rivals, s.seed, TENURE_QUARTERS, s.quarter, (q) => shocksFor(s.seed, q), rivalPrices, fx.rivals, [
-    ...reaction.moves,
-    ...initiatives,
-  ]);
+  const trust = [
+    ...fx.trust,
+    ...(told.credibility ? [{ name: 'Investor Day reset', v: told.credibility }] : []),
+    ...(settled?.credibility ? [{ name: `Investor Day targets ${settled.targets.every((t) => t.hit) ? 'hit' : settled.targets.some((t) => t.hit) ? 'judged, some missed' : 'missed'}`, v: settled.credibility }] : []),
+  ];
   const r = out.record;
   const forecasts = quarterForecasts(s, decisions, metricValues(r, people.stats.attrition));
   const execNews = newsLabel(orderEffects(s).news);
@@ -556,6 +575,7 @@ export function closeQuarter(s: Session, call?: CallLog): Session {
         })),
         newsName: topNews(fx.news),
         ...ownNews(fx.news),
+        ...(trust.length ? { trust } : {}),
         cards: s.cards.map((c) => ({ ...c })),
         orders: s.orders,
         call: callLog,

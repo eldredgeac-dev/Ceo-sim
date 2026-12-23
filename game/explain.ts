@@ -7,13 +7,15 @@ import { STREET, type OwnNews, type Session } from './session';
 import { ANALYSTS } from './people';
 import { roundToSum } from './bridges';
 import { changeParts, choiceRows, notYou, type ChoiceRow } from './choices';
-import { dollars, grade, midSentence, money, points } from './format';
+import { dollars, grade, midSentence, money, pctDelta, points } from './format';
+import { mean } from '../engine/metrics';
+import { gapWords } from './peers';
 import { nameIn } from './execs';
 
 /** The finer P/E causes, with the news your choices made apart from the rest. */
 type Detail = PeDetail | 'ownNews';
 /** The P/E bars as shown: the engine's six causes, and your own news when there was some. */
-type PeBar = PeCause | 'ownNews';
+type PeBar = PeCause | 'ownNews' | 'sector';
 
 export interface MoveRow {
   cause: Detail;
@@ -89,11 +91,12 @@ export const PE_LABEL: Record<PeBar, string> = {
   investorDay: 'Investor Day',
   ownNews: 'News from your choices',
   quality: 'EPS quality',
+  sector: 'Market and rates, shared with rivals',
   market: 'Market and rates',
   sentiment: 'Sentiment and luck',
 };
 /** P/E causes that are not the player's doing. */
-export const PE_NOT_YOU = new Set<PeBar>(['market', 'sentiment']);
+export const PE_NOT_YOU = new Set<PeBar>(['market', 'sector', 'sentiment']);
 
 export interface PeRow {
   id: PeBar;
@@ -103,6 +106,8 @@ export interface PeRow {
   notYou: boolean;
   /** What is inside, adding up to `pts` as shown. */
   details: MoveRow[];
+  /** Behind the bar, in words, when it has no details. */
+  note?: string;
 }
 
 export interface PriceView {
@@ -115,7 +120,10 @@ export interface PriceView {
   /** Points of return for a dollar of trailing EPS. */
   epsScale: number;
   peRows: PeRow[];
-  /** The headline: the biggest bars, or that it barely moved. */
+  /** The rivals' average return, and yours less theirs, as shown (missing in older saves). */
+  rivals?: number;
+  gap?: number;
+  /** The headline: you against the rivals, then the biggest bars that are about you. */
   story: string;
 }
 
@@ -158,6 +166,45 @@ export function peRows(r: QuarterRecord, total: number, news?: string, exec?: st
   });
 }
 
+/** What the rivals' stocks did this quarter, on average: in all, from their EPS, and from the market and rates. */
+function sectorMove(s: Session): { ret: number; eps: number; market: number } | null {
+  const xs = s.rivals.flatMap((r) => (r.last?.fromEps !== undefined && r.last.fromMarket !== undefined ? [{ ret: r.last.priceReturn, eps: r.last.fromEps, market: r.last.fromMarket }] : []));
+  if (!xs.length) return null;
+  const avg = (f: (x: (typeof xs)[number]) => number) => Math.round(mean(xs.map(f)) / POINT) * POINT + 0;
+  return { ret: avg((x) => x.ret), eps: avg((x) => x.eps), market: avg((x) => x.market) };
+}
+
+/** The part of your market move that hit the rivals too: as much of it as theirs went the same way. */
+const inCommon = (mine: number, theirs: number) => (mine * theirs <= 0 ? 0 : Math.sign(mine) * Math.min(Math.abs(mine), Math.abs(theirs)));
+
+/**
+ * Split each market bar in two: what moved the rivals' stocks as well, and what only you felt. The bars still add
+ * up. A bar about your stock never grows from this: the rivals' own luck stays out of it.
+ */
+function againstRivals(epsRows: ChoiceRow[], rows: PeRow[], sector: { eps: number; market: number }): { epsRows: ChoiceRow[]; peRows: PeRow[] } {
+  const less = (a: number, b: number) => Math.round((a - b) / POINT) * POINT + 0;
+  return {
+    epsRows: epsRows.flatMap((r): ChoiceRow[] => {
+      if (r.kind !== 'market') return [r];
+      const shared = inCommon(r.value, sector.eps);
+      const why = `The market moved your EPS part ${points(r.value)}, on the company as you found it. The rivals’ EPS moved their stocks ${points(sector.eps)} on average.`;
+      return [
+        { ...r, id: 'sector', kind: 'sector', label: 'Market and economy, shared with rivals', value: shared, note: `${why} This much hit you both.` },
+        { ...r, id: 'market', kind: 'onlyYou', label: 'Market and economy, only you', value: less(r.value, shared), note: `${why} This is what they didn’t share, before any of your choices.` },
+      ];
+    }),
+    peRows: rows.flatMap((r): PeRow[] => {
+      if (r.id !== 'market') return [r];
+      const shared = inCommon(r.pts, sector.market);
+      const why = `The market and rates moved your stock ${points(r.pts)} and the rivals’ ${points(sector.market)} on average.`;
+      return [
+        { ...r, id: 'sector', label: PE_LABEL.sector, pts: shared, details: [], note: `${why} This much hit you both.` },
+        { ...r, label: `${PE_LABEL.market}, only you`, pts: less(r.pts, shared), details: [], note: `${why} This is what they didn’t share. Debt makes a stock swing more.` },
+      ];
+    }),
+  };
+}
+
 /**
  * "What moved the stock": price = EPS x P/E. The EPS part is trailing four-quarter adjusted EPS. This
  * quarter joins that sum and the same quarter last year drops out, so its change is exactly the
@@ -173,7 +220,8 @@ export function priceView(s: Session): PriceView {
   const change = x.epsAfter - x.epsBefore;
   const perDollar = Math.abs(change) > 1e-9 ? x.eps / change : 1 / Math.max(PE_FLOOR, x.epsAfter);
   const to = s.records.length - 1;
-  const view = {
+  const sector = sectorMove(s);
+  const base = {
     ret,
     eps: { before: x.epsBefore, after: x.epsAfter, pts: eps },
     pe: { before: x.peBefore, after: x.peAfter, pts: pe },
@@ -181,7 +229,10 @@ export function priceView(s: Session): PriceView {
     epsScale: perDollar * k,
     peRows: peRows(r, pe, log?.newsName, log?.execNews, log?.newsOwn),
   };
-  return { ...view, story: Math.abs(ret) < 0.01 ? 'The stock barely moved.' : moveStory(view) };
+  if (!sector) return { ...base, story: Math.abs(ret) < 0.01 ? 'The stock barely moved.' : moveStory(base) };
+  const gap = Math.round((ret - sector.ret) / POINT) * POINT + 0;
+  const view = { ...base, ...againstRivals(base.epsRows, base.peRows, sector), rivals: sector.ret, gap };
+  return { ...view, story: moveStory(view) };
 }
 
 /** The credibility score (0–100) shown to the player. */
@@ -196,32 +247,49 @@ function credibilityLabel(r: QuarterRecord): string {
 /** A bar of "What moved the stock" as the headline names it: the same words as its label, and which half it is in when both have one like it. */
 function epsBarName(r: ChoiceRow): string {
   if (r.kind === 'choice') return r.id === 'team-effect' ? 'your executive team' : `the choice “${r.label}”`;
+  if (r.kind === 'onlyYou') return 'the market and economy in EPS, beyond what the rivals felt';
   if (notYou(r.kind)) return `${midSentence(r.label)} in EPS`;
   return midSentence(r.label);
 }
 function peBarName(r: PeRow): string {
+  if (r.id === 'market' && r.note) return 'market and rates in the P/E, beyond what the rivals felt';
   if (r.notYou) return `${midSentence(r.label)} in the P/E`;
   const news = r.id === 'ownNews' ? r.details[0]?.label : undefined;
   return news ? `${midSentence(r.label)} (${news})` : midSentence(r.label);
 }
 
-/**
- * The headline: the biggest bar on the screen in each direction, with its number, the way the stock went first.
- * It is built from the bars as shown, so it can't name a cause that has no bar.
- */
-export function moveStory(v: Pick<PriceView, 'ret' | 'eps' | 'epsRows' | 'peRows'>): string {
-  const bars = [
+type Named = Pick<PriceView, 'ret' | 'eps' | 'epsRows' | 'peRows' | 'rivals' | 'gap'>;
+/** A bar the headline can name. `market`: it is about the market and the economy, not you. */
+export interface NamedBar {
+  name: string;
+  pts: number;
+  market: boolean;
+}
+/** The bars the headline picks from: all but what moved every rival's stock too, which says nothing about you. */
+export function namedBars(v: Named): NamedBar[] {
+  return [
     // Older saves have no choice ledger, so the EPS part is one number.
-    ...(v.epsRows.length ? v.epsRows.map((r) => ({ name: epsBarName(r), pts: r.value })) : [{ name: 'the EPS change', pts: v.eps.pts }]),
-    ...v.peRows.map((r) => ({ name: peBarName(r), pts: r.pts })),
+    ...(v.epsRows.length ? v.epsRows.filter((r) => r.kind !== 'sector').map((r) => ({ name: epsBarName(r), pts: r.value, market: r.kind === 'market' || r.kind === 'onlyYou' })) : [{ name: 'the EPS change', pts: v.eps.pts, market: false }]),
+    ...v.peRows.filter((r) => r.id !== 'sector').map((r) => ({ name: peBarName(r), pts: r.pts, market: r.id === 'market' })),
   ];
+}
+
+/**
+ * The headline: you against the rivals' average, then the biggest bar on the screen in each direction, with its
+ * number. Ahead of the rivals, the lift comes first. It is built from the bars as shown, so it can't name a cause
+ * that has no bar, and it leaves out what moved every rival's stock as much.
+ */
+export function moveStory(v: Named): string {
+  const bars = namedBars(v);
   const biggest = (dir: 1 | -1) => bars.filter((b) => dir * b.pts >= MIN_PTS).sort((a, b) => dir * (b.pts - a.pts))[0];
   const say = (dir: 1 | -1) => {
     const b = biggest(dir);
     return b ? `The biggest ${dir > 0 ? 'lift' : 'drag'} was ${b.name}: ${points(b.pts)}.` : '';
   };
-  const text = (v.ret >= 0 ? [say(1), say(-1)] : [say(-1), say(1)]).filter(Boolean).join(' ');
-  return text || 'Nothing moved the stock this quarter.';
+  const text = ((v.gap ?? v.ret) >= 0 ? [say(1), say(-1)] : [say(-1), say(1)]).filter(Boolean).join(' ') || 'Nothing else moved the stock this quarter.';
+  if (v.gap === undefined || v.rivals === undefined) return text;
+  const them = `The rivals’ stocks ${v.rivals === 0 ? 'were flat' : `${v.rivals > 0 ? 'rose' : 'fell'} ${pctDelta(Math.abs(v.rivals)).slice(1)}`} on average`;
+  return `${them}, so you did ${gapWords(v.gap).replace(' than the rivals', '').replace('level with the rivals', 'the same')}. ${text}`;
 }
 
 // ------------------------------------------------------------------ earnings call

@@ -137,8 +137,10 @@ describe('"What moved the stock": price = EPS x P/E', () => {
         expect(v.eps.pts + v.pe.pts).toBeCloseTo(v.ret, 9);
         expect(sum(v.epsRows.map((r) => r.value))).toBeCloseTo(v.eps.pts, 9);
         expect(sum(v.peRows.map((r) => r.pts))).toBeCloseTo(v.pe.pts, 9);
-        for (const r of v.peRows) expect(sum(r.details.map((d) => d.pts))).toBeCloseTo(r.pts, 9);
-        expect(v.peRows.filter((r) => r.notYou).map((r) => r.id)).toEqual(['market', 'sentiment']);
+        for (const r of v.peRows.filter((x) => !x.note)) expect(sum(r.details.map((d) => d.pts))).toBeCloseTo(r.pts, 9);
+        expect(v.peRows.filter((r) => r.notYou).map((r) => r.id)).toEqual(['sector', 'market', 'sentiment']);
+        // What the market did to the rivals too is one bar, what only you felt is the other: same way, or none.
+        for (const [a, b] of [[v.peRows.find((r) => r.id === 'sector')!.pts, v.peRows.find((r) => r.id === 'market')!.pts], [v.epsRows.find((r) => r.id === 'sector')!.value, v.epsRows.find((r) => r.id === 'market')!.value]]) expect(a! * b!).toBeGreaterThanOrEqual(0);
         expect(v.story).not.toMatch(/undefined|NaN/);
       }
   });

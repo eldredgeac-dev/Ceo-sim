@@ -120,15 +120,35 @@ export function addCredibility(c: number, delta: number, sp: StreetParams): numb
   return clamp(c + full + sp.credibilityHighGain * (delta - full), CREDIBILITY_MIN, CREDIBILITY_MAX);
 }
 
+/** A new CEO's share of the usual cost of a miss or a company event. */
+export const honeymoonShare = (quarter: number, sp: StreetParams): number => (quarter < sp.honeymoonQuarters ? sp.honeymoonMissShare : 1);
+
 /**
- * Beats build credibility slowly, misses destroy it fast. A new CEO gets a honeymoon: misses in the
- * first `honeymoonQuarters` cost half. High credibility fades unless it is kept up.
+ * How much of a miss was yours: your surprise less the rivals' average, over your surprise. A miss the
+ * whole sector shared says little about management, but some of it always sticks. When the rivals did
+ * fine, all of it is yours.
  */
-export function updateCredibility(credibility: number, surprise: number, sp: StreetParams, quarter = Infinity): number {
-  const faded = credibility - sp.credibilityUpkeep * Math.max(0, credibility - sp.credibilityHigh);
-  // Landing near the guide earns trust; a blowout says the guide was a lowball and earns little.
-  if (surprise >= -0.01) return addCredibility(faded, sp.credibilityBeat * (1 - faded) * (surprise <= sp.credibilityNear ? 1 : sp.credibilityLowball), sp);
-  const share = quarter < sp.honeymoonQuarters ? sp.honeymoonMissShare : 1;
+export function missShare(surprise: number, peerSurprise: number | undefined, sp: StreetParams): number {
+  if (surprise >= 0 || peerSurprise === undefined || peerSurprise >= 0) return 1;
+  return clamp((surprise - peerSurprise) / surprise, sp.credibilityMissFloor, 1);
+}
+
+/** High credibility fades unless it is kept up. */
+export const fadedCredibility = (credibility: number, sp: StreetParams): number => credibility - sp.credibilityUpkeep * Math.max(0, credibility - sp.credibilityHigh);
+
+/**
+ * Beats build credibility slowly (faster from a low level: there is more to win back), misses destroy it
+ * fast. A miss costs only the part that was yours (`peerSurprise`: the rivals' average that quarter), and
+ * half in a new CEO's first `honeymoonQuarters`.
+ */
+export function updateCredibility(credibility: number, surprise: number, sp: StreetParams, quarter = Infinity, peerSurprise?: number): number {
+  const faded = fadedCredibility(credibility, sp);
+  if (surprise >= -0.01) {
+    // Landing near the guide earns trust; a blowout says the guide was a lowball and earns little.
+    const low = 1 + sp.credibilityLowBoost * Math.max(0, 1 - faded / sp.credibilityLowStart);
+    return addCredibility(faded, sp.credibilityBeat * low * (1 - faded) * (surprise <= sp.credibilityNear ? 1 : sp.credibilityLowball), sp);
+  }
+  const share = honeymoonShare(quarter, sp) * missShare(surprise, peerSurprise, sp);
   return addCredibility(faded, -share * Math.min(sp.credibilityMissMax, sp.credibilityMissRate * -surprise), sp);
 }
 

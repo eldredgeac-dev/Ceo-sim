@@ -1,20 +1,20 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { decisionPlace, type Session } from '../../../game/session';
 import { cardView } from '../../../game/cards';
 import { cardRead, type OptionRead, type Range } from '../../../game/forecasts';
 import { tradeoff } from '../../../game/tradeoff';
 import { cardQuotes } from '../../../game/quotes';
 import { ROLE_INFO, firstName } from '../../../game/execs';
-import { creditRating, dollarsDelta, multiple, pctDelta } from '../../../game/format';
+import { creditRating, dollars, dollarsDelta, multiple, pctDelta } from '../../../game/format';
 import { cardDeal } from '../../../game/integration';
 import { IntegrationMeter } from '../components/Integration';
 import { ExecAvatar, Icon, Row, Voice } from '../components/bits';
 
-/** A range as "lo to hi", or one figure when the exec is sure enough that both ends read the same. */
-function span(r: Range, f: (x: number) => string): string {
+/** A range as "lo to hi", breaking only around the "to", or one figure when the exec is sure enough that both ends read the same. */
+function span(r: Range, f: (x: number) => string): ReactNode {
   const lo = f(r.lo);
   const hi = f(r.hi);
-  return lo === hi ? lo : `${lo} to ${hi}`;
+  return lo === hi ? lo : <><span className="nowrap">{lo}</span> to <span className="nowrap">{hi}</span></>;
 }
 const tone = (r: Range, eps: number) => (r.lo > eps ? 'gain' : r.hi < -eps ? 'loss' : '');
 const pts = (x: number) => (Math.round(x) === 0 ? '0' : `${x > 0 ? '+' : '−'}${Math.abs(Math.round(x))}`);
@@ -37,13 +37,16 @@ export function Decision({
   const v = cardView(session, card);
   const read = useMemo(() => cardRead(session, cardId), [session, cardId]);
   const quotes = useMemo(() => cardQuotes(session, cardId, read), [session, cardId, read]);
-  const initial = v.options.find((o) => o.id === card.choice)?.id ?? v.suggested ?? v.options[0]!.id;
+  const initial = card.choice === 'pass' ? 'pass' : v.options.find((o) => o.id === card.choice)?.id ?? v.suggested ?? v.options[0]!.id;
   const [selected, setSelected] = useState(initial);
-  const option = v.options.find((o) => o.id === selected)!;
+  // Doing nothing is an answer like the others: what they are all measured against.
+  const passing = selected === 'pass';
+  const answers = [...v.options, { id: 'pass', label: v.passLabel, action: v.passLabel, note: `${v.passSummary}.` }];
+  const option = answers.find((o) => o.id === selected)!;
   const lead = read.lead;
   // A deal, or trouble with one: what the team is already integrating matters here.
   const deal = card.kind === 'integration' || v.options.some((x) => cardDeal(session, card, x.id) !== null);
-  const o: OptionRead = lead.options[selected]!;
+  const o: OptionRead = lead.options[passing ? v.options[0]!.id : selected]!;
   const r0 = creditRating(o.leverageNow);
   const r1 = creditRating(o.leverage.mid);
   const labelOf = (choice: string) => (choice === 'pass' ? v.passLabel : (v.options.find((x) => x.id === choice)?.label ?? choice));
@@ -71,15 +74,15 @@ export function Decision({
 
       <section className="block">
         <h2>{v.question}</h2>
-        <div className="segmented" style={{ gridTemplateColumns: `repeat(${v.options.length}, minmax(0, 1fr))` }} role="group" aria-label={v.question}>
-          {v.options.map((x) => (
+        <div className={`segmented answers-${answers.length}`} role="group" aria-label={v.question}>
+          {answers.map((x) => (
             <button key={x.id} className="seg" aria-pressed={x.id === selected} onClick={() => setSelected(x.id)}>
               {x.label}
             </button>
           ))}
         </div>
         <div className="small muted">{option.note}</div>
-        {deal ? <IntegrationMeter session={session} extra={cardDeal(session, card, selected) ?? 0} /> : null}
+        {deal ? <IntegrationMeter session={session} extra={passing ? 0 : (cardDeal(session, card, selected) ?? 0)} /> : null}
       </section>
 
       <section className="impact" aria-label={`Forecast against ${against}`} data-testid="impact">
@@ -92,15 +95,29 @@ export function Decision({
           <span className={`conf ${lead.confidence}`}>{CONFIDENCE[lead.confidence]}</span>
         </div>
         <div className="tradeoff" data-testid="tradeoff">
-          {tradeoff(o, read.baseEps4)}
+          {passing ? 'The yardstick: every other answer’s forecast is the change from this one.' : tradeoff(o, read.baseEps4)}
+          {passing ? null : <div className="compared">Compared with {against}</div>}
         </div>
         {read.situation ? (
           <div className="one-off small muted" data-testid="one-off">
             A one-off: nobody can be sure how it turns out. Where the options’ ranges overlap, it’s your judgment.
           </div>
         ) : null}
+        {passing ? (
+          <>
+            <Row label="EPS, next 4 quarters">About {dollars(read.baseEps4)}</Row>
+            <Row label="Net debt / EBITDA in a year">
+              <div className="versus-row">{multiple(o.leveragePass)}</div>
+              <div className="small muted versus">
+                <span className="nowrap">{multiple(o.leverageNow)} now</span>
+              </div>
+            </Row>
+            {v.plainRisk?.pass ? <div className="risks"><div className="risk bad">{v.plainRisk.pass}.</div></div> : null}
+          </>
+        ) : (
+          <>
         <Row label="EPS, next 4 quarters">
-          <span className={tone(o.eps, 0.004)}>{span(o.eps, dollarsDelta)}</span>
+          <span className={tone(o.eps, 0.004)}>{span(o.eps, (x) => (Math.abs(x) < 0.005 ? 'no change' : dollarsDelta(x)))}</span>
         </Row>
         <Row label="Revenue, next 4 quarters">
           <span className={tone(o.revenue, 0.0005)}>{span(o.revenue, (x) => pctDelta(x))}</span>
@@ -157,6 +174,8 @@ export function Decision({
             </div>
           )}
         </div>
+          </>
+        )}
       </section>
 
       <section className="recs" aria-label="Recommendations" data-testid="recs">
@@ -189,11 +208,8 @@ export function Decision({
       ) : null}
 
       <div className="spacer" />
-      <div className="btn-row">
-        <button className="btn btn-outline" onClick={() => onChoose('pass')}>
-          {v.passLabel}
-        </button>
-        <button className="btn btn-primary" onClick={() => onChoose(selected)} data-testid="commit">
+      <div className="btn-single">
+        <button className="btn btn-primary" style={{ width: '100%' }} onClick={() => onChoose(selected)} data-testid="commit">
           {option.action}
         </button>
       </div>

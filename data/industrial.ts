@@ -166,13 +166,16 @@ export const defaultStreetParams: StreetParams = {
   distressFloor: 0.2, // a levered company that still earns trades at a low P/E, not at zero
   // EPS swings by several percent a quarter, so an ordinary miss must not wreck a reputation.
   credibilityBeat: 0.12,
+  credibilityLowStart: 0.5, // under 50, a beat earns more: at 30 it earns 60% more
+  credibilityLowBoost: 1.5,
   credibilityNear: 0.05,
   credibilityLowball: 0.25,
   // Always guiding the same way tells the Street nothing. Reading the quarter right is what it pays for.
   credibilityGoodCall: 0.3,
   credibilityFalseAlarm: 0.25,
-  credibilityMissRate: 1.7,
+  credibilityMissRate: 1.9, // for a miss that is all yours; the share the rivals had too is taken off
   credibilityMissMax: 0.2,
+  credibilityMissFloor: 0.35,
   credibilityHigh: 0.85,
   credibilityHighGain: 0.35,
   credibilityUpkeep: 0.1,

@@ -38,6 +38,8 @@ const RETURN: Record<string, { fired?: Name; not?: Name }> = {
   greenDemand: { fired: 'demand for the bio-based line' },
   taxRuling: { fired: 'the lost tax case' },
   activistReturns: { fired: 'the return of the activist' },
+  cyberRepeat: { fired: 'the second ransomware attack' },
+  regFine: { fired: 'the solvent rule fines' },
   materialWeakness: { fired: 'the accounting weakness the auditors reported' },
 };
 
@@ -52,6 +54,12 @@ export function returnNews(n: Pick<Note, 'kind' | 'fired' | 'tone' | 'unitId'>):
   if (n.kind.startsWith('spin')) return 'the spin the Street caught';
   return undefined;
 }
+
+/** A card choice that moved credibility, as a list names it: "The forced recall", or the card and the answer. */
+export const choiceTrust = (c: Pick<CardState, 'kind' | 'choice' | 'unitId'>, title: string, label: string): string => {
+  const known = choiceNews(c);
+  return known ? newsTitle(known) : `${title.replace(/\?$/, '')}: ${label}`;
+};
 
 /** News that reached you from outside: a bid rumor you didn't answer. Everything else followed from a choice. */
 export const choiceNewsIsYours = (c: Pick<CardState, 'kind' | 'choice'>) => !(c.kind === 'takeoverRumor' && (c.choice ?? 'pass') === 'pass');

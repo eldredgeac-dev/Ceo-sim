@@ -57,6 +57,8 @@ export interface Fx {
   flags: Record<string, number>;
   /** Where this quarter's news sentiment came from (named in newsnames.ts). */
   news: { name?: string; v: number; yours: boolean }[];
+  /** Where this quarter's changes in credibility came from, by name (credibility.ts). */
+  trust: { name: string; v: number }[];
   /** Effects on the workforce: morale, pay, talent, off-cycle grants (M3). */
   wf: WorkforceFx;
   /** Businesses bought this quarter (integration.ts). */
@@ -64,7 +66,7 @@ export interface Fx {
 }
 
 /** An empty set of effects for a quarter. */
-export const newFx = (s: Session, d: Decisions, policy: Policy, preview = false): Fx => ({ s, d, policy, preview, later: [], rivals: [], flags: {}, news: [], wf: {}, deals: [] });
+export const newFx = (s: Session, d: Decisions, policy: Policy, preview = false): Fx => ({ s, d, policy, preview, later: [], rivals: [], flags: {}, news: [], trust: [], wf: {}, deals: [] });
 
 /** Morale points now, for the company or one division. */
 export function morale(fx: Fx, pts: number, div?: DivId): void {

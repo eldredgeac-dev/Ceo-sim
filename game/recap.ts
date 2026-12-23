@@ -255,10 +255,13 @@ export function stockCause(actual: Session, cf: Session): RecapItem['why'] {
   return { cause: top.cause as StockCause, most: top.pct / priceReturn >= 0.5 };
 }
 
+/** "mostly through credibility": the main reason a choice moved the stock. */
+export const causeText = (w: NonNullable<RecapItem['why']>, by = 'from') => `${w.most ? 'mostly' : 'partly'} ${by} ${CAUSE_TEXT[w.cause]}`;
+
 /** The stock effect first, with its main reason: "+7.7% on the stock, mostly from credibility". */
 export function stockLine(i: RecapItem): string {
   if (Math.abs(i.price) < 0.0005) return 'No effect on the stock so far';
-  return `${pctDelta(i.price)} on the stock${i.why ? `, ${i.why.most ? 'mostly' : 'partly'} from ${CAUSE_TEXT[i.why.cause]}` : ''}`;
+  return `${pctDelta(i.price)} on the stock${i.why ? `, ${causeText(i.why)}` : ''}`;
 }
 
 /** A credibility difference worth explaining (3 points on the 0-100 score). */
