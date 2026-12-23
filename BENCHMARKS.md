@@ -206,6 +206,9 @@ These are places where a target departs from the research or the research is not
 
 ## Change log
 
+- Unit review pass 2 (GAME_DESIGN.md §16): no target changed. The unit-by-unit player follows the game's new advice: a weak-margin
+  declining unit is fixed for two years, then harvested, and Harvest there keeps the margin the fix won.
+
 - Heavy buybacks pass (GAME_DESIGN.md §16): no target changed. The Street prices in new debt slowly (`leverageNotice`) except past 3.5x
   (`leverageAlarm`), debt past 1.75x slows growth in calm years (`debtDrag`), and buybacks stop at 2.4x.
 
