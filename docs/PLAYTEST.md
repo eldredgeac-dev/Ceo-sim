@@ -140,14 +140,14 @@ Found by the fresh critic during PR #24 (not Alex):
 Found by the fresh critic during PR #25 (not Alex), all there before it:
 - [x] What moved the stock: the headline can name a cause no bar shows ("Last quarter's rally fading", inside "Sentiment and luck", which
       was up overall). Build it from the biggest bars.
-      Done in PR #NN: it names the biggest bar each way, with the number on it. A test checks it over four games.
+      Done in PR #27: it names the biggest bar each way, with the number on it. A test checks it over four games.
 - [x] Guidance: the top judges EPS against the Street, but the odds are against your own guide. Say which one counts.
-      Done in PR #NN: the Street's number counts, the screen says so, and the odds are now against where it lands after each guide.
+      Done in PR #27: the Street's number counts, the screen says so, and the odds are now against where it lands after each guide.
 - [x] Guidance: a raise shows what you win but not what a miss costs. A cut shows both.
-      Done in PR #NN: every guide says what a miss costs.
+      Done in PR #27: every guide says what a miss costs.
 - [ ] Decision card: "Your team agrees" under "Raise prices" when both say Hold. Say "Your team says hold". The table says "passing" where the button says "Hold".
 - [ ] Your decisions at work: "Cut sales spend" earning 12 credibility isn't explained.
 - [x] What moved the stock: the CFO says credibility "holds at 66" when it fell from 69 (the letter grade held).
       Done in PR #26: "Credibility slipped from 69 to 66, still a B."
 - [x] Forecasts: "$0M in range" wraps. Unfolded, guidance could use two columns.
-      Done in PR #NN.
+      Done in PR #27.

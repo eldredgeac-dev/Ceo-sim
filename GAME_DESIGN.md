@@ -129,7 +129,7 @@ date. Each choice has its own bar.
 
 **2. "What moved the stock"** is **price = EPS × P/E** (`splitPrice` in `engine/attribution.ts`), on the last four quarters'
 adjusted EPS. The move splits in logs into an EPS part and a P/E part, so the two add up exactly.
-- The **headline** names the biggest bar on the screen each way, with its number (`moveStory` in `game/explain.ts`). It is built from the
+- The **headline** in the stock panel names the biggest bar each way, with its number (`moveStory` in `game/explain.ts`). It is built from the
   bars as shown, so it can't name something hidden inside one.
 - The **EPS part** uses the bars above: trailing EPS changes by this quarter less the same quarter last year.
 - **News from your choices** gets its own P/E bar in the quarters that have some: how you answered an activist, a recall, a promise that
