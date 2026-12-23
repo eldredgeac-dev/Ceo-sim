@@ -150,8 +150,9 @@ describe('a levered company that still earns keeps some value', () => {
 
 describe('programs matter', () => {
   it('a careful player with programs beats the same player without them', () => {
-    const with_ = runPlayer(deliberate(), seeds(40));
-    const without = runPlayer({ ...deliberate(), orders: () => ({ start: [], scale: [], kill: [] }) }, seeds(40));
-    expect(with_.filter((r, i) => r.edge > without[i]!.edge).length / 40).toBeGreaterThan(0.55);
-  }, 60_000);
+    // 40 games swing by about 8 points of win rate, too much to judge a 55% bar.
+    const with_ = runPlayer(deliberate(), seeds(100));
+    const without = runPlayer({ ...deliberate(), orders: () => ({ start: [], scale: [], kill: [] }) }, seeds(100));
+    expect(with_.filter((r, i) => r.edge > without[i]!.edge).length / 100).toBeGreaterThan(0.55);
+  }, 180_000);
 });
