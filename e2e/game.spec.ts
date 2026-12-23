@@ -168,7 +168,7 @@ test('the quarter plays through guidance and "What moved the stock"', async ({ p
   await start(page);
   await page.getByTestId('close-quarter').click();
   await expect(page.getByText('Q1 results: set guidance')).toBeVisible();
-  await expect(page.getByTestId('call-eps')).toContainText(/beat|miss/);
+  await expect(page.getByTestId('call-eps')).toContainText(/beat|miss|in line/);
   // The outlook: the CFO's range and the signals behind next quarter.
   await expect(page.getByTestId('cfo-range')).toHaveText(/^\$\d+\.\d{2}–\$\d+\.\d{2}$/);
   // Four guides, each read as raise / hold / cut, with the odds of beating it.
@@ -234,7 +234,7 @@ test('tabs open, and Team can start a new game', async ({ page }) => {
   const nav = page.getByRole('navigation', { name: 'Sections' });
   for (const [tab, text] of [
     ['Decisions', 'Standing orders on autopilot'],
-    ['Company', 'Balance sheet'],
+    ['Company', 'Debt and dividend'],
     ['Street', 'Sandbagging discount'],
     ['Team', 'Your executive team'],
   ] as const) {
