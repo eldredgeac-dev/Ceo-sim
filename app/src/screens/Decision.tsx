@@ -119,7 +119,11 @@ export function Decision({
           </div>
         </div>
         <Row label="Net debt / EBITDA in a year">
-          {span(o.leverage, multiple)} <span className="muted">(now {multiple(o.leverageNow)})</span>
+          <div className="versus-row">{span(o.leverage, multiple)}</div>
+          <div className="small muted versus" data-testid="leverage-pass">
+            <span className="nowrap">{multiple(o.leveragePass)} if you pass</span>
+            <span className="nowrap">{multiple(o.leverageNow)} now</span>
+          </div>
         </Row>
         <Row label="Credit rating">{r0 === r1 ? `Stays ${r0}` : `${r0} to ${r1}`}</Row>
         <Row label="Likely Street reaction">{o.reaction.hi - o.reaction.lo < 0.005 && Math.abs(o.reaction.mid) < 0.0025 ? 'About flat' : span(o.reaction, (x) => pctDelta(x))}</Row>

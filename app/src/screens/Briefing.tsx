@@ -1,15 +1,16 @@
 import { useMemo, useState } from 'react';
 import type { Session } from '../../../game/session';
-import { COMPANY, isPlanQuarter, planCalls, resolveCards, streetSetup } from '../../../game/session';
+import { COMPANY, TENURE_QUARTERS, isPlanQuarter, planCalls, resolveCards, streetSetup } from '../../../game/session';
 import { planSummary, samePlan } from '../../../game/workforce';
 import { cardView, categoryOf, choiceSummary, isCore } from '../../../game/cards';
 import { CATEGORY_LABEL } from '../../../game/events';
 import { bandwidth, initiativeTitle, initiativeDef, running, withOrders } from '../../../game/initiatives';
 import { InitiativeProgress } from './Strategy';
 import { NEWS_LINES, briefingNews, type NewsLine } from '../../../game/news';
-import { dollars, grade, pctDelta, quarterLabel, quarterShort } from '../../../game/format';
+import { dollars, grade, midSentence, pctDelta, quarterLabel, quarterShort } from '../../../game/format';
 import { credScore } from '../../../game/explain';
 import { isReviewQuarter, postureSummary, posturesOf, samePostures } from '../../../game/bu';
+import { rivalSpec } from '../../../game/rivals';
 import { PriceChart } from '../components/PriceChart';
 import { Icon } from '../components/bits';
 import { DayTrack } from '../components/DayTrack';
@@ -53,11 +54,12 @@ export function Briefing({
   const list = withOrders(s);
   const active = running(list);
   const o = s.orders;
+  const names = s.rivals.map((r) => rivalSpec(r.id).short);
   const ordered = o.start.length + o.scale.length + o.kill.length;
   const orderText = [
-    ...o.start.map((x) => `Start ${initiativeDef(x.defId).name.toLowerCase()}`),
-    ...o.scale.map((id) => `Scale up ${initiativeTitle(list.find((a) => a.id === id)!).toLowerCase()}`),
-    ...o.kill.map((id) => `Kill ${initiativeTitle(list.find((a) => a.id === id)!).toLowerCase()}`),
+    ...o.start.map((x) => `Start ${midSentence(initiativeDef(x.defId).name)}`),
+    ...o.scale.map((id) => `Scale up ${midSentence(initiativeTitle(list.find((a) => a.id === id)!))}`),
+    ...o.kill.map((id) => `Kill ${midSentence(initiativeTitle(list.find((a) => a.id === id)!))}`),
   ].join('; ');
 
   return (
@@ -68,6 +70,18 @@ export function Briefing({
           {quarterLabel(s.quarter)}
         </div>
       </header>
+
+      {s.quarter === 0 ? (
+        <section className="welcome" aria-label="Your new job" data-testid="welcome">
+          <h1>It’s your first day as CEO</h1>
+          <p>
+            You inherit three problems: Consumer has stopped growing, R&amp;D costs more than the industry norm, and no program is running to fix either.
+          </p>
+          <p>
+            <strong>To win:</strong> over {TENURE_QUARTERS / 4} years, earn shareholders more than {names.slice(0, -1).join(', ')} and {names.at(-1)} do, in share price and dividends.
+          </p>
+        </section>
+      ) : null}
 
       <section className="news" aria-label="This quarter’s news">
         {(more ? news : news.slice(0, NEWS_LINES)).map((n) => (
@@ -106,9 +120,10 @@ export function Briefing({
         {isReviewQuarter(s.quarter) ? (
           <button className={`card-link${samePostures(s.postures, posturesOf(s.book)) ? '' : ' done'}`} onClick={onOpenUnits} data-testid="units-card">
             <div>
+              {s.quarter === 0 && samePostures(s.postures, posturesOf(s.book)) ? <div className="start-here">Start here</div> : null}
               <div className="t">
                 <span className="tag-cat strategy">Unit review</span>
-                Invest, maintain, harvest, fix or exit
+                {s.quarter === 0 ? 'Set a direction for each unit' : 'Invest, maintain, harvest, fix or exit'}
               </div>
               <div className="s">{postureSummary(s.postures)}</div>
             </div>
@@ -122,7 +137,7 @@ export function Briefing({
                 <span className="tag-cat people">People plan</span>
                 {needs[0]}
               </div>
-              <div className="s">{samePlan(s.plan, s.planDefault) ? `The CHRO’s plan: ${planSummary(s.plan).toLowerCase()}` : `Your plan: ${planSummary(s.plan, s.planDefault)}`}</div>
+              <div className="s">{samePlan(s.plan, s.planDefault) ? `The CHRO’s plan: ${midSentence(planSummary(s.plan))}` : `Your plan: ${planSummary(s.plan, s.planDefault)}`}</div>
             </div>
             {s.plan !== s.planDefault ? Icon.check : Icon.chevron}
           </button>
@@ -217,7 +232,7 @@ export function Briefing({
           </div>
         </div>
         {active.length === 0 ? (
-          <div className="init-empty small muted">No initiatives running. You are only reacting. Open the strategy slot to steer.</div>
+          <div className="init-empty small muted">No initiatives running. You are only reacting. Open Strategy to steer.</div>
         ) : (
           active.map((a) => (
             <div className="panel init-panel" key={a.id}>

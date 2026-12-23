@@ -71,6 +71,7 @@ game/     the playable session on top of the engine (no DOM)
   consequences.ts  delayed effects of past choices: cards and headlines
   rivals.ts        three rival companies and how they behave
   news.ts          the briefing's three headlines
+  newsnames.ts     plain names for the news that moves the stock
   fx.ts            what a choice does: engine extras, rival effects, scheduled consequences
   chart.ts         daily price path that lands on each quarter-end price
   explain.ts       earnings-call numbers, move labels and the one-line story
@@ -84,7 +85,7 @@ tests/    unit tests: accounting identities, engine levers, attribution, game se
           M4 executive team (execs.test.ts), business units and bridges (bu.test.ts),
           choices to EPS to the stock (choices.test.ts), the core pass before M5 (core-pass.test.ts),
           freshness, integration load and Investor Day (strategy-depth.test.ts),
-          exec advice (advice.test.ts)
+          exec advice (advice.test.ts), news names and card numbers (newsnames.test.ts)
 e2e/      Playwright tests at the phone viewport (390x844)
 design/   target screens for M1
 reports/  latest balance report

@@ -18,7 +18,7 @@ import {
   type Initiative,
   type Orders,
 } from '../../../game/initiatives';
-import { epsDelta, money, pct, quarterTag } from '../../../game/format';
+import { epsDelta, midSentence, money, pct, quarterTag } from '../../../game/format';
 import { programRead } from '../../../game/forecasts';
 import { programCase, programToDate } from '../../../game/payback';
 import { ROLE_INFO, firstName } from '../../../game/execs';
@@ -35,8 +35,8 @@ export function InitiativeProgress({ session, a }: { session: Session; a: Initia
     <div className="init" data-testid="initiative-progress">
       <div className="init-head">
         <span className="init-name">
-          {initiativeTitle(a)}
-          {a.by ? <span className="chip by"> {ROLE_INFO[a.by].title}’s pick</span> : null}
+          <span>{initiativeTitle(a)}</span>
+          {a.by ? <span className="chip by">{ROLE_INFO[a.by].title}’s pick</span> : null}
         </span>
         <span className="small muted nowrap">
           {p.done} of {p.total} qtrs
@@ -277,7 +277,7 @@ export function Strategy({ session, onBack, onOrders }: { session: Session; onBa
                   </div>
                 ) : null}
                 <button className="btn btn-primary" disabled={!!why} onClick={() => start(d.id, unitId)} data-testid="start-initiative">
-                  {why ?? `Start ${d.name.charAt(0).toLowerCase()}${d.name.slice(1)}`}
+                  {why ?? `Start ${midSentence(d.name)}`}
                 </button>
               </div>
             </details>

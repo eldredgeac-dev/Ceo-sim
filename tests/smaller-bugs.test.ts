@@ -57,7 +57,7 @@ describe('3: "What moved the stock" reads as a sentence', () => {
   ];
 
   it('keeps acronyms and never doubles the article', () => {
-    expect(moveStory(r, rows, 'An activist buys 4% of you', 'CFO exit and other changes')).toBe('The CFO exit and other changes pulled the stock down, outweighing the news “An activist buys 4% of you”.');
+    expect(moveStory(r, rows, 'the talks with the activist', 'CFO exit and other changes')).toBe('The CFO exit and other changes pulled the stock down, outweighing the talks with the activist.');
   });
 
   it('every kind of executive news makes a noun phrase', () => {
@@ -76,7 +76,7 @@ describe('3: "What moved the stock" reads as a sentence', () => {
       for (const h of end.history) {
         const rec = end.records[h.quarter]!;
         const mk = (pts: number, cause: MoveRow['cause']): MoveRow => ({ cause, label: '', pts });
-        for (const up of [1, -1]) expect(moveStory({ ...rec, priceReturn: up * 0.01 }, [mk(up * 0.02, 'news'), mk(-up * 0.01, 'exec')], h.news, h.execNews)).not.toMatch(/\bthe (the|an|a) |\bc(FO|OO|TO|MO|HRO)\b/);
+        for (const up of [1, -1]) expect(moveStory({ ...rec, priceReturn: up * 0.01 }, [mk(up * 0.02, 'news'), mk(-up * 0.01, 'exec')], h.newsName, h.execNews)).not.toMatch(/\bthe (the|an|a) |\bc(FO|OO|TO|MO|HRO)\b/);
       }
   });
 });

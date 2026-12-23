@@ -704,6 +704,18 @@ From the full report (300 games a player, the same seeds):
 - **Still open:** 61 of 62 checks pass. The CFO's read shows 59.7% against its 60% floor on the report's 300 games. Over 1,000 games it is
   62.3% and worth 1 pt a year, as before.
 
+### Open playtest items pass (before M5)
+
+- **A new game opens with your job:** the first briefing names what you inherit (Consumer has stopped growing, R&D above the range, no
+  program running) and how you win, and marks the unit review "Start here". It shows in Year 1, Q1 only.
+- **News has names** (`game/newsnames.ts`): every choice and returning consequence that moves the stock on news has a short noun phrase,
+  so the headline says "The takeover rumor lifted the stock" and never quotes a card title. With several, it names the biggest on
+  the side the news moved the stock.
+- **One number each:** a price raise shows the whole volume it costs in time, before rivals respond (long-run elasticity plus lost bids);
+  the leverage row shows the figure if you pass; each guide shows its odds and stock move as two numbers.
+- **Exec forecasts are judged on the figures shown,** so a result equal to the end of the range counts as in range.
+- No rule or balance number changed: the quick balance moved 0 of 62 checks.
+
 ## 17. Open questions
 - Working title: *The Street*, *Beat & Raise* or *Consensus*?
 - ~~Should rival companies react to you?~~ Yes: three named rivals since the fun pass.

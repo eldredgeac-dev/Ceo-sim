@@ -1002,7 +1002,7 @@ export const EVENT_DEFS: Record<string, EventDef> = {
           opt('share', 'Cut price 2%', 'Pass savings to customers', 'Wins share and goodwill. Margin stays where it was.'),
           opt('split', 'Split it', 'Cut price 1%, keep the rest', 'Half a point of margin and a little share.'),
         ],
-        pass: ['Keep it', 'Savings kept as margin'],
+        pass: ['Keep the savings', 'Savings kept as margin'],
         voices: [
           ['cfo', 'Windfalls don’t last. Bank it while it’s here.'],
           ['cmo', 'If we keep it all, a rival will pass it through and take our accounts.'],

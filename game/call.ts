@@ -34,8 +34,8 @@ export interface GuideDef {
 export const GUIDES: GuideDef[] = [
   { id: 'stretch', label: 'Stretch', sandbag: -0.03, blurb: '3% over plan' },
   { id: 'plan', label: 'To plan', sandbag: 0, blurb: 'no cushion' },
-  { id: 'conservative', label: 'Conservative', sandbag: DEFAULT_SANDBAG, blurb: '4% under' },
-  { id: 'sandbag', label: 'Sandbag', sandbag: 0.09, blurb: '9% under' },
+  { id: 'conservative', label: 'Conservative', sandbag: DEFAULT_SANDBAG, blurb: '4% under plan' },
+  { id: 'sandbag', label: 'Sandbag', sandbag: 0.09, blurb: '9% under plan' },
 ];
 export const guideDef = (id: GuideId) => GUIDES.find((g) => g.id === id)!;
 /** The guide option nearest a standing sandbag. */

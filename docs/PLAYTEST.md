@@ -40,8 +40,9 @@ Tick an item when it's merged, with the PR number. Don't delete old entries.
 - [x] Stock graph (PR #19): one white line, the rivals' average as one faint labeled line, and nothing else but the scale,
       the price tag and the earnings markers.
 - [x] Unit reviews: one by one beats "invest, then harvest the last two years" in 59% of games (was 43%), and every other pattern.
-- [ ] Careful play: 3.8 points a year at the median over 1,000 games (was 4.9 on the same games; the old 3.9 was a lucky-low sample).
+- [x] Careful play: 3.8 points a year at the median over 1,000 games (was 4.9 on the same games; the old 3.9 was a lucky-low sample).
       Closer to 3, not there. The CFO's read is unchanged at 62%.
+      Done later the same day by the situation cards pass (3.2 points, see above).
 
 ## 2026-12-23: careful play and rounding
 
@@ -62,8 +63,9 @@ Tick an item when it's merged, with the PR number. Don't delete old entries.
 Found by the fresh critic on the way (not Alex), still open:
 - [x] Guidance: "$0.54 miss" next to "You had guided $0.54: you fell short". Judge or show it to the same digit.
       Done in the pricing-pass PR: judged to the cent, and a tie is "in line".
-- [ ] Pricing card: "it costs 4.0% more of the unit's volume" is unclear. Give one total.
-- [ ] Decision card: show net debt / EBITDA if you pass, not only now.
+- [x] Pricing card: "it costs 4.0% more of the unit's volume" is unclear. Give one total.
+      Done in PR #24: every raise shows one total.
+- [x] Decision card: show net debt / EBITDA if you pass, not only now. Done in PR #24.
 
 ## 2026-12-22: first fresh-critic pass (a reviewing agent, not Alex)
 
@@ -73,8 +75,10 @@ Seed 7, Year 2, rechecked on main after PR #14. "Seen in code" means the cause w
 - [x] Guidance: the "To plan" card says "26% chance you beat it" and "A coin flip on beating it." Seen in code: the
       phrase is fixed text in `game/call.ts`, so it ignores the real odds. Check the other three guides too.
       Done with the exec-advice PR: the fixed phrases are gone, and each guide shows what it puts at stake.
-- [ ] What moved the stock: PR #13 fixed the grammar, but the headline still quotes a card title ("The news 'Investor
+- [x] What moved the stock: PR #13 fixed the grammar, but the headline still quotes a card title ("The news 'Investor
       day: set a target?' lifted the stock"). Give each decision a short past-tense name.
+      Done in PR #24: every choice and outcome that moves the stock on news has a plain name ("The forced Industrial recall
+      pulled the stock down"). A test fails if a new one has none.
 - [x] What moved the stock: the headline credits the investor day, but no bar on the screen names it. The big bar is
       "Sentiment and luck, NOT YOU" at +7.6, while "Your decisions at work" gives the investor day +6.1% on the stock.
       Say on both screens whether it was a choice, whose (the CFO, on autopilot), and by how much.
@@ -82,11 +86,23 @@ Seed 7, Year 2, rechecked on main after PR #14. "Seen in code" means the cause w
 - [x] The investor day changed sales, EPS and margin by nothing, yet it led the quarter's stock move. Decide whether a
       promise should move the stock that much.
       Done in the strategy-depth PR: that card is gone; targets now earn or lose their premium when they are judged.
-- [ ] A new game doesn't say who you are, what's wrong with the company or how you win. Open turn one with that, and
+- [x] A new game doesn't say who you are, what's wrong with the company or how you win. Open turn one with that, and
       mark one decision "Start here."
+      Done in PR #24: the first briefing opens with your problems and how you win, and the unit review says "Start here".
 
 **Smaller**
-- [ ] "Your decisions at work": cut the six-line intro to one line; fix "adjusted eps" and "r&d" in lower case.
-- [ ] Decision card: "lift EPS per share" (`game/cards.ts`) repeats itself; "Keep it" should name what is kept.
-- [ ] Guidance: line up the odds and the stock move as two numbers on every card.
-- [ ] Briefing: the "COO's pick" tag wraps and runs into "Electronics" when folded.
+- [x] "Your decisions at work": cut the six-line intro to one line; fix "adjusted eps" and "r&d" in lower case.
+- [x] Decision card: "lift EPS per share" (`game/cards.ts`) repeats itself; "Keep it" should name what is kept.
+- [x] Guidance: line up the odds and the stock move as two numbers on every card.
+- [x] Briefing: the "COO's pick" tag wraps and runs into "Electronics" when folded.
+      All four done in PR #24.
+
+Found by the fresh critic during PR #24 (not Alex):
+- [x] Forecasts: "$0.54 missed" next to a range of "$0.54 to $0.59". Now judged on the figures shown.
+- [ ] Guidance: when the quarter runs behind plan, "Conservative" can be more likely to miss than to beat. The names measure against
+      the plan, not the CFO's read. The card now says "under plan", but the name still misleads.
+- [ ] Decision card: say the main trade-off in one line above the table (a little more EPS now, a lower value by year 3), and cut
+      the pricing card's ten-line text.
+- [ ] Your decisions at work: lead with the stock effect and one cause, keep the two or three biggest numbers, drop the zeros.
+- [ ] Briefing: "VTRL slides 3.4% on an earnings beat" uses the ticker and reads like a mistake.
+- [ ] What moved the stock (Claude's note): news you caused, such as fighting the activist, still sits in "Sentiment and luck, NOT YOU".
