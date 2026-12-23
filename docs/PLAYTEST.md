@@ -3,6 +3,12 @@
 Newest first. Alex's words stay as he said them; the fix list under them is Claude's reading.
 Tick an item when it's merged, with the PR number. Don't delete old entries.
 
+## 2026-12-23: fewer big stock moves
+
+> "Bring quarters with a stock move over 10% from 30.9% to under 30% without changing careful play's edge"
+
+- [x] Moves over 10%: 29.4% of quarters. Careful play is still at 3.2 points a year at the median over the same 1,000 games.
+
 ## 2026-12-23: situation cards harder to read
 
 > "Bring careful play from 3.8 to about 3 points a year over 1,000 games by making situation cards harder to read perfectly,

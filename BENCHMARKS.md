@@ -206,6 +206,9 @@ These are places where a target departs from the research or the research is not
 
 ## Change log
 
+- Quieter luck pass (GAME_DESIGN.md §16): no target changed. The company-specific luck in the stock went from 2.8% to 2.2% a quarter
+  (`idioVol`), which brings quarters with a move over 10% under 30%.
+
 - Situation cards pass (GAME_DESIGN.md §16): no target changed. Situations hide part of each option's outcome from every exec
   (`TUNE.unknown`), sized to what is at stake on the card.
 
