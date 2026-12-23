@@ -6,7 +6,7 @@
  * and spin go into the consequence queue and come due later (promises.ts).
  */
 import { DEFAULT_SANDBAG } from '../engine/sim';
-import type { GuideRead } from '../engine/street';
+import { versus, type GuideRead } from '../engine/street';
 import { mean } from '../engine/metrics';
 import type { CallInput, EventKind, QuarterRecord } from '../engine/types';
 import { epsBridge } from '../engine/bridge';
@@ -328,7 +328,7 @@ const QUESTIONS: QuestionDef[] = [
     analysts: ['priya', 'elena'],
     priority: (c) => (c.r.surprise < 0 ? 5 : 0),
     build: (c, a) => ({
-      text: `“${dollars(c.r.income.adjustedEps)} against a Street at ${dollars(c.r.consensus)}. That’s a miss ${c.r.income.adjustedEps < c.r.guidance ? 'on your own guide' : 'against the Street'}. What changed inside the quarter, and why should we trust the next one?”`,
+      text: `“${dollars(c.r.income.adjustedEps)} against a Street at ${dollars(c.r.consensus)}. That’s a miss ${versus(c.r.income.adjustedEps, c.r.guidance) < 0 ? 'on your own guide' : 'against the Street'}. What changed inside the quarter, and why should we trust the next one?”`,
       answers: [
         candid(c, a, 'Own it: we planned the quarter badly', -0.006, 0.05),
         spin(c, a, 'Timing: orders slipped into next quarter', { kind: 'spinBeat', k: 1 }),

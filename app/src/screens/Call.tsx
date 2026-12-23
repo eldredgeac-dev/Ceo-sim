@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import type { Session } from '../../../game/session';
 import { COMPANY, STREET } from '../../../game/session';
+import { versus } from '../../../engine/street';
 import { GUIDES, defaultCall, guideDef, guideFor, type CallLog, type GuideId } from '../../../game/call';
 import { guidanceOutlook, guideVerdict } from '../../../game/guidance';
 import { ANALYSTS, callSummary, callWrap, credScore } from '../../../game/explain';
@@ -8,6 +9,10 @@ import { openCommitments } from '../../../game/promises';
 import { dollars, grade, money, pctDelta, points, quarterShort, quarterTag } from '../../../game/format';
 
 const READ_TEXT = { raise: 'a raise', hold: 'held', cut: 'a cut' } as const;
+
+/** Class names and words for a number against its bar: 1 beat, 0 in line, -1 short. */
+const VERDICT: Record<number, string> = { 1: 'beat', 0: 'inline', [-1]: 'miss' };
+const Verdict = ({ v }: { v: number }) => <span className={VERDICT[v]}>{v === 0 ? 'in line' : VERDICT[v]}</span>;
 
 function CredMeter({ value, delta }: { value: number; delta?: number }) {
   const score = credScore(value);
@@ -58,17 +63,17 @@ export function EarningsCall({ session, onFinish }: { session: Session; onFinish
         <div>
           <div className="lbl">EPS vs. Street {dollars(c.consensus)}</div>
           <div className="num" data-testid="call-eps">
-            {dollars(c.eps)} <span className={c.epsBeat ? 'beat' : 'miss'}>{c.epsBeat ? 'beat' : 'miss'}</span>
+            {dollars(c.eps)} <Verdict v={c.vsStreet} />
           </div>
         </div>
         <div>
           <div className="lbl">Revenue vs. {money(c.revenueEstimate)}</div>
           <div className="num">
-            {money(c.revenue)} <span className={c.revenueBeat ? 'beat' : 'miss'}>{c.revenueBeat ? 'beat' : 'miss'}</span>
+            {money(c.revenue)} <Verdict v={c.revenueInLine ? 0 : c.revenueBeat ? 1 : -1} />
           </div>
         </div>
         <div className="wide">
-          You had guided {dollars(c.guidance)}: {c.eps >= c.guidance ? 'you beat your own guide' : 'you fell short of your own guide'}.
+          You had guided {dollars(c.guidance)}: {c.vsGuide > 0 ? 'you beat your own guide' : c.vsGuide === 0 ? 'you hit your own guide exactly' : 'you fell short of your own guide'}.
           {verdict ? <span data-testid="guide-verdict"> {verdict}</span> : null}
           {honeymoon ? <span data-testid="honeymoon"> You’re new: this miss cost half the usual credibility.</span> : null}
         </div>
@@ -120,7 +125,7 @@ export function EarningsCall({ session, onFinish }: { session: Session; onFinish
                     <td>{quarterShort(t.quarter)}</td>
                     <td>{dollars(t.guide)}</td>
                     <td>{dollars(t.street)}</td>
-                    <td className={t.actual >= t.street ? 'beat' : 'miss'}>{dollars(t.actual)}</td>
+                    <td className={VERDICT[versus(t.actual, t.street)]}>{dollars(t.actual)}</td>
                   </tr>
                 ))}
               </tbody>

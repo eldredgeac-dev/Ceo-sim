@@ -23,7 +23,7 @@ research says, the reason is under [Conflicts](#conflicts-with-the-research).
 | 10-year annualized TSR, median | 7–10% | §8, set by decision: below the 12.5% Industrials sector index (see Conflicts) |
 | 10-year annualized TSR, p90 | 13–18% | Unsourced (§8 data gap) |
 | Share of 10-year tenures with negative TSR | 10–25% | Unsourced: follows from p10 |
-| EPS beat rate | 65–80% (aim ~76%) | §7: 75–77% (10-yr average), 78% (5-yr), 65% in shock quarters, 82–85% in booms |
+| EPS beat rate (above the Street by a cent or more; a tie is in line) | 65–80% (aim ~76%) | §7: 75–77% (10-yr average), 78% (5-yr), 65% in shock quarters, 82–85% in booms |
 
 ## What drives the stock
 

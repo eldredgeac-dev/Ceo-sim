@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { newSession, openCall, finishCall, startNextQuarter, TENURE_QUARTERS } from '../game/session';
 import { CALL_QA, callQuestions, defaultCall, guideDef, type GuideId } from '../game/call';
 import { guidanceOutlook, guideVerdict, phi } from '../game/guidance';
-import { guideCall, guideCallCredibility } from '../engine/street';
+import { epsSurprise, guideCall, guideCallCredibility, versus } from '../engine/street';
+import { dollars } from '../game/format';
 import { defaultStreetParams as SP } from '../data/industrial';
 import { deliberate, runPlayer } from '../bots/players';
 
@@ -93,6 +94,23 @@ describe('guidance (the call is guidance only)', () => {
       else expect(guideVerdict(r)).toMatch(/warned/);
     }
     expect(calls).toBe(1);
+  });
+
+  it('judges EPS on the cents it shows: the same number is in line, never a beat or a miss', () => {
+    // The playtest case: guided $0.544, earned $0.536. Both read $0.54.
+    expect([dollars(0.536), dollars(0.544)]).toEqual(['$0.54', '$0.54']);
+    expect(versus(0.536, 0.544)).toBe(0);
+    expect(epsSurprise(0.536, 0.544)).toBe(0);
+    expect(epsSurprise(0.544, 0.546)).toBeLessThan(0); // $0.54 against $0.55
+    expect(guideCall(0.05, 0.544, 0.5, 0.536, SP)).toBe('delivered'); // a raise you hit to the cent
+    expect(guideCall(-0.05, 0.5, 0.544, 0.536, SP)).toBe('falseAlarm'); // no weaker than the Street expected
+    // Whatever the numbers, losses included, the verdict agrees with the two figures on screen.
+    for (let i = 0; i < 4000; i++) {
+      const a = -0.3 + i * 0.00037;
+      const b = a + 0.012 * Math.sin(i);
+      expect(versus(a, b) === 0).toBe(Number(a.toFixed(2)) === Number(b.toFixed(2)));
+      expect(Math.sign(epsSurprise(a, b)) === versus(a, b)).toBe(true);
+    }
   });
 
   it('bot check: guiding on the CFO’s read clearly beats always guiding conservatively', () => {

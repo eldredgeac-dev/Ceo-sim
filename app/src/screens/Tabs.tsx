@@ -408,7 +408,7 @@ export function StreetTab({ session }: { session: Session }) {
                 {recent.map((r) => (
                   <tr key={r.quarter}>
                     <td>{quarterLabel(r.quarter - 1)}</td>
-                    <td className={r.surprise >= 0 ? 'gain' : 'loss'}>{dollars(r.income.adjustedEps)}</td>
+                    <td className={r.surprise > 0 ? 'gain' : r.surprise < 0 ? 'loss' : ''}>{dollars(r.income.adjustedEps)}</td>
                     <td>{dollars(r.consensus)}</td>
                     <td className={guideRead(r.guideChange, STREET) === 'raise' ? 'gain' : guideRead(r.guideChange, STREET) === 'cut' ? 'loss' : ''}>{guideRead(r.guideChange, STREET)}</td>
                     <td className={r.priceReturn >= 0 ? 'gain' : 'loss'}>{pctDelta(r.priceReturn)}</td>

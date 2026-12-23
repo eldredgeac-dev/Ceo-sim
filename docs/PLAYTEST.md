@@ -3,6 +3,14 @@
 Newest first. Alex's words stay as he said them; the fix list under them is Claude's reading.
 Tick an item when it's merged, with the PR number. Don't delete old entries.
 
+## 2026-12-23: careful play and rounding
+
+> "Bring careful play back to 2 to 4 points a year over the rivals without weakening the CFO's read, and fix the "$0.54
+> miss, guided $0.54" rounding."
+
+- [x] Careful play: 3.9 points a year (was 4.7), mostly by making big price raises riskier.
+- [x] Rounding: EPS and guides are compared on the cents shown.
+
 ## 2026-12-22: exec advice and guidance
 
 > "Make exec advice on decision cards specific to each exec's job, so no two say the same thing, and make guiding on the
@@ -12,7 +20,8 @@ Tick an item when it's merged, with the PR number. Don't delete old entries.
 - [x] Guidance: a raise you deliver or a warning that comes true now earns credibility.
 
 Found by the fresh critic on the way (not Alex), still open:
-- [ ] Guidance: "$0.54 miss" next to "You had guided $0.54: you fell short". Judge or show it to the same digit.
+- [x] Guidance: "$0.54 miss" next to "You had guided $0.54: you fell short". Judge or show it to the same digit.
+      Done in the pricing-pass PR: judged to the cent, and a tie is "in line".
 - [ ] Pricing card: "it costs 4.0% more of the unit's volume" is unclear. Give one total.
 - [ ] Decision card: show net debt / EBITDA if you pass, not only now.
 

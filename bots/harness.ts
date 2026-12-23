@@ -180,7 +180,7 @@ export function summarize(g: GameResult, tenure = g.records.length, street: Stre
     price: recs.map((r) => r.price),
     maxLeverage: Math.max(...recs.map((r) => r.netDebtToEbitda)),
     finalLeverage: last.netDebtToEbitda,
-    beatRate: recs.filter((r) => r.surprise >= 0).length / recs.length,
+    beatRate: recs.filter((r) => r.surprise > 0).length / recs.length,
     finalCredibility: last.credibility,
     finalHealth: last.health,
     sharesRetired: 1 - last.sharesOutstanding / g.final.config.sharesOutstanding,
@@ -374,11 +374,11 @@ export interface EarningsReactions {
 export function earningsReactions(prints: EarningsPrint[], holdBand: number, clips = { surprise: 0.1, guide: 0.12 }): EarningsReactions {
   const read = (c: number) => (c > holdBand ? 'Raise' : c < -holdBand ? 'Cut' : 'Hold');
   const buckets: Record<string, number[]> = {};
-  for (const p of prints) (buckets[`${p.surprise >= 0 ? 'beat' : 'miss'}${read(p.guideChange)}`] ??= []).push(p.reaction);
+  for (const p of prints) (buckets[`${p.surprise > 0 ? 'beat' : p.surprise < 0 ? 'miss' : 'inline'}${read(p.guideChange)}`] ??= []).push(p.reaction);
   const keys = ['beatRaise', 'beatHold', 'beatCut', 'missRaise', 'missHold', 'missCut'] as const;
   const means = Object.fromEntries(keys.map((k) => [k, buckets[k]?.length ? mean(buckets[k]!) : NaN])) as EarningsReactions['means'];
   const shares = Object.fromEntries(keys.map((k) => [k, (buckets[k]?.length ?? 0) / prints.length])) as EarningsReactions['shares'];
-  const beats = prints.filter((p) => p.surprise >= 0).map((p) => p.reaction);
+  const beats = prints.filter((p) => p.surprise > 0).map((p) => p.reaction);
   // OLS of reaction on surprise and guide change (with an intercept), via the 2x2 normal equations on centered data.
   const n = prints.length;
   const win = (v: number, c: number) => Math.max(-c, Math.min(c, v));

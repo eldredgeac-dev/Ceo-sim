@@ -417,6 +417,8 @@ marks autopilot calls with the exec who made them.
     fine and the false alarm costs a quarter of what you have. The same guide every quarter tells the Street nothing and
     earns neither, so the CFO's read is worth using. Each option shows what it puts at stake, and the next results say how
     it turned out.
+  - **Judged to the cent.** EPS beats, misses or lands in line with the Street and your guide on the cents everyone sees.
+    The same number to the cent is in line: no surprise, no move, no credibility lost. A raise you hit to the cent counts as delivered.
   - **What the Street expects** before your guide, and the **signals** behind next quarter: orders (book-to-bill), the
     economy, running programs and your sandbagging habit.
   - **Your record:** the last four quarters' guide, Street and actual.
@@ -527,8 +529,8 @@ from the latest report (300 games per player, the same seeds for every player).
      raise lifted the whole peer group and the player's gains were shared. Now a rival follows a raise only by
      matching it, which is a move of its own and shows on the Street tab. After a price war, a rival works its
      prices back toward where it started.
-   - **Overreaching on price costs bids.** A raise above 3% (above what rivals do) loses extra share, 2 points of
-     share per point above 3%, on top of the usual volume response. The decision screen's forecast includes it.
+   - **Overreaching on price costs bids.** A raise above 2% (above what rivals do) loses extra share, 2.5 points of
+     share per point above 2% (it was 2 points above 3% until the pricing pass below), on top of the usual volume response. The decision screen's forecast includes it.
    - **The Street judges growth on volume.** Revenue growth that comes from price shows up as margin, not as a
      growth story that lifts the multiple.
    - **Rivals improve too.** Each rival's management runs its own improvement programs: a steady margin and growth
@@ -627,6 +629,19 @@ From the full report (300 games a player, the same seeds):
 - **Still open:** 58 of 62 checks pass. Careful play's median edge is now 4.7 pts a year (target 2 to 4), because it reads the
   CFO. Quarters with a move over 10% are 30.6% (target 20 to 30%). Buyback-heavy's legacy and the unit-by-unit review are
   as before.
+
+### Pricing pass (before M5)
+
+- **Careful play's edge is back in range:** 3.9 pts a year at the median (was 4.7, target 2 to 4), and it beats the rivals in 65% of games.
+- **The pricing card was too easy.** Alone it was worth about 1.4 pts a year, while the other common cards were worth about
+  nothing. Raises past 2% now lose bids faster (2.5 points of share per point, was 2 past 3%), and a year's raises still count
+  together. 2%, 4% and 6% are all still worth taking at times. Any harsher and the card costs careful players money.
+- **Rivals improve 25% faster** (`RIVAL_PROGRESS`). Their median return stays at 9.0% a year.
+- **The CFO's read is untouched.** It beats always guiding conservatively in 62% of games (was 63%, within noise).
+- **EPS is judged to the cent** (§10), so the balance counts a beat only when EPS tops the Street by a cent: 71.5% of quarters.
+- **Still open:** 59 of 62 checks pass. The edge sits at the top of its range, and over 600 games it runs above 4 (main ran
+  about 5.5). Going lower with these levers would push autopilot with a strong team under its own floor. Moves over 10%
+  (30.9%), buyback-heavy's legacy and the unit-by-unit review are still out.
 
 ## 17. Open questions
 - Working title: *The Street*, *Beat & Raise* or *Consensus*?

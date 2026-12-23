@@ -111,8 +111,12 @@ describe('game session', () => {
     const pricing = { id: 'test-pricing', kind: 'pricing', unitId: 'industrial', choice: null };
     s = { ...s, cards: [pricing] };
     const base = closeQuarter(choose(s, 'test-pricing', 'pass'));
-    const raised = closeQuarter(choose(s, 'test-pricing', 'p0.04'));
-    expect(raised.records[0]!.income.revenue).toBeGreaterThan(base.records[0]!.income.revenue);
+    const raised = closeQuarter(choose(s, 'test-pricing', 'p0.02'));
+    const revenue = (x: typeof base) => x.records[0]!.income.revenue;
+    expect(revenue(raised)).toBeGreaterThan(revenue(base));
+    // Overreach: tripling the raise doesn't come close to tripling the sales it brings in.
+    const big = closeQuarter(choose(s, 'test-pricing', 'p0.06'));
+    expect(revenue(big)).toBeLessThan(revenue(raised));
   });
 
   it('every card option resolves and previews without breaking the books', () => {
@@ -178,7 +182,7 @@ describe('game session', () => {
     const s = closeQuarter(newSession(2));
     const c = callSummary(s);
     expect(c.eps).toBe(s.records[0]!.income.adjustedEps);
-    expect(c.epsBeat).toBe(s.records[0]!.surprise >= 0);
+    expect(c.vsStreet).toBe(Math.sign(s.records[0]!.surprise));
   });
 });
 

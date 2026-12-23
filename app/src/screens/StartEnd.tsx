@@ -46,7 +46,7 @@ export function Start({ saved, onNew, onContinue }: { saved: Session | null; onN
 export function TenureReview({ session, onNew }: { session: Session; onNew: () => void }) {
   const t = tenureTsr(session);
   const ahead = t.player >= t.peers;
-  const beats = session.records.filter((r) => r.surprise >= 0).length;
+  const beats = session.records.filter((r) => r.surprise > 0).length;
   return (
     <>
       <header className="topbar">

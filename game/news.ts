@@ -205,7 +205,8 @@ function rivals(s: Session): Headline {
   const big = [...s.rivals].sort((a, b) => Math.abs(b.last?.priceReturn ?? 0) - Math.abs(a.last?.priceReturn ?? 0))[0]!;
   const ret = big.last?.priceReturn ?? 0;
   const t = rivalSpec(big.id).ticker;
-  const why = (big.last?.surprise ?? 0) >= 0 ? 'an earnings beat' : 'an earnings miss';
+  const surprise = big.last?.surprise ?? 0;
+  const why = surprise > 0 ? 'an earnings beat' : surprise < 0 ? 'an earnings miss' : 'in-line earnings';
   return { tag: 'Rivals', text: `${t} ${ret >= 0 ? 'climbs' : 'slides'} ${pctAbs(ret)} on ${why}`, tone: 'neutral' };
 }
 
