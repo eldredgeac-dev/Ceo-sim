@@ -1284,14 +1284,14 @@ p {
   font-weight: 700;
 }
 .recap-fx {
-  font-size: 14px;
-  margin-top: 3px;
+  font-size: 13px;
+  margin-top: 1px;
   font-variant-numeric: tabular-nums;
 }
 .recap-price {
-  font-size: 13px;
+  font-size: 15px;
   font-weight: 700;
-  margin-top: 2px;
+  margin-top: 3px;
 }
 .recap-empty {
   padding: 10px 14px;
@@ -2247,6 +2247,13 @@ tr.is-init td:first-child {
 .menu-item .s.stale {
   color: var(--amber);
   font-weight: 600;
+}
+.tradeoff {
+  padding: 10px 0;
+  border-bottom: 1px solid var(--row);
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.3;
 }
 .one-off {
   padding: 8px 0;

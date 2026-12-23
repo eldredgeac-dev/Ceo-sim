@@ -23,7 +23,7 @@ import { quarterTag as quarterTagOf } from './format';
 import { applyBook, bookNow, isReviewQuarter, newBook, posturesOf, withPostures, type BuBook, type Postures } from './bu';
 import type { CashMove } from './treasury';
 import { planNeeds, applyPlanPolicy, defaultPlan, newWorkforce, workforceQuarter, type AnnualPlan, type QuarterResult, type Workforce, type WorkforceStats } from './workforce';
-import { choiceNews, returnNews } from './newsnames';
+import { choiceNews, choiceNewsIsYours, returnNews, returnNewsIsYours } from './newsnames';
 import { closeTeam, emptyTeamOrders, hasTeamOrders, ordersText, execEffects, inheritedTeam, newsLabel, orderEffects, presetTeam, seatIncoming, stepClash, type Rec, type Role, type Team, type TeamOrders } from './execs';
 import { delegate, metricValues, quarterForecasts, type QuarterForecast } from './forecasts';
 import { newRivals, peerTsr, reactToPrices, rivalInitiatives, stepRivals, type RivalMove, type RivalState } from './rivals';
@@ -74,11 +74,19 @@ export interface CardState {
   by?: Role;
 }
 
+export interface OwnNews {
+  v: number;
+  name?: string;
+  otherName?: string;
+}
+
 export interface QuarterLog {
   quarter: number;
   choices: { kind: string; unitId?: string; choice: string; label: string; title: string }[];
   /** The biggest piece of news beyond the numbers this quarter, by name (newsnames.ts), for "What moved the stock". */
   newsName?: string;
+  /** The part of that news your choices caused: its log move, its biggest name, and the name of the rest. */
+  newsOwn?: OwnNews;
   /** The cards as dealt and decided, and the strategy orders: enough to replay the quarter exactly. */
   cards: CardState[];
   orders: Orders;
@@ -375,6 +383,12 @@ function topNews(news: { name?: string; v: number }[]): string | undefined {
   return [...news].sort((a, b) => side * (b.v - a.v))[0]?.name;
 }
 
+function ownNews(news: { name?: string; v: number; yours: boolean }[]): { newsOwn?: OwnNews } {
+  const own = news.filter((n) => n.yours);
+  if (!own.length) return {};
+  return { newsOwn: { v: own.reduce((a, n) => a + n.v, 0), name: topNews(own), otherName: topNews(news.filter((n) => !n.yours)) } };
+}
+
 /**
  * Resolve a quarter: standing orders change the policy, the autopilot builds the quarter from it,
  * then cards and consequences due this quarter add their one-off effects.
@@ -395,7 +409,7 @@ export function resolveCards(s: Session, cards: CardState[] = s.cards, preview =
     if (n.quarter !== s.quarter) continue;
     const s0 = sentiment();
     CONSEQUENCES[n.kind]?.apply?.(fx, n);
-    if (sentiment() !== s0) fx.news.push({ name: returnNews(n), v: sentiment() - s0 });
+    if (sentiment() !== s0) fx.news.push({ name: returnNews(n), v: sentiment() - s0, yours: returnNewsIsYours(n) });
   }
   applyInitiatives(fx, withOrders(s));
   // The team: severance, retention grants and the Street's read of departures and hires (M4).
@@ -410,7 +424,7 @@ export function resolveCards(s: Session, cards: CardState[] = s.cards, preview =
     const before = fx.later.length;
     const s0 = sentiment();
     applyCardQuarter(fx, c);
-    if (sentiment() !== s0) fx.news.push({ name: choiceNews(c), v: sentiment() - s0 });
+    if (sentiment() !== s0) fx.news.push({ name: choiceNews(c), v: sentiment() - s0, yours: choiceNewsIsYours(c) });
     // Tag what this card scheduled with the decision that caused it.
     for (let i = before; i < fx.later.length; i++) (fx.later[i] as Pending).cause = { quarter: s.quarter, title: cardView(s, c).title, choice: choiceLabel(s, c) };
   }
@@ -537,6 +551,7 @@ export function closeQuarter(s: Session, call?: CallLog): Session {
           title: cardView(s, c).title,
         })),
         newsName: topNews(fx.news),
+        ...ownNews(fx.news),
         cards: s.cards.map((c) => ({ ...c })),
         orders: s.orders,
         call: callLog,

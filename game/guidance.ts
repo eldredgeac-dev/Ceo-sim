@@ -134,6 +134,15 @@ export function guideVerdict(r: Pick<QuarterRecord, 'guideCall' | 'guideCallCred
   return `You warned of a weak quarter that never came: the false alarm cost about ${n} credibility.`;
 }
 
+/**
+ * How safe a guide is, in words, from the odds as shown. The word follows the CFO's read and not the distance
+ * from plan, so "Conservative" always means you'll probably beat it.
+ */
+export function riskWord(beatChance: number): string {
+  const p = Math.round(beatChance * 100);
+  return p < 20 ? 'Long shot' : p < 40 ? 'Stretch' : p < 60 ? 'Coin flip' : p < 85 ? 'Conservative' : 'Very safe';
+}
+
 /** Everything the guidance screen shows. Call while the session is in the 'call' phase. */
 export function guidanceOutlook(s: Session): GuidanceOutlook | null {
   const options = s.call?.options;

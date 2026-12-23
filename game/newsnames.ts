@@ -52,5 +52,9 @@ export function returnNews(n: Pick<Note, 'kind' | 'fired' | 'tone' | 'unitId'>):
   return undefined;
 }
 
+/** News that reached you from outside: a bid rumor you didn't answer. Everything else followed from a choice. */
+export const choiceNewsIsYours = (c: Pick<CardState, 'kind' | 'choice'>) => !(c.kind === 'takeoverRumor' && (c.choice ?? 'pass') === 'pass');
+export const returnNewsIsYours = (n: Pick<Note, 'kind'>) => n.kind !== 'rumorFades';
+
 /** The same name as a label in a list: "Takeover rumor". */
 export const newsTitle = (name: string) => name.replace(/^the /, '').replace(/^./, (c) => c.toUpperCase());

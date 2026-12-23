@@ -82,7 +82,7 @@ function rivalHabits(s: Session, unitId: string, cut: boolean): string {
     cut
       ? x.style === 'undercutter' ? `${x.short} will almost surely follow a cut` : x.style === 'matcher' ? `${x.short} usually follows` : `${x.short} rarely bothers`
       : x.style === 'matcher' ? `${x.short} usually matches a raise` : x.style === 'undercutter' ? `${x.short} often undercuts` : `${x.short} tends to sit still and take share`;
-  return `${habit(a)}; ${habit(b)}. Matching cuts your share loss, undercutting adds to it.`;
+  return `${habit(a)}; ${habit(b)}.`;
 }
 
 /** Levels a standing order can be set to, as multiples of baseline, minus the current one. */
@@ -186,11 +186,11 @@ export const CARD_DEFS: Record<CardKind, CardDef> = {
         headline: cut ? `Cut ${unitName(c.unitId)} list prices` : `Raise ${unitName(c.unitId)} list prices`,
         body:
           (cut
-            ? 'A price cut defends volume in a downturn, but it comes straight out of margin and is hard to take back.'
-            : 'A small raise lifts revenue and margin this quarter. Customers move some orders to rivals, and past 2% they move them faster: a big raise adds margin but can cost as much in sales as it brings in.') +
+            ? 'A cut defends volume but comes straight out of margin, and is hard to take back.'
+            : 'Raises add margin now and lose orders over time, faster past 2%.') +
           ' ' +
           (tired.raised
-            ? `Prices here are already up ${pctText(tired.raised)} over the last year, and customers count the raises together: each one within a year loses more share. They’ll have forgotten by ${quarterLabel(tired.restedAt!)}. `
+            ? `Customers still remember the ${pctText(tired.raised)} you added in the last year, until ${quarterLabel(tired.restedAt!)}. `
             : '') +
           rivalHabits(s, c.unitId!, cut),
         question: cut ? 'How deep' : 'How much',

@@ -9,7 +9,7 @@ import { moveText } from '../../../game/news';
 import { cardView, choiceSummary } from '../../../game/cards';
 import { initiativeTitle, running, withOrders } from '../../../game/initiatives';
 import { ANALYSTS, PEOPLE } from '../../../game/people';
-import { dollars, grade, money, multiple, pct, pctDelta, quarterLabel, quarterTag } from '../../../game/format';
+import { capitalize, dollars, grade, money, multiple, pct, pctDelta, quarterLabel, quarterTag } from '../../../game/format';
 import { openCommitments } from '../../../game/promises';
 import { cashPolicyText } from '../../../game/treasury';
 import { guideDef, CALL_QA } from '../../../game/call';
@@ -151,7 +151,7 @@ export function DecisionsTab({ session, onOpenCard, onOpenStrategy, onOpenPlan, 
           <Row label="People plan">
             <span style={{ textAlign: 'right' }}>{planSummary(s.workforce.plan)}</span>
           </Row>
-          <Row label="Guidance">{s.history.at(-1)?.call ? `${guideDef(s.history.at(-1)!.call!.guide).label}, set with each quarter’s results` : 'Set each quarter with your results'}</Row>
+          <Row label="Guidance">{s.history.at(-1)?.call ? `${capitalize(guideDef(s.history.at(-1)!.call!.guide).label)}, set with each quarter’s results` : 'Set each quarter with your results'}</Row>
         </div>
         <p className="small muted">Decision cards change these, and each unit’s posture scales them up or down. Everything else runs on the default plan.</p>
       </div>

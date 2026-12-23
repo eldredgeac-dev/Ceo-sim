@@ -2,8 +2,8 @@ import { useMemo } from 'react';
 import type { Session } from '../../../game/session';
 import { COMPANY, TENURE_QUARTERS } from '../../../game/session';
 import { cfoMemo, priceView } from '../../../game/explain';
-import { dollars, dollarsDelta, grade, midSentence, money, moneyDelta, pctDelta, points, ptsDelta, quarterLabel, quarterShort, quarterTag } from '../../../game/format';
-import type { RecapItem } from '../../../game/recap';
+import { dollars, grade, midSentence, money, pctDelta, points, quarterLabel, quarterShort, quarterTag } from '../../../game/format';
+import { effectLine, stockLine } from '../../../game/recap';
 import { QUARTER_METRIC, metricText, type QuarterForecast } from '../../../game/forecasts';
 import { ROLE_INFO } from '../../../game/execs';
 import { resultText } from '../../../game/investorday';
@@ -138,21 +138,6 @@ export function WhatMoved({ session, onNext }: { session: Session; onNext: () =>
 
 const STATUS: Record<string, string> = { running: 'Running', done: 'Done', failed: 'Failed', killed: 'Killed' };
 
-function effectLine(i: RecapItem): string {
-  const operating = Math.abs(i.revenue) >= 0.5 || Math.abs(i.eps) >= 0.005 || Math.abs(i.margin) >= 0.0005;
-  const parts =
-    operating || i.kind !== 'call'
-      ? [`${moneyDelta(i.revenue)} revenue`, `${dollarsDelta(i.eps)} EPS`, `${ptsDelta(i.margin)} margin`]
-      : [];
-  if (Math.abs(i.volume) >= 0.0005) parts.push(`${pctDelta(i.volume)} ${i.unitId ? 'unit ' : ''}volume`);
-  const cred = Math.round(i.credibility * 100);
-  if (cred !== 0) parts.push(`${cred > 0 ? '+' : '−'}${Math.abs(cred)} credibility`);
-  const mor = Math.round(i.morale ?? 0);
-  if (mor !== 0) parts.push(`${mor > 0 ? '+' : '−'}${Math.abs(mor)} morale`);
-  if (Math.abs(i.shares ?? 0) >= 0.0005) parts.push(`${pctDelta(i.shares ?? 0)} shares`);
-  return parts.length ? parts.join(', ') : 'No change to results';
-}
-
 /** "Your decisions at work": each active decision and initiative, measured against a replay without it. */
 export function DecisionsAtWork({ session, onNext }: { session: Session; onNext: () => void }) {
   const q = session.quarter - 1;
@@ -188,12 +173,10 @@ export function DecisionsAtWork({ session, onNext }: { session: Session; onNext:
                   {i.kind === 'team' ? <span className="chip running">Team</span> : null}
                   {i.by ? <span className="chip by" data-testid="by-exec">{i.by} on autopilot</span> : null}
                 </div>
-                <div className="recap-fx">
-                  {effectLine(i)} so far
+                <div className={`recap-price ${Math.abs(i.price) < 0.0005 ? 'muted' : i.price > 0 ? 'gain' : 'loss'}`} data-testid="recap-stock">
+                  {stockLine(i)}
                 </div>
-                <div className={`recap-price ${i.price >= 0 ? 'gain' : 'loss'}`}>
-                  {pctDelta(i.price)} on the stock price
-                </div>
+                {effectLine(i) ? <div className="recap-fx muted">{effectLine(i)}</div> : null}
               </div>
             ))}
           </div>

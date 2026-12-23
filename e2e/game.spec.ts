@@ -156,6 +156,7 @@ test('a decision card previews its effect and records the choice', async ({ page
   await expect(page.getByText('Decision 3 of 3')).toBeVisible();
   await expect(page.getByTestId('impact')).toContainText('EPS, next 4 quarters');
   await expect(page.getByTestId('impact')).toContainText('Likely Street reaction');
+  await expect(page.getByTestId('tradeoff')).toContainText('3 years');
   for (const t of ['3-year view', 'Revenue', 'EPS', 'Value']) await expect(page.getByTestId('long-view')).toContainText(t);
   const options = page.locator('.seg');
   expect(await options.count()).toBeGreaterThanOrEqual(2);
@@ -197,7 +198,7 @@ test('the quarter plays through guidance and "What moved the stock"', async ({ p
   await page.getByTestId('bridge-next').click();
   await expect(page.getByText('Your decisions at work')).toBeVisible();
   // The guide is measured like any other decision.
-  await expect(page.getByTestId('recap-item').filter({ hasText: 'Guidance: stretch' })).toBeVisible();
+  await expect(page.getByTestId('recap-item').filter({ hasText: 'Guidance: 3% over plan' })).toBeVisible();
 });
 
 test('a saved game resumes after a reload', async ({ page }) => {
@@ -362,7 +363,7 @@ test('the strategy slot starts an initiative, the briefing tracks it, and the re
   await page.getByTestId('close-quarter').click();
   await throughCall(page);
   const item = page.getByTestId('recap-item').filter({ hasText: 'Pricing excellence' });
-  await expect(item).toContainText(/revenue, .* EPS, .* margin/);
+  await expect(item).toContainText(/on the stock.*(EPS|margin|revenue).* so far/);
   await expect(item).toContainText('Running');
   await noSideways(page);
   await page.getByTestId('recap-next').click();

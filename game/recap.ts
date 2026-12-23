@@ -4,9 +4,11 @@
  * else, just that one choice taken back. The difference is its effect so far.
  */
 import { initiativeId, initiativeTitle, type Orders } from './initiatives';
-import { dollars, quarterShort } from './format';
+import { explainMove, type MoveCause } from '../engine/attribution';
+import { fairValuePerShare } from '../engine/street';
+import { dollars, dollarsDelta, moneyDelta, pctDelta, ptsDelta, quarterShort } from './format';
 import { postureDef } from './bu';
-import { COMPANY, closeQuarter, newSession, startNextQuarter, type QuarterLog, type Session } from './session';
+import { COMPANY, STREET, closeQuarter, newSession, startNextQuarter, type QuarterLog, type Session } from './session';
 import { defaultCall, guideDef, type CallLog } from './call';
 import { ANALYSTS } from './people';
 import { cashMoveText } from './treasury';
@@ -123,6 +125,8 @@ export interface RecapItem {
   volume: number;
   /** Stock price difference now (0.02 = +2%). */
   price: number;
+  /** The biggest reason for that difference, and whether it is at least half of it (missing in older saves). */
+  why?: { cause: StockCause; most: boolean };
   /** Credibility difference now (0.03 = +3 points on the 0–100 score). */
   credibility: number;
   /** Quarters measured. */
@@ -198,7 +202,7 @@ export function quarterTargets(log: QuarterLog): Target[] {
   if (call.guide !== DEFAULT_GUIDE) {
     const read = call.read === 'raise' ? ', read as a raise' : call.read === 'cut' ? ', read as a cut' : ', read as held';
     const g = call.nextGuidance !== undefined ? ` at ${dollars(call.nextGuidance)}` : '';
-    out.push({ id: `guide-${log.quarter}`, quarter: log.quarter, kind: 'guidance', title: `Guidance: ${guideDef(call.guide).label.toLowerCase()}${g}${read}`, m: { callQuarter: log.quarter, part: 'guide' } });
+    out.push({ id: `guide-${log.quarter}`, quarter: log.quarter, kind: 'guidance', title: `Guidance: ${guideDef(call.guide).label}${g}${read}`, m: { callQuarter: log.quarter, part: 'guide' } });
   }
   if (call.answers.length > 0 || call.tone !== 'balanced') {
     const said = call.answers.map((a) => `${a.kind} with ${ANALYSTS[a.analyst].name.split(' ')[0]}`).join(', ');
@@ -214,15 +218,74 @@ const ebitdaMargin = (s: Session) => {
   return r.income.adjustedEbitda / r.income.revenue;
 };
 
+const CAUSE_TEXT = {
+  earnings: 'earnings',
+  growth: 'the growth outlook',
+  mix: 'the business mix',
+  quality: 'EPS quality',
+  balanceSheet: 'the balance sheet',
+  credibility: 'credibility',
+  investorDay: 'your targets',
+  noise: 'investors’ reaction',
+} satisfies Partial<Record<MoveCause, string>>;
+export type StockCause = keyof typeof CAUSE_TEXT;
+
+/**
+ * Why the stock stands apart from the run without the choice: the Street's valuation inputs swapped from
+ * that run's to the real ones, a group at a time. What they don't explain is how investors reacted.
+ */
+export function stockCause(actual: Session, cf: Session): RecapItem['why'] {
+  const [a, b] = [cf.records.at(-1)!, actual.records.at(-1)!];
+  const priceReturn = b.price / a.price - 1;
+  if (Math.abs(priceReturn) < 0.0005) return undefined;
+  const fair = Math.log(fairValuePerShare(b.valuation, STREET).perShare / fairValuePerShare(a.valuation, STREET).perShare);
+  const sentimentMove = { reversion: 0, surprise: 0, noise: Math.log(1 + priceReturn) - fair, events: 0, news: 0 };
+  const parts = explainMove({ ...b, valuationBefore: a.valuation, priceReturn, sentimentMove }, STREET);
+  const top = parts.filter((p) => p.cause in CAUSE_TEXT).sort((x, y) => Math.sign(priceReturn) * (y.pct - x.pct))[0]!;
+  return { cause: top.cause as StockCause, most: top.pct / priceReturn >= 0.5 };
+}
+
+/** The stock effect first, with its main reason: "+7.7% on the stock, mostly from credibility". */
+export function stockLine(i: RecapItem): string {
+  if (Math.abs(i.price) < 0.0005) return 'No effect on the stock so far';
+  return `${pctDelta(i.price)} on the stock${i.why ? `, ${i.why.most ? 'mostly' : 'partly'} from ${CAUSE_TEXT[i.why.cause]}` : ''}`;
+}
+
+/** How big a change in each number has to be to matter about as much as the others: what ranks them. */
+const WEIGHT = { revenue: 25, eps: 0.02, margin: 0.003, volume: 0.01, credibility: 0.03, morale: 2, shares: 0.01 };
+const EFFECTS_SHOWN = 3;
+
+/** The two or three numbers a choice changed most. Zeros are left out; null when nothing moved. */
+export function effectLine(i: RecapItem): string | null {
+  const points = (x: number) => `${x > 0 ? '+' : '−'}${Math.abs(Math.round(x))}`;
+  const all: [keyof typeof WEIGHT, string][] = [
+    ['revenue', `${moneyDelta(i.revenue)} revenue`],
+    ['eps', `${dollarsDelta(i.eps)} EPS`],
+    ['margin', `${ptsDelta(i.margin)} margin`],
+    ['volume', `${pctDelta(i.volume)} ${i.unitId ? 'unit ' : ''}volume`],
+    ['credibility', `${points(100 * i.credibility)} credibility`],
+    ['morale', `${points(i.morale ?? 0)} morale`],
+    ['shares', `${pctDelta(i.shares ?? 0)} shares`],
+  ];
+  const size = (k: keyof typeof WEIGHT) => Math.abs(i[k] ?? 0) / WEIGHT[k];
+  const top = all
+    .filter(([, text]) => /[1-9]/.test(text))
+    .sort((a, b) => size(b[0]) - size(a[0]))
+    .slice(0, EFFECTS_SHOWN);
+  return top.length ? `${top.map(([, text]) => text).join(', ')} so far` : null;
+}
+
 /** The effect of one choice: actual minus the counterfactual, over the quarters since it was made. */
-export function measure(actual: Session, cf: Session, since: number, unitId?: string): Pick<RecapItem, 'revenue' | 'eps' | 'margin' | 'volume' | 'price' | 'credibility' | 'quarters' | 'morale' | 'shares'> {
+export function measure(actual: Session, cf: Session, since: number, unitId?: string): Pick<RecapItem, 'revenue' | 'eps' | 'margin' | 'volume' | 'price' | 'credibility' | 'quarters' | 'morale' | 'shares' | 'why'> {
   let revenue = 0;
   let eps = 0;
   for (let q = since; q < actual.quarter; q++) {
     revenue += actual.records[q]!.income.revenue - cf.records[q]!.income.revenue;
     eps += actual.records[q]!.income.adjustedEps - cf.records[q]!.income.adjustedEps;
   }
+  const why = stockCause(actual, cf);
   return {
+    ...(why ? { why } : {}),
     revenue,
     eps,
     margin: ebitdaMargin(actual) - ebitdaMargin(cf),

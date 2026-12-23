@@ -3,10 +3,10 @@ import type { Session } from '../../../game/session';
 import { COMPANY, STREET } from '../../../game/session';
 import { versus } from '../../../engine/street';
 import { GUIDES, defaultCall, guideDef, guideFor, type CallLog, type GuideId } from '../../../game/call';
-import { guidanceOutlook, guideVerdict } from '../../../game/guidance';
+import { guidanceOutlook, guideVerdict, riskWord } from '../../../game/guidance';
 import { ANALYSTS, callSummary, callWrap, credScore } from '../../../game/explain';
 import { openCommitments } from '../../../game/promises';
-import { dollars, grade, money, pctDelta, points, quarterShort, quarterTag } from '../../../game/format';
+import { capitalize, dollars, grade, money, pctDelta, points, quarterShort, quarterTag } from '../../../game/format';
 
 const READ_TEXT = { raise: 'a raise', hold: 'held', cut: 'a cut' } as const;
 
@@ -144,7 +144,7 @@ export function EarningsCall({ session, onFinish }: { session: Session; onFinish
               <span className="a">
                 {dollars(opt.nextGuidance)} <span className={`read ${opt.read}`}>{opt.read}</span>
                 <span className="g-label">
-                  {g.label}, {g.blurb}
+                  {row ? `${riskWord(row.beatChance)}, ${g.label}` : capitalize(g.label)}
                 </span>
               </span>
               <span className="guide-nums">
