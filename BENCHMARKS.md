@@ -103,7 +103,8 @@ Measured on the same Quick Play games as the players below.
 ## Quick Play players (game layer)
 
 Checked with game-level bots (`bots/players.ts`) that play full 5-year Quick Play tenures through the game's own
-session API against the three rivals: 300 games per player, the same seeds for every player. The **edge** is the
+session API against the three rivals: 300 games per player, the same seeds for every player. Deliberate play and autopilot play
+1,000 games for their own edges and win shares over the rivals, because one game's edge swings by about 11 pts a year. The **edge** is the
 player's annualized TSR minus the rivals' average, in pts a year. **Deliberate** play reads each card the way the
 decision screen shows it and takes the best option, keeps the strategy slots busy, guides with the usual cushion
 unless the CFO's read says it won't hold (more cushion) or isn't needed (none), and mixes its answers on the call. The balance report describes each player.
@@ -204,6 +205,10 @@ These are places where a target departs from the research or the research is not
    (65%) and doesn't chase boom-period rates (82–85%).
 
 ## Change log
+
+- Unit review pass (GAME_DESIGN.md §16): no target changed. The edges of deliberate play and autopilot (every team) are now measured
+  over 1,000 games instead of 300. Invest and Harvest depend on a unit's stage, programs pay about 10% less, and rivals improve
+  faster (`RIVAL_PROGRESS`).
 
 - Guidance that says something (GAME_DESIGN.md §10): the target for guiding on the CFO's read went from 50% to 60%. A raise
   you deliver or a warning that comes true wins 30% of the credibility left to win; a false alarm costs 25% of what you have.

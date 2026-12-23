@@ -33,8 +33,8 @@ export interface PostureDef {
   marketing: number;
   /** Annual growth it adds once it has fully worked, by the unit's stage when it was set. */
   trend: Record<Stage, number>;
-  /** Gross margin it adds once it has fully worked (Fix adds more the further the unit is behind). */
-  margin: number;
+  /** Gross margin it adds once it has fully worked, by stage (Fix adds more the further the unit is behind). */
+  margin: Record<Stage, number>;
 }
 
 const flat = (x: number): Record<Stage, number> => ({ emerging: x, growth: x, mature: x, declining: x });
@@ -43,23 +43,23 @@ export const POSTURES: PostureDef[] = [
   {
     id: 'invest',
     label: 'Invest',
-    blurb: 'More R&D, capex and marketing. Costs margin now; growth builds over two years, most in a unit that is already growing.',
+    blurb: 'More R&D, capex and marketing. Costs margin now; growth builds over two years.',
     rd: 1.25,
     capex: 1.2,
     marketing: 1.1,
-    trend: { emerging: 0.034, growth: 0.026, mature: 0.004, declining: 0.001 },
-    margin: 0,
+    trend: { emerging: 0.027, growth: 0.02, mature: 0.004, declining: 0.001 },
+    margin: { emerging: 0, growth: 0, mature: -0.006, declining: -0.01 },
   },
-  { id: 'maintain', label: 'Maintain', blurb: 'Budgets at the standing orders. Holds growth and margin where they are.', rd: 1, capex: 1, marketing: 1, trend: flat(0), margin: 0 },
+  { id: 'maintain', label: 'Maintain', blurb: 'Budgets at the standing orders. Holds growth and margin where they are.', rd: 1, capex: 1, marketing: 1, trend: flat(0), margin: flat(0) },
   {
     id: 'harvest',
     label: 'Harvest',
-    blurb: 'Cuts R&D, capex and marketing and runs for cash. Lifts margin this year; growth fades and takes years to rebuild. The Street marks the unit down at once.',
+    blurb: 'Cuts R&D, capex and marketing and runs for cash. The Street marks the unit down at once for the growth it will lose.',
     rd: 0.72,
     capex: 0.76,
     marketing: 0.88,
-    trend: { emerging: -0.045, growth: -0.035, mature: -0.022, declining: -0.005 },
-    margin: 0.007,
+    trend: { emerging: -0.06, growth: -0.05, mature: -0.03, declining: -0.004 },
+    margin: { emerging: -0.01, growth: -0.008, mature: 0, declining: 0.006 },
   },
   {
     id: 'fix',
@@ -69,11 +69,25 @@ export const POSTURES: PostureDef[] = [
     capex: 1,
     marketing: 1,
     trend: flat(-0.006),
-    margin: 0.006,
+    margin: flat(0.006),
   },
-  { id: 'exit', label: 'Exit', blurb: 'Flags the unit for sale. Runs as Maintain for now: selling or spinning it off comes in a later update.', rd: 1, capex: 1, marketing: 1, trend: flat(0), margin: 0 },
+  { id: 'exit', label: 'Exit', blurb: 'Flags the unit for sale. Runs as Maintain for now: selling or spinning it off comes in a later update.', rd: 1, capex: 1, marketing: 1, trend: flat(0), margin: flat(0) },
 ];
 export const postureDef = (id: Posture) => POSTURES.find((p) => p.id === id)!;
+
+/** What Invest or Harvest does in a unit at this stage: the same posture pays in one unit and costs in another. */
+export function postureFit(id: Posture, stage: Stage): { good: boolean; text: string } | null {
+  if (id !== 'invest' && id !== 'harvest') return null;
+  const def = postureDef(id);
+  const pt = (x: number) => { const n = Number(Math.abs(x * 100).toFixed(1)); return `${n} ${n === 1 ? 'pt' : 'pts'}`; };
+  const growing = stage === 'growth' || stage === 'emerging';
+  if (id === 'invest')
+    return growing
+      ? { good: true, text: `Fits here: the unit is growing, and the money builds about ${pt(def.trend[stage])} more growth a year.` }
+      : { good: false, text: `Poor fit: the unit is ${stage}, so there’s little growth to win, and spare capacity costs about ${pt(def.margin[stage])} of gross margin.` };
+  if (stage === 'declining') return { good: true, text: `Fits here: growth has gone, so there’s little to lose, and gross margin rises about ${pt(def.margin[stage])}.` };
+  return { good: false, text: `Poor fit: the unit still grows, and this costs about ${pt(def.trend[stage])} of growth a year${def.margin[stage] ? ` and ${pt(def.margin[stage])} of gross margin` : ''}.` };
+}
 
 /** Fix: the charge up front and the program cost each quarter of its first year, as shares of unit revenue. */
 export const FIX_CHARGE = 0.02;
@@ -84,7 +98,7 @@ export const FIX_TARGET_MARGIN = 0.23;
 /** How fast growth builds or fades toward the posture's level, and margin likewise, per quarter. */
 const TREND_SPEED = 0.12;
 const MARGIN_SPEED = 0.25;
-/** Margin won by Harvest or Fix wears off slowly once you stop. */
+/** Margin won by Harvest or Fix wears off slowly once you stop; a posture in the wrong unit costs margin as fast as a good one adds it. */
 const MARGIN_FADE = 0.05;
 
 export type BudgetKey = 'rd' | 'capex' | 'marketing';
@@ -239,11 +253,11 @@ export function withPostures(policy: Policy, book: BuBook): Policy {
 }
 
 /** Where a posture takes a unit's margin once it has worked. */
-export function marginGoal(state: CompanyState, id: string, posture: Posture): number {
+export function marginGoal(state: CompanyState, id: string, posture: Posture, stage: Stage): number {
   const def = postureDef(posture);
-  if (posture !== 'fix') return def.margin;
+  if (posture !== 'fix') return def.margin[stage];
   const margin = ttmUnit(state, id, 'ebitda') / Math.max(1e-9, ttmUnit(state, id, 'revenue'));
-  return def.margin + FIX_GAP_SHARE * clamp(FIX_TARGET_MARGIN - margin, 0, 0.1);
+  return def.margin[stage] + FIX_GAP_SHARE * clamp(FIX_TARGET_MARGIN - margin, 0, 0.1);
 }
 
 /**
@@ -258,10 +272,10 @@ export function applyBook(book: BuBook, state: CompanyState, d: Decisions, quart
     if (!b) continue;
     const def = postureDef(b.posture);
     const trend = b.trend + TREND_SPEED * (def.trend[b.stage] - b.trend);
-    const goal = marginGoal(state, u.id, b.posture);
+    const goal = marginGoal(state, u.id, b.posture, b.stage);
     // A fix aims at what is still left to fix, so it never gives back what it has won.
     const target = b.posture === 'fix' ? Math.max(b.margin, goal) : goal;
-    const margin = b.margin + (target > b.margin ? MARGIN_SPEED : MARGIN_FADE) * (target - b.margin);
+    const margin = b.margin + (target > b.margin || target < 0 ? MARGIN_SPEED : MARGIN_FADE) * (target - b.margin);
     next[u.id] = { ...b, budget: budgetStep(b), trend, margin };
     const age = quarter - b.since;
     const starting = age === 0 && b.since >= 0;

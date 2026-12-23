@@ -2,6 +2,7 @@
  * The core pass 2 playtest's known issues (GAME_DESIGN.md §16), fixed after M2: option order,
  * deliberate play vs the rivals, and the R&D level as an opening decision.
  */
+import { breathe } from './breathe';
 import { describe, expect, it } from 'vitest';
 import { defaultEngineParams as P, defaultStreetParams as SP } from '../data/industrial';
 import { baselineDecisions, playQuarter } from '../engine/sim';
@@ -115,16 +116,18 @@ describe('2. deliberate play beats the rivals; autopilot, random and fixed rules
     }
   });
 
-  it('over the same worlds, deliberate play beats autopilot, random play and the first option everywhere', () => {
+  it('over the same worlds, deliberate play beats autopilot, random play and the first option everywhere', async () => {
     const seeds = Array.from({ length: 30 }, (_, i) => 700 + i);
     const d = runPlayer(deliberate(), seeds);
     const mean = (rs: { edge: number }[]) => rs.reduce((a, r) => a + r.edge, 0) / rs.length;
     expect(mean(d)).toBeGreaterThan(0);
     for (const p of [autopilot, random, positional(0, 'First')]) {
+      await breathe();
       const rs = runPlayer(p, seeds);
       expect(headToHead(d, rs), p.name).toBeGreaterThanOrEqual(0.6);
       expect(mean(rs), p.name).toBeLessThan(mean(d));
     }
+    await breathe();
     // Autopilot is only as good as the team running it (M4): a weak team loses to the rivals, a strong one roughly keeps up.
     const weak = mean(runPlayer({ ...autopilot, start: { team: 'weak' } }, seeds));
     const strong = mean(runPlayer({ ...autopilot, start: { team: 'strong' } }, seeds));

@@ -704,6 +704,8 @@ export function openingPlayer(choice: string, name: string): Player {
 
 export interface PlayerReport {
   games: number;
+  /** Careful play and autopilot over every game played, for their edges over the rivals. */
+  edges: PlayStats[];
   rows: { stats: PlayStats; h2h: number; group: 'reference' | 'baseline' | 'rule' | 'call' }[];
   /** The pure call styles and the deliberate mix, with any dominant one. */
   call: { rows: { stats: PlayStats; h2h: number }[]; dominant: string | null };
@@ -722,11 +724,21 @@ export interface PlayerReport {
   values: Record<string, number>;
 }
 
+/** The players whose edge over the rivals is judged on its own, not game by game against another player. */
+const autoTeam = (team: 'strong' | 'weak'): Player => ({ ...autopilot, name: `Autopilot, ${team} team`, start: { team } });
+const edgePlayers = (): Player[] => [deliberate(), autopilot, autoTeam('strong'), autoTeam('weak')];
+
+/**
+ * More games for the edges over the rivals. One game's edge swings by about 11 pts a year, so over 300
+ * games the average is only good to about 0.6; comparisons on the same seeds are far steadier.
+ */
+export const edgeRuns = (seeds: number[]): Map<string, PlayResult[]> => new Map(edgePlayers().map((p) => [p.name, runPlayer(p, seeds)]));
+
 /**
  * Every player over the same seeds: the numbers behind the Quick Play checks in BENCHMARKS.md. `done` holds games already played (by player
- * name, in seed order) and collects the rest, so a run can be split across processes.
+ * name, in seed order) and collects the rest, so a run can be split across processes. `more` adds games for the edges over the rivals.
  */
-export function playerReport(games: number, seedBase: number, done: Map<string, PlayResult[]> = new Map()): PlayerReport {
+export function playerReport(games: number, seedBase: number, done: Map<string, PlayResult[]> = new Map(), more: Map<string, PlayResult[]> = new Map()): PlayerReport {
   const seeds = Array.from({ length: games }, (_, i) => seedBase + i);
   const run = (p: Player) => {
     const rs = done.get(p.name) ?? runPlayer(p, seeds);
@@ -756,7 +768,7 @@ export function playerReport(games: number, seedBase: number, done: Map<string, 
   const wfSet = [chro, ...planRules];
   const postureSet = Object.entries(POSTURE_RULES).map(([name, rule]) => run(deliberate({ name, postures: rule })));
   const maintain = postureSet[0]!.rs;
-  const autoTeams = [run({ ...autopilot, name: 'Autopilot, strong team', start: { team: 'strong' } }), run({ ...autopilot, name: 'Autopilot, weak team', start: { team: 'weak' } })];
+  const autoTeams = [run(autoTeam('strong')), run(autoTeam('weak'))];
   const upgrade = run(teamPlayer('Upgrade the weak seats', upgradeTeam));
   const hiring = Object.entries(TEAM_RULES).map(([name, rule]) => run(teamPlayer(name, rule)));
   const teamSet = [{ name: 'Keep the team', rs: ref.rs }, upgrade, ...hiring];
@@ -774,6 +786,8 @@ export function playerReport(games: number, seedBase: number, done: Map<string, 
   const cons = rules.find((x) => x.name === 'Always conservative')!.rs;
   const share = (rs: PlayResult[], f: (r: PlayResult) => boolean) => rs.filter(f).length / rs.length;
   const drivers = varianceShares(ref.rs.map((r) => r.splits));
+  const edges = edgePlayers().map((p) => playStats(p.name, [...done.get(p.name)!, ...(more.get(p.name) ?? [])]));
+  const edge = (name: string) => edges.find((x) => x.name === name)!;
   const values = {
     playEpsVarShare: drivers.eps,
     playSentimentVarShare: sentimentShare(drivers),
@@ -782,10 +796,10 @@ export function playerReport(games: number, seedBase: number, done: Map<string, 
     slowdownShare: share(ref.rs, (r) => r.slowdown),
     fedBothWays: share(ref.rs, (r) => r.hikes > 0 && r.cuts > 0),
     rivalTsr: percentile(ref.rs.flatMap((r) => r.rivalTsrs), 0.5),
-    deliberateEdge: stat('Deliberate').medianEdge,
-    deliberateWin: stat('Deliberate').winShare,
-    autopilotEdge: stat('Autopilot').medianEdge,
-    autopilotWin: stat('Autopilot').winShare,
+    deliberateEdge: edge('Deliberate').medianEdge,
+    deliberateWin: edge('Deliberate').winShare,
+    autopilotEdge: edge('Autopilot').medianEdge,
+    autopilotWin: edge('Autopilot').winShare,
     randomEdge: stat('Random').medianEdge,
     randomWin: stat('Random').winShare,
     // Guiding conservatively is what deliberate play mostly does: compare it only with the other rules.
@@ -809,8 +823,8 @@ export function playerReport(games: number, seedBase: number, done: Map<string, 
     // Only a fixed pattern counts as dominant; the unit-by-unit review (which adapts) may be the best way to run it.
     postureDominant: dominantOf(postureSet) ? 1 : 0,
     postureH2hMin: Math.min(...postureSet.map((x) => headToHead(ref.rs, x.rs))),
-    autopilotStrongEdge: playStats('', autoTeams[0]!.rs).meanEdge,
-    autopilotWeakEdge: playStats('', autoTeams[1]!.rs).meanEdge,
+    autopilotStrongEdge: edge('Autopilot, strong team').meanEdge,
+    autopilotWeakEdge: edge('Autopilot, weak team').meanEdge,
     hiringDominant: dominantOf(teamSet) ? 1 : 0,
     upgradeWin: headToHead(upgrade.rs, ref.rs),
     morale: stat('Deliberate').morale,
@@ -820,6 +834,7 @@ export function playerReport(games: number, seedBase: number, done: Map<string, 
   };
   return {
     games,
+    edges,
     rows,
     call: { rows: callSet.map((x) => ({ stats: playStats(x.name, x.rs), h2h: headToHead(ref.rs, x.rs) })), dominant: dominantOf(callSet) },
     opening: { rows: openings.map((x) => ({ stats: playStats(x.name, x.rs), h2hKeep: headToHead(x.rs, keep) })), dominant: dominantOf(openings) },

@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { COMPANY, forecast, type Session } from '../../../game/session';
-import { POSTURES, STAGE_LABEL, buAdvice, buStats, budgetShift, isReviewQuarter, postureDef, stageNow, type BuStats, type Posture } from '../../../game/bu';
+import { POSTURES, STAGE_LABEL, buAdvice, buStats, budgetShift, isReviewQuarter, postureDef, postureFit, stageNow, type BuStats, type Posture } from '../../../game/bu';
 import { money, moneyDelta, multiple, pct, pctDelta, quarterLabel, quarterTag } from '../../../game/format';
 import { Icon, Voice } from '../components/bits';
 
@@ -95,13 +95,14 @@ export function UnitReview({ session, onBack, onSet }: { session: Session; onBac
       <div className="page">
         <h1>Which units get the money?</h1>
         <p className="small muted">
-          Set once a year. A posture moves the unit’s budgets over about a year, and its growth and margin over two. The Street values the company as the sum of its units, so a mix that grows faster and earns more is worth a higher multiple.
+          Set once a year. The same posture pays in one unit and costs in another, so go by each unit’s stage. Budgets move over about a year, growth and margin over two. The Street values the company as the sum of its units, so a mix that grows faster and earns more is worth a higher multiple.
         </p>
         {stats.map((b) => {
           const posture = s.postures[b.id]!;
           const def = postureDef(posture);
           const x = budgetShift(s.state, s.policy, b.id, posture);
           const advice = buAdvice(s, b.id);
+          const fit = postureFit(posture, stageNow(s, b.id));
           return (
             <section className="panel bu-card" key={b.id} aria-label={b.name} data-testid="review-unit" data-unit={b.id}>
               <div className="bu-head">
@@ -120,6 +121,11 @@ export function UnitReview({ session, onBack, onSet }: { session: Session; onBac
                 ))}
               </div>
               <p className="small">{def.blurb}</p>
+              {fit ? (
+                <p className={`small ${fit.good ? 'gain' : 'loss'}`} data-testid="posture-fit">
+                  {fit.text}
+                </p>
+              ) : null}
               <p className="small muted bu-foot" data-testid="budget-shift">
                 A year, against Maintain: R&amp;D {plus(x.rd)}, capex {plus(x.capex)}, marketing {plus(x.marketing)}
                 {x.charge ? `, and a ${money(x.charge)} charge this quarter` : ''}.

@@ -16,7 +16,9 @@ Tick an item when it's merged, with the PR number. Don't delete old entries.
 
 - [x] Stock graph (PR #19): one white line, the rivals' average as one faint labeled line, and nothing else but the scale,
       the price tag and the earnings markers.
-- [ ] Unit reviews and careful play's edge.
+- [x] Unit reviews: one by one beats "invest, then harvest the last two years" in 59% of games (was 43%), and every other pattern.
+- [ ] Careful play: 3.8 points a year at the median over 1,000 games (was 4.9 on the same games; the old 3.9 was a lucky-low sample).
+      Closer to 3, not there. The CFO's read is unchanged at 62%.
 
 ## 2026-12-23: careful play and rounding
 
