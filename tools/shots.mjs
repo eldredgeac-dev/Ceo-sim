@@ -84,6 +84,9 @@ try {
     await tap('decision-card');
     await snap('decision');
     await page.getByRole('button', { name: /back/i }).first().click();
+    await page.getByTestId('decision-card').filter({ hasText: 'of bonds come due' }).click(); // the first bond, always Y2 Q2
+    await snap('bond');
+    await page.getByRole('button', { name: /back/i }).first().click();
     await tap('strategy-card');
     await snap('strategy');
     await page.getByRole('button', { name: /back/i }).first().click();

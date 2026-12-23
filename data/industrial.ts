@@ -123,6 +123,9 @@ export const defaultEngineParams: EngineParams = {
   capacityMarginPenalty: 0.3,
   taxRateVol: 0.005,
   baseSpread: 0.015,
+  bondTermPremium: 0.0025, // small, so bond or loan turns on where rates go next
+  junkStart: 2.8,
+  junkSpread: 0.01,
   debtDragStart: 1.75,
   debtDrag: 0.025,
   maxLeverageForBuybacks: 2.4,

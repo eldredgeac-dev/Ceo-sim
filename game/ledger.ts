@@ -133,7 +133,7 @@ function advance(r: Runs, s: Session, key: string, from: number, m: Mutation): S
 function runsFor(s: Session): Runs {
   const r: Runs = runs && sameStart(runs, s) ? { ...runs, by: new Map(runs.by), plans: new Map(runs.plans), briefings: [...runs.briefings] } : { seed: s.seed, history: [], briefings: [], actual: undefined as unknown as Session, by: new Map(), plans: new Map() };
   for (let q = r.history.length; q < s.quarter; q++) {
-    const b = q === 0 ? newSession(s.seed, s.history[0]!.cards) : startNextQuarter(r.actual, s.history[q]!.cards);
+    const b = q === 0 ? newSession(s.seed, s.history[0]!.cards, { bonds: !!s.state.bonds }) : startNextQuarter(r.actual, s.history[q]!.cards);
     r.briefings.push(b);
     r.actual = playLogged(b, s.history[q]!);
   }

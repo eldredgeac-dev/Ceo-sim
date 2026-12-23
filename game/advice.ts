@@ -117,6 +117,30 @@ export const ADVICE: Record<string, Partial<Record<Role, Lines>>> = {
     },
   },
 
+  refinance: {
+    cfo: {
+      loan: ['Take the loan. I’d rather float down with the Fed than lock this rate in for ten years.', 'The bank is cheaper today, and I can move it into a bond when rates come to us.'],
+      repay: ['Use the spare cash. Every dollar we repay is one less to refinance in a bad year.', 'Pay down what we can. The interest we save is the surest return on my desk.'],
+      pass: ['Lock it in. I can plan ten years around a fixed coupon, and I can’t plan one around the Fed.', 'Sell the bond. The extra we pay over a loan is cheap insurance.'],
+    },
+    coo: {
+      loan: 'If the loan is cheaper, take it. I can find uses for the difference in every plant.',
+      repay: 'Clear it. Every dollar of interest is a dollar my maintenance crews don’t see.',
+      pass: 'Fix the rate and leave it alone. I don’t want a Fed meeting deciding my capital budget.',
+    },
+  },
+  dividend: {
+    cfo: {
+      up: 'We cover this with room to spare, and income funds pay up for a payout they can count on.',
+      any: 'I’d set it here. It leaves enough cash for the debt and the programs we’ve already promised.',
+      pass: 'Leave the payout. A dividend only makes news when it surprises people.',
+    },
+    coo: {
+      any: 'Fine by me, as long as the equipment budget is counted before the checks go out.',
+      pass: 'Keep it where it is. I’ve planned my capital projects around that number.',
+    },
+  },
+
   // ---------------------------------------------------------------- customers
   keyCustomer: {
     cmo: { match: 'Match it. Winning back an account this size takes years, and we’d pay more than 8% to do it.', pass: 'Let them walk. An account that shops us every year ties up my best people.' },

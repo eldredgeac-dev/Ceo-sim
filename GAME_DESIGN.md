@@ -476,7 +476,21 @@ marks autopilot calls with the exec who made them.
   engineered it starts to discount, fully by 75%: 5% growth that is all buybacks and tax costs half a turn. It shows as
   "Low-quality EPS" in "What moved the stock" and on the Street tab, and once half the growth is engineered an analyst asks about it.
 - **Macro cycle and rates:** a hidden expansion → late → recession → recovery cycle, with some soft landings. Most 5-year tenures see a slowdown or a recession. The Fed steps toward a target rate for each phase, up and down. Rates drive borrowing costs, multiples and bank interest income.
-- **Capital structure:** credit rating, bond maturities, buybacks, dividends.
+- **Capital structure (as built in M5, `game/capital.ts`, `engine/accounting.ts`):** all of it runs on the cards you already get.
+  - **You inherit three bonds** at fixed rates, $2.1B of your $3B of debt: $800M at 4.25% due Y2 Q2, $700M at 5% due Y3 Q4 and $600M
+    at 5.5% due Y5 Q2. The rest is bank loans, whose rate follows the Fed and your debt every quarter.
+  - **When a bond comes due,** a card takes the core-lever slot: a new 10-year bond (the default), a bank loan that starts a quarter point
+    cheaper but floats, or repayment from spare cash. The rate quoted is the rate you get. The card says where rates usually go from
+    this point in the economic cycle: over 100 test games, interest came out lower with the bond 71% of the time in a recovery, and with
+    the loan 91% of the time late in an expansion. In an expansion or a recession it is closer (the loan wins about 6 in 10).
+  - **Your credit rating prices it.** Lenders charge more past 2x net debt/EBITDA, twice as much more in a recession, and a new bond
+    costs another point once you lose investment grade at 2.8x (BB). A change of rating shows on "How the business did".
+  - **Repaying debt** goes to the bank loans first, then to the next bond to come due.
+  - **The dividend card is back.** A raise lifts the stock a little. A cut costs three times as much, and 2 points of credibility.
+  - **Buybacks** stay on the spare-cash and borrow-to-buy-back cards, and the CFO still handles spare cash if you don't.
+  - The Company tab's **Debt and dividend** panel shows the rating, how much more you could borrow before a junk rating, today's rate, each
+    bond and its due date, and the dividend.
+  - Games saved before M5 keep all their debt floating, so they play on as they were.
 - **Heavy debt (as built, `nextPricedLeverage` in `engine/street.ts`, `debtGrowthDrag` in `engine/accounting.ts`):** past 1.75x net
   debt/EBITDA the multiple falls, and rivals with cash out-invest you: 2.5% less growth a year for each turn above, in expansions and
   recoveries. The Street is slow to notice new debt (2% of the gap a quarter) and slow to forgive it, so much of the bill lands on the
@@ -531,7 +545,7 @@ Channel stuffing, aggressive accounting estimates, deferred maintenance capex, c
 | **Choices → EPS → stock** | One chain from choices to the price (§3b) | EPS by choice, price = EPS × P/E, each choice's mark on the company, fundamentals checks. *Built* |
 | **Core pass** | Make choices count before M5 (§16) | Programs that pay back, an early read for guidance, people plan on demand, leaner deck. *Built* |
 | **Strategy depth** | Variety pays, deals need digesting, promises get judged | Freshness, price fatigue, integration load, Investor Day. *Built* (§3a, §7.3, §10) |
-| M5 | Capital structure + macro | Bonds, ratings, buybacks, dividends |
+| M5 | Capital structure + macro | Bonds, ratings, buybacks, dividends (§10). *Built* |
 | M6 | R&D → new BU, divestitures (Exit gets a buyer) | |
 | M7 | M&A (3 tiers, financing mix, integration, goodwill) | |
 | M8 | Tech, staples and bank sectors | |
@@ -624,7 +638,7 @@ conservatively beat careful guiding, the people plan rarely mattered, and a few 
   for lowballing.
 - **The people plan is on demand** (§6.4).
 - **Cards that moved neither EPS nor the stock are out of the deck:** the dividend lever, pension, refinancing, tax
-  audit, patent suit and the chief chemist. The dividend, pension and refinancing cards return with M5's capital structure.
+  audit, patent suit and the chief chemist. The dividend and refinancing cards came back with M5; the pension card is still out.
 - **No more near-zero stocks.** A levered company that still earned over $1 a share could fall to $0.70. Equity now keeps
   at least 20% of the business's value (`distressFloor`).
 - **More slack.** Careful play beats the rivals in 65.0% of games by 3.2 pts a year (was 60.3%), autopilot in 46.3%.
@@ -748,6 +762,13 @@ From the full report (300 games a player, the same seeds):
 - After guidance there are two screens, not five: the business, then whether your decisions are paying off, with the stock last (§3b).
 - Programs show their plan against what happened. The older screens' detail moved to the Company and Team tabs.
 - No rule or balance number changed.
+
+### M5: bonds, credit rating, dividend (Dec 2026)
+- Kept small on purpose: no new screen and no extra card slot. The rules are in §10.
+- **Tuned:** a bond first cost 0.75 points over a loan, and the loan won 82% of games. At a quarter point the choice turns on the economy.
+- **Balance:** 61 of 62 checks pass, as before. The CFO's read is back over its target (62.7%). **Now missing:** reviewing each unit
+  beats "feed growth, fix the rest" in only 44.0% of games (target 50%, was 51.3%), though its average edge is still slightly higher.
+- **Known limit:** bond or loan is worth about $5M to $20M of interest over a tenure, a cent or two of EPS a year at most.
 
 ## 17. Open questions
 - Working title: *The Street*, *Beat & Raise* or *Consensus*?

@@ -41,6 +41,7 @@ export const STANCE: Record<string, Partial<Record<Role, Stance>>> = {
   // The CFO's line follows leverage: pay debt down above 2x, buy back below.
   spareCash: { cfo: (c, v) => c === (v.voices[0]!.text.startsWith('We’re above') ? 'paydown' : 'buyback'), cto: ['pass'] },
   leveredBuyback: { cfo: any },
+  refinance: { cfo: ['pass'], coo: ['loan'] },
   dividend: { cfo: (c, v) => c !== 'pass' && Number(c.slice(1)) * 100 >= Number(/(\d+)%/.exec(v.passLabel)?.[1] ?? 0) },
   // Situations
   keyCustomer: { cmo: ['service'], cfo: ['service', 'pass'] },

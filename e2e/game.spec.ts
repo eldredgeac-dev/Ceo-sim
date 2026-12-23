@@ -168,7 +168,7 @@ test('the quarter plays through guidance and "What moved the stock"', async ({ p
   await start(page);
   await page.getByTestId('close-quarter').click();
   await expect(page.getByText('Q1 results: set guidance')).toBeVisible();
-  await expect(page.getByTestId('call-eps')).toContainText(/beat|miss/);
+  await expect(page.getByTestId('call-eps')).toContainText(/beat|miss|in line/);
   // The outlook: the CFO's range and the signals behind next quarter.
   await expect(page.getByTestId('cfo-range')).toHaveText(/^\$\d+\.\d{2}–\$\d+\.\d{2}$/);
   // Four guides, each read as raise / hold / cut, with the odds of beating it.
@@ -234,7 +234,7 @@ test('tabs open, and Team can start a new game', async ({ page }) => {
   const nav = page.getByRole('navigation', { name: 'Sections' });
   for (const [tab, text] of [
     ['Decisions', 'Standing orders on autopilot'],
-    ['Company', 'Balance sheet'],
+    ['Company', 'Debt and dividend'],
     ['Street', 'Sandbagging discount'],
     ['Team', 'Your executive team'],
   ] as const) {
@@ -592,4 +592,22 @@ test('the annual unit review sets postures, and the unit cards show them', async
   await noSideways(page);
   await page.getByTestId('bridges-link').click();
   await expect(page.getByTestId('eps-bridge')).toBeVisible();
+});
+
+test('a bond comes due in Year 2, Q2: the card quotes the rate, and the Company tab shows the debt', async ({ page }) => {
+  await start(page, 5);
+  const company = () => page.getByRole('navigation', { name: 'Sections' }).getByRole('button', { name: 'Company' }).click();
+  await company();
+  await expect(page.getByTestId('debt-stack')).toContainText('$800M bond');
+  await expect(page.getByTestId('debt-stack')).toContainText('Y2 Q2');
+  await noSideways(page);
+  await page.getByRole('navigation', { name: 'Sections' }).getByRole('button', { name: 'Briefing' }).click();
+  for (let q = 0; q < 5; q++) await playQuarter(page);
+  await page.getByTestId('decision-card').filter({ hasText: 'of bonds come due' }).click();
+  await expect(page.getByText(/New bond at \d\.\d%/).first()).toBeVisible();
+  await noSideways(page);
+  await page.locator('.btn-outline').click();
+  await playQuarter(page);
+  await company();
+  await expect(page.getByTestId('debt-stack')).toContainText('After your term');
 });

@@ -6,7 +6,7 @@
 import { revenueBridge } from '../engine/bridge';
 import type { PeriodPoint } from '../engine/types';
 import { roundToSum } from './bridges';
-import { epsDelta, money, moneyDelta, pct, pctDelta, ptsDelta, dollars, quarterTag } from './format';
+import { creditRating, epsDelta, money, moneyDelta, pct, pctDelta, ptsDelta, dollars, quarterTag } from './format';
 import type { Kpi } from './kpis';
 import { epsOf, grossProfit, operatingProfit } from './ledger';
 import type { RecapItem } from './recap';
@@ -77,7 +77,7 @@ export function businessView(s: Session): BusinessView {
   /** Sales by volume, price and deals, rounded so that they add up to the sales line. */
   const sales = (from: PeriodPoint) => {
     const b = revenueBridge(from, now);
-    const total = Math.round(now.revenue - from.revenue);
+    const total = Math.round(now.revenue - from.revenue) + 0; // no negative zeros
     const [volume, price, acquired] = roundToSum([b.volume, b.price, b.acquisitions], total, 1) as [number, number, number];
     return { total, volume, price, acquired };
   };
@@ -142,6 +142,11 @@ export function businessView(s: Session): BusinessView {
       const you = none && mine ? delta(mine.ebit / mine.revenue - none.ebit / none.revenue, ptsDelta) : null;
       return `${u.label} margin fell ${u.marginChange.text.slice(1)} in a year, to ${u.margin}.${you ? (you.tone === 'muted' ? ' None of it comes from your choices.' : ` Your choices account for ${you.text}.`) : ''}`;
     });
+  const [was, is] = [s.records[q - 1], s.records[q]!].map((r) => r && creditRating(r.netDebtToEbitda));
+  if (was && is && was !== is) {
+    const down = s.records[q]!.netDebtToEbitda > s.records[q - 1]!.netDebtToEbitda;
+    watch.push(`Your credit rating ${down ? 'fell' : 'rose'} from ${was} to ${is}. New debt costs ${down ? 'more' : 'less'}.`);
+  }
   return { story: businessStory(rows, now.revenue / ago.revenue - 1), rows, next, units, watch, sinceFirst: q > 0 && q < 4 };
 }
 

@@ -3,6 +3,8 @@
  * lever. Standing orders change the autopilot's policy; one-offs change only this quarter.
  */
 import { spareCashOf } from './treasury';
+import { RATE_OUTLOOK, maturing } from './capital';
+import { bondRate, loanRate } from '../engine/accounting';
 import { Rng } from '../engine/rng';
 import { minOperatingCash, netDebt, ttmEbitda } from '../engine/metrics';
 import type { CompanyState, Decisions } from '../engine/types';
@@ -24,6 +26,7 @@ export type CardKind =
   | 'restructure'
   | 'spareCash'
   | 'leveredBuyback'
+  | 'refinance'
   | 'dividend';
 
 export interface CardOption {
@@ -49,6 +52,10 @@ export interface CardView {
   suggested?: string;
   /** The do-nothing button. */
   passLabel: string;
+  /** What the forecast compares with, where the do-nothing button isn't a pass. */
+  versus?: string;
+  /** A risk of an option that is plain from its terms, whatever the exec can see. */
+  plainRisk?: Record<string, string>;
   /** What "pass" means, shown on the briefing once chosen. */
   passSummary: string;
   voices: { who: PersonId; text: string }[];
@@ -65,6 +72,13 @@ interface CardDef {
   applyPolicy?(c: CardState, choice: string, policy: Policy, state: CompanyState): void;
   applyQuarter?(c: CardState, choice: string, d: Decisions, state: CompanyState, s: Session): void;
 }
+
+/** The stock's move for a change of 1 in the payout ratio: a raise is welcome, a cut hurts three times as much. */
+const DIVIDEND_RAISE = 0.06;
+const DIVIDEND_CUT = 0.18;
+
+/** Spare cash that can go toward a bond that comes due ($M). */
+export const refinanceCash = (s: Session, due: number) => Math.min(due, spareCashOf(s.state));
 
 const unitName = (id?: string) => COMPANY.units.find((u) => u.id === id)?.name ?? '';
 const unitShort = (id?: string) => COMPANY.units.find((u) => u.id === id)?.short ?? '';
@@ -474,6 +488,46 @@ export const CARD_DEFS: Record<CardKind, CardDef> = {
     },
   },
 
+  // Dealt by itself, in the quarter a bond comes due (drawCards).
+  refinance: {
+    priority: () => 0,
+    view: (s, c) => {
+      const due = c.amount ?? 0;
+      const old = maturing(s.state)[0];
+      const [bond, loan] = [bondRate(s.state, ENGINE), loanRate(s.state, ENGINE)];
+      const cash = refinanceCash(s, due);
+      const point = due * 0.01;
+      return {
+        title: `${money(due)} of bonds come due`,
+        subtitle: `New 10-year money costs ${pctText(bond)}${old ? `; the old bond paid ${pctText(old.rate)}` : ''}.`,
+        context: 'One-off: it has to be replaced or repaid this quarter',
+        headline: `Refinance ${money(due)} of bonds`,
+        body: `A new bond locks in ${pctText(bond)} for ten years: ${money(due * bond)} of interest a year${old ? `, against ${money(due * old.rate)} on the old one` : ''}. A bank loan costs ${pctText(loan)} today and moves with the Fed and your debt. ${RATE_OUTLOOK[s.state.regime]}${cash >= 100 && cash < due ? ` You have ${money(cash)} of spare cash to repay part of it.` : ''}`,
+        question: 'Instead of a new bond',
+        options: [
+          { id: 'loan', label: 'Bank loan', action: 'Take a bank loan', note: `${money(due * loan)} of interest a year at today’s rate, ${money(due * (bond - loan))} less than the bond. Each point the Fed moves changes it by ${money(point)} a year.` },
+          ...(cash >= 100 ? [{ id: 'repay', label: cash >= due ? 'Repay it' : `Repay ${money(cash)}`, action: `Repay ${money(cash)} from cash`, note: cash >= due ? `Saves ${money(due * bond)} of interest a year. The cash can’t go anywhere else.` : `Saves ${money(cash * bond)} of interest a year. The other ${money(due - cash)} goes into a new bond at ${pctText(bond)}.` }] : []),
+        ],
+        versus: 'a new bond',
+        plainRisk: { loan: 'If the Fed raises rates, this costs more than the bond' },
+        passLabel: `New bond at ${pctText(bond)}`,
+        passSummary: `New 10-year bond at ${pctText(bond)}`,
+        voices: [
+          { who: 'cfo', text: 'A loan is a bet that rates fall. A bond means I stop caring where they go, and I like not caring.' },
+          { who: 'coo', text: 'Take whatever’s cheapest this year, and leave our cash alone. I have a paint line waiting for it.' },
+        ],
+      };
+    },
+    applyQuarter: (c, choice, d, _state, s) => {
+      if (choice === 'loan') (d.extras ??= {}).refinance = { to: 'loan' };
+      if (choice === 'repay') {
+        const repay = refinanceCash(s, c.amount ?? 0);
+        d.debtChange -= repay;
+        (d.extras ??= {}).refinance = { to: 'bond', repay };
+      }
+    },
+  },
+
   dividend: {
     priority: (s) => (s.quarter % 4 === 0 ? 3 : 0),
     view: (s) => {
@@ -483,7 +537,7 @@ export const CARD_DEFS: Record<CardKind, CardDef> = {
         subtitle: `Paying out ${Math.round(current * 100)}% of earnings.`,
         context: 'Standing order: reset every first quarter',
         headline: 'Set the dividend for the year',
-        body: 'The dividend resets each first quarter as a share of the last year’s earnings. The board will cut it only if it isn’t covered or debt gets stretched.',
+        body: 'The dividend resets each first quarter as a share of the last year’s earnings. Holders like a raise a little and hate a cut. Whatever you pay out can’t repay debt, buy back stock or fund a program.',
         question: 'Share of earnings paid out',
         options: [0.3, 0.5, 0.6]
           .filter((x) => Math.abs(x - current) > 0.01)
@@ -498,6 +552,12 @@ export const CARD_DEFS: Record<CardKind, CardDef> = {
     },
     applyPolicy: (_c, choice, p) => {
       p.payout = Number(choice.slice(1));
+    },
+    applyQuarter: (_c, choice, d, _state, s) => {
+      const change = Number(choice.slice(1)) - s.policy.payout;
+      const e = (d.extras ??= {});
+      e.sentiment = (e.sentiment ?? 0) + (change > 0 ? DIVIDEND_RAISE : DIVIDEND_CUT) * change;
+      if (change < 0) e.credibility = (e.credibility ?? 0) - 0.02;
     },
   },
 };
@@ -574,8 +634,8 @@ export const EVENT_COOLDOWN = 8;
 export const CORE_COOLDOWN = 3;
 /** Pricing can come back within the year: whether to go to the well again is the decision. */
 export const PRICING_COOLDOWN = 1;
-/** Core levers out of the deck: the dividend moved nothing you could see. It comes back with M5's capital structure. */
-export const BENCHED_CORE = new Set<string>(['dividend']);
+/** Core levers out of the deck. */
+export const BENCHED_CORE = new Set<string>();
 /** Three slots a quarter: the strategy slot (initiatives), one core lever and one situation. */
 export const CARD_SLOTS = 3;
 export const CARDS_PER_QUARTER = 2;
@@ -639,10 +699,12 @@ export function drawCards(s: Session, due: CardState[] = []): CardState[] {
     core.push({ c, score: p * jitter, fresh: !recentlyDealt(s, kind, kind === 'pricing' ? PRICING_COOLDOWN : CORE_COOLDOWN) });
   }
   core.sort((a, b) => Number(b.fresh) - Number(a.fresh) || b.score - a.score);
+  // A bond that comes due takes the core-lever slot.
+  const bondsDue = maturing(s.state).reduce((a, b) => a + b.amount, 0);
   // Year 1 is spread out: Q1 has the unit review, the annual plan and one situation; Q2 brings the R&D
   // you inherited (in the core-lever slot).
   const opening: CardState = { id: `${OPENING_QUARTER}-rdOpening`, kind: 'rdOpening', choice: null };
-  const cards: CardState[] = s.quarter === 0 ? [] : s.quarter === OPENING_QUARTER ? [opening] : core.length ? [core[0]!.c] : [];
+  const cards: CardState[] = s.quarter === 0 ? [] : s.quarter === OPENING_QUARTER ? [opening] : bondsDue > 0 ? [{ id: `${s.quarter}-refinance`, kind: 'refinance', choice: null, amount: bondsDue }] : core.length ? [core[0]!.c] : [];
 
   // The situation: a consequence that came due first, else a weighted draw under the caps.
   const slots = s.quarter === 0 ? 1 : CARDS_PER_QUARTER - cards.length;

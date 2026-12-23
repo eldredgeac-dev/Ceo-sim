@@ -56,7 +56,8 @@ game/     the playable session on top of the engine (no DOM)
   quotes.ts        which line each exec says on a card, always in line with their pick
   advice.ts        a line for each choice an adviser could back, argued from their job
   forecasts.ts     exec reads of cards and programs (ranges, bias, hidden risks), delegation, track record (M4)
-  treasury.ts      what the CFO does with spare cash on autopilot (light version, until M5)
+  treasury.ts      what the CFO does with spare cash on autopilot
+  capital.ts       bonds, what comes due when, and what your credit rating costs (M5)
   workforce.ts     divisions, morale, attrition, talent, pay, equity grants, SBC and dilution; the annual plan
   bu.ts            business units: stats, lifecycle stage, postures and the annual review
   results.ts       the two results screens: the business, then what each choice did

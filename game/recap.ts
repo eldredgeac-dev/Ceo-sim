@@ -293,7 +293,7 @@ export function recap(s: Session): RecapItem[] {
   if (targets.length === 0) return [];
   // One baseline replay, keeping each briefing, so each counterfactual starts where its choice was made.
   const briefings: Session[] = [];
-  replayFrom(newSession(s.seed, s.history[0]!.cards), s.history, s.quarter, undefined, (b) => briefings.push(b));
+  replayFrom(newSession(s.seed, s.history[0]!.cards, { bonds: !!s.state.bonds }), s.history, s.quarter, undefined, (b) => briefings.push(b));
   return targets.map((t) => {
     const cf = replayFrom(briefings[t.quarter]!, s.history, s.quarter, t.m);
     const item: RecapItem = { id: t.id, quarter: t.quarter, kind: t.kind, title: t.title, ...measure(s, cf, t.quarter, t.unitId) };

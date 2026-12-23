@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import type { QuarterRecord } from '../../../engine/types';
 import type { Session } from '../../../game/session';
-import { COMPANY, STREET, isPlanQuarter, planCalls, rivalMoves, tenureTsr } from '../../../game/session';
+import { COMPANY, ENGINE, STREET, TENURE_QUARTERS, isPlanQuarter, planCalls, rivalMoves, tenureTsr } from '../../../game/session';
 import { DIVISIONS, divisionMorale, equityPosition, need, planSummary } from '../../../game/workforce';
+import { capitalView } from '../../../game/capital';
 import { ttmOf } from '../../../game/kpis';
 import { rivalSpec, rivalTsr } from '../../../game/rivals';
 import { moveText } from '../../../game/news';
@@ -162,7 +163,6 @@ export function DecisionsTab({ session, onOpenCard, onOpenStrategy, onOpenPlan, 
 export function CompanyTab({ session, onOpenUnits, onOpenBridges }: { session: Session; onOpenUnits: () => void; onOpenBridges: () => void }) {
   const s = session;
   const ttm = lastN(s, 4);
-  const b = s.state.balance;
   const ebitdaTtm = s.state.trailing.slice(-4).reduce((a, t) => a + t.adjEbitda, 0);
   const revTtm = s.state.trailing.slice(-4).reduce((a, t) => a + t.revenue, 0);
   const epsTtm = s.state.trailing.slice(-4).reduce((a, t) => a + t.adjEps, 0);
@@ -194,13 +194,64 @@ export function CompanyTab({ session, onOpenUnits, onOpenBridges }: { session: S
           <Row label="Adjusted EPS">{dollars(epsTtm)}</Row>
           <Row label="Free cash flow">{ttm.length ? money(fcf) : 'After your first quarter'}</Row>
         </div>
-        <h2>Balance sheet</h2>
-        <div className="panel">
-          <Row label="Cash">{money(b.cash)}</Row>
-          <Row label="Debt">{money(b.debt)}</Row>
-          <Row label="Net debt / EBITDA">{multiple((b.debt - b.cash) / ebitdaTtm)}</Row>
-          <Row label="Shares outstanding">{s.state.sharesOutstanding.toFixed(0)}M</Row>
-        </div>
+        <Capital session={s} />
+      </div>
+    </>
+  );
+}
+
+/** What you owe, to whom, at what rate and until when; and what goes to holders. */
+function Capital({ session }: { session: Session }) {
+  const s = session.state;
+  const c = capitalView(s);
+  const last = session.records.at(-1);
+  const rate = (x: number) => pct(x, 1);
+  return (
+    <>
+      <h2>Debt and dividend</h2>
+      <div className="panel" data-testid="capital">
+        <Row label="Credit rating">
+          {c.rating}, {c.leverage < 1.5 ? 'strong' : c.leverage < ENGINE.junkStart ? 'sound' : 'junk'}
+        </Row>
+        <Row label="Net debt / EBITDA">{multiple(c.leverage)}</Row>
+        <Row label={c.room > 0 ? 'Room to borrow before a junk rating' : 'Investment grade'}>{c.room > 0 ? money(c.room) : 'Lost: new bonds cost 1 pt more'}</Row>
+        <Row label="A new 10-year bond today">{rate(c.newBond)}</Row>
+        {last ? <Row label="Interest last quarter">{money(last.income.interestExpense)}</Row> : null}
+        <Row label="Cash">{money(s.balance.cash)}</Row>
+      </div>
+      <div className="panel" style={{ marginTop: 8 }}>
+        <table className="table" data-testid="debt-stack">
+          <thead>
+            <tr>
+              <th>Debt, {money(s.balance.debt)} in all</th>
+              <th>Rate</th>
+              <th>Comes due</th>
+            </tr>
+          </thead>
+          <tbody>
+            {c.bonds.map((x) => (
+              <tr key={`${x.due}-${x.rate}`}>
+                <td>{money(x.amount)} bond</td>
+                <td>{rate(x.rate)} fixed</td>
+                <td>{x.due === s.quarter ? 'This quarter' : x.due < TENURE_QUARTERS ? quarterTag(x.due) : 'After your term'}</td>
+              </tr>
+            ))}
+            {c.loans.amount >= 0.5 ? (
+              <tr>
+                <td>{money(c.loans.amount)} bank loans</td>
+                <td>{rate(c.loans.rate)} floating</td>
+                <td>No set date</td>
+              </tr>
+            ) : null}
+          </tbody>
+        </table>
+      </div>
+      <div className="panel" style={{ marginTop: 8 }}>
+        <Row label="Dividend">
+          {dollars(c.dividend)} a share a year · {rate(c.yield)} yield
+        </Row>
+        <Row label="Share of earnings paid out">{pct(c.payout)}</Row>
+        <Row label="Shares outstanding">{s.sharesOutstanding.toFixed(0)}M</Row>
       </div>
     </>
   );

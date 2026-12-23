@@ -11,6 +11,7 @@ type Name = string | ((unit: string) => string);
 
 /** By card, then by choice. */
 const CHOICE: Record<string, Record<string, Name>> = {
+  dividend: { 'd0.3': 'the dividend cut', 'd0.5': 'the new dividend', 'd0.6': 'the dividend raise' },
   takeoverRumor: { defend: 'the new takeover defenses', engage: 'the opening of buyout talks', pass: 'the takeover rumor' },
   qualityDefect: { recall: (u) => `the ${u} recall` },
   regulation: { comply: 'the early start on the solvent rules' },

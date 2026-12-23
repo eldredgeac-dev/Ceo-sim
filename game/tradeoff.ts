@@ -9,6 +9,8 @@ const SMALL_VALUE = 0.02;
 
 /** `baseEps4` is the EPS over the next four quarters if you pass. The thresholds match the colors in the table under it. */
 export function tradeoff(o: OptionRead, baseEps4: number): string {
+  // A cent and half a percent at the most, either way: that is no trade-off.
+  if (Math.max(-o.eps.lo, o.eps.hi) < 0.01 && Math.max(-o.valueY3.lo, o.valueY3.hi) < 0.005) return 'Little change to EPS this year or value in 3 years.';
   const now = way(o.eps, 0.004);
   const later = way(o.valueY3, 0.0005);
   const bit = Math.abs(o.eps.mid) < SMALL_EPS * Math.max(0.2, Math.abs(baseEps4));
