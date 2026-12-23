@@ -6,19 +6,17 @@ import { guideRead, versus } from '../engine/street';
 import { STREET, type OwnNews, type Session } from './session';
 import { ANALYSTS } from './people';
 import { roundToSum } from './bridges';
-import { changeParts, choiceRows, type ChoiceRow } from './choices';
-import { capitalize, dollars, grade, money } from './format';
+import { changeParts, choiceRows, notYou, type ChoiceRow } from './choices';
+import { dollars, grade, midSentence, money, points } from './format';
 import { nameIn } from './execs';
 
-/** What can move the stock: trailing EPS, or one of the finer causes inside the P/E. */
-type Cause = 'eps' | Detail;
 /** The finer P/E causes, with the news your choices made apart from the rest. */
 type Detail = PeDetail | 'ownNews';
 /** The P/E bars as shown: the engine's six causes, and your own news when there was some. */
 type PeBar = PeCause | 'ownNews';
 
 export interface MoveRow {
-  cause: Cause;
+  cause: Detail;
   label: string;
   /** Percentage points of price return as a decimal (0.024 = +2.4 pts). */
   pts: number;
@@ -83,62 +81,6 @@ function label(cause: Detail, pts: number, r: QuarterRecord, news?: string, exec
   }
 }
 
-/** The team-news label (execs.newsLabel) as a noun phrase: "the CFO exit", "the loss of the CFO to a rival". */
-function execPhrase(label: string): string {
-  const poached = /^(.+) poached$/.exec(label);
-  if (poached) return `the loss of the ${poached[1]} to a rival`;
-  // Keep acronyms and titles as they are (CFO, General Counsel); lower-case an ordinary first word.
-  return `the ${label.replace(/^(New|Executive)\b/, (w) => w.toLowerCase())}`;
-}
-
-/** Noun phrases for the one-line story. */
-function phrase(cause: Cause, up: boolean, r: QuarterRecord, news?: string, exec?: string): string {
-  switch (cause) {
-    case 'exec':
-      return exec ? execPhrase(exec) : up ? 'the new executive' : 'the executive departures';
-    case 'market':
-      if (up) return 'a market rally';
-      return r.regime === 'late' ? 'rate fears across industrials' : r.regime === 'recession' ? 'recession fears' : 'a market pullback';
-    case 'eps':
-      return up ? 'higher EPS' : 'lower EPS';
-    case 'momentum':
-      return up ? 'a strong latest quarter' : 'a soft latest quarter';
-    case 'research':
-      return up ? 'R&D the Street counts as investment' : 'less R&D the Street counts as investment';
-    case 'growth':
-      return up ? 'a better growth outlook' : 'a weaker growth outlook';
-    case 'mix':
-      return up ? 'a richer business mix' : 'a poorer business mix';
-    case 'quality':
-      return up ? 'better-quality EPS growth' : 'EPS growth from buybacks, tax and one-timers';
-    case 'cashEarnings':
-      return up ? 'cash earnings and debt holding up better than EPS' : 'EPS running ahead of cash earnings and debt';
-    case 'cap':
-      return up ? 'sellers taking their time' : 'buyers taking their time';
-    case 'credibility':
-      return up ? 'better credibility' : 'lost credibility';
-    case 'investorDay':
-      return up ? 'your Investor Day targets' : 'missed Investor Day targets';
-    case 'surprise':
-      return up ? 'the EPS beat' : 'the EPS miss';
-    case 'guidance': {
-      const read = guideRead(r.guideChange, STREET);
-      return read === 'raise' ? 'the guidance raise' : read === 'cut' ? 'the guidance cut' : up ? 'the guide' : 'a guide the Street found light';
-    }
-    case 'call':
-      return up ? 'your answers on the call' : 'a rough earnings call';
-    case 'events':
-      return `the ${(r.events[0] ? EVENT_NAME[r.events[0].kind] : 'adverse event').toLowerCase()}`;
-    case 'ownNews':
-    case 'news':
-      return news ? news : up ? 'good news' : 'bad news';
-    case 'reversion':
-      return up ? 'last quarter’s selling easing' : 'last quarter’s rally fading';
-    case 'noise':
-      return up ? 'buying interest' : 'selling pressure';
-  }
-}
-
 // ------------------------------------------------------------------ price = EPS x P/E
 
 export const PE_LABEL: Record<PeBar, string> = {
@@ -173,8 +115,7 @@ export interface PriceView {
   /** Points of return for a dollar of trailing EPS. */
   epsScale: number;
   peRows: PeRow[];
-  /** The first sentence of the story: what moved it most. */
-  lead: string;
+  /** The headline: the biggest bars, or that it barely moved. */
   story: string;
 }
 
@@ -196,7 +137,7 @@ function peBars(r: QuarterRecord, own?: OwnNews): { total: number; bars: { id: P
 }
 
 /** The news name a cause goes by. Without a split (older saves), all of it is under one name. */
-const nameOf = (cause: Cause, news?: string, own?: OwnNews) => (!own ? news : cause === 'ownNews' ? own.name : own.otherName);
+const nameOf = (cause: Detail, news?: string, own?: OwnNews) => (!own ? news : cause === 'ownNews' ? own.name : own.otherName);
 
 /** Every finer cause of the P/E move, in points. */
 export function peCauses(r: QuarterRecord, own?: OwnNews): { cause: Detail; pts: number }[] {
@@ -232,26 +173,15 @@ export function priceView(s: Session): PriceView {
   const change = x.epsAfter - x.epsBefore;
   const perDollar = Math.abs(change) > 1e-9 ? x.eps / change : 1 / Math.max(PE_FLOOR, x.epsAfter);
   const to = s.records.length - 1;
-  const rows = moveRowsOf(r, log?.newsName, log?.execNews, log?.newsOwn);
-  return {
+  const view = {
     ret,
     eps: { before: x.epsBefore, after: x.epsAfter, pts: eps },
     pe: { before: x.peBefore, after: x.peAfter, pts: pe },
     epsRows: s.ledger ? choiceRows(changeParts(s, to - 4, to), eps, POINT, perDollar * k) : [],
     epsScale: perDollar * k,
     peRows: peRows(r, pe, log?.newsName, log?.execNews, log?.newsOwn),
-    lead: Math.abs(r.priceReturn) < 0.01 ? 'The stock barely moved.' : moveStory(r, rows, log?.newsName, log?.execNews, log?.newsOwn),
-    story: `${moveStory(r, rows, log?.newsName, log?.execNews, log?.newsOwn)} EPS over the last year went from ${dollars(x.epsBefore)} to ${dollars(x.epsAfter)}, and the P/E from ${x.peBefore.toFixed(1)} to ${x.peAfter.toFixed(1)}.`,
   };
-}
-
-/** EPS and every P/E cause side by side, for the one-line story. */
-export function moveRowsOf(r: QuarterRecord, news?: string, exec?: string, own?: OwnNews): MoveRow[] {
-  const x = splitPrice(r, STREET);
-  return [
-    { cause: 'eps', label: 'EPS', pts: x.eps * toPoints(x.total, r.priceReturn) },
-    ...peCauses(r, own).map((c) => ({ cause: c.cause, label: label(c.cause, c.pts, r, nameOf(c.cause, news, own), exec), pts: c.pts })),
-  ];
+  return { ...view, story: Math.abs(ret) < 0.01 ? 'The stock barely moved.' : moveStory(view) };
 }
 
 /** The credibility score (0–100) shown to the player. */
@@ -263,16 +193,35 @@ function credibilityLabel(r: QuarterRecord): string {
   return a === b ? `Credibility, ${b}` : `Credibility ${a}→${b}`;
 }
 
-export function moveStory(r: QuarterRecord, rows: MoveRow[], news?: string, exec?: string, own?: OwnNews): string {
-  const up = r.priceReturn >= 0;
-  const topPos = rows.filter((x) => x.pts > 0).sort((a, b) => b.pts - a.pts)[0];
-  const topNeg = rows.filter((x) => x.pts < 0).sort((a, b) => a.pts - b.pts)[0];
-  if (up) {
-    const lead = topPos ? capitalize(phrase(topPos.cause, true, r, nameOf(topPos.cause, news, own), exec)) : 'Small moves';
-    return `${lead} lifted the stock${topNeg ? `, more than offsetting ${phrase(topNeg.cause, false, r, nameOf(topNeg.cause, news, own), exec)}` : ''}.`;
-  }
-  const lead = topNeg ? capitalize(phrase(topNeg.cause, false, r, nameOf(topNeg.cause, news, own), exec)) : 'Small moves';
-  return `${lead} pulled the stock down${topPos ? `, outweighing ${phrase(topPos.cause, true, r, nameOf(topPos.cause, news, own), exec)}` : ''}.`;
+/** A bar of "What moved the stock" as the headline names it: the same words as its label, and which half it is in when both have one like it. */
+function epsBarName(r: ChoiceRow): string {
+  if (r.kind === 'choice') return r.id === 'team-effect' ? 'your executive team' : `the choice “${r.label}”`;
+  if (notYou(r.kind)) return `${midSentence(r.label)} in EPS`;
+  return midSentence(r.label);
+}
+function peBarName(r: PeRow): string {
+  if (r.notYou) return `${midSentence(r.label)} in the P/E`;
+  const news = r.id === 'ownNews' ? r.details[0]?.label : undefined;
+  return news ? `${midSentence(r.label)} (${news})` : midSentence(r.label);
+}
+
+/**
+ * The headline: the biggest bar on the screen in each direction, with its number, the way the stock went first.
+ * It is built from the bars as shown, so it can't name a cause that has no bar.
+ */
+export function moveStory(v: Pick<PriceView, 'ret' | 'eps' | 'epsRows' | 'peRows'>): string {
+  const bars = [
+    // Older saves have no choice ledger, so the EPS part is one number.
+    ...(v.epsRows.length ? v.epsRows.map((r) => ({ name: epsBarName(r), pts: r.value })) : [{ name: 'the EPS change', pts: v.eps.pts }]),
+    ...v.peRows.map((r) => ({ name: peBarName(r), pts: r.pts })),
+  ];
+  const biggest = (dir: 1 | -1) => bars.filter((b) => dir * b.pts >= MIN_PTS).sort((a, b) => dir * (b.pts - a.pts))[0];
+  const say = (dir: 1 | -1) => {
+    const b = biggest(dir);
+    return b ? `The biggest ${dir > 0 ? 'lift' : 'drag'} was ${b.name}: ${points(b.pts)}.` : '';
+  };
+  const text = (v.ret >= 0 ? [say(1), say(-1)] : [say(-1), say(1)]).filter(Boolean).join(' ');
+  return text || 'Nothing moved the stock this quarter.';
 }
 
 // ------------------------------------------------------------------ earnings call

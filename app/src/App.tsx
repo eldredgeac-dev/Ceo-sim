@@ -161,7 +161,7 @@ export function App() {
       );
     case 'call':
       return (
-        <div className="screen dark">
+        <div className="screen dark guide-screen">
           <EarningsCall
             key={s.quarter}
             session={s}

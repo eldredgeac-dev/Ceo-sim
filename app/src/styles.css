@@ -1895,6 +1895,21 @@ tr.is-init td:first-child {
   color: #ff8a80;
 }
 
+/* Unfolded, guidance is two columns: what you know on the left, what you choose on the right. */
+@media (min-width: 700px) {
+  .screen.guide-screen {
+    max-width: 728px;
+  }
+  .call-cols {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+  }
+  .call-cols > .answers + .answers {
+    padding-left: 0;
+  }
+}
+
 .versus-row {
   text-align: right;
 }

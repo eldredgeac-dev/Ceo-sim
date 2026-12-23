@@ -129,6 +129,8 @@ date. Each choice has its own bar.
 
 **2. "What moved the stock"** is **price = EPS × P/E** (`splitPrice` in `engine/attribution.ts`), on the last four quarters'
 adjusted EPS. The move splits in logs into an EPS part and a P/E part, so the two add up exactly.
+- The **headline** names the biggest bar on the screen each way, with its number (`moveStory` in `game/explain.ts`). It is built from the
+  bars as shown, so it can't name something hidden inside one.
 - The **EPS part** uses the bars above: trailing EPS changes by this quarter less the same quarter last year.
 - **News from your choices** gets its own P/E bar in the quarters that have some: how you answered an activist, a recall, a promise that
   came due. A takeover rumor you left alone, and its fading, stay in sentiment and luck. The balance report still counts all news there.
@@ -430,8 +432,11 @@ marks autopilot calls with the exec who made them.
   - **An early look at the quarter (core pass before M5).** The CFO sees part of how next quarter is really shaping up,
     through their own error, so "3% behind plan" is news you can act on: cut now and take a small hit, or hold and risk
     a miss that costs trust. The better the CFO, the better the look; it is never certain.
-  - **The odds you beat each guide** on that read (luck widens in late cycle and recession). Over many games the shown
-    odds match how often each guide is actually beaten (tests/guidance.test.ts).
+  - **The Street's number is the one that counts.** The stock and ordinary credibility move on EPS against the Street. Your guide pulls
+    the Street's number most of the way to it, so each guide shows where that number lands and the odds of meeting it, to the cent, on
+    the CFO's read (luck widens in late cycle and recession). Your own guide only decides whether a raise was delivered.
+    Tests compare the odds with what happens (tests/core-pass.test.ts).
+  - **Every guide says what a miss costs** in credibility: the average over the misses the CFO's read allows (`missCost`).
   - **The words follow the odds, not the plan.** Each guide shows how far it sits from plan and a word for the odds shown: Long shot
     (under 20%), Stretch, Coin flip (40 to 59%), Conservative (60% up) or Very safe (85% up). In a weak quarter the usual
     cushion can be a Stretch.

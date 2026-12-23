@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { newSession, openCall, finishCall, startNextQuarter, TENURE_QUARTERS } from '../game/session';
 import { CALL_QA, callQuestions, defaultCall, guideDef, type GuideId } from '../game/call';
-import { guidanceOutlook, guideVerdict, phi } from '../game/guidance';
+import { guidanceOutlook, guideVerdict, missCost, phi, reachChance } from '../game/guidance';
 import { epsSurprise, guideCall, guideCallCredibility, versus } from '../engine/street';
 import { dollars } from '../game/format';
 import { defaultStreetParams as SP } from '../data/industrial';
@@ -80,6 +80,19 @@ describe('guidance (the call is guidance only)', () => {
     expect(guideCall(undefined, 1, undefined, 1.2, SP)).toBeNull();
     // Crying wolf costs more than a good call wins, at an ordinary reputation: guessing doesn't pay.
     expect(-guideCallCredibility('falseAlarm', 0.6, SP)).toBeGreaterThan(guideCallCredibility('warned', 0.6, SP));
+  });
+
+  it('says what a miss costs on every guide, more for a bigger likely miss, less in the honeymoon', () => {
+    let s = openCall(newSession(5));
+    for (let q = 0; q < 6; q++) {
+      for (const r of guidanceOutlook(s)!.rows) expect(r.stake).toMatch(/(lose|costs) about \d+\.$/);
+      s = openCall(startNextQuarter(finishCall(s, { ...defaultCall(guideDef('plan').sandbag), guide: 'plan' })));
+    }
+    const cfo = { mid: 0.5, sd: 0.03 };
+    // The same number on screen always has the same odds.
+    expect(reachChance(0.516, cfo)).toBe(reachChance(0.524, cfo));
+    expect(missCost(0.55, 0.6, 9, cfo)).toBeGreaterThan(missCost(0.5, 0.6, 9, cfo));
+    expect(missCost(0.55, 0.6, 0, cfo)).toBeLessThan(missCost(0.55, 0.6, 9, cfo));
   });
 
   it('says how last quarter’s raise or cut turned out, and nothing after a hold', () => {

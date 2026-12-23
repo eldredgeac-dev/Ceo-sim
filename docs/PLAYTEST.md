@@ -3,6 +3,18 @@
 Newest first. Alex's words stay as he said them; the fix list under them is Claude's reading.
 Tick an item when it's merged, with the PR number. Don't delete old entries.
 
+## 2026-12-23: the stock headline and guidance
+
+> "Fix the "What moved the stock" headline so it only names the biggest bars on the screen, then the other open guidance items in
+> docs/PLAYTEST.md."
+
+No screenshots. The items are ticked in the fresh critic's PR #25 list below.
+
+Found by the fresh critic during this pass (not Alex), still open:
+- [ ] Guidance: "3% over plan" and "5% behind plan", but the plan is never given in dollars. Show it in the outlook box.
+- [ ] Guidance: when you're folded, the choices start halfway down a long page. Move them up or fold the neutral signals.
+- [ ] Guidance (Claude's note): the extreme odds are overconfident. Guides shown under 20% come in more like 25%, and those over 80%
+      (about 93% on average) more like 83%. It was there before; the CFO's read (`cfoRead`) is a little too narrow.
 ## 2026-12-23: too many results screens, and the business should come first
 
 > "I think it has too many screens on what moved the stock and it should be like 1-2 that are clear like how they impacted eps
@@ -126,11 +138,16 @@ Found by the fresh critic during PR #24 (not Alex):
       Done in PR #25: it has its own bar, "News from your choices".
 
 Found by the fresh critic during PR #25 (not Alex), all there before it:
-- [ ] What moved the stock: the headline can name a cause no bar shows ("Last quarter's rally fading", inside "Sentiment and luck", which
+- [x] What moved the stock: the headline can name a cause no bar shows ("Last quarter's rally fading", inside "Sentiment and luck", which
       was up overall). Build it from the biggest bars.
-- [ ] Guidance: the top judges EPS against the Street, but the odds are against your own guide. Say which one counts.
-- [ ] Guidance: a raise shows what you win but not what a miss costs. A cut shows both.
+      Done in PR #NN: it names the biggest bar each way, with the number on it. A test checks it over four games.
+- [x] Guidance: the top judges EPS against the Street, but the odds are against your own guide. Say which one counts.
+      Done in PR #NN: the Street's number counts, the screen says so, and the odds are now against where it lands after each guide.
+- [x] Guidance: a raise shows what you win but not what a miss costs. A cut shows both.
+      Done in PR #NN: every guide says what a miss costs.
 - [ ] Decision card: "Your team agrees" under "Raise prices" when both say Hold. Say "Your team says hold". The table says "passing" where the button says "Hold".
 - [ ] Your decisions at work: "Cut sales spend" earning 12 credibility isn't explained.
-- [ ] What moved the stock: the CFO says credibility "holds at 66" when it fell from 69 (the letter grade held).
-- [ ] Forecasts: "$0M in range" wraps. Unfolded, guidance could use two columns.
+- [x] What moved the stock: the CFO says credibility "holds at 66" when it fell from 69 (the letter grade held).
+      Done in PR #26: "Credibility slipped from 69 to 66, still a B."
+- [x] Forecasts: "$0M in range" wraps. Unfolded, guidance could use two columns.
+      Done in PR #NN.

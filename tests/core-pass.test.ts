@@ -1,14 +1,15 @@
 /** The core pass before M5: programs that pay back, guidance worth reading, a people plan on demand, a leaner deck. */
 import { beforeAll, describe, expect, it } from 'vitest';
 import { deliberate, runPlayer } from '../bots/players';
-import { GUIDE_DOWN_WEIGHT, fairValuePerShare, formConsensus } from '../engine/street';
+import { GUIDE_DOWN_WEIGHT, fairValuePerShare, formConsensus, versus } from '../engine/street';
 import { BENCHED_CORE } from '../game/cards';
 import { BENCHED, DRAWABLE, SITUATION_DEFS } from '../game/consequences';
+import { defaultCall } from '../game/call';
 import { guidanceOutlook } from '../game/guidance';
 import { FRESH_QUARTERS, INITIATIVES, freshness, withOrders, type Initiative } from '../game/initiatives';
 import { withLedger } from '../game/ledger';
 import { paidBackAt, programCase, programToDate } from '../game/payback';
-import { STREET, TENURE_QUARTERS, comingSurprise, newSession, openCall, planCalls, startNextQuarter, closeQuarter, type Session } from '../game/session';
+import { STREET, TENURE_QUARTERS, comingSurprise, newSession, openCall, planCalls, startNextQuarter, closeQuarter, finishCall, type Session } from '../game/session';
 import { playTo } from './play';
 
 const seeds = (n: number, from = 1) => Array.from({ length: n }, (_, i) => from + i);
@@ -66,6 +67,8 @@ describe('strategic programs pay back', () => {
 describe('guidance is worth reading', () => {
   const reads: { ahead: number; coming: number }[] = [];
   const odds: { shown: number; beat: boolean }[] = [];
+  const street: { shown: number; met: boolean }[] = [];
+  const landed: number[] = [];
   beforeAll(() => {
     for (const seed of seeds(25)) {
       let s = newSession(seed);
@@ -74,9 +77,15 @@ describe('guidance is worth reading', () => {
         const o = guidanceOutlook(s)!;
         const plan = o.rows.find((r) => r.id === 'plan')!.nextGuidance;
         reads.push({ ahead: o.cfo.mid - plan, coming: comingSurprise(s).surprise });
+        // Issue one of the four guides in turn: the Street's number depends on which.
+        const row = o.rows[q % 4]!;
+        const issued = openCall(startNextQuarter(finishCall(s, { ...defaultCall(row.sandbag), guide: row.id })));
+        const after = issued.records.at(-1)!;
+        landed.push(Math.abs(after.consensus - row.street));
         s = openCall(startNextQuarter(closeQuarter(s.call!.from)));
         const eps = s.records.at(-1)!.income.adjustedEps;
         for (const r of o.rows) odds.push({ shown: r.beatChance, beat: eps >= r.nextGuidance });
+        for (const r of o.rows) street.push({ shown: r.streetChance, met: versus(eps, r.street) >= 0 });
         s = s.call!.from;
       }
     }
@@ -88,6 +97,17 @@ describe('guidance is worth reading', () => {
     expect(clear.length).toBeGreaterThan(100);
     expect(right).toBeGreaterThan(0.7);
     expect(right).toBeLessThan(0.98);
+  });
+
+  it('the Street’s number lands where each guide says, and the odds of meeting it are honest', () => {
+    expect(landed.reduce((a, x) => a + x, 0) / landed.length).toBeLessThan(0.01);
+    for (const [lo, hi] of [[0, 0.3], [0.3, 0.7], [0.7, 0.9], [0.9, 1.01]] as const) {
+      const band = street.filter((x) => x.shown >= lo && x.shown < hi);
+      expect(band.length).toBeGreaterThan(100);
+      const shown = band.reduce((a, x) => a + x.shown, 0) / band.length;
+      const met = band.filter((x) => x.met).length / band.length;
+      expect(Math.abs(shown - met), `${lo}-${hi}: shown ${shown.toFixed(2)}, met ${met.toFixed(2)}`).toBeLessThan(0.08);
+    }
   });
 
   it('the odds shown are honest at both ends, not only on average', () => {

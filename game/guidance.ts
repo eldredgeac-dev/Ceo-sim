@@ -6,7 +6,7 @@
  * move next quarter (orders, the economy, programs) and your own track record against your guides.
  */
 import type { MacroRegime, QuarterRecord } from '../engine/types';
-import { DEFAULT_CUSHION, guideCallCredibility } from '../engine/street';
+import { DEFAULT_CUSHION, cents, epsSurprise, formConsensus, guideCallCredibility, updateCredibility, versus } from '../engine/street';
 import { dollars } from './format';
 import { hasTrait, normalOf, seat, firstName, ROLE_INFO, type Exec } from './execs';
 import { QUARTER_METRIC, confidenceOf, leanOf, skillOf, type Confidence } from './forecasts';
@@ -25,8 +25,12 @@ export interface CfoRead {
 }
 
 export interface GuideRow extends GuideOption {
-  /** Chance next quarter beats this guide, on the CFO's read. */
+  /** Chance next quarter beats this guide, on the CFO's read, unrounded. The careful bot guides from it; the screen shows `streetChance`. */
   beatChance: number;
+  /** Where the Street's own number lands after this guide: what next quarter's beat or miss is judged on. */
+  street: number;
+  /** Chance next quarter reaches the Street's number, on the CFO's read. */
+  streetChance: number;
   /** What the guide puts at stake for credibility, in points. */
   stake: string;
 }
@@ -111,18 +115,40 @@ const REGIME_TEXT: Record<MacroRegime, { value: string; tone: Signal['tone']; no
   recession: { value: 'Recession', tone: 'bad', note: 'Wide swings quarter to quarter. A tight guide is a gamble.' },
 };
 
+/** Chance EPS reaches a number as shown, on the CFO's read. The Street judges to the cent, so half a cent under still reads as reaching it. */
+export const reachChance = (bar: number, cfo: Pick<CfoRead, 'mid' | 'sd'>): number => phi((cfo.mid - (cents(bar) - 0.005)) / Math.max(1e-6, cfo.sd));
+
+/** Credibility points a miss of the Street's number costs, on average over the misses the CFO's read allows. */
+export function missCost(street: number, credibility: number, quarter: number, cfo: Pick<CfoRead, 'mid' | 'sd'>): number {
+  let weight = 0;
+  let lost = 0;
+  for (let z = -4; z <= 4; z += 0.1) {
+    const eps = cfo.mid + z * cfo.sd;
+    if (versus(eps, street) >= 0) continue;
+    const w = Math.exp(-(z * z) / 2);
+    weight += w;
+    lost += w * Math.max(0, credibility - updateCredibility(credibility, epsSurprise(eps, street), STREET, quarter));
+  }
+  return weight > 0 ? Math.max(1, Math.round((100 * lost) / weight)) : 1;
+}
+
 /**
  * What a guide does to credibility next quarter. A guide at your habit tells the Street nothing new; a
- * raise you deliver or a warning that comes true earns trust, and a false alarm costs it.
+ * raise you deliver or a warning that comes true earns trust, and a false alarm costs it. Any miss of the
+ * Street's number costs trust, so every guide says how much.
  */
-export function guideStake(o: GuideOption, credibility: number, cfo: Pick<CfoRead, 'mid' | 'sd'>): string {
+export function guideStake(o: GuideOption & Pick<GuideRow, 'street'>, credibility: number, quarter: number, cfo: Pick<CfoRead, 'mid' | 'sd'>): string {
   const pts = (call: 'delivered' | 'falseAlarm') => Math.max(1, Math.round(100 * Math.abs(guideCallCredibility(call, credibility, STREET))));
-  if (o.read === 'raise') return `Deliver it and you win about ${pts('delivered')} credibility on top of the beat. Fall short and it’s a miss.`;
-  if (o.read === 'cut') {
-    const right = Math.round(100 * phi((o.view - cfo.mid) / Math.max(1e-6, cfo.sd)));
-    return `${right}% chance EPS lands under ${dollars(o.view)} and the warning wins about ${pts('delivered')} credibility. ${100 - right}% chance it’s a false alarm and costs about ${pts('falseAlarm')}.`;
+  const miss = missCost(o.street, credibility, quarter, cfo);
+  if (o.read === 'raise') {
+    if (versus(o.street, o.nextGuidance) === 0) return `Reach ${dollars(o.street)} and you win about ${pts('delivered')} credibility on top of the beat. Miss it and you lose about ${miss}.`;
+    return `${Math.round(100 * reachChance(o.nextGuidance, cfo))}% chance you reach your own ${dollars(o.nextGuidance)} and win about ${pts('delivered')} credibility. Miss the Street’s ${dollars(o.street)} and you lose about ${miss}.`;
   }
-  return 'Tells the Street nothing new, so credibility moves only on the usual beat or miss.';
+  if (o.read === 'cut') {
+    const right = 100 - Math.round(100 * reachChance(o.view, cfo));
+    return `${right}% chance EPS lands under ${dollars(o.view)}: the warning wins about ${pts('delivered')} credibility. If not, it’s a false alarm and costs about ${pts('falseAlarm')}. Missing the Street’s ${dollars(o.street)} costs about ${miss}.`;
+  }
+  return `Tells the Street nothing new. A beat builds credibility slowly; a miss costs about ${miss}.`;
 }
 
 /** How the last guide turned out, in one sentence, when it was a raise or a cut that said something. */
@@ -136,10 +162,10 @@ export function guideVerdict(r: Pick<QuarterRecord, 'guideCall' | 'guideCallCred
 
 /**
  * How safe a guide is, in words, from the odds as shown. The word follows the CFO's read and not the distance
- * from plan, so "Conservative" always means you'll probably beat it.
+ * from plan, so "Conservative" always means you'll probably meet the Street.
  */
-export function riskWord(beatChance: number): string {
-  const p = Math.round(beatChance * 100);
+export function riskWord(chance: number): string {
+  const p = Math.round(chance * 100);
   return p < 20 ? 'Long shot' : p < 40 ? 'Stretch' : p < 60 ? 'Coin flip' : p < 85 ? 'Conservative' : 'Very safe';
 }
 
@@ -151,7 +177,11 @@ export function guidanceOutlook(s: Session): GuidanceOutlook | null {
   const plan = options.find((o) => o.id === 'plan') ?? options[0]!;
   const truth = plan.nextGuidance / (1 - plan.sandbag);
   const cfo = cfoRead(s, truth, r.regime);
-  const rows: GuideRow[] = options.map((o) => ({ ...o, beatChance: phi((cfo.mid - o.nextGuidance) / Math.max(1e-6, cfo.sd)), stake: guideStake(o, r.credibility, cfo) }));
+  const rows: GuideRow[] = options.map((o) => {
+    const street = formConsensus(s.state, o.nextGuidance, s.state.street.guidedInvestment ?? 0).consensus;
+    const row = { ...o, beatChance: phi((cfo.mid - o.nextGuidance) / Math.max(1e-6, cfo.sd)), street, streetChance: reachChance(street, cfo) };
+    return { ...row, stake: guideStake(row, r.credibility, s.quarter, cfo) };
+  });
 
   const signals: Signal[] = [];
   const ahead = (cfo.mid - truth) / Math.max(0.2, Math.abs(truth));

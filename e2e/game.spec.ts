@@ -174,7 +174,7 @@ test('the quarter plays through guidance and "What moved the stock"', async ({ p
   // Four guides, each read as raise / hold / cut, with the odds of beating it.
   for (const g of ['stretch', 'plan', 'conservative', 'sandbag']) {
     await expect(page.getByTestId(`guide-${g}`)).toContainText(/raise|hold|cut/);
-    await expect(page.getByTestId(`guide-${g}`)).toContainText(/\d+% chance you beat it/);
+    await expect(page.getByTestId(`guide-${g}`)).toContainText(/\d+% chance you meet the Street’s \$\d+\.\d{2}/);
   }
   await expect(page.getByTestId('guide-conservative')).toHaveAttribute('aria-pressed', 'true');
   await page.getByTestId('guide-stretch').click();

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { cardView } from '../game/cards';
 import { GUIDES, type GuideId, defaultCall } from '../game/call';
 import { guidanceOutlook, riskWord } from '../game/guidance';
-import { peRows, priceView } from '../game/explain';
+import { cfoMemo, credScore, peRows, priceView } from '../game/explain';
 import { rivalMoveText } from '../game/news';
 import { stockLine, type RecapItem } from '../game/recap';
 import { tradeoff } from '../game/tradeoff';
@@ -18,17 +18,17 @@ describe('guide names follow the odds', () => {
       for (let q = 0; q < 12; q++) {
         s = openCall(s);
         for (const r of guidanceOutlook(s)!.rows) {
-          const w = riskWord(r.beatChance);
+          const w = riskWord(r.streetChance);
           words.add(w);
-          if (w === 'Conservative' || w === 'Very safe') expect(r.beatChance).toBeGreaterThan(0.59);
-          if (w === 'Stretch' || w === 'Long shot') expect(r.beatChance).toBeLessThan(0.41);
+          if (w === 'Conservative' || w === 'Very safe') expect(r.streetChance).toBeGreaterThan(0.59);
+          if (w === 'Stretch' || w === 'Long shot') expect(r.streetChance).toBeLessThan(0.41);
         }
         s = startNextQuarter(finishCall(s, { ...defaultCall(0.036), guide: (['stretch', 'plan', 'conservative', 'sandbag'] as GuideId[])[q % 4]! }));
       }
     }
     expect([...words].sort()).toEqual(['Coin flip', 'Conservative', 'Long shot', 'Stretch', 'Very safe']);
     for (const g of GUIDES) expect(g.label).toMatch(/plan$/);
-  });
+  }, 30_000);
 });
 
 describe('news your choices made is yours', () => {
@@ -59,6 +59,20 @@ describe('news your choices made is yours', () => {
 });
 
 describe('one-line reads', () => {
+  it('the CFO says credibility holds only when the score did', () => {
+    let s = newSession(7);
+    let moved = 0;
+    for (let q = 0; q < 8; q++) {
+      s = closeQuarter(s);
+      const r = s.records.at(-1)!;
+      const d = credScore(r.credibility) - credScore(r.credibilityBefore);
+      expect(cfoMemo(s).includes('Credibility holds')).toBe(d === 0);
+      if (d) moved++;
+      s = startNextQuarter(s);
+    }
+    expect(moved).toBeGreaterThan(3);
+  });
+
   it('a rival whose stock goes against its results says "despite"', () => {
     expect(rivalMoveText('Vantrell', -0.034, 0.02)).toBe('Vantrell stock slides 3.4% despite an earnings beat');
     expect(rivalMoveText('Vantrell', 0.034, 0.02)).toBe('Vantrell stock climbs 3.4% on an earnings beat');

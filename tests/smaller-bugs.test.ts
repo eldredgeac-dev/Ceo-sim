@@ -2,9 +2,10 @@
 import { describe, expect, it } from 'vitest';
 import { epsStory, epsView, type BridgeRow } from '../game/bridges';
 import { analystQuestions } from '../game/call';
-import { moveStory, type MoveRow } from '../game/explain';
-import { CLASH_PAIRS, DARLING_STREET, ROLES, contradicts, inheritedTeam, market, newsLabel, presetTeam, shownRating, type TeamNews } from '../game/execs';
-import { money } from '../game/format';
+import { moveStory, priceView } from '../game/explain';
+import { CLASH_PAIRS, DARLING_STREET, ROLES, contradicts, inheritedTeam, market, presetTeam, shownRating } from '../game/execs';
+import { money, points } from '../game/format';
+import { withLedger } from '../game/ledger';
 import { quarterCost } from '../game/initiatives';
 import { PRODUCT_NAMES, rdProjects } from '../game/kpis';
 import { recapTargets, replay } from '../game/recap';
@@ -49,35 +50,39 @@ describe('2: the EPS summary names the bars that did it', () => {
   });
 });
 
-describe('3: "What moved the stock" reads as a sentence', () => {
-  const r = { ...TENURES[0]!.end.records.at(-1)!, priceReturn: -0.05 };
-  const rows: MoveRow[] = [
-    { cause: 'exec', label: '', pts: -0.06 },
-    { cause: 'news', label: '', pts: 0.01 },
-  ];
-
-  it('keeps acronyms and never doubles the article', () => {
-    expect(moveStory(r, rows, 'the talks with the activist', 'CFO exit and other changes')).toBe('The CFO exit and other changes pulled the stock down, outweighing the talks with the activist.');
-  });
-
-  it('every kind of executive news makes a noun phrase', () => {
-    for (const role of ROLES)
-      for (const kind of ['poached', 'fired', 'hired'] as const)
-        for (const n of [1, 2]) {
-          const news = Array.from({ length: n }, () => ({ quarter: 1, role, kind, text: '', move: -0.02, credibility: 0 }) as TeamNews);
-          const text = moveStory(r, rows, undefined, newsLabel(news));
-          expect(text).toMatch(/^The (new |executive changes |loss of the )?([A-Z]|pulled)/);
-          expect(text).not.toMatch(/\bthe (the|an|a)\b|cFO|cOO|cTO|cMO|cHRO|general Counsel|poached pulled/);
+describe('3: the "What moved the stock" headline names the biggest bars on the screen', () => {
+  it('in real games, each bar named is the biggest in its direction, with its number', () => {
+    const named = new Set<string>();
+    for (const seed of [1, 2, 3, 4]) {
+      let s = newSession(seed);
+      for (let q = 0; q < 12; q++) {
+        s = withLedger(closeQuarter(s));
+        const v = priceView(s);
+        expect(v.epsRows.length).toBeGreaterThan(0);
+        if (Math.abs(v.ret) < 0.01) expect(v.story).toBe('The stock barely moved.');
+        const bars = [...v.epsRows.map((r) => ({ label: r.label, pts: r.value })), ...v.peRows.map((r) => ({ label: r.label, pts: r.pts }))];
+        const said = [...moveStory(v).matchAll(/The biggest (lift|drag) was (.+?): ([+−][\d.]+)\.(?= The biggest|$)/g)];
+        expect(said.length).toBeGreaterThan(0);
+        for (const [, way, name, pts] of said) {
+          const dir = way === 'lift' ? 1 : -1;
+          const top = Math.max(...bars.map((b) => dir * b.pts));
+          expect(pts).toBe(points(dir * top));
+          const match = bars.filter((b) => Math.abs(dir * b.pts - top) < 1e-9);
+          expect(match.some((b) => name!.toLowerCase().includes(b.label.toLowerCase())), `${name}`).toBe(true);
+          named.add(name!);
         }
+        // The way the stock went comes first.
+        if (said.length === 2) expect(said[0]![1]).toBe(v.ret >= 0 ? 'lift' : 'drag');
+        s = startNextQuarter(s);
+      }
+    }
+    expect(named.size).toBeGreaterThan(5);
   });
 
-  it('holds over whole tenures', () => {
-    for (const { end } of TENURES)
-      for (const h of end.history) {
-        const rec = end.records[h.quarter]!;
-        const mk = (pts: number, cause: MoveRow['cause']): MoveRow => ({ cause, label: '', pts });
-        for (const up of [1, -1]) expect(moveStory({ ...rec, priceReturn: up * 0.01 }, [mk(up * 0.02, 'news'), mk(-up * 0.01, 'exec')], h.newsName, h.execNews)).not.toMatch(/\bthe (the|an|a) |\bc(FO|OO|TO|MO|HRO)\b/);
-      }
+  it('names your own news inside its bar, and falls back to EPS without a choice ledger', () => {
+    const bar = { id: 'ownNews' as const, label: 'News from your choices', pts: -0.03, notYou: false, details: [{ cause: 'ownNews' as const, label: 'Fight with the activist', pts: -0.03 }] };
+    const v = { ret: -0.02, eps: { before: 2, after: 2.02, pts: 0.01 }, epsRows: [], peRows: [bar] };
+    expect(moveStory(v)).toBe('The biggest drag was news from your choices (Fight with the activist): −3.0. The biggest lift was the EPS change: +1.0.');
   });
 });
 

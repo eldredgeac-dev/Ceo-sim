@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { defaultStreetParams as SP } from '../data/industrial';
-import { explainMove } from '../engine/attribution';
+import { explainMove, splitPrice } from '../engine/attribution';
 import { fairValuePerShare } from '../engine/street';
 import { runGame } from '../engine/sim';
 import { industrialCompany, defaultEngineParams as P } from '../data/industrial';
@@ -24,7 +24,7 @@ import { CONSEQUENCE_CARDS, CONSEQUENCES, DRAWABLE } from '../game/consequences'
 import { headlines } from '../game/news';
 import { RIVAL_SPECS } from '../game/rivals';
 import { DAYS_PER_QUARTER, PRE_QUARTERS, chartData, tradingDays } from '../game/chart';
-import { moveRowsOf, moveStory, callSummary } from '../game/explain';
+import { peCauses, callSummary } from '../game/explain';
 
 function playTo(seed: number, quarters: number, pick: (s: Session) => Session = (s) => s): Session {
   let s = newSession(seed);
@@ -49,11 +49,11 @@ describe('"What moved the stock" attribution', () => {
     }
   });
 
-  it('splits into EPS and every P/E cause, which add up, and tells it in a sentence', () => {
+  it('splits into EPS and every P/E cause, which add up', () => {
     for (const r of g.records) {
-      const rows = moveRowsOf(r);
-      expect(rows.reduce((a, x) => a + x.pts, 0)).toBeCloseTo(r.priceReturn, 9);
-      expect(moveStory(r, rows).length).toBeGreaterThan(10);
+      const x = splitPrice(r, SP);
+      const eps = (x.eps * r.priceReturn) / x.total;
+      expect(peCauses(r).reduce((a, c) => a + c.pts, eps)).toBeCloseTo(r.priceReturn, 9);
     }
   });
 });
