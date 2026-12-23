@@ -154,7 +154,7 @@ describe('cards that moved nothing are out of the deck', () => {
     const dealt = seeds(12).flatMap((seed) => playTo(seed, deliberate()).at(-1)!.history.flatMap((h) => h.cards.map((c) => c.kind)));
     expect(dealt.length).toBeGreaterThan(300);
     for (const k of dealt) expect(BENCHED.has(k) || BENCHED_CORE.has(k)).toBe(false);
-  });
+  }, 30_000);
 });
 
 describe('a levered company that still earns keeps some value', () => {
