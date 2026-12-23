@@ -26,12 +26,12 @@ No screenshots. The items are ticked in the fresh critic's PR #25 list below.
 
 Found by the fresh critic during this pass (not Alex), still open:
 - [x] Guidance: "3% over plan" and "5% behind plan", but the plan is never given in dollars. Show it in the outlook box.
-      Done in PR #NN: "Your plan $0.55" is in the box, and the CFO's early read is in dollars too.
+      Done in PR #30: "Your plan $0.55" is in the box, and the CFO's early read is in dollars too.
 - [x] Guidance: when you're folded, the choices start halfway down a long page. Move them up or fold the neutral signals.
-      Done in PR #NN: only the CFO's early read and bad news stay above them. The rest opens on a tap below.
+      Done in PR #30: only the CFO's early read and bad news stay above them. The rest opens on a tap below.
 - [x] Guidance (Claude's note): the extreme odds are overconfident. Guides shown under 20% come in more like 25%, and those over 80%
       (about 93% on average) more like 83%. It was there before; the CFO's read (`cfoRead`) is a little too narrow.
-      Done in PR #NN: the odds allow for the odd wild quarter. A test holds both ends to within 4 points over 25 games.
+      Done in PR #30: the odds allow for the odd wild quarter. A test holds both ends to within 4 points over 25 games.
 
 ## 2026-12-23: too many results screens, and the business should come first
 
@@ -170,9 +170,9 @@ Found by the fresh critic during PR #25 (not Alex), all there before it:
 - [x] Guidance: a raise shows what you win but not what a miss costs. A cut shows both.
       Done in PR #27: every guide says what a miss costs.
 - [x] Decision card: "Your team agrees" under "Raise prices" when both say Hold. Say "Your team says hold". The table says "passing" where the button says "Hold".
-      Done in PR #NN: "Your team says: Hold", and the table compares with "Hold".
+      Done in PR #30: "Your team says: Hold", and the table compares with "Hold".
 - [x] Your decisions at work: "Cut sales spend" earning 12 credibility isn't explained.
-      Done in PR #NN: a saving lifts EPS after the guide is set, which can turn a miss into a beat. Any choice that moves credibility
+      Done in PR #30: a saving lifts EPS after the guide is set, which can turn a miss into a beat. Any choice that moves credibility
       3 points or more now says which quarter did it and what would have happened without it.
 - [x] What moved the stock: the CFO says credibility "holds at 66" when it fell from 69 (the letter grade held).
       Done in PR #26: "Credibility slipped from 69 to 66, still a B."
