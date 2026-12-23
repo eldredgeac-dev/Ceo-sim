@@ -456,7 +456,7 @@ export const CARD_DEFS: Record<CardKind, CardDef> = {
         subtitle: `Net debt is ${leverageOf(s.state).toFixed(1)}x EBITDA. Bankers are calling.`,
         context: 'One-off: new debt, retired shares',
         headline: 'Borrow to buy back stock',
-        body: 'Debt costs less than your earnings yield, so a levered buyback lifts EPS. It also makes the stock fall harder in a downturn, and the Street remembers a levered balance sheet for years.',
+        body: 'Debt costs less than your earnings yield, so a levered buyback lifts EPS. It also makes the stock fall harder in a downturn. Once net debt passes 1.75x EBITDA, rivals with cash out-invest you, and the Street marks the stock down for years.',
         question: 'How much to borrow',
         options: steps.map((a) => ({ id: `b${a}`, label: money(a), action: `Borrow ${money(a)} and buy back`, note: 'Borrowed at your current credit spread.' })),
         passLabel: 'Pass',

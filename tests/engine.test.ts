@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { industrialCompany, defaultEngineParams as P, defaultStreetParams as SP } from '../data/industrial';
 import { createCompany, playQuarter, runGame } from '../engine/sim';
-import { generateShockPath } from '../engine/macro';
+import { debtGrowthDrag, operateQuarter } from '../engine/accounting';
+import { generateShockPath, zeroShocks } from '../engine/macro';
 import { netDebt, ttmEbitda } from '../engine/metrics';
-import { capMove } from '../engine/street';
+import { capMove, nextPricedLeverage } from '../engine/street';
 import {
   ALL_STRATEGIES,
   buybackHeavy,
@@ -117,9 +118,17 @@ describe('the Street prices leverage consistently over time', () => {
     return { priced: state.street.pricedLeverage, reported: record.netDebtToEbitda };
   };
 
-  it('prices new leverage at once', () => {
+  it('is slow to price in new leverage', () => {
     const { priced, reported } = step(0);
-    expect(priced).toBeCloseTo(reported, 9);
+    expect(reported).toBeGreaterThan(0);
+    expect(priced).toBeCloseTo(SP.leverageNotice * reported, 9);
+  });
+
+  it('prices debt past the alarm level at once', () => {
+    const over = SP.leverageAlarm + 1.5;
+    expect(nextPricedLeverage(1, over, SP)).toBeGreaterThan(1 + 1.5);
+    expect(nextPricedLeverage(SP.leverageAlarm, over, SP)).toBeCloseTo(over, 9);
+    expect(nextPricedLeverage(over - 0.5, over, SP)).toBeCloseTo(over, 9);
   });
 
   it('forgives past leverage only slowly after a deleveraging', () => {
@@ -129,7 +138,34 @@ describe('the Street prices leverage consistently over time', () => {
   });
 });
 
+describe('heavy debt slows growth in calm years', () => {
+  it('costs nothing at ordinary leverage, in a slowdown or in a recession', () => {
+    expect(debtGrowthDrag(P.debtDragStart, 'expansion', P)).toBeCloseTo(0, 9);
+    expect(debtGrowthDrag(3, 'late', P)).toBe(0);
+    expect(debtGrowthDrag(3, 'recession', P)).toBe(0);
+    expect(debtGrowthDrag(2.75, 'recovery', P)).toBeCloseTo(-P.debtDrag, 9);
+  });
+
+  it('shows up as lost revenue', () => {
+    const s = createCompany(industrialCompany, P, SP);
+    const heavy = { ...s, balance: { ...s.balance, debt: s.balance.debt * 2.5 } };
+    const calm = zeroShocks(s.units.length);
+    const revenue = (x: typeof s) => operateQuarter(x, passive.decide(x), calm, P).income.revenue;
+    expect(revenue(heavy)).toBeLessThan(revenue(s));
+  });
+});
+
 describe('legacy window after a CEO exit', () => {
+  it('makes heavy buybacks a coin flip for the next CEO, not a predictable win', () => {
+    const legacy = (decide: typeof passive.decide, seed: number) =>
+      summarize(runGame(industrialCompany, decide, seed, 52, P, SP, { exitQuarter: 40, successor: passive.decide }), 40).legacy!.tsr;
+    let wins = 0;
+    for (let seed = 1; seed <= 400; seed++) if (legacy(buybackHeavy.decide, seed) > legacy(passive.decide, seed)) wins++;
+    // BENCHMARKS.md asks for 45 to 60% over 1,000 games; the margin covers this smaller sample.
+    expect(wins / 400).toBeGreaterThan(0.42);
+    expect(wins / 400).toBeLessThan(0.63);
+  }, 30_000);
+
   it('switches to the successor at the exit and measures the tail separately', () => {
     const tenure = runGame(industrialCompany, costCutter.decide, 7, 40, P, SP);
     const withLegacy = runGame(industrialCompany, costCutter.decide, 7, 52, P, SP, { exitQuarter: 40, successor: passive.decide });

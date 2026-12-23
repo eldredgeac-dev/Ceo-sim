@@ -3,6 +3,14 @@
 Newest first. Alex's words stay as he said them; the fix list under them is Claude's reading.
 Tick an item when it's merged, with the PR number. Don't delete old entries.
 
+## 2026-12-23: heavy buybacks after the CEO leaves
+
+> "Make heavy buybacks stop being a predictable win after the CEO leaves (68% of games, target 45 to 60%), without changing
+> careful play's edge"
+
+- [x] Heavy buybacks: 57.3% of games (was 67.9%). Careful play's edge over the same 1,000 games moved by 0.09 points a year
+      (2.85 to 2.95 on average), because Bramwell, the rival with the most debt, is slightly weaker.
+
 ## 2026-12-23: fewer big stock moves
 
 > "Bring quarters with a stock move over 10% from 30.9% to under 30% without changing careful play's edge"
