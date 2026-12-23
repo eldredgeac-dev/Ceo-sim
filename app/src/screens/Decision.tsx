@@ -88,6 +88,11 @@ export function Decision({
           </span>
           <span className={`conf ${lead.confidence}`}>{CONFIDENCE[lead.confidence]}</span>
         </div>
+        {read.situation ? (
+          <div className="one-off small muted" data-testid="one-off">
+            A one-off: nobody can be sure how it turns out. Where the options’ ranges overlap, it’s your judgment.
+          </div>
+        ) : null}
         <Row label="EPS, next 4 quarters">
           <span className={tone(o.eps, 0.004)}>{span(o.eps, dollarsDelta)}</span>
         </Row>
@@ -158,7 +163,7 @@ export function Decision({
             </div>
           </div>
         ))}
-        <div className="small muted">Leave it undecided and {firstName(lead.exec)} makes the call when you report.</div>
+        <div className="small muted">Leave it undecided and {firstName(lead.exec)} {read.situation ? 'makes the call as it unfolds, and acts only if the case is clear.' : 'makes the call when you report.'}</div>
       </section>
 
       {quotes.others.length ? (

@@ -8,6 +8,7 @@
  * Hidden risks (the odds an option comes back later, a program's odds of failing its gate) show
  * only when the exec reading them is strong enough. Each card also carries one or two exec
  * recommendations, which can disagree; undecided cards go to the lead exec on autopilot.
+ * On situations, part of how each option turns out can't be seen on paper by anyone (TUNE.unknown).
  * Every draw is fixed by the seed, the card, the option and the exec, so a reload shows the same.
  */
 import { clamp, netDebt, ttmEbitda } from '../engine/metrics';
@@ -87,6 +88,11 @@ export const TUNE = {
   cooSpare: 2,
   /** How much a weak exec pushes their own silo when picking (0 = not at all). */
   silo: 1.5,
+  /**
+   * What nobody can see on paper about a situation, as a share of what is at stake on the card (s.d.).
+   * It is sized to the card, not the option, so it can change which option looks best.
+   */
+  unknown: 1.3,
 };
 
 /** How hard an exec's traits pull their numbers: strong, honest execs barely lean. */
@@ -100,6 +106,9 @@ export function confidenceOf(e: Exec): Confidence {
   const k = skillOf(e);
   return k < 0.16 ? 'high' : k < 0.36 ? 'medium' : 'low';
 }
+
+/** On a one-off situation even a strong exec is less sure than on the levers they pull every year. */
+const oneNotchDown = (c: Confidence): Confidence => (c === 'high' ? 'medium' : 'low');
 
 /** Competence (0–100) an exec needs to see the hidden risks: delayed consequences, failure odds. */
 export const RISK_SIGHT = 55;
@@ -229,6 +238,8 @@ export interface ExecRead {
 }
 
 export interface CardRead {
+  /** A one-off situation: part of how it turns out can't be seen on paper, whoever reads it. */
+  situation: boolean;
   lead: ExecRead;
   /** How any other exec reads the card (for what they say about it). */
   readBy(role: Role): ExecRead;
@@ -268,25 +279,38 @@ export function scoreOption(o: OptionRead, baseEps4: number, w = NEUTRAL_AGENDA)
 /** An option has to beat passing by this much to be worth doing. */
 export const PICK_BAR = 0.002;
 
+/** The typical size of a situation's effects across its options: what its unknowns are measured against. */
+type Stakes = Record<'eps' | 'revenue' | 'reaction' | 'epsY3' | 'revenueY3' | 'valueY3', number>;
+
+const effectOf = (w: Preview, o: Preview) => ({
+  eps: w.eps4 - o.eps4,
+  revenue: w.revenue4 / o.revenue4 - 1,
+  reaction: (w.valueAfterQuarter / o.valueAfterQuarter) * Math.exp(w.news - o.news) - 1,
+  morale: w.morale4 - o.morale4,
+  leverage: w.leverageAfter - o.leverageAfter,
+  epsY3: w.epsY3 - o.epsY3,
+  revenueY3: w.revenueY3 / o.revenueY3 - 1,
+  valueY3: w.valueY3 / o.valueY3 - 1,
+});
+
+function stakesOf(t: Truth, options: string[]): Stakes {
+  const ds = options.map((o) => effectOf(t.with[o]!, t.pass));
+  const size = (m: keyof Stakes) => ds.reduce((a, d) => a + Math.abs(d[m]), 0) / Math.max(1, ds.length);
+  return { eps: size('eps'), revenue: size('revenue'), reaction: size('reaction'), epsY3: size('epsY3'), revenueY3: size('revenueY3'), valueY3: size('valueY3') };
+}
+
 /** How much wider an exec's 3-year ranges are than their one-year ones. */
 const FAR_SIGHT = 1.5;
 
-function readOption(s: Session, card: CardState, choice: string, t: Truth, e: Exec, riskExec: Exec): OptionRead {
+function readOption(s: Session, card: CardState, choice: string, t: Truth, e: Exec, riskExec: Exec, stakes: Stakes | null): OptionRead {
   const w = t.with[choice]!;
   const o = t.pass;
   const k = skillOf(e);
   const lean = leanOf(e);
   const z = (m: string) => normalOf(`${s.seed}|${card.id}|${choice}|${e.id}|${m}`);
-  const d = {
-    eps: w.eps4 - o.eps4,
-    revenue: w.revenue4 / o.revenue4 - 1,
-    reaction: (w.valueAfterQuarter / o.valueAfterQuarter) * Math.exp(w.news - o.news) - 1,
-    morale: w.morale4 - o.morale4,
-    leverage: w.leverageAfter - o.leverageAfter,
-    epsY3: w.epsY3 - o.epsY3,
-    revenueY3: w.revenueY3 / o.revenueY3 - 1,
-    valueY3: w.valueY3 / o.valueY3 - 1,
-  };
+  const d = effectOf(w, o);
+  // The unknown is the same whoever reads the card: a second opinion doesn't remove it.
+  const turn = normalOf(`${s.seed}|${card.id}|${choice}|unknown`);
   const floor = { epsY3: 0.004 * Math.abs(o.epsY3), revenueY3: 0.002, valueY3: 0.004, eps: 0.004 * Math.abs(o.eps4), revenue: 0.002, reaction: 0.004, morale: 1, leverage: 0.05 };
   // Trait and agenda: which way this exec's numbers lean on this option.
   const bias = { epsY3: 0, revenueY3: 0, valueY3: 0, eps: 0, revenue: 0, reaction: 0, morale: 0, leverage: 0 };
@@ -317,7 +341,8 @@ function readOption(s: Session, card: CardState, choice: string, t: Truth, e: Ex
   bias.valueY3 = rel('reaction') * Math.max(Math.abs(d.valueY3), floor.valueY3);
   const est = (m: keyof typeof d) => {
     const sd = (m.endsWith('Y3') ? FAR_SIGHT : 1) * k * Math.max(Math.abs(d[m]), floor[m]);
-    return range(d[m] + lean * bias[m] + sd * z(m), sd);
+    const hidden = stakes && m in stakes ? TUNE.unknown * stakes[m as keyof Stakes] : 0;
+    return range(d[m] + lean * bias[m] + sd * z(m) + hidden * turn, Math.hypot(sd, hidden));
   };
   const lev = est('leverage');
   const risks: RiskRead[] = [];
@@ -363,20 +388,29 @@ function agendaOf(e: Exec) {
   return { reaction: w(a.reaction), eps: w(a.eps), revenue: w(a.revenue), morale: w(a.morale), risk: w(a.risk), long: w(a.long) };
 }
 
-function execRead(s: Session, card: CardState, options: string[], t: Truth, e: Exec, riskExec: Exec): ExecRead {
-  const reads: Record<string, OptionRead> = {};
-  for (const o of options) reads[o] = readOption(s, card, o, t, e, riskExec);
+/** The option an exec's own numbers and agenda favor, and its score. */
+function pickOf(e: Exec, reads: Record<string, OptionRead>, baseEps4: number): { pick: string; score: number } {
   let pick = 'pass';
-  let best = PICK_BAR;
+  let score = PICK_BAR;
   const agenda = agendaOf(e);
-  for (const o of options) {
-    const x = scoreOption(reads[o]!, t.pass.eps4, agenda);
-    if (x > best) {
-      best = x;
-      pick = o;
+  for (const [id, o] of Object.entries(reads)) {
+    const x = scoreOption(o, baseEps4, agenda);
+    if (x > score) {
+      score = x;
+      pick = id;
     }
   }
-  return { exec: e, confidence: confidenceOf(e), options: reads, pick, autoPick: best >= PICK_BAR + TUNE.delegateBar ? pick : 'pass' };
+  return { pick, score };
+}
+
+function execRead(s: Session, card: CardState, options: string[], t: Truth, e: Exec, riskExec: Exec): ExecRead {
+  const readAll = (stakes: Stakes | null) => Object.fromEntries(options.map((o) => [o, readOption(s, card, o, t, e, riskExec, stakes)]));
+  const situation = !isCore(card.kind);
+  const reads = readAll(situation ? stakesOf(t, options) : null);
+  const { pick, score } = pickOf(e, reads, t.pass.eps4);
+  // Left to them, an exec settles a situation as it unfolds, with the unknowns in view: only their own error remains.
+  const live = situation ? pickOf(e, readAll(null), t.pass.eps4) : { pick, score };
+  return { exec: e, confidence: situation ? oneNotchDown(confidenceOf(e)) : confidenceOf(e), options: reads, pick, autoPick: live.score >= PICK_BAR + TUNE.delegateBar ? live.pick : 'pass' };
 }
 
 /** A card as your team reads it: the lead exec's forecast ranges, both execs' recommendations, the risks. */
@@ -388,7 +422,7 @@ export function cardRead(s: Session, cardId: string): CardRead {
   const read = (e: Exec) => execRead(s, card, options, t, e, riskExec);
   const lead = read(seat(s, leadRole(card.kind)));
   const second2 = seat(s, secondRole(card.kind));
-  const out: CardRead = { lead, readBy: (role) => read(seat(s, role)), riskExec, riskSeen: seesRisks(riskExec), baseEps4: t.pass.eps4 };
+  const out: CardRead = { situation: !isCore(card.kind), lead, readBy: (role) => read(seat(s, role)), riskExec, riskSeen: seesRisks(riskExec), baseEps4: t.pass.eps4 };
   if (!second2.interim) out.second = read(second2);
   return out;
 }

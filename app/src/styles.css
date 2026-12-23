@@ -2191,3 +2191,7 @@ tr.is-init td:first-child {
   color: var(--amber);
   font-weight: 600;
 }
+.one-off {
+  padding: 8px 0;
+  border-bottom: 1px solid var(--row);
+}
