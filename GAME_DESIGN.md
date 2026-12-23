@@ -211,7 +211,8 @@ and market share per unit.
   promised growth earns about a fifth of its value ahead of time, more with credibility. Without that markdown, "invest for
   three years, then harvest the last two" beat every other pattern in the bot checks.
 - **The right posture depends on the unit** (unit review pass). Invest pays where there is growth to win, and Harvest where growth
-  has gone. The review says for each unit whether a posture fits and what it costs if it doesn't (`postureFit`).
+  has gone. A weak-margin unit in decline (Consumer) wants both in turn: Fix for two years, then Harvest. Harvest in a declining unit
+  keeps the margin a fix won; Maintain lets it fade. The review says for each unit whether a posture fits and what it costs if it doesn't (`postureFit`).
 - Each posture gets a line in "Your decisions at work", measured by replaying the game with that unit on Maintain.
 
 ### 5.2 Growth attribution (as built)

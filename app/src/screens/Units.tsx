@@ -102,7 +102,7 @@ export function UnitReview({ session, onBack, onSet }: { session: Session; onBac
           const def = postureDef(posture);
           const x = budgetShift(s.state, s.policy, b.id, posture);
           const advice = buAdvice(s, b.id);
-          const fit = postureFit(posture, stageNow(s, b.id));
+          const fit = postureFit(posture, stageNow(s, b.id), s.book[b.id]!.margin);
           return (
             <section className="panel bu-card" key={b.id} aria-label={b.name} data-testid="review-unit" data-unit={b.id}>
               <div className="bu-head">
@@ -128,7 +128,7 @@ export function UnitReview({ session, onBack, onSet }: { session: Session; onBac
               ) : null}
               <p className="small muted bu-foot" data-testid="budget-shift">
                 A year, against Maintain: R&amp;D {plus(x.rd)}, capex {plus(x.capex)}, marketing {plus(x.marketing)}
-                {x.charge ? `, and a ${money(x.charge)} charge this quarter` : ''}.
+                {x.charge && s.book[b.id]!.posture !== 'fix' ? `, and a ${money(x.charge)} charge this quarter` : ''}.
               </p>
             </section>
           );

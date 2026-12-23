@@ -75,8 +75,8 @@ export const POSTURES: PostureDef[] = [
 ];
 export const postureDef = (id: Posture) => POSTURES.find((p) => p.id === id)!;
 
-/** What Invest or Harvest does in a unit at this stage: the same posture pays in one unit and costs in another. */
-export function postureFit(id: Posture, stage: Stage): { good: boolean; text: string } | null {
+/** What Invest or Harvest does in a unit at this stage: the same posture pays in one unit and costs in another. `won` is the margin earlier postures added. */
+export function postureFit(id: Posture, stage: Stage, won = 0): { good: boolean; text: string } | null {
   if (id !== 'invest' && id !== 'harvest') return null;
   const def = postureDef(id);
   const pt = (x: number) => { const n = Number(Math.abs(x * 100).toFixed(1)); return `${n} ${n === 1 ? 'pt' : 'pts'}`; };
@@ -85,6 +85,7 @@ export function postureFit(id: Posture, stage: Stage): { good: boolean; text: st
     return growing
       ? { good: true, text: `Fits here: the unit is growing, and the money builds about ${pt(def.trend[stage])} more growth a year.` }
       : { good: false, text: `Poor fit: the unit is ${stage}, so there’s little growth to win, and spare capacity costs about ${pt(def.margin[stage])} of gross margin.` };
+  if (stage === 'declining' && won > def.margin.declining) return { good: true, text: 'Fits here: growth has gone, so there’s little to lose, and the unit keeps the margin the fix won.' };
   if (stage === 'declining') return { good: true, text: `Fits here: growth has gone, so there’s little to lose, and gross margin rises about ${pt(def.margin[stage])}.` };
   return { good: false, text: `Poor fit: the unit still grows, and this costs about ${pt(def.trend[stage])} of growth a year${def.margin[stage] ? ` and ${pt(def.margin[stage])} of gross margin` : ''}.` };
 }
@@ -95,6 +96,8 @@ export const FIX_COST = 0.012;
 /** Fix closes this share of the gap between the unit's EBITDA margin and a good segment's. */
 export const FIX_GAP_SHARE = 0.3;
 export const FIX_TARGET_MARGIN = 0.23;
+/** A fix has won most of what it will after two years. */
+export const FIX_QUARTERS = 8;
 /** How fast growth builds or fades toward the posture's level, and margin likewise, per quarter. */
 const TREND_SPEED = 0.12;
 const MARGIN_SPEED = 0.25;
@@ -274,7 +277,9 @@ export function applyBook(book: BuBook, state: CompanyState, d: Decisions, quart
     const trend = b.trend + TREND_SPEED * (def.trend[b.stage] - b.trend);
     const goal = marginGoal(state, u.id, b.posture, b.stage);
     // A fix aims at what is still left to fix, so it never gives back what it has won.
-    const target = b.posture === 'fix' ? Math.max(b.margin, goal) : goal;
+    // Nor does running a declining unit for cash: nobody rebuilds the costs a fix took out.
+    const keeps = b.posture === 'fix' || (b.posture === 'harvest' && b.stage === 'declining');
+    const target = keeps ? Math.max(b.margin, goal) : goal;
     const margin = b.margin + (target > b.margin || target < 0 ? MARGIN_SPEED : MARGIN_FADE) * (target - b.margin);
     next[u.id] = { ...b, budget: budgetStep(b), trend, margin };
     const age = quarter - b.since;
@@ -316,11 +321,20 @@ export function buAdvice(s: Session, id: string): { who: Role; posture: Posture;
   const b = buStats(s.state).find((x) => x.id === id)!;
   const book = s.book[id]!;
   const stage = stageNow(s, id);
+  // A fix is paid for in its first year and still adds margin in its second, so see it through.
+  if (book.posture === 'fix' && book.since >= 0 && s.quarter - book.since < FIX_QUARTERS)
+    return { who: 'coo', posture: 'fix', text: 'The turnaround is paid for and margins are still coming back. Give it its second year.' };
   const fixed = book.margin > 0.01;
-  if (stage !== 'declining' && b.ebitdaMargin < STREET.partsReferenceMargin - 0.03 && !fixed)
-    return { who: 'coo', posture: 'fix', text: 'It still grows, but margins trail the other units. Fix it before we feed it.' };
+  if (b.ebitdaMargin < STREET.partsReferenceMargin - 0.03 && !fixed)
+    return {
+      who: 'coo',
+      posture: 'fix',
+      text: stage === 'declining' ? 'Growth has gone, but margins trail the other units, and that we can repair. Fix it first, then run it for cash.' : 'It still grows, but margins trail the other units. Fix it before we feed it.',
+    };
   if (stage === 'emerging' || stage === 'growth')
     return { who: 'cto', posture: 'invest', text: 'This is where growth compounds, and the Street pays most for it. Fund it.' };
+  if (stage === 'declining' && fixed)
+    return { who: 'cfo', posture: 'harvest', text: 'The fix has done its work, and growth has gone. Run it for cash: Harvest keeps what the fix won.' };
   if (stage === 'declining')
     return { who: 'cfo', posture: 'harvest', text: 'Growth has gone. Every dollar we put in comes back smaller. Run it for cash.' };
   return { who: 'coo', posture: 'maintain', text: 'It earns its keep. I’d leave the budgets alone and watch the margin.' };

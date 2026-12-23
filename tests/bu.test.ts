@@ -274,6 +274,21 @@ describe('unit postures', () => {
     expect(postureFit('maintain', 'growth')).toBeNull();
   });
 
+  it('Consumer: fix it first, see the fix through, then harvest without losing what it won', () => {
+    const run = (after: Posture) => play(77, 16, { postures: (s: Session) => ({ consumer: s.quarter < 8 ? 'fix' : after }) });
+    const start = newSession(77);
+    expect(buAdvice(start, 'consumer').posture).toBe('fix');
+    const fixing = play(77, 4, { postures: () => ({ consumer: 'fix' }) });
+    expect(buAdvice(startNextQuarter(fixing), 'consumer').posture).toBe('fix');
+    const fixed = play(77, 8, { postures: () => ({ consumer: 'fix' }) });
+    expect(buAdvice(startNextQuarter(fixed), 'consumer').posture).toBe('harvest');
+    const won = fixed.book.consumer!.margin;
+    expect(won).toBeGreaterThan(0.01);
+    expect(run('harvest').book.consumer!.margin).toBeCloseTo(won, 10);
+    expect(run('maintain').book.consumer!.margin).toBeLessThan(0.8 * won);
+    expect(postureFit('harvest', 'declining', won)!.text).toContain('keeps the margin');
+  });
+
   it('gives advice for each unit that is one of the postures', () => {
     const s = newSession(9);
     for (const u of COMPANY.units) expect(POSTURES.map((p) => p.id)).toContain(buAdvice(s, u.id).posture);
