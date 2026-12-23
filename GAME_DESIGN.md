@@ -692,6 +692,18 @@ From the full report (300 games a player, the same seeds):
 - **Still open:** 61 of 62 checks pass. Only buyback-heavy's legacy (67.9%, target 45 to 60%) is out. Annual volatility is 18.8%,
   near its 18% floor, so there is little room to calm the stock further this way.
 
+### Heavy buybacks pass (before M5)
+
+- **Heavy buybacks leave a better legacy than the passive plan in 57.3% of games** (was 67.9%, target 45 to 60%), and in 56 to 58% on two
+  other sets of 1,000 games. During the tenure they beat it in 48.5% (was 55.5%).
+- **Why it was high:** the Street marked the stock down the moment debt rose, so the next CEO started from a cheap price and earned a
+  levered return on it. Making debt cost more only lowered that starting price, and barely moved the number.
+- **How:** the Street is slow to notice debt, heavy debt slows growth in calm years, and buybacks stop at 2.4x instead of 2.75x (§10).
+- **Careful play's edge** is 2.95 pts a year on average over the same 1,000 games (was 2.85). It never carries that much debt itself; the
+  0.09 comes from Bramwell, the rival that does.
+- **Still open:** 61 of 62 checks pass. The CFO's read shows 59.7% against its 60% floor on the report's 300 games. Over 1,000 games it is
+  62.3% and worth 1 pt a year, as before.
+
 ## 17. Open questions
 - Working title: *The Street*, *Beat & Raise* or *Consensus*?
 - ~~Should rival companies react to you?~~ Yes: three named rivals since the fun pass.

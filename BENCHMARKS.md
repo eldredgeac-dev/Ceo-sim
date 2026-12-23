@@ -206,6 +206,9 @@ These are places where a target departs from the research or the research is not
 
 ## Change log
 
+- Heavy buybacks pass (GAME_DESIGN.md §16): no target changed. The Street prices in new debt slowly (`leverageNotice`) except past 3.5x
+  (`leverageAlarm`), debt past 1.75x slows growth in calm years (`debtDrag`), and buybacks stop at 2.4x.
+
 - Quieter luck pass (GAME_DESIGN.md §16): no target changed. The company-specific luck in the stock went from 2.8% to 2.2% a quarter
   (`idioVol`), which brings quarters with a move over 10% under 30%.
 
