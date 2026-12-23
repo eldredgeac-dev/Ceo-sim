@@ -18,6 +18,8 @@ export interface ProgramCase {
   total: number;
   /** Adjusted EPS it adds in the last four quarters of your tenure. */
   lastYear: number;
+  /** Adjusted EPS it adds each quarter from its start. */
+  effects: number[];
 }
 
 /** The first index from which a running total stays above zero, or null. */
@@ -54,7 +56,7 @@ export function programCase(s: Session, defId: string, unitId?: string, payoff =
   const effects = run(true).map((x, i) => x - without[i]!);
   const at = paidBackAt(effects);
   const sum = (xs: number[]) => xs.reduce((a, x) => a + x, 0);
-  return { payback: at === null ? null : s.quarter + at, total: sum(effects), lastYear: sum(effects.slice(-4)) };
+  return { payback: at === null ? null : s.quarter + at, total: sum(effects), lastYear: sum(effects.slice(-4)), effects };
 }
 
 /** What a program you ran has added to EPS so far, and the quarter it paid back, from the ledger. */

@@ -1,3 +1,4 @@
+import { TrackRecord } from '../components/TrackRecord';
 import { CASH_LINE } from '../../../game/treasury';
 import { useState } from 'react';
 import type { Session } from '../../../game/session';
@@ -172,6 +173,7 @@ export function TeamTab({
   const [confirm, setConfirm] = useState(false);
   const s = session;
   const orders = s.teamOrders;
+  const last = s.history.at(-1)?.forecasts;
   const cost = teamCost(s.team);
   const open = clashes(s.team, s.quarter);
   const settle = (key: string, pick: 'a' | 'b' | 'split' | null) =>
@@ -232,6 +234,16 @@ export function TeamTab({
         {ROLES.map((r) => (
           <ExecCard key={r} s={s} e={s.team.seats[r]} orders={orders} onOrders={onOrders} onHire={onHire} />
         ))}
+
+        {last?.length ? (
+          <>
+            <h2 style={{ marginBottom: 0 }}>Forecasts vs. what happened</h2>
+            <p className="small muted" style={{ margin: 0 }}>
+              Each exec’s range for their number last quarter, made before the luck. Learn whom to trust.
+            </p>
+            <TrackRecord forecasts={last} />
+          </>
+        ) : null}
 
         <section className="panel" aria-label="Autopilot">
           <div className="impact-row">

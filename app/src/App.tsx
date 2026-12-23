@@ -6,10 +6,9 @@ import { loadGame, saveGame } from './storage';
 import { Nav, TeamContext, type Tab } from './components/bits';
 import { Briefing } from './screens/Briefing';
 import { Decision } from './screens/Decision';
-import { DecisionsAtWork, WhatMoved } from './screens/Results';
-import { CallWrap, EarningsCall } from './screens/Call';
+import { BusinessResults, DecisionResults } from './screens/Results';
+import { EarningsCall } from './screens/Call';
 import { BridgeScreen } from './screens/Bridges';
-import { ChoicesScreen } from './screens/Choices';
 import { UnitReview } from './screens/Units';
 import { InvestorDay } from './screens/InvestorDay';
 import { setDayPicks } from '../../game/investorday';
@@ -28,14 +27,11 @@ type View =
   | { kind: 'plan'; from: Tab }
   | { kind: 'hire'; role: Role }
   | { kind: 'call' }
-  | { kind: 'callWrap' }
-  | { kind: 'bridge' }
   | { kind: 'bridges' }
   | { kind: 'units'; from: Tab }
   | { kind: 'day'; from: Tab }
-  | { kind: 'recap' }
-  | { kind: 'choices' }
-  | { kind: 'moved' }
+  | { kind: 'business' }
+  | { kind: 'decisions' }
   | { kind: 'end' };
 
 interface HotApi {
@@ -53,7 +49,7 @@ function freshSeed(): number {
 /** Where a saved game picks up. */
 function resumeView(s: Session): View {
   if (s.phase === 'ended') return { kind: 'end' };
-  if (s.phase === 'results') return { kind: 'moved' };
+  if (s.phase === 'results') return { kind: 'business' };
   if (s.phase === 'call') return { kind: 'call' };
   return { kind: 'main', tab: 'briefing' };
 }
@@ -171,21 +167,9 @@ export function App() {
             session={s}
             onFinish={(call) => {
               update(withLedger(finishCall(s, call)));
-              go({ kind: 'callWrap' });
+              go({ kind: 'business' });
             }}
           />
-        </div>
-      );
-    case 'callWrap':
-      return (
-        <div className="screen dark">
-          <CallWrap session={s} onNext={() => go({ kind: 'bridge' })} />
-        </div>
-      );
-    case 'bridge':
-      return (
-        <div className="screen">
-          <BridgeScreen session={s} onNext={() => go({ kind: 'recap' })} />
         </div>
       );
     case 'bridges':
@@ -204,18 +188,6 @@ export function App() {
       return (
         <div className="screen">
           <InvestorDay session={s} onBack={() => go({ kind: 'main', tab: view.from })} onSet={(picks) => update(setDayPicks(s, picks))} />
-        </div>
-      );
-    case 'recap':
-      return (
-        <div className="screen">
-          <DecisionsAtWork session={s} onNext={() => go({ kind: 'choices' })} />
-        </div>
-      );
-    case 'choices':
-      return (
-        <div className="screen">
-          <ChoicesScreen session={s} onNext={() => go({ kind: 'moved' })} />
         </div>
       );
     case 'strategy':
@@ -237,10 +209,16 @@ export function App() {
           />
         </div>
       );
-    case 'moved':
+    case 'business':
       return (
         <div className="screen">
-          <WhatMoved
+          <BusinessResults session={s} onNext={() => go({ kind: 'decisions' })} />
+        </div>
+      );
+    case 'decisions':
+      return (
+        <div className="screen">
+          <DecisionResults
             session={s}
             onNext={() => {
               const next = startNextQuarter(s);

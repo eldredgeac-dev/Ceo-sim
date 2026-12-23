@@ -4,11 +4,8 @@ import { COMPANY, STREET } from '../../../game/session';
 import { versus } from '../../../engine/street';
 import { GUIDES, defaultCall, guideDef, guideFor, type CallLog, type GuideId } from '../../../game/call';
 import { guidanceOutlook, guideVerdict, riskWord } from '../../../game/guidance';
-import { ANALYSTS, callSummary, callWrap, credScore } from '../../../game/explain';
-import { openCommitments } from '../../../game/promises';
-import { capitalize, dollars, grade, money, pctDelta, points, quarterShort, quarterTag } from '../../../game/format';
-
-const READ_TEXT = { raise: 'a raise', hold: 'held', cut: 'a cut' } as const;
+import { ANALYSTS, callSummary, credScore } from '../../../game/explain';
+import { capitalize, dollars, grade, money, pctDelta, points, quarterShort } from '../../../game/format';
 
 /** Class names and words for a number against its bar: 1 beat, 0 in line, -1 short. */
 const VERDICT: Record<number, string> = { 1: 'beat', 0: 'inline', [-1]: 'miss' };
@@ -168,73 +165,6 @@ export function EarningsCall({ session, onFinish }: { session: Session; onFinish
         <p className="call-help">Beats at your usual guide build credibility slowly, and misses cost it fast. Raise and deliver, or warn before a weak quarter, and it jumps. Higher credibility keeps your multiple up.</p>
         <button className="btn btn-light" style={{ width: '100%', marginTop: 12 }} data-testid="open-line" onClick={finish}>
           Issue guidance
-        </button>
-      </div>
-    </>
-  );
-}
-
-/** How the call landed: the guide, the Street's read, the earnings-day move and credibility. */
-export function CallWrap({ session, onNext }: { session: Session; onNext: () => void }) {
-  const s = session;
-  const w = callWrap(s);
-  const q = s.quarter - 1;
-  const total = w.surprise + w.guidance + w.call;
-  const made = openCommitments(s).filter((x) => x.said.startsWith(quarterTag(q)));
-  const rows: [string, number][] = [
-    ['EPS surprise', w.surprise],
-    [`Guidance, read as ${READ_TEXT[w.read as keyof typeof READ_TEXT] ?? 'held'}`, w.guidance],
-  ];
-  return (
-    <>
-      <header className="topbar">
-        <div className="name">{quarterShort(q)} guidance is out</div>
-        <div className="live">{COMPANY.ticker}</div>
-      </header>
-      <section className="call-numbers">
-        <div>
-          <div className="lbl">{quarterShort(s.quarter)} guidance</div>
-          <div className="num" data-testid="wrap-guide">
-            {dollars(w.nextGuidance)}
-          </div>
-        </div>
-        <div>
-          <div className="lbl">Earnings-day reaction</div>
-          <div className={`num ${total >= 0 ? 'beat' : 'miss'}`} data-testid="wrap-move">
-            {points(total)} pts
-          </div>
-        </div>
-        <div className="wide">The rest of the quarter’s move (market, earnings power, luck) is on “What moved the stock”.</div>
-      </section>
-      <section className="answers">
-        <h2>What the release did to the stock</h2>
-        {rows.map(([label, v]) => (
-          <div className="wrap-row" key={label}>
-            <span>{label}</span>
-            <strong className={v >= 0 ? 'beat' : 'miss'}>{points(v)}</strong>
-          </div>
-        ))}
-        <h2 style={{ marginTop: 8 }}>Credibility</h2>
-        <CredMeter value={w.credAfter} delta={w.credAfter - w.credBefore} />
-        <p className="call-help">
-          Was {credScore(w.credBefore)}. Beats build it slowly, and above 85 slower still, with a little fading each quarter; misses cost it fast. Higher credibility makes your guide move the stock more and keeps your multiple up.
-        </p>
-        {made.length ? (
-          <>
-            <h2 style={{ marginTop: 8 }}>On the record</h2>
-            {made.map((m, i) => (
-              <div className="wrap-row" key={i}>
-                <span>{m.promise ? m.text : `Spin: ${m.text}`}</span>
-                <span className="muted-night nowrap">{quarterTag(m.due)}</span>
-              </div>
-            ))}
-          </>
-        ) : null}
-      </section>
-      <div className="spacer" />
-      <div className="call-foot">
-        <button className="btn btn-light" style={{ width: '100%' }} onClick={onNext} data-testid="wrap-next">
-          Your decisions at work
         </button>
       </div>
     </>

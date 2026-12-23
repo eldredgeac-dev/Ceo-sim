@@ -3,6 +3,19 @@
 Newest first. Alex's words stay as he said them; the fix list under them is Claude's reading.
 Tick an item when it's merged, with the PR number. Don't delete old entries.
 
+## 2026-12-23: too many results screens, and the business should come first
+
+> "I think it has too many screens on what moved the stock and it should be like 1-2 that are clear like how they impacted eps
+> and how your decisions worked in practice are they laying off not guessing like initiatives and also should focus on how
+> business are doing and sales and margin and volume and moral and pipeline more etc. so how you impact business because stock
+> price follows fundamentals not other way around."
+
+Claude's reading ("laying off" is "paying off"): after guidance there are five screens (wrap-up, growth, decisions at work, EPS by
+choice, what moved the stock). Two should do: how the business did, then whether your decisions are paying off, with the stock last.
+
+Done: two screens (GAME_DESIGN §3b). Programs show their plan against what happened. It worked if Alex can say, without tapping
+anything, which decision helped most and which one isn't working.
+
 ## 2026-12-23: heavy buybacks after the CEO leaves
 
 > "Make heavy buybacks stop being a predictable win after the CEO leaves (68% of games, target 45 to 60%), without changing

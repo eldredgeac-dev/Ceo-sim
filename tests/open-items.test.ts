@@ -4,7 +4,7 @@ import { GUIDES, type GuideId, defaultCall } from '../game/call';
 import { guidanceOutlook, riskWord } from '../game/guidance';
 import { peRows, priceView } from '../game/explain';
 import { rivalMoveText } from '../game/news';
-import { effectLine, stockLine, type RecapItem } from '../game/recap';
+import { stockLine, type RecapItem } from '../game/recap';
 import { tradeoff } from '../game/tradeoff';
 import { withLedger } from '../game/ledger';
 import type { OptionRead } from '../game/forecasts';
@@ -75,19 +75,13 @@ describe('one-line reads', () => {
     expect(tradeoff(o([0, 0], [0, 0]), 2.2)).toBe('Little change to EPS this year or value in 3 years.');
   });
 
-  it('the recap shows at most three numbers, no zeros, and a reason for the stock', () => {
+  it('each choice’s effect on the stock comes with a reason', () => {
     let s = newSession(7);
     let n = 0;
     for (let q = 0; q < 8; q++) {
       s = withLedger(closeQuarter({ ...s, cards: s.cards.map((c) => ({ ...c, choice: cardView(s, c).options[0]!.id })) }));
       for (const i of s.recap as RecapItem[]) {
         n++;
-        const line = effectLine(i);
-        if (line) {
-          const parts = line.replace(/ so far$/, '').split(', ');
-          expect(parts.length).toBeLessThanOrEqual(3);
-          for (const p of parts) expect(p).toMatch(/^[+−]\$?[\d.]*[1-9]/);
-        }
         expect(stockLine(i)).toMatch(Math.abs(i.price) < 0.0005 ? /^No effect/ : /^[+−][\d.]+% on the stock, (mostly|partly) from /);
       }
       s = startNextQuarter(s);

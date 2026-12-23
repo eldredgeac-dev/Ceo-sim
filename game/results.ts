@@ -1,0 +1,266 @@
+/**
+ * The two results screens (design doc §3b): "How the business did", then "Are your decisions paying
+ * off?". Fundamentals first; the stock is what follows. Everything here is measured: against a year
+ * ago, and against the same game replayed on the default plan or without one choice (ledger.ts).
+ */
+import { revenueBridge } from '../engine/bridge';
+import type { PeriodPoint } from '../engine/types';
+import { roundToSum } from './bridges';
+import { epsDelta, money, moneyDelta, pct, pctDelta, ptsDelta, dollars, quarterTag } from './format';
+import type { Kpi } from './kpis';
+import { epsOf, grossProfit, operatingProfit } from './ledger';
+import type { RecapItem } from './recap';
+import { COMPANY, type Session } from './session';
+
+export type Tone = 'gain' | 'loss' | 'muted';
+
+/** A change as shown: what reads as zero is muted. `raw` is the unrounded number. */
+export interface Delta {
+  raw: number;
+  text: string;
+  tone: Tone;
+}
+const delta = (raw: number, fmt: (x: number) => string): Delta => {
+  const text = fmt(raw);
+  return { raw, text, tone: !/[1-9]/.test(text) ? 'muted' : raw > 0 ? 'gain' : 'loss' };
+};
+
+export interface BusinessRow {
+  id: string;
+  label: string;
+  /** A part of the row above it. */
+  part?: boolean;
+  now?: string;
+  /** Change on a year ago; null when there is nothing to compare with yet. */
+  year: Delta | null;
+  /** The part of today's number that is your doing: actual less the default plan. Null in older saves. */
+  you: Delta | null;
+}
+
+export interface UnitRow {
+  id: string;
+  label: string;
+  sales: string;
+  growth: Delta;
+  volume: Delta;
+  price: Delta;
+  margin: string;
+  marginChange: Delta;
+}
+
+export interface BusinessView {
+  story: string;
+  rows: BusinessRow[];
+  next: BusinessRow[];
+  units: UnitRow[];
+  /** A unit whose margin has dropped a lot, and how much of that is you. */
+  watch: string[];
+  /** Pipelines and morale compare with your first quarter until there is a year of them. */
+  sinceFirst: boolean;
+}
+
+const ratio = (x: number) => `${epsDelta(x).replace('$', '')}x`;
+const whole = (x: number) => `${Math.round(x) > 0 ? '+' : Math.round(x) < 0 ? '−' : ''}${Math.abs(Math.round(x))}`;
+
+/** A year's drop in a unit's margin worth pointing at. */
+const MARGIN_DROP = 0.03;
+
+export function businessView(s: Session): BusinessView {
+  const q = s.records.length - 1;
+  const now = s.records[q]!.point;
+  const ago = q >= 4 ? s.records[q - 4]!.point : s.before.at(q - 4)!;
+  const base = s.ledger?.base;
+  const compare = (f: (a: PeriodPoint, b: PeriodPoint) => number, fmt: (x: number) => string) => ({
+    year: delta(f(ago, now), fmt),
+    you: base ? delta(f(base.point, now), fmt) : null,
+  });
+  /** Sales by volume, price and deals, rounded so that they add up to the sales line. */
+  const sales = (from: PeriodPoint) => {
+    const b = revenueBridge(from, now);
+    const total = Math.round(now.revenue - from.revenue);
+    const [volume, price, acquired] = roundToSum([b.volume, b.price, b.acquisitions], total, 1) as [number, number, number];
+    return { total, volume, price, acquired };
+  };
+  const year = sales(ago);
+  const you = base ? sales(base.point) : null;
+  const salesRow = (id: keyof typeof year, label: string, part = true): BusinessRow => ({
+    id,
+    label,
+    ...(part ? { part } : { now: money(now.revenue) }),
+    year: delta(year[id], moneyDelta),
+    you: you ? delta(you[id], moneyDelta) : null,
+  });
+  const gross = (p: PeriodPoint) => grossProfit(p) / p.revenue;
+  const oper = (p: PeriodPoint) => operatingProfit(p) / p.revenue;
+  const rows: BusinessRow[] = [
+    salesRow('total', 'Sales', false),
+    salesRow('volume', 'from volume'),
+    salesRow('price', 'from price'),
+    ...(year.acquired || you?.acquired ? [salesRow('acquired', 'from deals')] : []),
+    { id: 'gross', label: 'Gross margin', now: pct(gross(now), 1), ...compare((a, b) => gross(b) - gross(a), ptsDelta) },
+    { id: 'operating', label: 'Operating margin', now: pct(oper(now), 1), ...compare((a, b) => oper(b) - oper(a), ptsDelta) },
+    { id: 'eps', label: 'EPS', now: dollars(now.adjustedEps), ...compare((a, b) => b.adjustedEps - a.adjustedEps, epsDelta) },
+  ];
+
+  const k = s.kpis[q]!;
+  const then = q >= 4 ? s.kpis[q - 4] : q > 0 ? s.kpis[0] : undefined;
+  const ahead = (id: string, label: string, get: (x: Kpi) => number | undefined, show: (x: number) => string, fmt: (x: number) => string, relative = false): BusinessRow[] => {
+    const v = get(k);
+    if (v === undefined) return [];
+    const against = (o: Kpi | undefined) => {
+      const w = o && get(o);
+      return w === undefined ? null : delta(relative ? v / w - 1 : v - w, fmt);
+    };
+    return [{ id, label, now: show(v), year: against(then), you: against(base?.kpi) }];
+  };
+  const next = [
+    ...ahead('orders', 'Orders vs sales', (x) => x.bookToBill, (x) => `${x.toFixed(2)}x`, ratio),
+    ...ahead('salesPipeline', 'Sales pipeline', (x) => x.salesPipeline, money, pctDelta, true),
+    ...ahead('rdPipeline', 'R&D pipeline', (x) => x.rdPipeline, money, pctDelta, true),
+    ...ahead('morale', 'Morale, of 100', (x) => x.morale, (x) => `${Math.round(x)}`, whole),
+  ];
+
+  const units = now.units.map((u): UnitRow => {
+    const a = ago.units.find((x) => x.id === u.id)!;
+    const margin = (x: typeof u) => x.ebit / x.revenue;
+    return {
+      id: u.id,
+      label: COMPANY.units.find((x) => x.id === u.id)?.short ?? u.id,
+      sales: money(u.revenue),
+      growth: delta(u.revenue / a.revenue - 1, pctDelta),
+      volume: delta(u.volume / a.volume - 1, pctDelta),
+      price: delta(u.price / a.price - 1, pctDelta),
+      margin: pct(margin(u), 1),
+      marginChange: delta(margin(u) - margin(a), ptsDelta),
+    };
+  });
+  const watch = units
+    .filter((u) => u.marginChange.raw <= -MARGIN_DROP)
+    .sort((a, b) => a.marginChange.raw - b.marginChange.raw)
+    .map((u) => {
+      const [mine, none] = [now, base?.point].map((p) => p?.units.find((x) => x.id === u.id));
+      const you = none && mine ? delta(mine.ebit / mine.revenue - none.ebit / none.revenue, ptsDelta) : null;
+      return `${u.label} margin fell ${u.marginChange.text.slice(1)} in a year, to ${u.margin}.${you ? (you.tone === 'muted' ? ' None of it comes from your choices.' : ` Your choices account for ${you.text}.`) : ''}`;
+    });
+  return { story: businessStory(rows, now.revenue / ago.revenue - 1), rows, next, units, watch, sinceFirst: q > 0 && q < 4 };
+}
+
+function businessStory(rows: BusinessRow[], growth: number): string {
+  const row = (id: string) => rows.find((r) => r.id === id)!;
+  const flat = !/[1-9]/.test(pctDelta(growth));
+  const head = flat ? 'Sales are level with a year ago' : `Sales are ${growth > 0 ? 'up' : 'down'} ${pctDelta(Math.abs(growth)).slice(1)} on a year ago`;
+  const parts = (['volume', 'price', 'acquired'] as const).flatMap((id) => {
+    const y = rows.find((r) => r.id === id)?.year;
+    if (!y || y.tone === 'muted') return [];
+    const what = id === 'volume' ? (y.raw > 0 ? 'more volume' : 'less volume') : id === 'price' ? (y.raw > 0 ? 'higher prices' : 'lower prices') : 'deals';
+    return [{ what, y }];
+  });
+  parts.sort((a, b) => (growth < 0 ? a.y.raw - b.y.raw : b.y.raw - a.y.raw));
+  const why = parts.length ? `: ${parts.map((p) => `${p.what} (${p.y.text.replace('−', '−\u2060')})`).join(', ')}` : '';
+  const m = row('operating').year!;
+  const margin = m.tone === 'muted' ? 'Operating margin held.' : `Operating margin is ${m.raw > 0 ? 'up' : 'down'} ${m.text.slice(1)}.`;
+  const you = row('total').you;
+  const eps = row('eps').you;
+  const did = (d: Delta, of: string) => (d.tone === 'muted' ? null : { up: d.raw > 0, text: `${d.raw > 0 ? 'added' : 'cost'} ${d.text.slice(1)} of ${of}` });
+  const [a, b] = [you && did(you, 'sales'), eps && did(eps, 'EPS')];
+  const mine = !you ? '' : a && b ? ` Your choices ${a.text} ${a.up === b.up ? 'and' : 'but'} ${b.text}.` : a || b ? ` Your choices ${(a ?? b)!.text}.` : ' Your choices made no difference to sales or EPS.';
+  return `${head}${why}. ${margin}${mine}`;
+}
+
+// ------------------------------------------------------------------ are your decisions paying off?
+
+/** Below half a cent a share, a choice hasn't moved EPS. */
+const CENT = 0.005;
+export type Verdict = 'paying' | 'early' | 'flat' | 'costing';
+export const VERDICTS: { id: Verdict; label: string; note: string }[] = [
+  { id: 'paying', label: 'Paying off', note: 'Added more EPS than they have cost so far.' },
+  { id: 'early', label: 'Not paid back yet', note: 'Cost EPS so far, but still being built or now adding to it.' },
+  { id: 'costing', label: 'Costing you', note: 'Less EPS so far than without them.' },
+  { id: 'flat', label: 'Little effect on EPS', note: '' },
+];
+
+/** What the measured numbers say about one choice. */
+export function verdict(i: Pick<RecapItem, 'eps' | 'epsNow' | 'status' | 'plan'>, now: number): Verdict {
+  if (i.eps >= CENT) return 'paying';
+  if ((i.epsNow ?? 0) >= CENT) return 'early';
+  if (i.status === 'running') return 'early';
+  if (i.eps <= -CENT) return i.status === 'done' && i.plan?.payback != null && i.plan.payback > now ? 'early' : 'costing';
+  return 'flat';
+}
+
+export interface DecisionRow {
+  item: RecapItem;
+  verdict: Verdict;
+  soFar: Delta;
+  now: Delta | null;
+  /** It paid off, but nearly all of it came in earlier quarters. */
+  faded: boolean;
+  /** What else it is doing to the business this quarter: the biggest few. */
+  effects: Delta[];
+  /** For programs: the plan against what happened. */
+  plan?: { text: string; read: 'ahead' | 'on' | 'behind' };
+}
+
+/** How big a change in each number has to be to matter about as much as the others. */
+const EFFECTS: { get: (i: RecapItem) => number | undefined; size: number; text: (x: number, i: RecapItem) => string; neutral?: boolean }[] = [
+  { get: (i) => i.revenueNow, size: 15, text: (x) => `${moneyDelta(x)} sales` },
+  { get: (i) => i.volume, size: 0.01, text: (x, i) => `${pctDelta(x)} ${i.unitId ? 'unit ' : ''}volume` },
+  { get: (i) => i.margin, size: 0.003, text: (x) => `${ptsDelta(x)} margin` },
+  { get: (i) => i.morale, size: 2, text: (x) => `${whole(x)} morale` },
+  { get: (i) => i.rdPipeline, size: 0.03, text: (x) => `${pctDelta(x)} R&D pipeline` },
+  { get: (i) => i.shares, size: 0.01, text: (x) => `${pctDelta(Math.abs(x)).slice(1)} ${x < 0 ? 'fewer' : 'more'} shares`, neutral: true },
+];
+const EFFECTS_SHOWN = 3;
+/** A gain too small to show in cents still says it is there. */
+const centsNow = (x: number) => (x >= 0.001 && x < CENT ? 'under $0.01' : epsDelta(x));
+
+function planLine(i: RecapItem, now: number): DecisionRow['plan'] {
+  if (!i.plan) return undefined;
+  const gap = i.eps - i.plan.byNow;
+  const read = gap > CENT ? 'ahead' : gap < -CENT ? 'behind' : 'on';
+  const when = i.plan.payback === null ? 'no payback in your tenure' : `payback ${i.plan.payback > now ? 'due' : 'was due'} ${quarterTag(i.plan.payback)}`;
+  return { read, text: `Plan: ${epsDelta(i.plan.byNow)} by now, ${when}.` };
+}
+
+export interface DecisionsView {
+  /** This quarter's adjusted EPS, what the default plan would have made, and the difference: your choices. */
+  eps: number;
+  without: number;
+  you: Delta;
+  groups: { id: Verdict; label: string; note: string; rows: DecisionRow[] }[];
+  /** Guidance and Investor Day: they move how the Street sees you, not the business. */
+  street: RecapItem[];
+}
+
+const FOR_THE_STREET = new Set<RecapItem['kind']>(['guidance', 'call', 'day']);
+
+export function decisionsView(s: Session): DecisionsView {
+  const q = s.records.length - 1;
+  const cents = (x: number) => Math.round(x * 100) / 100;
+  const eps = cents(s.records[q]!.point.adjustedEps);
+  const mine = s.ledger ? epsOf(s.ledger.choices[q]!) : 0;
+  const without = cents(s.records[q]!.point.adjustedEps - mine);
+  const all = s.recap ?? [];
+  const rows = all
+    .filter((i) => !FOR_THE_STREET.has(i.kind))
+    .map((i): DecisionRow => {
+      const effects = EFFECTS.flatMap((e) => {
+        const x = e.get(i) ?? 0;
+        const d = delta(x, (v) => e.text(v, i));
+        return d.tone === 'muted' ? [] : [{ ...d, ...(e.neutral ? { tone: 'muted' as const } : {}), size: Math.abs(x) / e.size }];
+      })
+        .sort((a, b) => b.size - a.size)
+        .slice(0, EFFECTS_SHOWN);
+      const plan = planLine(i, q);
+      return { item: i, verdict: verdict(i, q), soFar: delta(i.eps, epsDelta), now: i.epsNow === undefined ? null : delta(i.epsNow, centsNow), faded: verdict(i, q) === 'paying' && i.quarters > 1 && i.epsNow !== undefined && i.epsNow < (0.3 * i.eps) / i.quarters, effects, ...(plan ? { plan } : {}) };
+    })
+    .sort((a, b) => Math.abs(b.item.eps) - Math.abs(a.item.eps));
+  return {
+    eps,
+    without,
+    you: delta(cents(eps - without), epsDelta),
+    groups: VERDICTS.map((v) => ({ ...v, rows: rows.filter((r) => r.verdict === v.id) })).filter((g) => g.rows.length > 0),
+    street: all.filter((i) => FOR_THE_STREET.has(i.kind)),
+  };
+}
+
