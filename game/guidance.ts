@@ -6,11 +6,12 @@
  * move next quarter (orders, the economy, programs) and your own track record against your guides.
  */
 import type { MacroRegime, QuarterRecord } from '../engine/types';
-import { DEFAULT_CUSHION } from '../engine/street';
+import { DEFAULT_CUSHION, guideCallCredibility } from '../engine/street';
+import { dollars } from './format';
 import { hasTrait, normalOf, seat, firstName, ROLE_INFO, type Exec } from './execs';
 import { QUARTER_METRIC, confidenceOf, leanOf, skillOf, type Confidence } from './forecasts';
 import type { GuideId, GuideOption } from './call';
-import { comingSurprise, type Session } from './session';
+import { STREET, comingSurprise, type Session } from './session';
 
 export interface CfoRead {
   name: string;
@@ -26,6 +27,8 @@ export interface CfoRead {
 export interface GuideRow extends GuideOption {
   /** Chance next quarter beats this guide, on the CFO's read. */
   beatChance: number;
+  /** What the guide puts at stake for credibility, in points. */
+  stake: string;
 }
 
 export interface Signal {
@@ -108,6 +111,29 @@ const REGIME_TEXT: Record<MacroRegime, { value: string; tone: Signal['tone']; no
   recession: { value: 'Recession', tone: 'bad', note: 'Wide swings quarter to quarter. A tight guide is a gamble.' },
 };
 
+/**
+ * What a guide does to credibility next quarter. A guide at your habit tells the Street nothing new; a
+ * raise you deliver or a warning that comes true earns trust, and a false alarm costs it.
+ */
+export function guideStake(o: GuideOption, credibility: number, cfo: Pick<CfoRead, 'mid' | 'sd'>): string {
+  const pts = (call: 'delivered' | 'falseAlarm') => Math.max(1, Math.round(100 * Math.abs(guideCallCredibility(call, credibility, STREET))));
+  if (o.read === 'raise') return `Deliver it and you win about ${pts('delivered')} credibility on top of the beat. Fall short and it’s a miss.`;
+  if (o.read === 'cut') {
+    const right = Math.round(100 * phi((o.view - cfo.mid) / Math.max(1e-6, cfo.sd)));
+    return `${right}% chance EPS lands under ${dollars(o.view)} and the warning wins about ${pts('delivered')} credibility. ${100 - right}% chance it’s a false alarm and costs about ${pts('falseAlarm')}.`;
+  }
+  return 'Tells the Street nothing new, so credibility moves only on the usual beat or miss.';
+}
+
+/** How the last guide turned out, in one sentence, when it was a raise or a cut that said something. */
+export function guideVerdict(r: Pick<QuarterRecord, 'guideCall' | 'guideCallCredibility'>): string | null {
+  if (!r.guideCall) return null;
+  const n = Math.max(1, Math.round(100 * Math.abs(r.guideCallCredibility ?? 0)));
+  if (r.guideCall === 'delivered') return `You raised the guide and delivered: about ${n} credibility won.`;
+  if (r.guideCall === 'warned') return `You warned of a weak quarter, and it was one: about ${n} credibility won.`;
+  return `You warned of a weak quarter that never came: the false alarm cost about ${n} credibility.`;
+}
+
 /** Everything the guidance screen shows. Call while the session is in the 'call' phase. */
 export function guidanceOutlook(s: Session): GuidanceOutlook | null {
   const options = s.call?.options;
@@ -116,7 +142,7 @@ export function guidanceOutlook(s: Session): GuidanceOutlook | null {
   const plan = options.find((o) => o.id === 'plan') ?? options[0]!;
   const truth = plan.nextGuidance / (1 - plan.sandbag);
   const cfo = cfoRead(s, truth, r.regime);
-  const rows: GuideRow[] = options.map((o) => ({ ...o, beatChance: phi((cfo.mid - o.nextGuidance) / Math.max(1e-6, cfo.sd)) }));
+  const rows: GuideRow[] = options.map((o) => ({ ...o, beatChance: phi((cfo.mid - o.nextGuidance) / Math.max(1e-6, cfo.sd)), stake: guideStake(o, r.credibility, cfo) }));
 
   const signals: Signal[] = [];
   const ahead = (cfo.mid - truth) / Math.max(0.2, Math.abs(truth));
@@ -126,9 +152,9 @@ export function guidanceOutlook(s: Session): GuidanceOutlook | null {
     tone: ahead > 0.02 ? 'good' : ahead < -0.02 ? 'bad' : 'neutral',
     note:
       ahead > 0.02
-        ? `${cfo.name}’s early read. There is room to guide higher and still beat it.`
+        ? `${cfo.name}’s early read. There may be room to raise, and a raise you deliver earns trust.`
         : ahead < -0.02
-          ? `${cfo.name}’s early read. Your usual cushion may not be enough: a miss costs trust that lasts, a cut mostly costs you this quarter.`
+          ? `${cfo.name}’s early read. Your usual cushion may not be enough. A miss costs trust that lasts; a warning that comes true earns it.`
           : `${cfo.name}’s early read shows nothing unusual.`,
   });
   const b2b = r.bookToBill;

@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { newSession, openCall, finishCall, startNextQuarter, TENURE_QUARTERS } from '../game/session';
 import { CALL_QA, callQuestions, defaultCall, guideDef, type GuideId } from '../game/call';
-import { guidanceOutlook, phi } from '../game/guidance';
+import { guidanceOutlook, guideVerdict, phi } from '../game/guidance';
+import { guideCall, guideCallCredibility } from '../engine/street';
+import { defaultStreetParams as SP } from '../data/industrial';
+import { deliberate, runPlayer } from '../bots/players';
 
 /** Play tenures guiding one way every quarter; collect how the guides read and how often they were beaten. */
 function play(guide: GuideId, seeds: number[]) {
@@ -64,5 +67,41 @@ describe('guidance (the call is guidance only)', () => {
     const n = reads.raise + reads.hold + reads.cut;
     expect(reads.hold / n).toBeGreaterThan(0.5);
     expect(reads.raise / n).toBeLessThan(0.4);
+  }, 60_000);
+
+  it('pays for a guide that told the Street something true, and only for that', () => {
+    // A raise you deliver, a warning that comes true, a false alarm, a raise you miss, and a guide at your habit.
+    expect(guideCall(0.04, 1.04, 1, 1.05, SP)).toBe('delivered');
+    expect(guideCall(-0.05, 0.95, 1, 0.97, SP)).toBe('warned');
+    expect(guideCall(-0.05, 0.95, 1, 1.02, SP)).toBe('falseAlarm');
+    expect(guideCall(0.04, 1.04, 1, 1.01, SP)).toBeNull();
+    expect(guideCall(0, 1, 1, 1.2, SP)).toBeNull();
+    expect(guideCall(undefined, 1, undefined, 1.2, SP)).toBeNull();
+    // Crying wolf costs more than a good call wins, at an ordinary reputation: guessing doesn't pay.
+    expect(-guideCallCredibility('falseAlarm', 0.6, SP)).toBeGreaterThan(guideCallCredibility('warned', 0.6, SP));
+  });
+
+  it('says how last quarter’s raise or cut turned out, and nothing after a hold', () => {
+    let calls = 0;
+    for (const guide of ['conservative', 'sandbag'] as GuideId[]) {
+      let s = startNextQuarter(finishCall(openCall(newSession(5)), { ...defaultCall(guideDef(guide).sandbag), guide }));
+      s = openCall(s);
+      const r = s.records.at(-1)!;
+      if (r.guideCall) calls++;
+      expect(guideVerdict(r) === null).toBe(r.guideCall === undefined);
+      if (guide === 'conservative') expect(r.guideCall).toBeUndefined();
+      else expect(guideVerdict(r)).toMatch(/warned/);
+    }
+    expect(calls).toBe(1);
+  });
+
+  it('bot check: guiding on the CFO’s read clearly beats always guiding conservatively', () => {
+    const games = Array.from({ length: 60 }, (_, i) => 1 + i);
+    const read = runPlayer(deliberate(), games);
+    const fixed = runPlayer(deliberate({ guide: 'conservative' }), games);
+    const wins = read.filter((x, i) => x.player > fixed[i]!.player).length / games.length;
+    const gain = read.reduce((a, x, i) => a + x.edge - fixed[i]!.edge, 0) / games.length;
+    expect(wins).toBeGreaterThan(0.55);
+    expect(gain).toBeGreaterThan(0.004);
   }, 60_000);
 });

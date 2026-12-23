@@ -687,7 +687,7 @@ p {
   color: var(--night-muted);
 }
 .call-foot {
-  padding: 0 20px 28px;
+  padding: 16px 20px 28px;
   font-size: 13px;
   color: var(--night-muted);
 }

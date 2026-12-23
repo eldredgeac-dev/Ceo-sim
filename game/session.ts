@@ -27,7 +27,7 @@ import { closeTeam, emptyTeamOrders, hasTeamOrders, ordersText, execEffects, inh
 import { delegate, metricValues, quarterForecasts, type QuarterForecast } from './forecasts';
 import { newRivals, peerTsr, reactToPrices, rivalInitiatives, stepRivals, type RivalMove, type RivalState } from './rivals';
 
-export const SAVE_VERSION = 12;
+export const SAVE_VERSION = 13;
 /** The oldest save format whose tenure review still opens. */
 const OLDEST_REVIEW = 8;
 /** Quick Play (design doc §4): a 20-quarter run. */

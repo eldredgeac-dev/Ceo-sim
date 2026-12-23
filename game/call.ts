@@ -32,10 +32,10 @@ export interface GuideDef {
 }
 
 export const GUIDES: GuideDef[] = [
-  { id: 'stretch', label: 'Stretch', sandbag: -0.03, blurb: '3% above your own plan. Lifts the stock now; a likely miss next quarter.' },
-  { id: 'plan', label: 'To plan', sandbag: 0, blurb: 'Your plan, no cushion. A coin flip in an ordinary quarter.' },
-  { id: 'conservative', label: 'Conservative', sandbag: DEFAULT_SANDBAG, blurb: 'A small cushion under plan, as most companies guide. Your habit reads as a hold, but it can’t absorb a weak quarter.' },
-  { id: 'sandbag', label: 'Sandbag', sandbag: 0.09, blurb: '9% under plan. For a quarter that looks weak. It reads as a cut, a blowout beat earns little trust, and the habit costs you multiple.' },
+  { id: 'stretch', label: 'Stretch', sandbag: -0.03, blurb: '3% over plan' },
+  { id: 'plan', label: 'To plan', sandbag: 0, blurb: 'no cushion' },
+  { id: 'conservative', label: 'Conservative', sandbag: DEFAULT_SANDBAG, blurb: '4% under' },
+  { id: 'sandbag', label: 'Sandbag', sandbag: 0.09, blurb: '9% under' },
 ];
 export const guideDef = (id: GuideId) => GUIDES.find((g) => g.id === id)!;
 /** The guide option nearest a standing sandbag. */

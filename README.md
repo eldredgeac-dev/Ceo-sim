@@ -53,6 +53,8 @@ game/     the playable session on top of the engine (no DOM)
   events2.ts       situational cards, part 2, and their consequences
   events3.ts       people cards that react to the workforce (M3)
   execs.ts         the executive team: ratings, traits, hiring market, pay, loyalty, poaching, clashes (M4)
+  quotes.ts        which line each exec says on a card, always in line with their pick
+  advice.ts        a line for each choice an adviser could back, argued from their job
   forecasts.ts     exec reads of cards and programs (ranges, bias, hidden risks), delegation, track record (M4)
   treasury.ts      what the CFO does with spare cash on autopilot (light version, until M5)
   workforce.ts     divisions, morale, attrition, talent, pay, equity grants, SBC and dilution; the annual plan
@@ -81,7 +83,8 @@ tests/    unit tests: accounting identities, engine levers, attribution, game se
           the playtest fixes (known-issues.test.ts), M3 workforce (workforce.test.ts),
           M4 executive team (execs.test.ts), business units and bridges (bu.test.ts),
           choices to EPS to the stock (choices.test.ts), the core pass before M5 (core-pass.test.ts),
-          freshness, integration load and Investor Day (strategy-depth.test.ts)
+          freshness, integration load and Investor Day (strategy-depth.test.ts),
+          exec advice (advice.test.ts)
 e2e/      Playwright tests at the phone viewport (390x844)
 design/   target screens for M1
 reports/  latest balance report

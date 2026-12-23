@@ -3,6 +3,8 @@
 export type MacroRegime = 'expansion' | 'late' | 'recession' | 'recovery';
 
 /** Static configuration of a business unit (from /data). */
+import type { GuideCall } from './street';
+
 export interface BusinessUnitConfig {
   id: string;
   name: string;
@@ -189,6 +191,10 @@ export interface StreetParams {
   /** A beat up to this size counts in full; a bigger one earns this share. */
   credibilityNear: number;
   credibilityLowball: number;
+  /** A guide that moved off your habit and was right (a raise you delivered, a warning that came true): share of what is left to win. */
+  credibilityGoodCall: number;
+  /** A guide cut before a quarter that was fine: share of your credibility lost. */
+  credibilityFalseAlarm: number;
   /** Credibility lost per unit of EPS miss, and the most one miss can cost. */
   credibilityMissRate: number;
   credibilityMissMax: number;
@@ -489,6 +495,9 @@ export interface StreetState {
   lastGuidance: number;
   /** Guidance for the coming quarter, issued at the last earnings call (undefined before the first call). */
   nextGuidance?: number;
+  /** What the Street expected of the coming quarter before that guide, and the guide's change against it. */
+  nextView?: number;
+  nextChange?: number;
   /** Announced program spend ($M) the coming quarter's guidance already includes. */
   guidedInvestment?: number;
   /** Announced strategic-program spend last quarter ($M), which analysts model explicitly. */
@@ -553,6 +562,9 @@ export interface QuarterRecord {
   preCallView: number;
   /** Next quarter's guide vs the pre-call view (+0.03 = a 3% raise). */
   guideChange: number;
+  /** How the guide for this quarter turned out, if it was a raise or a cut, and what that did to credibility. */
+  guideCall?: GuideCall;
+  guideCallCredibility?: number;
   /** Credibility before this quarter. */
   credibilityBefore: number;
   netDebtToEbitda: number;

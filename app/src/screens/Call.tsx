@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import type { Session } from '../../../game/session';
 import { COMPANY, STREET } from '../../../game/session';
 import { GUIDES, defaultCall, guideDef, guideFor, type CallLog, type GuideId } from '../../../game/call';
-import { guidanceOutlook } from '../../../game/guidance';
+import { guidanceOutlook, guideVerdict } from '../../../game/guidance';
 import { ANALYSTS, callSummary, callWrap, credScore } from '../../../game/explain';
 import { openCommitments } from '../../../game/promises';
 import { dollars, grade, money, pctDelta, points, quarterShort, quarterTag } from '../../../game/format';
@@ -43,6 +43,7 @@ export function EarningsCall({ session, onFinish }: { session: Session; onFinish
   const options = s.call?.options ?? [];
   const [guide, setGuide] = useState<GuideId>(guideFor(s.policy.sandbag));
   const cred = r.credibility;
+  const verdict = guideVerdict(r);
   const credDelta = cred - r.credibilityBefore;
   const honeymoon = q < STREET.honeymoonQuarters && r.surprise < -0.01;
   const finish = () => onFinish({ ...defaultCall(guideDef(guide).sandbag), guide });
@@ -68,6 +69,7 @@ export function EarningsCall({ session, onFinish }: { session: Session; onFinish
         </div>
         <div className="wide">
           You had guided {dollars(c.guidance)}: {c.eps >= c.guidance ? 'you beat your own guide' : 'you fell short of your own guide'}.
+          {verdict ? <span data-testid="guide-verdict"> {verdict}</span> : null}
           {honeymoon ? <span data-testid="honeymoon"> You’re new: this miss cost half the usual credibility.</span> : null}
         </div>
       </section>
@@ -136,12 +138,15 @@ export function EarningsCall({ session, onFinish }: { session: Session; onFinish
             <button key={opt.id} className="answer guide-opt" aria-pressed={guide === opt.id} onClick={() => setGuide(opt.id)} data-testid={`guide-${opt.id}`}>
               <span className="a">
                 {dollars(opt.nextGuidance)} <span className={`read ${opt.read}`}>{opt.read}</span>
-                <span className="g-label">{g.label}</span>
+                <span className="g-label">
+                  {g.label}, {g.blurb}
+                </span>
               </span>
               <span className="n">
                 {row ? <strong className="odds">{Math.round(row.beatChance * 100)}% chance you beat it. </strong> : null}
-                Reads as {READ_TEXT[opt.read]} ({pctDelta(opt.change)} vs. the Street): {pctDelta(Math.exp(opt.move) - 1)} on the stock today. {g.blurb}
+                Reads as {READ_TEXT[opt.read]} ({pctDelta(opt.change)} vs. the Street): {pctDelta(Math.exp(opt.move) - 1)} on the stock today.
               </span>
+              {row ? <span className="n">{row.stake}</span> : null}
             </button>
           );
         })}
@@ -149,7 +154,7 @@ export function EarningsCall({ session, onFinish }: { session: Session; onFinish
       <div className="spacer" />
       <div className="call-foot">
         <CredMeter value={cred} delta={credDelta} />
-        <p className="call-help">Beat the guide and credibility builds; miss it and it drops fast. Higher credibility makes your guide move the stock more.</p>
+        <p className="call-help">Beats at your usual guide build credibility slowly, and misses cost it fast. Raise and deliver, or warn before a weak quarter, and it jumps. Higher credibility keeps your multiple up.</p>
         <button className="btn btn-light" style={{ width: '100%', marginTop: 12 }} data-testid="open-line" onClick={finish}>
           Issue guidance
         </button>

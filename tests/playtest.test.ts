@@ -8,6 +8,7 @@ import { percentile } from '../engine/metrics';
 import { Rng } from '../engine/rng';
 import type { MacroRegime, QuarterRecord } from '../engine/types';
 import { autopilot, deliberate, runPlayer } from '../bots/players';
+import { adviceFor } from '../game/advice';
 import { CARD_DEFS, cardView } from '../game/cards';
 import { SITUATION_DEFS } from '../game/consequences';
 import { QUESTION_GAP, SANDBAG_BEAT, analystQuestions, defaultCall, logAnswer, sandbagEvidence, type GuideId } from '../game/call';
@@ -219,9 +220,11 @@ describe('(4) what an exec says matches what they recommend', () => {
       expect(r.text.length).toBeGreaterThan(20);
       if (r.own) {
         own++;
-        // A line written for the pick names it.
+        // The exec's written line for that pick, or a line that names it.
         const name = pick === 'pass' ? v.passLabel : v.options.find((o) => o.id === pick)!.action.slice(1);
-        expect(r.text).toContain(name);
+        const written = adviceFor(c.kind, r.who as Role, pick, pick === 'pass' ? '' : v.options.find((o) => o.id === pick)!.action);
+        if (written.length) expect(written).toContain(r.text);
+        else expect(r.text).toContain(name);
       } else expect(supports(c.kind, r.who as Role, pick, v), `${c.kind}: ${r.who} picks ${pick}`).toBe(true);
     });
     for (const o of q.others) if (o.pick !== undefined) expect(supports(c.kind, o.who as Role, o.pick, v), `${c.kind}: ${o.who}`).toBe(true);
