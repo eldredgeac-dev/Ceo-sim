@@ -61,6 +61,9 @@ const noSideways = async (page: Page) => {
   expect(overflow).toBeLessThanOrEqual(0);
 };
 
+/** How many closes the stock's line runs through. */
+const points = async (page: Page) => (await page.getByTestId('price-chart').locator('[data-line="stock"]').getAttribute('points'))!.split(' ').length;
+
 test('briefing shows the price, chart, Street view and the slots: strategy plus 1 decision card in Q1, 2 after', async ({ page }) => {
   await start(page);
   await expect(page.getByText('Minnesota Coatings & Adhesives')).toBeVisible();
@@ -68,7 +71,8 @@ test('briefing shows the price, chart, Street view and the slots: strategy plus 
   await expect(page.getByTestId('share-price')).toHaveText(/^\$\d+\.\d{2}$/);
   const chart = page.getByTestId('price-chart');
   await expect(chart).toBeVisible();
-  expect(await chart.locator('[data-candle]').count()).toBeGreaterThanOrEqual(25);
+  await expect(chart.locator('polyline')).toHaveCount(2);
+  expect(await points(page)).toBeGreaterThanOrEqual(25);
   await expect(chart.locator('[data-earnings]').first()).toBeAttached();
   await expect(page.getByTestId('street-eps')).toHaveText(/^\$\d+\.\d{2}$/);
   await expect(page.getByTestId('strategy-card')).toBeVisible();
@@ -124,13 +128,13 @@ test('the Y1 Q2 briefing opens on the R&D you inherited, and the scoreboard name
 test('chart ranges switch granularity', async ({ page }) => {
   await start(page);
   await playQuarter(page);
-  const chart = page.getByTestId('price-chart');
   await page.getByRole('button', { name: '1M' }).click();
   await expect(page.getByRole('button', { name: '1M' })).toHaveAttribute('aria-pressed', 'true');
-  await expect(chart.locator('[data-candle]')).toHaveCount(21);
+  expect(await points(page)).toBe(21);
   await expect(page.getByText('Daily')).toBeVisible();
+  await expect(page.getByTestId('chart-result')).toContainText('Past month: MCAX');
   await page.getByRole('button', { name: 'Tenure' }).click();
-  await expect(chart.locator('[data-candle]')).toHaveCount(13);
+  expect(await points(page)).toBe(14);
 });
 
 test('a decision card previews its effect and records the choice', async ({ page }) => {
@@ -281,14 +285,14 @@ test('a full 5-year tenure ends in a review', async ({ page }) => {
   await expect(page.getByTestId('last-review')).toHaveCount(0);
 });
 
-test('the briefing leads with three headlines, and the chart draws the rivals', async ({ page }) => {
+test('the briefing leads with three headlines, and the chart draws the rivals’ average', async ({ page }) => {
   await start(page);
   await expect(page.getByTestId('headline')).toHaveCount(3);
   await expect(page.getByTestId('headline').nth(0)).toContainText('Economy');
   await expect(page.getByTestId('headline').nth(1)).toContainText('Rivals');
   await expect(page.getByTestId('headline').nth(2)).toContainText('Sector');
-  await expect(page.getByTestId('price-chart').locator('[data-rival]')).toHaveCount(3);
-  for (const t of ['VTRL', 'OSTR', 'BRWL']) await expect(page.locator('.legend').getByText(t)).toBeVisible();
+  await expect(page.getByTestId('price-chart').locator('[data-line="rivals"]')).toHaveCount(1);
+  await expect(page.locator('.legend').getByText('Rivals’ average')).toBeVisible();
 });
 
 test('the Street tab shows the peer group and what the rivals did', async ({ page }) => {

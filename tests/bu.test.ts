@@ -262,8 +262,13 @@ describe('unit postures', () => {
     expect(buAdvice(s, 'electronics').posture).toBe('invest');
   });
 
-  it('no fixed posture pattern dominates (small sample; the balance report runs it at full size)', () => {
-    const set = Object.entries(POSTURE_RULES).map(([name, rule]) => ({ name, rs: runPlayer(deliberate({ name, postures: rule }), Array.from({ length: 40 }, (_, i) => 900 + i)) }));
+  it('no fixed posture pattern dominates (small sample; the balance report runs it at full size)', async () => {
+    const set: Parameters<typeof dominantOf>[0] = [];
+    for (const [name, rule] of Object.entries(POSTURE_RULES)) {
+      set.push({ name, rs: runPlayer(deliberate({ name, postures: rule }), Array.from({ length: 40 }, (_, i) => 900 + i)) });
+      // Let the test runner breathe: it gives up on a worker that stays silent for a minute.
+      await new Promise((r) => setTimeout(r));
+    }
     expect(dominantOf(set)).toBeNull();
   }, 120_000);
 });

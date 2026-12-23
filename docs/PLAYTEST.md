@@ -3,6 +3,21 @@
 Newest first. Alex's words stay as he said them; the fix list under them is Claude's reading.
 Tick an item when it's merged, with the PR number. Don't delete old entries.
 
+## 2026-12-23: a cleaner stock graph, and unit reviews that pay
+
+> "The stock graph on the Briefing is too messy, and I don't like the box lines (the red and green candle boxes). Show my
+> stock as one clean, solid price line that stands out. Remove the boxes, the volume bars, the gold average line and the
+> dotted line across the graph. Replace the three dashed rival lines with one faint line for the rivals' average, labeled.
+> Keep the 1M / 6M / 1Y / Tenure buttons, the current price tag and small earnings markers. It should read at a glance on
+> my phone, folded and unfolded."
+
+> "Make reviewing units one by one beat "invest, then harvest the last two years", and use that to bring careful play to
+> about 3 points a year over the rivals, without weakening the CFO's read."
+
+- [x] Stock graph (PR #19): one white line, the rivals' average as one faint labeled line, and nothing else but the scale,
+      the price tag and the earnings markers.
+- [ ] Unit reviews and careful play's edge.
+
 ## 2026-12-23: careful play and rounding
 
 > "Bring careful play back to 2 to 4 points a year over the rivals without weakening the CFO's read, and fix the "$0.54

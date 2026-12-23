@@ -13,11 +13,8 @@ export const PRE_QUARTERS = 4;
 const DAILY_VOL = 0.22 / Math.sqrt(252);
 
 export interface Day {
-  o: number;
-  h: number;
-  l: number;
+  /** Closing price. */
   c: number;
-  v: number;
   earnings: boolean;
   /** Each rival's close, in its own dollars. */
   rivals: number[];
@@ -25,9 +22,11 @@ export interface Day {
   quarter: number;
 }
 
-export interface Candle extends Omit<Day, 'quarter'> {
-  /** Moving average of closes over the last 8 periods. */
-  ma: number;
+export interface ChartPoint {
+  price: number;
+  /** The rivals' average, starting the window at your price: relative performance. */
+  rivals: number;
+  earnings: boolean;
 }
 
 /** Made-up history before the tenure, ending at `start`. */
@@ -74,17 +73,9 @@ export function tradingDays(s: Session): Day[] {
     const jump = earningsJump(s, quarter, total, rng);
     const path = bridge(rng, DAYS_PER_QUARTER - 1, total - jump);
     const rivalPaths = rivals.map((p) => bridge(rng, DAYS_PER_QUARTER, Math.log(p[i + 1]! / p[i]!)));
-    let prevClose = p0;
     for (let d = 0; d < DAYS_PER_QUARTER; d++) {
       const last = d === DAYS_PER_QUARTER - 1;
-      const c = last ? p1 : p0 * Math.exp(path[d]!);
-      const o = last ? prevClose * Math.exp(0.8 * jump) : prevClose * Math.exp(0.25 * DAILY_VOL * rng.normal());
-      const wick = () => Math.abs(rng.normal()) * DAILY_VOL * 0.6;
-      const h = Math.max(o, c) * Math.exp(wick());
-      const l = Math.min(o, c) * Math.exp(-wick());
-      const v = last ? 3 + 40 * Math.abs(jump) : Math.exp(0.35 * rng.normal());
-      days.push({ o, h, l, c, v, earnings: last, rivals: rivals.map((p, k) => p[i]! * Math.exp(rivalPaths[k]![d]!)), quarter });
-      prevClose = c;
+      days.push({ c: last ? p1 : p0 * Math.exp(path[d]!), earnings: last, rivals: rivals.map((p, k) => p[i]! * Math.exp(rivalPaths[k]![d]!)), quarter });
     }
   }
   return days;
@@ -93,63 +84,40 @@ export function tradingDays(s: Session): Day[] {
 export type Range = '1M' | '6M' | '1Y' | 'Tenure';
 
 export interface ChartData {
-  candles: Candle[];
+  points: ChartPoint[];
   period: 'Daily' | 'Weekly' | 'Monthly';
-  maLabel: string;
 }
 
-/** Group days into candles of `n` days, aligned so the last candle ends on the last day. */
-function aggregate(days: Day[], n: number): Omit<Candle, 'ma'>[] {
-  const out: Omit<Candle, 'ma'>[] = [];
+/** Every `n`th close, aligned so the last point is the last day. A stretch with earnings shows the results-day close. */
+function sample(days: Day[], n: number): Day[] {
+  const out: Day[] = [];
   for (let end = days.length; end > 0; end -= n) {
     const g = days.slice(Math.max(0, end - n), end);
-    out.unshift({
-      o: g[0]!.o,
-      c: g[g.length - 1]!.c,
-      h: Math.max(...g.map((d) => d.h)),
-      l: Math.min(...g.map((d) => d.l)),
-      v: g.reduce((a, d) => a + d.v, 0),
-      earnings: g.some((d) => d.earnings),
-      rivals: g[g.length - 1]!.rivals,
-    });
+    out.unshift(g.find((d) => d.earnings) ?? g[g.length - 1]!);
   }
   return out;
 }
 
-/** Rebase the rivals so each starts the window at the player's opening price: relative performance. */
-function rebased(cs: Candle[]): Candle[] {
-  if (cs.length === 0) return cs;
-  const base = cs[0]!.o;
-  const r0 = cs[0]!.rivals;
-  return cs.map((c) => ({ ...c, rivals: c.rivals.map((x, k) => (x / r0[k]!) * base) }));
-}
-
-function withMa(cs: Omit<Candle, 'ma'>[]): Candle[] {
-  return cs.map((c, i) => {
-    const w = cs.slice(Math.max(0, i - 7), i + 1);
-    return { ...c, ma: w.reduce((a, x) => a + x.c, 0) / w.length };
-  });
+/** Your price, and the average of the rivals' moves since the window opened, from the same start. */
+function against(days: Day[]): ChartPoint[] {
+  const first = days[0];
+  if (!first) return [];
+  return days.map((d) => ({
+    price: d.c,
+    rivals: (first.c * d.rivals.reduce((a, x, k) => a + x / first.rivals[k]!, 0)) / d.rivals.length,
+    earnings: d.earnings,
+  }));
 }
 
 export function chartData(s: Session, range: Range): ChartData {
   const days = tradingDays(s);
-  if (range === '1M') {
-    const all = withMa(aggregate(days, 1));
-    return { candles: rebased(all.slice(-21)), period: 'Daily', maLabel: '8-day avg' };
-  }
-  if (range === '6M' || range === '1Y') {
-    const all = withMa(aggregate(days, 5));
-    return { candles: rebased(all.slice(range === '6M' ? -26 : -52)), period: 'Weekly', maLabel: '8-wk avg' };
-  }
-  const tenureDays = days.filter((d) => d.quarter >= 0).length;
-  const n = tenureDays <= 300 ? 5 : 21;
-  const all = withMa(aggregate(days, n));
-  const count = Math.ceil(tenureDays / n);
-  return {
-    candles: count > 0 ? rebased(all.slice(-count)) : [],
-    period: n === 5 ? 'Weekly' : 'Monthly',
-    maLabel: n === 5 ? '8-wk avg' : '8-mo avg',
-  };
+  if (range === '1M') return { points: against(sample(days, 1).slice(-21)), period: 'Daily' };
+  if (range !== 'Tenure') return { points: against(sample(days, 5).slice(range === '6M' ? -26 : -52)), period: 'Weekly' };
+  // The tenure starts from the price on the day you took over.
+  const tenure = days.filter((d) => d.quarter >= 0);
+  const n = tenure.length <= 300 ? 5 : 21;
+  const opening = { ...days[days.length - tenure.length - 1]!, earnings: false };
+  return { points: tenure.length ? against([opening, ...sample(tenure, n)]) : [], period: n === 5 ? 'Weekly' : 'Monthly' };
 }
 
 /** Round tick values for the price axis. */
