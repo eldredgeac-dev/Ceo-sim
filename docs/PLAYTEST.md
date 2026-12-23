@@ -24,8 +24,8 @@ Tick an item when it's merged, with the PR number. Don't delete old entries.
 - [x] 6. Ticked below.
 
 Still open, noticed during this pass (the fresh critic and Claude, not Alex):
-- [ ] "Are your decisions paying off?": the top says "Your choices +$0.05" but the list explains less than $0.02 of it. One-off choices
-      drop off the list after 4 quarters, while the total keeps counting them. Add a row for older choices.
+- [x] "Are your decisions paying off?": the top says "Your choices +$0.05" but the list explains less than $0.02 of it. One-off choices
+      drop off the list after 4 quarters, while the total keeps counting them. Add a row for older choices. (Done: "How that adds up", GAME_DESIGN §3b.)
 - [ ] The stock headline names luck as the biggest bar in about 4 quarters of 10. It isn't the market any more, but it isn't you either.
 - [ ] Guiding on the CFO's read is worth about 0.9 points a year over always guiding conservatively (was 1.3): a miss the rivals share
       now costs less.

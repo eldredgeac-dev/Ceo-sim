@@ -57,6 +57,22 @@ describe('are your decisions paying off', () => {
     expect(programs).toBeGreaterThan(5);
   });
 
+  it('adds up to your choices’ whole effect this quarter, older choices included', () => {
+    let older = 0;
+    each((s) => {
+      const v = decisionsView(s);
+      if (v.sum.length) expect(v.sum.reduce((a, l) => a + l.value.raw, 0)).toBeCloseTo(v.you.raw, 9);
+      const shown = new Set(s.recap!.map((i) => i.id));
+      const gone = s.ledger!.items.filter((i) => !shown.has(i.id));
+      const line = v.sum.find((l) => l.id === 'older');
+      expect(!!line).toBe(gone.length > 0);
+      if (!line) return;
+      older++;
+      expect(Math.abs(line.value.raw - gone.reduce((a, i) => a + epsOf(i.effects.at(-1)!), 0))).toBeLessThan(0.0101);
+    });
+    expect(older).toBeGreaterThan(5);
+  });
+
   it('says why a choice moved credibility a lot, naming a quarter, and stays quiet when it didn’t', () => {
     let named = 0;
     each((s) => {

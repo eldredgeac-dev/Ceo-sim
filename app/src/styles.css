@@ -2396,6 +2396,10 @@ tr.is-init td:first-child {
   font-weight: 400;
   color: var(--muted);
 }
+.choices-sum .total-row {
+  margin-top: 0;
+  padding: 10px 0;
+}
 .decision-eps {
   flex: none;
   text-align: right;
