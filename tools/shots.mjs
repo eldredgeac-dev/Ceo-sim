@@ -1,6 +1,6 @@
 // Takes phone screenshots of every main screen, folded and unfolded, for a person or a reviewer to look at.
 //   npm run shots                          all screens into shots/
-//   npm run shots -- --only briefing,moved
+//   npm run shots -- --only briefing,results-business
 //   npm run shots -- --out shots/before    keep a set to compare with
 import { chromium } from '@playwright/test';
 import { spawn, spawnSync } from 'node:child_process';
@@ -15,7 +15,7 @@ const only = arg('only', '').split(',').filter(Boolean);
 const seed = arg('seed', '7');
 const PORT = 4174;
 const SIZES = { folded: { width: 390, height: 844 }, unfolded: { width: 760, height: 844 } };
-const RESULT_NAMES = { wrap: 'wrap-up', bridge: 'growth', recap: 'decisions-at-work', choices: 'eps-by-choice' };
+const RESULT_NAMES = { business: 'results-business' };
 mkdirSync(out, { recursive: true });
 
 if (spawnSync('npx', ['vite', 'build'], { stdio: ['ignore', 'ignore', 'inherit'] }).status !== 0) process.exit(1);
@@ -62,7 +62,7 @@ try {
         await s(RESULT_NAMES[name] ?? name);
         await button.click();
       }
-      await s('moved');
+      await s('results-decisions');
       await tap('next-quarter');
     };
 

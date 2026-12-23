@@ -4,6 +4,7 @@ import { PERIODS, epsView, revenueView, type BridgePeriod } from '../../../game/
 import { epsDelta, sign, dollars, pct, quarterLabel } from '../../../game/format';
 import { Waterfall } from '../components/Waterfall';
 import { Icon } from '../components/bits';
+import { EpsByChoice } from './Choices';
 
 const mil = (x: number) => `$${Math.abs(Math.round(x)).toLocaleString('en-US')}M`;
 const milDelta = (x: number) => `${sign(Math.round(x))}${mil(x)}`;
@@ -24,6 +25,8 @@ export function GrowthBridges({ session }: { session: Session }) {
           </button>
         ))}
       </div>
+
+      {s.ledger ? <EpsByChoice session={s} period={period} /> : null}
 
       <section className="moved flush" aria-label="Earnings per share, by source">
         <h2>EPS, by source</h2>
@@ -92,33 +95,19 @@ export function GrowthBridges({ session }: { session: Session }) {
   );
 }
 
-/** The bridges as a screen: a step of the quarter recap, or opened from the Company tab. */
-export function BridgeScreen({ session, onNext, onBack }: { session: Session; onNext?: () => void; onBack?: () => void }) {
+/** The bridges as a screen, opened from the Company tab. */
+export function BridgeScreen({ session, onBack }: { session: Session; onBack: () => void }) {
   return (
     <>
-      {onBack ? (
-        <header className="backbar">
-          <button className="iconbtn" aria-label="Back to company" onClick={onBack}>
-            {Icon.back}
-          </button>
-          <div className="small muted">Growth, by source · {quarterLabel(session.quarter - 1)}</div>
-        </header>
-      ) : (
-        <header className="topbar">
-          <div className="name">Where growth came from</div>
-          <div className="when">{quarterLabel(session.quarter - 1)}</div>
-        </header>
-      )}
+      <header className="backbar">
+        <button className="iconbtn" aria-label="Back to company" onClick={onBack}>
+          {Icon.back}
+        </button>
+        <div className="small muted">Growth, by choice and by source · {quarterLabel(session.quarter - 1)}</div>
+      </header>
       <div className="page">
         <GrowthBridges session={session} />
       </div>
-      {onNext ? (
-        <div className="btn-single">
-          <button className="btn btn-primary" style={{ width: '100%' }} onClick={onNext} data-testid="bridge-next">
-            Your decisions at work
-          </button>
-        </div>
-      ) : null}
     </>
   );
 }

@@ -173,6 +173,8 @@ export interface PriceView {
   /** Points of return for a dollar of trailing EPS. */
   epsScale: number;
   peRows: PeRow[];
+  /** The first sentence of the story: what moved it most. */
+  lead: string;
   story: string;
 }
 
@@ -238,6 +240,7 @@ export function priceView(s: Session): PriceView {
     epsRows: s.ledger ? choiceRows(changeParts(s, to - 4, to), eps, POINT, perDollar * k) : [],
     epsScale: perDollar * k,
     peRows: peRows(r, pe, log?.newsName, log?.execNews, log?.newsOwn),
+    lead: Math.abs(r.priceReturn) < 0.01 ? 'The stock barely moved.' : moveStory(r, rows, log?.newsName, log?.execNews, log?.newsOwn),
     story: `${moveStory(r, rows, log?.newsName, log?.execNews, log?.newsOwn)} EPS over the last year went from ${dollars(x.epsBefore)} to ${dollars(x.epsAfter)}, and the P/E from ${x.peBefore.toFixed(1)} to ${x.peAfter.toFixed(1)}.`,
   };
 }
@@ -305,23 +308,6 @@ export function callSummary(s: Session): CallSummary {
   };
 }
 
-/** How the call landed: the earnings-day lines of "What moved the stock", and credibility. */
-export function callWrap(s: Session): { surprise: number; guidance: number; call: number; credBefore: number; credAfter: number; read: string; nextGuidance: number } {
-  const r = s.records.at(-1)!;
-  const log = s.history.at(-1);
-  const parts = peCauses(r);
-  const pick = (c: PeDetail) => parts.find((p) => p.cause === c)?.pts ?? 0;
-  return {
-    surprise: pick('surprise'),
-    guidance: pick('guidance'),
-    call: pick('call'),
-    credBefore: r.credibilityBefore,
-    credAfter: r.credibility,
-    read: log?.call?.read ?? guideRead(r.guideChange, STREET),
-    nextGuidance: r.nextGuidance,
-  };
-}
-
 export function cfoMemo(s: Session): string {
   const r = s.records[s.records.length - 1]!;
   const before = s.records.length > 1 ? s.records[s.records.length - 2]!.credibility : 0.6;
@@ -329,7 +315,9 @@ export function cfoMemo(s: Session): string {
   const g1 = grade(r.credibility);
   const cred =
     g1 === g0
-      ? `Credibility holds at ${credScore(r.credibility)} (${g1}).`
+      ? credScore(r.credibility) === credScore(before)
+        ? `Credibility holds at ${credScore(r.credibility)} (${g1}).`
+        : `Credibility ${r.credibility > before ? 'rose' : 'slipped'} from ${credScore(before)} to ${credScore(r.credibility)}, still a ${g1}.`
       : r.credibility > before
         ? `Credibility up to ${credScore(r.credibility)} (${g1}).`
         : `Credibility down to ${credScore(r.credibility)} (${g1}).`;
@@ -345,7 +333,9 @@ export function cfoMemo(s: Session): string {
           : 'The market did some of the lifting this time.'
         : r.surprise >= 0
           ? 'Keep the guide honest and this compounds.'
-          : 'One more miss and they stop believing the guide.';
+          : r.consensus - r.income.adjustedEps >= 0.005
+            ? `We missed the Street by ${dollars(r.consensus - r.income.adjustedEps)}. One more and they stop believing the guide.`
+            : 'A miss now and they stop believing the guide.';
   return `${cred}${guide} ${tail}`;
 }
 

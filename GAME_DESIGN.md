@@ -12,7 +12,7 @@ You build a career as a CEO. At each company you run things quarter by quarter: 
 
 1. **Quick by default, deep on demand.** A quarter takes about 1–2 minutes and asks for at most 3–5 decisions. Every system has a sensible default run by your executive, and you step in only where you want to.
 2. **Every decision is a trade-off.** Good decisions never feel free: beat now vs. invest for later, buyback vs. M&A, retention grants vs. dilution, cost cuts vs. morale.
-3. **Cause and effect are always explained.** After every quarter, "What moved the stock" and short exec memos say why things happened. This prevents a pile of numbers with no story.
+3. **Cause and effect are always explained.** After every quarter, two results screens (§3b) say how the business did, whether your decisions are paying off, and what the stock did about it. This prevents a pile of numbers with no story.
 4. **Complexity unlocks with scale.** A small company has few systems turned on. More appear as you grow (see §3).
 5. **Readable on a phone.** Lesson from the WWI playtest: big cards, one decision per screen, no fiddly controls.
 
@@ -80,17 +80,10 @@ A metric turns **amber or red** when it drifts outside the [BENCHMARKS.md](BENCH
 1.0–2.8x) or moves the wrong way **3 quarters running** (for example "SG&A growing faster than revenue for 3
 quarters", or "R&D at 5.8% of revenue, above the 2–4.5% industrial range").
 
-### "Your decisions at work"
+### Measured, never estimated
 
-Every quarter, before "What moved the stock", a recap lists each active decision and initiative with its
-**measured** effect so far on revenue, EPS and margin (plus unit volume and the stock price). It is measured by
-**re-running the seeded game without that one choice**, never estimated: same world, same cards, same everything
-else. Example: "Q2 price increase: +$38M revenue, −0.8% unit volume so far".
-
-Each line leads with the effect on the stock and its main reason (`stockCause` in `game/recap.ts`: the Street's valuation inputs swapped
-from the run without the choice to the real one), then the two or three numbers that moved most. Zeros are left out.
-
-The next two screens take the same measurements to EPS and then to the stock: §3b.
+Each active decision and initiative is measured by **re-running the seeded game without that one choice**: same world, same
+cards, same everything else. The results screens (§3b) show what came out.
 
 ### A bigger, balanced situational deck
 
@@ -107,7 +100,21 @@ One chain, every quarter, with the same choices at each step. All of it comes fr
 (`game/ledger.ts`): the game is replayed without each choice (cards, programs, unit postures, the people plan, the team,
 guidance), and the difference is kept for every quarter of the tenure as revenue and the lines of EPS.
 
-**1. "How your choices built EPS"** (`game/choices.ts`, `app/src/screens/Choices.tsx`), before "What moved the stock".
+**The results are two screens**, business first, because the stock follows the fundamentals (`game/results.ts`,
+`app/src/screens/Results.tsx`). They replaced five.
+- **How the business did:** sales (from volume, price and deals), margins and EPS, then what comes next: orders, the sales and R&D
+  pipelines, and morale. Each has two comparisons: **last year**, and **your effect**, which is today's number less the same game
+  with no choices made. Then each unit, and up to two warnings from the scoreboard, plus any unit whose margin fell 3 points in a
+  year. The stock isn't mentioned.
+- **Are your decisions paying off?** EPS with no choices, your choices, and EPS as reported. Then every choice, sorted by what was
+  measured: **paying off** (EPS so far is up), **not paid back yet** (down so far, but still being built or now adding), **costing
+  you**, or **little effect**. Each shows its EPS so far and this quarter, and the other numbers it moves most. A program also
+  shows its **plan**: what its owner's forecast, on the day it started, said it would have added by now, and when it should pay back.
+- **The stock comes last,** in one panel: the move, and how much came from EPS and from the P/E. Every cause (2 below), and what your
+  guidance and Investor Day targets did, are one tap away.
+- The execs' forecasts against what happened are on the Team tab.
+
+**1. "How your choices built EPS"** (`game/choices.ts`, `app/src/screens/Choices.tsx`), on the Company tab under "Where growth came from".
 A waterfall in adjusted EPS from the same quarter last year to this quarter, with a toggle for last quarter and tenure to
 date. Each choice has its own bar.
 - **Market and economy (not you):** the company on its default plan, with none of its own luck.
@@ -207,7 +214,7 @@ and market share per unit.
 
 ### 5.2 Growth attribution (as built)
 
-The quarter recap has a new screen, **Where growth came from** (also on the Company tab), with a toggle: against last
+The Company tab opens **Where growth came from**, with a toggle: against last
 quarter, the same quarter last year, or tenure to date (the quarter before you took over).
 
 - **EPS bridge** (`engine/bridge.ts`): a waterfall in reported EPS with bars for volume, acquisitions, price, gross margin, SG&A,
@@ -404,8 +411,8 @@ the business a little directly: volume (CMO), gross margin (COO), R&D efficiency
 rivals, with the inherited team a few points behind, with a weak team about 5 pts/yr behind.
 
 **Track record.** Each quarter every exec forecasts their number (CFO adjusted EPS, CMO revenue, COO gross margin, CTO
-pipeline value, CHRO attrition, GC one-off charges) as a range made before the luck. "Your decisions at work" shows
-each range against what happened, and the Team tab keeps the running record (in range, average miss), so you learn
+pipeline value, CHRO attrition, GC one-off charges) as a range made before the luck. The Team tab shows
+each range against what happened and keeps the running record (in range, average miss), so you learn
 whom to trust.
 
 **On the results screens.** Exec departures and hires get their own line in "What moved the stock". "Your decisions
@@ -729,6 +736,12 @@ From the full report (300 games a player, the same seeds):
 - The guide words follow the odds (§10), "News from your choices" is its own bar (§3b), and the recap leads with the stock (§3a).
 - **Decision cards open the forecast with the trade-off** (`game/tradeoff.ts`): this year's EPS against value in 3 years, from the same ranges
   as the table. The pricing card's text is half as long.
+- No rule or balance number changed.
+
+### Two results screens (before M5)
+
+- After guidance there are two screens, not five: the business, then whether your decisions are paying off, with the stock last (§3b).
+- Programs show their plan against what happened. The older screens' detail moved to the Company and Team tabs.
 - No rule or balance number changed.
 
 ## 17. Open questions

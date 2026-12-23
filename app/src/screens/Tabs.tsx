@@ -176,7 +176,7 @@ export function CompanyTab({ session, onOpenUnits, onOpenBridges }: { session: S
           <button className="card-link" onClick={onOpenBridges} data-testid="bridges-link">
             <div>
               <div className="t">Where growth came from</div>
-              <div className="s">EPS and revenue, by source and by unit</div>
+              <div className="s">EPS by choice and by source, sales by unit</div>
             </div>
             {Icon.chevron}
           </button>

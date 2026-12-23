@@ -1,95 +1,292 @@
-import { useMemo } from 'react';
+import { useMemo, type ReactNode } from 'react';
 import type { Session } from '../../../game/session';
 import { COMPANY, TENURE_QUARTERS } from '../../../game/session';
 import { cfoMemo, priceView } from '../../../game/explain';
-import { dollars, grade, midSentence, money, pctDelta, points, quarterLabel, quarterShort, quarterTag } from '../../../game/format';
-import { effectLine, stockLine } from '../../../game/recap';
-import { QUARTER_METRIC, metricText, type QuarterForecast } from '../../../game/forecasts';
-import { ROLE_INFO } from '../../../game/execs';
+import { dollars, pctDelta, points, quarterLabel, quarterShort, quarterTag } from '../../../game/format';
+import { stockLine, type RecapItem } from '../../../game/recap';
+import { businessView, decisionsView, type BusinessRow, type DecisionRow, type Delta } from '../../../game/results';
+import { kpiFlags } from '../../../game/kpis';
+import { rdFlagContext } from '../../../game/cards';
 import { resultText } from '../../../game/investorday';
 import { Voice } from '../components/bits';
 import { PathTable, StackedFall } from '../components/StackedFall';
 import { ChoiceDetail, choiceBar } from './Choices';
 
-/** Each exec's forecast for the quarter against what happened: whom to trust. */
-export function TrackRecord({ forecasts }: { forecasts: QuarterForecast[] }) {
+const Change = ({ d }: { d: Delta | null }) => (d ? <span className={d.tone}>{d.text}</span> : <span className="muted">–</span>);
+
+function Numbers({ rows, head, first, testid }: { rows: BusinessRow[]; head: string; first: string; testid: string }) {
   return (
-    <section className="panel track" aria-label="Forecasts against what happened" data-testid="track-record">
-      {forecasts.map((f) => (
-        <div className="impact-row" key={f.role} data-testid="forecast-row">
-          <span>
-            <strong>{f.name}</strong>
-            <div className="small muted">
-              {ROLE_INFO[f.role].title}: {midSentence(QUARTER_METRIC[f.role].label)} {metricText(f.metric, f.lo)} to {metricText(f.metric, f.hi)}
-            </div>
-          </span>
-          <strong className={f.hit ? 'gain' : 'loss'}>
-            {metricText(f.metric, f.actual)} {f.hit ? 'in range' : 'missed'}
-          </strong>
-        </div>
-      ))}
-    </section>
+    <div className="panel" data-testid={testid}>
+      <table className="table business">
+        <thead>
+          <tr>
+            <th>{head}</th>
+            <th>Now</th>
+            <th>{first}</th>
+            <th className="yours">Your effect</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((r) => (
+            <tr key={r.id} className={r.part ? 'part' : ''} data-testid="business-row" data-id={r.id}>
+              <td>{r.label}</td>
+              <td>{r.now}</td>
+              <td>
+                <Change d={r.year} />
+              </td>
+              <td className="yours">
+                <Change d={r.you} />
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 }
 
-/** "What moved the stock": price = EPS x P/E. First the two halves, then what is inside each. */
-export function WhatMoved({ session, onNext }: { session: Session; onNext: () => void }) {
-  const r = session.records[session.records.length - 1]!;
-  const judged = session.day.results.find((r) => r.quarter === session.quarter - 1);
-  const v = useMemo(() => priceView(session), [session]);
-  const q = session.quarter - 1;
-  const up = r.priceReturn >= 0;
-  const ended = session.quarter >= TENURE_QUARTERS;
-  const tone = (x: number) => (x > 0 ? 'gain' : x < 0 ? 'loss' : 'muted');
+/** The first results screen: sales, margins and what is coming, against a year ago and against no choices at all. */
+export function BusinessResults({ session, onNext }: { session: Session; onNext: () => void }) {
+  const v = useMemo(() => businessView(session), [session]);
+  const flags = kpiFlags(session.kpis, { rd: rdFlagContext(session) }).slice(0, 2);
   return (
     <>
       <header className="topbar">
-        <div className="name">What moved the stock</div>
-        <div className="when">{quarterLabel(q)}</div>
+        <div className="name">How the business did</div>
+        <div className="when">{quarterLabel(session.quarter - 1)}</div>
       </header>
-
-      <section className="result">
-        <div className="small muted">
-          {COMPANY.ticker} closed the quarter at {dollars(r.price)}
+      <div className="page">
+        <p className="lead" data-testid="business-story">
+          {v.story}
+        </p>
+        <Numbers rows={v.rows} head="This quarter" first="vs last year" testid="business-now" />
+        <Numbers rows={v.next} head="What comes next" first={v.sinceFirst ? 'vs first qtr' : 'vs last year'} testid="business-next-up" />
+        <p className="small muted">
+          “Your effect” is today’s number less what it would be if you had made no choices: the same game, replayed on the default plan.
+        </p>
+        <h2>By business</h2>
+        <div className="panel">
+          <table className="table business units">
+            <thead>
+              <tr>
+                <th>vs last year</th>
+                <th>Sales</th>
+                <th>Growth</th>
+                <th>Volume</th>
+                <th>Price</th>
+                <th>Margin</th>
+              </tr>
+            </thead>
+            <tbody>
+              {v.units.map((u) => (
+                <tr key={u.id} data-testid="business-unit" data-id={u.id}>
+                  <td>{u.label}</td>
+                  <td>{u.sales}</td>
+                  <td>
+                    <Change d={u.growth} />
+                  </td>
+                  <td>
+                    <Change d={u.volume} />
+                  </td>
+                  <td>
+                    <Change d={u.price} />
+                  </td>
+                  <td>
+                    {u.margin}
+                    <div className={`small ${u.marginChange.tone}`}>{u.marginChange.text}</div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
-        <div className={`big-move ${up ? 'gain' : 'loss'}`} data-testid="big-move">
-          {pctDelta(r.priceReturn)}
-        </div>
-        <p className="story">{v.story}</p>
-        {judged ? <p className="small" data-testid="day-judged">{resultText(judged)}</p> : null}
-      </section>
+        {v.watch.length + flags.length ? (
+          <div className="panel flags" aria-label="Watch list">
+            {v.watch.map((text) => (
+              <div className="flag amber" key={text} data-testid="unit-watch">
+                <span className="flag-dot" aria-hidden="true" />
+                <span>{text}</span>
+              </div>
+            ))}
+            {flags.map((f, i) => (
+              <div className={`flag ${f.level}`} key={i}>
+                <span className="flag-dot" aria-hidden="true" />
+                <span>{f.text}</span>
+              </div>
+            ))}
+          </div>
+        ) : null}
+      </div>
+      <div className="btn-single">
+        <button className="btn btn-primary" style={{ width: '100%' }} onClick={onNext} data-testid="business-next">
+          Are your decisions paying off?
+        </button>
+      </div>
+    </>
+  );
+}
 
-      <section className="moved" aria-label="Price is EPS times P/E">
-        <h2>Price = EPS × P/E</h2>
+const STATUS: Record<string, string> = { running: 'Running', done: 'Done', failed: 'Failed', killed: 'Killed' };
+const PLAN_READ = { ahead: 'Ahead of plan', on: 'On plan', behind: 'Behind plan' } as const;
+
+function DecisionItem({ r }: { r: DecisionRow }) {
+  const i = r.item;
+  const meta = [quarterTag(i.quarter), i.status ? STATUS[i.status]! : '', i.by ? `${i.by} on autopilot` : ''].filter(Boolean).join(' · ');
+  return (
+    <div className="decision-row" data-testid="recap-item" data-verdict={r.verdict}>
+      <div className="decision-head">
+        <span className="decision-title">
+          {i.title.replace('?: ', ': ')}
+          <span className="decision-meta">{meta}</span>
+        </span>
+        <span className="decision-eps">
+          <strong className={r.soFar.tone} data-testid="recap-eps">
+            {r.soFar.text}
+          </strong>
+          {r.now ? <span className="small muted">{r.now.text} this qtr</span> : null}
+        </span>
+      </div>
+      {r.effects.length ? (
+        <div className="decision-fx" data-testid="recap-fx">
+          <span className="muted">Now:</span>
+          {r.effects.map((e) => (
+            <span key={e.text} className={e.tone}>
+              {e.text}
+            </span>
+          ))}
+        </div>
+      ) : null}
+      {r.faded ? <div className="small muted">Most of this gain came in earlier quarters.</div> : null}
+      {r.plan ? (
+        <div className="small muted" data-testid="recap-plan">
+          {r.plan.text} <strong className={r.plan.read === 'ahead' ? 'gain' : r.plan.read === 'behind' ? 'loss' : ''}>{PLAN_READ[r.plan.read]}</strong>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+/** The second results screen: what each choice has done to EPS and the business, then the stock that followed. */
+export function DecisionResults({ session, onNext }: { session: Session; onNext: () => void }) {
+  const v = useMemo(() => decisionsView(session), [session]);
+  const ended = session.quarter >= TENURE_QUARTERS;
+  return (
+    <>
+      <header className="topbar">
+        <div className="name">Are your decisions paying off?</div>
+        <div className="when">{quarterLabel(session.quarter - 1)}</div>
+      </header>
+      <div className="page">
+        <section className="moved flush" aria-label="Your choices and this quarter’s EPS">
+          <div className="eps-sum">
+            <div>
+              <span className="stat-label">With no choices</span>
+              <strong>{dollars(v.without)}</strong>
+            </div>
+            <div>
+              <span className="stat-label">Your choices</span>
+              <strong className={v.you.tone} data-testid="choices-you">
+                {v.you.text}
+              </strong>
+            </div>
+            <div>
+              <span className="stat-label">EPS this quarter</span>
+              <strong>{dollars(v.eps)}</strong>
+            </div>
+          </div>
+        </section>
+        {v.groups.length === 0 ? (
+          <div className="panel recap-empty" data-testid="recap-empty">
+            <p className="small">Nothing to measure yet: everything ran on the default plan. Start an initiative or decide a card, and what it does shows here.</p>
+          </div>
+        ) : (
+          v.groups.map((g, n) => (
+            <section key={g.id} data-testid="verdict" data-id={g.id}>
+              <div className="verdict-head">
+                <h2>{g.label}</h2>
+                {n === 0 ? <span className="small muted">EPS so far</span> : null}
+              </div>
+              <div className="panel">
+                {g.rows.map((r) => (
+                  <DecisionItem key={r.item.id} r={r} />
+                ))}
+              </div>
+            </section>
+          ))
+        )}
+        <p className="small muted">Measured, not estimated: each is this game against the same game without that one choice. They change each other, so they don’t add up exactly to your total.</p>
+        <StockPanel session={session} street={v.street} />
+      </div>
+      <div className="btn-single">
+        <button className="btn btn-primary" style={{ width: '100%' }} onClick={onNext} data-testid="next-quarter">
+          {ended ? 'See your tenure review' : `Start ${quarterShort(session.quarter)}`}
+        </button>
+      </div>
+    </>
+  );
+}
+
+const Fold = ({ title, children }: { title: string; children: ReactNode }) => (
+  <details className="stock-more" data-testid="stock-more">
+    <summary>{title}</summary>
+    {children}
+  </details>
+);
+
+/** The stock, last: price = EPS x P/E in two numbers, with every cause one tap away. */
+function StockPanel({ session, street }: { session: Session; street: RecapItem[] }) {
+  const r = session.records[session.records.length - 1]!;
+  const judged = session.day.results.find((x) => x.quarter === session.quarter - 1);
+  const v = useMemo(() => priceView(session), [session]);
+  const up = r.priceReturn >= 0;
+  const tone = (x: number) => (x > 0 ? 'gain' : x < 0 ? 'loss' : 'muted');
+  return (
+    <>
+      <h2>And the stock</h2>
+      <section className="moved flush" aria-label="The stock">
+        <div className="stock-line">
+          <strong className={up ? 'gain' : 'loss'} data-testid="big-move">
+            {pctDelta(r.priceReturn)}
+          </strong>
+          <span className="small muted">
+            {COMPANY.ticker} closed at {dollars(r.price)}
+          </span>
+        </div>
+        <p className="small">{v.lead}</p>
+        {judged ? (
+          <p className="small" data-testid="day-judged">
+            {resultText(judged)}
+          </p>
+        ) : null}
         <div className="src-split price-split" data-testid="price-split">
           <div>
-            <span className="src-tag">EPS change</span>
+            <span className="src-tag">From EPS</span>
             <strong className={tone(v.eps.pts)} data-testid="eps-part" data-pts={v.eps.pts}>
-              {points(v.eps.pts)}
+              {points(v.eps.pts)} pts
             </strong>
             <span className="small muted">
-              {dollars(v.eps.before)} to {dollars(v.eps.after)}, last 4 quarters
+              {dollars(v.eps.before)} to {dollars(v.eps.after)} a year
             </span>
           </div>
           <div>
-            <span className="src-tag">P/E change</span>
+            <span className="src-tag">From P/E</span>
             <strong className={tone(v.pe.pts)} data-testid="pe-part" data-pts={v.pe.pts}>
-              {points(v.pe.pts)}
+              {points(v.pe.pts)} pts
             </strong>
             <span className="small muted">
               {v.pe.before.toFixed(1)} to {v.pe.after.toFixed(1)} times
             </span>
           </div>
         </div>
+        <Fold title="Every cause, bar by bar">
+          <p className="small muted">The price is the last four quarters’ EPS times the P/E, so every cause moves one or the other. In % points of the stock’s move.</p>
         <div className="total-row">
           <span>Total, in % points</span>
           <span className={up ? 'gain' : 'loss'} data-testid="move-total" data-pts={v.ret}>
             {points(v.ret)}
           </span>
         </div>
-      </section>
-
-      <section className="moved" aria-label="The EPS part, by choice">
+      <section className="moved flush" aria-label="The EPS part, by choice">
         <h2>EPS change, by choice</h2>
         <p className="small muted">This quarter replaced the same quarter last year in the 4-quarter total. Tap a bar for how it got there.</p>
         <StackedFall
@@ -101,7 +298,7 @@ export function WhatMoved({ session, onNext }: { session: Session; onNext: () =>
         />
       </section>
 
-      <section className="moved" aria-label="The P/E part, by cause">
+      <section className="moved flush" aria-label="The P/E part, by cause">
         <h2>P/E change, by cause</h2>
         <StackedFall
           testid="move"
@@ -118,84 +315,21 @@ export function WhatMoved({ session, onNext }: { session: Session; onNext: () =>
         />
       </section>
 
-      <p className="small muted moved-note">
-        The P/E is the price over the last four quarters’ adjusted EPS. “Not you” is the market, the economy, luck and trading noise.
-      </p>
-
-      <section className="voices memo">
+          {street.length ? (
+            <section className="moved flush" aria-label="Your guidance and targets">
+              <h2>Your guidance and targets, on the stock so far</h2>
+              {street.map((i) => (
+                <div className="decision-row small" key={i.id} data-testid="street-item">
+                  <span className="muted">{quarterTag(i.quarter)}</span> {i.title}: <strong>{stockLine(i)}</strong>
+                </div>
+              ))}
+            </section>
+          ) : null}
+        </Fold>
+      </section>
+      <section className="voices memo flush">
         <Voice who="cfo">{cfoMemo(session)}</Voice>
       </section>
-
-      <div className="spacer" />
-      <div className="btn-single">
-        <button className="btn btn-primary" style={{ width: '100%' }} onClick={onNext} data-testid="next-quarter">
-          {ended ? 'See your tenure review' : `Start ${quarterShort(session.quarter)}`}
-        </button>
-      </div>
-    </>
-  );
-}
-
-const STATUS: Record<string, string> = { running: 'Running', done: 'Done', failed: 'Failed', killed: 'Killed' };
-
-/** "Your decisions at work": each active decision and initiative, measured against a replay without it. */
-export function DecisionsAtWork({ session, onNext }: { session: Session; onNext: () => void }) {
-  const q = session.quarter - 1;
-  const items = [...(session.recap ?? [])].sort((a, b) => Math.abs(b.price) - Math.abs(a.price));
-  const forecasts = session.history.at(-1)?.forecasts;
-  return (
-    <>
-      <header className="topbar">
-        <div className="name">Your decisions at work</div>
-        <div className="when">{quarterLabel(q)}</div>
-      </header>
-      <div className="page">
-        <p className="small muted" style={{ marginTop: 0 }}>
-          What each choice has done, against a game without it.
-        </p>
-        {items.length === 0 ? (
-          <div className="panel recap-empty" data-testid="recap-empty">
-            <p className="small">Nothing to measure yet: everything ran on the default plan. Start an initiative or decide a card, and its effect shows here.</p>
-          </div>
-        ) : (
-          <div className="panel">
-            {items.map((i) => (
-              <div className="recap-row" key={i.id} data-testid="recap-item">
-                <div className="recap-head">
-                  <span className="recap-title">
-                    <span className="muted nowrap">{quarterTag(i.quarter)}</span> {i.title}
-                  </span>
-                  {i.status ? <span className={`chip ${i.status}`}>{STATUS[i.status]}</span> : null}
-                  {i.kind === 'guidance' || i.kind === 'call' ? <span className="chip running">{i.kind === 'guidance' ? 'Guidance' : 'Call'}</span> : null}
-                  {i.kind === 'plan' ? <span className="chip running">People</span> : null}
-                  {i.kind === 'day' ? <span className="chip running">Targets</span> : null}
-                  {i.kind === 'bu' ? <span className="chip running">Unit</span> : null}
-                  {i.kind === 'team' ? <span className="chip running">Team</span> : null}
-                  {i.by ? <span className="chip by" data-testid="by-exec">{i.by} on autopilot</span> : null}
-                </div>
-                <div className={`recap-price ${Math.abs(i.price) < 0.0005 ? 'muted' : i.price > 0 ? 'gain' : 'loss'}`} data-testid="recap-stock">
-                  {stockLine(i)}
-                </div>
-                {effectLine(i) ? <div className="recap-fx muted">{effectLine(i)}</div> : null}
-              </div>
-            ))}
-          </div>
-        )}
-        {forecasts?.length ? (
-          <>
-            <h2 style={{ marginBottom: 0 }}>Forecasts vs. what happened</h2>
-            <p className="small muted" style={{ margin: 0 }}>
-              Each exec’s range for their number this quarter, made before the luck. Learn whom to trust.
-            </p>
-            <TrackRecord forecasts={forecasts} />
-          </>
-        ) : null}
-      </div>
-      <div className="btn-single">
-        <button className="btn btn-primary" style={{ width: '100%' }} onClick={onNext} data-testid="recap-next">
-          How your choices built EPS
-        </button>
-      </div>
     </>
   );
 }

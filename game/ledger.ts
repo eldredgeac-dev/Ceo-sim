@@ -11,6 +11,9 @@ import { epsBridge, revenueBridge, type EpsBarId } from '../engine/bridge';
 import type { PeriodPoint } from '../engine/types';
 import { measure, playLogged, quarterTargets, recapTargets, type Mutation, type RecapItem, type Target } from './recap';
 import { initiativeTitle } from './initiatives';
+import type { Kpi } from './kpis';
+import { programRead } from './forecasts';
+import { programCase, type ProgramCase } from './payback';
 import { ROLE_INFO } from './execs';
 import { postureDef } from './bu';
 import { COMPANY, newSession, startNextQuarter, type QuarterLog, type Session } from './session';
@@ -66,6 +69,8 @@ export interface Ledger {
   luck: Effect[];
   /** What all your choices did together, each quarter. */
   choices: Effect[];
+  /** The latest quarter of the company with every choice taken back: what "your effect" is measured against (missing in older saves). */
+  base?: { point: PeriodPoint; kpi: Kpi };
 }
 
 /** Every choice worth a bar: initiatives, unit postures, the team as a whole, and each quarter's cards, plans, guides and calls. */
@@ -106,6 +111,8 @@ interface Runs {
   actual: Session;
   /** Each counterfactual so far, at the results of the last quarter measured. */
   by: Map<string, Session>;
+  /** Each program's case as its owner saw it when it started. */
+  plans: Map<string, ProgramCase>;
 }
 
 /** The last game's replays, kept so that each new quarter only plays one more quarter of each. */
@@ -124,7 +131,7 @@ function advance(r: Runs, s: Session, key: string, from: number, m: Mutation): S
 
 /** Bring the replays up to the quarter just played. */
 function runsFor(s: Session): Runs {
-  const r: Runs = runs && sameStart(runs, s) ? { ...runs, by: new Map(runs.by), briefings: [...runs.briefings] } : { seed: s.seed, history: [], briefings: [], actual: undefined as unknown as Session, by: new Map() };
+  const r: Runs = runs && sameStart(runs, s) ? { ...runs, by: new Map(runs.by), plans: new Map(runs.plans), briefings: [...runs.briefings] } : { seed: s.seed, history: [], briefings: [], actual: undefined as unknown as Session, by: new Map(), plans: new Map() };
   for (let q = r.history.length; q < s.quarter; q++) {
     const b = q === 0 ? newSession(s.seed, s.history[0]!.cards) : startNextQuarter(r.actual, s.history[q]!.cards);
     r.briefings.push(b);
@@ -132,6 +139,18 @@ function runsFor(s: Session): Runs {
   }
   r.history = s.history;
   return r;
+}
+
+/** What a program was expected to have done by now, from its owner's forecast on the day it started. */
+function planOf(r: Runs, s: Session, id: string): NonNullable<RecapItem['plan']> {
+  const a = s.initiatives.find((x) => x.id === id)!;
+  let c = r.plans.get(id);
+  if (!c) {
+    const b = r.briefings[a.start]!;
+    c = programCase(b, a.defId, a.unitId, programRead(b, a.defId, a.unitId).payoff.mid);
+    r.plans.set(id, c);
+  }
+  return { byNow: c.effects.slice(0, s.quarter - a.start).reduce((x, y) => x + y, 0), payback: c.payback };
 }
 
 const pointOf = (s: Session, q: number) => s.records[q]!.point;
@@ -153,7 +172,7 @@ export function withLedger(s: Session): Session {
   });
   const recap = recapTargets(s).map((t): RecapItem => {
     const { m, ...rest } = t;
-    return { ...rest, ...measure(s, run(t.quarter, m), t.quarter, t.unitId) };
+    return { ...rest, ...measure(s, run(t.quarter, m), t.quarter, t.unitId), ...(t.kind === 'initiative' ? { plan: planOf(r, s, t.id) } : {}) };
   });
   runs = r;
   return {
@@ -165,6 +184,7 @@ export function withLedger(s: Session): Session {
       world: quarters.map((q) => pointOf(world, q)),
       luck: quarters.map((q) => effectBetween(pointOf(world, q), pointOf(nothing, q))),
       choices: quarters.map((q) => effectBetween(pointOf(nothing, q), pointOf(s, q))),
+      base: { point: pointOf(nothing, s.quarter - 1), kpi: nothing.kpis.at(-1)! },
     },
   };
 }

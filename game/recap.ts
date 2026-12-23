@@ -119,6 +119,14 @@ export interface RecapItem {
   /** Effects so far vs the run without it: revenue summed ($M), adjusted EPS summed ($/share). */
   revenue: number;
   eps: number;
+  /** Adjusted EPS difference in the latest quarter alone (missing in older saves, like the pipeline and the plan). */
+  epsNow?: number;
+  /** Sales difference in the latest quarter alone ($M). */
+  revenueNow?: number;
+  /** R&D pipeline value difference now (0.05 = 5% more). */
+  rdPipeline?: number;
+  /** For initiatives: what the owner's forecast at the start said it would have added to EPS by now, and when it would pay back. */
+  plan?: { byNow: number; payback: number | null };
   /** EBITDA margin difference in the latest quarter (0.003 = +0.3 pt). */
   margin: number;
   /** Unit (or company) volume difference in the latest quarter (0.01 = +1%): share won or lost. */
@@ -163,7 +171,7 @@ export function recapTargets(s: Session): Target[] {
     out.push({ id: `bu-${id}-${b.since}`, quarter: b.since, kind: 'bu', title: `${unit}: ${postureDef(b.posture).label} posture`, unitId: id, m: { buUnit: id, from: b.since } });
   }
   // The team you have now vs an average one at baseline pay: its direct effects and its cost (M4).
-  out.push({ id: 'team-effect', quarter: 0, kind: 'team', title: 'Your executive team vs an average one (their effects on the business and their pay)', m: { neutralTeam: true } });
+  out.push({ id: 'team-effect', quarter: 0, kind: 'team', title: 'Your executive team vs an average one', m: { neutralTeam: true } });
   for (const log of s.history) {
     if (log.quarter < s.quarter - 4) {
       // Standing Investor Day targets stay in view until they are settled.
@@ -251,32 +259,8 @@ export function stockLine(i: RecapItem): string {
   return `${pctDelta(i.price)} on the stock${i.why ? `, ${i.why.most ? 'mostly' : 'partly'} from ${CAUSE_TEXT[i.why.cause]}` : ''}`;
 }
 
-/** How big a change in each number has to be to matter about as much as the others: what ranks them. */
-const WEIGHT = { revenue: 25, eps: 0.02, margin: 0.003, volume: 0.01, credibility: 0.03, morale: 2, shares: 0.01 };
-const EFFECTS_SHOWN = 3;
-
-/** The two or three numbers a choice changed most. Zeros are left out; null when nothing moved. */
-export function effectLine(i: RecapItem): string | null {
-  const points = (x: number) => `${x > 0 ? '+' : '−'}${Math.abs(Math.round(x))}`;
-  const all: [keyof typeof WEIGHT, string][] = [
-    ['revenue', `${moneyDelta(i.revenue)} revenue`],
-    ['eps', `${dollarsDelta(i.eps)} EPS`],
-    ['margin', `${ptsDelta(i.margin)} margin`],
-    ['volume', `${pctDelta(i.volume)} ${i.unitId ? 'unit ' : ''}volume`],
-    ['credibility', `${points(100 * i.credibility)} credibility`],
-    ['morale', `${points(i.morale ?? 0)} morale`],
-    ['shares', `${pctDelta(i.shares ?? 0)} shares`],
-  ];
-  const size = (k: keyof typeof WEIGHT) => Math.abs(i[k] ?? 0) / WEIGHT[k];
-  const top = all
-    .filter(([, text]) => /[1-9]/.test(text))
-    .sort((a, b) => size(b[0]) - size(a[0]))
-    .slice(0, EFFECTS_SHOWN);
-  return top.length ? `${top.map(([, text]) => text).join(', ')} so far` : null;
-}
-
 /** The effect of one choice: actual minus the counterfactual, over the quarters since it was made. */
-export function measure(actual: Session, cf: Session, since: number, unitId?: string): Pick<RecapItem, 'revenue' | 'eps' | 'margin' | 'volume' | 'price' | 'credibility' | 'quarters' | 'morale' | 'shares' | 'why'> {
+export function measure(actual: Session, cf: Session, since: number, unitId?: string): Pick<RecapItem, 'revenue' | 'eps' | 'margin' | 'volume' | 'price' | 'credibility' | 'quarters' | 'morale' | 'shares' | 'why' | 'epsNow' | 'revenueNow' | 'rdPipeline'> {
   let revenue = 0;
   let eps = 0;
   for (let q = since; q < actual.quarter; q++) {
@@ -284,10 +268,14 @@ export function measure(actual: Session, cf: Session, since: number, unitId?: st
     eps += actual.records[q]!.income.adjustedEps - cf.records[q]!.income.adjustedEps;
   }
   const why = stockCause(actual, cf);
+  const [now, then] = [actual.records.at(-1)!, cf.records.at(-1)!];
   return {
     ...(why ? { why } : {}),
     revenue,
     eps,
+    epsNow: now.income.adjustedEps - then.income.adjustedEps,
+    revenueNow: now.income.revenue - then.income.revenue,
+    rdPipeline: then.pipelineValue > 0 ? now.pipelineValue / then.pipelineValue - 1 : 0,
     margin: ebitdaMargin(actual) - ebitdaMargin(cf),
     volume: volumeOf(actual, unitId) / volumeOf(cf, unitId) - 1,
     price: actual.state.street.price / cf.state.street.price - 1,

@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import type { Session } from '../../../game/session';
-import { PERIODS, type BridgePeriod } from '../../../game/bridges';
+import type { BridgePeriod } from '../../../game/bridges';
 import { choicesView, notYou, pathOf, revenueOf, scoreboard, type ChoiceRow, type ScoreGroup, type ScoreLine } from '../../../game/choices';
 import { dollars, epsDelta, moneyDelta, ptsDelta, quarterLabel, quarterTag } from '../../../game/format';
 import { PathTable, StackedFall, type FallRow } from '../components/StackedFall';
@@ -37,61 +37,42 @@ export function ChoiceDetail({ row, unit, fmt, per, scale }: { row: ChoiceRow; u
 }
 
 /** "How your choices built EPS": from one quarter's adjusted EPS to another's, a bar for every choice. */
-export function ChoicesScreen({ session, onNext }: { session: Session; onNext: () => void }) {
-  const [period, setPeriod] = useState<BridgePeriod>('year');
+export function EpsByChoice({ session, period }: { session: Session; period: BridgePeriod }) {
   const v = useMemo(() => choicesView(session, period), [session, period]);
   const change = Math.round((v.to - v.from) * 100) / 100;
   return (
     <>
-      <header className="topbar">
-        <div className="name">How your choices built EPS</div>
-        <div className="when">{quarterLabel(session.quarter - 1)}</div>
-      </header>
-      <div className="page">
-        <div className="segmented" style={{ gridTemplateColumns: '1fr 1fr 1fr' }} role="group" aria-label="Compare with">
-          {PERIODS.map((p) => (
-            <button key={p.id} className="seg small-text" aria-pressed={period === p.id} onClick={() => setPeriod(p.id)} data-testid={`period-${p.id}`}>
-              {p.label}
-            </button>
-          ))}
-        </div>
-        <section className="moved flush" aria-label="Adjusted EPS, by choice">
-          <h2>Adjusted EPS, by choice</h2>
-          <p className="small" data-testid="choices-story">
-            {v.story}
-          </p>
-          <div className="src-split price-split">
-            <div>
-              <span className="src-tag">Your choices</span>
-              <strong className={v.you >= 0 ? 'gain' : 'loss'} data-testid="choices-you">
-                {epsDelta(v.you)}
-              </strong>
-            </div>
-            <div>
-              <span className="src-tag outside">Not you</span>
-              <strong className={v.outside >= 0 ? 'gain' : 'loss'}>{epsDelta(v.outside)}</strong>
-            </div>
-          </div>
-          <StackedFall
-            key={period}
-            testid="choices"
-            rows={v.rows.map((r) => ({ ...choiceBar(r), detail: <ChoiceDetail row={r} unit={0.01} fmt={epsDelta} per="$ a share" scale={1} /> }))}
-            delta={epsDelta}
-            level={dollars}
-            from={{ label: v.fromLabel, value: v.from }}
-            to={{ label: v.toLabel, value: v.to }}
-            total={{ label: 'Change', value: change }}
-          />
-        </section>
-        <p className="small muted">
-          Tap a bar to see how it got there. Each choice is measured, not estimated: the same game replayed without it. A bar is how much more (or less) it did for this quarter than for the one you compare with, so an old choice can still move it. This is adjusted EPS, which leaves out one-time charges.
+      <section className="moved flush" aria-label="Adjusted EPS, by choice">
+        <h2>Adjusted EPS, by choice</h2>
+        <p className="small" data-testid="choices-story">
+          {v.story}
         </p>
-      </div>
-      <div className="btn-single">
-        <button className="btn btn-primary" style={{ width: '100%' }} onClick={onNext} data-testid="choices-next">
-          What moved the stock
-        </button>
-      </div>
+        <div className="src-split price-split">
+          <div>
+            <span className="src-tag">Your choices</span>
+            <strong className={v.you >= 0 ? 'gain' : 'loss'} data-testid="choices-you">
+              {epsDelta(v.you)}
+            </strong>
+          </div>
+          <div>
+            <span className="src-tag outside">Not you</span>
+            <strong className={v.outside >= 0 ? 'gain' : 'loss'}>{epsDelta(v.outside)}</strong>
+          </div>
+        </div>
+        <StackedFall
+          key={period}
+          testid="choices"
+          rows={v.rows.map((r) => ({ ...choiceBar(r), detail: <ChoiceDetail row={r} unit={0.01} fmt={epsDelta} per="$ a share" scale={1} /> }))}
+          delta={epsDelta}
+          level={dollars}
+          from={{ label: v.fromLabel, value: v.from }}
+          to={{ label: v.toLabel, value: v.to }}
+          total={{ label: 'Change', value: change }}
+        />
+      </section>
+      <p className="small muted">
+        Tap a bar to see how it got there. Each choice is measured, not estimated: the same game replayed without it. A bar is how much more (or less) it did for this quarter than for the one you compare with, so an old choice can still move it. This is adjusted EPS, which leaves out one-time charges.
+      </p>
     </>
   );
 }
