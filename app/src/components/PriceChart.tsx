@@ -1,20 +1,22 @@
 import { useMemo, useState } from 'react';
 import type { Session } from '../../../game/session';
 import { tenureTsr } from '../../../game/session';
-import { chartData, priceTicks, type Range } from '../../../game/chart';
+import { chartData, priceTicks, type ChartPoint, type Range } from '../../../game/chart';
 import { pctDelta } from '../../../game/format';
-import { rivalSpec } from '../../../game/rivals';
 
 const RANGES: Range[] = ['1M', '6M', '1Y', 'Tenure'];
-// Geometry from design/1-briefing.html: 316px plot plus a 34px price gutter.
+// A 304px plot plus a 46px gutter for the price tag, the rivals' label and the scale.
 const W = 350;
-const PLOT = 316;
-const H = 178;
-const TOP = 6;
-const BOTTOM = 128;
-const E_Y = 142;
-const VOL_BASE = 176;
-const VOL_MAX = 26;
+const PLOT = 304;
+const H = 168;
+const TOP = 10;
+const BOTTOM = 142;
+const E_Y = 158;
+const GUTTER = PLOT + 7;
+/** Labels in the gutter keep at least this far apart. */
+const LABEL_GAP = 16;
+
+const SPAN = { '1M': 'Past month', '6M': 'Past 6 months', '1Y': 'Past year' };
 
 const fmt = (x: number) => (x >= 100 ? x.toFixed(0) : x >= 10 ? x.toFixed(x % 1 === 0 ? 0 : 1) : x.toFixed(2));
 
@@ -22,91 +24,74 @@ export function PriceChart({ session, ticker }: { session: Session; ticker: stri
   const [range, setRange] = useState<Range>('6M');
   const data = useMemo(() => chartData(session, range), [session, range]);
   const tsr = tenureTsr(session);
-  const cs = data.candles;
+  const ps = data.points;
 
   let body: React.ReactNode;
-  if (cs.length === 0) {
+  if (ps.length === 0) {
     body = <div className="chart-empty">Your tenure starts this quarter.</div>;
   } else {
-    const lo = Math.min(...cs.map((c) => Math.min(c.l, c.ma, ...c.rivals)));
-    const hi = Math.max(...cs.map((c) => Math.max(c.h, c.ma, ...c.rivals)));
-    const ticks = priceTicks(lo, hi).filter((t) => t >= lo - (hi - lo) * 0.15 && t <= hi + (hi - lo) * 0.15);
+    const lo = Math.min(...ps.map((p) => Math.min(p.price, p.rivals)));
+    const hi = Math.max(...ps.map((p) => Math.max(p.price, p.rivals)));
+    const ticks = priceTicks(lo, hi, 5).filter((t) => t >= lo - (hi - lo) * 0.15 && t <= hi + (hi - lo) * 0.15);
     const yMin = Math.min(lo, ticks[0] ?? lo);
     const yMax = Math.max(hi, ticks[ticks.length - 1] ?? hi);
-    const y = (p: number) => BOTTOM - ((p - yMin) / Math.max(yMax - yMin, 1e-9)) * (BOTTOM - TOP);
-    const step = PLOT / cs.length;
-    const bw = Math.max(1.2, step * 0.62);
-    const x = (i: number) => step * (i + 0.5);
-    const vMax = Math.max(...cs.map((c) => c.v));
-    const last = cs[cs.length - 1]!;
-    const lastUp = last.c >= last.o;
-    const lastColor = lastUp ? 'var(--up)' : 'var(--down)';
-    const ly = y(last.c);
-    const line = (get: (i: number) => number) => cs.map((_, i) => `${x(i).toFixed(1)},${get(i).toFixed(1)}`).join(' ');
-    const first = cs[0]!;
+    const y = (v: number) => BOTTOM - ((v - yMin) / Math.max(yMax - yMin, 1e-9)) * (BOTTOM - TOP);
+    const x = (i: number) => 6 + (i / Math.max(1, ps.length - 1)) * (PLOT - 12);
+    const line = (get: (p: ChartPoint) => number) => ps.map((p, i) => `${x(i).toFixed(1)},${y(get(p)).toFixed(1)}`).join(' ');
+    const first = ps[0]!;
+    const last = ps[ps.length - 1]!;
+    const ly = y(last.price);
+    // The rivals' label sits at the end of their line, pushed clear of the price tag when the two are close.
+    let ry = y(last.rivals);
+    if (Math.abs(ry - ly) < LABEL_GAP) ry = ly + (ry < ly ? -LABEL_GAP : LABEL_GAP);
+    if (ry < TOP - 4) ry = ly + LABEL_GAP;
+    if (ry > BOTTOM + 6) ry = ly - LABEL_GAP;
+    const clear = (t: number) => Math.abs(y(t) - ly) >= LABEL_GAP - 1 && Math.abs(y(t) - ry) >= LABEL_GAP - 3;
     body = (
       <svg
         className="chart-svg"
         viewBox={`0 0 ${W} ${H}`}
         role="img"
-        aria-label={`${ticker} ${range === 'Tenure' ? 'tenure' : range} price chart: ${data.period.toLowerCase()} candles from $${first.o.toFixed(2)} to $${last.c.toFixed(2)}, ${data.maLabel}, rival lines rebased to the same start, and earnings dates`}
+        aria-label={`${ticker} ${range === 'Tenure' ? 'tenure' : range} price line, ${data.period.toLowerCase()}, from $${first.price.toFixed(2)} to $${last.price.toFixed(2)}. The rivals' average from the same start ends at $${last.rivals.toFixed(2)}. E marks earnings.`}
         data-testid="price-chart"
       >
-        {ticks.map((t) => (
+        {ticks.filter(clear).map((t) => (
           <g key={t}>
-            <line x1={0} x2={PLOT} y1={y(t)} y2={y(t)} stroke="var(--night-line)" strokeWidth={1} />
-            <text x={320} y={y(t) + 4} fill="var(--night-dim)" fontSize={10}>
+            <line x1={0} x2={PLOT} y1={y(t)} y2={y(t)} stroke="var(--night-line)" strokeWidth={1} opacity={0.55} />
+            <text x={GUTTER} y={y(t) + 4} fill="var(--night-dim)" fontSize={11}>
               {fmt(t)}
             </text>
           </g>
         ))}
-        {session.rivals.map((r, k) => (
-          <polyline
-            key={r.id}
-            data-rival={r.id}
-            points={line((i) => y(cs[i]!.rivals[k]!))}
-            fill="none"
-            stroke={rivalSpec(r.id).color}
-            strokeWidth={1.1}
-            strokeDasharray="3 2"
-            opacity={0.85}
-          />
-        ))}
-        {cs.map((c, i) => {
-          const up = c.c >= c.o;
-          const color = up ? 'var(--up)' : 'var(--down)';
-          const top = y(Math.max(c.o, c.c));
-          const h = Math.max(1.2, Math.abs(y(c.o) - y(c.c)));
-          return (
-            <g key={i} data-candle={up ? 'up' : 'down'}>
-              <line x1={x(i)} x2={x(i)} y1={y(c.h)} y2={y(c.l)} stroke={color} strokeWidth={1} />
-              <rect x={x(i) - bw / 2} y={top} width={bw} height={h} fill={up ? 'var(--night)' : color} stroke={color} strokeWidth={1} />
-            </g>
-          );
-        })}
-        <polyline points={line((i) => y(cs[i]!.ma))} fill="none" stroke="var(--gold)" strokeWidth={1.6} />
-        {cs.map((c, i) =>
-          c.earnings ? (
-            <g key={`e${i}`} data-earnings="">
-              <circle cx={x(i)} cy={E_Y} r={6} fill="var(--night-line)" />
-              <text x={x(i)} y={E_Y + 3.5} fill="var(--night-ink)" fontSize={9} fontWeight={700} textAnchor="middle">
-                E
-              </text>
-            </g>
+        {ps.map((p, i) =>
+          p.earnings ? (
+            <text key={i} data-earnings="" x={x(i)} y={E_Y + 4} fill="var(--night-dim)" fontSize={10} fontWeight={700} textAnchor="middle">
+              E
+            </text>
           ) : null,
         )}
-        {cs.map((c, i) => {
-          const h = Math.max(1, (c.v / vMax) * VOL_MAX);
-          return <rect key={`v${i}`} x={x(i) - bw / 2} y={VOL_BASE - h} width={bw} height={h} fill={c.c >= c.o ? 'var(--up)' : 'var(--down)'} opacity={0.45} />;
-        })}
-        <line x1={0} x2={PLOT} y1={ly} y2={ly} stroke={lastColor} strokeWidth={1} strokeDasharray="2 2" />
-        <rect x={PLOT} y={ly - 8} width={34} height={16} rx={3} fill={lastColor} />
-        <text x={333} y={ly + 4} fill="var(--night)" fontSize={10} fontWeight={800} textAnchor="middle">
-          {last.c.toFixed(2)}
+        <polyline data-line="rivals" points={line((p) => p.rivals)} fill="none" stroke="var(--night-dim)" strokeWidth={1.5} strokeLinejoin="round" strokeLinecap="round" opacity={0.7} />
+        <text x={GUTTER} y={ry + 4} fill="var(--night-muted)" fontSize={11}>
+          Rivals
+        </text>
+        <polyline data-line="stock" points={line((p) => p.price)} fill="none" stroke="var(--night-ink)" strokeWidth={2.75} strokeLinejoin="round" strokeLinecap="round" />
+        <circle cx={x(ps.length - 1)} cy={ly} r={4} fill="var(--night-ink)" />
+        <rect x={PLOT + 2} y={ly - 9} width={44} height={18} rx={4} fill="var(--night-ink)" />
+        <text x={PLOT + 24} y={ly + 4} fill="var(--night)" fontSize={12} fontWeight={800} textAnchor="middle" data-testid="price-tag">
+          {last.price.toFixed(2)}
         </text>
       </svg>
     );
   }
+
+  // How the window you picked went: total return a year for the tenure, the price move for the rest.
+  const change = (get: (p: ChartPoint) => number) => pctDelta(get(ps[ps.length - 1]!) / get(ps[0]!) - 1);
+  const result =
+    range !== 'Tenure'
+      ? `${SPAN[range]}: ${ticker} ${change((p) => p.price)}, rivals ${change((p) => p.rivals)}`
+      : session.quarter === 0
+        ? 'Tenure starts now'
+        : `Tenure return${tsr.annualized ? ' a year' : ''}: ${ticker} ${pctDelta(tsr.player)}, rivals ${pctDelta(tsr.peers)}`;
 
   return (
     <div className="chart-panel">
@@ -118,22 +103,23 @@ export function PriceChart({ session, ticker }: { session: Session; ticker: stri
             </button>
           ))}
         </div>
-        <div className="chart-period">{cs.length ? data.period : ''}</div>
+        <div className="chart-period">{ps.length ? data.period : ''}</div>
       </div>
       {body}
       <div className="legend">
         <span>
-          <span className="swatch-ma" />
-          {data.maLabel}
+          <span className="swatch-stock" />
+          {ticker}
         </span>
-        {session.rivals.map((r) => (
-          <span key={r.id}>
-            <span className="peer-swatch" style={{ borderTopColor: rivalSpec(r.id).color, borderTopStyle: 'dashed' }} />
-            {rivalSpec(r.id).ticker}
-          </span>
-        ))}
-        <span className="tenure">
-          {session.quarter === 0 ? 'Tenure starts now' : `Tenure ${pctDelta(tsr.player)}${tsr.annualized ? '/yr' : ''} vs. peers ${pctDelta(tsr.peers)}`}
+        <span>
+          <span className="swatch-rivals" />
+          Rivals’ average
+        </span>
+        <span>
+          <b>E</b> Earnings
+        </span>
+        <span className="tenure" data-testid="chart-result">
+          {result}
         </span>
       </div>
     </div>

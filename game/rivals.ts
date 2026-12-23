@@ -26,7 +26,7 @@ export interface RivalSpec {
   /** Debt as a multiple of the player's, scaled by size. */
   leverage: number;
   blurb: string;
-  /** Line color on the dark chart. */
+  /** Their color on the Street tab. */
   color: string;
 }
 

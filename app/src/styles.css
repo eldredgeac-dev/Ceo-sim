@@ -173,7 +173,7 @@ p {
   all: unset;
   font-size: 12px;
   color: var(--night-dim);
-  padding: 4px 8px;
+  padding: 7px 10px;
   border-radius: 6px;
   cursor: pointer;
 }
@@ -198,7 +198,7 @@ p {
   height: auto;
 }
 .chart-empty {
-  height: 178px;
+  aspect-ratio: 350 / 168;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -207,10 +207,10 @@ p {
 }
 .legend {
   display: flex;
-  gap: 12px;
+  gap: 6px 14px;
   font-size: 11px;
   color: var(--night-muted);
-  margin-top: 4px;
+  margin-top: 6px;
   flex-wrap: wrap;
 }
 .legend span {
@@ -219,16 +219,18 @@ p {
   gap: 4px;
 }
 .legend .tenure {
-  margin-left: auto;
+  flex-basis: 100%;
+  font-size: 12px;
+  color: var(--night-ink);
 }
-.swatch-ma {
-  width: 12px;
-  height: 2px;
-  background: var(--gold);
+.swatch-stock,
+.swatch-rivals {
+  width: 14px;
+  border-top: 3px solid var(--night-ink);
 }
-.swatch-peer {
-  width: 12px;
-  border-top: 1.5px dashed var(--night-dim);
+.swatch-rivals {
+  border-top: 1.5px solid var(--night-dim);
+  opacity: 0.8;
 }
 .stats {
   margin: 0 20px;

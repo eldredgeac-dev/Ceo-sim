@@ -289,19 +289,24 @@ describe('briefing chart', () => {
       expect(end.c).toBeCloseTo(s.records[q]!.price, 9);
       expect(end.earnings).toBe(true);
     }
-    for (const d of days) {
-      expect(d.h).toBeGreaterThanOrEqual(Math.max(d.o, d.c));
-      expect(d.l).toBeLessThanOrEqual(Math.min(d.o, d.c));
-    }
   });
 
   it('shows each range at its granularity', () => {
     const s = playTo(6, 5);
-    expect(chartData(s, '1M').candles).toHaveLength(21);
-    expect(chartData(s, '6M').candles.length).toBeGreaterThanOrEqual(25);
-    expect(chartData(s, '1Y').candles.length).toBeGreaterThanOrEqual(50);
-    expect(chartData(newSession(1), 'Tenure').candles).toHaveLength(0);
-    const last = chartData(s, '6M').candles.at(-1)!;
-    expect(last.c).toBeCloseTo(s.state.street.price, 9);
+    expect(chartData(s, '1M').points).toHaveLength(21);
+    expect(chartData(s, '6M').points.length).toBeGreaterThanOrEqual(25);
+    expect(chartData(s, '1Y').points.length).toBeGreaterThanOrEqual(50);
+    expect(chartData(newSession(1), 'Tenure').points).toHaveLength(0);
+    const last = chartData(s, '6M').points.at(-1)!;
+    expect(last.price).toBeCloseTo(s.state.street.price, 9);
+  });
+
+  it('averages the rivals from the same start as your price', () => {
+    const s = playTo(6, 2);
+    const { points } = chartData(s, 'Tenure');
+    expect(points[0]!.rivals).toBeCloseTo(points[0]!.price, 9);
+    expect(points[0]!.price).toBeCloseTo(s.state.initialPrice, 9);
+    const growth = s.rivals.reduce((a, r) => a + r.prices[s.quarter]! / r.prices[0]!, 0) / 3;
+    expect(points.at(-1)!.rivals).toBeCloseTo(points[0]!.price * growth, 6);
   });
 });
