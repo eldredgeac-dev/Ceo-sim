@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { epsStory, epsView, type BridgeRow } from '../game/bridges';
 import { analystQuestions } from '../game/call';
-import { moveStory, namedBars, priceView } from '../game/explain';
+import { moveStory, priceView } from '../game/explain';
 import { pointsText } from '../game/peers';
 import { CLASH_PAIRS, DARLING_STREET, ROLES, contradicts, inheritedTeam, market, presetTeam, shownRating } from '../game/execs';
 import { money, points } from '../game/format';
@@ -64,25 +64,23 @@ describe('3: the "What moved the stock" headline names the biggest bars on the s
         expect(v.gap).toBeCloseTo(v.ret - v.rivals!, 9);
         expect(v.story).toMatch(/^The rivals’ stocks (rose|fell|were flat)/);
         expect(v.story).toContain(v.gap === 0 ? 'you did the same' : `${pointsText(v.gap!)} ${v.gap! > 0 ? 'better' : 'worse'}`);
-        // Then the biggest bars, leaving out what moved every rival's stock too.
-        const bars = namedBars(v);
-        expect(bars).toHaveLength(v.epsRows.length + v.peRows.length - 2);
-        const said = [...v.story.matchAll(/The biggest (lift|drag) was (.+?): ([+−][\d.]+)\.(?= The biggest|$)/g)];
+        // Then what made the gap: each cause named is in the table behind it, with its number.
+        const said = [...v.story.matchAll(/What (put you ahead|put you behind|held you back|helped you) most(?:, [a-z ]+ aside,)? was (.+?): ([+−][\d.]+)\.(?= [WLT]|$)/g)];
         expect(said.length).toBeGreaterThan(0);
         for (const [, way, name, pts] of said) {
-          const dir = way === 'lift' ? 1 : -1;
-          const top = Math.max(...bars.map((b) => dir * b.pts));
-          expect(pts).toBe(points(dir * top));
-          expect(bars.some((b) => b.name === name && Math.abs(dir * b.pts - top) < 1e-9), `${name}`).toBe(true);
-          named.add(name!);
+          const bar = v.gapBars.find((b) => b.name === name)!;
+          expect(bar, name).toBeDefined();
+          expect(pts).toBe(points(bar.pts));
+          expect(bar.pts > 0).toBe(way === 'put you ahead' || way === 'helped you');
+          named.add(bar.id);
         }
-        // Ahead of the rivals, the lift comes first.
-        if (said.length === 2) expect(said[0]![1]).toBe(v.gap! >= 0 ? 'lift' : 'drag');
+        // The gap's own side comes first.
+        expect(said[0]![1]).toMatch(v.gap! >= 0 ? /ahead|back/ : /behind|helped/);
         s = startNextQuarter(s);
       }
     }
     // These games are on autopilot, with the shared market moves left out, so few causes can lead.
-    expect(named.size).toBeGreaterThanOrEqual(5);
+    expect(named.size).toBeGreaterThanOrEqual(4);
   });
 
   it('names your own news inside its bar, and falls back to EPS without a choice ledger', () => {

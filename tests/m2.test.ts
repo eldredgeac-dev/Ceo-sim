@@ -22,7 +22,7 @@ import { GUIDES, analystQuestions, defaultCall, logAnswer, type CallLog, type Gu
 import { CONSEQUENCES } from '../game/consequences';
 import { promiseKept, spinCaught } from '../game/promises';
 import { recap, replay } from '../game/recap';
-import { peCauses, priceView } from '../game/explain';
+import { faded, peCauses, priceView } from '../game/explain';
 import type { Pending } from '../game/fx';
 
 /** Answer every question of a call with the given kind where offered (else the first answer). */
@@ -262,8 +262,8 @@ describe('the earnings call in the game', () => {
     const s = playCalls(15, 2, 'candid');
     const row = priceView(s).peRows.find((x) => x.id === 'credibility')!;
     expect(row.details.some((d) => d.cause === 'guidance')).toBe(true);
-    const parts = peCauses(s.records.at(-1)!);
-    expect(row.pts).toBeCloseTo(parts.filter((p) => ['surprise', 'guidance', 'credibility', 'call', 'exec'].includes(p.cause)).reduce((a, p) => a + p.pts, 0), 2);
+    const parts = peCauses(s.records.at(-1)!, undefined, faded(s.records, []));
+    expect(row.pts).toBeCloseTo(parts.filter((p) => ['surprise', 'guidance', 'credibility', 'call', 'exec', 'streetFade'].includes(p.cause)).reduce((a, p) => a + p.pts, 0), 2);
     expect(row.pts).toBeCloseTo(row.details.reduce((a, d) => a + d.pts, 0), 9);
   });
 

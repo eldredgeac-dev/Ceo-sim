@@ -313,7 +313,6 @@ function StockPanel({ session, street }: { session: Session; street: RecapItem[]
   const r = session.records[session.records.length - 1]!;
   const judged = session.day.results.find((x) => x.quarter === session.quarter - 1);
   const v = useMemo(() => priceView(session), [session]);
-  const up = r.priceReturn >= 0;
   const peers = useMemo(() => {
     const [stock, business] = [stockAgainst(session), peerView(session)];
     return stock ? [stock, ...(business?.rows ?? [])] : [];
@@ -373,13 +372,28 @@ function StockPanel({ session, street }: { session: Session; street: RecapItem[]
           </div>
         ) : null}
         <Fold title="Every cause, bar by bar">
-          <p className="small muted">The price is the last four quarters’ EPS times the P/E, so every cause moves one or the other. In % points of the stock’s move.</p>
-        <div className="total-row">
-          <span>Total, in % points</span>
-          <span className={up ? 'gain' : 'loss'} data-testid="move-total" data-pts={v.ret}>
-            {points(v.ret)}
-          </span>
-        </div>
+        {v.gap !== undefined ? (
+          <section className="moved flush" aria-label="What made the gap" data-testid="gap-bars">
+            <h2>What made the gap with your rivals</h2>
+            <p className="small muted">What moved every stock cancels out. The rest adds up to the gap.</p>
+            <PathTable lines={v.gapBars.filter((b) => b.pts !== 0).map((b) => ({ id: b.id, label: b.label, value: b.pts }))} fmt={points} />
+            <div className="total-row">
+              <span>Gap, in % points</span>
+              <span className={tone(v.gap)}>{points(v.gap)}</span>
+            </div>
+          </section>
+        ) : null}
+        <section className="moved flush" aria-label="What moved your stock">
+          <h2>What moved your stock</h2>
+            <p className="small muted">The price is the last four quarters’ EPS times the P/E, so every cause moves one or the other. In % points of the stock’s move.</p>
+          <PathTable lines={[{ id: 'eps', label: 'From EPS', value: v.eps.pts }, { id: 'pe', label: 'From P/E', value: v.pe.pts }]} fmt={points} />
+          <div className="total-row">
+            <span>Your stock, in % points</span>
+            <span className={tone(v.ret)} data-testid="move-total" data-pts={v.ret}>
+              {points(v.ret)}
+            </span>
+          </div>
+        </section>
       <section className="moved flush" aria-label="The EPS part, by choice">
         <h2>EPS change, by choice</h2>
         <p className="small muted">This quarter replaced the same quarter last year in the 4-quarter total. Tap a bar for how it got there.</p>
