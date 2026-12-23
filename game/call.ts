@@ -25,17 +25,17 @@ export type GuideId = 'stretch' | 'plan' | 'conservative' | 'sandbag';
 
 export interface GuideDef {
   id: GuideId;
+  /** Where it sits against your plan. How safe it is depends on the quarter: see riskWord in guidance.ts. */
   label: string;
   /** Shading vs your own forecast: 0.04 = guide 4% below plan. */
   sandbag: number;
-  blurb: string;
 }
 
 export const GUIDES: GuideDef[] = [
-  { id: 'stretch', label: 'Stretch', sandbag: -0.03, blurb: '3% over plan' },
-  { id: 'plan', label: 'To plan', sandbag: 0, blurb: 'no cushion' },
-  { id: 'conservative', label: 'Conservative', sandbag: DEFAULT_SANDBAG, blurb: '4% under plan' },
-  { id: 'sandbag', label: 'Sandbag', sandbag: 0.09, blurb: '9% under plan' },
+  { id: 'stretch', label: '3% over plan', sandbag: -0.03 },
+  { id: 'plan', label: 'on plan', sandbag: 0 },
+  { id: 'conservative', label: '4% under plan', sandbag: DEFAULT_SANDBAG },
+  { id: 'sandbag', label: '9% under plan', sandbag: 0.09 },
 ];
 export const guideDef = (id: GuideId) => GUIDES.find((g) => g.id === id)!;
 /** The guide option nearest a standing sandbag. */

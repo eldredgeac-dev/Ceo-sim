@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { decisionPlace, type Session } from '../../../game/session';
 import { cardView } from '../../../game/cards';
 import { cardRead, type OptionRead, type Range } from '../../../game/forecasts';
+import { tradeoff } from '../../../game/tradeoff';
 import { cardQuotes } from '../../../game/quotes';
 import { ROLE_INFO, firstName } from '../../../game/execs';
 import { creditRating, dollarsDelta, multiple, pctDelta } from '../../../game/format';
@@ -88,6 +89,9 @@ export function Decision({
           </span>
           <span className={`conf ${lead.confidence}`}>{CONFIDENCE[lead.confidence]}</span>
         </div>
+        <div className="tradeoff" data-testid="tradeoff">
+          {tradeoff(o, read.baseEps4)}
+        </div>
         {read.situation ? (
           <div className="one-off small muted" data-testid="one-off">
             A one-off: nobody can be sure how it turns out. Where the options’ ranges overlap, it’s your judgment.
@@ -101,7 +105,7 @@ export function Decision({
         </Row>
         <div className="long-view" data-testid="long-view">
           <div className="lv-head">
-            3-year view <span className="muted">in year 3, against passing</span>
+            3-year view <span className="muted">in 3 years, against passing</span>
           </div>
           <div className="lv-grid">
             {(

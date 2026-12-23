@@ -3,7 +3,7 @@ import { newsTitle } from './newsnames';
 import { PE_CAUSES, PE_FLOOR, splitPrice, type PeCause, type PeDetail } from '../engine/attribution';
 import type { EventKind, MacroRegime, QuarterRecord } from '../engine/types';
 import { guideRead, versus } from '../engine/street';
-import { STREET, type Session } from './session';
+import { STREET, type OwnNews, type Session } from './session';
 import { ANALYSTS } from './people';
 import { roundToSum } from './bridges';
 import { changeParts, choiceRows, type ChoiceRow } from './choices';
@@ -11,7 +11,11 @@ import { capitalize, dollars, grade, money } from './format';
 import { nameIn } from './execs';
 
 /** What can move the stock: trailing EPS, or one of the finer causes inside the P/E. */
-type Cause = 'eps' | PeDetail;
+type Cause = 'eps' | Detail;
+/** The finer P/E causes, with the news your choices made apart from the rest. */
+type Detail = PeDetail | 'ownNews';
+/** The P/E bars as shown: the engine's six causes, and your own news when there was some. */
+type PeBar = PeCause | 'ownNews';
 
 export interface MoveRow {
   cause: Cause;
@@ -26,7 +30,7 @@ const EVENT_NAME: Record<EventKind, string> = {
   programFailure: 'Failed program',
 };
 
-function label(cause: PeDetail, pts: number, r: QuarterRecord, news?: string, exec?: string): string {
+function label(cause: Detail, pts: number, r: QuarterRecord, news?: string, exec?: string): string {
   const up = pts >= 0;
   switch (cause) {
     case 'exec':
@@ -69,6 +73,7 @@ function label(cause: PeDetail, pts: number, r: QuarterRecord, news?: string, ex
       return 'Your answers on the call';
     case 'events':
       return r.events[0] ? EVENT_NAME[r.events[0].kind] : 'Adverse event';
+    case 'ownNews':
     case 'news':
       return news ? newsTitle(news) : up ? 'Good news flow' : 'Bad news flow';
     case 'reversion':
@@ -124,6 +129,7 @@ function phrase(cause: Cause, up: boolean, r: QuarterRecord, news?: string, exec
       return up ? 'your answers on the call' : 'a rough earnings call';
     case 'events':
       return `the ${(r.events[0] ? EVENT_NAME[r.events[0].kind] : 'adverse event').toLowerCase()}`;
+    case 'ownNews':
     case 'news':
       return news ? news : up ? 'good news' : 'bad news';
     case 'reversion':
@@ -135,19 +141,20 @@ function phrase(cause: Cause, up: boolean, r: QuarterRecord, news?: string, exec
 
 // ------------------------------------------------------------------ price = EPS x P/E
 
-export const PE_LABEL: Record<PeCause, string> = {
+export const PE_LABEL: Record<PeBar, string> = {
   growth: 'Growth outlook',
   credibility: 'Credibility and guidance',
   investorDay: 'Investor Day',
+  ownNews: 'News from your choices',
   quality: 'EPS quality',
   market: 'Market and rates',
   sentiment: 'Sentiment and luck',
 };
 /** P/E causes that are not the player's doing. */
-export const PE_NOT_YOU = new Set<PeCause>(['market', 'sentiment']);
+export const PE_NOT_YOU = new Set<PeBar>(['market', 'sentiment']);
 
 export interface PeRow {
-  id: PeCause;
+  id: PeBar;
   label: string;
   /** Points of price return as shown (0.024 = +2.4 pts). */
   pts: number;
@@ -173,27 +180,37 @@ export interface PriceView {
 const POINT = 0.001;
 const MIN_PTS = 0.0005;
 /** The Street's read of you always shows, even when it did not move the stock. */
-const ALWAYS = new Set<PeDetail>(['guidance', 'credibility']);
+const ALWAYS = new Set<Detail>(['guidance', 'credibility']);
 
 /** From logs to points of price return, so that parts of the log move add up to the return. */
 const toPoints = (total: number, ret: number) => (Math.abs(total) > 1e-9 ? ret / total : 1);
 
-/** Every finer cause of the P/E move, in points. */
-export function peCauses(r: QuarterRecord): { cause: PeDetail; pts: number }[] {
+/** The bars of the P/E part and what is inside each, in logs. Your own news leaves "Sentiment and luck". */
+function peBars(r: QuarterRecord, own?: OwnNews): { total: number; bars: { id: PeBar; details: [Detail, number][] }[] } {
   const x = splitPrice(r, STREET);
-  const k = toPoints(x.total, r.priceReturn);
-  return PE_CAUSES.flatMap((c) => x.details[c].map(([cause, v]) => ({ cause, pts: v * k })));
+  const bars = PE_CAUSES.map((id) => ({ id: id as PeBar, details: x.details[id].map(([c, v]): [Detail, number] => [c, c === 'news' && own ? v - own.v : v]) }));
+  if (own) bars.splice(bars.findIndex((b) => b.id === 'market'), 0, { id: 'ownNews', details: [['ownNews', own.v]] });
+  return { total: x.total, bars };
+}
+
+/** The news name a cause goes by. Without a split (older saves), all of it is under one name. */
+const nameOf = (cause: Cause, news?: string, own?: OwnNews) => (!own ? news : cause === 'ownNews' ? own.name : own.otherName);
+
+/** Every finer cause of the P/E move, in points. */
+export function peCauses(r: QuarterRecord, own?: OwnNews): { cause: Detail; pts: number }[] {
+  const { total, bars } = peBars(r, own);
+  const k = toPoints(total, r.priceReturn);
+  return bars.flatMap((b) => b.details.map(([cause, v]) => ({ cause, pts: v * k })));
 }
 
 /** The P/E part by cause, each with its details, as shown. */
-export function peRows(r: QuarterRecord, total: number, news?: string, exec?: string): PeRow[] {
-  const x = splitPrice(r, STREET);
+export function peRows(r: QuarterRecord, total: number, news?: string, exec?: string, own?: OwnNews): PeRow[] {
+  const x = peBars(r, own);
   const k = toPoints(x.total, r.priceReturn);
-  const shown = roundToSum(PE_CAUSES.map((c) => x.causes[c] * k), total, POINT);
-  return PE_CAUSES.map((id, i) => {
-    const details = x.details[id];
+  const shown = roundToSum(x.bars.map((b) => b.details.reduce((a, [, v]) => a + v, 0) * k), total, POINT);
+  return x.bars.map(({ id, details }, i) => {
     const pts = roundToSum(details.map(([, v]) => v * k), shown[i]!, POINT);
-    const rows = details.map(([cause], j) => ({ cause, label: label(cause, pts[j]!, r, news, exec), pts: pts[j]! }));
+    const rows = details.map(([cause], j) => ({ cause, label: label(cause, pts[j]!, r, nameOf(cause, news, own), exec), pts: pts[j]! }));
     return { id, label: PE_LABEL[id], pts: shown[i]!, notYou: PE_NOT_YOU.has(id), details: rows.filter((d) => ALWAYS.has(d.cause) || Math.abs(d.pts) >= MIN_PTS) };
   });
 }
@@ -213,24 +230,24 @@ export function priceView(s: Session): PriceView {
   const change = x.epsAfter - x.epsBefore;
   const perDollar = Math.abs(change) > 1e-9 ? x.eps / change : 1 / Math.max(PE_FLOOR, x.epsAfter);
   const to = s.records.length - 1;
-  const rows = moveRowsOf(r, log?.newsName, log?.execNews);
+  const rows = moveRowsOf(r, log?.newsName, log?.execNews, log?.newsOwn);
   return {
     ret,
     eps: { before: x.epsBefore, after: x.epsAfter, pts: eps },
     pe: { before: x.peBefore, after: x.peAfter, pts: pe },
     epsRows: s.ledger ? choiceRows(changeParts(s, to - 4, to), eps, POINT, perDollar * k) : [],
     epsScale: perDollar * k,
-    peRows: peRows(r, pe, log?.newsName, log?.execNews),
-    story: `${moveStory(r, rows, log?.newsName, log?.execNews)} EPS over the last year went from ${dollars(x.epsBefore)} to ${dollars(x.epsAfter)}, and the P/E from ${x.peBefore.toFixed(1)} to ${x.peAfter.toFixed(1)}.`,
+    peRows: peRows(r, pe, log?.newsName, log?.execNews, log?.newsOwn),
+    story: `${moveStory(r, rows, log?.newsName, log?.execNews, log?.newsOwn)} EPS over the last year went from ${dollars(x.epsBefore)} to ${dollars(x.epsAfter)}, and the P/E from ${x.peBefore.toFixed(1)} to ${x.peAfter.toFixed(1)}.`,
   };
 }
 
 /** EPS and every P/E cause side by side, for the one-line story. */
-export function moveRowsOf(r: QuarterRecord, news?: string, exec?: string): MoveRow[] {
+export function moveRowsOf(r: QuarterRecord, news?: string, exec?: string, own?: OwnNews): MoveRow[] {
   const x = splitPrice(r, STREET);
   return [
     { cause: 'eps', label: 'EPS', pts: x.eps * toPoints(x.total, r.priceReturn) },
-    ...peCauses(r).map((c) => ({ cause: c.cause, label: label(c.cause, c.pts, r, news, exec), pts: c.pts })),
+    ...peCauses(r, own).map((c) => ({ cause: c.cause, label: label(c.cause, c.pts, r, nameOf(c.cause, news, own), exec), pts: c.pts })),
   ];
 }
 
@@ -243,16 +260,16 @@ function credibilityLabel(r: QuarterRecord): string {
   return a === b ? `Credibility, ${b}` : `Credibility ${a}→${b}`;
 }
 
-export function moveStory(r: QuarterRecord, rows: MoveRow[], news?: string, exec?: string): string {
+export function moveStory(r: QuarterRecord, rows: MoveRow[], news?: string, exec?: string, own?: OwnNews): string {
   const up = r.priceReturn >= 0;
   const topPos = rows.filter((x) => x.pts > 0).sort((a, b) => b.pts - a.pts)[0];
   const topNeg = rows.filter((x) => x.pts < 0).sort((a, b) => a.pts - b.pts)[0];
   if (up) {
-    const lead = topPos ? capitalize(phrase(topPos.cause, true, r, news, exec)) : 'Small moves';
-    return `${lead} lifted the stock${topNeg ? `, more than offsetting ${phrase(topNeg.cause, false, r, news, exec)}` : ''}.`;
+    const lead = topPos ? capitalize(phrase(topPos.cause, true, r, nameOf(topPos.cause, news, own), exec)) : 'Small moves';
+    return `${lead} lifted the stock${topNeg ? `, more than offsetting ${phrase(topNeg.cause, false, r, nameOf(topNeg.cause, news, own), exec)}` : ''}.`;
   }
-  const lead = topNeg ? capitalize(phrase(topNeg.cause, false, r, news, exec)) : 'Small moves';
-  return `${lead} pulled the stock down${topPos ? `, outweighing ${phrase(topPos.cause, true, r, news, exec)}` : ''}.`;
+  const lead = topNeg ? capitalize(phrase(topNeg.cause, false, r, nameOf(topNeg.cause, news, own), exec)) : 'Small moves';
+  return `${lead} pulled the stock down${topPos ? `, outweighing ${phrase(topPos.cause, true, r, nameOf(topPos.cause, news, own), exec)}` : ''}.`;
 }
 
 // ------------------------------------------------------------------ earnings call

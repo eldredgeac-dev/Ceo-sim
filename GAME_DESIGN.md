@@ -87,6 +87,9 @@ Every quarter, before "What moved the stock", a recap lists each active decision
 **re-running the seeded game without that one choice**, never estimated: same world, same cards, same everything
 else. Example: "Q2 price increase: +$38M revenue, −0.8% unit volume so far".
 
+Each line leads with the effect on the stock and its main reason (`stockCause` in `game/recap.ts`: the Street's valuation inputs swapped
+from the run without the choice to the real one), then the two or three numbers that moved most. Zeros are left out.
+
 The next two screens take the same measurements to EPS and then to the stock: §3b.
 
 ### A bigger, balanced situational deck
@@ -120,6 +123,8 @@ date. Each choice has its own bar.
 **2. "What moved the stock"** is **price = EPS × P/E** (`splitPrice` in `engine/attribution.ts`), on the last four quarters'
 adjusted EPS. The move splits in logs into an EPS part and a P/E part, so the two add up exactly.
 - The **EPS part** uses the bars above: trailing EPS changes by this quarter less the same quarter last year.
+- **News from your choices** gets its own P/E bar in the quarters that have some: how you answered an activist, a recall, a promise that
+  came due. A takeover rumor you left alone, and its fading, stay in sentiment and luck. The balance report still counts all news there.
 - The **P/E part** has six causes: growth outlook; credibility and guidance; Investor Day (§10); EPS quality; market and rates (not you);
   sentiment and luck (not you). Tap one for what is inside.
 
@@ -420,6 +425,9 @@ marks autopilot calls with the exec who made them.
     a miss that costs trust. The better the CFO, the better the look; it is never certain.
   - **The odds you beat each guide** on that read (luck widens in late cycle and recession). Over many games the shown
     odds match how often each guide is actually beaten (tests/guidance.test.ts).
+  - **The words follow the odds, not the plan.** Each guide shows how far it sits from plan and a word for the odds shown: Long shot
+    (under 20%), Stretch, Coin flip (40 to 59%), Conservative (60% up) or Very safe (85% up). In a weak quarter the usual
+    cushion can be a Stretch.
   - **A guide that says something true earns trust.** Raise above your habit and deliver, or cut and see the quarter come in
     under what the Street expected, and you win 30% of the credibility you're missing. Cut before a quarter that was
     fine and the false alarm costs a quarter of what you have. The same guide every quarter tells the Street nothing and
@@ -715,6 +723,13 @@ From the full report (300 games a player, the same seeds):
   the leverage row shows the figure if you pass; each guide shows its odds and stock move as two numbers.
 - **Exec forecasts are judged on the figures shown,** so a result equal to the end of the range counts as in range.
 - No rule or balance number changed: the quick balance moved 0 of 62 checks.
+
+### Last playtest items pass (before M5)
+
+- The guide words follow the odds (§10), "News from your choices" is its own bar (§3b), and the recap leads with the stock (§3a).
+- **Decision cards open the forecast with the trade-off** (`game/tradeoff.ts`): this year's EPS against value in 3 years, from the same ranges
+  as the table. The pricing card's text is half as long.
+- No rule or balance number changed.
 
 ## 17. Open questions
 - Working title: *The Street*, *Beat & Raise* or *Consensus*?
