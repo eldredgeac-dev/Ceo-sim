@@ -164,6 +164,19 @@ export function smoothBaseMultiple(prev: number, regime: MacroRegime, sp: Street
   return prev + sp.multipleSmoothing * (sp.regimeMultiple[regime] - prev);
 }
 
+/**
+ * The leverage the Street prices in, against what the company reports. It is slow both ways: new debt
+ * sinks in over years, and a deleveraging must last to be believed. Debt past the alarm level is
+ * priced at once.
+ */
+export function nextPricedLeverage(prev: number, reported: number, sp: StreetParams): number {
+  if (reported < prev) return prev + sp.leverageForgiveness * (reported - prev);
+  const alarm = sp.leverageAlarm;
+  const calm = Math.min(prev, alarm);
+  const noticed = calm + sp.leverageNotice * (Math.min(reported, alarm) - calm);
+  return Math.max(prev, noticed + Math.max(0, reported - alarm));
+}
+
 export function evMultiple(v: ValuationInputs, sp: StreetParams): number {
   const g = clamp(v.expectedGrowth, -0.03, 0.1);
   let m = v.baseMultiple + sp.multipleGrowthSlope * (g - sp.referenceGrowth);

@@ -117,6 +117,15 @@ export function creditSpread(leverage: number, p: EngineParams, regime: MacroReg
   return Math.min(spread, 0.15); // distressed-debt ceiling
 }
 
+/**
+ * Annual growth a heavily indebted company gives up in an expansion or a recovery: rivals with cash
+ * out-invest it. In a slowdown or a recession everyone holds back, so nothing extra is lost.
+ */
+export function debtGrowthDrag(leverage: number, regime: MacroRegime, p: EngineParams): number {
+  if (regime === 'late' || regime === 'recession') return 0;
+  return -p.debtDrag * clamp(leverage - p.debtDragStart, 0, 1.5);
+}
+
 /** Annual growth boost from R&D capability relative to the unit's baseline. */
 export function rdGrowthBoost(capability: number, baselineRd: number, p: EngineParams): number {
   return p.rdGrowthElasticity * Math.log(clamp(capability / baselineRd, 0.3, 3));
@@ -139,6 +148,8 @@ export function operateQuarter(
   const quarter = state.quarter; // 0-based index of the quarter being played
   const isFirstQuarterOfYear = quarter % 4 === 0;
   const bal0 = state.balance;
+  const openingLeverage = netDebtToEbitda(bal0.debt, bal0.cash, ttmEbitda(state));
+  const debtDrag = debtGrowthDrag(openingLeverage, regime, p);
 
   // Company-level capacity: PP&E on hand vs what current revenue needs.
   const requiredPpe = state.units.reduce((s, u, i) => s + cfg.units[i]!.capitalIntensity * u.quarterlyRevenue * 4, 0);
@@ -198,7 +209,7 @@ export function operateQuarter(
     let rdBoost = rdGrowthBoost(u.capability, uc.rdRatio, p);
     if (rdBoost > 0) rdBoost *= u.pipelineLuck;
     const healthDrag = -p.healthGrowthPenalty * (1 - u.health);
-    const annualGrowth = lifecycle + u.trendDrift + uc.macroBeta * REGIME_DEMAND[regime] + rdBoost + healthDrag;
+    const annualGrowth = lifecycle + u.trendDrift + uc.macroBeta * REGIME_DEMAND[regime] + rdBoost + healthDrag + debtDrag;
     u.volume = u0.volume * Math.max(0.5, 1 + annualGrowth / 4 + uc.revenueVol * (shocks.unitRevenue[i] ?? 0));
 
     if (x?.volume) u.volume *= Math.max(0.3, 1 + x.volume);
@@ -297,7 +308,7 @@ export function operateQuarter(
     // Bookings: this quarter's orders at the momentum the unit carries into next quarter.
     let leadBoost = rdGrowthBoost(u.capability, uc.rdRatio, p);
     if (leadBoost > 0) leadBoost *= u.pipelineLuck;
-    const leadGrowth = lifecycle + u.trendDrift + uc.macroBeta * REGIME_DEMAND[regime] + leadBoost + healthDrag;
+    const leadGrowth = lifecycle + u.trendDrift + uc.macroBeta * REGIME_DEMAND[regime] + leadBoost + healthDrag + debtDrag;
     const nextSales = u.salesCapacity + p.salesSmoothing * (salesMultiplier - u.salesCapacity);
     bookings +=
       rev *
@@ -340,7 +351,6 @@ export function operateQuarter(
   const ebit = grossProfit - rd - sga - restructuring - specialCharges - impairment - depreciation;
 
   // Interest on opening balances (avoids circularity with this quarter's financing).
-  const openingLeverage = netDebtToEbitda(bal0.debt, bal0.cash, ttmEbitda(state));
   const interestExpense = (bal0.debt * (riskFreeRate + creditSpread(openingLeverage, p, regime))) / 4;
   const interestIncome = (bal0.cash * Math.max(0, riskFreeRate - p.cashYieldDiscount)) / 4;
   const pretaxIncome = ebit - interestExpense + interestIncome;

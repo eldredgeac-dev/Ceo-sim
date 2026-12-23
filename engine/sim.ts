@@ -23,6 +23,7 @@ import {
   formConsensus,
   fairValuePerShare,
   nextMarketFactor,
+  nextPricedLeverage,
   nextSentiment,
   capMove,
   guidanceReaction,
@@ -300,9 +301,7 @@ export function playQuarter(
   );
   const marketFactor = nextMarketFactor(state.street.marketFactor, shocks.market, sp);
   const baseMultiple = smoothBaseMultiple(state.street.baseMultiple, r.regime, sp);
-  const prevPriced = state.street.pricedLeverage;
-  const pricedLeverage =
-    r.leverage >= prevPriced ? r.leverage : prevPriced + sp.leverageForgiveness * (r.leverage - prevPriced);
+  const pricedLeverage = nextPricedLeverage(state.street.pricedLeverage, r.leverage, sp);
   const minCash = state.config.minCashRatio * r.income.revenue * 4;
   const valuation: ValuationInputs = {
       regime: r.regime,

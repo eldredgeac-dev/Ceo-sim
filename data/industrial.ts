@@ -123,7 +123,9 @@ export const defaultEngineParams: EngineParams = {
   capacityMarginPenalty: 0.3,
   taxRateVol: 0.005,
   baseSpread: 0.015,
-  maxLeverageForBuybacks: 2.75,
+  debtDragStart: 1.75,
+  debtDrag: 0.025,
+  maxLeverageForBuybacks: 2.4,
   cashYieldDiscount: 0.01,
 };
 
@@ -139,6 +141,8 @@ export const defaultStreetParams: StreetParams = {
   distressSlope: 2.5,
   recessionLeverageMultiplier: 2,
   leverageForgiveness: 0.025, // half-life ~7 years: a deleveraging must outlast a cycle to be believed
+  leverageNotice: 0.02, // and new debt takes years to be fully priced in
+  leverageAlarm: 3.5,
   idleCashHaircut: 0.05,
   rdAddBackWeight: 0.8,
   multipleSmoothing: 0.35,

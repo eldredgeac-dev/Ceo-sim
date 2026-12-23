@@ -115,6 +115,9 @@ export interface EngineParams {
   taxRateVol: number; // s.d. of one quarter's effective tax rate (discrete items)
   // Finance
   baseSpread: number;
+  /** Net debt / EBITDA above which rivals with cash out-invest a company in the calm years. */
+  debtDragStart: number;
+  debtDrag: number; // annual volume growth lost per turn of leverage above the start
   maxLeverageForBuybacks: number; // net debt / EBITDA covenant on buybacks
   cashYieldDiscount: number; // cash earns risk-free minus this
 }
@@ -135,11 +138,14 @@ export interface StreetParams {
   /** Leverage penalties are multiplied by this in a recession (credit fear). */
   recessionLeverageMultiplier: number;
   /**
-   * Per-quarter rate at which the Street forgives past leverage. Priced leverage jumps
-   * up with reported leverage at once but falls back only at this rate: the market
-   * prices the balance-sheet policy it has seen, not one quarter's ratio.
+   * Per-quarter rate at which the Street forgives past leverage: the market prices the
+   * balance-sheet policy it has seen, not one quarter's ratio.
    */
   leverageForgiveness: number;
+  /** Per-quarter rate at which the Street prices in new leverage, up to `leverageAlarm`: much of a levered CEO's bill lands on the next one. */
+  leverageNotice: number;
+  /** Net debt / EBITDA past which nobody misses it: anything above is priced at once. */
+  leverageAlarm: number;
   idleCashHaircut: number; // value lost on cash above operating needs
   rdAddBackWeight: number; // share of above-baseline R&D the Street treats as investment (x credibility)
   multipleSmoothing: number; // per-quarter weight of the regime multiple (market anticipates slowly)

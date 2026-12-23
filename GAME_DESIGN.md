@@ -457,6 +457,10 @@ marks autopilot calls with the exec who made them.
   "Low-quality EPS" in "What moved the stock" and on the Street tab, and once half the growth is engineered an analyst asks about it.
 - **Macro cycle and rates:** a hidden expansion → late → recession → recovery cycle, with some soft landings. Most 5-year tenures see a slowdown or a recession. The Fed steps toward a target rate for each phase, up and down. Rates drive borrowing costs, multiples and bank interest income.
 - **Capital structure:** credit rating, bond maturities, buybacks, dividends.
+- **Heavy debt (as built, `nextPricedLeverage` in `engine/street.ts`, `debtGrowthDrag` in `engine/accounting.ts`):** past 1.75x net
+  debt/EBITDA the multiple falls, and rivals with cash out-invest you: 2.5% less growth a year for each turn above, in expansions and
+  recoveries. The Street is slow to notice new debt (2% of the gap a quarter) and slow to forgive it, so much of the bill lands on the
+  next CEO. Anything past 3.5x is priced at once. Lenders block buybacks above 2.4x.
 - **Activists:** appear when the stock lags and cash sits idle. They push for spin-offs, buybacks or board seats. Proxy fights are a mini-game.
 - **Inbound takeover bids:** accept, reject or find a white knight.
 
