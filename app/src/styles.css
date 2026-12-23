@@ -1818,7 +1818,7 @@ tr.is-init td:first-child {
 /* Guidance outlook (the call is guidance only for now) */
 .outlook-read {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 1.5fr) repeat(2, minmax(0, 1fr));
   gap: 10px;
   padding: 12px 14px;
   background: var(--night-card);
@@ -1898,6 +1898,37 @@ tr.is-init td:first-child {
   color: #ff8a80;
 }
 
+/* Folded, the background to the outlook opens on a tap, so the choices and the button stay close together. */
+.call-behind summary {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--night-muted);
+  cursor: pointer;
+}
+.call-behind summary::-webkit-details-marker {
+  display: none;
+}
+.call-behind summary::after {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  transform: translateY(-2px) rotate(45deg);
+}
+.call-behind[open] summary::after {
+  transform: translateY(2px) rotate(-135deg);
+}
+.behind-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
 /* Unfolded, guidance is two columns: what you know on the left, what you choose on the right. */
 @media (min-width: 700px) {
   .screen.guide-screen {
@@ -1906,10 +1937,16 @@ tr.is-init td:first-child {
   .call-cols {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: auto 1fr;
     align-items: start;
   }
-  .call-cols > .answers + .answers {
+  .call-cols > .call-guides {
+    grid-column: 2;
+    grid-row: 1 / span 2;
     padding-left: 0;
+  }
+  .call-cols > .call-behind {
+    grid-column: 1;
   }
 }
 

@@ -109,7 +109,10 @@ guidance), and the difference is kept for every quarter of the tenure as revenue
 - **Are your decisions paying off?** EPS with no choices, your choices, and EPS as reported. Then every choice, sorted by what was
   measured: **paying off** (EPS so far is up), **not paid back yet** (down so far, but still being built or now adding), **costing
   you**, or **little effect**. Each shows its EPS so far and this quarter, and the other numbers it moves most. A program also
-  shows its **plan**: what its owner's forecast, on the day it started, said it would have added by now, and when it should pay back.
+  shows its **plan** (below). A choice that moved **credibility** by 3 points or more says why (`credibilityWhy` in `game/recap.ts`): the
+  quarter that did it, and what would have happened without the choice.
+  A program's plan is what its owner's forecast, on the day it started, said it would have added by now, and when it should
+  pay back.
 - **The stock comes last,** in one panel: the move, and how much came from EPS and from the P/E. Every cause (2 below), and what your
   guidance and Investor Day targets did, are one tap away.
 - The execs' forecasts against what happened are on the Team tab.
@@ -429,9 +432,12 @@ marks autopilot calls with the exec who made them.
   `game/call.ts`). In play, the answers moved the stock more than the quarter's real decisions did, so results felt random.
   Each quarter now ends on a **guidance screen** (`game/guidance.ts`) that gives you the data to guide from:
   - **Your CFO's read** of next quarter's adjusted EPS: a range and a most-likely number. A strong CFO gives a tight,
-    centered range; a weak or interim one a wide range that leans the way their traits pull.
+    centered range; a weak or interim one a wide range that leans the way their traits pull. Eight quarters in ten land inside it.
+    **Your plan** (the forecast with no surprises) sits beside it in dollars.
+  - **The odds allow for wild quarters.** About one quarter in seven swings 2.5 times as far as usual (`spreadBelow`), so nothing is
+    shown as nearly certain or nearly hopeless unless it is.
   - **An early look at the quarter (core pass before M5).** The CFO sees part of how next quarter is really shaping up,
-    through their own error, so "3% behind plan" is news you can act on: cut now and take a small hit, or hold and risk
+    through their own error, so "likely $0.02 under plan" is news you can act on: cut now and take a small hit, or hold and risk
     a miss that costs trust. The better the CFO, the better the look; it is never certain.
   - **The Street's number is the one that counts.** The stock and ordinary credibility move on EPS against the Street. Your guide pulls
     the Street's number most of the way to it, so each guide shows where that number lands and the odds of meeting it, to the cent, on
@@ -449,7 +455,8 @@ marks autopilot calls with the exec who made them.
   - **Judged to the cent.** EPS beats, misses or lands in line with the Street and your guide on the cents everyone sees.
     The same number to the cent is in line: no surprise, no move, no credibility lost. A raise you hit to the cent counts as delivered.
   - **What the Street expects** before your guide, and the **signals** behind next quarter: orders (book-to-bill), the
-    economy, running programs and your sandbagging habit.
+    economy, running programs and your sandbagging habit. Folded, only the CFO's early read and bad signals sit above the choices; the
+    rest, with your record, opens on a tap.
   - **Your record:** the last four quarters' guide, Street and actual.
   - The question bank stays in the code for a later redesign of the call.
 - **Earnings call as built in M2 (switched off for now):**
@@ -779,6 +786,12 @@ From the full report (300 games a player, the same seeds):
 - The review no longer warns of a second charge in a fix's second year: there never was one.
 - **Balance:** 62 of 62 checks pass. Careful play is at 3.7 points a year at the median (was 3.5; target 2 to 4).
 - **Known limit:** keeping Consumer on Fix for the whole tenure still does about as well as fixing it, then harvesting.
+
+### Guidance and advice wording pass (Dec 2026)
+
+- The plan in dollars, choices higher up when folded, wider odds at both ends (§10), "Your team says: Hold", and why a choice moved
+  credibility (§3b).
+- The only rule touched is the CFO's odds, which the careful bot also guides from.
 
 ## 17. Open questions
 - Working title: *The Street*, *Beat & Raise* or *Consensus*?

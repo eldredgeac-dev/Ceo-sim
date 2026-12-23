@@ -20,7 +20,7 @@ export interface CfoRead {
   lo: number;
   mid: number;
   hi: number;
-  /** S.d. of next quarter's EPS around the CFO's mid, luck and the CFO's own error together. */
+  /** S.d. of next quarter's EPS around the CFO's mid in an ordinary quarter, luck and the CFO's own error together. */
   sd: number;
 }
 
@@ -51,6 +51,8 @@ export interface TrackRow {
 
 export interface GuidanceOutlook {
   cfo: CfoRead;
+  /** Your own forecast for next quarter with no surprises: what "over plan" and "under plan" are measured from. */
+  plan: number;
   rows: GuideRow[];
   /** The Street's view of next quarter going in, after the cushion it expects from you. */
   view: number;
@@ -66,6 +68,20 @@ export function phi(z: number): number {
   const y = 1 - ((((1.061405429 * t - 1.453152027) * t + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * Math.exp(-(z * z) / 2);
   return z >= 0 ? 0.5 * (1 + y) : 0.5 * (1 - y);
 }
+
+/**
+ * Quarters land far from the CFO's read more often than a bell curve allows (one-off events, rivals, your own
+ * next cards), so the odds mix in a wide curve: about one quarter in seven swings 2.5 times as far. Fitted on
+ * half of 150 games and checked on the other half. Without it, odds near 0% and 100% claim too much.
+ */
+const WILD_SHARE = 0.15;
+const WILD_WIDTH = 2.5;
+/** Chance next quarter lands under `z` s.d. above the CFO's mid. */
+export const spreadBelow = (z: number): number => (1 - WILD_SHARE) * phi(z) + WILD_SHARE * phi(z / WILD_WIDTH);
+/** How likely a result `z` s.d. from the CFO's mid is, relative to others. */
+const spreadWeight = (z: number): number => (1 - WILD_SHARE) * Math.exp(-(z * z) / 2) + (WILD_SHARE / WILD_WIDTH) * Math.exp(-((z / WILD_WIDTH) ** 2) / 2);
+/** Half the CFO's range, in s.d.: eight quarters in ten land inside it. */
+const RANGE = 1.48;
 
 /** S.d. of a quarter's EPS surprise in an expansion, as a share of EPS. */
 const LUCK_SD = 0.065;
@@ -101,9 +117,9 @@ export function cfoRead(s: Session, plan: number, regime: MacroRegime): CfoRead 
     name: firstName(e),
     title: e.interim ? 'Acting CFO' : ROLE_INFO.cfo.title,
     confidence: confidenceOf(e),
-    lo: mid - 1.28 * sd,
+    lo: mid - RANGE * sd,
     mid,
-    hi: mid + 1.28 * sd,
+    hi: mid + RANGE * sd,
     sd,
   };
 }
@@ -116,16 +132,16 @@ const REGIME_TEXT: Record<MacroRegime, { value: string; tone: Signal['tone']; no
 };
 
 /** Chance EPS reaches a number as shown, on the CFO's read. The Street judges to the cent, so half a cent under still reads as reaching it. */
-export const reachChance = (bar: number, cfo: Pick<CfoRead, 'mid' | 'sd'>): number => phi((cfo.mid - (cents(bar) - 0.005)) / Math.max(1e-6, cfo.sd));
+export const reachChance = (bar: number, cfo: Pick<CfoRead, 'mid' | 'sd'>): number => spreadBelow((cfo.mid - (cents(bar) - 0.005)) / Math.max(1e-6, cfo.sd));
 
 /** Credibility points a miss of the Street's number costs, on average over the misses the CFO's read allows. */
 export function missCost(street: number, credibility: number, quarter: number, cfo: Pick<CfoRead, 'mid' | 'sd'>): number {
   let weight = 0;
   let lost = 0;
-  for (let z = -4; z <= 4; z += 0.1) {
+  for (let z = -7; z <= 7; z += 0.1) {
     const eps = cfo.mid + z * cfo.sd;
     if (versus(eps, street) >= 0) continue;
-    const w = Math.exp(-(z * z) / 2);
+    const w = spreadWeight(z);
     weight += w;
     lost += w * Math.max(0, credibility - updateCredibility(credibility, epsSurprise(eps, street), STREET, quarter));
   }
@@ -179,15 +195,17 @@ export function guidanceOutlook(s: Session): GuidanceOutlook | null {
   const cfo = cfoRead(s, truth, r.regime);
   const rows: GuideRow[] = options.map((o) => {
     const street = formConsensus(s.state, o.nextGuidance, s.state.street.guidedInvestment ?? 0).consensus;
-    const row = { ...o, beatChance: phi((cfo.mid - o.nextGuidance) / Math.max(1e-6, cfo.sd)), street, streetChance: reachChance(street, cfo) };
+    const row = { ...o, beatChance: spreadBelow((cfo.mid - o.nextGuidance) / Math.max(1e-6, cfo.sd)), street, streetChance: reachChance(street, cfo) };
     return { ...row, stake: guideStake(row, r.credibility, s.quarter, cfo) };
   });
 
   const signals: Signal[] = [];
-  const ahead = (cfo.mid - truth) / Math.max(0.2, Math.abs(truth));
+  // In the dollars on screen, so the gap always matches the two numbers beside it.
+  const gap = cents(cents(cfo.mid) - cents(truth));
+  const ahead = gap === 0 ? 0 : (cfo.mid - truth) / Math.max(0.2, Math.abs(truth));
   signals.push({
     label: 'Next quarter',
-    value: ahead > 0.02 ? `${Math.round(100 * ahead)}% ahead of plan` : ahead < -0.02 ? `${Math.round(-100 * ahead)}% behind plan` : 'about on plan',
+    value: ahead > 0.02 ? `likely ${dollars(gap)} over plan` : ahead < -0.02 ? `likely ${dollars(-gap)} under plan` : 'about on plan',
     tone: ahead > 0.02 ? 'good' : ahead < -0.02 ? 'bad' : 'neutral',
     note:
       ahead > 0.02
@@ -235,7 +253,7 @@ export function guidanceOutlook(s: Session): GuidanceOutlook | null {
     const x = s.records[q]!;
     track.push({ quarter: q, guide: x.guidance, actual: x.income.adjustedEps, street: x.consensus });
   }
-  return { cfo, rows, view: plan.view, habit, signals, track };
+  return { cfo, plan: truth, rows, view: plan.view, habit, signals, track };
 }
 
 export const GUIDE_ORDER: GuideId[] = ['stretch', 'plan', 'conservative', 'sandbag'];

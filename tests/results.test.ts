@@ -57,6 +57,17 @@ describe('are your decisions paying off', () => {
     expect(programs).toBeGreaterThan(5);
   });
 
+  it('says why a choice moved credibility a lot, naming a quarter, and stays quiet when it didn’t', () => {
+    let named = 0;
+    each((s) => {
+      for (const i of s.recap!) {
+        expect(!!i.credibilityWhy).toBe(Math.abs(i.credibility) >= 0.03);
+        if (i.credibilityWhy && /Y\d Q\d/.test(i.credibilityWhy)) named++;
+      }
+    });
+    expect(named).toBeGreaterThan(3);
+  });
+
   it('a program still being built isn’t called a failure, and a finished one that lost money is', () => {
     expect(verdict({ eps: -0.04, epsNow: -0.02, status: 'running' }, 5)).toBe('early');
     expect(verdict({ eps: -0.04, epsNow: 0.01, status: 'done' }, 5)).toBe('early');

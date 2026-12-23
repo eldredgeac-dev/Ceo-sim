@@ -156,6 +156,15 @@ function DecisionItem({ r }: { r: DecisionRow }) {
           ))}
         </div>
       ) : null}
+      {i.credibilityWhy ? (
+        <div className="small muted" data-testid="recap-credibility">
+          <strong className={i.credibility > 0 ? 'gain' : 'loss'}>
+            {i.credibility > 0 ? '+' : '−'}
+            {Math.abs(Math.round(100 * i.credibility))} credibility.
+          </strong>{' '}
+          {i.credibilityWhy}
+        </div>
+      ) : null}
       {r.faded ? <div className="small muted">Most of this gain came in earlier quarters.</div> : null}
       {r.plan ? (
         <div className="small muted" data-testid="recap-plan">

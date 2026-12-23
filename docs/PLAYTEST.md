@@ -3,6 +3,20 @@
 Newest first. Alex's words stay as he said them; the fix list under them is Claude's reading.
 Tick an item when it's merged, with the PR number. Don't delete old entries.
 
+## 2026-12-23: the five open items
+
+> "Fix the five open playtest items in docs/PLAYTEST.md: show the plan in dollars, move the guidance choices up when folded, make the
+> extreme guidance odds honest, correct "Your team agrees" when they said hold, and explain why cutting sales spend earns credibility."
+
+No screenshots. The items are ticked where they were listed, below.
+
+Found by the fresh critic during this pass (not Alex), all there before it, still open:
+- [ ] Decision card: the choice behind the outlined button ("Hold price") isn't in the "Your answer" row, even when the whole team
+      recommends it. Put it in the row, with one confirm button.
+- [ ] Decision card: "–$0.82 to –$0.39" wraps between the minus sign and the number when folded.
+- [ ] The stock panel: "From EPS +0.3 pts" over "$2.17 to $2.17 a year" looks like a mistake. Say "up less than a cent".
+- [ ] Guidance: "Issue guidance" doesn't name the guide you picked, and it's at the bottom of a long page when folded.
+
 ## 2026-12-23: the stock headline and guidance
 
 > "Fix the "What moved the stock" headline so it only names the biggest bars on the screen, then the other open guidance items in
@@ -11,10 +25,14 @@ Tick an item when it's merged, with the PR number. Don't delete old entries.
 No screenshots. The items are ticked in the fresh critic's PR #25 list below.
 
 Found by the fresh critic during this pass (not Alex), still open:
-- [ ] Guidance: "3% over plan" and "5% behind plan", but the plan is never given in dollars. Show it in the outlook box.
-- [ ] Guidance: when you're folded, the choices start halfway down a long page. Move them up or fold the neutral signals.
-- [ ] Guidance (Claude's note): the extreme odds are overconfident. Guides shown under 20% come in more like 25%, and those over 80%
+- [x] Guidance: "3% over plan" and "5% behind plan", but the plan is never given in dollars. Show it in the outlook box.
+      Done in PR #30: "Your plan $0.55" is in the box, and the CFO's early read is in dollars too.
+- [x] Guidance: when you're folded, the choices start halfway down a long page. Move them up or fold the neutral signals.
+      Done in PR #30: only the CFO's early read and bad news stay above them. The rest opens on a tap below.
+- [x] Guidance (Claude's note): the extreme odds are overconfident. Guides shown under 20% come in more like 25%, and those over 80%
       (about 93% on average) more like 83%. It was there before; the CFO's read (`cfoRead`) is a little too narrow.
+      Done in PR #30: the odds allow for the odd wild quarter. A test holds both ends to within 4 points over 25 games.
+
 ## 2026-12-23: too many results screens, and the business should come first
 
 > "I think it has too many screens on what moved the stock and it should be like 1-2 that are clear like how they impacted eps
@@ -151,8 +169,11 @@ Found by the fresh critic during PR #25 (not Alex), all there before it:
       Done in PR #27: the Street's number counts, the screen says so, and the odds are now against where it lands after each guide.
 - [x] Guidance: a raise shows what you win but not what a miss costs. A cut shows both.
       Done in PR #27: every guide says what a miss costs.
-- [ ] Decision card: "Your team agrees" under "Raise prices" when both say Hold. Say "Your team says hold". The table says "passing" where the button says "Hold".
-- [ ] Your decisions at work: "Cut sales spend" earning 12 credibility isn't explained.
+- [x] Decision card: "Your team agrees" under "Raise prices" when both say Hold. Say "Your team says hold". The table says "passing" where the button says "Hold".
+      Done in PR #30: "Your team says: Hold", and the table compares with "Hold".
+- [x] Your decisions at work: "Cut sales spend" earning 12 credibility isn't explained.
+      Done in PR #30: a saving lifts EPS after the guide is set, which can turn a miss into a beat. Any choice that moves credibility
+      3 points or more now says which quarter did it and what would have happened without it.
 - [x] What moved the stock: the CFO says credibility "holds at 66" when it fell from 69 (the letter grade held).
       Done in PR #26: "Credibility slipped from 69 to 66, still a B."
 - [x] Forecasts: "$0M in range" wraps. Unfolded, guidance could use two columns.

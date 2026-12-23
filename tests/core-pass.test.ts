@@ -120,6 +120,15 @@ describe('guidance is worth reading', () => {
     }
   });
 
+  it('long shots and near-certain guides are honest too: no odds near 0% or 100% that don’t hold', () => {
+    for (const [lo, hi] of [[0, 0.2], [0.8, 1.01]] as const) {
+      const band = [...street.map((x) => ({ shown: x.shown, hit: x.met })), ...odds.map((x) => ({ shown: x.shown, hit: x.beat }))].filter((x) => x.shown >= lo && x.shown < hi);
+      const shown = band.reduce((a, x) => a + x.shown, 0) / band.length;
+      const hit = band.filter((x) => x.hit).length / band.length;
+      expect(Math.abs(shown - hit), `${lo}-${hi}: shown ${shown.toFixed(3)}, came in ${hit.toFixed(3)}`).toBeLessThan(0.04);
+    }
+  });
+
   it('analysts follow a guide down further than a doubted CEO’s guide up', () => {
     const s = newSession(1).state;
     const doubted = { ...s, street: { ...s.street, credibility: 0.3 } };
