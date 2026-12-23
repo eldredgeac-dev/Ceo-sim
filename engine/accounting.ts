@@ -1,4 +1,5 @@
 import type {
+  Bond,
   CompanyEvent,
   BalanceSheet,
   BusinessUnitState,
@@ -23,6 +24,7 @@ export interface OperateResult {
   income: IncomeStatement;
   cashFlow: CashFlowStatement;
   balance: BalanceSheet;
+  bonds?: Bond[];
   sharesOutstanding: number;
   buybackExecuted: number;
   sharesRepurchased: number;
@@ -115,6 +117,35 @@ export function creditSpread(leverage: number, p: EngineParams, regime: MacroReg
   const tight = regime === 'recession' ? 2 : 1; // credit markets tighten in recessions
   const spread = p.baseSpread + tight * (0.01 * Math.max(0, leverage - 2) + 0.03 * Math.max(0, leverage - 3.5));
   return Math.min(spread, 0.15); // distressed-debt ceiling
+}
+
+/** Net debt / EBITDA as the quarter opens. */
+export const openingLeverageOf = (s: CompanyState) => netDebtToEbitda(s.balance.debt, s.balance.cash, ttmEbitda(s));
+
+/** What a bank loan costs today. It floats: every quarter it follows the Fed and your leverage. */
+export const loanRate = (s: CompanyState, p: EngineParams) => s.riskFreeRate + creditSpread(openingLeverageOf(s), p, s.regime);
+
+/** What a new 10-year bond costs today, fixed: a loan's rate, a premium for certainty, and more below investment grade. */
+export const bondRate = (s: CompanyState, p: EngineParams) => loanRate(s, p) + p.bondTermPremium + (openingLeverageOf(s) >= p.junkStart ? p.junkSpread : 0);
+
+/** Ten years. */
+export const BOND_QUARTERS = 40;
+
+/**
+ * The bonds after a quarter: those that came due are replaced at the rate quoted as it opened, or drop
+ * into bank loans. Repayments beyond the loans retire bonds, the next to come due first.
+ */
+export function nextBonds(s: CompanyState, debt: number, how: { to: 'bond' | 'loan'; repay?: number }, p: EngineParams): Bond[] {
+  const out = [...s.bonds!].sort((a, b) => a.due - b.due).filter((b) => b.due > s.quarter);
+  const due = s.bonds!.filter((b) => b.due <= s.quarter).reduce((a, b) => a + b.amount, 0);
+  const roll = Math.max(0, due - (how.repay ?? 0));
+  if (how.to === 'bond' && roll > 0) out.push({ amount: roll, rate: bondRate(s, p), due: s.quarter + BOND_QUARTERS });
+  let over = out.reduce((a, b) => a + b.amount, 0) - debt;
+  return out.flatMap((b) => {
+    const cut = Math.min(b.amount, Math.max(0, over));
+    over -= cut;
+    return b.amount - cut > 1e-6 ? [{ ...b, amount: b.amount - cut }] : [];
+  });
 }
 
 /**
@@ -351,7 +382,10 @@ export function operateQuarter(
   const ebit = grossProfit - rd - sga - restructuring - specialCharges - impairment - depreciation;
 
   // Interest on opening balances (avoids circularity with this quarter's financing).
-  const interestExpense = (bal0.debt * (riskFreeRate + creditSpread(openingLeverage, p, regime))) / 4;
+  const bonds0 = state.bonds ?? [];
+  const fixed = bonds0.reduce((a, b) => a + b.amount, 0);
+  const coupons = bonds0.reduce((a, b) => a + b.amount * b.rate, 0);
+  const interestExpense = (Math.max(0, bal0.debt - fixed) * (riskFreeRate + creditSpread(openingLeverage, p, regime)) + coupons) / 4;
   const interestIncome = (bal0.cash * Math.max(0, riskFreeRate - p.cashYieldDiscount)) / 4;
   const pretaxIncome = ebit - interestExpense + interestIncome;
   // Symmetric (losses earn a refund); goodwill impairment is not deductible.
@@ -540,6 +574,7 @@ export function operateQuarter(
     income,
     cashFlow,
     balance,
+    ...(state.bonds ? { bonds: nextBonds(state, debt, extras.refinance ?? { to: 'bond' }, p) } : {}),
     sharesOutstanding,
     buybackExecuted,
     sharesRepurchased,

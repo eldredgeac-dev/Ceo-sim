@@ -25,6 +25,7 @@ import type { CashMove } from './treasury';
 import { planNeeds, applyPlanPolicy, defaultPlan, newWorkforce, workforceQuarter, type AnnualPlan, type QuarterResult, type Workforce, type WorkforceStats } from './workforce';
 import { choiceNews, choiceNewsIsYours, returnNews, returnNewsIsYours } from './newsnames';
 import { closeTeam, emptyTeamOrders, hasTeamOrders, ordersText, execEffects, inheritedTeam, newsLabel, orderEffects, presetTeam, seatIncoming, stepClash, type Rec, type Role, type Team, type TeamOrders } from './execs';
+import { OPENING_BONDS } from './capital';
 import { delegate, metricValues, quarterForecasts, type QuarterForecast } from './forecasts';
 import { newRivals, peerTsr, reactToPrices, rivalInitiatives, stepRivals, type RivalMove, type RivalState } from './rivals';
 
@@ -209,11 +210,14 @@ export function defaultPolicy(): Policy {
 /** Options for bots and tests: start with a whole strong or weak team instead of the inherited one. */
 export interface SessionOptions {
   team?: 'strong' | 'weak';
+  /** False replays a game saved before there were bonds (M5): all its debt floats. */
+  bonds?: boolean;
 }
 
 export function newSession(seed: number, forced?: CardState[], opts: SessionOptions = {}): Session {
   const world = generateShockPath(seed, TENURE_QUARTERS, COMPANY.units.length);
   const state = createCompany(COMPANY, ENGINE, STREET, world.startRegime);
+  if (opts.bonds !== false) state.bonds = OPENING_BONDS.map((b) => ({ ...b }));
   const s: Session = {
     version: SAVE_VERSION,
     seed,

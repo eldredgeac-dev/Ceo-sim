@@ -36,6 +36,7 @@ const CORE_ROLE: Record<CardKind, Role> = {
   restructure: 'coo',
   spareCash: 'cfo',
   leveredBuyback: 'cfo',
+  refinance: 'cfo',
   dividend: 'cfo',
 };
 const CATEGORY_ROLE: Record<Category, Role> = {

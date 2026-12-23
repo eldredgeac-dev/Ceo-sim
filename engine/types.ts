@@ -115,6 +115,11 @@ export interface EngineParams {
   taxRateVol: number; // s.d. of one quarter's effective tax rate (discrete items)
   // Finance
   baseSpread: number;
+  /** What a 10-year bond costs over a bank loan today. */
+  bondTermPremium: number;
+  /** Net debt / EBITDA where a company loses investment grade, and what that adds to a new bond's rate. */
+  junkStart: number;
+  junkSpread: number;
   /** Net debt / EBITDA above which rivals with cash out-invest a company in the calm years. */
   debtDragStart: number;
   debtDrag: number; // annual volume growth lost per turn of leverage above the start
@@ -517,6 +522,16 @@ export interface StreetState {
   parts: PartValue[];
 }
 
+/** A bond: fixed rate until it comes due. */
+export interface Bond {
+  /** $M. */
+  amount: number;
+  /** Annual rate, fixed. */
+  rate: number;
+  /** Quarter (0-based) in which it comes due. */
+  due: number;
+}
+
 export interface CompanyState {
   config: CompanyConfig;
   quarter: number; // number of quarters completed
@@ -535,6 +550,8 @@ export interface CompanyState {
   /** Units of stock held by a buy-and-hold investor who started with 1 share (dividends reinvested). */
   tsrUnits: number;
   initialPrice: number;
+  /** Fixed-rate bonds, part of `balance.debt`; the rest is bank loans at the floating rate. Absent: all of it floats. */
+  bonds?: Bond[];
 }
 
 /** How much of the year-over-year EPS growth the Street treats as financial engineering. */
@@ -718,6 +735,8 @@ export interface DecisionExtras {
    * as investment, like R&D above baseline (more so when it trusts management).
    */
   investment?: number;
+  /** What replaces the bonds that come due this quarter: a new bond (default) or a bank loan, less what is repaid ($M, also in debtChange). */
+  refinance?: { to: 'bond' | 'loan'; repay?: number };
   /** Change in this quarter's effective tax rate (-0.03 = 3 points lower). */
   taxRate?: number;
   /**

@@ -105,7 +105,7 @@ export function Decision({
         </Row>
         <div className="long-view" data-testid="long-view">
           <div className="lv-head">
-            3-year view <span className="muted">in 3 years, against passing</span>
+            3-year view <span className="muted">against {v.versus ?? 'passing'}</span>
           </div>
           <div className="lv-grid">
             {(
@@ -125,7 +125,7 @@ export function Decision({
         <Row label="Net debt / EBITDA in a year">
           <div className="versus-row">{span(o.leverage, multiple)}</div>
           <div className="small muted versus" data-testid="leverage-pass">
-            <span className="nowrap">{multiple(o.leveragePass)} if you pass</span>
+            <span className="nowrap">{multiple(o.leveragePass)} {v.versus ? `with ${v.versus}` : 'if you pass'}</span>
             <span className="nowrap">{multiple(o.leverageNow)} now</span>
           </div>
         </Row>
@@ -137,7 +137,9 @@ export function Decision({
           </Row>
         ) : null}
         <div className="risks" data-testid="risks">
-          {read.riskSeen ? (
+          {v.plainRisk?.[selected] ? (
+            <div className="risk bad">{v.plainRisk[selected]}.</div>
+          ) : read.riskSeen ? (
             o.risks.length ? (
               o.risks.map((k) => (
                 <div className={`risk ${k.good ? 'good' : 'bad'}`} key={k.kind}>
