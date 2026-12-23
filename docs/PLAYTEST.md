@@ -3,6 +3,14 @@
 Newest first. Alex's words stay as he said them; the fix list under them is Claude's reading.
 Tick an item when it's merged, with the PR number. Don't delete old entries.
 
+## 2026-12-23: situation cards harder to read
+
+> "Bring careful play from 3.8 to about 3 points a year over 1,000 games by making situation cards harder to read perfectly,
+> without weakening the CFO's read or autopilot with a strong team"
+
+- [x] Careful play: 3.2 points a year at the median over 1,000 games (2.8 on average). The CFO's read wins 63% (was 62%), and
+      autopilot with a strong team is unchanged.
+
 ## 2026-12-23: a cleaner stock graph, and unit reviews that pay
 
 > "The stock graph on the Briefing is too messy, and I don't like the box lines (the red and green candle boxes). Show my

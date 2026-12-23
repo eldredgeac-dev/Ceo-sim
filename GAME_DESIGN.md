@@ -371,6 +371,12 @@ exec has competence 55 or more; card notes no longer state the odds. The strateg
 as the owning exec's range ("0.8x to 1.3x the plan"), and a strong exec partly sees how this particular attempt will
 go.
 
+**What nobody can see.** Situation cards are one-offs, so part of how each option turns out is hidden from every exec, however
+strong (`TUNE.unknown`). It is sized to what is at stake on the card, not to the option, so ranges overlap and the option that
+looks best on paper is best only about 60% of the time. It shows as wider ranges, a confidence one notch lower and a line on the
+card. A second opinion doesn't remove it. Core levers, programs and the CFO's guidance read don't have it. An exec left to decide
+acts as the situation unfolds, without the unknown but with their own error, and only when the case is clear.
+
 **Recommendations and drama.** Each card shows the lead exec's pick and a second voice (usually the CFO; the COO on
 CFO cards), and they can disagree. Each exec picks by their own agenda (the CFO weighs EPS, the CMO revenue, the GC
 risk, the CHRO morale), and a weak exec pushes their silo harder. Following a recommendation adds 3 loyalty;
@@ -658,6 +664,17 @@ From the full report (300 games a player, the same seeds):
   a year on average (0.8 before).
 - **Still open:** 60 of 62 checks pass. Careful play’s 3.8 is still above the 3 Alex asked for. Quarters with a move over 10% (30.9%) and
   buyback-heavy's legacy are as before.
+
+### Situation cards pass (before M5)
+
+- **Careful play is at 3.2 pts a year** at the median over 1,000 games (was 3.8; 2.8 on average, was 3.5), and beats the rivals in 61%.
+- **Why it was high:** situation cards gave the answer away. Careful play did as well reading them as with perfect foresight, because
+  forecast errors grew with each option's own effect and almost never changed which option looked best.
+- **How:** situations now hide something from everyone (§9.1).
+- **The CFO's read is untouched.** It beats always guiding conservatively in 63% of games (was 62%), by about 1 pt a year.
+- **Autopilot is unchanged** with every team (strong: −1.4 on average), because an exec left to decide doesn't face the unknown.
+- **Still open:** 60 of 62 checks pass. Moves over 10% (30.9%) and buyback-heavy's legacy are as before. Careful play's share of games
+  won is near the bottom of its 60 to 70% range, so there is little room to go lower.
 
 ## 17. Open questions
 - Working title: *The Street*, *Beat & Raise* or *Consensus*?
