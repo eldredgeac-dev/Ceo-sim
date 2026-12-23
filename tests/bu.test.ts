@@ -263,9 +263,9 @@ describe('unit postures', () => {
   });
 
   it('no fixed posture pattern dominates (small sample; the balance report runs it at full size)', () => {
-    const set = Object.entries(POSTURE_RULES).map(([name, rule]) => ({ name, rs: runPlayer(deliberate({ name, postures: rule }), Array.from({ length: 16 }, (_, i) => 900 + i)) }));
+    const set = Object.entries(POSTURE_RULES).map(([name, rule]) => ({ name, rs: runPlayer(deliberate({ name, postures: rule }), Array.from({ length: 40 }, (_, i) => 900 + i)) }));
     expect(dominantOf(set)).toBeNull();
-  }, 60_000);
+  }, 120_000);
 });
 
 describe('EPS quality', () => {

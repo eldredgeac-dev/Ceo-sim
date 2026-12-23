@@ -95,9 +95,9 @@ const levelOf = (choice: string) => Number(choice.slice(1));
 const levelText = (x: number) => (Math.abs(x - 1) < 0.01 ? 'at baseline' : `${pctLabel(x - 1)} vs baseline`);
 
 /** A price raise up to this is in line with rivals; above it, customers shop around. */
-export const PRICE_IN_LINE = 0.03;
+export const PRICE_IN_LINE = 0.02;
 /** Extra share lost per point of raise above PRICE_IN_LINE (lost bids, on top of the elasticity). */
-export const PRICE_OVERREACH = 2;
+export const PRICE_OVERREACH = 2.5;
 /** Customers remember a raise this long: a year's raises in a unit add up. */
 export const PRICE_MEMORY = 4;
 
@@ -187,7 +187,7 @@ export const CARD_DEFS: Record<CardKind, CardDef> = {
         body:
           (cut
             ? 'A price cut defends volume in a downturn, but it comes straight out of margin and is hard to take back.'
-            : 'A raise lifts revenue and margin this quarter. Customers move some orders to rivals over the next few quarters, and the bigger the raise, the more they move.') +
+            : 'A small raise lifts revenue and margin this quarter. Customers move some orders to rivals, and past 2% they move them faster: a big raise adds margin but can cost as much in sales as it brings in.') +
           ' ' +
           (tired.raised
             ? `Prices here are already up ${pctText(tired.raised)} over the last year, and customers count the raises together: each one within a year loses more share. They’ll have forgotten by ${quarterLabel(tired.restedAt!)}. `
@@ -208,7 +208,7 @@ export const CARD_DEFS: Record<CardKind, CardDef> = {
               { who: 'cfo', text: 'Every point of price is margin we give up. Only cut where volume will follow.' },
             ]
           : [
-              { who: 'cmo', text: 'Distributors will grumble at 2% and take it. Above 4% we start losing bids.' },
+              { who: 'cmo', text: 'Distributors will grumble at 2% and take it. Beyond that we start losing bids.' },
               { who: 'cfo', text: 'Price is the fastest margin lever we have. I’d use it while demand is firm.' },
             ],
       };

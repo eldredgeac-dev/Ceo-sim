@@ -623,6 +623,9 @@ p {
 .miss {
   color: #ff8a80;
 }
+.inline {
+  color: var(--night-muted);
+}
 .call-numbers .wide {
   grid-column: span 2;
   font-size: 13px;

@@ -1,12 +1,12 @@
 /** Turns a played quarter into the earnings-call numbers and the "What moved the stock" story. */
 import { PE_CAUSES, PE_FLOOR, splitPrice, type PeCause, type PeDetail } from '../engine/attribution';
 import type { EventKind, MacroRegime, QuarterRecord } from '../engine/types';
-import { guideRead } from '../engine/street';
+import { guideRead, versus } from '../engine/street';
 import { STREET, type Session } from './session';
 import { ANALYSTS } from './people';
 import { roundToSum } from './bridges';
 import { changeParts, choiceRows, type ChoiceRow } from './choices';
-import { capitalize, dollars, grade } from './format';
+import { capitalize, dollars, grade, money } from './format';
 import { nameIn } from './execs';
 
 /** What can move the stock: trailing EPS, or one of the finer causes inside the P/E. */
@@ -260,10 +260,14 @@ export function moveStory(r: QuarterRecord, rows: MoveRow[], news?: string, exec
 export interface CallSummary {
   eps: number;
   consensus: number;
-  epsBeat: boolean;
+  /** EPS against the Street and against your own guide, to the cent: 1 beat, 0 in line, -1 short. */
+  vsStreet: number;
+  vsGuide: number;
   revenue: number;
   revenueEstimate: number;
   revenueBeat: boolean;
+  /** Revenue and the estimate read the same as shown. */
+  revenueInLine: boolean;
   guidance: number;
 }
 
@@ -274,10 +278,12 @@ export function callSummary(s: Session): CallSummary {
   return {
     eps: r.income.adjustedEps,
     consensus: r.consensus,
-    epsBeat: r.surprise >= 0,
+    vsStreet: versus(r.income.adjustedEps, r.consensus),
+    vsGuide: versus(r.income.adjustedEps, r.guidance),
     revenue: r.income.revenue,
     revenueEstimate: est,
     revenueBeat: r.income.revenue >= est,
+    revenueInLine: money(r.income.revenue) === money(est),
     guidance: r.guidance,
   };
 }

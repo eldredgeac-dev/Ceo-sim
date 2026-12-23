@@ -74,8 +74,8 @@ export type GuideCall = 'delivered' | 'warned' | 'falseAlarm';
 export function guideCall(change: number | undefined, guide: number, view: number | undefined, actual: number, sp: StreetParams): GuideCall | null {
   if (change === undefined || view === undefined) return null;
   const read = guideRead(change, sp);
-  if (read === 'raise') return actual >= guide ? 'delivered' : null;
-  if (read === 'cut') return actual < view ? 'warned' : 'falseAlarm';
+  if (read === 'raise') return versus(actual, guide) >= 0 ? 'delivered' : null;
+  if (read === 'cut') return versus(actual, view) < 0 ? 'warned' : 'falseAlarm';
   return null;
 }
 
@@ -98,7 +98,15 @@ export function surpriseReaction(surprise: number, sp: StreetParams): number {
   return sp.surpriseSensitivity * x * (x < 0 ? sp.missMultiplier : 1);
 }
 
+/** EPS as reported and quoted: to the cent (the same rounding `dollars` shows). */
+export const cents = (x: number): number => Number(x.toFixed(2));
+
+/** EPS against a guide or the Street, judged on the cents everyone sees: 1 beat, 0 in line, -1 short. */
+export const versus = (actual: number, bar: number): number => Math.sign(cents(actual) - cents(bar)) || 0;
+
+/** EPS surprise as a share of consensus. The same number to the cent is in line: no surprise at all. */
 export function epsSurprise(actual: number, consensus: number): number {
+  if (versus(actual, consensus) === 0) return 0;
   return (actual - consensus) / Math.max(Math.abs(consensus), 0.02);
 }
 
