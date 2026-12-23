@@ -161,6 +161,9 @@ export const defaultStreetParams: StreetParams = {
   credibilityBeat: 0.12,
   credibilityNear: 0.05,
   credibilityLowball: 0.25,
+  // Always guiding the same way tells the Street nothing. Reading the quarter right is what it pays for.
+  credibilityGoodCall: 0.3,
+  credibilityFalseAlarm: 0.25,
   credibilityMissRate: 1.7,
   credibilityMissMax: 0.2,
   credibilityHigh: 0.85,

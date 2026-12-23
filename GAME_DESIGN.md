@@ -379,7 +379,9 @@ Visionary vs Risk Averse, Street Darling vs Risk Averse) cost 3 morale points a 
 loyalty until you settle them on the Team tab: back one (the other loses 20 loyalty) or split their turf ($4M).
 Only one clash is active at a time, with a 2-quarter break between them. The news mentions it once, then again after 4
 quarters. After 6 quarters the CHRO (or a neutral exec, if the CHRO is in it) splits the turf on autopilot.
-What an exec says on a card always supports the choice they recommend (`game/quotes.ts`).
+What an exec says on a card always supports the choice they recommend (`game/quotes.ts`), and argues it from their own
+job: every adviser has a written line for every choice they could back (`game/advice.ts`), and no line is used twice in the
+deck. The core levers, which come round often, rotate through a few.
 
 **Delegation.** Cards you leave undecided go to the lead exec when you report the quarter. They act on their own
 read, biases included, and hold unless their read clearly beats passing. The COO starts one program at a time in a
@@ -410,6 +412,11 @@ marks autopilot calls with the exec who made them.
     a miss that costs trust. The better the CFO, the better the look; it is never certain.
   - **The odds you beat each guide** on that read (luck widens in late cycle and recession). Over many games the shown
     odds match how often each guide is actually beaten (tests/guidance.test.ts).
+  - **A guide that says something true earns trust.** Raise above your habit and deliver, or cut and see the quarter come in
+    under what the Street expected, and you win 30% of the credibility you're missing. Cut before a quarter that was
+    fine and the false alarm costs a quarter of what you have. The same guide every quarter tells the Street nothing and
+    earns neither, so the CFO's read is worth using. Each option shows what it puts at stake, and the next results say how
+    it turned out.
   - **What the Street expects** before your guide, and the **signals** behind next quarter: orders (book-to-bill), the
     economy, running programs and your sandbagging habit.
   - **Your record:** the last four quarters' guide, Street and actual.
@@ -611,6 +618,15 @@ From the full report (300 games a player, the same seeds):
   careful play's median edge is just over 4.0 (target 2 to 4); guiding on the CFO's read beats always conservative in 48%
   of games (target 50%); and reviewing units one by one beats "invest, then harvest the last two years" in only 45%
   (target 50%).
+
+### Exec advice and guidance that says something (before M5)
+
+- **Advice from each exec's own job** (§9.1). 61% of what execs said was a stock line that fit any of them; now none is.
+- **Guiding on the CFO's read clearly pays** (§10). Over 300 games on the same seeds it beats always guiding conservatively in
+  63% (was 48%), by 1.0 pt a year on average (was even). Changing the guide at random gains nothing measurable.
+- **Still open:** 58 of 62 checks pass. Careful play's median edge is now 4.7 pts a year (target 2 to 4), because it reads the
+  CFO. Quarters with a move over 10% are 30.6% (target 20 to 30%). Buyback-heavy's legacy and the unit-by-unit review are
+  as before.
 
 ## 17. Open questions
 - Working title: *The Street*, *Beat & Raise* or *Consensus*?

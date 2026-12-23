@@ -63,6 +63,28 @@ export function guideRead(change: number, sp: StreetParams): GuideRead {
   return change > sp.guidanceHoldBand ? 'raise' : change < -sp.guidanceHoldBand ? 'cut' : 'hold';
 }
 
+/**
+ * How the last guide turned out, when it moved off your habit. A raise you then delivered and a cut
+ * that came before a weak quarter told the Street something true; a cut before a fine quarter was a
+ * false alarm. A guide at your habit says nothing new, so it is never a call either way (null). A
+ * raise you missed is an ordinary miss, which already costs trust.
+ *   `view` is what the Street expected of the quarter before that guide.
+ */
+export type GuideCall = 'delivered' | 'warned' | 'falseAlarm';
+export function guideCall(change: number | undefined, guide: number, view: number | undefined, actual: number, sp: StreetParams): GuideCall | null {
+  if (change === undefined || view === undefined) return null;
+  const read = guideRead(change, sp);
+  if (read === 'raise') return actual >= guide ? 'delivered' : null;
+  if (read === 'cut') return actual < view ? 'warned' : 'falseAlarm';
+  return null;
+}
+
+/** What that does to credibility: a good call wins a share of what is left to win, a false alarm costs a share of what you have. */
+export function guideCallCredibility(call: GuideCall | null, credibility: number, sp: StreetParams): number {
+  if (call === null) return 0;
+  return call === 'falseAlarm' ? -sp.credibilityFalseAlarm * credibility : sp.credibilityGoodCall * (1 - credibility);
+}
+
 /** Log-return reaction to the guide: weighted 2–3x the EPS surprise, more when management is trusted. */
 export function guidanceReaction(change: number, credibility: number, sp: StreetParams): number {
   const x = clamp(change, -sp.guidanceClip, sp.guidanceClip);

@@ -26,6 +26,8 @@ import {
   nextSentiment,
   capMove,
   guidanceReaction,
+  guideCall,
+  guideCallCredibility,
   guideChange,
   nextCushion,
   nextGuideBeat,
@@ -264,8 +266,12 @@ export function playQuarter(
   // Bad news nobody saw coming costs management some credibility too.
   const extras = decisions.extras ?? {};
   const call: CallInput = decisions.call ?? { sandbag: decisions.guidanceSandbag };
+  // Did last quarter's guide tell the Street something true? (Program spend moved the guide, so it moves the old view too.)
+  const moved = guidance - (state.street.nextGuidance ?? guidance);
+  const verdict = guideCall(state.street.nextChange, guidance, state.street.nextView === undefined ? undefined : state.street.nextView + moved, r.income.adjustedEps, sp);
+  const callCredibility = guideCallCredibility(verdict, state.street.credibility, sp);
   const credibility = addCredibility(
-    updateCredibility(state.street.credibility, surprise, sp, state.quarter),
+    addCredibility(updateCredibility(state.street.credibility, surprise, sp, state.quarter), callCredibility, sp),
     (extras.credibility ?? 0) - sp.eventCredibilityHit * r.events.length + (call.credibility ?? 0),
     sp,
   );
@@ -403,6 +409,8 @@ export function playQuarter(
       lastConsensus: consensus,
       lastGuidance: guidance,
       nextGuidance,
+      nextView: view,
+      nextChange: change,
       guidedInvestment: investment,
       lastInvestment: investment,
       lastSurprise: surprise,
@@ -429,6 +437,7 @@ export function playQuarter(
     nextGuidance,
     preCallView: view,
     guideChange: change,
+    ...(verdict ? { guideCall: verdict, guideCallCredibility: callCredibility } : {}),
     credibilityBefore: state.street.credibility,
     netDebtToEbitda: r.leverage,
     evMultiple: multiple,

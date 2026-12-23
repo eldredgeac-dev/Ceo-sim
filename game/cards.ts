@@ -279,8 +279,8 @@ export const CARD_DEFS: Record<CardKind, CardDef> = {
         passLabel: 'Keep',
         passSummary: `R&D kept ${levelText(current)}`,
         voices: [
-          { who: 'cto', text: 'We have two programs that could become real businesses. Fund them properly or kill them.' },
-          { who: 'cfo', text: 'That’s EPS we give up now for revenue in two years. Make sure the Street can see the pipeline.' },
+          { who: 'cto', text: 'Programs starve slowly. Half-funded, they all finish late and none of them launches big.' },
+          { who: 'cfo', text: 'More R&D is EPS we give up now for revenue in two years. The Street has to see the pipeline first.' },
         ],
       };
     },

@@ -3,13 +3,27 @@
 Newest first. Alex's words stay as he said them; the fix list under them is Claude's reading.
 Tick an item when it's merged, with the PR number. Don't delete old entries.
 
+## 2026-12-22: exec advice and guidance
+
+> "Make exec advice on decision cards specific to each exec's job, so no two say the same thing, and make guiding on the
+> CFO's read clearly beat always guiding conservatively."
+
+- [x] Exec advice: 61% of lines were generic filler, the same for every exec. Each adviser now has their own.
+- [x] Guidance: a raise you deliver or a warning that comes true now earns credibility.
+
+Found by the fresh critic on the way (not Alex), still open:
+- [ ] Guidance: "$0.54 miss" next to "You had guided $0.54: you fell short". Judge or show it to the same digit.
+- [ ] Pricing card: "it costs 4.0% more of the unit's volume" is unclear. Give one total.
+- [ ] Decision card: show net debt / EBITDA if you pass, not only now.
+
 ## 2026-12-22: first fresh-critic pass (a reviewing agent, not Alex)
 
 Seed 7, Year 2, rechecked on main after PR #14. "Seen in code" means the cause was confirmed.
 
 **Confusing**
-- [ ] Guidance: the "To plan" card says "26% chance you beat it" and "A coin flip on beating it." Seen in code: the
+- [x] Guidance: the "To plan" card says "26% chance you beat it" and "A coin flip on beating it." Seen in code: the
       phrase is fixed text in `game/call.ts`, so it ignores the real odds. Check the other three guides too.
+      Done with the exec-advice PR: the fixed phrases are gone, and each guide shows what it puts at stake.
 - [ ] What moved the stock: PR #13 fixed the grammar, but the headline still quotes a card title ("The news 'Investor
       day: set a target?' lifted the stock"). Give each decision a short past-tense name.
 - [x] What moved the stock: the headline credits the investor day, but no bar on the screen names it. The big bar is

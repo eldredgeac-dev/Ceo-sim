@@ -59,7 +59,7 @@ export const MORE_EVENTS: Record<string, EventDef> = {
         ],
         pass: ['Refuse', `${customer(c)} re-bids part of its business`],
         voices: [
-          ['cfo', 'Every big customer will ask for the same terms next year if we fold.'],
+          ['cfo', 'Their extra days come straight out of our cash flow. If we give them, I want something back.'],
           ['cmo', 'They don’t care about the terms. They care that someone said yes.'],
         ],
       }),
@@ -286,7 +286,7 @@ export const MORE_EVENTS: Record<string, EventDef> = {
         pass: ['Note it', 'Survey noted'],
         voices: [
           ['chro', 'Pay stops people leaving this quarter. Better managers stop them wanting to.'],
-          ['cfo', 'A raise is forever. Training is a one-off.'],
+          ['cfo', 'Training shows up in the P&L once. A 4% raise shows up every quarter after.'],
         ],
       }),
     apply: (fx, _c, choice) => {

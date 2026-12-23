@@ -4,10 +4,12 @@
  * Every card has authored lines ("Paying may breach sanctions..."), but each exec's recommendation is
  * computed from their own read of the numbers (forecasts.ts), so an authored line can argue against it.
  * STANCE says which choices each authored line supports. An exec whose pick is one of them speaks the
- * line; one whose pick is something else speaks for that pick instead, with the number behind it.
+ * line; one whose pick is something else has a line of their own for it, argued from their job
+ * (advice.ts), or failing that names the pick and the number they judge by.
  * Execs with no recommendation on the card speak only when their own read agrees with the line.
  */
-import { LONG_WEIGHT, NEUTRAL_AGENDA, cardRead, type CardRead, type ExecRead, type OptionRead } from './forecasts';
+import { cardRead, type CardRead, type ExecRead, type OptionRead } from './forecasts';
+import { adviceFor } from './advice';
 import { ROLES, hashOf, type Role } from './execs';
 import { cardView, type CardView } from './cards';
 import { dollarsDelta, pct } from './format';
@@ -116,36 +118,68 @@ export function supports(kind: string, who: Role, choice: string, v: CardView): 
 }
 
 const lower = (x: string) => x.charAt(0).toLowerCase() + x.slice(1);
-const variant = (key: string, xs: string[]) => xs[hashOf(key) % xs.length]!;
+/** One of a few lines, moving on each time the card comes round, so an exec doesn't say the same thing twice running. */
+const inTurn = (s: Session, card: CardState, role: Role, xs: string[]) => {
+  const before = s.history.filter((h) => h.cards.some((c) => c.kind === card.kind)).length;
+  return xs[(hashOf(`${s.seed}|${card.kind}|${role}`) + before) % xs.length]!;
+};
 
-/** The strongest reason for an option in an exec's own numbers, as they would say it. */
-function reasonFor(o: OptionRead, baseEps4: number): string {
-  const eps = baseEps4 !== 0 ? o.eps.mid / Math.abs(baseEps4) : 0;
-  const upside = o.risks.filter((r) => r.good).sort((a, b) => b.odds.mid - a.odds.mid)[0];
-  const reasons: [number, string][] = [
-    [NEUTRAL_AGENDA.reaction * o.reaction.mid, `The Street should like it: I’d expect about ${pct(o.reaction.mid, 1)} on the stock.`],
-    [0.4 * eps, `I get about ${dollarsDelta(o.eps.mid)} of EPS over the next year.`],
-    [0.4 * o.revenue.mid, `I see about ${pct(o.revenue.mid, 1)} more revenue over the next year.`],
-    [LONG_WEIGHT * o.valueY3.mid, `The payoff is further out: about ${pct(o.valueY3.mid, 1)} more value a share in three years.`],
-    [0.001 * o.morale.mid, `People will notice. I’d expect morale about ${Math.round(o.morale.mid)} points higher in a year.`],
-    ...(upside ? [[0.006 * upside.odds.mid, `There’s a fair chance ${upside.text}, and that’s not in the forecast.`] as [number, string]] : []),
-  ];
-  const [size, text] = reasons.sort((a, b) => b[0] - a[0])[0]!;
-  return size >= 0.0005 ? text : 'It’s close, but it beats leaving things as they are.';
+/** Each exec's fallback, for a choice with no written line (game/advice.ts): how they put it, and the number they watch. */
+interface Desk {
+  pick: (act: string) => string;
+  pass: (label: string) => string;
+  /** The number this exec judges by, when it favors the option. */
+  reason: (o: OptionRead) => string | null;
+  /** When it doesn't: what they can still say for it. */
+  close: string;
 }
+const DESK: Record<Role, Desk> = {
+  cfo: {
+    pick: (a) => `On my numbers, I’d ${a}.`,
+    pass: (l) => `“${l}” is what I’d forecast on. Nothing else here pays back.`,
+    reason: (o) => (o.eps.mid >= 0.005 ? `I get about ${dollarsDelta(o.eps.mid)} of EPS over the next year.` : null),
+    close: 'It costs little, and I can still make the guide.',
+  },
+  coo: {
+    pick: (a) => `From the plants’ side, I’d ${a}.`,
+    pass: (l) => `“${l}” keeps the lines running the way they are, and that’s what I’d protect.`,
+    reason: (o) => (o.revenue.mid >= 0.001 ? `It puts about ${pct(o.revenue.mid, 1)} more through the plants over the next year.` : null),
+    close: 'My people can carry it out without missing shipments.',
+  },
+  cto: {
+    pick: (a) => `For the pipeline, I’d ${a}.`,
+    pass: (l) => `I’d say “${l}.” The lab has better uses for the attention.`,
+    reason: (o) => (o.revenueY3.mid >= 0.002 ? `It’s slow, but I see about ${pct(o.revenueY3.mid, 1)} more revenue in year three.` : null),
+    close: 'It leaves the research program whole.',
+  },
+  cmo: {
+    pick: (a) => `For the customers’ sake, I’d ${a}.`,
+    pass: (l) => `“${l}.” My accounts won’t notice, and the other choices would give them a reason to call around.`,
+    reason: (o) => (o.revenue.mid >= 0.001 ? `I’d expect sales about ${pct(o.revenue.mid, 1)} higher over the next year.` : null),
+    close: 'I can sell it to the accounts that matter.',
+  },
+  gc: {
+    pick: (a) => `Legally, the safer course is to ${a}.`,
+    pass: (l) => `“${l}” leaves us the least to answer for later.`,
+    reason: (o) => (o.risks.some((r) => !r.good) ? null : 'I don’t see it coming back to us.'),
+    close: 'There’s a risk that comes with it, but it’s one I can manage.',
+  },
+  chro: {
+    pick: (a) => `For the people here, I’d ${a}.`,
+    pass: (l) => `“${l}.” Everything else here asks something of people that I can’t give back.`,
+    reason: (o) => (o.morale.mid >= 1 ? `I’d expect morale about ${Math.round(o.morale.mid)} points higher in a year.` : null),
+    close: 'People will take it better than the alternatives.',
+  },
+};
 
-/** A line for the exec's own pick, in place of an authored line that argues for something else. */
-export function lineFor(s: Session, card: CardState, v: CardView, r: ExecRead, baseEps4: number): string {
-  const key = `${s.seed}|${card.id}|${r.exec.id}|line`;
-  if (r.pick === 'pass') {
-    return variant(key, [
-      `“${v.passLabel}” is my answer. Nothing else here earns its cost on my numbers.`,
-      `I’d leave it at “${v.passLabel}.” The alternatives cost more than they bring back.`,
-      `My vote is “${v.passLabel}.” I’ve run the other options, and none of them clears the bar.`,
-    ]);
-  }
-  const act = lower(actionOf(v, r.pick));
-  return `${variant(key, [`I’d ${act}.`, `My vote: ${act}.`, `If it were mine to decide, I’d ${act}.`])} ${reasonFor(r.options[r.pick]!, baseEps4)}`;
+/** What an exec says for their own pick when the card's own line argues for something else. */
+export function lineFor(s: Session, card: CardState, v: CardView, r: ExecRead): string {
+  const role = r.exec.role;
+  const action = actionOf(v, r.pick);
+  const written = adviceFor(card.kind, role, r.pick, action);
+  if (written.length) return inTurn(s, card, role, written);
+  const desk = DESK[role];
+  return r.pick === 'pass' ? desk.pass(v.passLabel) : `${desk.pick(lower(action))} ${desk.reason(r.options[r.pick]!) ?? desk.close}`;
 }
 
 export interface Quote {
@@ -166,8 +200,11 @@ export function cardQuotes(s: Session, cardId: string, read: CardRead = cardRead
   const authored = (role: Role) => v.voices.find((x) => x.who === role)?.text;
   const recs = [read.lead, read.second].filter((x): x is ExecRead => !!x).map((r): Quote => {
     const line = authored(r.exec.role);
-    if (line && !r.exec.interim && supports(card.kind, r.exec.role, r.pick, v)) return { who: r.exec.role, text: line, pick: r.pick };
-    return { who: r.exec.role, text: lineFor(s, card, v, r, read.baseEps4), pick: r.pick, own: true };
+    if (line && !r.exec.interim && supports(card.kind, r.exec.role, r.pick, v)) {
+      const more = adviceFor(card.kind, r.exec.role, r.pick, actionOf(v, r.pick));
+      return { who: r.exec.role, text: inTurn(s, card, r.exec.role, [line, ...more]), pick: r.pick };
+    }
+    return { who: r.exec.role, text: lineFor(s, card, v, r), pick: r.pick, own: true };
   });
   const others: Quote[] = [];
   for (const x of v.voices) {

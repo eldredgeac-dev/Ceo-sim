@@ -55,7 +55,7 @@ export const BENCHMARKS: Benchmark[] = [
   { id: 'randomEdge', label: 'Random play: median TSR edge over the rivals', max: 0, unit: 'pts', source: 'Unsourced: random play should lose' },
   { id: 'randomWin', label: 'Random play: games that beat the rivals', max: 0.5, unit: 'pct', source: 'Unsourced: random play should lose' },
   { id: 'ruleH2hMin', label: 'Deliberate play beats every fixed position and simple rule (lowest same-seed win rate)', min: 0.6, unit: 'pct', source: 'Unsourced: playtest finding (§16)' },
-  { id: 'readGuideWin', label: 'Guiding on the CFO’s read beats always conservative (same seeds)', min: 0.5, unit: 'pct', source: 'Unsourced: core pass target (the read is worth using)' },
+  { id: 'readGuideWin', label: 'Guiding on the CFO’s read beats always conservative (same seeds)', min: 0.6, unit: 'pct', source: 'Unsourced: design target (the read clearly beats a fixed cushion)' },
   { id: 'programsWin', label: 'Deliberate play beats the same play with no strategic programs (same seeds)', min: 0.6, unit: 'pct', source: 'Unsourced: core pass target (programs pay)' },
   { id: 'rotateWin', label: 'A different program each time beats rerunning the same one (same seeds)', min: 0.55, unit: 'pct', source: 'Unsourced: design target (§3a, freshness)' },
   { id: 'steadyDealsEdge', label: 'About one deal a year against none: mean TSR edge gained', min: -0.005, unit: 'pts', source: 'Unsourced: design target (§7.3, fine at normal capacity)' },

@@ -116,7 +116,7 @@ unless the CFO's read says it won't hold (more cushion) or isn't needed (none), 
 | Random play: median edge, and share of games that beat the rivals | below 0; at most 50% | Unsourced: random play should lose |
 | Deliberate play beats every fixed position (first, second, last option everywhere) and simple rule (always sandbag, always stretch, always candid, always spin, always promise): lowest same-seed win rate | ≥ 60% | Unsourced: playtest finding (§16) |
 | Call styles: "always candid", "always spin" or "always promise" dominates (best mean, median and p10 edge, and wins ≥ 60% of same-seed games against every other call style, the deliberate mix included) | none | Unsourced: design target |
-| Guiding on the CFO's read vs always conservative (same-seed win rate) | ≥ 50% | Unsourced: core pass target (the read is worth using) |
+| Guiding on the CFO's read vs always conservative (same-seed win rate) | ≥ 60% | Unsourced: design target (the read clearly beats a fixed cushion) |
 | Deliberate play vs the same play with no strategic programs (same-seed win rate) | ≥ 60% | Unsourced: core pass target (programs pay) |
 | Opening R&D card: an answer that dominates the others (same test) | none | Unsourced: design target (§16) |
 
@@ -204,6 +204,9 @@ These are places where a target departs from the research or the research is not
    (65%) and doesn't chase boom-period rates (82–85%).
 
 ## Change log
+
+- Guidance that says something (GAME_DESIGN.md §10): the target for guiding on the CFO's read went from 50% to 60%. A raise
+  you deliver or a warning that comes true wins 30% of the credibility left to win; a false alarm costs 25% of what you have.
 
 - Strategy depth (GAME_DESIGN.md §3a, §7.3, §10): added the checks above. No existing target changed. To hold careful play
   at +2 to +4 pts/yr, programs got about a third smaller, in cost and payoff alike, and vary more around plan; and the
