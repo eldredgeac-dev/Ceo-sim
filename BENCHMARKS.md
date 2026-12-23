@@ -206,6 +206,9 @@ These are places where a target departs from the research or the research is not
 
 ## Change log
 
+- Situation cards pass (GAME_DESIGN.md §16): no target changed. Situations hide part of each option's outcome from every exec
+  (`TUNE.unknown`), sized to what is at stake on the card.
+
 - Unit review pass (GAME_DESIGN.md §16): no target changed. The edges of deliberate play and autopilot (every team) are now measured
   over 1,000 games instead of 300. Invest and Harvest depend on a unit's stage, programs pay about 10% less, and rivals improve
   faster (`RIVAL_PROGRESS`).

@@ -15,7 +15,8 @@ import {
   type Exec,
   type Role,
 } from '../game/execs';
-import { cardRead, programRead, quarterForecasts, seesRisks, trackRecord, RISK_SIGHT } from '../game/forecasts';
+import { isCore } from '../game/cards';
+import { cardRead, programRead, quarterForecasts, seesRisks, trackRecord, RISK_SIGHT, TUNE } from '../game/forecasts';
 import { TENURE_QUARTERS, choose, closeQuarter, deserialize, newSession, openCall, serialize, setTeamOrders, startNextQuarter, type Session } from '../game/session';
 import { cardView } from '../game/cards';
 import { recapTargets } from '../game/recap';
@@ -98,7 +99,10 @@ describe('information quality: forecasts are ranges, and better execs give bette
     if (pricing) expect(cardRead(s, pricing.id).lead.exec.role).toBe('cmo');
   });
 
-  it('a weak exec gives wider and less accurate ranges than a strong one', () => {
+  it('a weak exec’s own error is wider and less accurate than a strong one’s', () => {
+    // Without what a situation hides from everyone (its own test is below).
+    const pin = TUNE.unknown;
+    TUNE.unknown = 0;
     let wStrong = 0;
     let wWeak = 0;
     let eStrong = 0;
@@ -120,6 +124,7 @@ describe('information quality: forecasts are ranges, and better execs give bette
         }
       }
     }
+    TUNE.unknown = pin;
     expect(wWeak).toBeGreaterThan(2 * wStrong);
     expect(eWeak).toBeGreaterThan(2 * eStrong);
   });
@@ -150,6 +155,48 @@ describe('information quality: forecasts are ranges, and better execs give bette
         if (!r.riskSeen) for (const o of Object.values(r.lead.options)) expect(o.risks).toHaveLength(0);
       }
     }
+  });
+
+  it('situations hide something from everyone: wider ranges, no edge from a second opinion, and an exec left to it sees more', () => {
+    const pin = TUNE.unknown;
+    const games = seeds.map((seed) => {
+      let s = newSession(seed, undefined, { team: 'strong' });
+      for (let q = 0; q < 3; q++) s = startNextQuarter(closeQuarter(s));
+      return s;
+    });
+    const readAll = (unknown: number) => {
+      TUNE.unknown = unknown;
+      try {
+        return games.flatMap((s) => s.cards.map((c) => ({ core: isCore(c.kind), read: cardRead(s, c.id), second: cardRead(s, c.id).second })));
+      } finally {
+        TUNE.unknown = pin;
+      }
+    };
+    const clear = readAll(0);
+    const now = readAll(pin);
+    let situations = 0;
+    let flipped = 0;
+    now.forEach((x, i) => {
+      const was = clear[i]!;
+      // What an exec does when it is left to them never depends on the unknowns.
+      expect(x.read.lead.autoPick).toBe(was.read.lead.autoPick);
+      if (x.core) return expect(x.read).toMatchObject({ situation: false, lead: { options: was.read.lead.options } });
+      situations++;
+      expect(x.read.situation).toBe(true);
+      expect(x.read.lead.confidence).not.toBe('high');
+      if (x.read.lead.pick !== was.read.lead.pick) flipped++;
+      for (const [id, o] of Object.entries(x.read.lead.options)) {
+        const w = was.read.lead.options[id]!;
+        expect(width(o.reaction)).toBeGreaterThan(width(w.reaction));
+        expect(o.risks).toEqual(w.risks);
+        // Both execs are off by the same amount: asking a second one doesn't reveal it.
+        const off = o.reaction.mid - w.reaction.mid;
+        const other = x.second && x.second.options[id]!.reaction.mid - was.second!.options[id]!.reaction.mid;
+        if (other !== undefined) expect(other).toBeCloseTo(off, 10);
+      }
+    });
+    expect(situations).toBeGreaterThan(5);
+    expect(flipped).toBeGreaterThan(0);
   });
 
   it('each card carries one or two recommendations, and they sometimes disagree', () => {
