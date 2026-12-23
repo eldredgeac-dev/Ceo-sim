@@ -23,7 +23,7 @@ import {
   type GameSummary,
 } from './harness';
 import { BENCHMARKS, FUTURE_TARGETS, fmtBench, passes, rangeText } from './benchmarks';
-import { playerReport, type PlayResult, type PlayStats } from './players';
+import { edgeRuns, playerReport, type PlayResult, type PlayStats } from './players';
 import { percentile, mean, stdev } from '../engine/metrics';
 
 function arg(name: string, fallback: string): string {
@@ -49,25 +49,30 @@ const common = {
   successor: passive.decide,
 };
 
+// Extra seeds for the edges over the rivals, which need more games than the same-seed comparisons. Quick runs skip them.
+const edgeGames = Math.max(playerGames, Number(arg('edge-games', playerGames >= 300 ? '1000' : '0')));
+
 // A worker process plays every Quick Play bot on its own slice of the seeds and sends the games back.
 if (process.argv.includes('--slice')) {
   const [from, n] = arg('slice', '').split(':').map(Number) as [number, number];
   const done = new Map<string, PlayResult[]>();
-  playerReport(n, from, done);
+  if (process.argv.includes('--edges')) for (const [name, rs] of edgeRuns(Array.from({ length: n }, (_, i) => from + i))) done.set(name, rs);
+  else playerReport(n, from, done);
   await new Promise<void>((ok) => process.send!([...done], () => ok()));
   process.exit(0);
 }
 
-/** Every Quick Play bot over all the seeds, split across the machine's cores (same results as one process; this one only waits meanwhile). */
-async function playAll(): Promise<Map<string, PlayResult[]>> {
-  const workers = Math.max(1, Math.min(playerGames, availableParallelism()));
-  const size = Math.ceil(playerGames / workers);
-  const slices = Array.from({ length: workers }, (_, i) => [seedBase + i * size, Math.min(size, playerGames - i * size)] as const).filter(([, n]) => n > 0);
+/** Quick Play bots over `count` seeds, split across the machine's cores (same results as one process; this one only waits meanwhile). */
+async function playAll(first: number, count: number, ...flags: string[]): Promise<Map<string, PlayResult[]>> {
+  if (count <= 0) return new Map();
+  const workers = Math.max(1, Math.min(count, availableParallelism()));
+  const size = Math.ceil(count / workers);
+  const slices = Array.from({ length: workers }, (_, i) => [first + i * size, Math.min(size, count - i * size)] as const).filter(([, n]) => n > 0);
   const parts = await Promise.all(
     slices.map(
       ([from, n]) =>
         new Promise<[string, PlayResult[]][]>((ok, fail) => {
-          const child = fork(fileURLToPath(import.meta.url), ['--slice', `${from}:${n}`]);
+          const child = fork(fileURLToPath(import.meta.url), ['--slice', `${from}:${n}`, ...flags]);
           let got = false;
           child.on('message', (m) => {
             got = true;
@@ -86,12 +91,12 @@ async function playAll(): Promise<Map<string, PlayResult[]>> {
 }
 
 const t0 = Date.now();
-const playing = playAll();
+const playing = playAll(seedBase, playerGames).then(async (done) => [done, await playAll(seedBase + playerGames, edgeGames - playerGames, '--edges')] as const);
 const results = runBatch(ALL_STRATEGIES, { ...common, quarters });
 const probes = runBatch(PROBES, { ...common, quarters, legacyQuarters: 0 });
 const earlyExit = runBatch(ALL_STRATEGIES, { ...common, quarters: EARLY_EXIT_QUARTERS });
 const guideRuns = runBatch([variedGuides], { ...common, quarters, legacyQuarters: 0 }).get(variedGuides.id)!;
-const players = playerReport(playerGames, seedBase, await playing);
+const players = playerReport(playerGames, seedBase, ...(await playing));
 const elapsed = (Date.now() - t0) / 1000;
 
 const pct = (x: number, d = 1) => `${(x * 100).toFixed(d)}%`;
@@ -239,6 +244,14 @@ if (FUTURE_TARGETS.length) {
   w('|---|---:|---:|---:|---:|---:|');
   for (const r of players.rows) w(statRow(r.stats, r.group === 'reference' ? '' : pct(r.h2h, 0)));
   w();
+  if (players.edges[0]!.games > players.games) {
+    w(`**Over ${players.edges[0]!.games} games.** One game's edge swings by about 11 pts a year, so the edges over the rivals are judged on more games than the same-seed comparisons above.`);
+    w();
+    w('| Player | Median edge | Mean edge | p10 edge | Beats the rivals | |');
+    w('|---|---:|---:|---:|---:|---:|');
+    for (const st of players.edges) w(statRow(st, ''));
+    w();
+  }
   const callVerdict =
     players.call.dominant === 'Deliberate mix'
       ? 'no "always" style dominates; the deliberate mix beats each of them.'

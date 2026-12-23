@@ -129,13 +129,13 @@ export const INITIATIVES: InitiativeDef[] = [
       { at: 2, text: 'Price waterfall mapped', gate: true },
       { at: 3, text: 'New price lists live' },
     ],
-    payoff: () => `About +1.4% realized price in the unit and a lasting ${pts(0.004)} of gross margin from less leakage. If it lands badly, customers push back and shop around.`,
+    payoff: () => `About +1.3% realized price in the unit and a lasting ${pts(0.003)} of gross margin from less leakage. If it lands badly, customers push back and shop around.`,
     failure: 'Sales pushes back and the new lists never stick. The costs are sunk.',
     effects: (fx, a, k, m) => {
       if (k !== 3) return;
       for (const u of units(a)) {
-        price(fx, u, 0.014 * m);
-        shock(fx, u, 'marginGain', 0.004 * m);
+        price(fx, u, 0.013 * m);
+        shock(fx, u, 'marginGain', 0.003 * m);
         // A clumsy rollout: key accounts take the new lists as a reason to re-bid.
         if (m < 0.6) shock(fx, u, 'shareLoss', 0.06);
       }
@@ -155,7 +155,7 @@ export const INITIATIVES: InitiativeDef[] = [
       { at: 3, text: 'Tail products exited', gate: true },
       { at: 5, text: 'Plants re-laid out' },
     ],
-    payoff: () => `Gives up about 3% of the unit’s volume, then adds a lasting ${pts(0.015)} of gross margin and trims SG&A.`,
+    payoff: () => `Gives up about 3% of the unit’s volume, then adds a lasting ${pts(0.013)} of gross margin and trims SG&A.`,
     failure: 'The tail is cut but the plants never get simpler. You lose the volume without the margin.',
     effects: (fx, a, k, m) => {
       for (const u of units(a)) {
@@ -164,7 +164,7 @@ export const INITIATIVES: InitiativeDef[] = [
           shock(fx, u, 'health', -0.04);
         }
         if (k === 5) {
-          shock(fx, u, 'marginGain', 0.015 * m);
+          shock(fx, u, 'marginGain', 0.013 * m);
           shock(fx, u, 'sgaGain', -0.0035 * m);
         }
       }
@@ -187,14 +187,14 @@ export const INITIATIVES: InitiativeDef[] = [
       { at: 3, text: 'Prototype passes field trials', gate: true },
       { at: 5, text: 'Launch' },
     ],
-    payoff: (s, unitId) => `About +3.4% unit volume at launch (${money(0.034 * unitRev(s, unitId))} a year) and faster growth after.`,
+    payoff: (s, unitId) => `About +3.1% unit volume at launch (${money(0.031 * unitRev(s, unitId))} a year) and faster growth after.`,
     failure: 'Field trials fail. Half the team goes back to the core lab.',
     effects: (fx, a, k, m) => {
       const u = a.unitId!;
       if (k < 5) shock(fx, u, 'pipeline', 0.05);
       if (k === 5) {
-        shock(fx, u, 'volume', 0.034 * m);
-        shock(fx, u, 'trend', 0.0055 * m);
+        shock(fx, u, 'volume', 0.031 * m);
+        shock(fx, u, 'trend', 0.005 * m);
       }
     },
     onFail: (fx, a) => shock(fx, a.unitId!, 'pipeline', -0.1),
@@ -215,12 +215,12 @@ export const INITIATIVES: InitiativeDef[] = [
       { at: 4, text: 'First distributor contracts signed', gate: true },
       { at: 7, text: 'Local plant running' },
     ],
-    payoff: (s, unitId) => `About +4% unit volume (${money(0.04 * unitRev(s, unitId))} a year) in a faster-growing market.`,
+    payoff: (s, unitId) => `About +3.6% unit volume (${money(0.036 * unitRev(s, unitId))} a year) in a faster-growing market.`,
     failure: 'Distributors won’t commit. You keep a plant site you can’t use.',
     effects: (fx, a, k, m) => {
       if (k !== 7) return;
-      shock(fx, a.unitId!, 'volume', 0.04 * m);
-      shock(fx, a.unitId!, 'trend', 0.007 * m);
+      shock(fx, a.unitId!, 'volume', 0.036 * m);
+      shock(fx, a.unitId!, 'trend', 0.006 * m);
     },
   },
   {
@@ -237,12 +237,12 @@ export const INITIATIVES: InitiativeDef[] = [
       { at: 2, text: 'Reps trained and in the field', gate: true },
       { at: 3, text: 'New accounts closing' },
     ],
-    payoff: () => 'Wins about 2% share over the following year, plus 0.7% volume at once.',
+    payoff: () => 'Wins about 1.8% share over the following year, plus 0.7% volume at once.',
     failure: 'Attrition among the new reps. The accounts never close.',
     effects: (fx, a, k, m) => {
       if (k !== 3) return;
       shock(fx, a.unitId!, 'volume', 0.007 * m);
-      shock(fx, a.unitId!, 'shareLoss', -0.02 * m);
+      shock(fx, a.unitId!, 'shareLoss', -0.018 * m);
     },
   },
   {
@@ -347,7 +347,7 @@ export const INITIATIVES: InitiativeDef[] = [
         const rev = boltRevenue(fx.s, u, a.fresh);
         buy(fx, u, 2 * rev, rev, 0.12);
       }
-      if (k === 7) shock(fx, u, 'marginGain', 0.007 * m * (1 - synergyShortfall(overload(fx.s))));
+      if (k === 7) shock(fx, u, 'marginGain', 0.006 * m * (1 - synergyShortfall(overload(fx.s))));
     },
     blocked: (s) => (leverage(s) > 3 ? 'Leverage is above 3x. The board won’t fund deals.' : null),
   },
@@ -365,14 +365,14 @@ export const INITIATIVES: InitiativeDef[] = [
       { at: 5, text: 'Platform proof of concept', gate: true },
       { at: 7, text: 'First platform products ship' },
     ],
-    payoff: (s, unitId) => `+1.4 pts of annual growth in the unit and 2.7% volume at launch (${money(0.027 * unitRev(s, unitId))} a year).`,
+    payoff: (s, unitId) => `+1.3 pts of annual growth in the unit and 2.4% volume at launch (${money(0.024 * unitRev(s, unitId))} a year).`,
     failure: 'The proof of concept fails. The pipeline takes the write-down.',
     effects: (fx, a, k, m) => {
       const u = a.unitId!;
       if (k < 7) shock(fx, u, 'pipeline', 0.04);
       if (k === 7) {
-        shock(fx, u, 'trend', 0.014 * m);
-        shock(fx, u, 'volume', 0.027 * m);
+        shock(fx, u, 'trend', 0.013 * m);
+        shock(fx, u, 'volume', 0.024 * m);
       }
     },
     onFail: (fx, a) => shock(fx, a.unitId!, 'pipeline', -0.15),
@@ -414,12 +414,12 @@ export const INITIATIVES: InitiativeDef[] = [
       { at: 2, text: 'Lead times cut', gate: true },
       { at: 3, text: 'On-time delivery above 95%' },
     ],
-    payoff: () => 'Wins about 1.8% share in the unit over the following year and lifts morale.',
+    payoff: () => 'Wins about 1.6% share in the unit over the following year and lifts morale.',
     failure: 'Lead times don’t move. Customers notice the promise more than the change.',
     effects: (fx, a, k, m) => {
       if (k !== 3) return;
       for (const u of units(a)) {
-        shock(fx, u, 'shareLoss', -0.018 * m);
+        shock(fx, u, 'shareLoss', -0.016 * m);
         shock(fx, u, 'health', 0.02);
       }
     },

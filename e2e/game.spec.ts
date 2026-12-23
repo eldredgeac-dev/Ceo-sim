@@ -562,6 +562,12 @@ test('the annual unit review sets postures, and the unit cards show them', async
   await expect(unit.getByTestId('posture-invest')).toHaveAttribute('aria-pressed', 'true');
   await expect(unit.getByTestId('budget-shift')).toContainText(/R&D \+\$\d+M/);
   await expect(page.getByTestId('review-eps')).toContainText('−');
+  // The same posture fits one unit and not another, and the screen says so.
+  await expect(unit.getByTestId('posture-fit')).toContainText('Fits here');
+  const mature = page.locator('[data-testid="review-unit"][data-unit="industrial"]');
+  await mature.getByTestId('posture-harvest').click();
+  await expect(mature.getByTestId('posture-fit')).toContainText('Poor fit');
+  await mature.getByTestId('posture-maintain').click();
   await noSideways(page);
   await page.getByTestId('review-done').click();
   await expect(page.getByTestId('units-card')).toContainText('Electronics: invest');

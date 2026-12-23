@@ -5,9 +5,10 @@ import { evMultiple, sumOfParts } from '../engine/street';
 import { playQuarter } from '../engine/sim';
 import type { PeriodPoint } from '../engine/types';
 import { zeroShocks } from '../engine/macro';
+import { breathe } from './breathe';
 import { deliberate, playGame, POSTURE_RULES, runPlayer, dominantOf } from '../bots/players';
 import { PERIODS, bridgeEnds, epsView, revenueView, roundToSum } from '../game/bridges';
-import { POSTURES, buAdvice, buStats, isReviewQuarter, posturesOf, stageOf, type Posture } from '../game/bu';
+import { POSTURES, buAdvice, buStats, isReviewQuarter, postureFit, posturesOf, stageOf, type Posture } from '../game/bu';
 import { analystQuestions, defaultCall, lowQuality } from '../game/call';
 import { cardView } from '../game/cards';
 import { peRows } from '../game/explain';
@@ -213,6 +214,15 @@ describe('unit postures', () => {
     expect(gap(x, 19, revenue)).toBeLessThan(-0.05);
   });
 
+  it('Harvest lifts margin where growth has gone and costs it where the unit grows; Invest wastes money in a mature unit', () => {
+    // After the first year, before a posture has had time to change a unit's stage.
+    const books = (p: Posture, id: string) => seeds.map((seed) => play(seed, 4, { postures: () => every(p) }).book[id]!);
+    for (const b of books('harvest', 'electronics')) expect([b.stage, b.margin < -0.003]).toEqual(['growth', true]);
+    for (const b of books('harvest', 'consumer')) expect([b.stage, b.margin > 0.002]).toEqual(['declining', true]);
+    for (const b of books('invest', 'industrial')) expect([b.stage, b.margin < -0.002]).toEqual(['mature', true]);
+    for (const b of books('invest', 'electronics')) expect(b.trend).toBeGreaterThan(0.005);
+  });
+
   it('Fix takes a charge up front, then lifts margins', () => {
     const x = run('fix');
     expect(sum(x.map((s) => s.records[0]!.point.charges))).toBeGreaterThan(sum(base.map((s) => s.records[0]!.point.charges)) + 1000);
@@ -256,6 +266,14 @@ describe('unit postures', () => {
     expect(items.find((i) => i.unitId === 'electronics')!.price).toBeCloseTo(s.state.street.price / cf.state.street.price - 1, 10);
   });
 
+  it('tells you where a posture fits: Invest in growth, Harvest in decline', () => {
+    expect(postureFit('invest', 'growth')!.good).toBe(true);
+    expect(postureFit('invest', 'mature')!.good).toBe(false);
+    expect(postureFit('harvest', 'declining')!.good).toBe(true);
+    expect(postureFit('harvest', 'growth')!.text).toContain('gross margin');
+    expect(postureFit('maintain', 'growth')).toBeNull();
+  });
+
   it('gives advice for each unit that is one of the postures', () => {
     const s = newSession(9);
     for (const u of COMPANY.units) expect(POSTURES.map((p) => p.id)).toContain(buAdvice(s, u.id).posture);
@@ -266,8 +284,7 @@ describe('unit postures', () => {
     const set: Parameters<typeof dominantOf>[0] = [];
     for (const [name, rule] of Object.entries(POSTURE_RULES)) {
       set.push({ name, rs: runPlayer(deliberate({ name, postures: rule }), Array.from({ length: 40 }, (_, i) => 900 + i)) });
-      // Let the test runner breathe: it gives up on a worker that stays silent for a minute.
-      await new Promise((r) => setTimeout(r));
+      await breathe();
     }
     expect(dominantOf(set)).toBeNull();
   }, 120_000);

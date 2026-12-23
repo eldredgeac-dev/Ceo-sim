@@ -185,9 +185,9 @@ and market share per unit.
 
   | Posture | R&D / capex / marketing | Growth (a year, once it works) | Gross margin | Also |
   |---|---|---|---|---|
-  | Invest | +25% / +20% / +10% | +3.4 pts emerging, +2.6 growth, +0.4 mature, +0.1 declining | none | Costs EPS for years |
+  | Invest | +25% / +20% / +10% | +2.7 pts emerging, +2.0 growth, +0.4 mature, +0.1 declining | none while it grows, −0.6 pt mature, −1.0 declining (spare capacity) | Costs EPS for years |
   | Maintain | as ordered | none | none | |
-  | Harvest | −28% / −24% / −12% | −4.5 pts emerging, −3.5 growth, −2.2 mature, −0.5 declining | +0.7 pt | Small morale and quality cost |
+  | Harvest | −28% / −24% / −12% | −6.0 pts emerging, −5.0 growth, −3.0 mature, −0.4 declining | +0.6 pt declining, none mature, −0.8 growth, −1.0 emerging | Small morale and quality cost |
   | Fix | as ordered | −0.6 pts | +0.6 pt, more the weaker the margin | 2% of sales charged up front, 1.2% of sales in program costs for a year |
   | Exit | as ordered | none | none | A flag only: the unit runs as on Maintain until divestitures arrive |
 
@@ -196,6 +196,8 @@ and market share per unit.
   company's multiple ("Business mix" in "What moved the stock"). A harvested unit is marked down the day you announce it, by a bit more than the growth it will lose;
   promised growth earns about a fifth of its value ahead of time, more with credibility. Without that markdown, "invest for
   three years, then harvest the last two" beat every other pattern in the bot checks.
+- **The right posture depends on the unit** (unit review pass). Invest pays where there is growth to win, and Harvest where growth
+  has gone. The review says for each unit whether a posture fits and what it costs if it doesn't (`postureFit`).
 - Each posture gets a line in "Your decisions at work", measured by replaying the game with that unit on Maintain.
 
 ### 5.2 Growth attribution (as built)
@@ -642,6 +644,20 @@ From the full report (300 games a player, the same seeds):
 - **Still open:** 59 of 62 checks pass. The edge sits at the top of its range, and over 600 games it runs above 4 (main ran
   about 5.5). Going lower with these levers would push autopilot with a strong team under its own floor. Moves over 10%
   (30.9%), buyback-heavy's legacy and the unit-by-unit review are still out.
+
+### Unit review pass (before M5)
+
+- **Reviewing units one by one now beats every fixed pattern.** "Invest, then harvest the last two years" used to win 57% of
+  same-seed games against it, for two reasons: investing paid even in units with no growth to win, and harvesting everything at
+  the end cost little. Postures now depend on the unit's stage (§5.1).
+- **Careful play's true edge was about 4.9 pts a year, not 3.9.** The report's 300 games were an unlucky sample. Careful play and
+  autopilot are now judged over 1,000 games. On that measure careful play is down to 3.8 at the median (3.5 on average); on the old 300 games it is 2.9.
+- **How:** smaller gains from Invest and Harvest, programs that pay about 10% less, and rivals that improve 50% faster
+  (`RIVAL_PROGRESS`). Rivals can't go faster without pushing autopilot with a strong team under its floor.
+- **The CFO’s read is as strong as before.** It beats always guiding conservatively in 62% of games (62% before), by about 1 pt
+  a year on average (0.8 before).
+- **Still open:** 60 of 62 checks pass. Careful play’s 3.8 is still above the 3 Alex asked for. Quarters with a move over 10% (30.9%) and
+  buyback-heavy's legacy are as before.
 
 ## 17. Open questions
 - Working title: *The Street*, *Beat & Raise* or *Consensus*?
