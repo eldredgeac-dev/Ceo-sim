@@ -14,7 +14,7 @@ export function TrackRecord({ forecasts }: { forecasts: QuarterForecast[] }) {
               {ROLE_INFO[f.role].title}: {midSentence(QUARTER_METRIC[f.role].label)} {metricText(f.metric, f.lo)} to {metricText(f.metric, f.hi)}
             </div>
           </span>
-          <strong className={f.hit ? 'gain' : 'loss'}>
+          <strong className={`nowrap ${f.hit ? 'gain' : 'loss'}`}>
             {metricText(f.metric, f.actual)} {f.hit ? 'in range' : 'missed'}
           </strong>
         </div>

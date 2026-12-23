@@ -70,95 +70,98 @@ export function EarningsCall({ session, onFinish }: { session: Session; onFinish
           </div>
         </div>
         <div className="wide">
-          You had guided {dollars(c.guidance)}: {c.vsGuide > 0 ? 'you beat your own guide' : c.vsGuide === 0 ? 'you hit your own guide exactly' : 'you fell short of your own guide'}.
+          The Street’s number is the one that counts. Your own guide was {dollars(c.guidance)}: {c.vsGuide > 0 ? 'you beat it' : c.vsGuide === 0 ? 'you hit it exactly' : 'you fell short of it'}.
           {verdict ? <span data-testid="guide-verdict"> {verdict}</span> : null}
           {honeymoon ? <span data-testid="honeymoon"> You’re new: this miss cost half the usual credibility.</span> : null}
         </div>
       </section>
 
-      {o ? (
-        <section className="answers" aria-label="Next quarter outlook" data-testid="outlook">
-          <h2>{quarterShort(s.quarter)} outlook</h2>
-          <div className="outlook-read">
-            <div>
-              <div className="lbl">
-                {o.cfo.name === 'Acting CFO' ? 'Acting CFO' : `${o.cfo.name}, ${o.cfo.title}`} sees
-              </div>
-              <div className="num" data-testid="cfo-range">
-                {dollars(o.cfo.lo)}–{dollars(o.cfo.hi)}
-              </div>
-              <div className="lbl">{o.cfo.confidence} confidence, most likely {dollars(o.cfo.mid)}</div>
-            </div>
-            <div>
-              <div className="lbl">Street expects</div>
-              <div className="num">{dollars(o.view)}</div>
-              <div className="lbl">before your guide</div>
-            </div>
-          </div>
-          {o.signals.map((x) => (
-            <div className="signal" key={x.label}>
-              <span className={`dot ${x.tone}`} aria-hidden="true" />
+      <div className="call-cols">
+        {o ? (
+          <section className="answers" aria-label="Next quarter outlook" data-testid="outlook">
+            <h2>{quarterShort(s.quarter)} outlook</h2>
+            <div className="outlook-read">
               <div>
-                <div>
-                  <strong>{x.label}:</strong> {x.value}
+                <div className="lbl">
+                  {o.cfo.name === 'Acting CFO' ? 'Acting CFO' : `${o.cfo.name}, ${o.cfo.title}`} sees
                 </div>
-                <div className="n">{x.note}</div>
+                <div className="num" data-testid="cfo-range">
+                  {dollars(o.cfo.lo)}–{dollars(o.cfo.hi)}
+                </div>
+                <div className="lbl">{o.cfo.confidence} confidence, most likely {dollars(o.cfo.mid)}</div>
+              </div>
+              <div>
+                <div className="lbl">Street expects</div>
+                <div className="num">{dollars(o.view)}</div>
+                <div className="lbl">before your guide</div>
               </div>
             </div>
-          ))}
-          {o.track.length ? (
-            <table className="track" aria-label="Your record against your guides">
-              <thead>
-                <tr>
-                  <th>Qtr</th>
-                  <th>Guide</th>
-                  <th>Street</th>
-                  <th>Actual</th>
-                </tr>
-              </thead>
-              <tbody>
-                {o.track.map((t) => (
-                  <tr key={t.quarter}>
-                    <td>{quarterShort(t.quarter)}</td>
-                    <td>{dollars(t.guide)}</td>
-                    <td>{dollars(t.street)}</td>
-                    <td className={VERDICT[versus(t.actual, t.street)]}>{dollars(t.actual)}</td>
+            {o.signals.map((x) => (
+              <div className="signal" key={x.label}>
+                <span className={`dot ${x.tone}`} aria-hidden="true" />
+                <div>
+                  <div>
+                    <strong>{x.label}:</strong> {x.value}
+                  </div>
+                  <div className="n">{x.note}</div>
+                </div>
+              </div>
+            ))}
+            {o.track.length ? (
+              <table className="track" aria-label="Your record against your guides">
+                <thead>
+                  <tr>
+                    <th>Qtr</th>
+                    <th>Guide</th>
+                    <th>Street</th>
+                    <th>Actual</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          ) : null}
-        </section>
-      ) : null}
+                </thead>
+                <tbody>
+                  {o.track.map((t) => (
+                    <tr key={t.quarter}>
+                      <td>{quarterShort(t.quarter)}</td>
+                      <td>{dollars(t.guide)}</td>
+                      <td>{dollars(t.street)}</td>
+                      <td className={VERDICT[versus(t.actual, t.street)]}>{dollars(t.actual)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            ) : null}
+          </section>
+        ) : null}
 
-      <section className="answers" aria-label="Guidance for next quarter">
-        <h2>Guide {quarterShort(s.quarter)} at</h2>
-        {options.map((opt) => {
-          const g = GUIDES.find((x) => x.id === opt.id)!;
-          const row = o?.rows.find((x) => x.id === opt.id);
-          return (
-            <button key={opt.id} className="answer guide-opt" aria-pressed={guide === opt.id} onClick={() => setGuide(opt.id)} data-testid={`guide-${opt.id}`}>
-              <span className="a">
-                {dollars(opt.nextGuidance)} <span className={`read ${opt.read}`}>{opt.read}</span>
-                <span className="g-label">
-                  {row ? `${riskWord(row.beatChance)}, ${g.label}` : capitalize(g.label)}
-                </span>
-              </span>
-              <span className="guide-nums">
-                {row ? (
-                  <span>
-                    <strong>{Math.round(row.beatChance * 100)}%</strong> chance you beat it
+        <section className="answers" aria-label="Guidance for next quarter">
+          <h2>Guide {quarterShort(s.quarter)} at</h2>
+          <p className="call-help">Your guide pulls the Street’s number toward it. Next quarter is judged on where the Street’s number lands.</p>
+          {options.map((opt) => {
+            const g = GUIDES.find((x) => x.id === opt.id)!;
+            const row = o?.rows.find((x) => x.id === opt.id);
+            return (
+              <button key={opt.id} className="answer guide-opt" aria-pressed={guide === opt.id} onClick={() => setGuide(opt.id)} data-testid={`guide-${opt.id}`}>
+                <span className="a">
+                  {dollars(opt.nextGuidance)} <span className={`read ${opt.read}`}>{opt.read}</span>
+                  <span className="g-label">
+                    {row ? `${riskWord(row.streetChance)}, ${g.label}` : capitalize(g.label)}
                   </span>
-                ) : null}
-                <span>
-                  <strong className={opt.move > 0.0005 ? 'beat' : opt.move < -0.0005 ? 'miss' : ''}>{pctDelta(Math.exp(opt.move) - 1)}</strong> on the stock today
                 </span>
-              </span>
-              {row ? <span className="n">{row.stake}</span> : null}
-            </button>
-          );
-        })}
-      </section>
+                <span className="guide-nums">
+                  {row ? (
+                    <span>
+                      <strong>{Math.round(row.streetChance * 100)}%</strong> chance you meet the Street’s {dollars(row.street)}
+                    </span>
+                  ) : null}
+                  <span>
+                    <strong className={opt.move > 0.0005 ? 'beat' : opt.move < -0.0005 ? 'miss' : ''}>{pctDelta(Math.exp(opt.move) - 1)}</strong> on the stock today
+                  </span>
+                </span>
+                {row ? <span className="n">{row.stake}</span> : null}
+              </button>
+            );
+          })}
+        </section>
+      </div>
       <div className="spacer" />
       <div className="call-foot">
         <CredMeter value={cred} delta={credDelta} />

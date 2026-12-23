@@ -252,7 +252,7 @@ function StockPanel({ session, street }: { session: Session; street: RecapItem[]
             {COMPANY.ticker} closed at {dollars(r.price)}
           </span>
         </div>
-        <p className="small">{v.lead}</p>
+        <p className="small" data-testid="move-story">{v.story}</p>
         {judged ? (
           <p className="small" data-testid="day-judged">
             {resultText(judged)}
