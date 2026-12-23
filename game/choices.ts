@@ -9,8 +9,8 @@ import { bridgeEnds, roundToSum, type Bridge, type BridgePeriod } from './bridge
 import { dollarsOf, effectBetween, epsOf, grossProfit, noEffect, operatingProfit, partOf, plus, type Effect, type Ledger, type LedgerItem } from './ledger';
 import { COMPANY, type Session } from './session';
 
-/** `smaller` folds the choices too small for a bar of their own; `overlap` is what choices do together beyond each alone. */
-export type ChoiceKind = 'choice' | 'smaller' | 'overlap' | 'market' | 'luck';
+/** On the stock screen the market bar comes in two: `sector` (what it did to the rivals' stocks too) and `onlyYou` (the rest). `smaller` folds the choices too small for a bar of their own; `overlap` is what choices do together beyond each alone. */
+export type ChoiceKind = 'choice' | 'smaller' | 'overlap' | 'market' | 'luck' | 'sector' | 'onlyYou';
 
 export interface ChoiceRow {
   id: string;
@@ -23,12 +23,14 @@ export interface ChoiceRow {
   /** For a choice: when it was made, and the exec who made it on autopilot. */
   quarter?: number;
   by?: string;
+  /** Behind the bar, in words, when there is no path to show. */
+  note?: string;
   /** For `smaller`: the choices inside. */
   inside?: ChoiceRow[];
 }
 
 /** Causes that are not the player's doing. */
-export const notYou = (k: ChoiceKind) => k === 'market' || k === 'luck';
+export const notYou = (k: ChoiceKind) => k === 'market' || k === 'luck' || k === 'sector' || k === 'onlyYou';
 
 const LABEL = { overlap: 'Where your choices overlap', market: 'Market and economy', luck: 'Luck' } as const;
 

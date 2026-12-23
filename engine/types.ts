@@ -175,7 +175,7 @@ export interface StreetParams {
   guidanceSlack: number;
   /** How fast the Street learns a new guidance habit (EWMA weight on the latest call). */
   guidanceHabitRate: number;
-  /** A new CEO's first quarters: a miss costs `honeymoonMissShare` of the usual credibility. */
+  /** A new CEO's first quarters: a miss or a company event costs `honeymoonMissShare` of the usual credibility. */
   honeymoonQuarters: number;
   honeymoonMissShare: number;
   /** Above this, credibility gains count for `credibilityHighGain` and `credibilityUpkeep` of the excess fades each quarter. */
@@ -199,6 +199,9 @@ export interface StreetParams {
   /** Below this credibility the Street derates the multiple ("show-me story"). */
   /** Credibility won by a beat, as a share of what is left to win. */
   credibilityBeat: number;
+  /** Below `credibilityLowStart`, a beat earns more: up to `credibilityLowBoost` more (as a share) at zero. */
+  credibilityLowStart: number;
+  credibilityLowBoost: number;
   /** A beat up to this size counts in full; a bigger one earns this share. */
   credibilityNear: number;
   credibilityLowball: number;
@@ -209,6 +212,8 @@ export interface StreetParams {
   /** Credibility lost per unit of EPS miss, and the most one miss can cost. */
   credibilityMissRate: number;
   credibilityMissMax: number;
+  /** The least of a miss's cost you pay, however much of it hit the whole sector. */
+  credibilityMissFloor: number;
   /** The least a share of the business is worth to equity, however much debt sits above it, as a share of EV. */
   distressFloor: number;
   credibilityDiscountStart: number;
@@ -566,6 +571,14 @@ export interface EpsQuality {
   discounted: number;
 }
 
+/** What moved credibility: the fade from the top, the EPS result, last quarter's guide, each company event, what management did (extras) and the call. */
+export interface CredibilityPart {
+  cause: 'fade' | 'result' | 'guide' | 'event' | 'extras' | 'call';
+  /** For `event`. */
+  kind?: EventKind;
+  v: number;
+}
+
 export interface QuarterRecord {
   quarter: number;
   regime: MacroRegime;
@@ -588,6 +601,10 @@ export interface QuarterRecord {
   /** How the guide for this quarter turned out, if it was a raise or a cut, and what that did to credibility. */
   guideCall?: GuideCall;
   guideCallCredibility?: number;
+  /** The change in credibility by cause: adds up exactly to `credibility - credibilityBefore`. */
+  credibilityParts?: CredibilityPart[];
+  /** On a miss: the share of it that was yours, not the sector's (1 when the rivals did fine or are unknown). */
+  missShare?: number;
   /** Credibility before this quarter. */
   credibilityBefore: number;
   netDebtToEbitda: number;

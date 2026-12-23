@@ -4,6 +4,8 @@ import { COMPANY, STREET } from '../../../game/session';
 import { versus } from '../../../engine/street';
 import { GUIDES, defaultCall, guideDef, guideFor, type CallLog, type GuideId } from '../../../game/call';
 import { guidanceOutlook, guideVerdict, riskWord, type Signal } from '../../../game/guidance';
+import { credibilityChange } from '../../../game/credibility';
+import { CredibilityCauses } from '../components/Credibility';
 import { ANALYSTS, callSummary, credScore } from '../../../game/explain';
 import { capitalize, dollars, grade, money, pctDelta, points, quarterShort } from '../../../game/format';
 
@@ -73,8 +75,10 @@ export function EarningsCall({ session, onFinish }: { session: Session; onFinish
   // Above the choices: the CFO's early read, and anything that argues for caution. The rest waits below.
   const urgent = o ? o.signals.filter((x) => x.label === 'Next quarter' || x.tone === 'bad') : [];
   const verdict = guideVerdict(r);
-  const credDelta = cred - r.credibilityBefore;
+  const credDelta = (credScore(cred) - credScore(r.credibilityBefore)) / 100;
   const honeymoon = q < STREET.honeymoonQuarters && r.surprise < -0.01;
+  const causes = useMemo(() => credibilityChange(s), [s]);
+  const picked = options.find((x) => x.id === guide);
   const finish = () => onFinish({ ...defaultCall(guideDef(guide).sandbag), guide });
 
   return (
@@ -199,9 +203,12 @@ export function EarningsCall({ session, onFinish }: { session: Session; onFinish
       <div className="spacer" />
       <div className="call-foot">
         <CredMeter value={cred} delta={credDelta} />
+        {causes ? <CredibilityCauses change={causes} /> : null}
         <p className="call-help">Beats at your usual guide build credibility slowly, and misses cost it fast. Raise and deliver, or warn before a weak quarter, and it jumps. Higher credibility keeps your multiple up.</p>
-        <button className="btn btn-light" style={{ width: '100%', marginTop: 12 }} data-testid="open-line" onClick={finish}>
-          Issue guidance
+      </div>
+      <div className="call-commit">
+        <button className="btn btn-light" style={{ width: '100%' }} data-testid="open-line" onClick={finish}>
+          {picked ? `Guide ${quarterShort(s.quarter)} at ${dollars(picked.nextGuidance)}` : 'Issue guidance'}
         </button>
       </div>
     </>

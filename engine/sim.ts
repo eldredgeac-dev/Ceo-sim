@@ -1,6 +1,7 @@
 import type {
   BusinessUnitState,
   CallInput,
+  CredibilityPart,
   CompanyConfig,
   CompanyState,
   Decisions,
@@ -20,6 +21,9 @@ import {
   addCredibility,
   epsSurprise,
   expectedGrowth,
+  fadedCredibility,
+  honeymoonShare,
+  missShare,
   formConsensus,
   fairValuePerShare,
   nextMarketFactor,
@@ -241,10 +245,32 @@ export function quarterGuidance(state: CompanyState, decisions: Decisions, inves
   return shade(forecast.income.adjustedEps, decisions.guidanceSandbag);
 }
 
+/** A quarter's numbers before the Street reacts to them. */
+export interface Reported {
+  investment: number;
+  guidance: number;
+  consensus: number;
+  result: ReturnType<typeof operateQuarter>;
+  /** EPS against consensus. */
+  surprise: number;
+}
+
+/** Steps 1 and 2 of a quarter: the Street sets consensus on the standing guide, and the quarter happens. */
+export function reportQuarter(state: CompanyState, decisions: Decisions, shocks: QuarterShocks, p: EngineParams): Reported {
+  // Announced program spend the guide did not include (or included but stopped) is known to the Street.
+  // The first quarter guides off the forecast.
+  const investment = Math.max(0, decisions.extras?.investment ?? 0);
+  const guidance = quarterGuidance(state, decisions, investment, p);
+  const { consensus } = formConsensus(state, guidance, investment);
+  const result = operateQuarter(state, decisions, shocks, p);
+  return { investment, guidance, consensus, result, surprise: epsSurprise(result.income.adjustedEps, consensus) };
+}
+
 /**
  * Play one quarter: the Street sets consensus on the guidance from the last call,
  * the quarter happens, results are reported, management guides the next quarter on the call
- * and the stock reacts to all of it.
+ * and the stock reacts to all of it. `peers.surprise` is the rivals' average EPS surprise this quarter: a
+ * miss they shared costs less credibility. `peers.reported` is this quarter's reportQuarter, if already run.
  */
 export function playQuarter(
   state: CompanyState,
@@ -252,18 +278,12 @@ export function playQuarter(
   shocks: QuarterShocks,
   p: EngineParams,
   sp: StreetParams,
+  peers: { surprise?: number; reported?: Reported } = {},
 ): { state: CompanyState; record: QuarterRecord } {
-  // 1. Guidance: issued on last quarter's call. Announced program spend the guide did not include
-  //    (or included but stopped) is known to the Street. The first quarter guides off the forecast.
-  const investment = Math.max(0, decisions.extras?.investment ?? 0);
-  const guidance = quarterGuidance(state, decisions, investment, p);
-  const { consensus } = formConsensus(state, guidance, investment);
-
-  // 2. The quarter actually happens.
-  const r = operateQuarter(state, decisions, shocks, p);
+  // 1 and 2. Guidance and consensus were set on last quarter's call, and the quarter happens.
+  const { investment, guidance, consensus, result: r, surprise } = peers.reported ?? reportQuarter(state, decisions, shocks, p);
 
   // 3. The Street reacts.
-  const surprise = epsSurprise(r.income.adjustedEps, consensus);
   // Bad news nobody saw coming costs management some credibility too.
   const extras = decisions.extras ?? {};
   const call: CallInput = decisions.call ?? { sandbag: decisions.guidanceSandbag };
@@ -271,11 +291,25 @@ export function playQuarter(
   const moved = guidance - (state.street.nextGuidance ?? guidance);
   const verdict = guideCall(state.street.nextChange, guidance, state.street.nextView === undefined ? undefined : state.street.nextView + moved, r.income.adjustedEps, sp);
   const callCredibility = guideCallCredibility(verdict, state.street.credibility, sp);
-  const credibility = addCredibility(
-    addCredibility(updateCredibility(state.street.credibility, surprise, sp, state.quarter), callCredibility, sp),
-    (extras.credibility ?? 0) - sp.eventCredibilityHit * r.events.length + (call.credibility ?? 0),
-    sp,
-  );
+  const before = state.street.credibility;
+  const faded = fadedCredibility(before, sp);
+  const afterResult = updateCredibility(before, surprise, sp, state.quarter, peers.surprise);
+  const afterGuide = addCredibility(afterResult, callCredibility, sp);
+  const eventTrust = sp.eventCredibilityHit * honeymoonShare(state.quarter, sp);
+  const rest = (extras.credibility ?? 0) - eventTrust * r.events.length + (call.credibility ?? 0);
+  const credibility = addCredibility(afterGuide, rest, sp);
+  // The last step can be squeezed (near the top or the bottom), so its causes share what was left of it.
+  const kept = Math.abs(rest) > 1e-9 ? (credibility - afterGuide) / rest : 1;
+  const credibilityParts = (
+    [
+      { cause: 'fade', v: faded - before },
+      { cause: 'result', v: afterResult - faded },
+      { cause: 'guide', v: afterGuide - afterResult },
+      ...r.events.map((e): CredibilityPart => ({ cause: 'event', kind: e.kind, v: -eventTrust * kept })),
+      { cause: 'extras', v: (extras.credibility ?? 0) * kept },
+      { cause: 'call', v: (call.credibility ?? 0) * kept },
+    ] as CredibilityPart[]
+  ).filter((x) => Math.abs(x.v) > 1e-9);
   const avgSurprise = 0.8 * state.street.avgSurprise + 0.2 * surprise;
   const guideBeat = nextGuideBeat(state.street.guideBeat, r.income.adjustedEps, guidance);
   const trailing = [
@@ -439,6 +473,8 @@ export function playQuarter(
     preCallView: view,
     guideChange: change,
     ...(verdict ? { guideCall: verdict, guideCallCredibility: callCredibility } : {}),
+    credibilityParts,
+    ...(surprise < -0.01 ? { missShare: missShare(surprise, peers.surprise, sp) } : {}),
     credibilityBefore: state.street.credibility,
     netDebtToEbitda: r.leverage,
     evMultiple: multiple,

@@ -9,14 +9,15 @@
  */
 import { epsBridge, revenueBridge, type EpsBarId } from '../engine/bridge';
 import type { PeriodPoint } from '../engine/types';
-import { measure, playLogged, quarterTargets, recapTargets, type Mutation, type RecapItem, type Target } from './recap';
+import { causeText, measure, playLogged, stockCause, quarterTargets, recapTargets, type Mutation, type RecapItem, type Target } from './recap';
 import { initiativeTitle } from './initiatives';
 import type { Kpi } from './kpis';
 import { programRead } from './forecasts';
 import { programCase, type ProgramCase } from './payback';
 import { ROLE_INFO } from './execs';
 import { postureDef } from './bu';
-import { COMPANY, newSession, startNextQuarter, type QuarterLog, type Session } from './session';
+import { shareValue, type TenureEffect } from './review';
+import { COMPANY, TENURE_QUARTERS, newSession, startNextQuarter, type QuarterLog, type Session } from './session';
 
 /** The ways a choice reaches EPS, in the order of the growth bridges. */
 export const PARTS: EpsBarId[] = ['volume', 'acquisitions', 'price', 'grossMargin', 'sga', 'rd', 'interest', 'tax', 'shares', 'oneTime'];
@@ -164,11 +165,16 @@ export function withLedger(s: Session): Session {
   const quarters = Array.from({ length: s.quarter }, (_, q) => q);
   const nothing = run(0, { everything: true });
   const world = run(0, { worldOnly: true });
+  const review: TenureEffect[] = [];
   const items = ledgerTargets(s).map((t): LedgerItem => {
     const cf = run(t.quarter, t.m);
     const { m: _m, title, ...rest } = t;
     // Card titles are often questions: "Cut overhead?: Cut 25%".
-    return { ...rest, title: title.replace('?: ', ': '), effects: quarters.slice(t.quarter).map((q) => effectBetween(pointOf(cf, q), pointOf(s, q))) };
+    const item = { ...rest, title: title.replace('?: ', ': '), effects: quarters.slice(t.quarter).map((q) => effectBetween(pointOf(cf, q), pointOf(s, q))) };
+    // Only the review shows the reason, and it is only measured there.
+    const why = s.quarter >= TENURE_QUARTERS ? stockCause(s, cf) : undefined;
+    review.push({ id: t.id, quarter: t.quarter, kind: t.kind, title: item.title, ...(t.by ? { by: t.by } : {}), eps: item.effects.reduce((a, e) => a + epsOf(e), 0), value: shareValue(s) - shareValue(cf), ...(why ? { why: causeText(why, 'through') } : {}) });
+    return item;
   });
   const recap = recapTargets(s).map((t): RecapItem => {
     const { m, ...rest } = t;
@@ -178,6 +184,7 @@ export function withLedger(s: Session): Session {
   return {
     ...s,
     recap,
+    ...(s.quarter >= TENURE_QUARTERS ? { review } : {}),
     ledger: {
       quarters: s.quarter,
       items,

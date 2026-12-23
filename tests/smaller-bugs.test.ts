@@ -2,7 +2,8 @@
 import { describe, expect, it } from 'vitest';
 import { epsStory, epsView, type BridgeRow } from '../game/bridges';
 import { analystQuestions } from '../game/call';
-import { moveStory, priceView } from '../game/explain';
+import { moveStory, namedBars, priceView } from '../game/explain';
+import { pointsText } from '../game/peers';
 import { CLASH_PAIRS, DARLING_STREET, ROLES, contradicts, inheritedTeam, market, presetTeam, shownRating } from '../game/execs';
 import { money, points } from '../game/format';
 import { withLedger } from '../game/ledger';
@@ -59,24 +60,29 @@ describe('3: the "What moved the stock" headline names the biggest bars on the s
         s = withLedger(closeQuarter(s));
         const v = priceView(s);
         expect(v.epsRows.length).toBeGreaterThan(0);
-        if (Math.abs(v.ret) < 0.01) expect(v.story).toBe('The stock barely moved.');
-        const bars = [...v.epsRows.map((r) => ({ label: r.label, pts: r.value })), ...v.peRows.map((r) => ({ label: r.label, pts: r.pts }))];
-        const said = [...moveStory(v).matchAll(/The biggest (lift|drag) was (.+?): ([+−][\d.]+)\.(?= The biggest|$)/g)];
+        // Your stock against the rivals first, in the figures shown.
+        expect(v.gap).toBeCloseTo(v.ret - v.rivals!, 9);
+        expect(v.story).toMatch(/^The rivals’ stocks (rose|fell|were flat)/);
+        expect(v.story).toContain(v.gap === 0 ? 'you did the same' : `${pointsText(v.gap!)} ${v.gap! > 0 ? 'better' : 'worse'}`);
+        // Then the biggest bars, leaving out what moved every rival's stock too.
+        const bars = namedBars(v);
+        expect(bars).toHaveLength(v.epsRows.length + v.peRows.length - 2);
+        const said = [...v.story.matchAll(/The biggest (lift|drag) was (.+?): ([+−][\d.]+)\.(?= The biggest|$)/g)];
         expect(said.length).toBeGreaterThan(0);
         for (const [, way, name, pts] of said) {
           const dir = way === 'lift' ? 1 : -1;
           const top = Math.max(...bars.map((b) => dir * b.pts));
           expect(pts).toBe(points(dir * top));
-          const match = bars.filter((b) => Math.abs(dir * b.pts - top) < 1e-9);
-          expect(match.some((b) => name!.toLowerCase().includes(b.label.toLowerCase())), `${name}`).toBe(true);
+          expect(bars.some((b) => b.name === name && Math.abs(dir * b.pts - top) < 1e-9), `${name}`).toBe(true);
           named.add(name!);
         }
-        // The way the stock went comes first.
-        if (said.length === 2) expect(said[0]![1]).toBe(v.ret >= 0 ? 'lift' : 'drag');
+        // Ahead of the rivals, the lift comes first.
+        if (said.length === 2) expect(said[0]![1]).toBe(v.gap! >= 0 ? 'lift' : 'drag');
         s = startNextQuarter(s);
       }
     }
-    expect(named.size).toBeGreaterThan(5);
+    // These games are on autopilot, with the shared market moves left out, so few causes can lead.
+    expect(named.size).toBeGreaterThanOrEqual(5);
   });
 
   it('names your own news inside its bar, and falls back to EPS without a choice ledger', () => {

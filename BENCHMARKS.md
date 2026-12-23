@@ -206,6 +206,11 @@ These are places where a target departs from the research or the research is not
 
 ## Change log
 
+- Feel pass before M6 (GAME_DESIGN.md §16): no target changed. A miss costs only the part the rivals didn't share, and low credibility comes
+  back faster (`credibilityMissFloor`, `credibilityLowStart`, `credibilityLowBoost`), so a miss costs a little more (`credibilityMissRate`)
+  and rivals improve more slowly (`RIVAL_PROGRESS`). New bot check in tests/feel-pass.test.ts, outside the balance report: the biggest bar
+  the stock headline names is the market or economy in under 35% of quarters.
+
 - Unit review pass 2 (GAME_DESIGN.md §16): no target changed. The unit-by-unit player follows the game's new advice: a weak-margin
   declining unit is fixed for two years, then harvested, and Harvest there keeps the margin the fix won.
 

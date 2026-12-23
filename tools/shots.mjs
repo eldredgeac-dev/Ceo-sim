@@ -83,6 +83,8 @@ try {
     await snap('briefing');
     await tap('decision-card');
     await snap('decision');
+    await page.locator('.seg').last().click();
+    await snap('decision-keep');
     await page.getByRole('button', { name: /back/i }).first().click();
     await page.getByTestId('decision-card').filter({ hasText: 'of bonds come due' }).click(); // the first bond, always Y2 Q2
     await snap('bond');
@@ -96,6 +98,10 @@ try {
     }
     await tab('Briefing');
     await results(true);
+    if (!only.length || only.includes('review')) {
+      for (let q = 6; q < 20; q++) await results(false);
+      await snap('review');
+    } else seen.add('review');
     await page.close();
   }
 } finally {

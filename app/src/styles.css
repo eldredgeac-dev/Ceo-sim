@@ -2444,3 +2444,187 @@ tr.is-init td:first-child {
   margin: 0;
   padding: 0;
 }
+
+/* ---------- Decision answers: do nothing sits in the row with the rest ---------- */
+.segmented.answers-2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.segmented.answers-3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.segmented.answers-4 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.segmented.answers-5 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+@media (min-width: 700px) {
+  .segmented.answers-4 {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .segmented.answers-5 {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+}
+
+/* The guidance button stays in reach however long the page is. */
+.call-commit {
+  position: sticky;
+  bottom: 0;
+  padding: 10px 20px calc(16px + env(safe-area-inset-bottom));
+  background: var(--night);
+  border-top: 1px solid var(--night-line);
+}
+
+/* ---------- Against the rivals, and credibility by cause ---------- */
+.panel-title {
+  margin: 0 0 6px;
+}
+.peer-story {
+  padding-top: 10px;
+  line-height: 1.4;
+}
+.trust-block {
+  border-top: 1px solid var(--row);
+  margin-top: 4px;
+  padding: 10px 0 8px;
+}
+.trust-head,
+.trust-line {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 14px;
+}
+.trust-head {
+  font-weight: 700;
+}
+.trust-line {
+  padding: 3px 0;
+  font-size: 13px;
+}
+.trust-line strong {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+.dark .trust-lines {
+  margin: 4px 0 8px;
+}
+.dark .trust-line .gain {
+  color: var(--up);
+  font-size: 13px;
+}
+.dark .trust-line .loss {
+  color: var(--down);
+  font-size: 13px;
+}
+
+/* ---------- Tenure review ---------- */
+.review {
+  gap: 20px;
+}
+.review .under {
+  margin-top: 6px;
+}
+.review .empty {
+  padding: 10px 0;
+}
+.review td .small {
+  font-weight: 400;
+}
+.review tr.total td {
+  font-weight: 800;
+  border-top: 2px solid var(--line);
+}
+.table.best-worst {
+  table-layout: fixed;
+}
+.table.best-worst th {
+  white-space: nowrap;
+}
+.table.best-worst th:first-child {
+  width: 56%;
+  color: var(--ink);
+  font-weight: 700;
+}
+.table.best-worst td {
+  vertical-align: top;
+  font-weight: 700;
+}
+.table.best-worst td:first-child {
+  font-weight: 600;
+  padding-right: 10px;
+  line-height: 1.3;
+}
+.review-day {
+  padding: 10px 0 4px;
+}
+.review-day + .review-day {
+  border-top: 1px solid var(--row);
+}
+.review-line {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 0;
+  font-size: 14px;
+}
+.review-line + .review-line {
+  border-top: 1px solid var(--row);
+}
+.review-line > span {
+  flex: 1;
+  font-weight: 600;
+  line-height: 1.3;
+}
+.review-line > span > .small {
+  display: block;
+  font-weight: 400;
+}
+.review-line strong {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+.trust-chart {
+  display: block;
+  width: 100%;
+  max-height: 200px;
+  margin: 8px 0;
+}
+.trust-chart .grid {
+  stroke: var(--row);
+}
+.trust-chart text {
+  font: 400 9px var(--sans);
+  fill: var(--muted);
+}
+.trust-chart .end {
+  font-weight: 800;
+  font-size: 12px;
+  fill: var(--ink);
+}
+.trust-chart polyline {
+  fill: none;
+  stroke: var(--brand);
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+.trust-chart circle {
+  fill: var(--brand);
+}
+.tradeoff .compared {
+  margin-top: 2px;
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--muted);
+}
+.review .eps-why {
+  border-top: 1px solid var(--row);
+  padding: 10px 0;
+  line-height: 1.45;
+}
+.review .each-rival {
+  border-top: 1px solid var(--row);
+  padding: 10px 0 0;
+}

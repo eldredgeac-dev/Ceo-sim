@@ -20,10 +20,16 @@ const playQuarter = async (page: Page) => {
   await page.getByTestId('next-quarter').click();
 };
 
+/** Pick an answer on an open decision card, then confirm with its one button. */
+const answer = async (page: Page, label: string | RegExp) => {
+  await page.locator('.seg').filter({ hasText: label }).click();
+  await page.getByTestId('commit').click();
+};
+
 /** In Y1 Q2, keep the R&D bet yourself: on autopilot, many execs trim it. */
 const keepTheBet = async (page: Page) => {
   await page.getByTestId('decision-card').filter({ hasText: 'The R&D you inherited' }).click();
-  await page.locator('.btn-outline').click();
+  await answer(page, 'Keep the bet');
 };
 
 /** The briefing shows three news lines; the rest are behind "more". */
@@ -121,7 +127,8 @@ test('the Y1 Q2 briefing opens on the R&D you inherited, and the scoreboard name
   await expect(page.getByTestId('opening-brief')).toContainText(/R&D runs at \d\.\d% of revenue, above the 2\.0%–4\.5% industrial range/);
   const card = page.getByTestId('decision-card').filter({ hasText: 'The R&D you inherited' });
   await card.click();
-  await expect(page.locator('.seg')).toHaveCount(3);
+  // Two changes and keeping it, all in the same row.
+  await expect(page.locator('.seg')).toHaveCount(4);
   await page.getByRole('button', { name: 'Back to briefing' }).click();
   await keepTheBet(page);
   await playQuarter(page);
@@ -279,6 +286,10 @@ test('a full 5-year tenure ends in a review', async ({ page }) => {
   await expect(page.getByText('Tenure review')).toBeVisible();
   await expect(page.getByTestId('tenure-tsr')).toHaveText(/%$/);
   const tsr = (await page.getByTestId('tenure-tsr').textContent())!;
+  await expect(page.getByTestId('bridge-part')).toHaveCount(4);
+  await expect(page.getByTestId('review-decision')).toHaveCount(6);
+  for (const id of ['review-day', 'review-team', 'review-trust', 'review-shape']) await expect(page.getByTestId(id).first()).toBeVisible();
+  await noSideways(page);
   await expect.poll(() => savedPhase(page)).toBe('ended');
   // The review survives a reload...
   await page.reload();
@@ -555,8 +566,8 @@ test('EPS by choice, then the stock as EPS x P/E: everything adds up, and bars o
   expect((await pts('eps-part')) + (await pts('pe-part'))).toBeCloseTo(await pts('move-total'), 6);
   expect(sum(await values(page.getByTestId('move-eps').getByTestId('move-row')))).toBeCloseTo(await pts('eps-part'), 6);
   expect(sum(await values(page.getByTestId('move-pe').getByTestId('move-row')))).toBeCloseTo(await pts('pe-part'), 6);
-  // This is Year 2 Q1, so Investor Day (left to the CFO) is a sixth cause.
-  await expect(page.getByTestId('move-pe').getByTestId('move-row')).toHaveCount(6);
+  // This is Year 2 Q1, so Investor Day (left to the CFO) is one cause, and the market is two: shared with the rivals, and only you.
+  await expect(page.getByTestId('move-pe').getByTestId('move-row')).toHaveCount(7);
   await page.locator('[data-testid=move-row][data-id=credibility]').click();
   await expect(page.getByTestId('move-detail')).toContainText('Guidance');
   await noSideways(page);
@@ -612,8 +623,36 @@ test('a bond comes due in Year 2, Q2: the card quotes the rate, and the Company 
   await page.getByTestId('decision-card').filter({ hasText: 'of bonds come due' }).click();
   await expect(page.getByText(/New bond at \d\.\d%/).first()).toBeVisible();
   await noSideways(page);
-  await page.locator('.btn-outline').click();
+  await answer(page, /New bond at/);
   await playQuarter(page);
   await company();
   await expect(page.getByTestId('debt-stack')).toContainText('After your term');
+});
+
+test('doing nothing is an answer with the rest, the guidance button names the guide in reach, and the results compare you with rivals', async ({ page }) => {
+  await start(page);
+  await page.getByTestId('decision-card').first().click();
+  await expect(page.locator('.btn')).toHaveCount(1);
+  await page.locator('.seg').last().click();
+  const nothing = (await page.locator('.seg').last().textContent())!;
+  await expect(page.getByTestId('commit')).toHaveText(nothing);
+  await expect(page.getByTestId('tradeoff')).toContainText('The yardstick');
+  await page.getByTestId('commit').click();
+  await page.getByTestId('decision-card').first().click();
+  await expect(page.locator('.seg').last()).toHaveAttribute('aria-pressed', 'true');
+  await page.getByRole('button', { name: 'Back to briefing' }).click();
+
+  await page.getByTestId('close-quarter').click();
+  await expect(page.getByTestId('open-line')).toBeInViewport();
+  const guide = page.getByTestId('guide-sandbag');
+  await guide.click();
+  const amount = /\$\d\.\d\d/.exec((await guide.textContent())!)![0];
+  await expect(page.getByTestId('open-line')).toHaveText(`Guide Q2 at ${amount}`);
+  await expect(page.getByTestId('open-line')).toBeInViewport();
+  await page.getByTestId('open-line').click();
+  await expect(page.getByTestId('peers').getByTestId('peer-row')).toHaveCount(3);
+  await page.getByTestId('business-next').click();
+  await expect(page.getByTestId('peer-row')).toHaveCount(4);
+  await expect(page.getByTestId('trust-change')).toBeVisible();
+  await noSideways(page);
 });

@@ -8,6 +8,9 @@ import { businessView, decisionsView, type BusinessRow, type DecisionRow, type D
 import { kpiFlags } from '../../../game/kpis';
 import { rdFlagContext } from '../../../game/cards';
 import { resultText } from '../../../game/investorday';
+import { peerView, stockAgainst, type PeerRow } from '../../../game/peers';
+import { credibilityChange } from '../../../game/credibility';
+import { CredibilityCauses } from '../components/Credibility';
 import { Voice } from '../components/bits';
 import { PathTable, StackedFall } from '../components/StackedFall';
 import { ChoiceDetail, choiceBar } from './Choices';
@@ -45,9 +48,36 @@ function Numbers({ rows, head, first, testid }: { rows: BusinessRow[]; head: str
   );
 }
 
+/** You, the rivals' average, and the gap in points. */
+export function PeerTable({ rows, head }: { rows: PeerRow[]; head: string }) {
+  return (
+    <table className="table business peers" data-testid="peer-table">
+      <thead>
+        <tr>
+          <th>{head}</th>
+          <th>You</th>
+          <th>Rivals</th>
+          <th className="yours">Gap, pts</th>
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map((r) => (
+          <tr key={r.id} data-testid="peer-row" data-id={r.id}>
+            <td>{r.label}</td>
+            <td>{r.you}</td>
+            <td>{r.rivals}</td>
+            <td className={`yours ${r.gap > 0 ? 'gain' : r.gap < 0 ? 'loss' : 'muted'}`}>{r.gapText}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
 /** The first results screen: sales, margins and what is coming, against a year ago and against no choices at all. */
 export function BusinessResults({ session, onNext }: { session: Session; onNext: () => void }) {
   const v = useMemo(() => businessView(session), [session]);
+  const peers = useMemo(() => peerView(session), [session]);
   const flags = kpiFlags(session.kpis, { rd: rdFlagContext(session) }).slice(0, 2);
   return (
     <>
@@ -60,6 +90,15 @@ export function BusinessResults({ session, onNext }: { session: Session; onNext:
           {v.story}
         </p>
         <Numbers rows={v.rows} head="This quarter" first="vs last year" testid="business-now" />
+        {peers ? (
+          <section aria-label="Against your rivals" data-testid="peers">
+            <h2 className="panel-title">Against your rivals</h2>
+            <div className="panel">
+              <p className="small peer-story" data-testid="peer-story">{peers.story}</p>
+              <PeerTable rows={peers.rows} head="vs last year" />
+            </div>
+          </section>
+        ) : null}
         <Numbers rows={v.next} head="What comes next" first={v.sinceFirst ? 'vs first qtr' : 'vs last year'} testid="business-next-up" />
         <p className="small muted">
           “Your effect” is today’s number less what it would be if you had made no choices: the same game, replayed on the default plan.
@@ -248,13 +287,20 @@ function StockPanel({ session, street }: { session: Session; street: RecapItem[]
   const judged = session.day.results.find((x) => x.quarter === session.quarter - 1);
   const v = useMemo(() => priceView(session), [session]);
   const up = r.priceReturn >= 0;
+  const peers = useMemo(() => {
+    const [stock, business] = [stockAgainst(session), peerView(session)];
+    return stock ? [stock, ...(business?.rows ?? [])] : [];
+  }, [session]);
+  const trust = useMemo(() => credibilityChange(session), [session]);
+  // To the cent the two can read the same while the stock still moved a little on them.
+  const sameCents = dollars(v.eps.before) === dollars(v.eps.after);
   const tone = (x: number) => (x > 0 ? 'gain' : x < 0 ? 'loss' : 'muted');
   return (
     <>
       <h2>And the stock</h2>
       <section className="moved flush" aria-label="The stock">
         <div className="stock-line">
-          <strong className={up ? 'gain' : 'loss'} data-testid="big-move">
+          <strong className={tone(v.ret)} data-testid="big-move">
             {pctDelta(r.priceReturn)}
           </strong>
           <span className="small muted">
@@ -274,7 +320,7 @@ function StockPanel({ session, street }: { session: Session; street: RecapItem[]
               {points(v.eps.pts)} pts
             </strong>
             <span className="small muted">
-              {dollars(v.eps.before)} to {dollars(v.eps.after)} a year
+              {sameCents ? (v.eps.pts === 0 ? `Steady at ${dollars(v.eps.after)} a year` : `${v.eps.pts > 0 ? 'Up' : 'Down'} less than a cent, ${dollars(v.eps.after)} a year`) : `${dollars(v.eps.before)} to ${dollars(v.eps.after)} a year`}
             </span>
           </div>
           <div>
@@ -287,6 +333,18 @@ function StockPanel({ session, street }: { session: Session; street: RecapItem[]
             </span>
           </div>
         </div>
+        {peers.length ? <PeerTable rows={peers} head="Against your rivals" /> : null}
+        {trust ? (
+          <div className="trust-block">
+            <div className="trust-head">
+              <span>Credibility</span>
+              <strong data-testid="trust-change">
+                {trust.from === trust.to ? `Stayed at ${trust.to}` : `${trust.from} to ${trust.to}`}
+              </strong>
+            </div>
+            <CredibilityCauses change={trust} />
+          </div>
+        ) : null}
         <Fold title="Every cause, bar by bar">
           <p className="small muted">The price is the last four quarters’ EPS times the P/E, so every cause moves one or the other. In % points of the stock’s move.</p>
         <div className="total-row">
@@ -301,7 +359,7 @@ function StockPanel({ session, street }: { session: Session; street: RecapItem[]
         <StackedFall
           testid="move"
           part="eps"
-          rows={v.epsRows.map((x) => ({ ...choiceBar(x), detail: <ChoiceDetail row={x} unit={0.001} fmt={points} per="in points of the stock’s move" scale={v.epsScale} /> }))}
+          rows={v.epsRows.map((x) => ({ ...choiceBar(x), detail: x.note ? <p className="small muted">{x.note}</p> : <ChoiceDetail row={x} unit={0.001} fmt={points} per="in points of the stock’s move" scale={v.epsScale} /> }))}
           delta={points}
           total={{ label: 'EPS change', value: v.eps.pts }}
         />
@@ -317,7 +375,7 @@ function StockPanel({ session, street }: { session: Session; street: RecapItem[]
             label: x.label,
             value: x.pts,
             notYou: x.notYou,
-            detail: x.details.length ? <PathTable lines={x.details.map((d) => ({ id: d.cause, label: d.label, value: d.pts }))} fmt={points} /> : <p className="small muted">No change this quarter.</p>,
+            detail: x.details.length ? <PathTable lines={x.details.map((d) => ({ id: d.cause, label: d.label, value: d.pts }))} fmt={points} /> : <p className="small muted">{x.note ?? 'No change this quarter.'}</p>,
           }))}
           delta={points}
           total={{ label: 'P/E change', value: v.pe.pts }}

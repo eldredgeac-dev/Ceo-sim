@@ -12,7 +12,7 @@ import { adviceFor } from '../game/advice';
 import { CARD_DEFS, cardView } from '../game/cards';
 import { SITUATION_DEFS } from '../game/consequences';
 import { QUESTION_GAP, SANDBAG_BEAT, analystQuestions, defaultCall, logAnswer, sandbagEvidence, type GuideId } from '../game/call';
-import { CLASH_GAP, CLASH_REMINDER, CLASH_STALE, ROLES, clashNews, clashes, emptyTeamOrders, feuds, peacemaker, stepClash, type Exec, type Role, type Team } from '../game/execs';
+import { CLASH_GAP, CLASH_STALE, ROLES, clashNews, clashes, emptyTeamOrders, feuds, peacemaker, stepClash, type Exec, type Role, type Team } from '../game/execs';
 import { cardRead, delegate } from '../game/forecasts';
 import { NEWS_LINES, briefingNews, economyHeadlines, ratePath } from '../game/news';
 import { STANCE, cardQuotes, supports } from '../game/quotes';
@@ -132,23 +132,25 @@ describe('(3) clashes: one at a time, and they end', () => {
     for (const { briefings } of TENURES) for (const s of briefings) expect(clashes(s.team, s.quarter).length).toBeLessThanOrEqual(1);
   });
 
-  it('the news runs once, then a reminder every 4 quarters', () => {
+  it('the news runs once, and says who settles it and when if you don’t', () => {
     const t = stepClash(clashing(), 2);
-    const lines = Array.from({ length: 10 }, (_, i) => clashNews(t, 2 + i));
-    lines.forEach((l, i) => expect(l !== null, `quarter ${i}`).toBe(i % CLASH_REMINDER === 0));
-    expect(lines[0]).not.toBe(lines[CLASH_REMINDER]);
+    const lines = Array.from({ length: 4 }, (_, i) => clashNews(t, 2 + i));
+    lines.forEach((l, i) => expect(l !== null, `quarter ${i}`).toBe(i === 0));
+    expect(lines[0]).toMatch(/or Grace will split their turf in 2 quarters/);
   });
 
   it('a stale clash is settled on autopilot by the CHRO, or another exec if the CHRO is in it', () => {
     const base = newSession(410);
     const at = (age: number): Session => ({ ...base, quarter: age, team: stepClash(clashing(), 0) });
-    expect(delegate(at(CLASH_STALE - 1)).teamOrders.settle).toHaveLength(0);
-    const s = delegate(at(CLASH_STALE));
+    // Two quarters for you to act: this one and the next. The HR chief steps in as the second is reported.
+    expect(CLASH_STALE).toBe(2);
+    expect(delegate(at(0)).teamOrders.settle).toHaveLength(0);
+    const s = delegate(at(CLASH_STALE - 1));
     expect(s.teamOrders.settle).toMatchObject([{ pick: 'split', by: 'chro' }]);
     // Your own ruling stands.
-    const key = clashes(at(CLASH_STALE).team, CLASH_STALE)[0]!.key;
+    const key = clashes(at(1).team, 1)[0]!.key;
     const mine = { ...emptyTeamOrders(), settle: [{ key, pick: 'a' as const }] };
-    expect(delegate({ ...at(CLASH_STALE), teamOrders: mine }).teamOrders.settle).toEqual(mine.settle);
+    expect(delegate({ ...at(1), teamOrders: mine }).teamOrders.settle).toEqual(mine.settle);
     const c = clashes(at(0).team, 0)[0]!;
     const withChro = { ...c, a: at(0).team.seats.chro };
     const stand = peacemaker(at(0).team, withChro)!;
@@ -163,7 +165,7 @@ describe('(3) clashes: one at a time, and they end', () => {
       briefings.forEach((s, i) => {
         const now = s.team.clash;
         if (now && clashes(s.team, s.quarter).length) {
-          expect(s.quarter - now.since).toBeLessThanOrEqual(CLASH_STALE);
+          expect(s.quarter - now.since).toBeLessThan(CLASH_STALE);
           if (now.since === s.quarter) expect(s.quarter - over).toBeGreaterThanOrEqual(CLASH_GAP);
         }
         if (i > 0 && briefings[i - 1]!.team.clash && !now) over = s.quarter;

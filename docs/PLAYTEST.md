@@ -3,6 +3,33 @@
 Newest first. Alex's words stay as he said them; the fix list under them is Claude's reading.
 Tick an item when it's merged, with the PR number. Don't delete old entries.
 
+## 2026-12-23: feel pass before M6
+
+> "Feel pass before M6 (record it in docs/PLAYTEST.md). From Claude's full-tenure playtest:
+> 1. Show me against my rivals, not just the economy: on "How the business did" and in "And the stock", add a peer comparison each quarter:
+> my sales growth, margin change and EPS growth vs the rivals' average, and the gap in points ("the recession cut everyone's EPS 12%; yours
+> fell 7%: 5 points better than peers"). In the stock headline, net market-wide moves against peers' moves so the biggest named bar is
+> usually something about me. Bot check: across deliberate games, the named biggest bar is "market and economy" in under 35% of quarters.
+> 2. Credibility: scale a miss's penalty by how much of it was mine (my surprise less the rivals' average surprise that quarter) so
+> sector-wide misses cost less; recover faster from low levels (e.g., beats earn more below 50). Keep the M2 benchmark reactions in range.
+> 3. New CEO: company events in the honeymoon quarters cost half credibility, and the results screens name every credibility change with its
+> cause ("Litigation reserve: −10").
+> 4. Tenure review report card: TSR vs peers with a bridge (EPS growth, P/E change, dividends), best 3 and worst 3 decisions by EPS and
+> value (from the counterfactual replays), Investor Day results, programs run and how they paid, the team I built, the credibility path, and
+> the shape of the company I left (growth, margin, leverage, pipeline). Keep it one scrolling screen in the /design style.
+> 5. Clashes: the HR chief settles a clash after 2 quarters if I don't.
+> 6. Close the four open items in docs/PLAYTEST.md."
+
+- [x] 1 to 5. Done in PR #NN (GAME_DESIGN §3b, §3c, §9.1, §10).
+- [x] 6. Ticked below.
+
+Still open, noticed during this pass (the fresh critic and Claude, not Alex):
+- [ ] "Are your decisions paying off?": the top says "Your choices +$0.05" but the list explains less than $0.02 of it. One-off choices
+      drop off the list after 4 quarters, while the total keeps counting them. Add a row for older choices.
+- [ ] The stock headline names luck as the biggest bar in about 4 quarters of 10. It isn't the market any more, but it isn't you either.
+- [ ] Guiding on the CFO's read is worth about 0.9 points a year over always guiding conservatively (was 1.3): a miss the rivals share
+      now costs less.
+
 ## 2026-12-23: the five open items
 
 > "Fix the five open playtest items in docs/PLAYTEST.md: show the plan in dollars, move the guidance choices up when folded, make the
@@ -10,12 +37,13 @@ Tick an item when it's merged, with the PR number. Don't delete old entries.
 
 No screenshots. The items are ticked where they were listed, below.
 
-Found by the fresh critic during this pass (not Alex), all there before it, still open:
-- [ ] Decision card: the choice behind the outlined button ("Hold price") isn't in the "Your answer" row, even when the whole team
-      recommends it. Put it in the row, with one confirm button.
-- [ ] Decision card: "–$0.82 to –$0.39" wraps between the minus sign and the number when folded.
-- [ ] The stock panel: "From EPS +0.3 pts" over "$2.17 to $2.17 a year" looks like a mistake. Say "up less than a cent".
-- [ ] Guidance: "Issue guidance" doesn't name the guide you picked, and it's at the bottom of a long page when folded.
+Found by the fresh critic during this pass (not Alex), all there before it:
+- [x] Decision card: the choice behind the outlined button ("Hold price") isn't in the "Your answer" row, even when the whole team
+      recommends it. Put it in the row, with one confirm button. Done in PR #NN.
+- [x] Decision card: "–$0.82 to –$0.39" wraps between the minus sign and the number when folded. Done in PR #NN.
+- [x] The stock panel: "From EPS +0.3 pts" over "$2.17 to $2.17 a year" looks like a mistake. Say "up less than a cent". Done in PR #NN.
+- [x] Guidance: "Issue guidance" doesn't name the guide you picked, and it's at the bottom of a long page when folded.
+      Done in PR #NN: the button says "Guide Q3 at $0.53" and stays at the bottom of the screen.
 
 ## 2026-12-23: the stock headline and guidance
 

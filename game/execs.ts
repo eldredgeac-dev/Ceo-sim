@@ -395,10 +395,8 @@ export interface Clash {
   traits: [Trait, Trait];
 }
 
-/** A clash left alone this long is settled for you by the CHRO (or another exec) on autopilot. */
-export const CLASH_STALE = 6;
-/** The news repeats a running clash this often. */
-export const CLASH_REMINDER = 4;
+/** A clash you leave alone is settled for you by the CHRO (or another exec) after this many quarters. */
+export const CLASH_STALE = 2;
 /** Quiet quarters after a clash ends, before another can start. */
 export const CLASH_GAP = 2;
 
@@ -418,14 +416,13 @@ export function stepClash(t: Team, quarter: number): Team {
   return next ? { ...rest, calmUntil, clash: { key: next.key, since: quarter } } : { ...rest, calmUntil };
 }
 
-/** The clash line for this quarter's news: when it starts, then a reminder every CLASH_REMINDER quarters. */
+/** The clash line for the news, the quarter it starts. */
 export function clashNews(t: Team, quarter: number): string | null {
   const c = clashes(t, quarter)[0];
   if (!c) return null;
-  const age = quarter - t.clash!.since;
-  if (age % CLASH_REMINDER !== 0) return null;
-  const pair = `${firstName(c.a)} and ${firstName(c.b)}`;
-  return age === 0 ? `${pair} are clashing. Settle it on the Team tab.` : `${pair} are still clashing, a year on. Settle it on the Team tab.`;
+  if (quarter !== t.clash!.since) return null;
+  const by = peacemaker(t, c);
+  return `${firstName(c.a)} and ${firstName(c.b)} are clashing. Settle it on the Team tab${by ? `, or ${firstName(by)} will split their turf in ${CLASH_STALE} quarters` : ''}.`;
 }
 
 /** Who steps in on a stale clash: the CHRO, unless they are part of it or only acting; then the best leader outside it. */
@@ -434,10 +431,10 @@ export function peacemaker(t: Team, c: Clash): Exec | null {
   return free.find((e) => e.role === 'chro') ?? free.sort((x, y) => y.ratings.leadership - x.ratings.leadership)[0] ?? null;
 }
 
-/** On autopilot: a clash you have left for CLASH_STALE quarters gets its turf split, unless you already ruled on it. */
+/** On autopilot: as the clash's CLASH_STALE-th quarter is reported, the turf gets split, unless you already ruled on it. */
 export function settleStale(t: Team, quarter: number, orders: TeamOrders): TeamOrders['settle'] {
   const c = clashes(t, quarter)[0];
-  if (!c || quarter - t.clash!.since < CLASH_STALE || orders.settle.some((x) => x.key === c.key)) return orders.settle;
+  if (!c || quarter - t.clash!.since < CLASH_STALE - 1 || orders.settle.some((x) => x.key === c.key)) return orders.settle;
   if ([c.a.role, c.b.role].some((r) => orders.fire.includes(r) || orders.hire[r])) return orders.settle; // one of them is leaving
   const by = peacemaker(t, c);
   return by ? [...orders.settle, { key: c.key, pick: 'split', by: by.role }] : orders.settle;

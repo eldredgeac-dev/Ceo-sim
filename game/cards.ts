@@ -503,7 +503,7 @@ export const CARD_DEFS: Record<CardKind, CardDef> = {
         context: 'One-off: it has to be replaced or repaid this quarter',
         headline: `Refinance ${money(due)} of bonds`,
         body: `A new bond locks in ${pctText(bond)} for ten years: ${money(due * bond)} of interest a year${old ? `, against ${money(due * old.rate)} on the old one` : ''}. A bank loan costs ${pctText(loan)} today and moves with the Fed and your debt. ${RATE_OUTLOOK[s.state.regime]}${cash >= 100 && cash < due ? ` You have ${money(cash)} of spare cash to repay part of it.` : ''}`,
-        question: 'Instead of a new bond',
+        question: 'How to replace it',
         options: [
           { id: 'loan', label: 'Bank loan', action: 'Take a bank loan', note: `${money(due * loan)} of interest a year at today’s rate, ${money(due * (bond - loan))} less than the bond. Each point the Fed moves changes it by ${money(point)} a year.` },
           ...(cash >= 100 ? [{ id: 'repay', label: cash >= due ? 'Repay it' : `Repay ${money(cash)}`, action: `Repay ${money(cash)} from cash`, note: cash >= due ? `Saves ${money(due * bond)} of interest a year. The cash can’t go anywhere else.` : `Saves ${money(cash * bond)} of interest a year. The other ${money(due - cash)} goes into a new bond at ${pctText(bond)}.` }] : []),
