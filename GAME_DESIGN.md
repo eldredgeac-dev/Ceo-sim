@@ -676,6 +676,18 @@ From the full report (300 games a player, the same seeds):
 - **Still open:** 60 of 62 checks pass. Moves over 10% (30.9%) and buyback-heavy's legacy are as before. Careful play's share of games
   won is near the bottom of its 60 to 70% range, so there is little room to go lower.
 
+### Quieter luck pass (before M5)
+
+- **Quarters with a move over 10% are down to 29.4%** (was 30.9%, target 20 to 30%).
+- **How:** the stock's own luck, which no choice affects, is 2.2% a quarter instead of 2.8% (`idioVol`), for you and the rivals alike.
+  Earnings, guidance and the market move the stock as much as before.
+- **Careful play's edge is unchanged:** 2.8 pts a year on average over the same 1,000 games, before and after (the difference is
+  0.01, give or take 0.04). The median is 3.1 (was 3.2), and it beats the rivals in 62% of games (was 61%).
+- **The CFO's read is worth the same** 1 pt a year. It beats always guiding conservatively in 62% of 1,000 games, before and after.
+  The report's 300 games show 60.3% (was 63.0%), which is sampling noise but close to the 60% floor.
+- **Still open:** 61 of 62 checks pass. Only buyback-heavy's legacy (67.9%, target 45 to 60%) is out. Annual volatility is 18.8%,
+  near its 18% floor, so there is little room to calm the stock further this way.
+
 ## 17. Open questions
 - Working title: *The Street*, *Beat & Raise* or *Consensus*?
 - ~~Should rival companies react to you?~~ Yes: three named rivals since the fun pass.

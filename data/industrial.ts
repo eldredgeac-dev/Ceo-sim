@@ -170,7 +170,7 @@ export const defaultStreetParams: StreetParams = {
   credibilityHighGain: 0.35,
   credibilityUpkeep: 0.1,
   sentimentPersistence: 0.05,
-  idioVol: 0.028,
+  idioVol: 0.022, // luck alone: about 2% a quarter, so a move over 10% usually has a reason
   marketVol: 0.013,
   marketPersistence: 0.97,
   sandbagTolerance: 0.036,
