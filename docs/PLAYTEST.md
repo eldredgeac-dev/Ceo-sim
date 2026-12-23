@@ -20,7 +20,7 @@ Tick an item when it's merged, with the PR number. Don't delete old entries.
 > 5. Clashes: the HR chief settles a clash after 2 quarters if I don't.
 > 6. Close the four open items in docs/PLAYTEST.md."
 
-- [x] 1 to 5. Done in PR #NN (GAME_DESIGN §3b, §3c, §9.1, §10).
+- [x] 1 to 5. Done in PR #31 (GAME_DESIGN §3b, §3c, §9.1, §10).
 - [x] 6. Ticked below.
 
 Still open, noticed during this pass (the fresh critic and Claude, not Alex):
@@ -39,11 +39,11 @@ No screenshots. The items are ticked where they were listed, below.
 
 Found by the fresh critic during this pass (not Alex), all there before it:
 - [x] Decision card: the choice behind the outlined button ("Hold price") isn't in the "Your answer" row, even when the whole team
-      recommends it. Put it in the row, with one confirm button. Done in PR #NN.
-- [x] Decision card: "–$0.82 to –$0.39" wraps between the minus sign and the number when folded. Done in PR #NN.
-- [x] The stock panel: "From EPS +0.3 pts" over "$2.17 to $2.17 a year" looks like a mistake. Say "up less than a cent". Done in PR #NN.
+      recommends it. Put it in the row, with one confirm button. Done in PR #31.
+- [x] Decision card: "–$0.82 to –$0.39" wraps between the minus sign and the number when folded. Done in PR #31.
+- [x] The stock panel: "From EPS +0.3 pts" over "$2.17 to $2.17 a year" looks like a mistake. Say "up less than a cent". Done in PR #31.
 - [x] Guidance: "Issue guidance" doesn't name the guide you picked, and it's at the bottom of a long page when folded.
-      Done in PR #NN: the button says "Guide Q3 at $0.53" and stays at the bottom of the screen.
+      Done in PR #31: the button says "Guide Q3 at $0.53" and stays at the bottom of the screen.
 
 ## 2026-12-23: the stock headline and guidance
 
