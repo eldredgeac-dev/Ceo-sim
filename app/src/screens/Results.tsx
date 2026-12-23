@@ -262,7 +262,34 @@ export function DecisionResults({ session, onNext }: { session: Session; onNext:
             </section>
           ))
         )}
-        <p className="small muted">Measured, not estimated: each is this game against the same game without that one choice. They change each other, so they don’t add up exactly to your total.</p>
+        {v.sum.length ? (
+          <section className="choices-sum" data-testid="choices-sum">
+            <div className="verdict-head">
+              <h2>How that adds up</h2>
+              <span className="small muted">EPS this qtr</span>
+            </div>
+            <div className="panel">
+              {v.sum.map((l) => (
+                <div className="decision-row" key={l.id} data-testid="sum-line" data-id={l.id}>
+                  <div className="decision-head">
+                    <span className="decision-title">
+                      {l.label}
+                      {l.note ? <span className="decision-meta">{l.note}</span> : null}
+                    </span>
+                    <span className="decision-eps">
+                      <strong className={l.value.tone}>{l.value.text}</strong>
+                    </span>
+                  </div>
+                </div>
+              ))}
+              <div className="total-row">
+                <span>Your choices</span>
+                <span className={v.you.tone}>{v.you.text}</span>
+              </div>
+            </div>
+          </section>
+        ) : null}
+        <p className="small muted">Measured, not estimated: each is this game against the same game without that one choice.</p>
         <StockPanel session={session} street={v.street} />
       </div>
       <div className="btn-single">

@@ -233,8 +233,33 @@ export interface DecisionsView {
   without: number;
   you: Delta;
   groups: { id: Verdict; label: string; note: string; rows: DecisionRow[] }[];
+  /** This quarter's `you`, added up: the choices on this screen, older ones that left it, and what they do to each other. Empty when there is nothing to add up. */
+  sum: SumLine[];
   /** Guidance and Investor Day: they move how the Street sees you, not the business. */
   street: RecapItem[];
+}
+
+export interface SumLine {
+  id: 'listed' | 'older' | 'overlap';
+  label: string;
+  note?: string;
+  value: Delta;
+}
+
+/** Your choices' EPS this quarter, in parts that add up to `total` as shown. */
+function sumLines(s: Session, total: number): SumLine[] {
+  const recap = s.recap ?? [];
+  // Older saves didn't measure the latest quarter on its own.
+  if (!s.ledger || !recap.length || recap.some((i) => i.epsNow === undefined)) return [];
+  const listed = new Set(recap.map((i) => i.id));
+  const older = s.ledger.items.filter((i) => !listed.has(i.id));
+  const shown = recap.reduce((a, i) => a + i.epsNow!, 0);
+  const past = older.reduce((a, i) => a + epsOf(i.effects.at(-1)!), 0);
+  const [a, b, c] = roundToSum([shown, past, total - shown - past], total, 0.01) as [number, number, number];
+  const lines: SumLine[] = [{ id: 'listed', label: 'Choices on this screen', value: delta(a, epsDelta) }];
+  if (older.length) lines.push({ id: 'older', label: `${older.length} older choice${older.length === 1 ? '' : 's'}`, note: 'Made a year or more ago, or since ended. The Company tab lists each one.', value: delta(b, epsDelta) });
+  if (Math.abs(c) >= CENT) lines.push({ id: 'overlap', label: 'Where your choices overlap', note: 'Choices change each other, so together they do more or less than one at a time.', value: delta(c, epsDelta) });
+  return lines.length > 1 ? lines : [];
 }
 
 const FOR_THE_STREET = new Set<RecapItem['kind']>(['guidance', 'call', 'day']);
@@ -265,6 +290,7 @@ export function decisionsView(s: Session): DecisionsView {
     without,
     you: delta(cents(eps - without), epsDelta),
     groups: VERDICTS.map((v) => ({ ...v, rows: rows.filter((r) => r.verdict === v.id) })).filter((g) => g.rows.length > 0),
+    sum: sumLines(s, cents(eps - without)),
     street: all.filter((i) => FOR_THE_STREET.has(i.kind)),
   };
 }

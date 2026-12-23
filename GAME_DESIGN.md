@@ -114,6 +114,8 @@ guidance), and the difference is kept for every quarter of the tenure as revenue
   you**, or **little effect**. Each shows its EPS so far and this quarter, and the other numbers it moves most. A program also
   shows its **plan** (below). A choice that moved **credibility** by 3 points or more says why (`credibilityWhy` in `game/recap.ts`): the
   quarter that did it, and what would have happened without the choice.
+  Under the list, **How that adds up** splits this quarter's total into the choices on the screen, **older choices** (a year or more
+  old, or ended, so no longer listed) and where choices overlap. The three always add up to "Your choices" at the top.
   A program's plan is what its owner's forecast, on the day it started, said it would have added by now, and when it should
   pay back.
 - **Every change in credibility is named with its cause** (`game/credibility.ts`), in points that add up to the change: "Litigation reserve
