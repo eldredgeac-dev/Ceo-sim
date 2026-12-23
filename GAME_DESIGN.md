@@ -771,6 +771,15 @@ From the full report (300 games a player, the same seeds):
   beats "feed growth, fix the rest" in only 44.0% of games (target 50%, was 51.3%), though its average edge is still slightly higher.
 - **Known limit:** bond or loan is worth about $5M to $20M of interest over a tenure, a cent or two of EPS a year at most.
 
+### Unit review pass 2 (Dec 2026)
+- **Reviewing each unit yourself pays again.** It beats "feed growth, fix the rest" in 56% of games (was 44%), and every other fixed
+  pattern in at least 55%. On 1,000 other seeds it is 56% (was 52%, so part of the 44% was an unlucky sample).
+- **The advice was wrong on Consumer:** it said Harvest at once, and fixing its weak margins first does better. It now says Fix for two
+  years, then Harvest. Harvest in a declining unit keeps the margin a fix won; before, it leaked away, so Harvest was never the best choice.
+- The review no longer warns of a second charge in a fix's second year: there never was one.
+- **Balance:** 62 of 62 checks pass. Careful play is at 3.7 points a year at the median (was 3.5; target 2 to 4).
+- **Known limit:** keeping Consumer on Fix for the whole tenure still does about as well as fixing it, then harvesting.
+
 ## 17. Open questions
 - Working title: *The Street*, *Beat & Raise* or *Consensus*?
 - ~~Should rival companies react to you?~~ Yes: three named rivals since the fun pass.

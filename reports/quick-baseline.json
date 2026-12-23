@@ -85,12 +85,12 @@
   "ok": true
  },
  "Fundamentals: EPS change, share of 4-quarter stock variance (deliberate Quick Play)": {
-  "value": "62.8%",
+  "value": "63.0%",
   "target": ">= 60.0%",
   "ok": true
  },
  "Sentiment and luck, share of 4-quarter stock variance (deliberate Quick Play)": {
-  "value": "9.0%",
+  "value": "8.4%",
   "target": "<= 30.0%",
   "ok": true
  },
@@ -150,12 +150,12 @@
   "ok": true
  },
  "Rivals: median 5-year annualized TSR": {
-  "value": "10.4%",
+  "value": "10.9%",
   "target": "7.0% to 10.0%",
   "ok": false
  },
  "Always conservative: what guidance adds to the stock over a tenure (mean)": {
-  "value": "-10.6%",
+  "value": "-9.3%",
   "target": "<= 0.0%",
   "ok": true
  },
@@ -165,7 +165,7 @@
   "ok": true
  },
  "Deliberate play: median TSR edge over the rivals": {
-  "value": "+2.4 pts/yr",
+  "value": "+3.1 pts/yr",
   "target": "+2.0 pts/yr to +4.0 pts/yr",
   "ok": true
  },
@@ -195,22 +195,22 @@
   "ok": true
  },
  "Deliberate play beats every fixed position and simple rule (lowest same-seed win rate)": {
-  "value": "67.5%",
+  "value": "72.5%",
   "target": ">= 60.0%",
   "ok": true
  },
  "Guiding on the CFO’s read beats always conservative (same seeds)": {
-  "value": "62.5%",
+  "value": "65.0%",
   "target": ">= 60.0%",
   "ok": true
  },
  "Deliberate play beats the same play with no strategic programs (same seeds)": {
-  "value": "62.5%",
+  "value": "67.5%",
   "target": ">= 60.0%",
   "ok": true
  },
  "A different program each time beats rerunning the same one (same seeds)": {
-  "value": "55.0%",
+  "value": "60.0%",
   "target": ">= 55.0%",
   "ok": true
  },
@@ -220,22 +220,22 @@
   "ok": true
  },
  "Stacking deals beats about one a year (same seeds)": {
-  "value": "22.5%",
+  "value": "17.5%",
   "target": "<= 40.0%",
   "ok": true
  },
  "Stacking deals against none: mean TSR edge gained": {
-  "value": "−3.5 pts/yr",
+  "value": "−4.5 pts/yr",
   "target": "<= +0.0 pts/yr",
   "ok": true
  },
  "Investor Day: realistic targets over always stretch, mean TSR edge gained": {
-  "value": "+4.4 pts/yr",
+  "value": "+4.2 pts/yr",
   "target": ">= +0.0 pts/yr",
   "ok": true
  },
  "Investor Day: realistic targets over always conservative, mean TSR edge gained": {
-  "value": "+0.4 pts/yr",
+  "value": "+0.5 pts/yr",
   "target": ">= +0.0 pts/yr",
   "ok": true
  },
@@ -260,7 +260,7 @@
   "ok": true
  },
  "Deliberate play: voluntary attrition a year": {
-  "value": "12.8%",
+  "value": "12.9%",
   "target": "8.0% to 16.0%",
   "ok": true
  },
@@ -290,12 +290,12 @@
   "ok": true
  },
  "Upgrading the weak seats beats keeping the team (same seeds)": {
-  "value": "75.0%",
+  "value": "70.0%",
   "target": "55.0% to 85.0%",
   "ok": true
  },
  "Deliberate plan vs each fixed workforce rule (lowest same-seed win rate)": {
-  "value": "50.0%",
+  "value": "62.5%",
   "target": ">= 50.0%",
   "ok": true
  },
@@ -305,8 +305,8 @@
   "ok": true
  },
  "Unit-by-unit review vs each fixed posture pattern (lowest same-seed win rate)": {
-  "value": "42.5%",
+  "value": "55.0%",
   "target": ">= 50.0%",
-  "ok": false
+  "ok": true
  }
 }

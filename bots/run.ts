@@ -322,7 +322,7 @@ if (FUTURE_TARGETS.length) {
   const e = (x: number) => `${x >= 0 ? '+' : '−'}${Math.abs(x * 100).toFixed(1)}`;
   w('## Business-unit postures');
   w();
-  w('Each player plays everything else deliberately and differs only in the annual unit review. **Unit by unit** follows each unit\'s stage and margin (invest in growth, harvest decline, fix weak margins, else maintain). The rest hold one pattern every year; "Invest, then harvest the last two years" checks that you can\'t game the end of a tenure.');
+  w('Each player plays everything else deliberately and differs only in the annual unit review. **Unit by unit** follows each unit\'s stage and margin (fix weak margins for two years, invest in growth, harvest decline, else maintain). The rest hold one pattern every year; "Invest, then harvest the last two years" checks that you can\'t game the end of a tenure.');
   w();
   w('| Pattern | Median edge | Mean edge | p10 edge | Beats the rivals | Unit by unit wins | Beats always Maintain |');
   w('|---|---:|---:|---:|---:|---:|---:|');

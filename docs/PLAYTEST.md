@@ -51,6 +51,12 @@ anything, which decision helped most and which one isn't working.
 - [x] Careful play: 3.2 points a year at the median over 1,000 games (2.8 on average). The CFO's read wins 63% (was 62%), and
       autopilot with a strong team is unchanged.
 
+## 2026-12-23: unit reviews worth it again
+
+> "Make reviewing each division yourself worth it again: it beats "feed growth, fix the rest" in only 44% of games, target 50% or more."
+
+- [x] It wins 56% now. Consumer is best fixed for two years, then harvested, and your execs say so.
+
 ## 2026-12-23: a cleaner stock graph, and unit reviews that pay
 
 > "The stock graph on the Briefing is too messy, and I don't like the box lines (the red and green candle boxes). Show my
