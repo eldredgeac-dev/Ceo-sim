@@ -56,6 +56,18 @@ describe('guidance (the call is guidance only)', () => {
     expect(phi(0)).toBeCloseTo(0.5, 6);
   });
 
+  it('gives the plan in dollars, and an early read that matches the dollars shown', () => {
+    let s = openCall(newSession(5));
+    for (let q = 0; q < 8; q++) {
+      const o = guidanceOutlook(s)!;
+      expect(dollars(o.plan)).toBe(dollars(o.rows.find((r) => r.id === 'plan')!.nextGuidance));
+      const next = o.signals.find((x) => x.label === 'Next quarter')!;
+      const gap = Math.round(100 * Number(o.cfo.mid.toFixed(2))) - Math.round(100 * Number(o.plan.toFixed(2)));
+      if (next.tone !== 'neutral') expect(next.value).toBe(`likely ${dollars(Math.abs(gap) / 100)} ${gap > 0 ? 'over' : 'under'} plan`);
+      s = openCall(startNextQuarter(finishCall(s, { ...defaultCall(guideDef('plan').sandbag), guide: 'plan' })));
+    }
+  });
+
   it('the shown odds of beating a guide match how often it is beaten', () => {
     for (const g of ['conservative', 'plan'] as GuideId[]) {
       const x = play(g, seeds);

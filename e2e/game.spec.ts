@@ -171,6 +171,12 @@ test('the quarter plays through guidance and "What moved the stock"', async ({ p
   await expect(page.getByTestId('call-eps')).toContainText(/beat|miss|in line/);
   // The outlook: the CFO's range and the signals behind next quarter.
   await expect(page.getByTestId('cfo-range')).toHaveText(/^\$\d+\.\d{2}–\$\d+\.\d{2}$/);
+  await expect(page.getByTestId('plan-eps')).toHaveText(/^\$\d+\.\d{2}$/);
+  // Folded, the first choice is on the first screen and the background opens on a tap.
+  expect((await page.getByTestId('guide-stretch').boundingBox())!.y).toBeLessThan(600);
+  await expect(page.locator('.track')).toBeHidden();
+  await page.getByTestId('behind').locator('summary').click();
+  await expect(page.locator('.track')).toBeVisible();
   // Four guides, each read as raise / hold / cut, with the odds of beating it.
   for (const g of ['stretch', 'plan', 'conservative', 'sandbag']) {
     await expect(page.getByTestId(`guide-${g}`)).toContainText(/raise|hold|cut/);

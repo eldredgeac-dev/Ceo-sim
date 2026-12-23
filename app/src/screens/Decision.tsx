@@ -48,6 +48,8 @@ export function Decision({
   const r1 = creditRating(o.leverage.mid);
   const labelOf = (choice: string) => (choice === 'pass' ? v.passLabel : (v.options.find((x) => x.id === choice)?.label ?? choice));
   const recs = [read.lead, read.second].filter((x): x is NonNullable<typeof x> => !!x);
+  // What the forecast compares with, in the words on the button.
+  const against = v.versus ?? (v.passLabel === 'Pass' ? 'passing' : `“${v.passLabel}”`);
   const disagree = recs.length === 2 && recs[0]!.pick !== recs[1]!.pick;
 
   return (
@@ -80,7 +82,7 @@ export function Decision({
         {deal ? <IntegrationMeter session={session} extra={cardDeal(session, card, selected) ?? 0} /> : null}
       </section>
 
-      <section className="impact" aria-label="Forecast against passing" data-testid="impact">
+      <section className="impact" aria-label={`Forecast against ${against}`} data-testid="impact">
         <div className="forecast-by" data-testid="forecast-by">
           <ExecAvatar e={lead.exec} size={24} />
           <span>
@@ -105,7 +107,7 @@ export function Decision({
         </Row>
         <div className="long-view" data-testid="long-view">
           <div className="lv-head">
-            3-year view <span className="muted">against {v.versus ?? 'passing'}</span>
+            3-year view <span className="muted">against {against}</span>
           </div>
           <div className="lv-grid">
             {(
@@ -125,7 +127,7 @@ export function Decision({
         <Row label="Net debt / EBITDA in a year">
           <div className="versus-row">{span(o.leverage, multiple)}</div>
           <div className="small muted versus" data-testid="leverage-pass">
-            <span className="nowrap">{multiple(o.leveragePass)} {v.versus ? `with ${v.versus}` : 'if you pass'}</span>
+            <span className="nowrap">{multiple(o.leveragePass)} {against === 'passing' ? 'if you pass' : `with ${against}`}</span>
             <span className="nowrap">{multiple(o.leverageNow)} now</span>
           </div>
         </Row>
@@ -158,7 +160,7 @@ export function Decision({
       </section>
 
       <section className="recs" aria-label="Recommendations" data-testid="recs">
-        <h2>{disagree ? 'Your team disagrees' : recs.length > 1 ? 'Your team agrees' : 'Recommendation'}</h2>
+        <h2>{disagree ? 'Your team disagrees' : recs.length > 1 ? `Your team says: ${labelOf(recs[0]!.pick)}` : 'Recommendation'}</h2>
         {recs.map((x, i) => (
           <div className="rec" key={x.exec.role}>
             <div className="rec-top">

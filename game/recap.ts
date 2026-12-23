@@ -5,8 +5,8 @@
  */
 import { initiativeId, initiativeTitle, type Orders } from './initiatives';
 import { explainMove, type MoveCause } from '../engine/attribution';
-import { fairValuePerShare } from '../engine/street';
-import { dollars, dollarsDelta, moneyDelta, pctDelta, ptsDelta, quarterShort } from './format';
+import { cents, fairValuePerShare, versus } from '../engine/street';
+import { dollars, dollarsDelta, moneyDelta, pctDelta, ptsDelta, quarterShort, quarterTag } from './format';
 import { postureDef } from './bu';
 import { COMPANY, STREET, closeQuarter, newSession, startNextQuarter, type QuarterLog, type Session } from './session';
 import { defaultCall, guideDef, type CallLog } from './call';
@@ -137,6 +137,8 @@ export interface RecapItem {
   why?: { cause: StockCause; most: boolean };
   /** Credibility difference now (0.03 = +3 points on the 0–100 score). */
   credibility: number;
+  /** Where a big credibility difference came from, in a sentence (missing when it is small, and in older saves). */
+  credibilityWhy?: string;
   /** Quarters measured. */
   quarters: number;
   /** Company morale difference now (points on the 0–100 score). */
@@ -259,8 +261,51 @@ export function stockLine(i: RecapItem): string {
   return `${pctDelta(i.price)} on the stock${i.why ? `, ${i.why.most ? 'mostly' : 'partly'} from ${CAUSE_TEXT[i.why.cause]}` : ''}`;
 }
 
+/** A credibility difference worth explaining (3 points on the 0-100 score). */
+const BIG_CREDIBILITY = 0.03;
+
+/**
+ * Why a choice moved credibility: the quarter that made most of the difference, and what happened in it with and
+ * without the choice. Saving money earns no trust by itself. It moves EPS after the guide is set, and that can
+ * turn a miss into a beat.
+ */
+export function credibilityWhy(actual: Session, cf: Session, since: number): string | undefined {
+  const total = actual.state.street.credibility - cf.state.street.credibility;
+  if (Math.abs(total) < BIG_CREDIBILITY) return undefined;
+  const sign = Math.sign(total);
+  const change = (s: Session, q: number) => s.records[q]!.credibility - s.records[q]!.credibilityBefore;
+  let q = since;
+  for (let i = since; i < actual.quarter; i++) if (sign * (change(actual, i) - change(cf, i)) > sign * (change(actual, q) - change(cf, q))) q = i;
+  const [a, b] = [actual.records[q]!, cf.records[q]!];
+  const when = quarterTag(q);
+  const gradual = `Small differences since you made it, the biggest in ${when}.`;
+  if (sign * (change(actual, q) - change(cf, q)) < 0.3 * Math.abs(total)) return gradual;
+
+  // How the guide turned out, when that is the bigger part of the difference.
+  const fromGuide = (a.guideCallCredibility ?? 0) - (b.guideCallCredibility ?? 0);
+  if (a.guideCall !== b.guideCall && sign * fromGuide > Math.abs(change(actual, q) - change(cf, q)) / 2) {
+    const was = (r: typeof a) => (r.guideCall === 'delivered' ? 'you delivered the raised guide' : r.guideCall === 'warned' ? 'your warning came true' : 'your warning was a false alarm');
+    const other = (r: typeof a) => (r.guideCall === 'delivered' ? 'you would have delivered a raised guide' : r.guideCall === 'warned' ? 'your warning would have come true' : 'your warning would have been a false alarm');
+    if (a.guideCall && b.guideCall) return `In ${when}, ${was(a)}. Without this, ${other(b)}.`;
+    if (!a.guideCall) return `Without this, in ${when}, ${other(b)}.`;
+    const instead = a.guideCall !== 'delivered' ? 'the guide wouldn’t have read as a warning' : versus(b.income.adjustedEps, b.guidance) < 0 ? 'you would have fallen short of it' : 'it wouldn’t have read as a raise';
+    return `In ${when}, ${was(a)}. Without this, ${instead}.`;
+  }
+
+  const [va, vb] = [versus(a.income.adjustedEps, a.consensus), versus(b.income.adjustedEps, b.consensus)];
+  const did = va > 0 ? 'beat' : va < 0 ? 'missed' : 'met';
+  const would = vb > 0 ? 'beaten' : vb < 0 ? 'missed' : 'met';
+  const now = `${when} EPS of ${dollars(a.income.adjustedEps)} ${did} the Street’s ${dollars(a.consensus)}.`;
+  const bar = dollars(a.consensus) === dollars(b.consensus) ? 'it' : dollars(b.consensus);
+  if (va < 0 !== vb < 0 && sign > 0 === vb < 0) return `${now} Without this, ${dollars(b.income.adjustedEps)} would have ${would} ${bar}.`;
+  // Both missed: only call one bigger when the cents on screen show it.
+  const short = (x: typeof a) => Math.round(100 * (cents(x.consensus) - cents(x.income.adjustedEps)));
+  if (va < 0 && vb < 0 && sign * (short(b) - short(a)) > 0) return `${now} Without this it would have been a ${sign > 0 ? 'bigger' : 'smaller'} miss: ${dollars(b.income.adjustedEps)} against ${dollars(b.consensus)}.`;
+  return gradual;
+}
+
 /** The effect of one choice: actual minus the counterfactual, over the quarters since it was made. */
-export function measure(actual: Session, cf: Session, since: number, unitId?: string): Pick<RecapItem, 'revenue' | 'eps' | 'margin' | 'volume' | 'price' | 'credibility' | 'quarters' | 'morale' | 'shares' | 'why' | 'epsNow' | 'revenueNow' | 'rdPipeline'> {
+export function measure(actual: Session, cf: Session, since: number, unitId?: string): Pick<RecapItem, 'revenue' | 'eps' | 'margin' | 'volume' | 'price' | 'credibility' | 'credibilityWhy' | 'quarters' | 'morale' | 'shares' | 'why' | 'epsNow' | 'revenueNow' | 'rdPipeline'> {
   let revenue = 0;
   let eps = 0;
   for (let q = since; q < actual.quarter; q++) {
@@ -268,9 +313,11 @@ export function measure(actual: Session, cf: Session, since: number, unitId?: st
     eps += actual.records[q]!.income.adjustedEps - cf.records[q]!.income.adjustedEps;
   }
   const why = stockCause(actual, cf);
+  const trust = credibilityWhy(actual, cf, since);
   const [now, then] = [actual.records.at(-1)!, cf.records.at(-1)!];
   return {
     ...(why ? { why } : {}),
+    ...(trust ? { credibilityWhy: trust } : {}),
     revenue,
     eps,
     epsNow: now.income.adjustedEps - then.income.adjustedEps,
