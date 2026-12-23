@@ -101,18 +101,18 @@ Found by the fresh critic during PR #24 (not Alex):
 - [x] Forecasts: "$0.54 missed" next to a range of "$0.54 to $0.59". Now judged on the figures shown.
 - [x] Guidance: when the quarter runs behind plan, "Conservative" can be more likely to miss than to beat. The names measure against
       the plan, not the CFO's read. The card now says "under plan", but the name still misleads.
-      Done in PR #NN: the word follows the odds (Long shot, Stretch, Coin flip, Conservative, Very safe), so "Conservative" always
+      Done in PR #25: the word follows the odds (Long shot, Stretch, Coin flip, Conservative, Very safe), so "Conservative" always
       means at least a 60% chance to beat. A test checks it over 12 games.
 - [x] Decision card: say the main trade-off in one line above the table (a little more EPS now, a lower value by year 3), and cut
-      the pricing card's ten-line text. Done in PR #NN: ten lines are now five.
+      the pricing card's ten-line text. Done in PR #25: ten lines are now five.
 - [x] Your decisions at work: lead with the stock effect and one cause, keep the two or three biggest numbers, drop the zeros.
-      Done in PR #NN.
+      Done in PR #25.
 - [x] Briefing: "VTRL slides 3.4% on an earnings beat" uses the ticker and reads like a mistake.
-      Done in PR #NN: "Vantrell stock slides 3.4% despite an earnings beat".
+      Done in PR #25: "Vantrell stock slides 3.4% despite an earnings beat".
 - [x] What moved the stock (Claude's note): news you caused, such as fighting the activist, still sits in "Sentiment and luck, NOT YOU".
-      Done in PR #NN: it has its own bar, "News from your choices".
+      Done in PR #25: it has its own bar, "News from your choices".
 
-Found by the fresh critic during PR #NN (not Alex), all there before it:
+Found by the fresh critic during PR #25 (not Alex), all there before it:
 - [ ] What moved the stock: the headline can name a cause no bar shows ("Last quarter's rally fading", inside "Sentiment and luck", which
       was up overall). Build it from the biggest bars.
 - [ ] Guidance: the top judges EPS against the Street, but the odds are against your own guide. Say which one counts.
