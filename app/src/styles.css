@@ -1090,6 +1090,10 @@ p {
   gap: 8px;
 }
 .init-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 3px 8px;
   font-size: 15px;
   font-weight: 700;
 }
@@ -1142,6 +1146,7 @@ p {
 }
 .chip {
   flex: none;
+  white-space: nowrap;
   font-size: 11px;
   font-weight: 700;
   padding: 2px 7px;
@@ -1770,6 +1775,7 @@ tr.is-init td:first-child {
 }
 .bu-head .chip {
   flex: none;
+  white-space: nowrap;
 }
 .bu-stats {
   display: grid;
@@ -1868,8 +1874,59 @@ tr.is-init td:first-child {
   padding: 5px 0;
   border-bottom: 1px solid var(--night-line);
 }
-.guide-opt .odds {
+.guide-nums {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin: 2px 0;
+  font-size: 13px;
+  color: var(--night-muted);
+}
+.guide-nums strong {
+  display: block;
+  font-size: 18px;
+  line-height: 1.25;
   color: var(--night-ink);
+}
+.guide-nums strong.beat {
+  color: #6fd39a;
+}
+.guide-nums strong.miss {
+  color: #ff8a80;
+}
+
+.versus-row {
+  text-align: right;
+}
+.versus {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0 10px;
+  font-weight: 400;
+}
+
+/* A new game's first briefing: who you are, what's wrong, how you win. */
+.welcome {
+  margin: 14px 20px 0;
+}
+.welcome h1 {
+  margin: 0 0 4px;
+  font-size: 18px;
+}
+.welcome p {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.4;
+}
+.welcome p + p {
+  margin-top: 6px;
+}
+.start-here {
+  margin-bottom: 3px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--amber);
 }
 
 /* R&D programs: product names need room, so keep the columns apart. */

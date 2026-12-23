@@ -23,6 +23,7 @@ import { quarterTag as quarterTagOf } from './format';
 import { applyBook, bookNow, isReviewQuarter, newBook, posturesOf, withPostures, type BuBook, type Postures } from './bu';
 import type { CashMove } from './treasury';
 import { planNeeds, applyPlanPolicy, defaultPlan, newWorkforce, workforceQuarter, type AnnualPlan, type QuarterResult, type Workforce, type WorkforceStats } from './workforce';
+import { choiceNews, returnNews } from './newsnames';
 import { closeTeam, emptyTeamOrders, hasTeamOrders, ordersText, execEffects, inheritedTeam, newsLabel, orderEffects, presetTeam, seatIncoming, stepClash, type Rec, type Role, type Team, type TeamOrders } from './execs';
 import { delegate, metricValues, quarterForecasts, type QuarterForecast } from './forecasts';
 import { newRivals, peerTsr, reactToPrices, rivalInitiatives, stepRivals, type RivalMove, type RivalState } from './rivals';
@@ -76,8 +77,8 @@ export interface CardState {
 export interface QuarterLog {
   quarter: number;
   choices: { kind: string; unitId?: string; choice: string; label: string; title: string }[];
-  /** The biggest piece of news beyond the numbers this quarter, for "What moved the stock". */
-  news?: string;
+  /** The biggest piece of news beyond the numbers this quarter, by name (newsnames.ts), for "What moved the stock". */
+  newsName?: string;
   /** The cards as dealt and decided, and the strategy orders: enough to replay the quarter exactly. */
   cards: CardState[];
   orders: Orders;
@@ -368,6 +369,12 @@ function applyPeople(s: Session, decisions: Decisions, policy: Policy, fx: Fx, w
   return people;
 }
 
+/** The name of the biggest news on the side the stock moved. */
+function topNews(news: { name?: string; v: number }[]): string | undefined {
+  const side = Math.sign(news.reduce((a, n) => a + n.v, 0)) || 1;
+  return [...news].sort((a, b) => side * (b.v - a.v))[0]?.name;
+}
+
 /**
  * Resolve a quarter: standing orders change the policy, the autopilot builds the quarter from it,
  * then cards and consequences due this quarter add their one-off effects.
@@ -388,7 +395,7 @@ export function resolveCards(s: Session, cards: CardState[] = s.cards, preview =
     if (n.quarter !== s.quarter) continue;
     const s0 = sentiment();
     CONSEQUENCES[n.kind]?.apply?.(fx, n);
-    fx.news.push({ label: n.text, v: sentiment() - s0 });
+    if (sentiment() !== s0) fx.news.push({ name: returnNews(n), v: sentiment() - s0 });
   }
   applyInitiatives(fx, withOrders(s));
   // The team: severance, retention grants and the Street's read of departures and hires (M4).
@@ -403,7 +410,7 @@ export function resolveCards(s: Session, cards: CardState[] = s.cards, preview =
     const before = fx.later.length;
     const s0 = sentiment();
     applyCardQuarter(fx, c);
-    if (sentiment() !== s0) fx.news.push({ label: cardView(s, c).title, v: sentiment() - s0 });
+    if (sentiment() !== s0) fx.news.push({ name: choiceNews(c), v: sentiment() - s0 });
     // Tag what this card scheduled with the decision that caused it.
     for (let i = before; i < fx.later.length; i++) (fx.later[i] as Pending).cause = { quarter: s.quarter, title: cardView(s, c).title, choice: choiceLabel(s, c) };
   }
@@ -529,7 +536,7 @@ export function closeQuarter(s: Session, call?: CallLog): Session {
           label: choiceLabel(s, c),
           title: cardView(s, c).title,
         })),
-        news: [...fx.news].sort((a, b) => Math.abs(b.v) - Math.abs(a.v))[0]?.label,
+        newsName: topNews(fx.news),
         cards: s.cards.map((c) => ({ ...c })),
         orders: s.orders,
         call: callLog,

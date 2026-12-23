@@ -7,6 +7,9 @@ export function money(m: number): string {
   return `${sign}$${Math.round(a)}M`;
 }
 
+/** Ordinary capitalized words in lower case, for use inside a sentence. EPS, R&D and IT stay as they are. */
+export const midSentence = (x: string) => x.replace(/\b[A-Z][a-z]+/g, (w) => w.toLowerCase());
+
 export function dollars(x: number): string {
   return `${x < 0 ? '−' : ''}$${Math.abs(x).toFixed(2)}`;
 }

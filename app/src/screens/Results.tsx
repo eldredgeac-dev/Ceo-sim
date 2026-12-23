@@ -2,29 +2,14 @@ import { useMemo } from 'react';
 import type { Session } from '../../../game/session';
 import { COMPANY, TENURE_QUARTERS } from '../../../game/session';
 import { cfoMemo, priceView } from '../../../game/explain';
-import { dollars, dollarsDelta, grade, money, moneyDelta, pctDelta, points, ptsDelta, quarterLabel, quarterShort, quarterTag } from '../../../game/format';
+import { dollars, dollarsDelta, grade, midSentence, money, moneyDelta, pctDelta, points, ptsDelta, quarterLabel, quarterShort, quarterTag } from '../../../game/format';
 import type { RecapItem } from '../../../game/recap';
-import { QUARTER_METRIC, type QuarterForecast } from '../../../game/forecasts';
+import { QUARTER_METRIC, metricText, type QuarterForecast } from '../../../game/forecasts';
 import { ROLE_INFO } from '../../../game/execs';
 import { resultText } from '../../../game/investorday';
 import { Voice } from '../components/bits';
 import { PathTable, StackedFall } from '../components/StackedFall';
 import { ChoiceDetail, choiceBar } from './Choices';
-
-/** One forecast figure in its own units. */
-function fmt(f: QuarterForecast, x: number): string {
-  switch (f.metric) {
-    case 'eps':
-      return dollars(x);
-    case 'revenue':
-    case 'pipeline':
-      return money(x);
-    case 'charges':
-      return money(x);
-    default:
-      return `${(100 * x).toFixed(1)}%`;
-  }
-}
 
 /** Each exec's forecast for the quarter against what happened: whom to trust. */
 export function TrackRecord({ forecasts }: { forecasts: QuarterForecast[] }) {
@@ -35,11 +20,11 @@ export function TrackRecord({ forecasts }: { forecasts: QuarterForecast[] }) {
           <span>
             <strong>{f.name}</strong>
             <div className="small muted">
-              {ROLE_INFO[f.role].title}: {QUARTER_METRIC[f.role].label.toLowerCase()} {fmt(f, f.lo)} to {fmt(f, f.hi)}
+              {ROLE_INFO[f.role].title}: {midSentence(QUARTER_METRIC[f.role].label)} {metricText(f.metric, f.lo)} to {metricText(f.metric, f.hi)}
             </div>
           </span>
           <strong className={f.hit ? 'gain' : 'loss'}>
-            {fmt(f, f.actual)} {f.hit ? 'in range' : 'missed'}
+            {metricText(f.metric, f.actual)} {f.hit ? 'in range' : 'missed'}
           </strong>
         </div>
       ))}
@@ -181,7 +166,7 @@ export function DecisionsAtWork({ session, onNext }: { session: Session; onNext:
       </header>
       <div className="page">
         <p className="small muted" style={{ marginTop: 0 }}>
-          Each line is measured, not estimated: the same world replayed without that one choice (for guidance, with the usual cushion; for a people plan, with the CHRO’s; for a unit’s posture, on Maintain; for the team, with an average one). Lines marked “on autopilot” were your execs’ calls. Figures are totals since you made it.
+          What each choice has done, against a game without it.
         </p>
         {items.length === 0 ? (
           <div className="panel recap-empty" data-testid="recap-empty">

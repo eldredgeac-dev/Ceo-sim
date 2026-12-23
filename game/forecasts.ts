@@ -22,6 +22,7 @@ import { INITIATIVES, cannotStart, freeSlots, initiativeDef, effectiveRisk, fres
 import { overload } from './integration';
 import { cfoPicks } from './investorday';
 import { cashMove } from './treasury';
+import { dollars, money } from './format';
 import { COMPANY, ENGINE, TENURE_QUARTERS, forecast, setOrders, type CardState, type Preview, type Session } from './session';
 
 // ------------------------------------------------------------------ who reads what
@@ -223,6 +224,8 @@ export interface OptionRead {
   /** Net debt / EBITDA after the 4 quarters (absolute). */
   leverage: Range;
   leverageNow: number;
+  /** The same in a year if you pass. */
+  leveragePass: number;
   /** Delayed consequences the exec flags (only a strong enough exec sees them). */
   risks: RiskRead[];
 }
@@ -376,6 +379,7 @@ function readOption(s: Session, card: CardState, choice: string, t: Truth, e: Ex
     morale: est('morale'),
     leverage: { lo: o.leverageAfter + lev.lo, mid: o.leverageAfter + lev.mid, hi: o.leverageAfter + lev.hi },
     leverageNow: w.leverageNow,
+    leveragePass: o.leverageAfter,
     risks,
   };
 }
@@ -597,6 +601,13 @@ export const QUARTER_METRIC: Record<Role, { metric: ForecastMetric; label: strin
   gc: { metric: 'charges', label: 'One-off charges', luck: 0, relative: false, error: 15 },
 };
 
+/** A forecast figure as the screen shows it. */
+export function metricText(m: ForecastMetric, x: number): string {
+  if (m === 'eps') return dollars(x);
+  if (m === 'grossMargin' || m === 'attrition') return `${(100 * x).toFixed(1)}%`;
+  return money(x);
+}
+
 export interface QuarterForecast {
   role: Role;
   execId: string;
@@ -668,7 +679,8 @@ export function quarterForecasts(s: Session, decisions: Decisions, actual: Metri
       mid,
       hi: mid + half,
       actual: a,
-      hit: a >= lo - 1e-9 && a <= mid + half + 1e-9,
+      // Judged as shown: $0.54 is inside "$0.54 to $0.59".
+      hit: (a >= lo && a <= mid + half) || [lo, mid + half].some((x) => metricText(m.metric, x) === metricText(m.metric, a)),
       error: m.relative ? Math.abs(a - mid) / Math.max(1e-9, Math.abs(a)) : Math.abs(a - mid),
     };
   });

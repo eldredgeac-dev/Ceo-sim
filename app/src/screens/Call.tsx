@@ -147,9 +147,15 @@ export function EarningsCall({ session, onFinish }: { session: Session; onFinish
                   {g.label}, {g.blurb}
                 </span>
               </span>
-              <span className="n">
-                {row ? <strong className="odds">{Math.round(row.beatChance * 100)}% chance you beat it. </strong> : null}
-                Reads as {READ_TEXT[opt.read]} ({pctDelta(opt.change)} vs. the Street): {pctDelta(Math.exp(opt.move) - 1)} on the stock today.
+              <span className="guide-nums">
+                {row ? (
+                  <span>
+                    <strong>{Math.round(row.beatChance * 100)}%</strong> chance you beat it
+                  </span>
+                ) : null}
+                <span>
+                  <strong className={opt.move > 0.0005 ? 'beat' : opt.move < -0.0005 ? 'miss' : ''}>{pctDelta(Math.exp(opt.move) - 1)}</strong> on the stock today
+                </span>
               </span>
               {row ? <span className="n">{row.stake}</span> : null}
             </button>

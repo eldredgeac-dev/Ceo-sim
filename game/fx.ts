@@ -55,8 +55,8 @@ export interface Fx {
   later: Omit<Pending, 'roll' | 'cause'>[];
   rivals: RivalEffect[];
   flags: Record<string, number>;
-  /** Where this quarter's news sentiment came from (card titles, headlines). */
-  news: { label: string; v: number }[];
+  /** Where this quarter's news sentiment came from (named in newsnames.ts). */
+  news: { name?: string; v: number }[];
   /** Effects on the workforce: morale, pay, talent, off-cycle grants (M3). */
   wf: WorkforceFx;
   /** Businesses bought this quarter (integration.ts). */

@@ -1,4 +1,5 @@
 /** Turns a played quarter into the earnings-call numbers and the "What moved the stock" story. */
+import { newsTitle } from './newsnames';
 import { PE_CAUSES, PE_FLOOR, splitPrice, type PeCause, type PeDetail } from '../engine/attribution';
 import type { EventKind, MacroRegime, QuarterRecord } from '../engine/types';
 import { guideRead, versus } from '../engine/street';
@@ -69,7 +70,7 @@ function label(cause: PeDetail, pts: number, r: QuarterRecord, news?: string, ex
     case 'events':
       return r.events[0] ? EVENT_NAME[r.events[0].kind] : 'Adverse event';
     case 'news':
-      return news && news.length <= 28 ? news : up ? 'Good news flow' : 'Bad news flow';
+      return news ? newsTitle(news) : up ? 'Good news flow' : 'Bad news flow';
     case 'reversion':
       return up ? 'Selling fading' : 'Rally fading';
     case 'noise':
@@ -124,8 +125,7 @@ function phrase(cause: Cause, up: boolean, r: QuarterRecord, news?: string, exec
     case 'events':
       return `the ${(r.events[0] ? EVENT_NAME[r.events[0].kind] : 'adverse event').toLowerCase()}`;
     case 'news':
-      // Card titles and headlines come as sentences and questions, so quote them.
-      return news && news.length <= 28 ? `the news “${news}”` : up ? 'good news' : 'bad news';
+      return news ? news : up ? 'good news' : 'bad news';
     case 'reversion':
       return up ? 'last quarter’s selling easing' : 'last quarter’s rally fading';
     case 'noise':
@@ -213,15 +213,15 @@ export function priceView(s: Session): PriceView {
   const change = x.epsAfter - x.epsBefore;
   const perDollar = Math.abs(change) > 1e-9 ? x.eps / change : 1 / Math.max(PE_FLOOR, x.epsAfter);
   const to = s.records.length - 1;
-  const rows = moveRowsOf(r, log?.news, log?.execNews);
+  const rows = moveRowsOf(r, log?.newsName, log?.execNews);
   return {
     ret,
     eps: { before: x.epsBefore, after: x.epsAfter, pts: eps },
     pe: { before: x.peBefore, after: x.peAfter, pts: pe },
     epsRows: s.ledger ? choiceRows(changeParts(s, to - 4, to), eps, POINT, perDollar * k) : [],
     epsScale: perDollar * k,
-    peRows: peRows(r, pe, log?.news, log?.execNews),
-    story: `${moveStory(r, rows, log?.news, log?.execNews)} EPS over the last year went from ${dollars(x.epsBefore)} to ${dollars(x.epsAfter)}, and the P/E from ${x.peBefore.toFixed(1)} to ${x.peAfter.toFixed(1)}.`,
+    peRows: peRows(r, pe, log?.newsName, log?.execNews),
+    story: `${moveStory(r, rows, log?.newsName, log?.execNews)} EPS over the last year went from ${dollars(x.epsBefore)} to ${dollars(x.epsAfter)}, and the P/E from ${x.peBefore.toFixed(1)} to ${x.peAfter.toFixed(1)}.`,
   };
 }
 

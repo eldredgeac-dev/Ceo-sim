@@ -89,6 +89,17 @@ test('briefing shows the price, chart, Street view and the slots: strategy plus 
   await expect(page.getByTestId('decision-card')).toHaveCount(2);
 });
 
+test('a new game opens with who you are, what is wrong and how you win, once', async ({ page }) => {
+  await start(page);
+  await expect(page.getByTestId('welcome')).toContainText('To win:');
+  await expect(page.getByTestId('units-card')).toContainText('Start here');
+  await expect(page.getByText('Start here')).toHaveCount(1);
+  await noSideways(page);
+  await playQuarter(page);
+  await expect(page.getByTestId('welcome')).toHaveCount(0);
+  await expect(page.getByText('Start here')).toHaveCount(0);
+});
+
 test('the news is 3 lines with "more", and the decisions sit right under it, above the price', async ({ page }) => {
   await start(page);
   const top = async (l: ReturnType<Page['locator']>) => (await l.boundingBox())!.y;

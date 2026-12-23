@@ -7,7 +7,7 @@ import { Rng } from '../engine/rng';
 import { minOperatingCash, netDebt, ttmEbitda } from '../engine/metrics';
 import type { CompanyState, Decisions } from '../engine/types';
 import type { CardState, Policy, Session } from './session';
-import { industrialCompany as COMPANY } from '../data/industrial';
+import { industrialCompany as COMPANY, defaultEngineParams as ENGINE } from '../data/industrial';
 import { money, quarterLabel } from './format';
 import { DRAWABLE, SITUATION_DEFS } from './consequences';
 import type { Category } from './events';
@@ -120,6 +120,9 @@ export function priceFatigue(s: Session, unitId: string): { raised: number; rest
 /** Share lost on top of the usual response: a year's raises count together, past what rivals are doing. */
 export const raiseLoss = (raised: number, x: number) => PRICE_OVERREACH * Math.max(0, Math.min(x, raised + x - PRICE_IN_LINE));
 
+/** All the unit volume a raise costs in time, if rivals sit still: the usual response plus the lost bids. */
+export const raiseVolumeLoss = (raised: number, x: number) => ENGINE.priceElasticityLong * x + raiseLoss(raised, x);
+
 /** The industrial R&D range (share of revenue), as the scoreboard flags it. */
 const RD_RANGE = [0.02, 0.045] as const;
 /** The opening card's levels: Electronics R&D trimmed into the range, or Industrial R&D cut to fund it. */
@@ -175,10 +178,7 @@ export const CARD_DEFS: Record<CardKind, CardDef> = {
       const cut = s.state.regime === 'recession';
       const steps = cut ? [-0.02, -0.04] : [0.02, 0.04, 0.06];
       const tired = cut ? { raised: 0, restedAt: null } : priceFatigue(s, c.unitId!);
-      const extra = (x: number) => {
-        const more = raiseLoss(tired.raised, x) - raiseLoss(0, x);
-        return more > 0.0005 ? ` Coming on top of the last raise, it costs ${pctText(more)} more of the unit’s volume.` : '';
-      };
+      const extra = (x: number) => (cut ? '' : ` Costs about ${Math.round(100 * raiseVolumeLoss(tired.raised, x))}% of the unit’s volume in all${tired.raised ? ', counting your last raise' : ''}, before rivals respond.`);
       return {
         title: cut ? `Cut ${u} prices?` : `Raise ${u} prices?`,
         subtitle: cut ? 'Rivals are discounting to hold volume.' : tired.raised ? `Up ${pctText(tired.raised)} in a year already. Customers are tired of raises.` : 'Input costs are up. Sales wants a list-price move.',
@@ -419,14 +419,14 @@ export const CARD_DEFS: Record<CardKind, CardDef> = {
         subtitle: 'Buy back stock, pay down debt or pay it out?',
         context: 'Cash above what operations need',
         headline: `Put ${amt} of spare cash to work`,
-        body: 'Idle cash earns little and the Street values it at a discount. Buybacks lift EPS per share. Paying down debt makes the next downturn easier to ride out.',
+        body: 'Idle cash earns little and the Street values it at a discount. Buybacks lift EPS. Paying down debt makes the next downturn easier to ride out.',
         question: 'How to use it',
         options: [
           { id: 'buyback', label: 'Buy back', action: `Buy back ${amt}`, note: `Retires about ${Math.round(((c.amount ?? 0) / (s.state.street.price * s.state.sharesOutstanding)) * 100)}% of shares at today’s price.` },
           { id: 'paydown', label: 'Repay debt', action: `Repay ${amt} of debt`, note: `Net debt / EBITDA is ${lev.toFixed(1)}x today.` },
           { id: 'special', label: 'Special div.', action: `Pay a ${amt} special dividend`, note: 'One-off. Doesn’t raise the regular dividend.' },
         ],
-        passLabel: 'Keep it',
+        passLabel: 'Keep the cash',
         passSummary: 'Cash kept on hand',
         voices: [
           {
