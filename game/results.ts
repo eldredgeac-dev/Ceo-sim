@@ -120,7 +120,8 @@ export function businessView(s: Session): BusinessView {
     ...ahead('morale', 'Morale, of 100', (x) => x.morale, (x) => `${Math.round(x)}`, whole),
   ];
 
-  const units = now.units.map((u): UnitRow => {
+  // A unit that was sold or spun off has no sales left to show.
+  const units = now.units.filter((u) => u.revenue > 0).map((u): UnitRow => {
     const a = ago.units.find((x) => x.id === u.id)!;
     const margin = (x: typeof u) => x.ebit / x.revenue;
     return {
@@ -256,8 +257,12 @@ function sumLines(s: Session, total: number): SumLine[] {
   const shown = recap.reduce((a, i) => a + i.epsNow!, 0);
   const past = older.reduce((a, i) => a + epsOf(i.effects.at(-1)!), 0);
   const [a, b, c] = roundToSum([shown, past, total - shown - past], total, 0.01) as [number, number, number];
+  // The biggest of the older ones by name, so a large sum never goes unexplained.
+  const now = (i: (typeof older)[number]) => epsOf(i.effects.at(-1)!);
+  const top = [...older].sort((x, y) => Math.abs(now(y)) - Math.abs(now(x)))[0];
+  const named = top && Math.abs(now(top)) >= CENT ? `Biggest: ${top.title}, ${quarterTag(top.quarter)} (${epsDelta(now(top))}). ` : '';
   const lines: SumLine[] = [{ id: 'listed', label: 'Choices on this screen', value: delta(a, epsDelta) }];
-  if (older.length) lines.push({ id: 'older', label: `${older.length} older choice${older.length === 1 ? '' : 's'}`, note: 'Made a year or more ago, or since ended. The Company tab lists each one.', value: delta(b, epsDelta) });
+  if (older.length) lines.push({ id: 'older', label: `${older.length} older choice${older.length === 1 ? '' : 's'}`, note: `${named}The Company tab lists each one.`, value: delta(b, epsDelta) });
   if (Math.abs(c) >= CENT) lines.push({ id: 'overlap', label: 'Where your choices overlap', note: 'Choices change each other, so together they do more or less than one at a time.', value: delta(c, epsDelta) });
   return lines.length > 1 ? lines : [];
 }

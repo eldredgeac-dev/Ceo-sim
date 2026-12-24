@@ -46,9 +46,11 @@ export interface EpsBridge {
 }
 
 /** After-tax cost per share of everything one-off: charges, impairments and one-off operating items. */
-const oneTimePerShare = (p: PeriodPoint) => ((p.charges + p.oneOffOpex) * (1 - p.taxRate) + p.impairment) / p.shares;
+const oneTimePerShare = (p: PeriodPoint) => ((p.charges + p.oneOffOpex) * (1 - p.taxRate) + p.impairment - (p.gain ?? 0)) / p.shares;
+/** Interest, and a listed unit's profit that goes to the public: both are paid out before you. */
+const interestOf = (p: PeriodPoint) => p.interest + (p.minority ?? 0);
 /** Pre-tax income without one-off items. */
-const corePretax = (p: PeriodPoint) => p.revenue - p.cogs - p.depreciation - p.rd - p.sga - p.interest;
+const corePretax = (p: PeriodPoint) => p.revenue - p.cogs - p.depreciation - p.rd - p.sga - interestOf(p);
 
 export interface UnitDrivers {
   id: string;
@@ -115,7 +117,7 @@ export function epsBridge(a: PeriodPoint, b: PeriodPoint): EpsBridge {
     ['grossMargin', (grossB - grossA - volume - acquisitions - price) * k],
     ['sga', (a.sga - b.sga) * k],
     ['rd', (a.rd - b.rd) * k],
-    ['interest', (a.interest - b.interest) * k],
+    ['interest', (interestOf(a) - interestOf(b)) * k],
     ['tax', ((a.taxRate - b.taxRate) * coreB) / a.shares],
     ['shares', netB / b.shares - netB / a.shares],
     ['oneTime', oneTimePerShare(a) - oneTimePerShare(b)],

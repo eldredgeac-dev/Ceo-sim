@@ -38,6 +38,9 @@ import {
   type Session,
 } from '../game/session';
 import { COMPANY } from '../game/session';
+import { BIDS, cfoPick, dealOutcome, diligence, fitPick, overpayOdds, payLimits, priceOf, setDealPick, type BidId, type DealPick } from '../game/mna';
+import { gone, setExit, type ExitPlan, type ExitRoute } from '../game/exits';
+import { capacity, loadAt, overBy, wholeLoad } from '../game/integration';
 
 /** One decision a player makes, with its options in the order the screen shows them. */
 export interface Player {
@@ -65,6 +68,12 @@ export interface Player {
   day?(s: Session): { metric: DayMetric; level: DayLevel }[];
   /** Midway, new targets in place of the old ones (null keeps them). */
   reset?(s: Session): { metric: DayMetric; level: DayLevel }[] | null;
+  /** A bid for the company on offer (default: pass). */
+  deal?(s: Session): DealPick | undefined;
+  /** Units to leave at the annual review, and how (default: none). */
+  exits?(s: Session): Record<string, ExitPlan>;
+  /** Looks at the finished game (tests and probes). */
+  onEnd?(s: Session): void;
   /** Whether the COO fills free strategy slots (default: on, as in the app). */
   autoStrategy?: boolean;
 }
@@ -110,6 +119,12 @@ export function playDay(s: Session, p: Player): Session {
   return again ? setDayPicks(s, again) : s;
 }
 
+/** The bot's exits at the annual review, and its bid for a company on offer. */
+export function playPortfolio(s: Session, p: Player): Session {
+  if (p.exits && isReviewQuarter(s.quarter)) for (const [id, x] of Object.entries(p.exits(s))) s = setExit(setPosture(s, id, 'exit'), id, x);
+  return p.deal && s.offer ? setDealPick(s, p.deal(s)) : s;
+}
+
 export function playGame(seed: number, p: Player): PlayResult {
   const rng = new Rng(seed * 7919 + 101);
   let s = newSession(seed, undefined, p.start);
@@ -121,6 +136,7 @@ export function playGame(seed: number, p: Player): PlayResult {
     if (p.team) s = setTeamOrders(s, p.team(s, rng));
     if (p.plan && isPlanQuarter(s.quarter)) s = setPlan(s, p.plan(s, rng));
     if (p.postures && isReviewQuarter(s.quarter)) for (const [id, x] of Object.entries(p.postures(s, rng))) s = setPosture(s, id, x);
+    s = playPortfolio(s, p);
     s = setOrders(s, p.orders(s, rng));
     s = playDay(s, p);
     for (const c of s.cards) {
@@ -134,6 +150,7 @@ export function playGame(seed: number, p: Player): PlayResult {
     s = finishCall(s, playCall(s, p, rng, answers));
     s = startNextQuarter(s);
   }
+  p.onEnd?.(s);
   const t = tenureTsr(s);
   const rates = ratePath(s);
   const moves = rates.slice(1).map((x, i) => x - rates[i]!);
@@ -415,14 +432,8 @@ export function onePlayer(name: string, rotate: boolean): Player {
 /** Deals only: none, about one a year (one bolt-on program at a time, and deals that fit), or as many as it can. */
 export function dealPlayer(name: string, pace: 'none' | 'steady' | 'stack'): Player {
   return {
-    ...deliberate({
-      name,
-      cards: (s, id, options) => {
-        const c = s.cards.find((x) => x.id === id)!;
-        if (c.kind !== 'acquisitionTarget') return readCard(s, id, options);
-        return pace === 'stack' ? 'full' : 'pass';
-      },
-    }),
+    ...deliberate({ name }),
+    ...(pace === 'stack' ? { deal: buyAll('ask') } : {}),
     autoStrategy: false,
     orders: (s) => {
       const none: Orders = { start: [], scale: [], kill: [] };
@@ -434,6 +445,27 @@ export function dealPlayer(name: string, pace: 'none' | 'steady' | 'stack'): Pla
     },
   };
 }
+
+// ------------------------------------------------------------------ whole companies and exits (M7)
+
+/** Bids for every company that comes up, at a fixed level, paid the CFO's way or all in stock. */
+export const buyAll = (bid: BidId, stock = false) => (s: Session): DealPick => (stock ? fitPick(s, s.offer!, { bid, cash: 0, stock: 1, earnout: 0 }) : cfoPick(s, s.offer!, bid));
+
+/** Buys on the read: the highest bid the execs' ranges still support, if the team can carry it. */
+export function buyOnRead(s: Session): DealPick | undefined {
+  const o = s.offer!;
+  const load = wholeLoad(s, o.size === 'tuckIn', o.revenue);
+  if (overBy(loadAt([...s.deals, { quarter: s.quarter, unitId: '', price: 0, revenue: 0, load }], s.quarter), capacity(s)) > 0.45) return undefined;
+  const d = diligence(s, o);
+  const bid = (['top', 'ask', 'low'] as BidId[]).find((b) => overpayOdds(d, priceOf(o, b)) < 0.4);
+  return bid && cfoPick(s, o, bid);
+}
+
+/** Leaves one unit one way in a given year. */
+export const leaveUnit = (unit: (s: Session) => string, route: ExitRoute, cut: boolean, quarter = 4) => (s: Session): Record<string, ExitPlan> => {
+  const id = unit(s);
+  return s.quarter === quarter && !gone(s, id) ? { [id]: { route, cut, use: 'buyback' } } : {};
+};
 
 export function deliberate(opts: { day?: Player['day']; name?: string; call?: CallStyle; guide?: GuideId | 'deliberate'; cards?: (s: Session, cardId: string, options: string[], rng: Rng) => string; plan?: PlanRule | null; team?: TeamRule; postures?: PostureRule } = {}): Player {
   const style = opts.call ?? 'deliberate';
@@ -464,7 +496,7 @@ export function deliberate(opts: { day?: Player['day']; name?: string; call?: Ca
 /** A posture rule: what each unit's posture should be at the annual review. */
 export type PostureRule = (s: Session) => Postures;
 
-const everyUnit = (f: (id: string, s: Session) => Postures[string]): PostureRule => (s) => Object.fromEntries(COMPANY.units.map((u) => [u.id, f(u.id, s)]));
+const everyUnit = (f: (id: string, s: Session) => Postures[string]): PostureRule => (s) => Object.fromEntries(COMPANY.units.filter((u) => !gone(s, u.id)).map((u) => [u.id, f(u.id, s)]));
 
 /** The careful player's review: each unit by its own stage and margin, as the exec on its card advises. */
 export const textbookPostures: PostureRule = everyUnit((id, s) => buAdvice(s, id).posture);
@@ -781,6 +813,10 @@ export function playerReport(games: number, seedBase: number, done: Map<string, 
   const repeat = run(onePlayer('Same program again and again', false));
   const rotate = run(onePlayer('A different program each time', true));
   const deals = [run(dealPlayer('No deals', 'none')), run(dealPlayer('About one deal a year', 'steady')), run(dealPlayer('Stacking deals', 'stack'))];
+  const readDeals = run({ ...deliberate({ name: 'Buy on the read' }), deal: buyOnRead });
+  const allDeals = run({ ...deliberate({ name: 'Buy everything' }), deal: buyAll('ask') });
+  const wholeSet = [{ name: 'Never buy', rs: ref.rs }, readDeals, allDeals];
+  const exitSet = [{ name: 'Keep every unit', rs: ref.rs }, ...(['sell', 'spin', 'ipo'] as const).map((r) => run({ ...deliberate({ name: `Consumer in Year 2: ${r}` }), exits: leaveUnit(() => 'consumer', r, true) }))];
   const noPrograms = run({ ...deliberate({ name: 'No programs' }), orders: () => ({ start: [], scale: [], kill: [] }) });
   const keep = openings[0]!.rs;
   const cons = rules.find((x) => x.name === 'Always conservative')!.rs;
@@ -812,6 +848,9 @@ export function playerReport(games: number, seedBase: number, done: Map<string, 
     steadyDealsEdge: playStats('', deals[1]!.rs).meanEdge - playStats('', deals[0]!.rs).meanEdge,
     stackDealsWin: headToHead(deals[2]!.rs, deals[1]!.rs),
     stackDealsEdge: playStats('', deals[2]!.rs).meanEdge - playStats('', deals[0]!.rs).meanEdge,
+    readDealsEdge: playStats('', readDeals.rs).meanEdge - playStats('', ref.rs).meanEdge,
+    allDealsWin: headToHead(allDeals.rs, ref.rs),
+    exitDominant: dominantOf(exitSet) ? 1 : 0,
     dayStretchEdge: playStats('', ref.rs).meanEdge - playStats('', dayRules[0]!.rs).meanEdge,
     dayConservativeEdge: playStats('', ref.rs).meanEdge - playStats('', dayRules[1]!.rs).meanEdge,
     // Only a fixed rule counts: setting targets on the odds is meant to be the best way.
@@ -855,6 +894,8 @@ export function playerReport(games: number, seedBase: number, done: Map<string, 
     depth: [
       { title: 'Programs one at a time', rows: [repeat, rotate] },
       { title: 'Acquisitions', rows: deals },
+      { title: 'Whole companies', rows: wholeSet },
+      { title: 'Leaving a unit', rows: exitSet },
       { title: 'Investor Day', rows: daySet },
     ].map((x) => ({ title: x.title, rows: x.rows.map((y) => ({ stats: playStats(y.name, y.rs), h2h: headToHead(y.rs, x.rows[0]!.rs) })) })),
     drivers,

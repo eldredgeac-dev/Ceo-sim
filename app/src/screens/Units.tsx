@@ -2,6 +2,9 @@ import { useMemo } from 'react';
 import { COMPANY, forecast, type Session } from '../../../game/session';
 import { POSTURES, STAGE_LABEL, buAdvice, buStats, budgetShift, isReviewQuarter, postureDef, postureFit, stageNow, type BuStats, type Posture } from '../../../game/bu';
 import { money, moneyDelta, multiple, pct, pctDelta, quarterLabel, quarterTag } from '../../../game/format';
+import { exitLines, leftover, leftoverCost, setExit, type ExitPlan } from '../../../game/exits';
+import { heldUnits } from '../../../engine/portfolio';
+import { ExitPanel } from '../components/ExitPanel';
 import { Icon, Voice } from '../components/bits';
 
 function Stats({ b }: { b: BuStats }) {
@@ -30,6 +33,7 @@ export function UnitCards({ session, onReview }: { session: Session; onReview: (
   const s = session;
   const stats = useMemo(() => buStats(s.state), [s]);
   const open = s.phase === 'briefing' && isReviewQuarter(s.quarter);
+  const gone = exitLines(s);
   return (
     <>
       <h2>Business units</h2>
@@ -51,12 +55,23 @@ export function UnitCards({ session, onReview }: { session: Session; onReview: (
             <div className="small muted bu-foot">
               {pct(b.share)} of revenue. {Math.abs(u.priceIndex - 1) < 0.0005 ? 'Prices are where you found them.' : `Prices ${pctDelta(u.priceIndex - 1)} since you started.`} Posture: <strong data-testid="bu-posture">{postureDef(posture).label}</strong>
               {book.since >= 0 && posture === book.posture ? ` since ${quarterTag(book.since)}` : ''}
-              {posture === 'exit' ? ', flagged for sale' : ''}.
+              {posture === 'exit' ? ', and still yours' : ''}.
+              {s.state.minority?.unitId === b.id ? ` The public owns ${pct(s.state.minority.share)} of it.` : ''}
             </div>
           </div>
         );
       })}
-      <p className="small muted">Last four quarters; growth is the latest quarter against a year ago. Margin and ROIC are before corporate costs. Capital is plant per $1 of sales. “Street pays” is the EV/EBITDA multiple of the unit on its own.</p>
+      {gone.length ? (
+        <div className="panel" data-testid="exits-done">
+          {gone.map((x) => (
+            <div className="impact-row" key={`${x.unitId}-${x.quarter}`}>
+              <span>{x.text}</span>
+              <span className="muted nowrap">{quarterTag(x.quarter)}</span>
+            </div>
+          ))}
+        </div>
+      ) : null}
+      <p className="small muted">Last four quarters; growth is the latest quarter against a year ago, deals included. Margin and ROIC are before corporate costs. Capital is plant per $1 of sales. “Street pays” is the EV/EBITDA multiple of the unit on its own.</p>
       {open ? (
         <button className="card-link" onClick={onReview} data-testid="bu-review-link">
           <div>
@@ -72,16 +87,24 @@ export function UnitCards({ session, onReview }: { session: Session; onReview: (
   );
 }
 
+/** The exits about to happen, for the button: "sell Consumer". */
+function leaving(s: Session): string {
+  const verbs = { sell: 'sell', spin: 'spin off', ipo: 'list part of' } as const;
+  return heldUnits(s.state)
+    .flatMap((u) => (s.postures[u.id] === 'exit' && s.exits[u.id] ? [`${verbs[s.exits[u.id]!.route]} ${COMPANY.units.find((x) => x.id === u.id)!.short}`] : []))
+    .join(', ');
+}
+
 const plus = (x: number) => (Math.abs(x) < 0.5 ? 'no change' : moneyDelta(x));
 
 /** The annual business-unit review: a posture for each unit. */
-export function UnitReview({ session, onBack, onSet }: { session: Session; onBack: () => void; onSet: (unitId: string, p: Posture) => void }) {
+export function UnitReview({ session, onBack, onSet, onSession }: { session: Session; onBack: () => void; onSet: (unitId: string, p: Posture) => void; onSession: (s: Session) => void }) {
   const s = session;
   const stats = useMemo(() => buStats(s.state), [s.state]);
   // A year of EPS with the postures as set, against every unit on Maintain.
   const eps = useMemo(() => {
     const flat = Object.fromEntries(COMPANY.units.map((u) => [u.id, 'maintain' as const]));
-    const base = forecast({ ...s, postures: flat }, s.cards).eps4;
+    const base = forecast({ ...s, postures: flat, exits: {}, cutLeftover: undefined }, s.cards).eps4;
     return forecast(s, s.cards).eps4 / base - 1;
   }, [s]);
   return (
@@ -121,18 +144,28 @@ export function UnitReview({ session, onBack, onSet }: { session: Session; onBac
                 ))}
               </div>
               <p className="small">{def.blurb}</p>
-              {fit ? (
+              {posture === 'exit' ? <ExitPanel session={s} unitId={b.id} name={b.name} onExit={(x: ExitPlan | undefined) => onSession(setExit(s, b.id, x))} /> : null}
+              {fit && posture !== 'exit' ? (
                 <p className={`small ${fit.good ? 'gain' : 'loss'}`} data-testid="posture-fit">
                   {fit.text}
                 </p>
               ) : null}
-              <p className="small muted bu-foot" data-testid="budget-shift">
+              {posture === 'exit' || posture === 'maintain' ? null : <p className="small muted bu-foot" data-testid="budget-shift">
                 A year, against Maintain: R&amp;D {plus(x.rd)}, capex {plus(x.capex)}, marketing {plus(x.marketing)}
                 {x.charge && s.book[b.id]!.posture !== 'fix' ? `, and a ${money(x.charge)} charge this quarter` : ''}.
-              </p>
+              </p>}
             </section>
           );
         })}
+        {leftover(s) > 1 ? (
+          <section className="panel bu-card" data-testid="leftover">
+            <div className="unit-head">Leftover overhead</div>
+            <p className="small">You still pay {money(leftover(s))} a year for head-office work that belonged to a unit you no longer own.</p>
+            <button className="seg exit-cut" aria-pressed={!!s.cutLeftover} onClick={() => onSession({ ...s, cutLeftover: s.cutLeftover ? undefined : true })} data-testid="cut-leftover">
+              {s.cutLeftover ? '✓ ' : ''}Cut it for {money(leftoverCost(s))}
+            </button>
+          </section>
+        ) : null}
         <div className="panel impact-row bu-total">
           <span>EPS, next 4 quarters, against all on Maintain</span>
           <strong className={eps >= 0.0005 ? 'gain' : eps <= -0.0005 ? 'loss' : ''} data-testid="review-eps">
@@ -142,7 +175,7 @@ export function UnitReview({ session, onBack, onSet }: { session: Session; onBac
       </div>
       <div className="btn-single">
         <button className="btn btn-primary" style={{ width: '100%' }} onClick={onBack} data-testid="review-done">
-          Lock in for the year
+          {leaving(s) ? `Lock in, and ${leaving(s)}` : 'Lock in for the year'}
         </button>
       </div>
     </>

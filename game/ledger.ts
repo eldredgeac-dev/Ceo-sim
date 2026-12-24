@@ -34,8 +34,8 @@ export const epsOf = (e: Effect): number => e.slice(0, PARTS.length).reduce((a, 
 export const noEffect = (): Effect => Array.from({ length: EFFECT_SIZE }, () => 0);
 export const plus = (a: Effect, b: Effect, sign = 1): Effect => a.map((x, i) => x + sign * b[i]!);
 
-/** The quarter without one-time charges: adjusted EPS. */
-const adjusted = (p: PeriodPoint): PeriodPoint => ({ ...p, charges: 0, impairment: 0, eps: p.adjustedEps });
+/** The quarter without one-time charges, or the gain on a unit sold: adjusted EPS. */
+const adjusted = (p: PeriodPoint): PeriodPoint => ({ ...p, charges: 0, impairment: 0, gain: 0, eps: p.adjustedEps });
 export const grossProfit = (p: PeriodPoint) => p.revenue - p.cogs;
 export const operatingProfit = (p: PeriodPoint) => grossProfit(p) - p.depreciation - p.rd - p.sga - p.oneOffOpex;
 
@@ -125,7 +125,7 @@ const sameStart = (r: Runs, s: Session) => r.seed === s.seed && r.history.length
 function advance(r: Runs, s: Session, key: string, from: number, m: Mutation): Session {
   let run = r.by.get(key);
   if (!run) run = playLogged(r.briefings[from]!, s.history[from]!, m);
-  while (run.quarter < s.quarter) run = playLogged(startNextQuarter(run, s.history[run.quarter]!.cards), s.history[run.quarter]!, m);
+  while (run.quarter < s.quarter) run = playLogged(startNextQuarter(run, s.history[run.quarter]!), s.history[run.quarter]!, m);
   r.by.set(key, run);
   return run;
 }
@@ -134,7 +134,7 @@ function advance(r: Runs, s: Session, key: string, from: number, m: Mutation): S
 function runsFor(s: Session): Runs {
   const r: Runs = runs && sameStart(runs, s) ? { ...runs, by: new Map(runs.by), plans: new Map(runs.plans), briefings: [...runs.briefings] } : { seed: s.seed, history: [], briefings: [], actual: undefined as unknown as Session, by: new Map(), plans: new Map() };
   for (let q = r.history.length; q < s.quarter; q++) {
-    const b = q === 0 ? newSession(s.seed, s.history[0]!.cards, { bonds: !!s.state.bonds }) : startNextQuarter(r.actual, s.history[q]!.cards);
+    const b = q === 0 ? newSession(s.seed, s.history[0]!.cards, { bonds: !!s.state.bonds }) : startNextQuarter(r.actual, s.history[q]!);
     r.briefings.push(b);
     r.actual = playLogged(b, s.history[q]!);
   }

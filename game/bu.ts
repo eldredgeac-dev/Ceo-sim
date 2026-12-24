@@ -4,6 +4,7 @@
  * R&D, capex and marketing budgets at once, and its growth and margin slowly, through the same engine
  * levers as everything else. Exit only flags the unit for sale: divestitures come with a later milestone.
  */
+import { unitGoodwill } from '../engine/portfolio';
 import { industrialCompany as COMPANY, defaultEngineParams as ENGINE, defaultStreetParams as STREET } from '../data/industrial';
 import { rdGrowthBoost } from '../engine/accounting';
 import { clamp } from '../engine/metrics';
@@ -71,7 +72,7 @@ export const POSTURES: PostureDef[] = [
     trend: flat(-0.006),
     margin: flat(0.006),
   },
-  { id: 'exit', label: 'Exit', blurb: 'Flags the unit for sale. Runs as Maintain for now: selling or spinning it off comes in a later update.', rd: 1, capex: 1, marketing: 1, trend: flat(0), margin: flat(0) },
+  { id: 'exit', label: 'Exit', blurb: 'Sell it, spin it off to your holders, or list part of it.', rd: 1, capex: 1, marketing: 1, trend: flat(0), margin: flat(0) },
 ];
 export const postureDef = (id: Posture) => POSTURES.find((p) => p.id === id)!;
 
@@ -184,11 +185,12 @@ export function buStats(state: CompanyState): BuStats[] {
   const working = b.receivables + b.inventory - b.payables;
   const ebitdaTotal = state.trailing.slice(-4).reduce((a, t) => a + t.adjEbitda, 0);
   const at = (p: { units: UnitPoint[] }, id: string) => p.units.find((u) => u.id === id)!;
-  return state.units.map((u, i) => {
+  return state.units.flatMap((u, i) => {
+    if (u.gone) return [];
     const revenue = ttmUnit(state, u.id, 'revenue');
     const share = revenue / Math.max(1e-9, total);
     const plant = (b.ppe * plantNeed[i]!) / Math.max(1e-9, plantTotal);
-    const capital = plant + (working + b.goodwill) * share;
+    const capital = plant + working * share + unitGoodwill(state, u.id, share);
     const ebit = ttmUnit(state, u.id, 'ebit');
     const part = state.street.parts.find((x) => x.id === u.id);
     const multiple = companyMultiple(state) + (part?.spread ?? 0) - state.street.valuation.mix;
@@ -273,6 +275,10 @@ export function applyBook(book: BuBook, state: CompanyState, d: Decisions, quart
   for (const u of state.units) {
     const b = book[u.id];
     if (!b) continue;
+    if (u.gone) {
+      next[u.id] = b;
+      continue;
+    }
     const def = postureDef(b.posture);
     const trend = b.trend + TREND_SPEED * (def.trend[b.stage] - b.trend);
     const goal = marginGoal(state, u.id, b.posture, b.stage);
@@ -343,4 +349,4 @@ export function buAdvice(s: Session, id: string): { who: Role; posture: Posture;
 export const samePostures = (a: Postures, b: Postures) => Object.keys(b).every((id) => a[id] === b[id]);
 
 /** Postures in a line: "Industrial maintain, Electronics invest". */
-export const postureSummary = (p: Postures) => COMPANY.units.map((u) => `${u.short}: ${postureDef(p[u.id] ?? 'maintain').label.toLowerCase()}`).join(', ');
+export const postureSummary = (p: Postures, held: string[] = COMPANY.units.map((u) => u.id)) => COMPANY.units.filter((u) => held.includes(u.id)).map((u) => `${u.short}: ${postureDef(p[u.id] ?? 'maintain').label.toLowerCase()}`).join(', ');

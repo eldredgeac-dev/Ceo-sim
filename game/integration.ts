@@ -7,6 +7,7 @@
 import { add, later, morale, shock, talent, type Fx } from './fx';
 import { ROLES, ROLE_INFO, type Role } from './execs';
 import type { CardState, Session } from './session';
+import type { Whole } from './mna';
 
 export interface Deal {
   /** Quarter it closed. */
@@ -17,6 +18,8 @@ export interface Deal {
   revenue: number;
   /** Load it put on the team the quarter it closed. */
   load: number;
+  /** A whole company, bought on the deal screen (mna.ts). */
+  whole?: Whole;
 }
 
 /** Quarters until a deal is fully integrated and its load is gone. */
@@ -33,6 +36,12 @@ const MAX_OVER = 1.5;
 export function dealLoad(s: Session, revenue: number): number {
   const company = s.state.units.reduce((a, u) => a + 4 * u.quarterlyRevenue, 0);
   return Math.round(Math.min(90, 42 + (1500 * revenue) / Math.max(1, company)));
+}
+
+/** Load of a whole company. A mid-size one fills an ordinary team by itself; a transformational one is more than it can carry. */
+export function wholeLoad(s: Session, small: boolean, revenue: number): number {
+  const company = s.state.units.reduce((a, u) => a + 4 * u.quarterlyRevenue, 0);
+  return small ? dealLoad(s, revenue) : Math.round(Math.min(155, 62 + (330 * revenue) / Math.max(1, company)));
 }
 
 /** What is still being integrated in a quarter. */
@@ -92,8 +101,7 @@ export function integrationDrag(fx: Fx): void {
 }
 
 /** What a card's option would buy, for the meter on the decision screen. */
-export function cardDeal(s: Session, c: CardState, choice: string): number | null {
-  if (c.kind === 'acquisitionTarget' && (choice === 'full' || choice === 'low')) return dealLoad(s, c.amount ?? 0);
+export function cardDeal(c: CardState, choice: string): number | null {
   if (c.kind === 'supplierDistress' && choice === 'buy') return SUPPLIER_LOAD;
   return null;
 }

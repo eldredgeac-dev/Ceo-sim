@@ -6,8 +6,8 @@
  * The three levels are what companies like this one usually manage, not a forecast of yours: whether
  * your plan gets there is the CFO's read, and the reason to pick one measure over another.
  */
-import { ttmEbitda } from '../engine/metrics';
-import type { QuarterRecord } from '../engine/types';
+import { restatedEps, ttmEbitda } from '../engine/metrics';
+import type { CompanyState, QuarterRecord } from '../engine/types';
 import { zeroShocks } from '../engine/macro';
 import { firstName, hasTrait, normalOf, uniformOf, seat, type Role } from './execs';
 import { leanOf, skillOf } from './forecasts';
@@ -125,7 +125,40 @@ export function readMetrics(year: QuarterRecord[]): Record<DayMetric, number> {
     roic: (op * (1 - COMPANY.taxRate)) / Math.max(1, b.debt + b.totalEquity - b.cash),
   };
 }
-export const metricsNow = (s: Session) => readMetrics(s.records.slice(-4));
+/** The same over the last year, with businesses bought or sold since counted as if they always (or never) were part of it. */
+export function metricsNow(s: Session): Record<DayMetric, number> {
+  const m = readMetrics(s.records.slice(-4));
+  const pf = s.state.trailing.slice(-4).flatMap((t) => (t.pf ? [t.pf] : []));
+  if (!pf.length) return m;
+  const units = pf.flatMap((x) => Object.values(x.units));
+  const revenue = m.revenue + units.reduce((a, u) => a + u.revenue, 0);
+  const op = m.margin * m.revenue + units.reduce((a, u) => a + u.ebitda, 0);
+  return { ...m, revenue, margin: op / Math.max(1, revenue), eps: m.eps + pf.reduce((a, x) => a + x.eps, 0), roic: (m.roic * op) / Math.max(1, m.margin * m.revenue) };
+}
+
+/**
+ * A deal or an exit changes what your targets describe, so the Street restates them: growth, margin, EPS
+ * and ROIC move by what the business bought or sold does to the last year's numbers. Debt is your own
+ * choice, so the leverage target stands. A change late in the last year only counts for the quarters left.
+ */
+export function restateDay(b: DayBook, before: CompanyState, after: CompanyState, quarter: number): DayBook {
+  const d = b.now;
+  if (!d || before === after) return b;
+  const read = (s: CompanyState) => {
+    const t = s.trailing.slice(-4);
+    const revenue = t.reduce((a, x) => a + x.revenue, 0);
+    const op = t.reduce((a, x) => a + x.adjEbitda, 0) - 0.1 * s.balance.ppe;
+    return { revenue, margin: op / Math.max(1, revenue), eps: restatedEps(s), roic: (op * (1 - COMPANY.taxRate)) / Math.max(1, s.balance.debt + s.balance.totalEquity - s.balance.cash) };
+  };
+  const [x, y] = [read(before), read(after)];
+  const k = Math.min(1, (d.due - quarter + 1) / 4);
+  const move = (m: DayMetric, v: number) => {
+    if (m === 'leverage' || m === 'fcf') return v;
+    return DAY[m].growth ? v * (1 + k * (y[m] / Math.max(0.01, x[m]) - 1)) : v + k * (y[m] - x[m]);
+  };
+  const start = Object.fromEntries(DAY_METRICS.map((m) => [m, move(m, d.start[m])])) as Record<DayMetric, number>;
+  return { ...b, now: { ...d, start, targets: d.targets.map((t) => ({ ...t, aim: move(t.metric, t.aim), goal: move(t.metric, t.goal) })) } };
+}
 
 // ------------------------------------------------------------------ the calendar
 

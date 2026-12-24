@@ -121,6 +121,22 @@ unless the CFO's read says it won't hold (more cushion) or isn't needed (none), 
 | Deliberate play vs the same play with no strategic programs (same-seed win rate) | ≥ 60% | Unsourced: core pass target (programs pay) |
 | Opening R&D card: an answer that dominates the others (same test) | none | Unsourced: design target (§16) |
 
+## M&A and spin-offs
+
+What the deal and exit rules in `game/mna.ts`, `game/exits.ts` and `data/industrial.ts` are set from. `tests/mna.test.ts`
+checks the ones marked *tested*. Section numbers are those of `research/gemini-benchmarks.md`.
+
+| Measure | Real companies | In the game |
+|---|---|---|
+| Premium over the target's own value | about 36% | mean 36%, from 8% to 75% |
+| Price / EBITDA | 10.4x median | 11.2x median at the ask, mostly 9x to 14x |
+| Deals offered | 1–4 a year | 1–3 tuck-ins a year, others rarer (*tested*) |
+| Buyer's stock on an all-cash deal | +0.4% | +0.6% median for the payment, +0.3% to +1.1% (*tested*) |
+| Buyer's stock on an all-stock deal | −1.5%, to −4% | −2.5% median for the payment, −1.1% to −4.8% by credibility (*tested*) |
+| Deals that end badly for the buyer | 70–90% | buying everything loses in 78% of games |
+| Conglomerate discount | 5–10%, up to 65% smaller in recessions | 7%, 65% smaller |
+| Spun-off company, first year | median +4.9%, mean +29.5% | median +5%, long tail (news only) |
+
 ## Strategy depth
 
 Measured on the same Quick Play games. Each group plays everything else the same way and differs only in how it picks
@@ -132,6 +148,9 @@ programs, how often it buys companies, or how it sets Investor Day targets.
 | About one deal a year vs none: mean TSR edge gained | ≥ −0.5 pts/yr | Unsourced: design target (§7.3, fine at normal capacity) |
 | Stacking deals vs about one a year (same-seed win rate) | ≤ 40% | Unsourced: design target (§7.3, usually hurts) |
 | Stacking deals vs none: mean TSR edge gained | ≤ 0 | Unsourced: design target (§7.3) |
+| Buying companies on the execs' read vs never: mean TSR edge gained | ≥ −0.3 pts/yr | Unsourced: design target (§7, a good read should not lose) |
+| Buying every company vs never buying (same-seed win rate) | ≤ 35% | §10: 70–90% of acquirers end up worse off |
+| Leaving a unit: ways that dominate (keep, sell, spin off, list part) | 0 | Unsourced: design target (§7.4) |
 | Investor Day: realistic targets over always stretch, and over always conservative, mean TSR edge gained | ≥ 0 each | Unsourced: design target (§10) |
 | Investor Day: "always stretch" or "always conservative" dominates | none | Unsourced: design target (§10) |
 
@@ -205,6 +224,11 @@ These are places where a target departs from the research or the research is not
    (65%) and doesn't chase boom-period rates (82–85%).
 
 ## Change log
+
+- M7 (GAME_DESIGN.md §7): added "M&A and spin-offs" (the numbers were only in the research file until now) and three checks
+  under Strategy depth. No existing target changed. The "acquisition target" card left the deck.
+  Open: guiding on the CFO's read against always conservative measured 59.3% over 300 games, just under its 60% target
+  (63.3% before). The sampling error is about 3 points, so it may be luck; watch it at the next balance work.
 
 - Feel pass before M6 (GAME_DESIGN.md §16): no target changed. A miss costs only the part the rivals didn't share, and low credibility comes
   back faster (`credibilityMissFloor`, `credibilityLowStart`, `credibilityLowBoost`), so a miss costs a little more (`credibilityMissRate`)

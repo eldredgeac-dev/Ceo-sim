@@ -34,6 +34,7 @@ const RETURN: Record<string, { fired?: Name; not?: Name }> = {
   esgDelivers: { fired: 'holders’ support for the climate plan' },
   promiseDue: { fired: 'the margin target you hit' },
   goodwillTest: { fired: (u) => `the write-off of the ${u} deal` },
+  priceTest: { fired: (u) => `the write-off of the ${u} deal` },
   safetyRegulator: { fired: (u) => `the ${u} safety fine` },
   greenDemand: { fired: 'demand for the bio-based line' },
   taxRuling: { fired: 'the lost tax case' },

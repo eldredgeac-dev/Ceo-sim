@@ -5,6 +5,7 @@
  * Many choices schedule a consequence that comes back one to four quarters later (consequences.ts).
  */
 import { industrialCompany as COMPANY } from '../data/industrial';
+import { heldUnits } from '../engine/portfolio';
 import { Rng } from '../engine/rng';
 import { netDebt, ttmEbitda } from '../engine/metrics';
 import type { CardOption, CardView } from './cards';
@@ -14,7 +15,6 @@ import { mainRival, moveIn, peerTsr, rivalSpec } from './rivals';
 import type { CardState, Session } from './session';
 import { money } from './format';
 import { nameIn, possessive } from './execs';
-import { buy } from './integration';
 
 /** Balanced categories for the situational deck (core pass 2). */
 export type Category = 'customers' | 'supply' | 'people' | 'product' | 'competitors' | 'legal' | 'finance' | 'opportunity';
@@ -46,7 +46,6 @@ export interface EventDef {
 
 /** The key input each unit buys, and the kind of small maker that fits it. */
 const INPUT: Record<string, string> = { industrial: 'resin', electronics: 'specialty film', consumer: 'packaging' };
-const BOLT_ON: Record<string, string> = { industrial: 'sealants', electronics: 'optical films', consumer: 'home-care products' };
 export const unitName = (id?: string) => COMPANY.units.find((u) => u.id === id)?.name ?? '';
 export const unitShort = (id?: string) => COMPANY.units.find((u) => u.id === id)?.short ?? '';
 /** Annual revenue of one of the player's units. */
@@ -62,15 +61,18 @@ export const unitHealth = (s: Session, id?: string) => s.state.units.find((u) =>
 export function pickUnit(s: Session, rng: Rng): string {
   const total = totalRevenue(s);
   let x = rng.next() * total;
-  for (const u of s.state.units) {
+  for (const u of heldUnits(s.state)) {
     x -= 4 * u.quarterlyRevenue;
     if (x <= 0) return u.id;
   }
-  return s.state.units[0]!.id;
+  return heldUnits(s.state)[0]!.id;
 }
 
+/** That unit while you own it, else the first you do. */
+export const ownedOr = (s: Session, id: string) => (heldUnits(s.state).find((u) => u.id === id) ?? heldUnits(s.state)[0]!).id;
+
 export function setUnitAndRival(s: Session, c: CardState, rng: Rng, unitId?: string) {
-  c.unitId = unitId ?? pickUnit(s, rng);
+  c.unitId = unitId ? ownedOr(s, unitId) : pickUnit(s, rng);
   c.rivalId = mainRival(s.rivals, c.unitId, rng).id;
 }
 
@@ -115,7 +117,7 @@ export const EVENT_DEFS: Record<string, EventDef> = {
     category: 'customers',
     weight: (s) => {
       if (moveIn(s.rivals, 'courting', s.quarter - 1)) return 7;
-      const raised = s.state.units.some((u) => u.priceIndex > 1.04);
+      const raised = s.state.units.some((u) => !u.gone && u.priceIndex > 1.04);
       return 0.9 + (raised ? 1.5 : 0) + (s.state.regime === 'recession' ? 0.8 : 0);
     },
     setup: (s, c, rng) => {
@@ -199,9 +201,9 @@ export const EVENT_DEFS: Record<string, EventDef> = {
   qualityDefect: {
     group: 'event',
     category: 'product',
-    weight: (s) => 0.5 + 3 * (1 - Math.min(...s.state.units.map((u) => u.health))),
+    weight: (s) => 0.5 + 3 * (1 - Math.min(...heldUnits(s.state).map((u) => u.health))),
     setup: (s, c, rng) => {
-      const worst = [...s.state.units].sort((a, b) => a.health - b.health)[0]!;
+      const worst = [...heldUnits(s.state)].sort((a, b) => a.health - b.health)[0]!;
       setUnitAndRival(s, c, rng, rng.next() < 0.6 ? worst.id : undefined);
     },
     view: (s, c) =>
@@ -875,51 +877,6 @@ export const EVENT_DEFS: Record<string, EventDef> = {
     },
   },
 
-  acquisitionTarget: {
-    group: 'event',
-    category: 'opportunity',
-    weight: (s) => (s.quarter >= 1 ? 0.5 + (leverage(s) < 2 ? 0.6 : 0) : 0),
-    setup: (s, c, rng) => {
-      setUnitAndRival(s, c, rng);
-      c.amount = Math.round((0.06 * ua(s, c.unitId)) / 10) * 10; // target's annual revenue
-      c.roll = rng.next();
-    },
-    view: (s, c) => {
-      const rev = c.amount ?? 0;
-      return view({
-        title: 'A bolt-on is for sale',
-        subtitle: `${money(rev)} of revenue. ${rivalName(s, c)} is bidding.`,
-        context: 'Deal: borrow to buy',
-        headline: `Buy a ${money(rev)}-revenue ${unitShort(c.unitId).toLowerCase()} business`,
-        body: `A family-owned maker of specialty ${BOLT_ON[c.unitId ?? ''] ?? 'coatings'} is selling. It earns about 20% EBITDA margins and fits ${unitName(c.unitId)}. ${rivalName(s, c)} has made an offer. You’d fund it with debt.`,
-        question: 'Your offer',
-        options: [
-          opt('full', `Pay ${money(2.4 * rev)}`, `Offer ${money(2.4 * rev)} (12x EBITDA)`, 'Wins it. Adds revenue and leverage now; integration has its own risks.'),
-          opt('low', `Bid ${money(1.9 * rev)}`, `Offer ${money(1.9 * rev)} (9.5x EBITDA)`, `Cheaper if it works, but ${rivalName(s, c)} may outbid you. The forecast shows a win.`),
-        ],
-        pass: ['Pass', `Left to ${rivalName(s, c)}`],
-        voices: [
-          ['cfo', 'At 12 times we pay for all the synergies up front. At 9.5 we keep them.'],
-          ['coo', 'They make what we make, better. If they go to a rival, we’ll be competing with them for years.'],
-        ],
-      });
-    },
-    apply: (fx, c, choice) => {
-      const u = c.unitId!;
-      const rev = c.amount ?? 0;
-      const win = choice === 'full' || (choice === 'low' && (fx.preview || (c.roll ?? 1) < 0.45));
-      if (win) {
-        const priceTag = (choice === 'full' ? 2.4 : 1.9) * rev;
-        buy(fx, u, priceTag, rev);
-        add(fx, 'opex', amt(fx.s, 8));
-        toRival(fx, c.rivalId, u, 0, 'lostBusiness');
-      } else {
-        fx.rivals.push({ rivalId: c.rivalId!, unitId: u, acquisition: { price: 2.1 * rev, annualRevenue: rev }, move: 'acquired' });
-        if (choice === 'low') flag(fx, 'lostDeal', fx.s.quarter);
-      }
-    },
-  },
-
   stimulus: {
     group: 'event',
     category: 'opportunity',
@@ -1026,7 +983,7 @@ export const EVENT_DEFS: Record<string, EventDef> = {
     category: 'product',
     weight: (s) => 0.5 + (Object.values(s.policy.rd).some((x) => x > 1.1) || Object.values(s.book).some((b) => b.posture === 'invest') ? 1.2 : 0),
     setup: (s, c, rng) => {
-      const best = [...s.state.units].sort((a, b) => b.capability / b.quarterlyRevenue - a.capability / a.quarterlyRevenue)[0]!;
+      const best = [...heldUnits(s.state)].sort((a, b) => b.capability / b.quarterlyRevenue - a.capability / a.quarterlyRevenue)[0]!;
       setUnitAndRival(s, c, rng, rng.next() < 0.6 ? 'electronics' : best.id);
     },
     view: (s, c) =>

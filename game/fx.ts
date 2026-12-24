@@ -63,10 +63,12 @@ export interface Fx {
   wf: WorkforceFx;
   /** Businesses bought this quarter (integration.ts). */
   deals: Deal[];
+  /** Savings that arrived this quarter from earlier deals ($M a year), by their place in Session.deals. */
+  savings: Record<number, number>;
 }
 
 /** An empty set of effects for a quarter. */
-export const newFx = (s: Session, d: Decisions, policy: Policy, preview = false): Fx => ({ s, d, policy, preview, later: [], rivals: [], flags: {}, news: [], trust: [], wf: {}, deals: [] });
+export const newFx = (s: Session, d: Decisions, policy: Policy, preview = false): Fx => ({ s, d, policy, preview, later: [], rivals: [], flags: {}, news: [], trust: [], wf: {}, deals: [], savings: {} });
 
 /** Morale points now, for the company or one division. */
 export function morale(fx: Fx, pts: number, div?: DivId): void {

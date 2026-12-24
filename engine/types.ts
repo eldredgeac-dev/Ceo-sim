@@ -238,6 +238,14 @@ export interface StreetParams {
   qualityShareFull: number;
   /** EPS growth beyond this adds no further discount. */
   qualityGrowthClip: number;
+  /** What a company of several businesses gives up on its multiple in good times (0.07 = 7%); already in the base multiples. */
+  conglomerateDiscount: number;
+  /** How much smaller that discount is in a recession, when a mix of businesses is worth having. */
+  conglomerateRecession: number;
+  /** Share of the discount that listing part of one unit brings back. */
+  listingUnlock: number;
+  /** Share of a deal's announced savings the Street pays for before it sees them, at full credibility. */
+  promisedCredit: number;
 }
 
 export type EventKind = 'litigation' | 'recall' | 'programFailure';
@@ -291,6 +299,10 @@ export interface BusinessUnitState {
   sgaGain?: number;
   /** Quarterly volume bought through acquisitions so far (cumulative, at starting prices). */
   acquired?: number;
+  /** Goodwill from what was bought into this unit, still on the books ($M): it leaves with the unit. */
+  goodwill?: number;
+  /** Sold or spun off. The unit keeps its place in the list, with nothing in it. */
+  gone?: 'sold' | 'spun';
 }
 
 /** One unit in one quarter, as the growth bridges and the sum of the parts read it. */
@@ -331,6 +343,10 @@ export interface PeriodPoint {
   eps: number;
   adjustedEps: number;
   units: UnitPoint[];
+  /** The public's share of a listed unit's profit, pre-tax. */
+  minority?: number;
+  /** Gain on a business sold, after tax. */
+  gain?: number;
 }
 
 export interface TrailingPoint {
@@ -340,6 +356,11 @@ export interface TrailingPoint {
   adjEps: number;
   adjEbitda: number;
   point: PeriodPoint;
+  /**
+   * Restated for businesses bought or left since: the change in adjusted EPS, and what a bought business
+   * added to each unit. `revenue`, `volume` and `adjEbitda` above already include it; `adjEps` and `point` are as reported.
+   */
+  pf?: { eps: number; units: Record<string, { revenue: number; volume: number; ebitda: number }> };
 }
 
 export interface BalanceSheet {
@@ -358,6 +379,8 @@ export interface BalanceSheet {
   paidInCapital: number;
   retainedEarnings: number;
   treasuryStock: number; // negative number
+  /** The public's stake in a listed unit (part of total equity). */
+  minority?: number;
   totalEquity: number;
 }
 
@@ -385,6 +408,11 @@ export interface IncomeStatement {
   pretaxIncome: number;
   tax: number;
   netIncome: number;
+  /** Pre-tax gain on a business sold (outside EBIT), and the tax on it. */
+  gain?: number;
+  gainTax?: number;
+  /** After-tax profit that belongs to a listed unit's public holders, already out of net income. */
+  minority?: number;
   avgShares: number;
   eps: number;
   /** EPS excluding restructuring, special charges and impairment (what the Street models). */
@@ -404,15 +432,22 @@ export interface CashFlowStatement {
   changePayables: number;
   changeRestructuringReserve: number;
   changeLegalReserve: number;
+  /** A sale's gain is investing cash, and the public's share of profit stays in the company: both adjust net income. */
+  gainOnSale?: number;
+  minorityShare?: number;
   cashFromOperations: number;
   capex: number; // negative
   /** Cash paid for acquisitions (negative). */
   acquisitions: number;
+  /** Cash from businesses sold. */
+  divestitures?: number;
   cashFromInvesting: number;
   debtIssued: number;
   debtRepaid: number; // negative
   buybacks: number; // negative
   dividends: number; // negative
+  /** Cash from listing part of a unit. */
+  minorityIssued?: number;
   cashFromFinancing: number;
   netChangeInCash: number;
   beginningCash: number;
@@ -445,6 +480,19 @@ export interface ValuationInputs {
   lowQuality: number;
   /** Investor Day: turns the Street adds for targets it believes, or takes off for ones you missed. */
   investorDay?: number;
+  /** The part of the conglomerate discount won back by being simpler (0.03 = a 3% higher multiple). */
+  focus?: number;
+  /** EBITDA a year from deal savings still to come that the Street already pays for ($M). */
+  promised?: number;
+  /** A listed unit's EBITDA that belongs to the public ($M a year), and that unit's turns against the company's. */
+  minorityEbitda?: number;
+  minoritySpread?: number;
+}
+
+/** What the Street makes of a deal or an exit, one step at a time: the valuation after each step. */
+export interface PortfolioStep {
+  cause: 'deal' | 'financing' | 'exit';
+  valuation: ValuationInputs;
 }
 
 /** One unit in the Street's sum of the parts. */
@@ -478,6 +526,9 @@ export interface SentimentMove {
   call?: number;
   /** Executive departures and hires (M4). */
   exec?: number;
+  /** The announcement of a deal or an exit, and of how a deal was paid for. */
+  deal?: number;
+  financing?: number;
 }
 
 export interface StreetState {
@@ -555,6 +606,10 @@ export interface CompanyState {
   /** Units of stock held by a buy-and-hold investor who started with 1 share (dividends reinvested). */
   tsrUnits: number;
   initialPrice: number;
+  /** Overhead left behind by businesses sold or spun off ($M a year), until it is cut. */
+  stranded?: number;
+  /** A unit with part of its stock sold to the public. */
+  minority?: { unitId: string; share: number };
   /** Fixed-rate bonds, part of `balance.debt`; the rest is bank loans at the floating rate. Absent: all of it floats. */
   bonds?: Bond[];
 }
@@ -633,6 +688,11 @@ export interface QuarterRecord {
   /** Adjusted EPS over the last four quarters, before and after this one (the E in the P/E). */
   ttmEpsBefore: number;
   ttmEps: number;
+  /** The same two sums, restated for businesses bought or left (missing when nothing was). */
+  ttmEpsRestated?: [before: number, after: number];
+  /** A deal or an exit this quarter, as the Street took it in, and the spun-off stock handed to holders ($ a share). */
+  portfolio?: PortfolioStep[];
+  spinValue?: number;
   /** The quarter's results for the growth bridges, and how the Street read the quality of its EPS growth. */
   point: PeriodPoint;
   quality: EpsQuality;
@@ -729,6 +789,39 @@ export interface UnitShock {
   sga?: number;
 }
 
+/** A whole business bought and folded into a unit. The price is cash + debt + stock. */
+export interface DealOrder {
+  unitId: string;
+  annualRevenue: number;
+  /** EBITDA margin the seller showed: what the Street models. */
+  margin: number;
+  /** Its growth a year against the unit it joins. */
+  growth?: number;
+  /** $M each. */
+  cash: number;
+  debt: number;
+  stock: number;
+  /** New shares handed over for the stock part (millions). */
+  shares: number;
+  /** The debt as a bond at this rate (absent: a bank loan). */
+  bond?: { rate: number; quarters: number };
+}
+
+/** A unit leaving the company, or part-listed. */
+export interface ExitOrder {
+  unitId: string;
+  route: 'sell' | 'spin' | 'ipo';
+  /** Cash in, after fees and before tax ($M): a sale or an IPO. */
+  proceeds: number;
+  /** Overhead a year that stays behind ($M). */
+  stranded?: number;
+  /** Spin-off: debt that goes with it ($M), and what its stock is worth for each of your shares ($). */
+  debt?: number;
+  value?: number;
+  /** IPO: the share of the unit sold. */
+  share?: number;
+}
+
 export interface DecisionExtras {
   /** One-off operating cost this quarter, inside adjusted EPS ($M; negative = one-off income). */
   opex?: number;
@@ -738,6 +831,16 @@ export interface DecisionExtras {
   capex?: number;
   /** Businesses bought this quarter, paid in cash (borrow separately via debtChange). */
   acquisitions?: { unitId: string; price: number; annualRevenue: number }[];
+  /** Whole businesses bought this quarter (closing as it opens), with their own way of paying. */
+  deals?: DealOrder[];
+  /** Units sold, spun off or part-listed this quarter. */
+  exits?: ExitOrder[];
+  /** Overhead left behind by earlier exits that is cut now ($M a year). */
+  strandedCut?: number;
+  /** Savings from deals still to come ($M a year). */
+  promised?: number;
+  /** Log move in the stock on the announcement: of a deal or an exit, and of how a deal is paid for. */
+  reaction?: { deal?: number; financing?: number };
   /** Goodwill written off on a deal that went wrong ($M; excluded from adjusted EPS, no cash). */
   impairment?: number;
   units?: Record<string, UnitShock>;

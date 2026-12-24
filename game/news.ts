@@ -3,6 +3,8 @@ import { initialRegime, nextPolicyRate, START_RATE } from '../engine/macro';
 import { Rng } from '../engine/rng';
 import type { MacroRegime } from '../engine/types';
 import { money, quarterLabel } from './format';
+import { SYNERGY_QUARTERS, priceOf } from './mna';
+import { exitLines } from './exits';
 import { unitShort } from './events';
 import { rivalSpec, type RivalMove, type RivalState } from './rivals';
 import { COMPANY, currentNotes, type Session } from './session';
@@ -235,7 +237,7 @@ export function headlines(s: Session): Headline[] {
 
 /** One line in the briefing's news box. */
 export interface NewsLine {
-  tag: Headline['tag'] | 'Opening' | 'Strategy' | 'Team' | 'Comes back' | 'Investor Day';
+  tag: Headline['tag'] | 'Opening' | 'Strategy' | 'Team' | 'Comes back' | 'Investor Day' | 'Deals';
   text: string;
   tone: Headline['tone'];
   /** The earlier decision it came from. */
@@ -257,6 +259,13 @@ export function briefingNews(s: Session): NewsLine[] {
   const turned = s.quarter > 0 && before !== undefined && before !== s.state.regime;
   headlines(s).forEach((h, i) => push(h.tag === 'Economy' && turned ? 2 : 4 + 0.1 * i, h));
   for (const n of currentNotes(s)) push(0, { tag: 'Comes back', text: n.text, tone: n.tone, cause: `From ${quarterLabel(n.cause.quarter)}: ${n.cause.choice}` });
+  const log = s.history.at(-1);
+  if (log?.offer && log.dealPick) {
+    const price = money(priceOf(log.offer, log.dealPick.bid));
+    if (log.dealOutcome === 'won') push(0.4, { tag: 'Deals', text: `${log.offer.name} is yours for ${price}. The savings arrive over the next ${SYNERGY_QUARTERS} quarters.`, tone: 'good' });
+    else push(0.4, { tag: 'Deals', text: log.dealOutcome === 'lost' ? `${log.offer.name} turned down your ${price} bid${log.offer.size === 'tuckIn' ? ' and went elsewhere' : ''}.` : `Your holders voted down the ${log.offer.name} deal. You still pay the bankers.`, tone: 'bad' });
+  }
+  for (const e of exitLines(s).filter((x) => x.quarter === s.quarter - 1)) push(0.4, { tag: 'Deals', text: `${e.text}.`, tone: 'neutral' });
   const day = s.day.results.at(-1);
   if (day && day.quarter === s.quarter - 1) push(0.5, { tag: 'Investor Day', text: resultText(day), tone: day.targets.every((t) => t.hit) ? 'good' : 'bad' });
   if (dayOpen(s)) push(0.6, { tag: 'Investor Day', text: 'It’s Investor Day. The Street wants to hear where the company will be in three years.', tone: 'neutral' });

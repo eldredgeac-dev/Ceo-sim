@@ -45,7 +45,7 @@ export function Decision({
   const option = answers.find((o) => o.id === selected)!;
   const lead = read.lead;
   // A deal, or trouble with one: what the team is already integrating matters here.
-  const deal = card.kind === 'integration' || v.options.some((x) => cardDeal(session, card, x.id) !== null);
+  const deal = card.kind === 'integration' || v.options.some((x) => cardDeal(card, x.id) !== null);
   const o: OptionRead = lead.options[passing ? v.options[0]!.id : selected]!;
   const r0 = creditRating(o.leverageNow);
   const r1 = creditRating(o.leverage.mid);
@@ -82,7 +82,7 @@ export function Decision({
           ))}
         </div>
         <div className="small muted">{option.note}</div>
-        {deal ? <IntegrationMeter session={session} extra={passing ? 0 : (cardDeal(session, card, selected) ?? 0)} /> : null}
+        {deal ? <IntegrationMeter session={session} extra={passing ? 0 : (cardDeal(card, selected) ?? 0)} /> : null}
       </section>
 
       <section className="impact" aria-label={`Forecast against ${against}`} data-testid="impact">

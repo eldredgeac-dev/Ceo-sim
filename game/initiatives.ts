@@ -295,7 +295,7 @@ export const INITIATIVES: InitiativeDef[] = [
     onFail: (fx, a) => {
       for (const u of units(a)) shock(fx, u, 'sga', 0.005);
     },
-    blocked: (s) => (s.state.units.some((u, i) => u.sgaRatio > COMPANY.units[i]!.sgaFloor + 0.01) ? null : 'Overhead is already at the lean floor.'),
+    blocked: (s) => (s.state.units.some((u, i) => !u.gone && u.sgaRatio > COMPANY.units[i]!.sgaFloor + 0.01) ? null : 'Overhead is already at the lean floor.'),
   },
   {
     id: 'workingCapital',
@@ -516,6 +516,7 @@ export function freeSlots(s: Session): number {
 export function cannotStart(s: Session, defId: string, unitId?: string): string | null {
   const def = initiativeDef(defId);
   if (def.scope === 'unit' && !unitId) return 'Pick a unit.';
+  if (unitId && s.state.units.find((u) => u.id === unitId)?.gone) return 'You no longer own this unit.';
   const list = withOrders(s);
   if (running(list).some((a) => a.defId === defId && a.unitId === unitId)) return 'Already running.';
   if (freeSlots(s) <= 0) return 'No bandwidth left. Kill or finish something first.';

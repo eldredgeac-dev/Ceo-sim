@@ -372,6 +372,7 @@ export interface QuarterContext {
   /** Share price change over the last 4 quarters. */
   stockYear?: number;
   /** Volume bought this quarter, as a share of volume (an acquisition's people come with it). */
+  /** Below zero: the share of the business that left. */
   acquired?: number;
   /** Initiatives running, and milestones done or failed last quarter. */
   initiativesRunning?: number;
@@ -561,6 +562,16 @@ export function workforceQuarter(wf0: Workforce, ctx: QuarterContext): QuarterRe
       x.quality = (x.quality + acq * 0.95) / (1 + acq);
       x.headcount *= 1 + acq;
       x.needLast = (x.needLast ?? 0) * (1 + acq);
+    }
+  }
+
+  // A unit sold or spun off takes its people with it: no severance, the same talent.
+  const left = Math.max(-0.95, Math.min(0, ctx.acquired ?? 0));
+  if (left < 0) {
+    for (const id of DIV_IDS) {
+      const x = wf.divisions[id];
+      x.headcount *= 1 + left;
+      x.needLast = (x.needLast ?? 0) * (1 + left);
     }
   }
 

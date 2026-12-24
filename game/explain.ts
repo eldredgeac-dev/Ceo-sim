@@ -83,6 +83,16 @@ function label(cause: Detail, pts: number, r: QuarterRecord, news?: string, exec
       return 'Last quarter’s news from your choices fading';
     case 'reversion':
       return up ? 'Selling fading' : 'Rally fading';
+    case 'deal':
+      return 'The business at its price';
+    case 'exit':
+      return r.spinValue ? 'Spun-off stock, now in your holders’ hands' : up ? 'The exit, worth more than the unit was' : 'The exit, for less than the unit was worth';
+    case 'dealReaction':
+      return 'The announcement';
+    case 'dealEps':
+      return 'EPS from deals and exits the price already had';
+    case 'financing':
+      return 'How you paid for the deal';
     case 'noise':
       return 'Trading noise';
   }
@@ -91,6 +101,8 @@ function label(cause: Detail, pts: number, r: QuarterRecord, news?: string, exec
 // ------------------------------------------------------------------ price = EPS x P/E
 
 export const PE_LABEL: Record<PeBar, string> = {
+  deal: 'Deals and exits',
+  financing: 'How you paid',
   growth: 'Growth outlook',
   credibility: 'Credibility and guidance',
   investorDay: 'Investor Day',
@@ -192,10 +204,13 @@ export function peRows(r: QuarterRecord, total: number, news?: string, exec?: st
   const x = peBars(r, own, fade);
   const k = toPoints(x.total, r.priceReturn);
   const shown = roundToSum(x.bars.map((b) => b.details.reduce((a, [, v]) => a + v, 0) * k), total, POINT);
-  return x.bars.map(({ id, details }, i) => {
+  return x.bars.flatMap(({ id, details }, i) => {
     const pts = roundToSum(details.map(([, v]) => v * k), shown[i]!, POINT);
     const rows = details.map(([cause], j) => ({ cause, label: label(cause, pts[j]!, r, nameOf(cause, news, own), exec), pts: pts[j]! }));
-    return { id, label: PE_LABEL[id], pts: shown[i]!, notYou: PE_NOT_YOU.has(id), details: rows.filter((d) => ALWAYS.has(d.cause) || Math.abs(d.pts) >= MIN_PTS) };
+    const inside = rows.filter((d) => ALWAYS.has(d.cause) || Math.abs(d.pts) >= MIN_PTS);
+    // Most quarters have no deal: no bar for it then.
+    if ((id === 'deal' || id === 'financing') && !shown[i] && !inside.length) return [];
+    return [{ id, label: PE_LABEL[id], pts: shown[i]!, notYou: PE_NOT_YOU.has(id), details: inside }];
   });
 }
 

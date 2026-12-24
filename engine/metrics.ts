@@ -49,3 +49,8 @@ export function percentile(xs: number[], p: number): number {
   const hi = Math.ceil(idx);
   return s[lo]! + (s[hi]! - s[lo]!) * (idx - lo);
 }
+
+/** Trailing EPS restated for businesses bought or left since. */
+export function restatedEps(state: CompanyState): number {
+  return state.trailing.slice(-4).reduce((s, t) => s + t.adjEps + (t.pf?.eps ?? 0), 0);
+}

@@ -3,6 +3,7 @@
  * product, competitors, regulatory, finance and good news. Same rules as events.ts: each card has
  * two or three real choices plus a default, and many choices come back later as headlines.
  */
+import { heldUnits } from '../engine/portfolio';
 import { add, flag, later, price, shock, toRival, type Fx } from './fx';
 import { money } from './format';
 import { nameIn, possessive } from './execs';
@@ -116,7 +117,7 @@ export const MORE_EVENTS: Record<string, EventDef> = {
   customerAudit: {
     group: 'event',
     category: 'customers',
-    weight: (s) => 0.4 + 1.5 * (1 - Math.min(...s.state.units.map((u) => u.health))),
+    weight: (s) => 0.4 + 1.5 * (1 - Math.min(...heldUnits(s.state).map((u) => u.health))),
     setup: (s, c, rng) => {
       setUnitAndRival(s, c, rng);
       c.data = Math.floor(rng.next() * CUSTOMERS.length);
@@ -230,9 +231,9 @@ export const MORE_EVENTS: Record<string, EventDef> = {
   safetyIncident: {
     group: 'event',
     category: 'people',
-    weight: (s) => 0.3 + 2 * (1 - Math.min(...s.state.units.map((u) => u.health))),
+    weight: (s) => 0.3 + 2 * (1 - Math.min(...heldUnits(s.state).map((u) => u.health))),
     setup: (s, c, rng) => {
-      const worst = [...s.state.units].sort((a, b) => a.health - b.health)[0]!;
+      const worst = [...heldUnits(s.state)].sort((a, b) => a.health - b.health)[0]!;
       setUnitAndRival(s, c, rng, rng.next() < 0.6 ? worst.id : undefined);
     },
     view: (s, c) =>
@@ -271,7 +272,7 @@ export const MORE_EVENTS: Record<string, EventDef> = {
   engagement: {
     group: 'event',
     category: 'people',
-    weight: (s) => 0.3 + 3 * Math.max(0, 0.92 - Math.min(...s.state.units.map((u) => u.health))),
+    weight: (s) => 0.3 + 3 * Math.max(0, 0.92 - Math.min(...heldUnits(s.state).map((u) => u.health))),
     view: (s) =>
       view({
         title: 'Engagement survey: down 11 points',
