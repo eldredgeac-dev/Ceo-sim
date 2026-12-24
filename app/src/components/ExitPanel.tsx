@@ -1,0 +1,95 @@
+import { useMemo } from 'react';
+import type { Session } from '../../../game/session';
+import { IPO_SHARE, ROUTES, USES, exitBlocked, exitRead, exitTerms, type ExitPlan } from '../../../game/exits';
+import { conglomerateNote, exitAdvice } from '../../../game/exits';
+import { spanText } from '../../../game/mna';
+import { dollarsDelta, money, multiple, pct, pctDelta } from '../../../game/format';
+import { Row, Voice } from './bits';
+
+const tone = (x: number, eps = 0.0005) => (x >= eps ? 'gain' : x <= -eps ? 'loss' : '');
+
+/** How a unit on Exit leaves: sold, spun off, or part of it listed. Nothing happens until you pick one. */
+export function ExitPanel({ session, unitId, name, onExit }: { session: Session; unitId: string; name: string; onExit: (x: ExitPlan | undefined) => void }) {
+  const s = session;
+  const x = s.exits[unitId];
+  const t = useMemo(() => exitTerms(s, unitId), [s, unitId]);
+  const read = useMemo(() => (x ? exitRead(s, unitId) : null), [s, unitId, x]);
+  const blocked = ROUTES.map((r) => ({ id: r.id, why: exitBlocked(s, unitId, r.id) }));
+  const why = [...new Set(blocked.flatMap((b) => (b.why ? [b.why] : [])))];
+  const leaves = x && x.route !== 'ipo';
+  const cash = x && x.route !== 'spin';
+  return (
+    <div className="exit-panel" data-testid="exit-panel">
+      <div className="segmented exit-routes" role="group" aria-label={`How ${name} leaves`}>
+        {ROUTES.map((r, i) => (
+          <button key={r.id} className="seg" aria-pressed={x?.route === r.id} disabled={!!blocked[i]!.why} onClick={() => onExit(x?.route === r.id ? undefined : { route: r.id, cut: x?.cut ?? true, use: x?.use ?? 'debt' })} data-testid={`exit-${r.id}`}>
+            {r.label}
+          </button>
+        ))}
+      </div>
+      {why.map((w) => (
+        <p className="small muted" key={w}>{w}</p>
+      ))}
+      {!x ? (
+        <p className="small muted">Pick how it leaves. Until you do, it stays and runs as Maintain.</p>
+      ) : (
+        <>
+          <p className="small">{ROUTES.find((r) => r.id === x.route)!.blurb}</p>
+          <Voice who="cfo">{exitAdvice(s, unitId, x.route)}</Voice>
+          {x.route === 'sell' ? (
+            <>
+              <Row label="A buyer pays">{spanText(t.price)}</Row>
+              <Row label="Tax on the gain">{t.tax > 0 ? `about ${money(t.tax)}` : 'none: it’s a loss'}</Row>
+              <Row label="Cash to you, after tax and fees">about {money(t.net)}</Row>
+            </>
+          ) : x.route === 'spin' ? (
+            <>
+              <Row label="New stock for each of your shares">${t.each[0].toFixed(2)} to ${t.each[1].toFixed(2)}</Row>
+              <Row label="Debt that goes with it">{money(t.debt)}</Row>
+              <Row label="Cost of splitting it off">{money(t.splitCost)} this quarter</Row>
+            </>
+          ) : (
+            <>
+              <Row label={`Cash for ${pct(IPO_SHARE)} of it`}>{spanText(t.listing)}</Row>
+              <Row label="From then on">The public gets {pct(IPO_SHARE)} of its profit</Row>
+            </>
+          )}
+          {leaves ? (
+            <>
+              <Row label="Overhead it leaves behind">{money(t.stranded)} a year</Row>
+              <div className="segmented exit-pair" role="group" aria-label="The overhead it leaves behind">
+                <button className="seg" aria-pressed={!x.cut} onClick={() => onExit({ ...x, cut: false })} data-testid="exit-leave">
+                  Leave it
+                </button>
+                <button className="seg" aria-pressed={x.cut} onClick={() => onExit({ ...x, cut: true })} data-testid="exit-cut">
+                  Cut it for {money(t.cutCost)}
+                </button>
+              </div>
+              <p className="small muted">{x.cut ? 'Layoffs in G&A: most of it goes, and morale takes a hit.' : 'You keep paying for it until you cut it at a later review.'}</p>
+            </>
+          ) : null}
+          {cash ? (
+            <>
+              <div className="stat-label exit-use">Use the cash to</div>
+              <div className="segmented exit-routes" role="group" aria-label="Use the cash to">
+                {USES.map((u) => (
+                  <button key={u.id} className="seg" aria-pressed={x.use === u.id} onClick={() => onExit({ ...x, use: u.id })} data-testid={`use-${u.id}`}>
+                    {u.label}
+                  </button>
+                ))}
+              </div>
+            </>
+          ) : null}
+          {read ? (
+            <div className="exit-read" data-testid="exit-read">
+              <Row label={x.route === 'spin' ? 'Your holders’ stake, both stocks' : 'Your stock on the news'}><span className={tone(read.holders)}>{pctDelta(read.holders)}</span></Row>
+              <Row label="EPS, next 4 quarters"><span className={tone(read.eps4, 0.005)}>{dollarsDelta(read.eps4)}</span> <span className="muted">({pctDelta(read.epsPct)})</span></Row>
+              <Row label="Net debt / EBITDA">{multiple(read.leverage.before)} → {multiple(read.leverage.after)}</Row>
+            </div>
+          ) : null}
+          <p className="small muted">{conglomerateNote(s, x.route)}</p>
+        </>
+      )}
+    </div>
+  );
+}

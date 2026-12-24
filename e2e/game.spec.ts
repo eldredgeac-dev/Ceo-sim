@@ -611,6 +611,46 @@ test('the annual unit review sets postures, and the unit cards show them', async
   await expect(page.getByTestId('eps-bridge')).toBeVisible();
 });
 
+test('a company for sale: read it, change the bid and the payment, and hear how it went', async ({ page }) => {
+  await start(page);
+  for (let q = 0; q < 2; q++) await playQuarter(page);
+  await page.getByTestId('deal-card').click();
+  await expect(page.getByTestId('worth-bar')).toBeVisible();
+  await expect(page.getByTestId('diligence')).toContainText('Hidden problems');
+  await page.getByTestId('bid-top').click();
+  const debt = await page.getByTestId('pay-debt').textContent();
+  await page.getByTestId('more-stock').click();
+  await expect(page.getByTestId('pay-stock')).toHaveText('10%');
+  await expect(page.getByTestId('pay-debt')).not.toHaveText(debt!);
+  await expect(page.getByTestId('payment-words')).toContainText('more shares');
+  await noSideways(page);
+  await page.getByTestId('deal-done').click();
+  await expect(page.getByTestId('deal-card')).toContainText('Your bid is');
+  await playQuarter(page);
+  await allNews(page);
+  await expect(page.getByTestId('deal-news')).toBeVisible();
+});
+
+test('Exit on the unit review sells the unit, and the game goes on without it', async ({ page }) => {
+  await start(page);
+  await page.getByTestId('units-card').click();
+  const unit = page.locator('[data-testid="review-unit"][data-unit="consumer"]');
+  await unit.getByTestId('posture-exit').click();
+  await expect(page.getByTestId('review-done')).toHaveText('Lock in for the year');
+  await unit.getByTestId('exit-sell').click();
+  await expect(unit.getByTestId('exit-read')).toBeVisible();
+  await expect(page.getByTestId('review-done')).toHaveText('Lock in, and sell Consumer');
+  await noSideways(page);
+  await page.getByTestId('review-done').click();
+  await playQuarter(page);
+  await allNews(page);
+  await expect(page.getByTestId('deal-news')).toContainText('Consumer sold for');
+  await page.getByRole('navigation', { name: 'Sections' }).getByRole('button', { name: 'Company' }).click();
+  await expect(page.getByTestId('bu-card')).toHaveCount(2);
+  await expect(page.getByTestId('exits-done')).toContainText('Consumer sold for');
+  await noSideways(page);
+});
+
 test('a bond comes due in Year 2, Q2: the card quotes the rate, and the Company tab shows the debt', async ({ page }) => {
   await start(page, 5);
   const company = () => page.getByRole('navigation', { name: 'Sections' }).getByRole('button', { name: 'Company' }).click();

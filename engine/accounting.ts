@@ -14,6 +14,7 @@ import type {
 } from './types';
 import { REGIME_DEMAND, nextPolicyRate, nextRegime } from './macro';
 import { clamp, netDebtToEbitda, ttmEbitda } from './metrics';
+import { quarterInterest, transact, type Portfolio } from './portfolio';
 
 const DAYS_PER_QUARTER = 91.25;
 
@@ -45,6 +46,8 @@ export interface OperateResult {
   sharesIssued: number;
   /** The quarter, compact, for the growth bridges. */
   point: PeriodPoint;
+  /** The quarter's deals and exits, and the company right after them. */
+  portfolio: Portfolio;
 }
 
 const money = (x: number) => '$' + x.toFixed(0) + 'M';
@@ -58,8 +61,9 @@ const share = (x: number) => (x * 100).toFixed(0) + '%';
 export function rollEvents(state: CompanyState, shocks: QuarterShocks, p: EngineParams): CompanyEvent[] {
   const cfg = state.config;
   const events: CompanyEvent[] = [];
-  const n = state.units.length;
-  const idx = Math.min(n - 1, Math.floor(shocks.eventUnitDraw * n));
+  const held = state.units.map((x, i) => ({ x, i })).filter(({ x }) => !x.gone);
+  const n = held.length;
+  const idx = held[Math.min(n - 1, Math.floor(shocks.eventUnitDraw * n))]!.i;
   const u = state.units[idx]!;
   const uc = cfg.units[idx]!;
   const z = shocks.eventSeverity;
@@ -168,11 +172,14 @@ export function rdGrowthBoost(capability: number, baselineRd: number, p: EngineP
  * -> financing (dividends, debt, buybacks, revolver) -> balance sheet.
  */
 export function operateQuarter(
-  state: CompanyState,
+  opening: CompanyState,
   decisions: Decisions,
   shocks: QuarterShocks,
   p: EngineParams,
 ): OperateResult {
+  // Deals and exits close first; the quarter runs on the company they leave.
+  const portfolio = transact(opening, decisions.extras, p);
+  const state = portfolio.state;
   const cfg = state.config;
   const regime = nextRegime(state.regime, shocks.regimeDraw);
   const riskFreeRate = nextPolicyRate(state.riskFreeRate, regime);
@@ -210,6 +217,10 @@ export function operateQuarter(
     const uc = cfg.units[i]!;
     const d = decisions.units[uc.id] ?? { rdMultiplier: 1, capexMultiplier: 1 };
     const u: BusinessUnitState = { ...u0 };
+    if (u.gone) {
+      unitResults.push({ id: uc.id, revenue: 0, preDaEbit: 0, plant: 0 });
+      return u;
+    }
 
     if (isFirstQuarterOfYear) {
       u.pipelineLuck = Math.max(0, 1 + p.rdPipelineVol * (shocks.pipelineLuck[i] ?? 0));
@@ -363,7 +374,7 @@ export function operateQuarter(
   const corporate = cfg.corporateCostRatio * revenue;
   const investment = Math.max(0, extras.investment ?? 0);
   const sbc = Math.max(0, wf.sbc ?? 0);
-  sga += corporate + (extras.opex ?? 0) + investment + (wf.opex ?? 0) + sbc;
+  sga += corporate + (state.stranded ?? 0) / 4 + (extras.opex ?? 0) + investment + (wf.opex ?? 0) + sbc;
   cogs += wf.cogs ?? 0;
   restructuring += Math.max(0, wf.severance ?? 0);
   excessRd += investment;
@@ -373,7 +384,7 @@ export function operateQuarter(
   let dealPpe = 0;
   for (const deal of deals) {
     const unit = cfg.units.find((u) => u.id === deal.unitId);
-    if (!unit) continue;
+    if (!unit || state.units.find((u) => u.id === deal.unitId)?.gone) continue;
     dealPrice += Math.max(0, deal.price);
     dealPpe += Math.min(Math.max(0, deal.price), unit.capitalIntensity * deal.annualRevenue);
   }
@@ -382,16 +393,26 @@ export function operateQuarter(
   const ebit = grossProfit - rd - sga - restructuring - specialCharges - impairment - depreciation;
 
   // Interest on opening balances (avoids circularity with this quarter's financing).
-  const bonds0 = state.bonds ?? [];
-  const fixed = bonds0.reduce((a, b) => a + b.amount, 0);
-  const coupons = bonds0.reduce((a, b) => a + b.amount * b.rate, 0);
-  const interestExpense = (Math.max(0, bal0.debt - fixed) * (riskFreeRate + creditSpread(openingLeverage, p, regime)) + coupons) / 4;
-  const interestIncome = (bal0.cash * Math.max(0, riskFreeRate - p.cashYieldDiscount)) / 4;
-  const pretaxIncome = ebit - interestExpense + interestIncome;
+  const owed = quarterInterest({ ...state, regime, riskFreeRate }, p);
+  const interestExpense = owed.expense;
+  const interestIncome = owed.income;
+  const { gain, gainTax } = portfolio;
+  const pretaxIncome = ebit - interestExpense + interestIncome + gain;
   // Symmetric (losses earn a refund); goodwill impairment is not deductible.
   const taxRate = clamp(cfg.taxRate + (extras.taxRate ?? 0) + p.taxRateVol * (shocks.tax ?? 0), 0.05, 0.4);
-  const tax = (pretaxIncome + impairment) * taxRate;
-  const netIncome = pretaxIncome - tax;
+  const tax = (pretaxIncome - gain + impairment) * taxRate + gainTax;
+  // Allocate D&A to units by the plant they need, for segment reporting.
+  const plant = unitResults.reduce((s, r) => s + r.plant, 0);
+  const byUnit = unitResults.map((r) => ({
+    id: r.id,
+    revenue: r.revenue,
+    ebit: r.preDaEbit - (plant > 0 ? (depreciation * r.plant) / plant : 0),
+    ebitda: r.preDaEbit,
+  }));
+  // The public's share of a listed unit's profit is not yours.
+  const minorityPretax = state.minority ? state.minority.share * (byUnit.find((r) => r.id === state.minority!.unitId)?.ebit ?? 0) : 0;
+  const minority = minorityPretax * (1 - taxRate);
+  const netIncome = pretaxIncome - tax - minority;
   const adjustedEbitda = ebit + restructuring + specialCharges + impairment + depreciation;
 
   // Working capital and restructuring reserve.
@@ -416,10 +437,15 @@ export function operateQuarter(
     changeInventory +
     changePayables +
     changeRestructuringReserve +
-    changeLegalReserve;
+    changeLegalReserve -
+    gain +
+    minority;
   const capex = -capexTotal;
-  const acquisitions = -dealPrice;
-  const cashFromInvesting = capex + acquisitions;
+  const acquisitions = -dealPrice - portfolio.acquisitions;
+  const divestitures = portfolio.divestitures;
+  const cashFromInvesting = capex + acquisitions + divestitures;
+  // Money raised or spent before the quarter ran is already in the opening balance the financing works from.
+  const settled = portfolio.divestitures - portfolio.acquisitions + portfolio.debtIssued + portfolio.minorityIssued;
 
   // Financing.
   const ttm = state.trailing.slice(-3).reduce((s, t) => s + t.adjEbitda, 0) + adjustedEbitda;
@@ -427,7 +453,7 @@ export function operateQuarter(
   const dividends = -Math.max(0, decisions.dividendPerShare) * state.sharesOutstanding;
   let debtIssued = Math.max(0, decisions.debtChange);
   const debtRepaid = -Math.min(Math.max(0, -decisions.debtChange), bal0.debt);
-  const preBuybackCash = bal0.cash + cashFromOperations + cashFromInvesting + dividends + debtIssued + debtRepaid;
+  const preBuybackCash = bal0.cash + cashFromOperations + capex - dealPrice + dividends + debtIssued + debtRepaid;
   const debtBeforeRevolver = bal0.debt + debtIssued + debtRepaid;
 
   const price = state.street.price;
@@ -444,7 +470,8 @@ export function operateQuarter(
     cash += draw;
   }
   const debt = bal0.debt + debtIssued + debtRepaid;
-  const cashFromFinancing = debtIssued + debtRepaid + buybacks + dividends;
+  debtIssued += portfolio.debtIssued;
+  const cashFromFinancing = debtIssued + debtRepaid + buybacks + dividends + portfolio.minorityIssued;
   const netChangeInCash = cashFromOperations + cashFromInvesting + cashFromFinancing;
 
   const sharesIssued = Math.max(0, wf.sharesIssued ?? 0);
@@ -458,7 +485,8 @@ export function operateQuarter(
   const retainedEarnings = bal0.retainedEarnings + netIncome + dividends;
   const treasuryStock = bal0.treasuryStock + buybacks;
   const paidInCapital = bal0.paidInCapital + sbc; // shares granted for service
-  const totalEquity = paidInCapital + retainedEarnings + treasuryStock;
+  const minorityStake = bal0.minority === undefined ? undefined : bal0.minority + minority;
+  const totalEquity = paidInCapital + retainedEarnings + treasuryStock + (minorityStake ?? 0);
 
   const balance: BalanceSheet = {
     cash,
@@ -475,17 +503,9 @@ export function operateQuarter(
     paidInCapital,
     retainedEarnings,
     treasuryStock,
+    ...(minorityStake !== undefined ? { minority: minorityStake } : {}),
     totalEquity,
   };
-
-  // Allocate D&A to units by the plant they need, for segment reporting.
-  const plant = unitResults.reduce((s, r) => s + r.plant, 0);
-  const byUnit = unitResults.map((r) => ({
-    id: r.id,
-    revenue: r.revenue,
-    ebit: r.preDaEbit - (plant > 0 ? (depreciation * r.plant) / plant : 0),
-    ebitda: r.preDaEbit,
-  }));
 
   const income: IncomeStatement = {
     revenue,
@@ -506,9 +526,11 @@ export function operateQuarter(
     pretaxIncome,
     tax,
     netIncome,
+    ...(gain ? { gain, gainTax } : {}),
+    ...(state.minority ? { minority } : {}),
     avgShares,
     eps: netIncome / avgShares,
-    adjustedEps: (netIncome + (restructuring + specialCharges) * (1 - taxRate) + impairment) / avgShares,
+    adjustedEps: (netIncome - gain + gainTax + (restructuring + specialCharges) * (1 - taxRate) + impairment) / avgShares,
     adjustedEbitda,
     byUnit,
   };
@@ -532,6 +554,8 @@ export function operateQuarter(
     issued: issued0 + sharesIssued / 2,
     eps: income.eps,
     adjustedEps: income.adjustedEps,
+    ...(state.minority ? { minority: minorityPretax } : {}),
+    ...(gain ? { gain: gain - gainTax } : {}),
     units: units.map((u, i) => ({
       id: u.id,
       revenue: u.quarterlyRevenue,
@@ -553,17 +577,21 @@ export function operateQuarter(
     changePayables,
     changeRestructuringReserve,
     changeLegalReserve,
+    ...(gain ? { gainOnSale: -gain } : {}),
+    ...(state.minority ? { minorityShare: minority } : {}),
     cashFromOperations,
     capex,
     acquisitions,
+    ...(divestitures ? { divestitures } : {}),
     cashFromInvesting,
     debtIssued,
     debtRepaid,
     buybacks,
     dividends,
+    ...(portfolio.minorityIssued ? { minorityIssued: portfolio.minorityIssued } : {}),
     cashFromFinancing,
     netChangeInCash,
-    beginningCash: bal0.cash,
+    beginningCash: bal0.cash - settled,
     endingCash: cash,
   };
 
@@ -588,5 +616,6 @@ export function operateQuarter(
     sharesBought: bought0 + sharesRepurchased,
     sharesIssued: issued0 + sharesIssued,
     point,
+    portfolio,
   };
 }

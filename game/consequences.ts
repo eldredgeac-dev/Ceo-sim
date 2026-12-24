@@ -14,6 +14,8 @@ import { money } from './format';
 import { rivalSpec } from './rivals';
 import type { Session } from './session';
 import { WRITE_OFF } from './integration';
+import { writeDown } from './mna';
+import { normalOf } from './execs';
 
 type Tone = Note['tone'];
 export type Resolution = { card: string } | { text: string; tone: Tone; fired: boolean } | null;
@@ -31,6 +33,9 @@ const ua = (s: Session, id?: string) => 4 * (s.state.units.find((u) => u.id === 
 const rival = (id?: string) => (id ? rivalSpec(id).short : 'A rival');
 const u = (id?: string) => unitShort(id);
 const note = (text: string, tone: Tone, fired = true) => ({ text, tone, fired });
+
+/** The company bought in a quarter, by name. */
+const dealName = (s: Session, quarter: number) => s.deals.find((d) => d.whole && d.quarter === quarter)?.whole?.name ?? 'The business you bought';
 
 export const CONSEQUENCES: Record<string, ConsequenceDef> = {
   customerVerdict: {
@@ -206,6 +211,47 @@ export const CONSEQUENCES: Record<string, ConsequenceDef> = {
       e.impairment = (e.impairment ?? 0) + WRITE_OFF * (n.data ?? 0);
       add(fx, 'sentiment', -0.02);
       add(fx, 'credibility', -0.03);
+    },
+  },
+  // Whole companies bought on the deal screen (mna.ts).
+  hiddenCost: {
+    resolve: (s, p) => note(`${dealName(s, p.cause.quarter)} came with ${money(p.data ?? 0)} of old claims nobody had mentioned. You pay.`, 'bad'),
+    apply: (fx, n) => add(fx, 'charge', n.data ?? 0),
+  },
+  earnoutDue: {
+    resolve: (s, p) => {
+      const d = s.deals.find((x) => x.quarter === p.cause.quarter)?.whole;
+      const hit = !!d && d.gap > -0.05 * d.ebitda;
+      return hit
+        ? note(`${d.name} hit its targets, so the sellers get the rest of the price: ${money(p.data ?? 0)}.`, 'neutral')
+        : note(`${d?.name ?? 'The business'} missed its targets, so you keep the ${money(p.data ?? 0)} you held back.`, 'good', false);
+    },
+    apply: (fx, n) => {
+      if (n.fired) ((fx.d.extras ??= {}).acquisitions ??= []).push({ unitId: n.unitId!, price: n.data ?? 0, annualRevenue: 0 });
+    },
+  },
+  priceTest: {
+    resolve: (s, p) => {
+      const x = writeDown(s, p.data ?? -1);
+      const name = dealName(s, p.data ?? -1);
+      return x > 0 ? note(`${name} isn’t worth what you paid. You write off ${money(x)} of goodwill.`, 'bad') : note(`The auditors tested the price you paid for ${name}. It holds up.`, 'good', false);
+    },
+    apply: (fx, n) => {
+      if (!n.fired) return;
+      const x = writeDown(fx.s, n.data ?? -1);
+      const e = (fx.d.extras ??= {});
+      e.impairment = (e.impairment ?? 0) + x;
+      const size = Math.min(1, x / (0.05 * fx.s.state.street.price * fx.s.state.sharesOutstanding));
+      add(fx, 'sentiment', -0.005 - 0.025 * size);
+      add(fx, 'credibility', -0.015 - 0.045 * size);
+    },
+  },
+  spinVerdict: {
+    resolve: (s, p) => {
+      // New companies' first year on their own: +5% for the middle one, with a long tail both ways (research §9).
+      const x = Math.max(-0.6, Math.exp(0.05 + 0.42 * normalOf(`${s.seed}|spun|${p.unitId}`)) - 1);
+      const pct = `${Math.round(Math.abs(100 * x))}%`;
+      return note(`${u(p.unitId)}, the company you spun off, ${x >= 0 ? `is up ${pct}` : `is down ${pct}`} in its first year. Your holders own it now.`, x >= 0 ? 'good' : 'neutral', false);
     },
   },
   integration: {

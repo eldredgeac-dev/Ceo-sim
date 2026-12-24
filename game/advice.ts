@@ -476,14 +476,6 @@ export const ADVICE: Record<string, Partial<Record<Role, Lines>>> = {
   },
 
   // ---------------------------------------------------------------- opportunities
-  acquisitionTarget: {
-    cfo: { full: 'At the full price it still beats what our own capex earns, and we don’t get to bid twice.', pass: 'I can’t reach that price without heroic synergies, and I’d be the one explaining them.' },
-    gc: {
-      full: 'A clean offer they’ll accept closes fast. A bidding war gets leaked, second-guessed and sued over.',
-      low: 'Bid low, with a full set of warranties. Family businesses have things in the filing cabinet.',
-      pass: 'I’ve seen the first disclosures, and I’d want six more months of digging. We won’t be given six.',
-    },
-  },
   stimulus: {
     cfo: { bid: 'Federal money is slow, but it doesn’t go bankrupt. I’d pay the bid costs.', gearUp: 'Five years of funded demand is about the best backing a capex plan can have.' },
     coo: {

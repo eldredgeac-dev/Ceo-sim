@@ -204,4 +204,8 @@ export const defaultStreetParams: StreetParams = {
   qualityShareStart: 0.4,
   qualityShareFull: 0.75,
   qualityGrowthClip: 0.12,
+  conglomerateDiscount: 0.07,
+  conglomerateRecession: 0.65,
+  listingUnlock: 0.06,
+  promisedCredit: 0.6,
 };

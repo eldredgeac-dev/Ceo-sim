@@ -7,6 +7,7 @@ import type {
   Decisions,
   EngineParams,
   MacroRegime,
+  PortfolioStep,
   QuarterRecord,
   QuarterShocks,
   StreetParams,
@@ -15,7 +16,8 @@ import type {
 import { operateQuarter } from './accounting';
 import { REGIME_DEMAND, START_RATE, generateShockPath, zeroShocks } from './macro';
 import { epsQuality, scalePoint } from './bridge';
-import { clamp, minOperatingCash, netDebtToEbitda, ttmAdjustedEps } from './metrics';
+import { transact } from './portfolio';
+import { clamp, minOperatingCash, netDebtToEbitda, restatedEps, ttmAdjustedEps, ttmEbitda } from './metrics';
 import {
   DEFAULT_CUSHION,
   addCredibility,
@@ -26,6 +28,7 @@ import {
   missShare,
   formConsensus,
   fairValuePerShare,
+  focusGain,
   nextMarketFactor,
   nextPricedLeverage,
   nextSentiment,
@@ -235,10 +238,10 @@ export function carryForward(d: Decisions): Decisions {
 }
 
 /** The guidance this quarter is measured against (see playQuarter, step 1). */
-export function quarterGuidance(state: CompanyState, decisions: Decisions, investment: number, p: EngineParams): number {
-  const issued = state.street.nextGuidance;
+export function quarterGuidance(state: CompanyState, decisions: Decisions, investment: number, p: EngineParams, base: CompanyState = transact(state, decisions.extras, p).state): number {
+  const issued = base.street.nextGuidance;
   if (issued !== undefined) {
-    const perShare = (x: number) => (x * (1 - state.config.taxRate)) / state.sharesOutstanding;
+    const perShare = (x: number) => (x * (1 - state.config.taxRate)) / base.sharesOutstanding;
     return issued - perShare(investment - (state.street.guidedInvestment ?? 0));
   }
   const forecast = operateQuarter(state, decisions, zeroShocks(state.units.length), p);
@@ -255,13 +258,56 @@ export interface Reported {
   surprise: number;
 }
 
+/**
+ * How the Street takes in a deal or an exit, one step at a time, from last quarter's valuation: first the
+ * business bought at its price, as if you still owed the money; then how you paid. An exit is one step.
+ */
+export function portfolioSteps(state: CompanyState, base: CompanyState, decisions: Decisions, gainTax: number, sp: StreetParams): PortfolioStep[] {
+  const x = decisions.extras ?? {};
+  const deals = (x.deals ?? []).length > 0;
+  const exits = (x.exits ?? []).length > 0 || (x.strandedCut ?? 0) > 0;
+  if (!deals && !exits) return [];
+  const v0 = state.street.valuation;
+  const last = (s: CompanyState) => s.trailing.at(-1)!.adjEbitda;
+  const mix = (s: CompanyState) => sumOfParts(s.street.parts, s.trailing, sp).mix;
+  const earns = {
+    ttmEbitda: v0.ttmEbitda + ttmEbitda(base) - ttmEbitda(state),
+    lastQuarterEbitda: v0.lastQuarterEbitda + last(base) - last(state),
+    minCash: minOperatingCash(base),
+    mix: v0.mix + mix(base) - mix(state),
+  };
+  if (exits) {
+    const v = { ...v0, ...earns, cash: base.balance.cash - gainTax, debt: base.balance.debt, focus: focusGain(base, v0.baseMultiple, sp), ...minorityInputs(base, base.street.parts) };
+    return [{ cause: 'exit', valuation: v }];
+  }
+  const price = (x.deals ?? []).reduce((a, d) => a + d.cash + d.debt + d.stock, 0);
+  const deal = { ...v0, ...earns, otherLiabilities: v0.otherLiabilities + price, promised: promisedInput(x.promised, state.street.credibility, sp) };
+  const paid = { ...deal, otherLiabilities: v0.otherLiabilities, cash: base.balance.cash, debt: base.balance.debt, shares: base.sharesOutstanding, leverage: Math.max(v0.leverage, nextPricedLeverage(v0.leverage, leverageOf(base), sp)) };
+  return [{ cause: 'deal', valuation: deal }, { cause: 'financing', valuation: paid }];
+}
+
+const leverageOf = (s: CompanyState) => netDebtToEbitda(s.balance.debt, s.balance.cash, ttmEbitda(s));
+
+/** Deal savings still to come, as far as the Street believes them. */
+const promisedInput = (promised: number | undefined, credibility: number, sp: StreetParams) => sp.promisedCredit * credibility * (promised ?? 0);
+
+/** The public's slice of a listed unit, for the valuation. */
+function minorityInputs(s: CompanyState, parts: CompanyState['street']['parts']): Pick<ValuationInputs, 'minorityEbitda' | 'minoritySpread'> {
+  const m = s.minority;
+  if (!m) return {};
+  const ebitda = s.trailing.slice(-4).reduce((a, t) => a + (t.point.units.find((u) => u.id === m.unitId)?.ebitda ?? 0) + (t.pf?.units[m.unitId]?.ebitda ?? 0), 0);
+  return { minorityEbitda: m.share * ebitda, minoritySpread: parts.find((p) => p.id === m.unitId)?.spread ?? 0 };
+}
+
 /** Steps 1 and 2 of a quarter: the Street sets consensus on the standing guide, and the quarter happens. */
 export function reportQuarter(state: CompanyState, decisions: Decisions, shocks: QuarterShocks, p: EngineParams): Reported {
   // Announced program spend the guide did not include (or included but stopped) is known to the Street.
   // The first quarter guides off the forecast.
   const investment = Math.max(0, decisions.extras?.investment ?? 0);
-  const guidance = quarterGuidance(state, decisions, investment, p);
-  const { consensus } = formConsensus(state, guidance, investment);
+  // A deal or an exit is announced before the quarter: its effect is in the guide and the estimates.
+  const base = transact(state, decisions.extras, p).state;
+  const guidance = quarterGuidance(state, decisions, investment, p, base);
+  const { consensus } = formConsensus(base, guidance, investment);
   const result = operateQuarter(state, decisions, shocks, p);
   return { investment, guidance, consensus, result, surprise: epsSurprise(result.income.adjustedEps, consensus) };
 }
@@ -273,16 +319,17 @@ export function reportQuarter(state: CompanyState, decisions: Decisions, shocks:
  * miss they shared costs less credibility. `peers.reported` is this quarter's reportQuarter, if already run.
  */
 export function playQuarter(
-  state: CompanyState,
+  opening: CompanyState,
   decisions: Decisions,
   shocks: QuarterShocks,
   p: EngineParams,
   sp: StreetParams,
   peers: { surprise?: number; reported?: Reported } = {},
 ): { state: CompanyState; record: QuarterRecord } {
-  // 1 and 2. Guidance and consensus were set on last quarter's call, and the quarter happens.
-  const { investment, guidance, consensus, result: r, surprise } = peers.reported ?? reportQuarter(state, decisions, shocks, p);
-
+  const { investment, guidance, consensus, result: r, surprise } = peers.reported ?? reportQuarter(opening, decisions, shocks, p);
+  // From here on, the company as the quarter's deals and exits left it. The stock still starts from its old price.
+  const state = r.portfolio.state;
+  const priceBefore = opening.street.price;
   // 3. The Street reacts.
   // Bad news nobody saw coming costs management some credibility too.
   const extras = decisions.extras ?? {};
@@ -356,10 +403,13 @@ export function playQuarter(
       mix,
       lowQuality: quality.discounted,
       investorDay: extras.investorDay ?? state.street.valuation.investorDay ?? 0,
+      focus: focusGain(state, baseMultiple, sp),
+      promised: promisedInput(extras.promised, credibility, sp),
+      ...minorityInputs({ ...state, trailing }, parts),
   };
   const { perShare, multiple } = fairValuePerShare(valuation, sp);
   // Event shock: the Street overreacts to bad news beyond the reserve it deducts.
-  const marketCap = state.street.price * state.sharesOutstanding;
+  const marketCap = priceBefore * opening.sharesOutstanding;
   const eventHit = r.events.reduce(
     (s, e) => s + sp.eventBaseHit[e.kind] + (sp.eventOverreaction * (e.charge + 0.3 * e.impairment)) / Math.max(1, marketCap),
     0,
@@ -393,8 +443,11 @@ export function playQuarter(
   const callMove = clamp(call.sentiment ?? 0, -0.15, 0.15);
   const execMove = clamp(extras.exec ?? 0, -0.15, 0.1);
 
+  const dealMove = clamp(extras.reaction?.deal ?? 0, -0.1, 0.1);
+  const financingMove = clamp(extras.reaction?.financing ?? 0, -0.1, 0.1);
+
   const rawSentiment =
-    nextSentiment(state.street.sentiment, surprise, shocks.sentiment, sp) - eventDrag + news + guidanceMove + callMove + execMove;
+    nextSentiment(state.street.sentiment, surprise, shocks.sentiment, sp) - eventDrag + news + guidanceMove + callMove + execMove + dealMove + financingMove;
   const sentimentMove = {
     reversion: (sp.sentimentPersistence - 1) * state.street.sentiment,
     surprise: surpriseReaction(surprise, sp),
@@ -404,13 +457,20 @@ export function playQuarter(
     guidance: guidanceMove,
     call: callMove,
     exec: execMove,
+    ...(dealMove ? { deal: dealMove } : {}),
+    ...(financingMove ? { financing: financingMove } : {}),
   };
   const rawPrice = perShare * Math.exp(rawSentiment);
-  const rawLogMove = Math.log(rawPrice / state.street.price);
-  const price = state.street.price * Math.exp(capMove(rawLogMove, sp));
+  // Stock handed to holders in a spin-off comes out of the price first: it isn't a fall.
+  const spun = Math.log(state.street.price / priceBefore);
+  const exMove = Math.log(rawPrice / state.street.price);
+  const rawLogMove = exMove + spun;
+  const price = state.street.price * Math.exp(capMove(exMove, sp));
   const sentiment = Math.log(price / perShare);
-  const priceReturn = price / state.street.price - 1;
-  const totalReturn = (price + dps) / state.street.price - 1;
+  const priceReturn = price / priceBefore - 1;
+  const { spinValue } = r.portfolio;
+  const totalReturn = (price + dps + spinValue) / priceBefore - 1;
+  const steps = portfolioSteps(opening, state, decisions, r.portfolio.gainTax, sp);
 
   const healthWeighted =
     r.units.reduce((s, u) => s + u.health * u.quarterlyRevenue, 0) / Math.max(1e-9, r.income.revenue);
@@ -428,7 +488,7 @@ export function playQuarter(
     sharesIssued: r.sharesIssued,
     dividendPerShare: dps,
     trailing,
-    tsrUnits: state.tsrUnits * (1 + dps / price),
+    tsrUnits: state.tsrUnits * (1 + (dps + spinValue) / price),
     street: {
       price,
       sentiment,
@@ -488,13 +548,16 @@ export function playQuarter(
     bookToBill: r.bookings / Math.max(1e-9, r.income.revenue),
     pipelineValue: r.pipelineValue,
     events: r.events,
-    valuationBefore: state.street.valuation,
+    valuationBefore: opening.street.valuation,
     valuation,
     sentimentBefore: state.street.sentiment,
     sentimentMove,
     rawLogMove,
     ttmEpsBefore: ttmAdjustedEps(state),
     ttmEps: ttmAdjustedEps(next),
+    ...(trailing.some((t) => t.pf) ? { ttmEpsRestated: [restatedEps(state), restatedEps(next)] as [number, number] } : {}),
+    ...(steps.length ? { portfolio: steps } : {}),
+    ...(spinValue ? { spinValue } : {}),
     point: r.point,
     quality,
   };

@@ -24,6 +24,9 @@ export type MoveCause =
   | 'events' // litigation, recalls, failed programs
   | 'news' // news beyond the numbers (deal rumors, an investor day, a voluntary recall)
   | 'exec' // executive departures and hires
+  | 'deal' // a business bought, at its price
+  | 'financing' // how it was paid for
+  | 'exit' // a unit sold, spun off or part-listed
   | 'reversion' // last quarter's over- or under-reaction fading
   | 'noise'; // company-specific trading noise
 
@@ -36,18 +39,25 @@ export interface MoveContribution {
 const GROUPS: [MoveCause, (keyof ValuationInputs)[]][] = [
   ['market', ['regime', 'baseMultiple', 'marketFactor']],
   ['earnings', ['ttmEbitda', 'lastQuarterEbitda', 'excessRd']],
-  ['growth', ['expectedGrowth']],
-  ['mix', ['mix']],
+  ['growth', ['expectedGrowth', 'promised']],
+  ['mix', ['mix', 'focus']],
   ['quality', ['lowQuality']],
   ['credibility', ['credibility', 'avgSurprise']],
   ['investorDay', ['investorDay']],
-  ['balanceSheet', ['debt', 'cash', 'minCash', 'otherLiabilities', 'shares', 'leverage']],
+  ['balanceSheet', ['debt', 'cash', 'minCash', 'otherLiabilities', 'shares', 'leverage', 'minorityEbitda', 'minoritySpread']],
 ];
 
 export function explainMove(r: QuarterRecord, sp: StreetParams): MoveContribution[] {
   const logs: [MoveCause, number][] = [];
   let v: ValuationInputs = { ...r.valuationBefore };
   let prev = Math.log(fairValuePerShare(v, sp).perShare);
+  // A deal or an exit first: the rest is then measured on the company it left.
+  for (const step of r.portfolio ?? []) {
+    v = { ...step.valuation };
+    const now = Math.log(fairValuePerShare(v, sp).perShare);
+    logs.push([step.cause, now - prev]);
+    prev = now;
+  }
   for (const [cause, keys] of GROUPS) {
     const next = { ...v } as Record<string, unknown>;
     for (const k of keys) next[k] = r.valuation[k];
@@ -64,6 +74,8 @@ export function explainMove(r: QuarterRecord, sp: StreetParams): MoveContributio
     ['events', s.events],
     ['news', s.news ?? 0],
     ['exec', s.exec ?? 0],
+    ['deal', s.deal ?? 0],
+    ['financing', s.financing ?? 0],
     ['reversion', s.reversion],
     ['noise', s.noise],
   );
@@ -72,7 +84,9 @@ export function explainMove(r: QuarterRecord, sp: StreetParams): MoveContributio
   const raw = logs.reduce((a, [, x]) => a + x, 0);
   const capScale = Math.abs(raw) > 1e-12 ? capped / raw : 1;
   const toPct = Math.abs(capped) > 1e-12 ? r.priceReturn / capped : 1;
-  return logs.map(([cause, x]) => ({ cause, pct: x * capScale * toPct }));
+  const byCause = new Map<MoveCause, number>();
+  for (const [cause, x] of logs) byCause.set(cause, (byCause.get(cause) ?? 0) + x);
+  return [...byCause].map(([cause, x]) => ({ cause, pct: x * capScale * toPct }));
 }
 
 // ------------------------------------------------------------------ price = EPS x P/E
@@ -81,13 +95,15 @@ export function explainMove(r: QuarterRecord, sp: StreetParams): MoveContributio
 export const PE_FLOOR = 0.25;
 
 /** What a change in the P/E is made of. */
-export type PeCause = 'growth' | 'credibility' | 'investorDay' | 'quality' | 'market' | 'sentiment';
-export const PE_CAUSES: PeCause[] = ['growth', 'credibility', 'investorDay', 'quality', 'market', 'sentiment'];
+export type PeCause = 'deal' | 'financing' | 'growth' | 'credibility' | 'investorDay' | 'quality' | 'market' | 'sentiment';
+export const PE_CAUSES: PeCause[] = ['deal', 'financing', 'growth', 'credibility', 'investorDay', 'quality', 'market', 'sentiment'];
 
 /** The finer causes inside each P/E part, for the detail behind a bar. */
 export type PeDetail =
   | Exclude<MoveCause, 'earnings' | 'balanceSheet'>
   | 'momentum' // the latest quarter running ahead of (or behind) the trailing year
+  | 'dealReaction' // the announcement itself, beyond the numbers
+  | 'dealEps' // EPS a deal or an exit adds or takes, which the price already had
   | 'research' // R&D and program spend the Street treats as investment
   | 'cashEarnings' // EPS that moved more (or less) than cash earnings per share
   | 'cap'; // a very big move, spread over the next quarters
@@ -125,29 +141,36 @@ export function splitPrice(r: QuarterRecord, sp: StreetParams): PriceSplit {
     return move;
   };
   const b = r.valuation;
-  const a = r.valuationBefore;
-  // The trailing year first, with the latest quarter in the same proportion as before; then its own momentum.
+  // A deal or an exit first, priced as a whole: what it does to EPS is known and already in the price.
+  const step = { deal: 0, financing: 0, exit: 0 };
+  for (const x of r.portfolio ?? []) step[x.cause] += swap(x.valuation);
+  const a = v;
+  // The trailing year next, with the latest quarter in the same proportion as before; then its own momentum.
   const market = swap({ regime: b.regime, baseMultiple: b.baseMultiple, marketFactor: b.marketFactor });
   const cash = swap({ ttmEbitda: b.ttmEbitda, lastQuarterEbitda: a.ttmEbitda > 0 ? (a.lastQuarterEbitda * b.ttmEbitda) / a.ttmEbitda : b.lastQuarterEbitda });
   const momentum = swap({ lastQuarterEbitda: b.lastQuarterEbitda });
   const research = swap({ excessRd: b.excessRd });
-  const growth = swap({ expectedGrowth: b.expectedGrowth });
-  const mix = swap({ mix: b.mix });
+  const growth = swap({ expectedGrowth: b.expectedGrowth, promised: b.promised });
+  const mix = swap({ mix: b.mix, focus: b.focus });
   const quality = swap({ lowQuality: b.lowQuality });
   const credibility = swap({ credibility: b.credibility, avgSurprise: b.avgSurprise });
   const investorDay = swap({ investorDay: b.investorDay });
-  const balanceSheet = swap({ debt: b.debt, cash: b.cash, minCash: b.minCash, otherLiabilities: b.otherLiabilities, shares: b.shares, leverage: b.leverage });
+  const balanceSheet = swap({ debt: b.debt, cash: b.cash, minCash: b.minCash, otherLiabilities: b.otherLiabilities, shares: b.shares, leverage: b.leverage, minorityEbitda: b.minorityEbitda, minoritySpread: b.minoritySpread });
 
   const total = Math.log(1 + r.priceReturn);
   const price = r.price;
   const before = price / (1 + r.priceReturn);
   const eps = Math.log(Math.max(PE_FLOOR, r.ttmEps) / Math.max(PE_FLOOR, r.ttmEpsBefore));
+  // The same change on a like-for-like basis. The rest of it came with a deal or an exit, whose price move is its own bar.
+  const like = r.ttmEpsRestated ? Math.log(Math.max(PE_FLOOR, r.ttmEpsRestated[1]) / Math.max(PE_FLOOR, r.ttmEpsRestated[0])) : eps;
   const m = r.sentimentMove;
   const details: PriceSplit['details'] = {
+    deal: [['deal', step.deal], ['exit', step.exit], ['dealReaction', m.deal ?? 0], ['dealEps', like - eps]],
+    financing: [['financing', step.financing + (m.financing ?? 0)]],
     growth: [['growth', growth], ['mix', mix], ['momentum', momentum], ['research', research]],
     credibility: [['surprise', m.surprise], ['guidance', m.guidance ?? 0], ['credibility', credibility], ['call', m.call ?? 0], ['exec', m.exec ?? 0]],
     investorDay: [['investorDay', investorDay]],
-    quality: [['quality', quality], ['cashEarnings', cash + balanceSheet - eps]],
+    quality: [['quality', quality], ['cashEarnings', cash + balanceSheet - like]],
     market: [['market', market]],
     // What the cap holds back stays in sentiment (sim.ts), so it belongs here.
     sentiment: [['events', m.events], ['news', m.news ?? 0], ['reversion', m.reversion], ['noise', m.noise], ['cap', total - r.rawLogMove]],

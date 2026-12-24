@@ -5,6 +5,7 @@
 import { spareCashOf } from './treasury';
 import { RATE_OUTLOOK, maturing } from './capital';
 import { bondRate, loanRate } from '../engine/accounting';
+import { heldUnits } from '../engine/portfolio';
 import { Rng } from '../engine/rng';
 import { minOperatingCash, netDebt, ttmEbitda } from '../engine/metrics';
 import type { CompanyState, Decisions } from '../engine/types';
@@ -390,7 +391,7 @@ export const CARD_DEFS: Record<CardKind, CardDef> = {
 
   restructure: {
     priority: (s) => {
-      const fat = s.state.units.some((u, i) => u.sgaRatio > COMPANY.units[i]!.sgaFloor + 0.01);
+      const fat = s.state.units.some((u, i) => !u.gone && u.sgaRatio > COMPANY.units[i]!.sgaFloor + 0.01);
       if (!fat) return 0;
       return { expansion: 1, late: 2, recession: 3.5, recovery: 1.5 }[s.state.regime];
     },
@@ -643,7 +644,7 @@ export const CARDS_PER_QUARTER = 2;
 /** Caps on card families the playtest found too frequent: at most one every `gap` quarters. */
 export const CAP_GROUPS: Record<string, { gap: number; kinds: string[] }> = {
   labor: { gap: 6, kinds: ['unionContract', 'strike', 'unionDrive'] },
-  bids: { gap: 4, kinds: ['acquisitionTarget', 'bigContract', 'supplierDistress', 'takeoverRumor', 'integration'] },
+  bids: { gap: 4, kinds: ['bigContract', 'supplierDistress', 'takeoverRumor', 'integration'] },
 };
 /** A category at most this many times in any CATEGORY_WINDOW quarters, and never two quarters running. */
 export const CATEGORY_MAX = 2;
@@ -687,9 +688,10 @@ export function drawCards(s: Session, due: CardState[] = []): CardState[] {
   const rng = new Rng(s.seed * 7919 + s.quarter * 104729 + 13);
 
   // Core lever: highest priority x jitter among those not dealt recently.
+  const held = heldUnits(s.state);
   const core: { c: CardState; score: number; fresh: boolean }[] = [];
   for (const [kind, def] of Object.entries(CARD_DEFS) as [CardKind, CardDef][]) {
-    const unitId = def.perUnit ? COMPANY.units[Math.floor(rng.next() * COMPANY.units.length)]!.id : undefined;
+    const unitId = def.perUnit ? held[Math.floor(rng.next() * held.length)]!.id : undefined;
     const p = def.priority(s, unitId);
     const jitter = 0.5 + rng.next();
     if (p <= 0 || BENCHED_CORE.has(kind)) continue;

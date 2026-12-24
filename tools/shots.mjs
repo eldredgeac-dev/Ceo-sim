@@ -47,8 +47,8 @@ try {
       await page.screenshot({ path: `${out}/${name}-${size}.png`, fullPage: true });
       taken++;
     };
-    const results = async (take) => {
-      const s = take ? snap : async () => {};
+    const results = async (take, prefix = '') => {
+      const s = take ? (n) => snap(prefix + n) : async () => {};
       await tap('close-quarter');
       await s('guidance');
       await tap('open-line');
@@ -70,9 +70,35 @@ try {
     await snap('start');
     await tap('start');
     await snap('first-briefing');
-    for (let q = 0; q < 4; q++) await results(false);
+    let bought = false;
+    for (let q = 0; q < 4; q++) {
+      // The first company for sale: the briefing with it, the deal, and the news the quarter after.
+      const first = !bought && (await page.getByTestId('deal-card').count()) > 0;
+      if (first) {
+        bought = true;
+        await snap('deal-briefing');
+        await tap('deal-card');
+        await snap('deal');
+        await tap('bid-pass');
+        await snap('deal-pass');
+        await tap('bid-top');
+        await tap('deal-done');
+      }
+      await results(false);
+      if (first) await snap('deal-done');
+    }
     // Year 2, Q1: Investor Day.
     await snap('day-briefing');
+    await tap('units-card');
+    const consumer = page.locator('[data-testid="review-unit"][data-unit="consumer"]');
+    await consumer.getByTestId('posture-exit').click();
+    await snap('exit');
+    for (const r of ['sell', 'spin', 'ipo']) {
+      await consumer.getByTestId(`exit-${r}`).click();
+      await snap(`exit-${r}`);
+    }
+    await consumer.getByTestId('posture-maintain').click();
+    await tap('review-done');
     await tap('day-card');
     await page.getByTestId('day-margin-base').click();
     await page.getByTestId('day-fcf-conservative').click();
@@ -98,10 +124,21 @@ try {
     }
     await tab('Briefing');
     await results(true);
-    if (!only.length || only.includes('review')) {
-      for (let q = 6; q < 20; q++) await results(false);
+    if (!only.length || only.some((n) => n === 'review' || n.startsWith('sold-'))) {
+      // Sell Consumer in Year 3, then play on without it to the end.
+      for (let q = 6; q < 8; q++) await results(false);
+      await tap('units-card');
+      await consumer.getByTestId('posture-exit').click();
+      await consumer.getByTestId('exit-sell').click();
+      await tap('review-done');
+      await results(true, 'sold-');
+      await snap('sold-briefing');
+      await tab('Company');
+      await snap('sold-company');
+      await tab('Briefing');
+      for (let q = 9; q < 20; q++) await results(false);
       await snap('review');
-    } else seen.add('review');
+    } else for (const n of ['review', 'sold-briefing']) seen.add(n);
     await page.close();
   }
 } finally {

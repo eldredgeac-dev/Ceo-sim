@@ -66,6 +66,8 @@ game/     the playable session on top of the engine (no DOM)
   review.ts        the tenure review: return bridge, best and worst decisions, team, what you leave
   bridges.ts       the growth bridges as shown: periods, labels, rounding that adds up
   initiatives.ts   strategic initiatives: menu, bandwidth, milestones, payoffs
+  mna.ts           companies for sale: offers, diligence, bids, financing, savings and the price test
+  exits.ts         leaving a unit: sale, spin-off, part listing, stranded overhead
   integration.ts   load from acquisitions, the team's capacity, and what going over costs
   investorday.ts   Investor Day: levels, the CFO's odds, premium, progress, reset and settling
   payback.ts       when a program should pay back, and what it has earned so far

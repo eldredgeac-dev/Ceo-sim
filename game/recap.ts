@@ -6,7 +6,9 @@
 import { initiativeId, initiativeTitle, type Orders } from './initiatives';
 import { explainMove, type MoveCause } from '../engine/attribution';
 import { cents, fairValuePerShare, versus } from '../engine/street';
-import { dollars, dollarsDelta, moneyDelta, pctDelta, ptsDelta, quarterShort, quarterTag } from './format';
+import { priceOf } from './mna';
+import { exitText } from './exits';
+import { dollars, dollarsDelta, money, moneyDelta, pctDelta, ptsDelta, quarterShort, quarterTag } from './format';
 import { postureDef } from './bu';
 import { COMPANY, STREET, closeQuarter, newSession, startNextQuarter, type QuarterLog, type Session } from './session';
 import { defaultCall, guideDef, type CallLog } from './call';
@@ -29,6 +31,11 @@ export type Mutation =
   | { buUnit: string; from: number; to?: number }
   | { teamQuarter: number }
   | { cashQuarter: number }
+  /** The company bought in a quarter, or the overhead cut in one. */
+  | { dealQuarter: number }
+  | { cutQuarter: number }
+  /** A unit that left in a quarter (it stays, on Maintain). */
+  | { exitUnit: string; quarter: number }
   /** The Investor Day targets set (or reset) in a quarter. */
   | { dayQuarter: number }
   | { neutralTeam: true }
@@ -82,7 +89,12 @@ export function playLogged(s: Session, log: QuarterLog, m?: Mutation): Session {
   const calm = m && 'worldOnly' in m ? { calm: true } : {};
   const cash = all || (m && 'cashQuarter' in m && m.cashQuarter === s.quarter) ? undefined : log.cash;
   const dayPicks = all || (m && 'dayQuarter' in m && m.dayQuarter === s.quarter) ? [] : (log.dayPicks ?? []);
-  return closeQuarter({ ...s, ...neutral, ...calm, cash, dayPicks, cards, plan, postures, teamOrders, orders: mutateOrders(log.orders, s.quarter, m) }, mutateCall(log.call, s.quarter, m));
+  const stays = m && 'exitUnit' in m && m.quarter === s.quarter ? m.exitUnit : undefined;
+  const exits = all ? {} : Object.fromEntries(Object.entries(log.exits ?? {}).filter(([id]) => id !== stays));
+  const { dealPick: _pick, cutLeftover: _cut, ...rest } = s;
+  const bid = all || (m && 'dealQuarter' in m && m.dealQuarter === s.quarter) || !log.dealPick ? {} : { dealPick: log.dealPick };
+  const cut = all || (m && 'cutQuarter' in m && m.cutQuarter === s.quarter) || !log.cutLeftover ? {} : { cutLeftover: true };
+  return closeQuarter({ ...rest, ...bid, ...cut, exits, ...neutral, ...calm, cash, dayPicks, cards, plan, postures, teamOrders, orders: mutateOrders(log.orders, s.quarter, m) }, mutateCall(log.call, s.quarter, m));
 }
 
 /**
@@ -96,7 +108,7 @@ export function replayFrom(from: Session, history: QuarterLog[], upTo: number, m
     onBriefing?.(s);
     s = playLogged(s, history[s.quarter]!, m);
     if (s.quarter >= upTo) return s;
-    s = startNextQuarter(s, history[s.quarter]!.cards);
+    s = startNextQuarter(s, history[s.quarter]!);
   }
 }
 
@@ -109,7 +121,7 @@ export interface RecapItem {
   id: string;
   /** Quarter the choice was made (0-based). */
   quarter: number;
-  kind: 'initiative' | 'card' | 'guidance' | 'call' | 'plan' | 'team' | 'bu' | 'day';
+  kind: 'initiative' | 'card' | 'guidance' | 'call' | 'plan' | 'team' | 'bu' | 'day' | 'deal' | 'exit';
   /** Decided or started by an exec on autopilot (their title), not by you. */
   by?: string;
   title: string;
@@ -196,6 +208,10 @@ export function quarterTargets(log: QuarterLog): Target[] {
   }
   // Team changes: hires, firings, retention grants, settled clashes, measured against keeping things as they were.
   if (log.team && hasTeamOrders(log.team)) out.push({ id: `team-${log.quarter}`, quarter: log.quarter, kind: 'team', title: `Team: ${teamSummary(log)}`, m: { teamQuarter: log.quarter } });
+  // A company bought, a unit that left, leftover overhead cut.
+  if (log.offer && log.dealPick && log.dealOutcome === 'won') out.push({ id: `deal-${log.quarter}`, quarter: log.quarter, kind: 'deal', title: `Bought ${log.offer.name} for ${money(priceOf(log.offer, log.dealPick.bid))}`, unitId: log.offer.unitId, m: { dealQuarter: log.quarter } });
+  for (const [id, x] of Object.entries(log.exits ?? {})) out.push({ id: `exit-${id}-${log.quarter}`, quarter: log.quarter, kind: 'exit', title: exitText(COMPANY.units.find((u) => u.id === id)!.short, x), unitId: id, m: { exitUnit: id, quarter: log.quarter } });
+  if (log.cutLeftover) out.push({ id: `overhead-${log.quarter}`, quarter: log.quarter, kind: 'exit', title: 'Cut leftover overhead', m: { cutQuarter: log.quarter } });
   // What the CFO did with spare cash on autopilot.
   if (log.cash) out.push({ id: `cash-${log.quarter}`, quarter: log.quarter, kind: 'card', title: `Spare cash: ${cashMoveText(log.cash)}`, by: ROLE_INFO.cfo.title, m: { cashQuarter: log.quarter } });
   // Investor Day targets, or a reset of them.
@@ -237,6 +253,9 @@ const CAUSE_TEXT = {
   credibility: 'credibility',
   investorDay: 'your targets',
   noise: 'investors’ reaction',
+  deal: 'the deal',
+  financing: 'how you paid',
+  exit: 'the exit',
 } satisfies Partial<Record<MoveCause, string>>;
 export type StockCause = keyof typeof CAUSE_TEXT;
 
@@ -247,6 +266,8 @@ export type StockCause = keyof typeof CAUSE_TEXT;
 export function stockCause(actual: Session, cf: Session): RecapItem['why'] {
   const [a, b] = [cf.records.at(-1)!, actual.records.at(-1)!];
   const priceReturn = b.price / a.price - 1;
+  // A spin-off moves value out of the price and into holders' hands: no single input explains that.
+  if (Math.abs(holding(actual, cf) - 1 - priceReturn) > 0.02) return undefined;
   if (Math.abs(priceReturn) < 0.0005) return undefined;
   const fair = Math.log(fairValuePerShare(b.valuation, STREET).perShare / fairValuePerShare(a.valuation, STREET).perShare);
   const sentimentMove = { reversion: 0, surprise: 0, noise: Math.log(1 + priceReturn) - fair, events: 0, news: 0 };
@@ -307,6 +328,13 @@ export function credibilityWhy(actual: Session, cf: Session, since: number): str
   return gradual;
 }
 
+/** What a share is worth in one run against another. When a unit was spun off in only one of them, its stock counts too. */
+function holding(a: Session, b: Session): number {
+  const spun = (s: Session) => s.records.reduce((x, r) => x + (r.spinValue ?? 0), 0);
+  const price = a.state.street.price / b.state.street.price;
+  return Math.abs(spun(a) - spun(b)) < 0.01 ? price : (price * a.state.tsrUnits) / b.state.tsrUnits;
+}
+
 /** The effect of one choice: actual minus the counterfactual, over the quarters since it was made. */
 export function measure(actual: Session, cf: Session, since: number, unitId?: string): Pick<RecapItem, 'revenue' | 'eps' | 'margin' | 'volume' | 'price' | 'credibility' | 'credibilityWhy' | 'quarters' | 'morale' | 'shares' | 'why' | 'epsNow' | 'revenueNow' | 'rdPipeline'> {
   let revenue = 0;
@@ -327,8 +355,8 @@ export function measure(actual: Session, cf: Session, since: number, unitId?: st
     revenueNow: now.income.revenue - then.income.revenue,
     rdPipeline: then.pipelineValue > 0 ? now.pipelineValue / then.pipelineValue - 1 : 0,
     margin: ebitdaMargin(actual) - ebitdaMargin(cf),
-    volume: volumeOf(actual, unitId) / volumeOf(cf, unitId) - 1,
-    price: actual.state.street.price / cf.state.street.price - 1,
+    volume: volumeOf(actual, unitId) && volumeOf(cf, unitId) ? volumeOf(actual, unitId) / volumeOf(cf, unitId) - 1 : 0,
+    price: holding(actual, cf) - 1,
     credibility: actual.state.street.credibility - cf.state.street.credibility,
     quarters: actual.quarter - since,
     morale: actual.workforce.morale - cf.workforce.morale,

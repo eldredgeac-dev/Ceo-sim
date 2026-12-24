@@ -261,6 +261,7 @@ export function rdProjects(state: CompanyState, quarter: number, initiatives: In
   const out: RdProject[] = [];
   const cohort = Math.floor(quarter / STAGE_QUARTERS);
   for (const u of state.units) {
+    if (u.gone) continue;
     const names = PRODUCT_NAMES[u.id];
     const short = COMPANY.units.find((x) => x.id === u.id)?.short ?? u.id;
     STAGES.forEach((st, i) => {

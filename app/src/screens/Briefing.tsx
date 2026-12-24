@@ -11,8 +11,10 @@ import { dollars, grade, midSentence, pctDelta, quarterLabel, quarterShort } fro
 import { credScore } from '../../../game/explain';
 import { isReviewQuarter, postureSummary, posturesOf, samePostures } from '../../../game/bu';
 import { rivalSpec } from '../../../game/rivals';
+import { heldUnits } from '../../../engine/portfolio';
 import { PriceChart } from '../components/PriceChart';
 import { Icon } from '../components/bits';
+import { DealLink } from '../components/DealLink';
 import { DayTrack } from '../components/DayTrack';
 import { canReset, dayOpen, pickLabel } from '../../../game/investorday';
 
@@ -25,6 +27,7 @@ const TEST_ID: Record<NewsLine['tag'], string> = {
   Team: 'team-news',
   'Comes back': 'comes-back',
   'Investor Day': 'day-news',
+  Deals: 'deal-news',
 };
 
 export function Briefing({
@@ -34,6 +37,7 @@ export function Briefing({
   onOpenPlan,
   onOpenUnits,
   onOpenDay,
+  onOpenDeal,
   onClose,
 }: {
   session: Session;
@@ -42,6 +46,7 @@ export function Briefing({
   onOpenPlan: () => void;
   onOpenUnits: () => void;
   onOpenDay: () => void;
+  onOpenDeal: () => void;
   onClose: () => void;
 }) {
   const s = session;
@@ -117,6 +122,7 @@ export function Briefing({
             {s.dayPicks.length ? Icon.check : Icon.chevron}
           </button>
         ) : null}
+        <DealLink session={s} onOpen={onOpenDeal} />
         {isReviewQuarter(s.quarter) ? (
           <button className={`card-link${samePostures(s.postures, posturesOf(s.book)) ? '' : ' done'}`} onClick={onOpenUnits} data-testid="units-card">
             <div>
@@ -125,7 +131,7 @@ export function Briefing({
                 <span className="tag-cat strategy">Unit review</span>
                 {s.quarter === 0 ? 'Set a direction for each unit' : 'Invest, maintain, harvest, fix or exit'}
               </div>
-              <div className="s">{postureSummary(s.postures)}</div>
+              <div className="s">{postureSummary(s.postures, heldUnits(s.state).map((u) => u.id))}</div>
             </div>
             {samePostures(s.postures, posturesOf(s.book)) ? Icon.chevron : Icon.check}
           </button>

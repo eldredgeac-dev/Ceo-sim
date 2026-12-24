@@ -13,7 +13,7 @@ export function formConsensus(state: CompanyState, guidance: number, investment 
   const last = state.trailing[state.trailing.length - 1]!;
   // Announced program spend is known: analysts take last quarter's out and this quarter's in.
   const perShare = (x: number) => (x * (1 - state.config.taxRate)) / state.sharesOutstanding;
-  const analystModel = (last.adjEps + perShare(state.street.lastInvestment ?? 0)) * (1 + state.street.expectedGrowth / 4) - perShare(investment);
+  const analystModel = (last.adjEps + (last.pf?.eps ?? 0) + perShare(state.street.lastInvestment ?? 0)) * (1 + state.street.expectedGrowth / 4) - perShare(investment);
   const c = guidance < analystModel ? Math.max(state.street.credibility, GUIDE_DOWN_WEIGHT) : state.street.credibility;
   return { consensus: c * guidance + (1 - c) * analystModel, analystModel };
 }
@@ -171,7 +171,7 @@ export function expectedGrowth(
   const yearAgo = trailing[n - 5] ?? trailing[0]!;
   // Growth the Street believes in is volume: a price raise shows up as margin, not as growth.
   const revG = clamp(yoy(now.volume ?? now.revenue, yearAgo.volume ?? yearAgo.revenue), -0.15, 0.2);
-  const epsG = clamp(yoy(now.adjEps, yearAgo.adjEps), -0.2, 0.25);
+  const epsG = clamp(yoy(now.adjEps + (now.pf?.eps ?? 0), yearAgo.adjEps + (yearAgo.pf?.eps ?? 0)), -0.2, 0.25);
   const historical = 0.9 * revG + 0.1 * epsG;
   const pipelineCredit = sp.pipelineCreditWeight * credibility * pipelineSignal;
   const prevHistorical = prevExpected - prevPipelineCredit;
@@ -215,7 +215,8 @@ export function evMultiple(v: ValuationInputs, sp: StreetParams): number {
   m -= sp.qualitySlope * v.lowQuality;
   // Investor Day: what the Street believes of your three-year targets, and how the last ones ended.
   m += v.investorDay ?? 0;
-  return clamp(m, sp.minMultiple, sp.maxMultiple) * Math.exp(v.marketFactor);
+  // A simpler company loses less to the conglomerate discount.
+  return clamp(m, sp.minMultiple, sp.maxMultiple) * (1 + (v.focus ?? 0)) * Math.exp(v.marketFactor);
 }
 
 /**
@@ -226,12 +227,13 @@ export function evMultiple(v: ValuationInputs, sp: StreetParams): number {
  */
 export function sumOfParts(prev: PartValue[], trailing: TrailingPoint[], sp: StreetParams, outlook: Record<string, number> = {}, credibility = 0.6): { parts: PartValue[]; mix: number } {
   const now = trailing[trailing.length - 1]!.point;
-  const then = (trailing[trailing.length - 5] ?? trailing[0]!).point;
+  const yearAgo = trailing[trailing.length - 5] ?? trailing[0]!;
+  const then = yearAgo.point;
   const ttm = trailing.slice(-4);
-  const sum = (id: string, k: 'revenue' | 'ebitda') => ttm.reduce((a, t) => a + (t.point.units.find((u) => u.id === id)?.[k] ?? 0), 0);
-  const rows = now.units.map((u) => {
+  const sum = (id: string, k: 'revenue' | 'ebitda') => ttm.reduce((a, t) => a + (t.point.units.find((u) => u.id === id)?.[k] ?? 0) + (t.pf?.units[id]?.[k] ?? 0), 0);
+  const rows = now.units.filter((u) => u.revenue > 0).map((u) => {
     const before = then.units.find((x) => x.id === u.id);
-    const g = clamp(yoy(u.volume, before?.volume ?? u.volume), -0.15, 0.2);
+    const g = clamp(yoy(u.volume, before ? before.volume + (yearAgo.pf?.units[u.id]?.volume ?? 0) : u.volume), -0.15, 0.2);
     const was = prev.find((x) => x.id === u.id)?.growth;
     const revenue = sum(u.id, 'revenue');
     return { id: u.id, growth: was === undefined ? g : (1 - sp.growthSmoothing) * was + sp.growthSmoothing * g, revenue, ebitda: Math.max(0, sum(u.id, 'ebitda')) };
@@ -256,8 +258,11 @@ export function fairValuePerShare(v: ValuationInputs, sp: StreetParams): { perSh
   // Run-rate leans on the trailing year; the latest quarter adds some weight.
   const w = sp.latestQuarterWeight;
   const runRate = (1 - w) * v.ttmEbitda + w * v.lastQuarterEbitda * 4 + addBack;
-  const ntmEbitda = Math.max(0, runRate * (1 + clamp(v.expectedGrowth, -0.1, 0.15)));
-  const ev = multiple * ntmEbitda;
+  const forward = 1 + clamp(v.expectedGrowth, -0.1, 0.15);
+  const ntmEbitda = Math.max(0, runRate * forward + (v.promised ?? 0));
+  // The public's slice of a listed unit, at that unit's own multiple, is not yours.
+  const theirs = Math.max(0, v.minorityEbitda ?? 0) * forward * Math.max(0, multiple + (v.minoritySpread ?? 0));
+  const ev = multiple * ntmEbitda - theirs;
   const operatingCash = Math.min(v.cash, v.minCash);
   const excessCash = Math.max(0, v.cash - v.minCash);
   const equity = ev - v.debt - v.otherLiabilities + operatingCash + (1 - sp.idleCashHaircut) * excessCash;
@@ -265,6 +270,24 @@ export function fairValuePerShare(v: ValuationInputs, sp: StreetParams): { perSh
   // Never quite zero: a penny a share keeps log returns finite for a wiped-out equity.
   const perShare = Math.max(equity, sp.distressFloor * ev, 0.01 * v.shares) / v.shares;
   return { perShare, multiple };
+}
+
+/**
+ * How much of the conglomerate discount a simpler company wins back. The Street's base multiples already
+ * carry the discount for the company you took over; it shrinks in recessions, so there is less to win then.
+ */
+export function focusGain(state: CompanyState, baseMultiple: number, sp: StreetParams): number {
+  const all = state.units.length;
+  const held = state.units.filter((u) => !u.gone).length;
+  const unlocked = Math.min(1, (all - held) / Math.max(1, all - 1) + (state.minority ? sp.listingUnlock : 0));
+  return unlocked * conglomerateDiscount(baseMultiple, sp);
+}
+
+/** The discount itself, today. */
+export function conglomerateDiscount(baseMultiple: number, sp: StreetParams): number {
+  const top = sp.regimeMultiple.expansion;
+  const stress = clamp((top - baseMultiple) / (top - sp.regimeMultiple.recession), 0, 1);
+  return sp.conglomerateDiscount * (1 - sp.conglomerateRecession * stress);
 }
 
 /** Sentiment: mean-reverting log deviation from fair value, kicked by EPS surprises and noise. */

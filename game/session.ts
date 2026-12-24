@@ -5,7 +5,7 @@
 import { industrialCompany, defaultEngineParams, defaultStreetParams } from '../data/industrial';
 import { operateQuarter } from '../engine/accounting';
 import { generateShockPath, zeroShocks } from '../engine/macro';
-import { clamp, netDebt, ttmAdjustedEps, ttmEbitda } from '../engine/metrics';
+import { clamp, netDebt, restatedEps, ttmEbitda } from '../engine/metrics';
 import { DEFAULT_SANDBAG, createCompany, playQuarter, quarterGuidance } from '../engine/sim';
 import { formConsensus, guideRead } from '../engine/street';
 import { Rng } from '../engine/rng';
@@ -14,8 +14,11 @@ import { callInput, defaultCall, guideDef, type CallLog, type CallState, type Gu
 import { applyCardPolicy, applyCardQuarter, choiceLabel, cardView, drawCards, EVENT_COOLDOWN } from './cards';
 import { CONSEQUENCES } from './consequences';
 import { add, newFx, type Cause, type Fx, type Note, type Pending } from './fx';
+import { transact } from '../engine/portfolio';
 import { integrationDrag, type Deal } from './integration';
-import { ACTIVIST_QUARTERS, announce, canReset, cfoPicks, dayOpen, dayTurns, emptyDayBook, settle, type DayBook, type DayPick } from './investorday';
+import { applyDeal, dealOutcome, digestDeals, offerFor, pickText, type DealOutcome, type DealPick, type Offer } from './mna';
+import { applyExits, exitsNow, type ExitPlans } from './exits';
+import { ACTIVIST_QUARTERS, announce, canReset, cfoPicks, dayOpen, dayTurns, emptyDayBook, restateDay, settle, type DayBook, type DayPick } from './investorday';
 import { advanceInitiatives, applyInitiatives, emptyOrders, running, withOrders, type Initiative, type Orders } from './initiatives';
 import { kpiSnapshot, type Kpi } from './kpis';
 import { ANALYSTS } from './people';
@@ -29,7 +32,7 @@ import { OPENING_BONDS } from './capital';
 import { delegate, metricValues, quarterForecasts, type QuarterForecast } from './forecasts';
 import { newRivals, peerSurprise, peerTsr, reactToPrices, rivalInitiatives, stepRivals, type RivalMove, type RivalState } from './rivals';
 
-export const SAVE_VERSION = 13;
+export const SAVE_VERSION = 14;
 /** The oldest save format whose tenure review still opens. */
 const OLDEST_REVIEW = 8;
 /** Quick Play (design doc §4): a 20-quarter run. */
@@ -113,6 +116,14 @@ export interface QuarterLog {
   /** Investor Day targets announced this quarter (or reset to), and who set them. */
   dayPicks?: DayPick[];
   dayBy?: Role;
+  /** The company that was for sale, your bid for it (none: you passed), and how it ended. */
+  offer?: Offer;
+  dealPick?: DealPick;
+  dealOutcome?: DealOutcome;
+  /** Units that left this quarter, and how (first quarters only). */
+  exits?: ExitPlans;
+  /** Leftover overhead from earlier exits cut this quarter. */
+  cutLeftover?: boolean;
 }
 
 /** briefing -> call (results are in; guidance and Q&A still open) -> results -> next briefing. */
@@ -145,6 +156,15 @@ export interface Session {
   initiatives: Initiative[];
   /** Every business bought so far (integration.ts). */
   deals: Deal[];
+  /** A company for sale this quarter (mna.ts), and your bid for it. */
+  offer?: Offer;
+  dealPick?: DealPick;
+  /** You have looked at it and decided, bid or not. */
+  dealSeen?: boolean;
+  /** How each unit on Exit is to leave (exits.ts), for this quarter's review. */
+  exits: ExitPlans;
+  /** Cut the overhead earlier exits left behind. */
+  cutLeftover?: boolean;
   /** Investor Day: the standing targets, and how past ones ended (investorday.ts). */
   day: DayBook;
   /** Targets to announce (or reset to) this quarter. */
@@ -240,6 +260,7 @@ export function newSession(seed: number, forced?: CardState[], opts: SessionOpti
     history: [],
     initiatives: [],
     deals: [],
+    exits: {},
     day: emptyDayBook(),
     dayPicks: [],
     orders: emptyOrders(),
@@ -292,7 +313,7 @@ function deal(s: Session, due: CardState[], forced?: CardState[]): Session {
 
 /** Progressive dividend at the policy payout, reset each Q1; cut when uncovered or stretched. */
 function dividendFor(state: CompanyState, payout: number): number {
-  const eps = ttmAdjustedEps(state);
+  const eps = restatedEps(state);
   const ebitda = ttmEbitda(state);
   const stretched = ebitda <= 0 || (netDebt(state) + state.balance.legalReserve) / ebitda > 3.5;
   const uncovered = state.dividendPerShare * 4 > eps;
@@ -370,7 +391,7 @@ function applyPeople(s: Session, decisions: Decisions, policy: Policy, fx: Fx, w
     costCut: decisions.costCutProgram,
     lastSurprise,
     stockYear: quarter === s.quarter ? stockYear(s) : 0,
-    acquired: (ex?.acquisitions ?? []).reduce((a, x) => a + x.annualRevenue, 0) / 4 / Math.max(1, s.state.units.reduce((a, u) => a + u.volume * u.priceIndex, 0)),
+    acquired: ([...(ex?.acquisitions ?? []), ...(ex?.deals ?? [])].reduce((a, x) => a + x.annualRevenue, 0) / 4 - (ex?.exits ?? []).reduce((a, x) => a + (x.route === 'ipo' ? 0 : (s.state.units.find((u) => u.id === x.unitId)?.quarterlyRevenue ?? 0)), 0)) / Math.max(1, s.state.units.reduce((a, u) => a + u.volume * u.priceIndex, 0)),
     initiativesRunning: ctx.running,
     initiativeNews: quarter === s.quarter ? initiativeNews(s) : 0,
     exec: execEffects(s.team, quarter, s.neutralTeam),
@@ -445,6 +466,16 @@ export function resolveCards(s: Session, cards: CardState[] = s.cards, preview =
     for (let i = before; i < fx.later.length; i++) (fx.later[i] as Pending).cause = { quarter: s.quarter, title: cardView(s, c).title, choice: choiceLabel(s, c) };
   }
   integrationDrag(fx);
+  const mark = (from: number, title: string, choice: string) => {
+    for (let i = from; i < fx.later.length; i++) (fx.later[i] as Pending).cause ??= { quarter: s.quarter, title, choice };
+  };
+  const n0 = fx.later.length;
+  applyDeal(fx);
+  if (s.offer && s.dealPick) mark(n0, `Buying ${s.offer.name}`, pickText(s.offer, s.dealPick));
+  digestDeals(fx);
+  const n1 = fx.later.length;
+  applyExits(fx);
+  mark(n1, 'Unit review', 'Exit');
   if (s.cash?.action === 'buyback') decisions.buyback += s.cash.amount;
   if (s.cash?.action === 'paydown') decisions.debtChange -= s.cash.amount;
   const people = applyPeople(s, decisions, budgets, fx, s.workforce, s.quarter, {
@@ -459,7 +490,7 @@ export function streetSetup(state: CompanyState, decisions: Decisions) {
   const forecast = operateQuarter(state, decisions, zeroShocks(state.units.length), ENGINE);
   const investment = Math.max(0, decisions.extras?.investment ?? 0);
   const guidance = quarterGuidance(state, decisions, investment, ENGINE);
-  const { consensus } = formConsensus(state, guidance, investment);
+  const { consensus } = formConsensus(transact(state, decisions.extras, ENGINE).state, guidance, investment);
   return { guidance, consensus, revenueEstimate: forecast.income.revenue };
 }
 
@@ -497,7 +528,9 @@ export function closeQuarter(s: Session, call?: CallLog): Session {
   ]);
   const sector = peerSurprise(rivals);
   // Investor Day: the Street re-rates on the announcement, and settles up with the last quarter's results.
-  const told = announce(s);
+  const said = announce(s);
+  const ex = decisions.extras;
+  const told = { ...said, day: ex?.deals?.length || ex?.exits?.length ? restateDay(said.day, s.state, transact(s.state, ex, ENGINE).state, s.quarter) : said.day };
   const street = (day: DayBook, credibility: number) => {
     const extras = { ...decisions.extras, investorDay: dayTurns(day), credibility: (decisions.extras?.credibility ?? 0) + credibility };
     return playQuarter(s.state, { ...decisions, extras }, shocks, ENGINE, STREET, { surprise: sector });
@@ -507,7 +540,7 @@ export function closeQuarter(s: Session, call?: CallLog): Session {
   const settled = day !== told.day ? day.results.at(-1)! : null;
   if (settled) out = street(day, told.credibility + settled.credibility);
   const missed: Record<string, number> = settled?.targets.some((t) => !t.hit) ? { activistUntil: s.quarter + ACTIVIST_QUARTERS } : {};
-  const { dayBy: _dayBy, ...kept } = s;
+  const { dayBy: _dayBy, offer, dealPick, dealSeen: _seen, cutLeftover, ...kept } = s;
   const trust = [
     ...fx.trust,
     ...(told.credibility ? [{ name: 'Investor Day reset', v: told.credibility }] : []),
@@ -551,8 +584,9 @@ export function closeQuarter(s: Session, call?: CallLog): Session {
     rivals,
     pending,
     flags: { ...s.flags, ...fx.flags, ...missed },
-    initiatives: advanceInitiatives(s, withOrders(s)),
-    deals: fx.deals.length ? [...s.deals, ...fx.deals] : s.deals,
+    initiatives: leaveWithUnits(advanceInitiatives(s, withOrders(s)), out.state, s.quarter),
+    deals: [...s.deals.map((d, i) => (fx.savings[i] ? { ...d, whole: { ...d.whole!, got: d.whole!.got + fx.savings[i]! } } : d)), ...fx.deals],
+    exits: {},
     orders: emptyOrders(),
     kpis: [...s.kpis, kpiSnapshot(s.kpis.at(-1), out.record, out.state, people.stats)],
     workforce: people.wf,
@@ -586,11 +620,22 @@ export function closeQuarter(s: Session, call?: CallLog): Session {
         forecasts,
         ...(execNews ? { execNews } : {}),
         ...(s.cash ? { cash: s.cash } : {}),
+        ...(offer ? { offer } : {}),
+        ...(offer && dealPick ? { dealPick, dealOutcome: dealOutcome(s, offer, dealPick) } : {}),
+        ...(exitsNow(s).length ? { exits: Object.fromEntries(exitsNow(s)) } : {}),
+        ...(cutLeftover ? { cutLeftover } : {}),
         ...(s.dayPicks.length ? { dayPicks: s.dayPicks, ...(s.dayBy ? { dayBy: s.dayBy } : {}) } : {}),
       },
     ],
     cards: s.cards,
   };
+}
+
+/** Programs in a unit that left stop there. */
+function leaveWithUnits(list: Initiative[], state: CompanyState, quarter: number): Initiative[] {
+  const left = new Set(state.units.filter((u) => u.gone).map((u) => u.id));
+  if (!left.size) return list;
+  return list.map((a) => (a.status === 'running' && a.unitId && left.has(a.unitId) ? { ...a, status: 'killed' as const, ended: quarter, log: [...a.log, { quarter, text: 'Left with the unit', tone: 'neutral' as const }] } : a));
 }
 
 /**
@@ -644,6 +689,8 @@ function resolveDue(s: Session): { due: CardState[]; notes: Note[]; pending: Pen
   const notes: Note[] = [];
   const pending: Pending[] = [];
   for (const p of s.pending) {
+    // What was coming for a unit went with it.
+    if (p.unitId && p.kind !== 'spinVerdict' && s.state.units.find((u) => u.id === p.unitId)?.gone) continue;
     if (p.fireAt > s.quarter) {
       pending.push(p);
       continue;
@@ -675,7 +722,7 @@ function resolveDue(s: Session): { due: CardState[]; notes: Note[]; pending: Pen
 }
 
 /** After the results: deal the next quarter's cards, or end the tenure. */
-export function startNextQuarter(s: Session, forced?: CardState[]): Session {
+export function startNextQuarter(s: Session, logged?: Pick<QuarterLog, 'cards' | 'offer'>): Session {
   if (s.phase !== 'results') return s;
   if (s.quarter >= TENURE_QUARTERS) return { ...s, phase: 'ended', cards: [] };
   const { due, notes, pending } = resolveDue(s);
@@ -688,7 +735,10 @@ export function startNextQuarter(s: Session, forced?: CardState[]): Session {
     next.plan = next.planDefault;
   }
   if (isReviewQuarter(s.quarter)) next.postures = posturesOf(s.book);
-  return deal(next, due, forced);
+  // A replay gets the offer as it was made, whatever the company has become without the choice taken back.
+  const offer = logged ? logged.offer : offerFor(next);
+  if (offer) next.offer = offer;
+  return deal(next, due, logged?.cards);
 }
 
 /** This quarter's consequence headlines. */
@@ -730,7 +780,7 @@ export function setTeamOrders(s: Session, teamOrders: TeamOrders): Session {
  * review (in Q1), the people plan if it needs you, the strategy slot, then the cards.
  */
 export function decisionPlace(s: Session, cardId: string): { n: number; of: number } {
-  const before = (isReviewQuarter(s.quarter) ? 1 : 0) + (planCalls(s).length ? 1 : 0) + (dayOpen(s) ? 1 : 0) + 1;
+  const before = (isReviewQuarter(s.quarter) ? 1 : 0) + (planCalls(s).length ? 1 : 0) + (dayOpen(s) ? 1 : 0) + (s.offer ? 1 : 0) + 1;
   return { n: before + s.cards.findIndex((c) => c.id === cardId) + 1, of: before + s.cards.length };
 }
 
@@ -817,7 +867,7 @@ export function forecast(s: Session, cards: CardState[], opts: { programs?: Init
       epsY3 += adjustedEps;
       revenueY3 += revenue;
     }
-    dividends += out.record.dividendPerShare;
+    dividends += out.record.dividendPerShare + (out.record.spinValue ?? 0);
     value = out.record.fairValuePerShare;
     if (q === 0) valueAfterQuarter = out.record.fairValuePerShare;
     state = out.state;
@@ -836,6 +886,7 @@ export function forecast(s: Session, cards: CardState[], opts: { programs?: Init
     const drag = newFx(ahead, decisions, budgets, true);
     if (opts.programs) applyInitiatives(drag, opts.programs);
     integrationDrag(drag);
+    digestDeals(drag);
     const plan = isPlanQuarter(quarter) ? defaultPlan(wf, state, quarter, policy, s.team.seats.chro.ratings.competence) : undefined;
     wf = applyPeople({ ...s, state }, decisions, budgets, drag, wf, quarter, { plan, running: run }).wf;
   }
@@ -872,7 +923,7 @@ export function deserialize(json: string): Session | null {
     const s = JSON.parse(json) as Session;
     // A finished game is only read (the tenure review), so an older one still opens.
     const readable = s.version === SAVE_VERSION || (s.phase === 'ended' && s.version >= OLDEST_REVIEW);
-    if (!readable || typeof s.seed !== 'number' || !s.state || !Array.isArray(s.rivals) || !Array.isArray(s.initiatives) || (s.version === SAVE_VERSION && (!Array.isArray(s.deals) || !s.day)) || !s.workforce || !s.plan || !s.team || !s.teamOrders || !s.book || !s.postures || !Array.isArray(s.before)) return null;
+    if (!readable || typeof s.seed !== 'number' || !s.state || !Array.isArray(s.rivals) || !Array.isArray(s.initiatives) || (s.version === SAVE_VERSION && (!Array.isArray(s.deals) || !s.day || !s.exits)) || !s.workforce || !s.plan || !s.team || !s.teamOrders || !s.book || !s.postures || !Array.isArray(s.before)) return null;
     if (s.phase === 'call' && !s.call) return null;
     return s;
   } catch {

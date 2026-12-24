@@ -209,7 +209,7 @@ Each year in the **BU strategy review** you set each BU's posture:
 
 ### 5.1 As built (light version, after M4)
 
-Pulled forward from M6. Still to come: selling or spinning off a unit (§7.4), R&D programs that graduate into new units,
+Pulled forward from M6. Selling, spinning off or listing a unit came with M7 (§7.4). Still to come: R&D programs that graduate into new units,
 and market share per unit.
 
 - **Three units** at Minnesota Coatings & Adhesives (`data/industrial.ts`):
@@ -235,7 +235,7 @@ and market share per unit.
   | Maintain | as ordered | none | none | |
   | Harvest | −28% / −24% / −12% | −6.0 pts emerging, −5.0 growth, −3.0 mature, −0.4 declining | +0.6 pt declining, none mature, −0.8 growth, −1.0 emerging | Small morale and quality cost |
   | Fix | as ordered | −0.6 pts | +0.6 pt, more the weaker the margin | 2% of sales charged up front, 1.2% of sales in program costs for a year |
-  | Exit | as ordered | none | none | A flag only: the unit runs as on Maintain until divestitures arrive |
+  | Exit | as ordered | none | none | Sell, spin off or list part (§7.4). Until you pick one, it runs as on Maintain |
 
 - **Sum of the parts.** The Street gives each unit its own multiple: 0.3 turns per point of growth above the company's, and
   0.12 turns per point of EBITDA margin above 20.5%, weighted by EBITDA. Mix shift toward faster, richer units raises the
@@ -360,6 +360,24 @@ The Street reacts to the deal and the financing separately ("good asset, bad pri
 - The **meter** is on the Strategy screen and on deal cards, where it shows the load with this deal and what going over costs.
 - One deal a year fits an ordinary team. Three in a year usually hurt.
 
+**As built (M7, `game/mna.ts`, screen `Deal.tsx`):**
+- **Offers** come in Q2 to Q4, never in a review quarter, from Year 1 Q3 to two quarters before your last: 1 to 3 tuck-ins a
+  year (one in Year 1), a mid-size company about every other year, and at most one transformational in a tenure, in about a
+  third of games. They sit on top of the decision cards, and leaving one alone is a pass. A company joins one of your units.
+- **Diligence:** the CFO gives a range for the business and for the savings, the General Counsel for hidden problems. The
+  better they are, the narrower and closer to the truth. The screen adds them up against the price, with the odds you overpay.
+- **Bid** low, at the ask, or to win: a higher price for better odds. A transformational deal also needs your holders' vote.
+- **Pay** in tenths with cash, stock, an earnout (tuck-ins, up to 30%, paid five quarters later if the business delivers)
+  and new debt for the rest. The CFO suggests a mix. Lenders stop at 4x net debt / EBITDA.
+- **The Street** prices the business at your price first, then the way you pay: a little up for cash, down for stock, more so
+  when it trusts you less. Both show on the deal screen and as their own bars in "What moved the stock".
+- **Afterwards** the savings arrive over six quarters, less what an overloaded team loses, and joining it up costs about a
+  year of them. Hidden problems surface after three quarters. After five, the auditors test the price: if you paid over 10%
+  more than it turned out to be worth, you write off the difference and lose credibility.
+- **Investor Day targets** are restated for what you buy or sell, except the debt target: debt is your own choice.
+- **Bolt-on programs** stay as the small, steady way to buy. The old "acquisition target" card is gone.
+- **Not built:** a bought company as a new unit of its own, and rivals bidding against you by name.
+
 ### 7.4 Divestitures
 For any BU or part of a BU:
 - **Sell** to a buyer (cash, can pay down debt or fund buybacks; tax hit on the gain)
@@ -367,6 +385,15 @@ For any BU or part of a BU:
 - **Carve-out IPO** (sell a slice and keep control)
 
 Stranded costs remain after a divestiture unless you cut G&A to match.
+
+**As built (`game/exits.ts`, on the annual unit review):** choose Exit, then the way out. With none chosen the unit stays.
+- **Sell:** the CFO gives a price range; you pay 21% tax on the gain and choose whether the cash repays debt, buys back stock
+  or stays. **Spin off:** holders get the new stock, it takes its share of the debt, and nothing is taxed. **List part:** 20%
+  goes to the public for cash; you keep control, and can sell or spin off the rest later.
+- **Stranded overhead** is 2.5% of the unit's sales a year. Cutting 90% of it costs 1.25 years of it, and morale. What you
+  leave can be cut at a later review.
+- **Conglomerate discount:** 7% in good times, much smaller in a recession. Fewer units win part of it back.
+- The last unit can't leave, and only one can be part-listed at a time. A unit that left takes its people and programs along.
 
 ## 8. CEO skills (carry across your career)
 
@@ -588,8 +615,8 @@ Channel stuffing, aggressive accounting estimates, deferred maintenance capex, c
 | **Core pass** | Make choices count before M5 (§16) | Programs that pay back, an early read for guidance, people plan on demand, leaner deck. *Built* |
 | **Strategy depth** | Variety pays, deals need digesting, promises get judged | Freshness, price fatigue, integration load, Investor Day. *Built* (§3a, §7.3, §10) |
 | M5 | Capital structure + macro | Bonds, ratings, buybacks, dividends (§10). *Built* |
-| M6 | R&D → new BU, divestitures (Exit gets a buyer) | |
-| M7 | M&A (3 tiers, financing mix, integration, goodwill) | |
+| M6 | R&D → new BU | Divestitures came with M7 (§7.4) |
+| **M7** | M&A (3 tiers, financing mix, integration, goodwill) and divestitures | *Built* (§7) |
 | M8 | Tech, staples and bank sectors | |
 | M9 | Activists, takeovers, gray zone | |
 | M10 | Career mode (offers, persistent skills, résumé) + Founder mode | |

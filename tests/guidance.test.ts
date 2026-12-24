@@ -139,13 +139,13 @@ describe('guidance (the call is guidance only)', () => {
   });
 
   it('bot check: guiding on the CFO’s read clearly beats always guiding conservatively', () => {
-    // 120 games, not 60: the gain swings by 0.4 points a year between sets of 60, as much as the bar itself.
-    const games = Array.from({ length: 120 }, (_, i) => 1 + i);
+    // 240 games: the gain runs from 0.2 to 1.4 points a year between sets of 120, against a bar of 0.4.
+    const games = Array.from({ length: 240 }, (_, i) => 1 + i);
     const read = runPlayer(deliberate(), games);
     const fixed = runPlayer(deliberate({ guide: 'conservative' }), games);
     const wins = read.filter((x, i) => x.player > fixed[i]!.player).length / games.length;
     const gain = read.reduce((a, x, i) => a + x.edge - fixed[i]!.edge, 0) / games.length;
     expect(wins).toBeGreaterThan(0.55);
     expect(gain).toBeGreaterThan(0.004);
-  }, 150_000);
+  }, 240_000);
 });

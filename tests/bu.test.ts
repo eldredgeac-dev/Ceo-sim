@@ -193,7 +193,8 @@ describe('business units', () => {
 });
 
 describe('unit postures', () => {
-  const seeds = Array.from({ length: 10 }, (_, i) => 500 + i);
+  // 24 games, not 10: which cards come up moves the late quarters of any one game.
+  const seeds = Array.from({ length: 24 }, (_, i) => 500 + i);
   const run = (p: Posture) => seeds.map((seed) => play(seed, 20, { postures: () => every(p) }));
   const base = run('maintain');
   const gap = (xs: Session[], q: number, f: (s: Session, q: number) => number) => sum(xs.map((s, i) => Math.log(f(s, q) / f(base[i]!, q)))) / xs.length;

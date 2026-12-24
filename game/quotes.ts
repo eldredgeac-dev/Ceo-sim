@@ -64,7 +64,6 @@ export const STANCE: Record<string, Partial<Record<Role, Stance>>> = {
   investorDay: { cfo: ['modest'] },
   bigContract: { cmo: ['sharp'], cfo: ['standard'] },
   rivalStumbles: { cmo: ['blitz'], cto: ['hire'] },
-  acquisitionTarget: { cfo: ['low'], coo: ['low', 'full'] },
   stimulus: { cmo: ['gearUp', 'bid'], cfo: ['pass'] },
   patentSuit: { gc: ['trial', 'license'], cfo: ['license'] },
   commodityDrop: { cfo: ['pass'], cmo: ['split', 'share'] },

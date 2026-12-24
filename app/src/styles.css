@@ -2632,3 +2632,115 @@ tr.is-init td:first-child {
   border-top: 1px solid var(--row);
   padding: 10px 0 0;
 }
+
+/* ---------- Deals and exits (M7) ---------- */
+.deal-size {
+  align-self: flex-start;
+  background: #dcefe3;
+  color: var(--brand);
+}
+.deal .bu-stats.deal-facts {
+  padding: 12px 14px;
+}
+.block-note {
+  display: block;
+  font-weight: 400;
+}
+.deal .impact-row > strong {
+  text-align: right;
+  flex: none;
+  max-width: 52%;
+}
+.worth {
+  padding: 12px 0 10px;
+  border-bottom: 1px solid var(--row);
+}
+.worth-price {
+  position: relative;
+  width: max-content;
+  font-size: 13px;
+  font-weight: 800;
+}
+.worth-track {
+  position: relative;
+  height: 14px;
+  margin: 6px 0;
+  border-radius: 7px;
+  background: var(--row);
+}
+.worth-range {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-radius: 7px;
+  background: linear-gradient(90deg, #a8cdbb, var(--brand) 50%, #a8cdbb);
+}
+.worth-mark {
+  position: absolute;
+  top: -5px;
+  bottom: -5px;
+  width: 4px;
+  margin-left: -2px;
+  border-radius: 2px;
+  background: var(--ink);
+  box-shadow: 0 0 0 2px var(--card);
+}
+.worth-ends {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.deal-bids {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.deal-bids .day-goal {
+  font-size: 16px;
+}
+.pay-row {
+  align-items: center;
+}
+.pay-row > .stepper {
+  flex: none;
+}
+.pay-debt {
+  flex: none;
+  width: 152px;
+}
+.deal-load {
+  padding: 12px 14px;
+}
+.deal-load .integration {
+  padding: 0;
+  margin: 0 0 8px;
+}
+.exit-panel > p {
+  margin: 8px 0;
+}
+.exit-panel {
+  border-top: 1px solid var(--row);
+  margin-top: 10px;
+  padding-top: 10px;
+}
+.exit-routes {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.exit-pair {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin-top: 8px;
+}
+.exit-cut {
+  width: 100%;
+  margin: 8px 0 0;
+}
+.exit-use {
+  margin: 10px 0 6px;
+}
+.exit-read {
+  margin-top: 10px;
+  border-top: 1px solid var(--row);
+}
+.exit-panel .impact-row > strong {
+  text-align: right;
+}

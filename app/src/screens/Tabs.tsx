@@ -22,6 +22,8 @@ import { ChoiceScoreboard } from './Choices';
 import { UnitCards } from './Units';
 import { Scoreboard } from '../components/Scoreboard';
 import { DayPanel } from '../components/DayTrack';
+import { DealLink } from '../components/DealLink';
+import { heldUnits } from '../../../engine/portfolio';
 import { dayOpen, pickLabel } from '../../../game/investorday';
 
 const lastN = (s: Session, n: number) => s.records.slice(-n);
@@ -40,7 +42,7 @@ function Header({ title, when }: { title: string; when?: string }) {
   );
 }
 
-export function DecisionsTab({ session, onOpenCard, onOpenStrategy, onOpenPlan, onOpenUnits, onOpenDay }: { session: Session; onOpenCard: (id: string) => void; onOpenStrategy: () => void; onOpenPlan: () => void; onOpenUnits: () => void; onOpenDay: () => void }) {
+export function DecisionsTab({ session, onOpenCard, onOpenStrategy, onOpenPlan, onOpenUnits, onOpenDay, onOpenDeal }: { session: Session; onOpenDeal: () => void; onOpenCard: (id: string) => void; onOpenStrategy: () => void; onOpenPlan: () => void; onOpenUnits: () => void; onOpenDay: () => void }) {
   const s = session;
   const p = s.policy;
   const active = running(withOrders(s));
@@ -61,6 +63,7 @@ export function DecisionsTab({ session, onOpenCard, onOpenStrategy, onOpenPlan, 
             {s.dayPicks.length ? Icon.check : Icon.chevron}
           </button>
         ) : null}
+        <DealLink session={s} onOpen={onOpenDeal} />
         {isReviewQuarter(s.quarter) ? (
           <button className={`card-link${samePostures(s.postures, posturesOf(s.book)) ? '' : ' done'}`} onClick={onOpenUnits}>
             <div>
@@ -68,7 +71,7 @@ export function DecisionsTab({ session, onOpenCard, onOpenStrategy, onOpenPlan, 
                 <span className="tag-cat strategy">Unit review</span>
                 Invest, maintain, harvest, fix or exit
               </div>
-              <div className="s">{postureSummary(s.postures)}</div>
+              <div className="s">{postureSummary(s.postures, heldUnits(s.state).map((u) => u.id))}</div>
             </div>
             {samePostures(s.postures, posturesOf(s.book)) ? Icon.chevron : Icon.check}
           </button>
@@ -135,7 +138,7 @@ export function DecisionsTab({ session, onOpenCard, onOpenStrategy, onOpenPlan, 
         ) : null}
         <h2>Standing orders on autopilot</h2>
         <div className="panel">
-          {COMPANY.units.map((u) => (
+          {COMPANY.units.filter((u) => !s.state.units.find((x) => x.id === u.id)?.gone).map((u) => (
             <div key={u.id}>
               <div className="unit-head">{u.name}</div>
               <Row label="Posture">{postureDef(s.book[u.id]!.posture).label}</Row>

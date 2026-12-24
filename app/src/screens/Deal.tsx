@@ -1,0 +1,229 @@
+import { useMemo, useState } from 'react';
+import type { Session } from '../../../game/session';
+import {
+  BIDS,
+  COST_QUARTERS,
+  EARNOUT_DELAY,
+  EARNOUT_UPLIFT,
+  PAY_STEP,
+  SIZE_LABEL,
+  SYNERGY_QUARTERS,
+  assetWords,
+  bidOdds,
+  cashForDeal,
+  cfoPick,
+  dealRead,
+  dealVoices,
+  debtKind,
+  debtPart,
+  debtTarget,
+  diligence,
+  fitPick,
+  marketCap,
+  payLimits,
+  paymentWords,
+  priceOf,
+  spanText,
+  stockDiscount,
+  unitTurns,
+  type BidId,
+  type DealPick,
+  type Span,
+} from '../../../game/mna';
+import { unitShort } from '../../../game/events';
+import { firstName, seat } from '../../../game/execs';
+import { dollarsDelta, money, multiple, pct, pctDelta, quarterLabel } from '../../../game/format';
+import { IntegrationMeter } from '../components/Integration';
+import { Icon, Row, Voice } from '../components/bits';
+
+const tone = (x: number, eps = 0.0005) => (x >= eps ? 'gain' : x <= -eps ? 'loss' : '');
+
+/** What it is worth, worst case to best, with the price marked on it. */
+function WorthBar({ worth, price }: { worth: Span; price: number }) {
+  const lo = Math.min(worth[0], price);
+  const hi = Math.max(worth[1], price);
+  const span = hi - lo || 1;
+  const at = (x: number) => `${(100 * (x - lo)) / span}%`;
+  const mid = (price - lo) / span;
+  return (
+    <div className="worth" role="img" aria-label={`Worth ${spanText(worth)} to you, against a price of ${money(price)}`} data-testid="worth-bar">
+      <div className="worth-price" style={{ left: at(price), transform: `translateX(${mid < 0.2 ? '0%' : mid > 0.8 ? '-100%' : '-50%'})` }}>
+        Price {money(price)}
+      </div>
+      <div className="worth-track">
+        <div className="worth-range" style={{ left: at(worth[0]), width: `calc(${at(worth[1])} - ${at(worth[0])})` }} />
+        <span className="worth-mark" style={{ left: at(price) }} />
+      </div>
+      <div className="worth-ends">
+        <span>Worst case {money(worth[0])}</span>
+        <span>Best case {money(worth[1])}</span>
+      </div>
+    </div>
+  );
+}
+
+/** A company for sale: what it is worth, what to bid, how to pay, and what the Street makes of each. */
+export function Deal({ session, onBack, onPick }: { session: Session; onBack: () => void; onPick: (p: DealPick | undefined) => void }) {
+  const s = session;
+  const o = s.offer!;
+  const [pick, setPick] = useState<DealPick>(() => s.dealPick ?? cfoPick(s, o));
+  const [passing, setPassing] = useState(!!s.dealSeen && !s.dealPick);
+  const d = useMemo(() => diligence(s, o), [s, o]);
+  const r = useMemo(() => dealRead(s, o, pick), [s, o, pick]);
+  const l = payLimits(s, o, pick);
+  const voices = dealVoices(s, o, r);
+  const unit = unitShort(o.unitId);
+  const debt = debtPart(pick);
+  const target = debtTarget(s);
+  const cfo = firstName(seat(s, 'cfo'));
+  const gc = firstName(seat(s, 'gc'));
+  const ours = cfoPick(s, o, pick.bid);
+  const same = ours.cash === pick.cash && ours.stock === pick.stock && ours.earnout === pick.earnout;
+  const set = (p: Partial<DealPick>) => setPick(fitPick(s, o, { ...pick, ...p }));
+  const bid = (b: BidId) => {
+    setPassing(false);
+    // The CFO's mix follows the bid until you change it.
+    setPick(same ? cfoPick(s, o, b) : fitPick(s, o, { ...pick, bid: b }));
+  };
+  // Each source steps by a tenth of the price; whatever is left is borrowed.
+  const sources: { id: 'cash' | 'stock' | 'earnout'; label: string; note: string; max: number; min: number }[] = [
+    { id: 'cash', label: 'Cash', note: `${money(cashForDeal(s))} to spare, so ${pct(l.cash)} at most`, max: Math.min(l.cash, 1 - pick.stock - pick.earnout), min: 0 },
+    { id: 'stock', label: 'New stock', note: pick.stock > 0 ? `${pct(r.dilution, 1)} more shares, sold ${pct(stockDiscount(s))} below today’s price` : `Sold ${pct(stockDiscount(s))} below today’s price`, max: 1 - pick.cash - pick.earnout, min: l.minStock },
+    ...(l.earnout ? [{ id: 'earnout' as const, label: 'Earnout', note: pick.earnout > 0 ? `${money(EARNOUT_UPLIFT * pick.earnout * r.price)} due ${quarterLabel(s.quarter + EARNOUT_DELAY)}, only if it hits its targets` : 'Paid later, only if it hits its targets', max: Math.min(l.earnout, 1 - pick.cash - pick.stock), min: 0 }] : []),
+  ];
+  const total = r.street.deal + r.street.financing;
+  return (
+    <>
+      <header className="backbar">
+        <button className="iconbtn" aria-label="Back to briefing" onClick={onBack}>
+          {Icon.back}
+        </button>
+        <div className="small muted">For sale · {quarterLabel(s.quarter)}</div>
+      </header>
+      <div className="page deal">
+        <span className="chip deal-size">{SIZE_LABEL[o.size]}</span>
+        <h1>Buy {o.name}?</h1>
+        <p>
+          It makes {o.makes}, and would join {unit}. The owners want {money(o.ask)}, {pct(o.premium)} above what the market values it at today.
+        </p>
+        <div className="panel bu-stats deal-facts">
+          <div>
+            <div className="stat-label">Sales a year</div>
+            <div className="bu-value">{money(o.revenue)}</div>
+          </div>
+          <div>
+            <div className="stat-label">EBITDA margin</div>
+            <div className="bu-value">{pct(o.margin, 1)}</div>
+          </div>
+          <div>
+            <div className="stat-label">Asking price</div>
+            <div className="bu-value">{multiple(o.ask / (o.revenue * o.margin))} EBITDA</div>
+          </div>
+        </div>
+
+        <h2>What it’s worth to us</h2>
+        <div className="panel" data-testid="diligence">
+          <WorthBar worth={d.worth} price={r.price} />
+          <Row label={<span>The business as it is<span className="small muted block-note">{cfo}’s view of its profits, at the {multiple(unitTurns(s, o.unitId))} the Street pays for {unit}. On its own it gets less</span></span>}>{spanText(d.alone)}</Row>
+          <Row label={<span>Savings from joining us<span className="small muted block-note">{cfo}, {spanText(d.savings)} a year by {quarterLabel(s.quarter + SYNERGY_QUARTERS)}, less the cost of getting them</span></span>}>+ {spanText(d.savingsWorth)}</Row>
+          <Row label={<span>Hidden problems<span className="small muted block-note">{gc}, {d.found ? 'found in their files' : 'nothing found so far'}</span></span>}>{d.hidden[0] > 0 ? '− ' : ''}{spanText(d.hidden)}</Row>
+          <Row label="Odds you overpay at this price"><span className={r.overpay >= 0.55 ? 'loss' : r.overpay < 0.4 ? 'gain' : ''} data-testid="overpay">{pct(r.overpay)}</span></Row>
+        </div>
+        {voices.map((v) => (
+          <Voice key={v.who} who={v.who}>
+            {v.text}
+          </Voice>
+        ))}
+
+        <h2>Your bid</h2>
+        <div className="segmented deal-bids" role="group" aria-label="Your bid">
+          <button className="seg day-seg" aria-pressed={passing} onClick={() => setPassing(true)} data-testid="bid-pass">
+            <span className="day-level">Walk away</span>
+            <span className="day-goal">$0</span>
+            <span className="day-odds">no deal</span>
+          </button>
+          {(Object.keys(BIDS) as BidId[]).map((b) => (
+            <button key={b} className="seg day-seg" aria-pressed={!passing && pick.bid === b} onClick={() => bid(b)} data-testid={`bid-${b}`}>
+              <span className="day-level">{BIDS[b].label}</span>
+              <span className="day-goal">{money(priceOf(o, b))}</span>
+              <span className="day-odds">{pct(bidOdds({ ...pick, bid: b }))} odds</span>
+            </button>
+          ))}
+        </div>
+        {passing ? (
+          <p className="small muted">Nothing changes. {o.size === 'tuckIn' ? 'A rival may pick it up.' : 'Another one may come up later.'}</p>
+        ) : (
+          <>
+            {r.vote !== null ? (
+              <p className="small" data-testid="vote">
+                A deal this big needs your holders’ vote: <strong>{pct(r.vote)} odds</strong> they approve. A no costs you credibility and the bankers’ fees.
+              </p>
+            ) : null}
+
+            <h2>How you pay</h2>
+            <div className="panel">
+              {sources.map((x) => (
+                <div className="impact-row pay-row" key={x.id}>
+                  <span>
+                    <strong>{x.label}</strong> {pick[x.id] > 0 ? money(pick[x.id] * r.price) : ''}
+                    <span className="small muted block-note">{x.note}</span>
+                  </span>
+                  <div className="stepper">
+                    <button className="seg" aria-label={`Less ${x.label.toLowerCase()}`} disabled={pick[x.id] <= x.min + 0.001} onClick={() => set({ [x.id]: pick[x.id] - PAY_STEP })} data-testid={`less-${x.id}`}>
+                      −
+                    </button>
+                    <span className="stepper-value" data-testid={`pay-${x.id}`}>{pct(pick[x.id])}</span>
+                    <button className="seg" aria-label={`More ${x.label.toLowerCase()}`} disabled={pick[x.id] >= x.max - 0.001} onClick={() => set({ [x.id]: pick[x.id] + PAY_STEP })} data-testid={`more-${x.id}`}>
+                      +
+                    </button>
+                  </div>
+                </div>
+              ))}
+              <div className="impact-row pay-row">
+                <span>
+                  <strong>New debt</strong> {debt > 0 ? money(debt * r.price) : ''}
+                  <span className="small muted block-note">{r.rate !== null ? `The rest: a ${debtKind(o) === 'bond' ? '10-year bond' : 'bank loan'} at ${pct(r.rate, 1)}` : 'Covers whatever is left'}</span>
+                </span>
+                <span className="stepper-value pay-debt" data-testid="pay-debt">{pct(debt)}</span>
+              </div>
+            </div>
+            {same ? (
+              <p className="small muted">This is {cfo}’s mix.</p>
+            ) : (
+              <button className="quiet-link" onClick={() => setPick(ours)} data-testid="cfo-mix">
+                <span className="link">Use {cfo}’s mix</span>
+              </button>
+            )}
+
+            <h2>What the Street will say</h2>
+            <div className="panel" data-testid="street-says">
+              <Row label={<span>The business at this price<span className="small muted block-note" data-testid="asset-words">{assetWords(o, r, marketCap(s))}</span></span>}><span className={tone(r.street.deal)}>{pctDelta(r.street.deal)}</span></Row>
+              <Row label={<span>How you pay<span className="small muted block-note" data-testid="payment-words">{paymentWords(r)}</span></span>}><span className={tone(r.street.financing)}>{pctDelta(r.street.financing)}</span></Row>
+              <Row label="Your stock on the news"><span className={tone(total)}>{pctDelta(total)}</span></Row>
+              <Row label="EPS, next 4 quarters"><span className={tone(r.eps4, 0.005)}>{Math.abs(r.eps4) < 0.005 ? 'no change' : dollarsDelta(r.eps4)}</span></Row>
+              <Row label="EPS in year 3, if it goes to plan"><span className={tone(r.epsY3, 0.005)}>{Math.abs(r.epsY3) < 0.005 ? 'no change' : dollarsDelta(r.epsY3)}</span></Row>
+              <Row label="Net debt / EBITDA">
+                {multiple(r.leverage.before)} → {multiple(r.leverage.after)}
+                <span className="small muted block-note">{r.rating.before === r.rating.after ? `Rating stays ${r.rating.after}` : `Rating ${r.rating.before} → ${r.rating.after}`}</span>
+              </Row>
+            </div>
+            {target !== undefined && r.leverage.after > target + 0.05 ? (
+              <p className="small loss" data-testid="target-warning">You promised the Street net debt of at most {multiple(target)} EBITDA. This puts you above it, so you’d have to pay it down in time.</p>
+            ) : null}
+
+            <h2>Can the team take it on?</h2>
+            <div className="panel deal-load">
+              <IntegrationMeter session={s} extra={r.load} />
+              <p className="small muted">Joining it up costs about {money((d.savings[0] + d.savings[1]) / 2)} over {COST_QUARTERS} quarters. The savings arrive over {SYNERGY_QUARTERS}. If it turns out worth much less than you paid, you write off the difference.</p>
+            </div>
+          </>
+        )}
+      </div>
+      <div className="btn-single">
+        <button className="btn btn-primary" style={{ width: '100%' }} onClick={() => onPick(passing ? undefined : pick)} data-testid="deal-done">
+          {passing ? 'Walk away' : `Bid ${money(r.price)}`}
+        </button>
+      </div>
+    </>
+  );
+}
