@@ -4,7 +4,8 @@ import { deliberate, upgradeTeam } from '../bots/players';
 import { defaultStreetParams as SP } from '../data/industrial';
 import { missShare, updateCredibility } from '../engine/street';
 import { credibilityChange } from '../game/credibility';
-import { namedBars, priceView } from '../game/explain';
+import { CLOSE_TO_LUCK, faded, peRows, priceView } from '../game/explain';
+import { points } from '../game/format';
 import { epsOf, withLedger } from '../game/ledger';
 import { peerView, stockAgainst } from '../game/peers';
 import { replay } from '../game/recap';
@@ -33,10 +34,55 @@ describe('1: against the rivals', () => {
     }
   });
 
-  it('bot check: the biggest bar the headline names is the market or economy in under 35% of quarters', () => {
-    const all = games.flat().map((s) => namedBars(priceView(s)).sort((a, b) => Math.abs(b.pts) - Math.abs(a.pts))[0]!);
+  const lead = (s: Session) => {
+    const v = priceView(s);
+    const said = v.story.match(/What put you (?:ahead|behind) most(?:, [a-z ]+ aside,)? was (.+?): [+−][\d.]+\./)?.[1];
+    return { v, bar: v.gapBars.find((b) => b.name === said)! };
+  };
+
+  it('bot check: the headline leads with luck in under 20% of quarters, and with the market in under 10%', () => {
+    const all = games.flat().map((s) => lead(s).bar);
     expect(all.length).toBe(80);
-    expect(all.filter((b) => b.market).length / all.length).toBeLessThan(0.35);
+    expect(all.every(Boolean)).toBe(true);
+    const share = (who: string) => all.filter((b) => b.who === who).length / all.length;
+    expect(share('luck')).toBeLessThan(0.2);
+    expect(share('market')).toBeLessThan(0.1);
+    expect(share('you')).toBeGreaterThan(share('rivals'));
+  });
+
+  it('what made the gap adds up to it, and luck that was bigger is always said', () => {
+    let close = 0;
+    for (const s of games.flat()) {
+      const { v, bar } = lead(s);
+      expect(sum(v.gapBars.map((b) => b.pts))).toBeCloseTo(v.gap!, 9);
+      const side = v.gap! >= 0 ? 1 : -1;
+      const top = [...v.gapBars].sort((a, b) => side * (b.pts - a.pts))[0]!;
+      if (Math.abs(top.pts - bar.pts) < 1e-9) continue;
+      close++;
+      expect(['luck', 'market']).toContain(top.who);
+      expect(['you', 'rivals']).toContain(bar.who);
+      expect(bar.pts / top.pts).toBeGreaterThanOrEqual(CLOSE_TO_LUCK);
+      expect(v.story).toMatch(/most, [a-z ]+ aside, was/);
+      expect(v.story).toMatch(new RegExp(`(Luck|The market) (helped|hurt) more: ${points(top.pts).replace('+', '\\+')}\\.`));
+    }
+    expect(close).toBeGreaterThan(0);
+  });
+
+  it('a reaction to you that wears off is yours, not luck, and nothing is lost', () => {
+    const s = games[0]!.at(-1)!;
+    const own = s.history.map((h) => h.newsOwn);
+    let seen = 0;
+    for (let q = 1; q < s.records.length; q++) {
+      const r = s.records[q]!;
+      const f = faded(s.records.slice(0, q + 1), own);
+      const m = s.records[q - 1]!.sentimentMove;
+      // Nearly all of a reaction is gone a quarter later.
+      const reaction = m.surprise + (m.guidance ?? 0) + (m.call ?? 0) + (m.exec ?? 0);
+      if (Math.abs(reaction) > 0.03) expect(Math.sign(f.street)).toBe(-Math.sign(reaction)), seen++;
+      const rows = (fade?: typeof f) => peRows(r, 0.05, undefined, undefined, own[q], fade);
+      expect(sum(rows(f).map((x) => x.pts))).toBeCloseTo(sum(rows().map((x) => x.pts)), 9);
+    }
+    expect(seen).toBeGreaterThan(3);
   });
 });
 

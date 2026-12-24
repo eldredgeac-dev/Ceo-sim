@@ -3,6 +3,14 @@
 Newest first. Alex's words stay as he said them; the fix list under them is Claude's reading.
 Tick an item when it's merged, with the PR number. Don't delete old entries.
 
+## 2026-12-23: the stock headline and luck
+
+> "The stock headline names luck as the biggest cause in about 4 quarters of 10. Make it lead with what my decisions or my rivals did
+> whenever that's a fair reading."
+
+- [x] Your choices count together against luck, the rivals' own moves are a cause, and a sell-off on your guidance that wears off is no
+      longer called luck. Luck now leads in about 1.5 quarters of 10 (GAME_DESIGN §3b).
+
 ## 2026-12-23: feel pass before M6
 
 > "Feel pass before M6 (record it in docs/PLAYTEST.md). From Claude's full-tenure playtest:
@@ -26,7 +34,8 @@ Tick an item when it's merged, with the PR number. Don't delete old entries.
 Still open, noticed during this pass (the fresh critic and Claude, not Alex):
 - [x] "Are your decisions paying off?": the top says "Your choices +$0.05" but the list explains less than $0.02 of it. One-off choices
       drop off the list after 4 quarters, while the total keeps counting them. Add a row for older choices. (Done: "How that adds up", GAME_DESIGN §3b.)
-- [ ] The stock headline names luck as the biggest bar in about 4 quarters of 10. It isn't the market any more, but it isn't you either.
+- [x] The stock headline names luck as the biggest bar in about 4 quarters of 10. It isn't the market any more, but it isn't you either.
+      (Done, see the entry above: about 1.5 in 10.)
 - [ ] Guiding on the CFO's read is worth about 0.9 points a year over always guiding conservatively (was 1.3): a miss the rivals share
       now costs less.
 

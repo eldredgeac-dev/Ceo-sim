@@ -139,11 +139,17 @@ date. Each choice has its own bar.
 
 **2. "What moved the stock"** is **price = EPS × P/E** (`splitPrice` in `engine/attribution.ts`), on the last four quarters'
 adjusted EPS. The move splits in logs into an EPS part and a P/E part, so the two add up exactly.
-- The **headline** in the stock panel sets your stock against the rivals' average, then names the biggest bar each way, with its number
-  (`moveStory` in `game/explain.ts`). It is built from the bars as shown, so it can't name something hidden inside one.
+- The **headline** in the stock panel sets your stock against the rivals' average, then says what made the gap (`moveStory` in
+  `game/explain.ts`): the biggest cause on the gap's side, then the biggest the other way. The causes are your choices in EPS (together,
+  naming the biggest), each P/E bar about you, **the rivals' own moves** (what their stocks did beyond the market you share), the market only
+  you felt, and luck (together). They add up exactly to the gap, in a table under "Every cause, bar by bar".
+  **When luck or the market is biggest** but something you or the rivals did is at least two-thirds as big, that leads ("luck aside"), and the
+  bigger one follows with its number. Otherwise luck leads, because it's true. Bot check: luck leads in under 20% of deliberate quarters (15% when
+  built, over 480; it was about 40%), the market in under 10%.
+- **A reaction to you that wears off is yours.** Nearly all of a quarter's sentiment fades in the next one. The part that began with your
+  results, guidance, team or news now fades inside those bars (`faded`), not in sentiment and luck. The balance report's split is unchanged.
 - **The market comes in two bars,** in EPS and in the P/E: what moved the rivals' stocks too, and what only you felt. The shared bar is never
-  in the headline, because it says nothing about you. The rivals' own luck stays out of your bars. Bot check: across deliberate games the
-  biggest bar named is the market or the economy in under 35% of quarters (2.7% when built).
+  in the headline, because it says nothing about you. The rivals' own luck stays out of your bars.
 - The **EPS part** uses the bars above: trailing EPS changes by this quarter less the same quarter last year.
 - **News from your choices** gets its own P/E bar in the quarters that have some: how you answered an activist, a recall, a promise that
   came due. A takeover rumor you left alone, and its fading, stay in sentiment and luck. The balance report still counts all news there.
@@ -830,7 +836,7 @@ From the full report (300 games a player, the same seeds):
 - **Tuned:** cheaper misses lifted the rivals too, so a miss costs 1.9 per unit (was 1.7) and rivals improve a quarter more slowly
   (`RIVAL_PROGRESS`).
 - **Known limits:** guiding on the CFO's read is worth less than before, because a miss the rivals share costs less: about 0.9 points a year
-  over always guiding conservatively (was 1.3, over 240 games). Luck is still the biggest bar the headline names in about 4 quarters of 10.
+  over always guiding conservatively (was 1.3, over 240 games). Luck was still the biggest bar the headline named in about 4 quarters of 10 (fixed since: §3b).
 
 ## 17. Open questions
 - Working title: *The Street*, *Beat & Raise* or *Consensus*?
