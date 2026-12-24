@@ -129,11 +129,11 @@ checks the ones marked *tested*. Section numbers are those of `research/gemini-b
 | Measure | Real companies | In the game |
 |---|---|---|
 | Premium over the target's own value | about 36% | mean 36%, from 8% to 75% |
-| Price / EBITDA | 10.4x median | about 11x to 13x at the ask |
+| Price / EBITDA | 10.4x median | 11.2x median at the ask, mostly 9x to 14x |
 | Deals offered | 1–4 a year | 1–3 tuck-ins a year, others rarer (*tested*) |
-| Buyer's stock on an all-cash deal | +0.4% | up to +0.5% for the payment (*tested*) |
-| Buyer's stock on an all-stock deal | −1.5%, to −4% | −1.7% to −3.7% for the payment, by credibility (*tested*) |
-| Deals that end badly for the buyer | 70–90% | buying everything loses in most games |
+| Buyer's stock on an all-cash deal | +0.4% | +0.6% median for the payment, +0.3% to +1.1% (*tested*) |
+| Buyer's stock on an all-stock deal | −1.5%, to −4% | −2.5% median for the payment, −1.1% to −4.8% by credibility (*tested*) |
+| Deals that end badly for the buyer | 70–90% | buying everything loses in 78% of games |
 | Conglomerate discount | 5–10%, up to 65% smaller in recessions | 7%, 65% smaller |
 | Spun-off company, first year | median +4.9%, mean +29.5% | median +5%, long tail (news only) |
 
@@ -227,6 +227,8 @@ These are places where a target departs from the research or the research is not
 
 - M7 (GAME_DESIGN.md §7): added "M&A and spin-offs" (the numbers were only in the research file until now) and three checks
   under Strategy depth. No existing target changed. The "acquisition target" card left the deck.
+  Open: guiding on the CFO's read against always conservative measured 59.3% over 300 games, just under its 60% target
+  (63.3% before). The sampling error is about 3 points, so it may be luck; watch it at the next balance work.
 
 - Feel pass before M6 (GAME_DESIGN.md §16): no target changed. A miss costs only the part the rivals didn't share, and low credibility comes
   back faster (`credibilityMissFloor`, `credibilityLowStart`, `credibilityLowBoost`), so a miss costs a little more (`credibilityMissRate`)
