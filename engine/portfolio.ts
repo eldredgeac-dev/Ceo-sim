@@ -50,6 +50,12 @@ export function unitMargin(s: CompanyState, unitId: string): number {
   return revenue > 0 ? last.reduce((a, u) => a + u.ebitda, 0) / revenue : 0;
 }
 
+/** A unit's goodwill: what was bought into it, and its share (by sales) of what the company always had. */
+export function unitGoodwill(s: CompanyState, unitId: string, share: number): number {
+  const bought = s.units.reduce((a, u) => a + (u.goodwill ?? 0), 0);
+  return (s.units.find((u) => u.id === unitId)?.goodwill ?? 0) + Math.max(0, s.balance.goodwill - bought) * share;
+}
+
 /** The books a unit takes with it: its plant, working capital and share of goodwill. */
 export function unitBook(s: CompanyState, unitId: string): { ppe: number; receivables: number; inventory: number; payables: number; goodwill: number; net: number } {
   const b = s.balance;
@@ -65,7 +71,7 @@ export function unitBook(s: CompanyState, unitId: string): { ppe: number; receiv
   const cogs = share((x, k) => x.volume * (1 - s.config.units[k]!.grossMargin - x.marginDrift - (x.marginGain ?? 0)));
   const ppe = b.ppe * share((x, k) => s.config.units[k]!.capitalIntensity * x.quarterlyRevenue);
 
-  const out = { ppe, receivables: b.receivables * revenue, inventory: b.inventory * cogs, payables: b.payables * cogs, goodwill: b.goodwill * revenue };
+  const out = { ppe, receivables: b.receivables * revenue, inventory: b.inventory * cogs, payables: b.payables * cogs, goodwill: unitGoodwill(s, unitId, revenue) };
   return { ...out, net: out.ppe + out.receivables + out.inventory + out.goodwill - out.payables };
 }
 
@@ -134,6 +140,7 @@ function close(s: CompanyState, d: DealOrder, p: EngineParams): CompanyState {
   const payables = (cogs * p.apDays) / QUARTER_DAYS;
   const ppe = Math.min(price, uc.capitalIntensity * d.annualRevenue);
   const b = s.balance;
+  const goodwill = price - ppe - receivables - inventory + payables;
   const balance = total({
     ...b,
     cash: b.cash - d.cash,
@@ -141,7 +148,7 @@ function close(s: CompanyState, d: DealOrder, p: EngineParams): CompanyState {
     inventory: b.inventory + inventory,
     payables: b.payables + payables,
     ppe: b.ppe + ppe,
-    goodwill: b.goodwill + price - ppe - receivables - inventory + payables,
+    goodwill: b.goodwill + goodwill,
     debt: b.debt + d.debt,
     paidInCapital: b.paidInCapital + d.stock,
   });
@@ -149,7 +156,7 @@ function close(s: CompanyState, d: DealOrder, p: EngineParams): CompanyState {
   const ebitda = rev * d.margin;
   const next: CompanyState = {
     ...s,
-    units: s.units.map((x, k) => (k === i ? u : x)),
+    units: s.units.map((x, k) => (k === i ? { ...u, goodwill: (u0.goodwill ?? 0) + goodwill } : x)),
     balance,
     sharesOutstanding: shares,
     sharesIssued: (s.sharesIssued ?? 0) + d.shares,
@@ -167,7 +174,7 @@ function close(s: CompanyState, d: DealOrder, p: EngineParams): CompanyState {
 
 /** Take a unit out: its lines go to zero and its place stays, so that every list keeps its order. */
 function without(u: BusinessUnitState, route: ExitOrder['route']): BusinessUnitState {
-  return { ...u, gone: route === 'sell' ? 'sold' : 'spun', acquired: (u.acquired ?? 0) - u.volume, volume: 0, quarterlyRevenue: 0, fixedSga: 0, pipeline: 0, pendingShareShift: 0, recallRecovery: 0 };
+  return { ...u, gone: route === 'sell' ? 'sold' : 'spun', acquired: (u.acquired ?? 0) - u.volume, volume: 0, quarterlyRevenue: 0, goodwill: 0, fixedSga: 0, pipeline: 0, pendingShareShift: 0, recallRecovery: 0 };
 }
 
 function leave(s: CompanyState, x: ExitOrder, p: EngineParams): Portfolio {

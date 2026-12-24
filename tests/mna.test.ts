@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { buyAll, deliberate, leaveUnit, type Player } from '../bots/players';
+import { unitBook } from '../engine/portfolio';
 import { splitPrice } from '../engine/attribution';
 import { playTo } from './play';
 import { replay } from '../game/recap';
-import { withLedger } from '../game/ledger';
+import { epsOf, withLedger } from '../game/ledger';
 import { STREET, closeQuarter, deserialize, newSession, serialize, setPosture, startNextQuarter, type Session } from '../game/session';
 import { DAY_METRICS, emptyDayBook, restateDay } from '../game/investorday';
 import { cashForDeal, cfoPick, dealCalendar, dealOrder, debtPart, diligence, fitPick, marketCap, offerFor, priceOf, setDealPick, voteOdds, writeDown, type DealPick, type DealSize } from '../game/mna';
@@ -159,6 +160,15 @@ describe('leaving a unit', () => {
   it('overhead stays behind unless you cut it', () => {
     expect(leave('sell').state.stranded! / leave('sell', false).state.stranded!).toBeCloseTo(1 - CUT_SHARE, 6);
   });
+  it('goodwill bought into one unit stays with it when another is sold', () => {
+    const [s] = offered('midSize', 1) as [Session];
+    const deal = win(s, pay({})).state;
+    const other = deal.units.find((u) => u.id !== s.offer!.unitId)!.id;
+    const before = unitBook(s.state, other).goodwill;
+    expect(unitBook(deal, s.offer!.unitId).goodwill).toBeGreaterThan(0.4 * s.offer!.ask);
+    expect(unitBook(deal, other).goodwill).toBeLessThan(1.05 * before);
+    expect(deal.units.reduce((a, u) => a + unitBook(deal, u.id).goodwill, 0)).toBeCloseTo(deal.balance.goodwill, 4);
+  });
   it('Exit with no way out chosen keeps the unit, and the last one can never leave', () => {
     const idle = closeQuarter(setPosture(base, 'consumer', 'exit'));
     expect(idle.state.units.every((u) => !u.gone)).toBe(true);
@@ -187,7 +197,8 @@ describe('whole games with deals and exits', () => {
       for (const r of end.records) expect(Number.isFinite(r.price) && r.price > 0).toBe(true);
       expect(replay(seed, end.history).state.street.price).toBeCloseTo(end.state.street.price, 6);
       const l = withLedger({ ...end, phase: 'results' });
-      expect(JSON.stringify(l.ledger)).not.toContain('null,null');
+      // Choices are measured in adjusted EPS: a sale's one-time gain or loss never leaks in.
+      l.ledger!.choices.forEach((c, q) => expect(epsOf(c)).toBeCloseTo(end!.records[q]!.point.adjustedEps - l.ledger!.world[q]!.adjustedEps - epsOf(l.ledger!.luck[q]!), 6));
       expect(deserialize(serialize(end))).not.toBeNull();
     }
   });

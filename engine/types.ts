@@ -299,6 +299,8 @@ export interface BusinessUnitState {
   sgaGain?: number;
   /** Quarterly volume bought through acquisitions so far (cumulative, at starting prices). */
   acquired?: number;
+  /** Goodwill from what was bought into this unit, still on the books ($M): it leaves with the unit. */
+  goodwill?: number;
   /** Sold or spun off. The unit keeps its place in the list, with nothing in it. */
   gone?: 'sold' | 'spun';
 }

@@ -382,11 +382,14 @@ export function operateQuarter(
   // Acquired plant at the capital intensity the revenue needs; the rest of the price is goodwill.
   let dealPrice = 0;
   let dealPpe = 0;
+  const dealGoodwill: Record<string, number> = {};
   for (const deal of deals) {
     const unit = cfg.units.find((u) => u.id === deal.unitId);
     if (!unit || state.units.find((u) => u.id === deal.unitId)?.gone) continue;
     dealPrice += Math.max(0, deal.price);
-    dealPpe += Math.min(Math.max(0, deal.price), unit.capitalIntensity * deal.annualRevenue);
+    const plant = Math.min(Math.max(0, deal.price), unit.capitalIntensity * deal.annualRevenue);
+    dealPpe += plant;
+    dealGoodwill[deal.unitId] = (dealGoodwill[deal.unitId] ?? 0) + Math.max(0, deal.price) - plant;
   }
   const depreciation = bal0.ppe * p.quarterlyDepreciationRate;
   const grossProfit = revenue - cogs;
@@ -480,6 +483,8 @@ export function operateQuarter(
 
   const ppe = bal0.ppe + capexTotal - depreciation + dealPpe;
   const goodwill = bal0.goodwill - impairment + (dealPrice - dealPpe);
+  // A write-off takes the same share of every unit's bought goodwill.
+  const kept = impairment > 0 ? 1 - impairment / bal0.goodwill : 1;
   const totalAssets = cash + receivables + inventory + ppe + goodwill;
   const totalLiabilities = payables + restructuringReserve + legalReserve + debt;
   const retainedEarnings = bal0.retainedEarnings + netIncome + dividends;
@@ -598,7 +603,7 @@ export function operateQuarter(
   return {
     regime,
     riskFreeRate,
-    units,
+    units: units.map((u) => (u.goodwill || dealGoodwill[u.id] ? { ...u, goodwill: (u.goodwill ?? 0) * kept + (dealGoodwill[u.id] ?? 0) } : u)),
     income,
     cashFlow,
     balance,

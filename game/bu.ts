@@ -4,6 +4,7 @@
  * R&D, capex and marketing budgets at once, and its growth and margin slowly, through the same engine
  * levers as everything else. Exit only flags the unit for sale: divestitures come with a later milestone.
  */
+import { unitGoodwill } from '../engine/portfolio';
 import { industrialCompany as COMPANY, defaultEngineParams as ENGINE, defaultStreetParams as STREET } from '../data/industrial';
 import { rdGrowthBoost } from '../engine/accounting';
 import { clamp } from '../engine/metrics';
@@ -189,7 +190,7 @@ export function buStats(state: CompanyState): BuStats[] {
     const revenue = ttmUnit(state, u.id, 'revenue');
     const share = revenue / Math.max(1e-9, total);
     const plant = (b.ppe * plantNeed[i]!) / Math.max(1e-9, plantTotal);
-    const capital = plant + (working + b.goodwill) * share;
+    const capital = plant + working * share + unitGoodwill(state, u.id, share);
     const ebit = ttmUnit(state, u.id, 'ebit');
     const part = state.street.parts.find((x) => x.id === u.id);
     const multiple = companyMultiple(state) + (part?.spread ?? 0) - state.street.valuation.mix;

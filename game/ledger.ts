@@ -34,8 +34,8 @@ export const epsOf = (e: Effect): number => e.slice(0, PARTS.length).reduce((a, 
 export const noEffect = (): Effect => Array.from({ length: EFFECT_SIZE }, () => 0);
 export const plus = (a: Effect, b: Effect, sign = 1): Effect => a.map((x, i) => x + sign * b[i]!);
 
-/** The quarter without one-time charges: adjusted EPS. */
-const adjusted = (p: PeriodPoint): PeriodPoint => ({ ...p, charges: 0, impairment: 0, eps: p.adjustedEps });
+/** The quarter without one-time charges, or the gain on a unit sold: adjusted EPS. */
+const adjusted = (p: PeriodPoint): PeriodPoint => ({ ...p, charges: 0, impairment: 0, gain: 0, eps: p.adjustedEps });
 export const grossProfit = (p: PeriodPoint) => p.revenue - p.cogs;
 export const operatingProfit = (p: PeriodPoint) => grossProfit(p) - p.depreciation - p.rd - p.sga - p.oneOffOpex;
 
