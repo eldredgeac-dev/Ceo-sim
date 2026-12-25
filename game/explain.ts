@@ -50,6 +50,8 @@ function label(cause: Detail, pts: number, r: QuarterRecord, news?: string, exec
       return 'Growth the Street expects';
     case 'momentum':
       return up ? 'Latest quarter ahead of the year' : 'Latest quarter behind the year';
+    case 'ventures':
+      return up ? 'New businesses in the works' : 'Less hope in new businesses';
     case 'research':
       return 'R&D and program spend it counts as investment';
     case 'mix':

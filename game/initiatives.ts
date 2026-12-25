@@ -13,6 +13,8 @@ import { money } from './format';
 import type { Session } from './session';
 import type { Role } from './execs';
 import { buy, dealLoad, gateStrain, overload, synergyShortfall } from './integration';
+import { VENTURES, homeUnit, isVenture, windDown } from './ventures';
+import { everyUnitId, unitDef } from './units';
 
 export type InitiativeStatus = 'running' | 'done' | 'failed' | 'killed';
 
@@ -40,6 +42,8 @@ export interface InitiativeDef {
   capex?: { at: number; amount: number };
   /** Odds it fails at its gate. */
   risk: number;
+  /** The same odds with the team as it is now, where the team changes them. */
+  riskNow?(s: Session): number;
   milestones: Milestone[];
   /** What it should deliver, in words. */
   payoff(s: Session, unitId?: string): string;
@@ -51,8 +55,8 @@ export interface InitiativeDef {
   ongoing?(fx: Fx, a: Initiative, m: number): void;
   /** Effects in the quarter it fails. */
   onFail?(fx: Fx, a: Initiative): void;
-  /** Why it can't start now, if it can't. */
-  blocked?(s: Session): string | null;
+  /** Why it can't start now, if it can't. `list` holds every program, this quarter's orders included. */
+  blocked?(s: Session, list: Initiative[]): string | null;
 }
 
 export interface InitiativeEvent {
@@ -83,13 +87,20 @@ export interface Initiative {
   log: InitiativeEvent[];
   /** Started by an exec on autopilot (the COO fills free slots), not by you. */
   by?: Role;
+  /** A venture that worked: how it was launched, when, and by whom if not by you. */
+  launch?: { how: LaunchHow; quarter: number; by?: Role };
 }
+
+/** A new business can open as its own unit, join one you have, or be licensed to others. */
+export type LaunchHow = 'own' | 'fold' | 'license';
 
 /** What the player asked for at the start of this quarter. */
 export interface Orders {
   start: { defId: string; unitId?: string; by?: Role }[];
   scale: string[];
   kill: string[];
+  /** How to launch the venture that is ready. */
+  launch?: { id: string; how: LaunchHow; by?: Role };
 }
 
 export const emptyOrders = (): Orders => ({ start: [], scale: [], kill: [] });
@@ -107,8 +118,7 @@ export const sized = (s: Session, base: number) => (base <= 0 ? 0 : Math.max(1, 
 const unitRev = (s: Session, id?: string) => 4 * (s.state.units.find((u) => u.id === id)?.quarterlyRevenue ?? 0);
 /** A unit program's cost scales with the unit it targets: a small unit is cheaper to change, but not in proportion. */
 export const unitCostScale = (s: Session, id?: string) => (id ? 0.25 + (0.75 * COMPANY.units.length * unitRev(s, id)) / Math.max(1, totalRevenue(s)) : 1);
-const allUnits = () => COMPANY.units.map((u) => u.id);
-const units = (a: Initiative) => (a.unitId ? [a.unitId] : allUnits());
+const units = (a: Initiative) => (a.unitId ? [a.unitId] : COMPANY.units.map((u) => u.id));
 const pts = (x: number) => `${(x * 100).toFixed(1)} pt`;
 const leverage = (s: Session) => (ttmEbitda(s.state) > 0 ? netDebt(s.state) / ttmEbitda(s.state) : 0);
 
@@ -295,7 +305,7 @@ export const INITIATIVES: InitiativeDef[] = [
     onFail: (fx, a) => {
       for (const u of units(a)) shock(fx, u, 'sga', 0.005);
     },
-    blocked: (s) => (s.state.units.some((u, i) => !u.gone && u.sgaRatio > COMPANY.units[i]!.sgaFloor + 0.01) ? null : 'Overhead is already at the lean floor.'),
+    blocked: (s) => (s.state.units.some((u, i) => !u.gone && u.sgaRatio > s.state.config.units[i]!.sgaFloor + 0.01) ? null : 'Overhead is already at the lean floor.'),
   },
   {
     id: 'workingCapital',
@@ -426,7 +436,7 @@ export const INITIATIVES: InitiativeDef[] = [
   },
 ];
 
-export const INITIATIVE_DEFS: Record<string, InitiativeDef> = Object.fromEntries(INITIATIVES.map((d) => [d.id, d]));
+export const INITIATIVE_DEFS: Record<string, InitiativeDef> = Object.fromEntries([...INITIATIVES, ...VENTURES].map((d) => [d.id, d]));
 export const initiativeDef = (id: string) => {
   const d = INITIATIVE_DEFS[id];
   if (!d) throw new Error(`Unknown initiative ${id}`);
@@ -451,8 +461,9 @@ export const boltLoad = (s: Session, unitId: string) => dealLoad(s, boltRevenue(
 
 /** Pre-drawn luck for an initiative started this quarter. */
 function drawLuck(seed: number, quarter: number, defId: string, unitId?: string): { roll: number; luck: number } {
-  const di = INITIATIVES.findIndex((d) => d.id === defId);
-  const ui = unitId ? COMPANY.units.findIndex((u) => u.id === unitId) + 1 : 0;
+  const di = isVenture(defId) ? INITIATIVES.length + VENTURES.findIndex((d) => d.id === defId) : INITIATIVES.findIndex((d) => d.id === defId);
+  const core = COMPANY.units.findIndex((u) => u.id === unitId);
+  const ui = !unitId ? 0 : core >= 0 ? core + 1 : 4 + VENTURES.findIndex((d) => d.id === `venture-${unitId}`);
   const rng = new Rng(seed * 31337 + quarter * 1013 + di * 71 + ui * 7 + 3);
   rng.next(); // the first draw of nearby seeds is correlated
   const roll = rng.next();
@@ -474,6 +485,8 @@ export function withOrders(s: Session): Initiative[] {
     return a;
   });
   for (const st of o.start) {
+    // Replayed without the venture behind it, a unit (and any program in it) never was.
+    if (st.unitId && !everyUnitId(s.state).includes(st.unitId)) continue;
     const id = initiativeId(s.quarter, st.defId, st.unitId);
     if (list.some((a) => a.id === id)) continue;
     const a: Initiative = { id, defId: st.defId, start: s.quarter, scale: 1, status: 'running', ...drawLuck(s.seed, s.quarter, st.defId, st.unitId), log: [] };
@@ -520,14 +533,14 @@ export function cannotStart(s: Session, defId: string, unitId?: string): string 
   const list = withOrders(s);
   if (running(list).some((a) => a.defId === defId && a.unitId === unitId)) return 'Already running.';
   if (freeSlots(s) <= 0) return 'No bandwidth left. Kill or finish something first.';
-  return def.blocked?.(s) ?? null;
+  return def.blocked?.(s, list) ?? null;
 }
 
 /** Odds it fails at its gate: less if scaled up, more when the team is over its integration capacity (`over`). */
-export const effectiveRisk = (def: InitiativeDef, a: Pick<Initiative, 'scale'>, over = 0) => Math.max(0, def.risk + gateStrain(def.id, over) - (a.scale > 1 ? SCALE_RISK : 0));
+export const effectiveRisk = (def: InitiativeDef, a: Pick<Initiative, 'scale'>, over = 0, s?: Session) => Math.max(0, (s && def.riskNow ? def.riskNow(s) : def.risk) + gateStrain(def.id, over) - (a.scale > 1 ? SCALE_RISK : 0));
 const gateOf = (def: InitiativeDef) => def.milestones.find((m) => m.gate)?.at ?? -1;
 /** Does it fail at its gate? Decided by the pre-drawn roll. */
-export const failsAtGate = (def: InitiativeDef, a: Initiative, over = 0) => a.roll < effectiveRisk(def, a, over);
+export const failsAtGate = (def: InitiativeDef, a: Initiative, over = 0, s?: Session) => a.roll < effectiveRisk(def, a, over, s);
 
 /** Payoff multiple vs plan: execution luck, more if scaled up, less when it was started stale. */
 export const payoffMultiple = (a: Initiative) => a.luck * (a.scale > 1 ? SCALE_PAYOFF : 1) * (a.fresh ?? 1);
@@ -566,7 +579,7 @@ export function applyInitiatives(fx: Fx, list: Initiative[]): void {
     const cost = quarterCost(s, a, k);
     add(fx, 'investment', cost.opex);
     if (cost.capex) add(fx, 'capex', cost.capex);
-    if (k === gateOf(def) && failsAtGate(def, a, over)) {
+    if (k === gateOf(def) && failsAtGate(def, a, over, s)) {
       def.onFail?.(fx, a);
       continue;
     }
@@ -587,20 +600,33 @@ export function advanceInitiatives(s: Session, list: Initiative[]): Initiative[]
       a.log.push({ quarter: q, text: 'Killed. Costs stop; what it already delivered stays.', tone: 'neutral' });
       return a;
     }
+    // Launched as ordered, or by the CTO.
+    const o = s.orders.launch;
+    if (o?.id === a.id && a.status === 'done' && !a.launch) {
+      a.launch = { how: o.how, quarter: q, ...(o.by ? { by: o.by } : {}) };
+      a.log.push({ quarter: q, text: launchText(a, s), tone: 'good' });
+      return a;
+    }
     if (a.status !== 'running') return a;
     const k = q - a.start;
     if (k === 0) a.log.push({ quarter: q, text: 'Started.', tone: 'neutral' });
     if (a.scaledAt === q) a.log.push({ quarter: q, text: 'Scaled up: more people and budget.', tone: 'neutral' });
-    if (k === gateOf(def) && failsAtGate(def, a, over)) {
+    if (k === gateOf(def) && failsAtGate(def, a, over, s)) {
       a.status = 'failed';
       a.ended = q;
-      a.log.push({ quarter: q, text: `Failed at “${def.milestones.find((m) => m.gate)!.text}”. ${def.failure}`, tone: 'bad' });
+      // A venture is written off in full: the work so far and the shutdown.
+      const spent = isVenture(a.defId) ? windDown(s) + Array.from({ length: k + 1 }, (_, i) => quarterCost({ ...s, quarter: a.start + i }, a, i).opex).reduce((t, x) => t + x, 0) : 0;
+      a.log.push({ quarter: q, text: `Failed at “${def.milestones.find((m) => m.gate)!.text}”. ${def.failure}${spent ? ` You write off about ${money(spent)}.` : ''}`, tone: 'bad' });
       return a;
     }
-    for (const m of def.milestones) if (m.at === k && k !== def.duration - 1) a.log.push({ quarter: q, text: `${m.text}.`, tone: 'good' });
+    for (const m of def.milestones) if (m.at === k && k !== def.duration - 1) a.log.push({ quarter: q, text: `${m.text}${m.gate && isVenture(a.defId) ? ': it worked' : ''}.`, tone: 'good' });
     if (k === def.duration - 1) {
       a.status = 'done';
       a.ended = q;
+      if (isVenture(a.defId)) {
+        a.log.push({ quarter: q, text: 'It works. Ready to launch.', tone: 'good' });
+        return a;
+      }
       const m = payoffMultiple(a);
       const verdict = m >= 1.15 ? 'ahead of plan' : m >= 0.85 ? 'about to plan' : m >= 0.5 ? 'short of plan' : 'well short of plan';
       a.log.push({ quarter: q, text: `Done: paid off ${verdict} (${Math.round(m * 100)}% of plan).`, tone: m >= 0.85 ? 'good' : m >= 0.5 ? 'neutral' : 'bad' });
@@ -617,10 +643,17 @@ export function progress(s: Session, a: Initiative): { done: number; total: numb
   return { done, total: def.duration, next };
 }
 
+/** How a venture was launched, in a line. */
+export function launchText(a: Initiative, s: Pick<Session, 'state'>): string {
+  const how = a.launch!.how;
+  return how === 'own' ? 'Opened as a unit of its own.' : how === 'fold' ? `Folded into ${unitDef(homeUnit(s, a.defId))!.short}.` : 'Licensed to others, for a royalty.';
+}
+
 export function initiativeTitle(a: Initiative): string {
   const def = initiativeDef(a.defId);
+  if (isVenture(a.defId)) return `New venture: ${def.name}`;
   if (!a.unitId) return def.name;
-  return `${def.name}: ${COMPANY.units.find((u) => u.id === a.unitId)?.short ?? a.unitId}`;
+  return `${def.name}: ${unitDef(a.unitId)?.short ?? a.unitId}`;
 }
 
 /** Plan costs ($M) of a program at today's size: up front, each quarter, any capex, and the running total. */

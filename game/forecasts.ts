@@ -18,6 +18,8 @@ import type { Decisions, QuarterRecord } from '../engine/types';
 import { CAP_GROUPS, cardView, categoryOf, isCore, type CardKind } from './cards';
 import type { Category } from './events';
 import { ROLES, ROLE_INFO, hasTrait, market, normalOf, seat, settleStale, shownRating, type Exec, type Rec, type Role, type Team } from './execs';
+import { delegateLaunch } from './launch';
+import { isVenture } from './ventures';
 import { INITIATIVES, cannotStart, freeSlots, initiativeDef, effectiveRisk, freshness, previewLuck, type Orders } from './initiatives';
 import { overload } from './integration';
 import { cfoPicks } from './investorday';
@@ -480,7 +482,7 @@ export interface ProgramRead {
  */
 export function programRead(s: Session, defId: string, unitId?: string): ProgramRead {
   const def = initiativeDef(defId);
-  const e = seat(s, PROGRAM_ROLE[defId] ?? 'coo');
+  const e = seat(s, isVenture(defId) ? 'cto' : (PROGRAM_ROLE[defId] ?? 'coo'));
   const c = e.ratings.competence / 100;
   const k = skillOf(e);
   const insight = clamp((c - 0.3) / 0.6, 0, 1) * 0.7;
@@ -495,7 +497,7 @@ export function programRead(s: Session, defId: string, unitId?: string): Program
   const mid = Math.max(0.1, 1 + insight * (luck.luck - 1) + lean * bias + sd * normalOf(`${s.seed}|prog|${s.quarter}|${defId}|${unitId ?? ''}|${e.id}`));
   const out: ProgramRead = { exec: e, confidence: confidenceOf(e), payoff: range(mid, sd) };
   if (seesRisks(e)) {
-    const risk = effectiveRisk(def, { scale: 1 }, overload(s));
+    const risk = effectiveRisk(def, { scale: 1 }, overload(s), s);
     const fails = luck.roll < risk;
     const read = risk * (fails ? 1 + 1.2 * insight : 1 - 0.5 * insight) * (hasTrait(e, 'riskAverse') ? 1 + 0.6 * lean : 1);
     const rsd = 0.03 + k * risk;
@@ -532,7 +534,7 @@ function menu(): { defId: string; unitId?: string }[] {
  * its traits like.
  */
 export function autoOrders(s: Session): Orders {
-  const orders: Orders = { start: [...s.orders.start], scale: [...s.orders.scale], kill: [...s.orders.kill] };
+  const orders: Orders = { ...s.orders, start: [...s.orders.start], scale: [...s.orders.scale], kill: [...s.orders.kill] };
   // On autopilot the COO runs leaner than a full slate, keeping a slot open for you.
   if (freeSlots(s) <= TUNE.cooSpare) return orders;
   const coo = seat(s, 'coo');
@@ -574,7 +576,7 @@ export function delegate(s: Session): Session {
     if (c.choice !== null) return { ...c, recs };
     return { ...c, recs, choice: r.lead.autoPick, by: r.lead.exec.role };
   });
-  const orders = s.autoStrategy === false ? s.orders : autoOrders(s);
+  const orders = delegateLaunch(s, s.autoStrategy === false ? s.orders : autoOrders(s));
   // The CHRO fills a vacant seat you haven't filled with the candidate they rate best.
   const hire = { ...s.teamOrders.hire };
   for (const role of ROLES) {

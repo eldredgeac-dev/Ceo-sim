@@ -5,6 +5,7 @@
  * promise, with real trade-offs. Guidance and answers move the stock and credibility today; promises
  * and spin go into the consequence queue and come due later (promises.ts).
  */
+import { unitDef } from './units';
 import { DEFAULT_SANDBAG } from '../engine/sim';
 import { versus, type GuideRead } from '../engine/street';
 import { mean } from '../engine/metrics';
@@ -276,7 +277,7 @@ function promise(c: Ctx, a: AnalystId, label: (by: string) => string, p: { kind:
 }
 
 const EVENT_NAME: Record<EventKind, string> = { litigation: 'litigation charge', recall: 'product recall', programFailure: 'failed program' };
-const unitShort = (id?: string) => COMPANY.units.find((u) => u.id === id)?.short ?? 'the unit';
+const unitShort = (id?: string) => unitDef(id)?.short ?? 'the unit';
 
 interface QuestionDef {
   id: string;
@@ -850,4 +851,4 @@ export function analystQuestions(s: Session, guide: GuideId): Question[] {
   return out;
 }
 
-export const unitLabel = (id?: string) => COMPANY.units.find((u) => u.id === id)?.name ?? '';
+export const unitLabel = (id?: string) => unitDef(id)?.name ?? '';

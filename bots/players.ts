@@ -10,7 +10,9 @@ import { defaultStreetParams } from '../data/industrial';
 import { sentimentShare, splitPoint, varianceShares, type SplitPoint, type VarianceShares } from './harness';
 import { cardView } from '../game/cards';
 import { CALL_QA, GUIDES, TONES, callQuestions, guideFor, logAnswer, toneEffect, type AnswerKind, type CallLog, type GuideId, type Question, type ToneId } from '../game/call';
-import { INITIATIVES, cannotStart, freeSlots, freshness, initiativeDef, running, type Orders } from '../game/initiatives';
+import { ideasNow, readyVenture } from '../game/ventures';
+import { oddsShown } from '../game/launch';
+import { type LaunchHow, INITIATIVES, cannotStart, freeSlots, freshness, initiativeDef, running, type Orders } from '../game/initiatives';
 import { DAY_LEVELS, DAY_METRICS, MAX_TARGETS, canReset, cfoOdds, dayOpen, pickAt, setDayPicks, worth, type DayLevel, type DayMetric } from '../game/investorday';
 import { DIV_IDS, need, type DivId, MARKET_RAISE, STAFF_MIN, SBC_BENCHMARK, nearest, RAISE_STEPS, type AnnualPlan } from '../game/workforce';
 import { guidanceOutlook } from '../game/guidance';
@@ -429,6 +431,26 @@ export function onePlayer(name: string, rotate: boolean): Player {
   };
 }
 
+/**
+ * Deliberate play that also develops new businesses, from quarter `from` on: the likeliest idea on offer,
+ * if its trial looks at least `odds` likely to work. The CTO launches what works, or `how` says.
+ */
+export function venturePlayer(name: string, opts: { from?: number; odds?: number; how?: LaunchHow; start?: Player['start'] } = {}): Player {
+  const base = deliberate({ name });
+  return {
+    ...base,
+    ...(opts.start ? { start: opts.start } : {}),
+    orders: (s, rng) => {
+      const launch = readyVenture(s) && opts.how ? { launch: { id: readyVenture(s)!.id, how: opts.how } } : {};
+      const mid = (id: string) => { const o = oddsShown(s, id); return (o.lo + o.hi) / 2; };
+      const best = s.quarter >= (opts.from ?? 0) ? ideasNow(s).map((v) => v.id).sort((a, b) => mid(b) - mid(a))[0] : undefined;
+      const first = best && mid(best) >= (opts.odds ?? 0) && s.quarter + initiativeDef(best).duration < TENURE_QUARTERS && !cannotStart(s, best) ? [{ defId: best }] : [];
+      const rest = base.orders(first.length ? setOrders(s, { start: first, scale: [], kill: [] }) : s, rng);
+      return { ...rest, start: [...first, ...rest.start.slice(0, Math.max(0, freeSlots(s) - first.length))], ...launch };
+    },
+  };
+}
+
 /** Deals only: none, about one a year (one bolt-on program at a time, and deals that fit), or as many as it can. */
 export function dealPlayer(name: string, pace: 'none' | 'steady' | 'stack'): Player {
   return {
@@ -817,6 +839,11 @@ export function playerReport(games: number, seedBase: number, done: Map<string, 
   const allDeals = run({ ...deliberate({ name: 'Buy everything' }), deal: buyAll('ask') });
   const wholeSet = [{ name: 'Never buy', rs: ref.rs }, readDeals, allDeals];
   const exitSet = [{ name: 'Keep every unit', rs: ref.rs }, ...(['sell', 'spin', 'ipo'] as const).map((r) => run({ ...deliberate({ name: `Consumer in Year 2: ${r}` }), exits: leaveUnit(() => 'consumer', r, true) }))];
+  const teamed = (team: 'strong' | 'weak') => [run({ ...deliberate({ name: `No ventures, ${team} team` }), start: { team } }), run(venturePlayer(`New ventures, ${team} team`, { start: { team } }))];
+  const strongSet = teamed('strong');
+  const weakSet = teamed('weak');
+  const ventureSet = [{ name: 'No ventures', rs: ref.rs }, run(venturePlayer('Ventures at even odds or better', { odds: 0.5 })), run(venturePlayer('Every venture it can', {}))];
+  const ventureEdge = (set: { rs: PlayResult[] }[]) => playStats('', set[1]!.rs).meanEdge - playStats('', set[0]!.rs).meanEdge;
   const noPrograms = run({ ...deliberate({ name: 'No programs' }), orders: () => ({ start: [], scale: [], kill: [] }) });
   const keep = openings[0]!.rs;
   const cons = rules.find((x) => x.name === 'Always conservative')!.rs;
@@ -850,6 +877,8 @@ export function playerReport(games: number, seedBase: number, done: Map<string, 
     stackDealsEdge: playStats('', deals[2]!.rs).meanEdge - playStats('', deals[0]!.rs).meanEdge,
     readDealsEdge: playStats('', readDeals.rs).meanEdge - playStats('', ref.rs).meanEdge,
     allDealsWin: headToHead(allDeals.rs, ref.rs),
+    venturesStrongEdge: ventureEdge(strongSet),
+    venturesWeakEdge: ventureEdge(weakSet),
     exitDominant: dominantOf(exitSet) ? 1 : 0,
     dayStretchEdge: playStats('', ref.rs).meanEdge - playStats('', dayRules[0]!.rs).meanEdge,
     dayConservativeEdge: playStats('', ref.rs).meanEdge - playStats('', dayRules[1]!.rs).meanEdge,
@@ -896,6 +925,9 @@ export function playerReport(games: number, seedBase: number, done: Map<string, 
       { title: 'Acquisitions', rows: deals },
       { title: 'Whole companies', rows: wholeSet },
       { title: 'Leaving a unit', rows: exitSet },
+      { title: 'New ventures', rows: ventureSet },
+      { title: 'New ventures with a strong team', rows: strongSet },
+      { title: 'New ventures with a weak team', rows: weakSet },
       { title: 'Investor Day', rows: daySet },
     ].map((x) => ({ title: x.title, rows: x.rows.map((y) => ({ stats: playStats(y.name, y.rs), h2h: headToHead(y.rs, x.rows[0]!.rs) })) })),
     drivers,

@@ -9,7 +9,7 @@ import { bondRate, loanRate } from '../engine/accounting';
 import { splitPrice } from '../engine/attribution';
 import { zeroShocks } from '../engine/macro';
 import { clamp, minOperatingCash, netDebt, ttmEbitda } from '../engine/metrics';
-import { heldUnits, transact, unitMargin } from '../engine/portfolio';
+import { coreUnits, transact, unitMargin } from '../engine/portfolio';
 import { Rng } from '../engine/rng';
 import { playQuarter } from '../engine/sim';
 import type { DealOrder } from '../engine/types';
@@ -146,7 +146,7 @@ export function offerFor(s: Session): Offer | undefined {
   if (!size) return undefined;
   const rng = new Rng(s.seed * 15013 + s.quarter * 2741 + 29);
   rng.next();
-  const held = heldUnits(s.state);
+  const held = coreUnits(s.state);
   const total = held.reduce((a, u) => a + u.quarterlyRevenue, 0);
   let x = rng.next() * total;
   const u = held.find((h) => (x -= h.quarterlyRevenue) <= 0) ?? held[0]!;

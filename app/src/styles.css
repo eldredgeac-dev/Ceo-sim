@@ -2744,3 +2744,30 @@ tr.is-init td:first-child {
 .exit-panel .impact-row > strong {
   text-align: right;
 }
+
+/* ---------- New ventures (M6) ---------- */
+.venture-block {
+  border-top: 1px solid var(--row);
+}
+.venture-block .impact-row > strong {
+  text-align: right;
+  flex: none;
+}
+.venture-block .impact-row:first-child {
+  border-top: 0;
+}
+.ventures {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.odds .impact-row {
+  border-bottom: 0;
+}
+.odds .impact-row:not(:first-child) {
+  padding: 0 0 6px 14px;
+  color: var(--muted);
+}
+.odds .impact-row:first-child {
+  padding-bottom: 6px;
+}

@@ -45,6 +45,7 @@ import {
   sumOfParts,
   surpriseReaction,
   updateCredibility,
+  youngValue,
 } from './street';
 
 export type Policy = (state: CompanyState) => Decisions;
@@ -237,12 +238,19 @@ export function carryForward(d: Decisions): Decisions {
   return out;
 }
 
+/** What opening a new unit does to this quarter's EPS. It is announced with the quarter's plan, so it is no surprise. */
+export function launchEffect(state: CompanyState, decisions: Decisions, p: EngineParams): number {
+  if (!decisions.extras?.launches?.length) return 0;
+  const quiet = (d: Decisions) => operateQuarter(state, d, zeroShocks(state.units.length), p).income.adjustedEps;
+  return quiet(decisions) - quiet({ ...decisions, extras: { ...decisions.extras, launches: [] } });
+}
+
 /** The guidance this quarter is measured against (see playQuarter, step 1). */
 export function quarterGuidance(state: CompanyState, decisions: Decisions, investment: number, p: EngineParams, base: CompanyState = transact(state, decisions.extras, p).state): number {
   const issued = base.street.nextGuidance;
   if (issued !== undefined) {
     const perShare = (x: number) => (x * (1 - state.config.taxRate)) / base.sharesOutstanding;
-    return issued - perShare(investment - (state.street.guidedInvestment ?? 0));
+    return issued + launchEffect(state, decisions, p) - perShare(investment - (state.street.guidedInvestment ?? 0));
   }
   const forecast = operateQuarter(state, decisions, zeroShocks(state.units.length), p);
   return shade(forecast.income.adjustedEps, decisions.guidanceSandbag);
@@ -307,7 +315,7 @@ export function reportQuarter(state: CompanyState, decisions: Decisions, shocks:
   // A deal or an exit is announced before the quarter: its effect is in the guide and the estimates.
   const base = transact(state, decisions.extras, p).state;
   const guidance = quarterGuidance(state, decisions, investment, p, base);
-  const { consensus } = formConsensus(base, guidance, investment);
+  const { consensus } = formConsensus(base, guidance, investment, launchEffect(state, decisions, p));
   const result = operateQuarter(state, decisions, shocks, p);
   return { investment, guidance, consensus, result, surprise: epsSurprise(result.income.adjustedEps, consensus) };
 }
@@ -406,6 +414,7 @@ export function playQuarter(
       focus: focusGain(state, baseMultiple, sp),
       promised: promisedInput(extras.promised, credibility, sp),
       ...minorityInputs({ ...state, trailing }, parts),
+      ventures: credibility * (extras.ventures ?? 0) + Object.values(youngValue({ ...state, trailing }, credibility, baseMultiple, sp)).reduce((a, x) => a + x, 0),
   };
   const { perShare, multiple } = fairValuePerShare(valuation, sp);
   // Event shock: the Street overreacts to bad news beyond the reserve it deducts.

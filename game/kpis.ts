@@ -3,9 +3,11 @@
  * flags that go amber or red when a metric drifts outside the BENCHMARKS.md industrial range or
  * moves the wrong way three quarters running.
  */
+import { unitDef } from './units';
 import { industrialCompany as COMPANY, defaultEngineParams as ENGINE } from '../data/industrial';
 import type { CompanyState, QuarterRecord } from '../engine/types';
 import { initiativeDef, initiativeTitle, payoffMultiple, type Initiative } from './initiatives';
+import { ideaOf, isVenture } from './ventures';
 import { quarterShort } from './format';
 import type { WorkforceStats } from './workforce';
 
@@ -263,7 +265,7 @@ export function rdProjects(state: CompanyState, quarter: number, initiatives: In
   for (const u of state.units) {
     if (u.gone) continue;
     const names = PRODUCT_NAMES[u.id];
-    const short = COMPANY.units.find((x) => x.id === u.id)?.short ?? u.id;
+    const short = unitDef(u.id)?.short ?? u.id;
     STAGES.forEach((st, i) => {
       const n = cohort + i;
       const value = u.pipeline * st.share * ENGINE.pipelineValueMultiple;
@@ -277,6 +279,12 @@ export function rdProjects(state: CompanyState, quarter: number, initiatives: In
     });
   }
   for (const a of initiatives) {
+    if (a.status === 'running' && isVenture(a.defId)) {
+      const def = initiativeDef(a.defId);
+      const left = a.start + def.duration - 1 - quarter;
+      out.push({ name: def.name, unitId: 'new', stage: left > 2 ? 'Development' : 'Scale-up', launchQuarter: a.start + def.duration, revenue: Math.round((ideaOf(a.defId).unit.annualRevenue * state.units.reduce((t, u) => t + 4 * u.quarterlyRevenue, 0)) / 10000), initiative: true });
+      continue;
+    }
     if (a.status !== 'running' || (a.defId !== 'product' && a.defId !== 'platform')) continue;
     const def = initiativeDef(a.defId);
     const u = state.units.find((x) => x.id === a.unitId);

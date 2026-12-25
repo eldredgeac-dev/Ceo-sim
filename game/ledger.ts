@@ -87,7 +87,7 @@ export function ledgerTargets(s: Session): Target[] {
     ...(a.unitId ? { unitId: a.unitId } : {}),
   }));
   // Each posture a unit was put on, for as long as it lasted.
-  for (const u of COMPANY.units) {
+  for (const u of s.state.config.units) {
     const reviews = s.history.flatMap((log) => (log.postures?.[u.id] ? [{ quarter: log.quarter, posture: log.postures[u.id]! }] : []));
     const changes = reviews.filter((r, i) => r.posture !== reviews[i - 1]?.posture);
     changes.forEach(({ quarter, posture }, i) => {

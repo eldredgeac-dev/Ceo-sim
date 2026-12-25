@@ -13,6 +13,7 @@ export type MoveCause =
   | 'market' // market multiple, rates and the macro cycle
   | 'earnings' // run-rate EBITDA
   | 'growth' // the Street's growth outlook
+  | 'ventures' // new businesses in development, and young units valued on their sales
   | 'mix' // sum of the parts: which units earn the EBITDA
   | 'quality' // EPS growth from buybacks, tax or one-timers
   | 'balanceSheet' // cash, debt, reserves, share count
@@ -40,6 +41,7 @@ const GROUPS: [MoveCause, (keyof ValuationInputs)[]][] = [
   ['market', ['regime', 'baseMultiple', 'marketFactor']],
   ['earnings', ['ttmEbitda', 'lastQuarterEbitda', 'excessRd']],
   ['growth', ['expectedGrowth', 'promised']],
+  ['ventures', ['ventures']],
   ['mix', ['mix', 'focus']],
   ['quality', ['lowQuality']],
   ['credibility', ['credibility', 'avgSurprise']],
@@ -151,6 +153,7 @@ export function splitPrice(r: QuarterRecord, sp: StreetParams): PriceSplit {
   const momentum = swap({ lastQuarterEbitda: b.lastQuarterEbitda });
   const research = swap({ excessRd: b.excessRd });
   const growth = swap({ expectedGrowth: b.expectedGrowth, promised: b.promised });
+  const ventures = swap({ ventures: b.ventures });
   const mix = swap({ mix: b.mix, focus: b.focus });
   const quality = swap({ lowQuality: b.lowQuality });
   const credibility = swap({ credibility: b.credibility, avgSurprise: b.avgSurprise });
@@ -167,7 +170,7 @@ export function splitPrice(r: QuarterRecord, sp: StreetParams): PriceSplit {
   const details: PriceSplit['details'] = {
     deal: [['deal', step.deal], ['exit', step.exit], ['dealReaction', m.deal ?? 0], ['dealEps', like - eps]],
     financing: [['financing', step.financing + (m.financing ?? 0)]],
-    growth: [['growth', growth], ['mix', mix], ['momentum', momentum], ['research', research]],
+    growth: [['growth', growth], ['ventures', ventures], ['mix', mix], ['momentum', momentum], ['research', research]],
     credibility: [['surprise', m.surprise], ['guidance', m.guidance ?? 0], ['credibility', credibility], ['call', m.call ?? 0], ['exec', m.exec ?? 0]],
     investorDay: [['investorDay', investorDay]],
     quality: [['quality', quality], ['cashEarnings', cash + balanceSheet - like]],

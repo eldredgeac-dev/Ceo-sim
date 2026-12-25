@@ -1,3 +1,4 @@
+import { ownedUnits } from '../../../game/units';
 import { useState } from 'react';
 import type { QuarterRecord } from '../../../engine/types';
 import type { Session } from '../../../game/session';
@@ -23,6 +24,7 @@ import { UnitCards } from './Units';
 import { Scoreboard } from '../components/Scoreboard';
 import { DayPanel } from '../components/DayTrack';
 import { DealLink } from '../components/DealLink';
+import { LaunchLink } from '../components/LaunchLink';
 import { heldUnits } from '../../../engine/portfolio';
 import { dayOpen, pickLabel } from '../../../game/investorday';
 
@@ -42,7 +44,7 @@ function Header({ title, when }: { title: string; when?: string }) {
   );
 }
 
-export function DecisionsTab({ session, onOpenCard, onOpenStrategy, onOpenPlan, onOpenUnits, onOpenDay, onOpenDeal }: { session: Session; onOpenDeal: () => void; onOpenCard: (id: string) => void; onOpenStrategy: () => void; onOpenPlan: () => void; onOpenUnits: () => void; onOpenDay: () => void }) {
+export function DecisionsTab({ session, onOpenCard, onOpenStrategy, onOpenPlan, onOpenUnits, onOpenDay, onOpenDeal, onOpenLaunch }: { session: Session; onOpenLaunch: () => void; onOpenDeal: () => void; onOpenCard: (id: string) => void; onOpenStrategy: () => void; onOpenPlan: () => void; onOpenUnits: () => void; onOpenDay: () => void }) {
   const s = session;
   const p = s.policy;
   const active = running(withOrders(s));
@@ -63,6 +65,7 @@ export function DecisionsTab({ session, onOpenCard, onOpenStrategy, onOpenPlan, 
             {s.dayPicks.length ? Icon.check : Icon.chevron}
           </button>
         ) : null}
+        <LaunchLink session={s} onOpen={onOpenLaunch} />
         <DealLink session={s} onOpen={onOpenDeal} />
         {isReviewQuarter(s.quarter) ? (
           <button className={`card-link${samePostures(s.postures, posturesOf(s.book)) ? '' : ' done'}`} onClick={onOpenUnits}>
@@ -138,7 +141,7 @@ export function DecisionsTab({ session, onOpenCard, onOpenStrategy, onOpenPlan, 
         ) : null}
         <h2>Standing orders on autopilot</h2>
         <div className="panel">
-          {COMPANY.units.filter((u) => !s.state.units.find((x) => x.id === u.id)?.gone).map((u) => (
+          {ownedUnits(s.state).map((u) => (
             <div key={u.id}>
               <div className="unit-head">{u.name}</div>
               <Row label="Posture">{postureDef(s.book[u.id]!.posture).label}</Row>

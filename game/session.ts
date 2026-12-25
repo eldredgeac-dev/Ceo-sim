@@ -2,11 +2,13 @@
  * One playable tenure on top of the engine: the session the UI drives and saves.
  * Pure TypeScript, no DOM. Everything is deterministic from the seed and the player's choices.
  */
+import { TENURE_QUARTERS } from '../data/industrial';
+import { applyLaunch } from './launch';
 import { industrialCompany, defaultEngineParams, defaultStreetParams } from '../data/industrial';
 import { operateQuarter } from '../engine/accounting';
 import { generateShockPath, zeroShocks } from '../engine/macro';
 import { clamp, netDebt, restatedEps, ttmEbitda } from '../engine/metrics';
-import { DEFAULT_SANDBAG, createCompany, playQuarter, quarterGuidance } from '../engine/sim';
+import { DEFAULT_SANDBAG, createCompany, launchEffect, playQuarter, quarterGuidance } from '../engine/sim';
 import { formConsensus, guideRead } from '../engine/street';
 import { Rng } from '../engine/rng';
 import type { CompanyState, Decisions, PeriodPoint, QuarterRecord, QuarterShocks } from '../engine/types';
@@ -20,10 +22,11 @@ import { applyDeal, dealOutcome, digestDeals, offerFor, pickText, type DealOutco
 import { applyExits, exitsNow, type ExitPlans } from './exits';
 import { ACTIVIST_QUARTERS, announce, canReset, cfoPicks, dayOpen, dayTurns, emptyDayBook, restateDay, settle, type DayBook, type DayPick } from './investorday';
 import { advanceInitiatives, applyInitiatives, emptyOrders, running, withOrders, type Initiative, type Orders } from './initiatives';
+import { readyVenture } from './ventures';
 import { kpiSnapshot, type Kpi } from './kpis';
 import { ANALYSTS } from './people';
 import { quarterTag as quarterTagOf } from './format';
-import { applyBook, bookNow, isReviewQuarter, newBook, posturesOf, withPostures, type BuBook, type Postures } from './bu';
+import { applyBook, bookNow, isReviewQuarter, newBook, openBook, posturesOf, withPostures, type BuBook, type Postures } from './bu';
 import type { CashMove } from './treasury';
 import { planNeeds, applyPlanPolicy, defaultPlan, newWorkforce, workforceQuarter, type AnnualPlan, type QuarterResult, type Workforce, type WorkforceStats } from './workforce';
 import { choiceNews, choiceNewsIsYours, choiceTrust, newsTitle, returnNews, returnNewsIsYours } from './newsnames';
@@ -35,8 +38,7 @@ import { newRivals, peerSurprise, peerTsr, reactToPrices, rivalInitiatives, step
 export const SAVE_VERSION = 14;
 /** The oldest save format whose tenure review still opens. */
 const OLDEST_REVIEW = 8;
-/** Quick Play (design doc §4): a 20-quarter run. */
-export const TENURE_QUARTERS = 20;
+export { TENURE_QUARTERS };
 export const ENGINE = defaultEngineParams;
 export const STREET = defaultStreetParams;
 export const COMPANY = industrialCompany;
@@ -327,7 +329,7 @@ function dividendFor(state: CompanyState, payout: number): number {
 /** What the autopilot does under a policy, before any one-off card choices. */
 export function autopilotDecisions(state: CompanyState, policy: Policy): Decisions {
   const units: Decisions['units'] = {};
-  for (const u of COMPANY.units) {
+  for (const u of state.config.units) {
     units[u.id] = {
       rdMultiplier: policy.rd[u.id] ?? 1,
       capexMultiplier: policy.capex[u.id] ?? 1,
@@ -444,6 +446,7 @@ export function resolveCards(s: Session, cards: CardState[] = s.cards, preview =
     if (sentiment() !== s0) fx.news.push({ name: returnNews(n), v: sentiment() - s0, yours: returnNewsIsYours(n) });
   }
   applyInitiatives(fx, withOrders(s));
+  applyLaunch(fx);
   // The team: severance, retention grants and the Street's read of departures and hires (M4).
   const team = orderEffects(s);
   if (team.charge) add(fx, 'charge', team.charge);
@@ -490,7 +493,7 @@ export function streetSetup(state: CompanyState, decisions: Decisions) {
   const forecast = operateQuarter(state, decisions, zeroShocks(state.units.length), ENGINE);
   const investment = Math.max(0, decisions.extras?.investment ?? 0);
   const guidance = quarterGuidance(state, decisions, investment, ENGINE);
-  const { consensus } = formConsensus(transact(state, decisions.extras, ENGINE).state, guidance, investment);
+  const { consensus } = formConsensus(transact(state, decisions.extras, ENGINE).state, guidance, investment, launchEffect(state, decisions, ENGINE));
   return { guidance, consensus, revenueEstimate: forecast.income.revenue };
 }
 
@@ -579,7 +582,7 @@ export function closeQuarter(s: Session, call?: CallLog): Session {
     phase: 'results',
     state: out.state,
     records: [...s.records, out.record],
-    policy,
+    policy: openPolicy(policy, out.state),
     revenueEstimates: [...s.revenueEstimates, revenueEstimate],
     rivals,
     pending,
@@ -591,7 +594,7 @@ export function closeQuarter(s: Session, call?: CallLog): Session {
     kpis: [...s.kpis, kpiSnapshot(s.kpis.at(-1), out.record, out.state, people.stats)],
     workforce: people.wf,
     people: [...s.people, people.stats],
-    book,
+    book: openBook(book, out.state, s.quarter),
     team: closeTeam(s, s.cards),
     teamOrders: emptyTeamOrders(),
     cash: undefined,
@@ -629,6 +632,14 @@ export function closeQuarter(s: Session, call?: CallLog): Session {
     ],
     cards: s.cards,
   };
+}
+
+/** Standing orders for a unit that has just opened. */
+function openPolicy(policy: Policy, state: CompanyState): Policy {
+  const fresh = state.units.filter((u) => !(u.id in policy.rd));
+  if (!fresh.length) return policy;
+  const ones = Object.fromEntries(fresh.map((u) => [u.id, 1]));
+  return { ...policy, rd: { ...ones, ...policy.rd }, capex: { ...ones, ...policy.capex }, sales: { ...ones, ...policy.sales } };
 }
 
 /** Programs in a unit that left stop there. */
@@ -780,7 +791,7 @@ export function setTeamOrders(s: Session, teamOrders: TeamOrders): Session {
  * review (in Q1), the people plan if it needs you, the strategy slot, then the cards.
  */
 export function decisionPlace(s: Session, cardId: string): { n: number; of: number } {
-  const before = (isReviewQuarter(s.quarter) ? 1 : 0) + (planCalls(s).length ? 1 : 0) + (dayOpen(s) ? 1 : 0) + (s.offer ? 1 : 0) + 1;
+  const before = (isReviewQuarter(s.quarter) ? 1 : 0) + (planCalls(s).length ? 1 : 0) + (dayOpen(s) ? 1 : 0) + (s.offer ? 1 : 0) + (readyVenture(s) ? 1 : 0) + 1;
   return { n: before + s.cards.findIndex((c) => c.id === cardId) + 1, of: before + s.cards.length };
 }
 

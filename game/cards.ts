@@ -2,10 +2,11 @@
  * Decision cards (design doc §3: at most 5 a quarter; M1 deals 3). Each card maps to an engine
  * lever. Standing orders change the autopilot's policy; one-offs change only this quarter.
  */
+import { unitDef } from './units';
 import { spareCashOf } from './treasury';
 import { RATE_OUTLOOK, maturing } from './capital';
 import { bondRate, loanRate } from '../engine/accounting';
-import { heldUnits } from '../engine/portfolio';
+import { coreUnits } from '../engine/portfolio';
 import { Rng } from '../engine/rng';
 import { minOperatingCash, netDebt, ttmEbitda } from '../engine/metrics';
 import type { CompanyState, Decisions } from '../engine/types';
@@ -81,8 +82,8 @@ const DIVIDEND_CUT = 0.18;
 /** Spare cash that can go toward a bond that comes due ($M). */
 export const refinanceCash = (s: Session, due: number) => Math.min(due, spareCashOf(s.state));
 
-const unitName = (id?: string) => COMPANY.units.find((u) => u.id === id)?.name ?? '';
-const unitShort = (id?: string) => COMPANY.units.find((u) => u.id === id)?.short ?? '';
+const unitName = (id?: string) => unitDef(id)?.name ?? '';
+const unitShort = (id?: string) => unitDef(id)?.short ?? '';
 
 const sign = (x: number) => (x > 0 ? '+' : '−');
 const pctLabel = (x: number) => `${sign(x)}${Math.round(Math.abs(x) * 100)}%`;
@@ -150,7 +151,7 @@ const pctText = (x: number) => `${(x * 100).toFixed(1)}%`;
 /** R&D as a share of revenue at the start, by unit and for the company. */
 export function openingRd(s: Session): { industrial: number; electronics: number; total: number; electronicsCost: number } {
   const rev = (id: string) => s.state.units.find((u) => u.id === id)?.quarterlyRevenue ?? 0;
-  const ratio = (id: string) => COMPANY.units.find((u) => u.id === id)?.rdRatio ?? 0;
+  const ratio = (id: string) => unitDef(id)?.rdRatio ?? 0;
   const cost = (id: string) => rev(id) * ratio(id) * (s.policy.rd[id] ?? 1);
   const total = COMPANY.units.reduce((a, u) => a + rev(u.id), 0);
   const spend = COMPANY.units.reduce((a, u) => a + cost(u.id), 0);
@@ -391,7 +392,7 @@ export const CARD_DEFS: Record<CardKind, CardDef> = {
 
   restructure: {
     priority: (s) => {
-      const fat = s.state.units.some((u, i) => !u.gone && u.sgaRatio > COMPANY.units[i]!.sgaFloor + 0.01);
+      const fat = s.state.units.some((u, i) => !u.gone && u.sgaRatio > s.state.config.units[i]!.sgaFloor + 0.01);
       if (!fat) return 0;
       return { expansion: 1, late: 2, recession: 3.5, recovery: 1.5 }[s.state.regime];
     },
@@ -688,7 +689,7 @@ export function drawCards(s: Session, due: CardState[] = []): CardState[] {
   const rng = new Rng(s.seed * 7919 + s.quarter * 104729 + 13);
 
   // Core lever: highest priority x jitter among those not dealt recently.
-  const held = heldUnits(s.state);
+  const held = coreUnits(s.state);
   const core: { c: CardState; score: number; fresh: boolean }[] = [];
   for (const [kind, def] of Object.entries(CARD_DEFS) as [CardKind, CardDef][]) {
     const unitId = def.perUnit ? held[Math.floor(rng.next() * held.length)]!.id : undefined;

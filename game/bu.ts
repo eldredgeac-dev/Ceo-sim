@@ -5,11 +5,13 @@
  * levers as everything else. Exit only flags the unit for sale: divestitures come with a later milestone.
  */
 import { unitGoodwill } from '../engine/portfolio';
+import { youngValue } from '../engine/street';
 import { industrialCompany as COMPANY, defaultEngineParams as ENGINE, defaultStreetParams as STREET } from '../data/industrial';
 import { rdGrowthBoost } from '../engine/accounting';
 import { clamp } from '../engine/metrics';
 import type { CompanyState, Decisions, UnitPoint } from '../engine/types';
 import type { Role } from './execs';
+import { shortOf } from './units';
 import type { Policy, Session } from './session';
 
 export type Stage = 'emerging' | 'growth' | 'mature' | 'declining';
@@ -121,6 +123,8 @@ export interface BuState {
   /** Growth (a year) and gross margin the postures so far have added. */
   trend: number;
   margin: number;
+  /** The quarter you opened it, for a unit grown from your own R&D. */
+  opened?: number;
 }
 export type BuBook = Record<string, BuState>;
 
@@ -131,10 +135,10 @@ export const isReviewQuarter = (q: number) => q % 4 === 0;
 
 /** A unit's growth a year with the cycle taken out: lifecycle, drift, R&D and organizational health. */
 export function underlyingGrowth(state: CompanyState, id: string): number {
-  const i = COMPANY.units.findIndex((u) => u.id === id);
-  const uc = COMPANY.units[i]!;
+  const i = state.config.units.findIndex((u) => u.id === id);
+  const uc = state.config.units[i]!;
   const u = state.units[i]!;
-  const lifecycle = uc.matureGrowth + uc.lifecycleGrowthPremium * Math.exp(-state.quarter / uc.lifecycleDecayQuarters);
+  const lifecycle = uc.matureGrowth + uc.lifecycleGrowthPremium * Math.exp(-(state.quarter - (uc.launched ?? 0)) / uc.lifecycleDecayQuarters);
   // One good or bad year doesn't make a stage: only half of the current drift counts.
   return lifecycle + 0.5 * u.trendDrift + rdGrowthBoost(u.capability, uc.rdRatio, ENGINE) - ENGINE.healthGrowthPenalty * (1 - u.health);
 }
@@ -160,8 +164,8 @@ export interface BuStats {
   /** Last four quarters. */
   revenue: number;
   share: number;
-  /** Latest quarter vs the same quarter last year. */
-  growth: number;
+  /** Latest quarter vs the same quarter last year (null: it wasn't open yet). */
+  growth: number | null;
   /** After D&A, before corporate costs. */
   operatingMargin: number;
   ebitdaMargin: number;
@@ -172,6 +176,8 @@ export interface BuStats {
   /** The Street's sum of the parts: the unit's own multiple and value. */
   multiple: number;
   value: number;
+  /** The part of its value the Street gives a young unit for its sales, not its earnings. */
+  young: number;
 }
 
 /** Each unit's numbers, for the cards, the review and the sum of the parts. */
@@ -179,9 +185,10 @@ export function buStats(state: CompanyState): BuStats[] {
   const now = state.trailing.at(-1)!.point;
   const then = (state.trailing.at(-5) ?? state.trailing[0]!).point;
   const b = state.balance;
-  const plantNeed = state.units.map((u, i) => COMPANY.units[i]!.capitalIntensity * u.quarterlyRevenue);
+  const plantNeed = state.units.map((u, i) => state.config.units[i]!.capitalIntensity * u.quarterlyRevenue);
   const plantTotal = plantNeed.reduce((a, x) => a + x, 0);
   const total = state.units.reduce((a, u) => a + ttmUnit(state, u.id, 'revenue'), 0);
+  const young = youngValue(state, state.street.credibility, state.street.baseMultiple, STREET);
   const working = b.receivables + b.inventory - b.payables;
   const ebitdaTotal = state.trailing.slice(-4).reduce((a, t) => a + t.adjEbitda, 0);
   const at = (p: { units: UnitPoint[] }, id: string) => p.units.find((u) => u.id === id)!;
@@ -196,18 +203,19 @@ export function buStats(state: CompanyState): BuStats[] {
     const multiple = companyMultiple(state) + (part?.spread ?? 0) - state.street.valuation.mix;
     return {
       id: u.id,
-      name: COMPANY.units[i]!.name,
+      name: state.config.units[i]!.name,
       stage: stageOf(state, u.id),
       revenue,
       share,
-      growth: at(now, u.id).revenue / Math.max(1e-9, at(then, u.id).revenue) - 1,
+      growth: at(then, u.id)?.revenue ? at(now, u.id).revenue / at(then, u.id).revenue - 1 : null,
       operatingMargin: ebit / Math.max(1e-9, revenue),
       ebitdaMargin: ttmUnit(state, u.id, 'ebitda') / Math.max(1e-9, revenue),
       roic: (ebit * (1 - COMPANY.taxRate)) / Math.max(1e-9, capital),
       capitalIntensity: plant / Math.max(1e-9, revenue),
       multiple,
       // Corporate costs are shared out by profit, so the parts add up to the company's value.
-      value: multiple * (part?.weight ?? 0) * ebitdaTotal,
+      value: multiple * (part?.weight ?? 0) * ebitdaTotal + (young[u.id] ?? 0),
+      young: young[u.id] ?? 0,
     };
   });
 }
@@ -219,6 +227,13 @@ const companyMultiple = (state: CompanyState) => (state.street.evMultiple || sta
 
 export function newBook(state: CompanyState): BuBook {
   return Object.fromEntries(state.units.map((u) => [u.id, { posture: 'maintain' as const, since: -1, stage: stageOf(state, u.id), budget: { rd: 1, capex: 1, marketing: 1 }, trend: 0, margin: 0 }]));
+}
+
+/** The book with a page for each unit that has just opened: on Maintain, at the start of its life. */
+export function openBook(book: BuBook, state: CompanyState, quarter: number): BuBook {
+  const fresh = state.units.filter((u) => !(u.id in book));
+  if (!fresh.length) return book;
+  return { ...book, ...Object.fromEntries(fresh.map((u) => [u.id, { posture: 'maintain' as const, since: -1, stage: 'emerging' as const, budget: { rd: 1, capex: 1, marketing: 1 }, trend: 0, margin: 0, opened: quarter }])) };
 }
 
 export const posturesOf = (book: BuBook): Postures => Object.fromEntries(Object.entries(book).map(([id, b]) => [id, b.posture]));
@@ -310,8 +325,8 @@ export function applyBook(book: BuBook, state: CompanyState, d: Decisions, quart
 
 /** What a posture changes in a unit's budgets, $M a year against Maintain (+ = spends more). */
 export function budgetShift(state: CompanyState, policy: Policy, id: string, posture: Posture): { rd: number; capex: number; marketing: number; charge: number } {
-  const i = COMPANY.units.findIndex((u) => u.id === id);
-  const uc = COMPANY.units[i]!;
+  const i = state.config.units.findIndex((u) => u.id === id);
+  const uc = state.config.units[i]!;
   const rev = 4 * state.units[i]!.quarterlyRevenue;
   const def = postureDef(posture);
   return {
@@ -330,6 +345,10 @@ export function buAdvice(s: Session, id: string): { who: Role; posture: Posture;
   // A fix is paid for in its first year and still adds margin in its second, so see it through.
   if (book.posture === 'fix' && book.since >= 0 && s.quarter - book.since < FIX_QUARTERS)
     return { who: 'coo', posture: 'fix', text: 'The turnaround is paid for and margins are still coming back. Give it its second year.' };
+  // A unit you opened loses money at first because it is young, not because it is broken.
+  const launched = s.state.config.units.find((u) => u.id === id)?.launched;
+  if (launched !== undefined && s.quarter - launched < 12)
+    return { who: 'cto', posture: 'invest', text: 'It loses money because it’s young, not because it’s broken. This is when a push counts most.' };
   const fixed = book.margin > 0.01;
   if (b.ebitdaMargin < STREET.partsReferenceMargin - 0.03 && !fixed)
     return {
@@ -349,4 +368,4 @@ export function buAdvice(s: Session, id: string): { who: Role; posture: Posture;
 export const samePostures = (a: Postures, b: Postures) => Object.keys(b).every((id) => a[id] === b[id]);
 
 /** Postures in a line: "Industrial maintain, Electronics invest". */
-export const postureSummary = (p: Postures, held: string[] = COMPANY.units.map((u) => u.id)) => COMPANY.units.filter((u) => held.includes(u.id)).map((u) => `${u.short}: ${postureDef(p[u.id] ?? 'maintain').label.toLowerCase()}`).join(', ');
+export const postureSummary = (p: Postures, held: string[] = COMPANY.units.map((u) => u.id)) => held.map((id) => `${shortOf(id)}: ${postureDef(p[id] ?? 'maintain').label.toLowerCase()}`).join(', ');

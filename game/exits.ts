@@ -3,8 +3,9 @@
  * unit for cash and pay tax on the gain; spin it off to your holders, tax free and with no cash; or list
  * a slice of it and keep control. Whatever leaves, some of its overhead stays behind unless you cut it.
  */
+import { unitDef } from './units';
 import { clamp, netDebt, ttmEbitda } from '../engine/metrics';
-import { conglomerateDiscount } from '../engine/street';
+import { youngValue, conglomerateDiscount } from '../engine/street';
 import { heldUnits, unitBook } from '../engine/portfolio';
 import type { ExitOrder } from '../engine/types';
 import { COMPANY, ENGINE, STREET, forecast, resolveCards, type Session } from './session';
@@ -85,7 +86,8 @@ export function exitTerms(s: Session, unitId: string): ExitTerms {
   const revenue = t.reduce((a, x) => a + (x.point.units.find((u) => u.id === unitId)?.revenue ?? 0) + (x.pf?.units[unitId]?.revenue ?? 0), 0);
   const ebitda = Math.max(0, t.reduce((a, x) => a + (x.point.units.find((u) => u.id === unitId)?.ebitda ?? 0) + (x.pf?.units[unitId]?.ebitda ?? 0), 0) - COMPANY.corporateCostRatio * revenue);
   const turns = unitTurns(s, unitId);
-  const value = turns * ebitda;
+  // A young unit sells for its sales and its promise, not for what it earns yet.
+  const value = Math.max(turns * ebitda, youngValue({ ...s.state, minority: undefined }, 0.6, 0, STREET)[unitId] ?? 0);
   const mine = s.state.minority?.unitId === unitId ? 1 - s.state.minority.share : 1;
   const cfo = seat(s, 'cfo');
   const k = skillOf(cfo);
@@ -153,7 +155,7 @@ export function setExit(s: Session, unitId: string, plan?: ExitPlan): Session {
 }
 
 /** The exits that happen this quarter. */
-export const exitsNow = (s: Session): [string, ExitPlan][] => (isReviewQuarter(s.quarter) ? Object.entries(s.exits).filter(([id]) => s.postures[id] === 'exit' && !gone(s, id)) : []);
+export const exitsNow = (s: Session): [string, ExitPlan][] => (isReviewQuarter(s.quarter) ? Object.entries(s.exits).filter(([id]) => s.postures[id] === 'exit' && s.state.units.some((u) => u.id === id && !u.gone)) : []);
 
 /** Overhead left from earlier exits that can still be cut, and what that costs. */
 export const leftover = (s: Session) => (s.state.stranded ?? 0);
@@ -218,7 +220,7 @@ export function exitLines(s: Session): { quarter: number; unitId: string; route:
       const r = s.records[h.quarter]!;
       const only = Object.values(h.exits!).filter((y) => y.route === x.route).length === 1;
       const got = only ? { cash: x.route === 'sell' ? r.cashFlow.divestitures : r.cashFlow.minorityIssued, each: r.spinValue } : {};
-      return { quarter: h.quarter, unitId, route: x.route, text: exitText(COMPANY.units.find((u) => u.id === unitId)!.name, x, got) };
+      return { quarter: h.quarter, unitId, route: x.route, text: exitText(unitDef(unitId)!.name, x, got) };
     }),
   );
 }
