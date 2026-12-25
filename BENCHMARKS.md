@@ -227,6 +227,9 @@ These are places where a target departs from the research or the research is not
 
 ## Change log
 
+- M6 (GAME_DESIGN.md §5.3): added two checks for new ventures under Strategy depth. No existing target or number changed. Over 40 games:
+  +2.0 points a year with a strong team, −1.3 with a weak one. Over 60 games with the inherited team: +0.7 when started from the first
+  quarter, −0.4 when started from Year 3.
 - M7 (GAME_DESIGN.md §7): added "M&A and spin-offs" (the numbers were only in the research file until now) and three checks
   under Strategy depth. No existing target changed. The "acquisition target" card left the deck.
   Open: guiding on the CFO's read against always conservative measured 59.3% over 300 games, just under its 60% target
