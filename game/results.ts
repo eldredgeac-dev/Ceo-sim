@@ -3,6 +3,7 @@
  * off?". Fundamentals first; the stock is what follows. Everything here is measured: against a year
  * ago, and against the same game replayed on the default plan or without one choice (ledger.ts).
  */
+import { unitDef } from './units';
 import { revenueBridge } from '../engine/bridge';
 import type { PeriodPoint } from '../engine/types';
 import { roundToSum } from './bridges';
@@ -40,6 +41,8 @@ export interface BusinessRow {
 export interface UnitRow {
   id: string;
   label: string;
+  /** Open less than a year: nothing to compare with yet. */
+  isNew?: boolean;
   sales: string;
   growth: Delta;
   volume: Delta;
@@ -122,11 +125,15 @@ export function businessView(s: Session): BusinessView {
 
   // A unit that was sold or spun off has no sales left to show.
   const units = now.units.filter((u) => u.revenue > 0).map((u): UnitRow => {
-    const a = ago.units.find((x) => x.id === u.id)!;
+    // A unit that has just opened has no year ago: it is measured on itself.
+    const then = ago.units.find((x) => x.id === u.id);
+    const isNew = !then || then.revenue <= 0;
+    const a = isNew ? u : then;
     const margin = (x: typeof u) => x.ebit / x.revenue;
     return {
       id: u.id,
-      label: COMPANY.units.find((x) => x.id === u.id)?.short ?? u.id,
+      ...(isNew ? { isNew } : {}),
+      label: unitDef(u.id)?.short ?? u.id,
       sales: money(u.revenue),
       growth: delta(u.revenue / a.revenue - 1, pctDelta),
       volume: delta(u.volume / a.volume - 1, pctDelta),
@@ -204,7 +211,7 @@ export interface DecisionRow {
   /** What else it is doing to the business this quarter: the biggest few. */
   effects: Delta[];
   /** For programs: the plan against what happened. */
-  plan?: { text: string; read: 'ahead' | 'on' | 'behind' };
+  plan?: { text: string; read?: 'ahead' | 'on' | 'behind' };
 }
 
 /** How big a change in each number has to be to matter about as much as the others. */
@@ -222,6 +229,7 @@ const centsNow = (x: number) => (x >= 0.001 && x < CENT ? 'under $0.01' : epsDel
 
 function planLine(i: RecapItem, now: number): DecisionRow['plan'] {
   if (!i.plan) return undefined;
+  if (i.status === 'failed') return { text: 'It failed, so there is nothing left to pay this back.' };
   const gap = i.eps - i.plan.byNow;
   const read = gap > CENT ? 'ahead' : gap < -CENT ? 'behind' : 'on';
   const when = i.plan.payback === null ? 'no payback in your tenure' : `payback ${i.plan.payback > now ? 'due' : 'was due'} ${quarterTag(i.plan.payback)}`;

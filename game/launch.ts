@@ -1,0 +1,211 @@
+/**
+ * A venture that works has to be launched (design doc §5.3): as a unit of its own, folded into a unit
+ * you have, or licensed to others. Your own unit loses money first and is worth the most later; the
+ * other two are smaller and safer. The market's true size is only known once you are in it.
+ */
+import { fairValuePerShare } from '../engine/street';
+import { clamp, ttmEbitda, netDebt } from '../engine/metrics';
+import { zeroShocks } from '../engine/macro';
+import { playQuarter } from '../engine/sim';
+import type { BusinessUnitConfig, ValuationInputs } from '../engine/types';
+import { bookNow, withPostures } from './bu';
+import { firstName, hasTrait, normalOf, seat, shownRating } from './execs';
+import { leanOf, skillOf } from './forecasts';
+import { newFx, shock, type Fx } from './fx';
+import { applyInitiatives, initiativeDef, payoffMultiple, planCost, type Initiative, type LaunchHow, type Orders } from './initiatives';
+import { paidBackAt, type ProgramCase } from './payback';
+import { COMPANY, ENGINE, STREET, TENURE_QUARTERS, autopilotDecisions, type Session } from './session';
+import { CTO_ODDS, ODDS_MAX, ODDS_MIN, homeUnit, ideaOf, readyVenture, sizeOf, trialOdds, windDown } from './ventures';
+import { unitDef } from './units';
+
+export const LAUNCH_LABEL: Record<LaunchHow, string> = { own: 'Its own unit', fold: 'Fold it in', license: 'License it' };
+
+/** New units a company can run besides the ones it started with. */
+export const MAX_NEW = 2;
+/** A new unit's selling and admin costs on day one, against what its first sales would normally carry. */
+const OVERHEAD = 3.6;
+/** Plant built at the launch: enough for twice the opening sales. */
+const PLANT = 2;
+/** Folded in, it brings this share of its opening sales, and this much of them again each year for a while. */
+const FOLD_SALES = 0.75;
+const FOLD_GROWTH = 0.3;
+/** A year's royalty, as a share of the opening sales it would have had. */
+const ROYALTY = 0.16;
+
+/** First-year sales it opens with, at a market `m` times as big as hoped. */
+const opening = (s: Session, defId: string, m: number) => ideaOf(defId).unit.annualRevenue * sizeOf(s) * m;
+
+/** The unit as it opens. A bigger market also means it grows for longer. */
+function unitAt(s: Session, defId: string, m: number): BusinessUnitConfig {
+  const u = ideaOf(defId).unit;
+  return { ...u, annualRevenue: opening(s, defId, m), lifecycleGrowthPremium: u.lifecycleGrowthPremium * clamp(0.75 + 0.25 * m, 0.7, 1.25) };
+}
+
+/** Why it can't open as its own unit, or null. */
+export function ownBlocked(s: Session): string | null {
+  const mine = s.state.units.filter((u, i) => !u.gone && s.state.config.units[i]!.launched !== undefined).length;
+  return mine >= MAX_NEW ? 'You already run two new units. Sell one to make room.' : null;
+}
+
+/** The plant a new unit needs on day one ($M). */
+export const launchCost = (s: Session, defId: string) => PLANT * ideaOf(defId).unit.capitalIntensity * opening(s, defId, 1);
+
+/** What a failed trial costs in all, if you start now: the work up to the trial, and the shutdown. */
+export function ventureSunk(s: Session, defId: string): { spent: number; charge: number; total: number; eps: number } {
+  const def = initiativeDef(defId);
+  const c = planCost(s, def);
+  const spent = c.upfront + c.perQuarter * (def.milestones.find((m) => m.gate)!.at + 1);
+  const charge = windDown(s);
+  return { spent, charge, total: spent + charge, eps: (spent * (1 - COMPANY.taxRate)) / s.state.sharesOutstanding };
+}
+
+/** Launch a venture into this quarter, with the market `m` times as big as hoped. */
+export function launchInto(fx: Fx, a: Pick<Initiative, 'defId'>, how: LaunchHow, m: number): void {
+  const s = fx.s;
+  const e = (fx.d.extras ??= {});
+  if (how === 'own' && !ownBlocked(s)) {
+    const unit = unitAt(s, a.defId, m);
+    (e.launches ??= []).push({ unit, overhead: OVERHEAD });
+    e.capex = (e.capex ?? 0) + launchCost(s, a.defId);
+    return;
+  }
+  const home = homeUnit(s, a.defId);
+  const sales = 4 * s.state.units.find((u) => u.id === home)!.quarterlyRevenue;
+  if (how === 'license') shock(fx, home, 'marginGain', (ROYALTY * opening(s, a.defId, m)) / sales);
+  else {
+    shock(fx, home, 'volume', (FOLD_SALES * opening(s, a.defId, m)) / sales);
+    shock(fx, home, 'trend', (FOLD_GROWTH * opening(s, a.defId, m)) / sales);
+  }
+}
+
+/** The launch ordered this quarter, if the venture behind it is there and ready. */
+export function applyLaunch(fx: Fx): void {
+  const s = fx.s;
+  const o = s.orders.launch;
+  const a = readyVenture(s);
+  if (!o || a?.id !== o.id) return;
+  launchInto(fx, a, o.how, fx.preview ? marketRead(s, a).mid : payoffMultiple(a));
+}
+
+export interface MarketRead {
+  lo: number;
+  mid: number;
+  hi: number;
+}
+
+/** How big your CMO thinks the market is, as a multiple of the first hopes. The trial told them something; their own skill does the rest. */
+export function marketRead(s: Session, a: Pick<Initiative, 'id' | 'luck' | 'scale' | 'defId'>): MarketRead {
+  const e = seat(s, 'cmo');
+  const truth = payoffMultiple(a as Initiative);
+  const sd = 0.08 + 0.22 * skillOf(e);
+  const lean = leanOf(e) * (hasTrait(e, 'empireBuilder') || hasTrait(e, 'visionary') ? 0.15 : hasTrait(e, 'riskAverse') ? -0.12 : 0);
+  const mid = Math.max(0.1, truth * (1 + lean) * Math.exp(sd * clamp(normalOf(`${s.seed}|market|${a.id}|${e.id}`), -1.6, 1.6)));
+  return { lo: mid * Math.exp(-1.28 * sd), mid, hi: mid * Math.exp(1.28 * sd) };
+}
+
+/** Opening sales a year it would have ($M), for a market multiple. */
+export const openingSales = opening;
+
+/** The odds as you can see them: exact but for the CTO's rating, which you only know as a range. */
+export function oddsShown(s: Session, defId: string): { lo: number; hi: number; cto: number; people: number; skill: number; idea: number } {
+  const { parts } = trialOdds(s, defId);
+  const raw = parts.reduce((a, x) => a + x.v, 0);
+  const e = seat(s, 'cto');
+  const r = shownRating(s, e, 'competence');
+  const at = (x: number) => clamp(raw + (CTO_ODDS * (x - e.ratings.competence)) / 50, ODDS_MIN, ODDS_MAX);
+  const part = (id: string) => parts.find((x) => x.id === id)!.v;
+  return { lo: at(r.lo), hi: at(r.hi), cto: (CTO_ODDS * (r.mid - 60)) / 50, people: part('people'), skill: part('skill'), idea: part('idea') };
+}
+
+export interface VentureCase extends ProgramCase {
+  /** Sales it adds in the last four quarters of your tenure ($M). */
+  sales: number;
+  /** The lowest its EPS effect, added up, gets on the way ($ a share). */
+  low: number;
+  /** What the Street should do on the day, as a price move (a launch only). */
+  news: number;
+  /** What it adds to the stock's value by the end of your tenure (0.03 = 3%). */
+  worth: number;
+  /** EPS it adds over its first four quarters. */
+  firstYear: number;
+}
+
+/**
+ * The rest of the tenure with and without a venture, no surprises: from its start (its trial works, and
+ * it launches `how`), or from its launch if it is ready. `m` is the size of the market against first hopes.
+ */
+export function ventureCase(s: Session, defId: string, how: LaunchHow, m = 1, ready?: Initiative): VentureCase {
+  const def = initiativeDef(defId);
+  const program: Initiative = { id: 'case', defId, start: s.quarter, scale: 1, status: 'running', roll: 1, luck: 1, log: [] };
+  const at = ready ? s.quarter : s.quarter + def.duration;
+  const policy = withPostures(s.policy, bookNow(s));
+  const run = (on: boolean) => {
+    let state = s.state;
+    const eps: number[] = [];
+    const sales: number[] = [];
+    let value = 0;
+    let end: ValuationInputs | undefined;
+    for (let q = s.quarter; q < TENURE_QUARTERS; q++) {
+      const d = autopilotDecisions(state, policy);
+      const fx = newFx({ ...s, state, quarter: q }, d, policy, true);
+      if (on && !ready && q < at) applyInitiatives(fx, [program]);
+      if (on && q === at) launchInto(fx, { defId }, how, m);
+      const out = playQuarter(state, d, zeroShocks(state.units.length), ENGINE, STREET);
+      eps.push(out.record.income.adjustedEps);
+      sales.push(out.record.income.revenue);
+      end = out.record.valuation;
+      if (q === s.quarter) value = fairValuePerShare(end, STREET).perShare;
+      state = out.state;
+    }
+    return { eps, sales, value, end: end! };
+  };
+  const [a, b] = [run(true), run(false)];
+  const effects = a.eps.map((x, i) => x - b.eps[i]!);
+  const sum = (xs: number[]) => xs.reduce((t, x) => t + x, 0);
+  const back = paidBackAt(effects);
+  let total = 0;
+  let low = 0;
+  for (const x of effects) low = Math.min(low, (total += x));
+  return {
+    effects,
+    total,
+    low,
+    lastYear: sum(effects.slice(-4)),
+    firstYear: sum(effects.slice(0, 4)),
+    payback: back === null ? null : s.quarter + back,
+    sales: sum(a.sales.slice(-4)) - sum(b.sales.slice(-4)),
+    news: a.value / b.value - 1,
+    // On the same trust: this forecast has nobody running the calls, so credibility drifts in it.
+    worth: fairValuePerShare({ ...a.end, credibility: b.end.credibility, avgSurprise: b.end.avgSurprise, ventures: ((a.end.ventures ?? 0) * b.end.credibility) / a.end.credibility }, STREET).perShare / fairValuePerShare(b.end, STREET).perShare - 1,
+  };
+}
+
+/** What your CTO would do with a venture that works. */
+export function ctoPick(s: Session, a: Initiative): { how: LaunchHow; text: string } {
+  const lev = ttmEbitda(s.state) > 0 ? netDebt(s.state) / ttmEbitda(s.state) : 9;
+  const left = TENURE_QUARTERS - s.quarter;
+  const home = unitDef(homeUnit(s, a.defId))!.short;
+  const m = marketRead(s, a).mid;
+  if (lev > 3) return { how: 'license', text: 'We owe too much to build a plant. Take the royalty.' };
+  if (ownBlocked(s)) return { how: 'fold', text: `We can’t run a third new unit well. ${home} can sell it.` };
+  if (left < 9) return { how: 'fold', text: `A new unit needs years to earn its keep. ${home} can start selling it now.` };
+  if (m < 0.65) return { how: 'fold', text: `The market looks small for a unit of its own. Let ${home} sell it.` };
+  return { how: 'own', text: 'It deserves a plant and a sales team that do nothing else. It will lose money first, and that’s fine.' };
+}
+
+/** Order a launch (or take it back). */
+export function setLaunch(s: Session, how?: LaunchHow): Session {
+  const a = readyVenture(s);
+  if (!a || s.phase !== 'briefing') return s;
+  const { launch: _was, ...orders } = s.orders;
+  return { ...s, orders: how ? { ...orders, launch: { id: a.id, how } } : orders };
+}
+
+/** With no word from you, the CTO launches it their way. */
+export function delegateLaunch(s: Session, orders: Orders): Orders {
+  const a = readyVenture(s);
+  if (!a || orders.launch) return orders;
+  return { ...orders, launch: { id: a.id, how: ctoPick(s, a).how, by: 'cto' } };
+}
+
+export const ctoName = (s: Session) => firstName(seat(s, 'cto'));

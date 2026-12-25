@@ -209,8 +209,8 @@ Each year in the **BU strategy review** you set each BU's posture:
 
 ### 5.1 As built (light version, after M4)
 
-Pulled forward from M6. Selling, spinning off or listing a unit came with M7 (§7.4). Still to come: R&D programs that graduate into new units,
-and market share per unit.
+Pulled forward from M6. Selling, spinning off or listing a unit came with M7 (§7.4). R&D into new units came with M6 (§5.3).
+Still to come: market share per unit.
 
 - **Three units** at Minnesota Coatings & Adhesives (`data/industrial.ts`):
 
@@ -262,6 +262,32 @@ quarter, the same quarter last year, or tenure to date (the quarter before you t
 - **Revenue bridge:** one waterfall by unit, one by driver (volume, price, acquisitions), and a table of both.
 - **Tax** now varies a little each quarter, and a finance card offers a patent structure that cuts the rate by about 3 points,
   with a 45% chance the authority strikes it down.
+
+### 5.3 R&D into new units (as built, M6)
+
+**New ventures** on the Strategy screen: pay R&D to invent a business you don't have yet. Six ideas in `data/ventures.ts`; each game
+offers three at a time, in its own order. A venture takes a management slot, and only one runs at a time.
+
+- **The bet.** Five or six quarters of development at $26–44M a quarter (at today's size), with a trial halfway. The odds start from the
+  idea (50–70% with an ordinary CTO), plus or minus 1.3 points for each point the CTO rates above or below 60, plus or
+  minus a few points for the size and skill of the R&D team against need. They stay between 10% and 85%. The card shows them as a range, because you only
+  know the CTO's rating as a range, and lists each part.
+- **A failure** is written off: the work so far, and about $100M to shut it down (a one-time charge, outside adjusted EPS).
+- **The Street pays for hope:** a quarter of what a young unit would be worth before the trial and three quarters after it, times your credibility.
+  A failure takes it back.
+- **If it works, you launch it** (`game/launch.ts`; with no word from you, the CTO decides):
+
+  | Launch | Cost | What you get |
+  |---|---|---|
+  | Its own unit | A plant now, and losses in the first year | An emerging unit with its own card, posture, programs, sum-of-the-parts value and exits. Worth most with a big market and years left. At most two |
+  | Fold it into a unit | Nothing | Three quarters of its opening sales, growing for a while. Safer, and smaller |
+  | License it | Nothing | A royalty of 16% of the sales it would have had. For a company that owes too much, or a small market |
+
+  The CMO reads how big the market is, as a range. The true size (the program's luck) shows once you are in it.
+- **A young unit is valued on sales**, not on the profits it doesn't have: up to 3.5x sales times your credibility, fading to its earnings
+  as it grows up. A unit you opened never earns the focus gain for being sold.
+- **Timing:** you can't start one that couldn't launch before you leave, and the later it opens the less it pays back.
+- **Known limits:** rivals never launch new units, and events never hit yours. Market share per unit is still to come.
 
 ## 6. Workforce, morale and retention
 
@@ -615,7 +641,7 @@ Channel stuffing, aggressive accounting estimates, deferred maintenance capex, c
 | **Core pass** | Make choices count before M5 (§16) | Programs that pay back, an early read for guidance, people plan on demand, leaner deck. *Built* |
 | **Strategy depth** | Variety pays, deals need digesting, promises get judged | Freshness, price fatigue, integration load, Investor Day. *Built* (§3a, §7.3, §10) |
 | M5 | Capital structure + macro | Bonds, ratings, buybacks, dividends (§10). *Built* |
-| M6 | R&D → new BU | Divestitures came with M7 (§7.4) |
+| **M6** | R&D → new BU | *Built* (§5.3). Divestitures came with M7 (§7.4) |
 | **M7** | M&A (3 tiers, financing mix, integration, goodwill) and divestitures | *Built* (§7) |
 | M8 | Tech, staples and bank sectors | |
 | M9 | Activists, takeovers, gray zone | |

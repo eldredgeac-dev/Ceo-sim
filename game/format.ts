@@ -35,7 +35,7 @@ export function points(x: number): string {
 }
 
 export function pct(x: number, digits = 0): string {
-  return `${(x * 100).toFixed(digits)}%`;
+  return `${(x * 100).toFixed(digits).replace(/^-/, '−')}%`;
 }
 
 export function multiple(x: number): string {

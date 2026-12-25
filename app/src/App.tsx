@@ -12,6 +12,8 @@ import { BridgeScreen } from './screens/Bridges';
 import { UnitReview } from './screens/Units';
 import { InvestorDay } from './screens/InvestorDay';
 import { Deal } from './screens/Deal';
+import { Launch } from './screens/Launch';
+import { setLaunch } from '../../game/launch';
 import { setDealPick } from '../../game/mna';
 import { setDayPicks } from '../../game/investorday';
 import { Strategy } from './screens/Strategy';
@@ -33,6 +35,7 @@ type View =
   | { kind: 'units'; from: Tab }
   | { kind: 'day'; from: Tab }
   | { kind: 'deal'; from: Tab }
+  | { kind: 'launch'; from: Tab }
   | { kind: 'business' }
   | { kind: 'decisions' }
   | { kind: 'end' };
@@ -206,6 +209,19 @@ export function App() {
           />
         </div>
       );
+    case 'launch':
+      return (
+        <div className="screen">
+          <Launch
+            session={s}
+            onBack={() => go({ kind: 'main', tab: view.from })}
+            onPick={(how) => {
+              update(setLaunch(s, how));
+              go({ kind: 'main', tab: view.from });
+            }}
+          />
+        </div>
+      );
     case 'strategy':
       return (
         <div className="screen">
@@ -256,11 +272,12 @@ export function App() {
       const openPlan = () => go({ kind: 'plan', from: view.tab });
       const openUnits = () => go({ kind: 'units', from: view.tab });
       const openDeal = () => go({ kind: 'deal', from: view.tab });
+      const openLaunch = () => go({ kind: 'launch', from: view.tab });
       const openDay = () => go({ kind: 'day', from: view.tab });
       return (
         <div className="screen">
-          {view.tab === 'briefing' && <Briefing session={s} onOpenCard={open} onOpenStrategy={openStrategy} onOpenPlan={openPlan} onOpenUnits={openUnits} onOpenDay={openDay} onOpenDeal={openDeal} onClose={closeTheQuarter} />}
-          {view.tab === 'decisions' && <DecisionsTab session={s} onOpenCard={open} onOpenStrategy={openStrategy} onOpenPlan={openPlan} onOpenUnits={openUnits} onOpenDay={openDay} onOpenDeal={openDeal} />}
+          {view.tab === 'briefing' && <Briefing session={s} onOpenCard={open} onOpenStrategy={openStrategy} onOpenPlan={openPlan} onOpenUnits={openUnits} onOpenDay={openDay} onOpenDeal={openDeal} onOpenLaunch={openLaunch} onClose={closeTheQuarter} />}
+          {view.tab === 'decisions' && <DecisionsTab session={s} onOpenCard={open} onOpenStrategy={openStrategy} onOpenPlan={openPlan} onOpenUnits={openUnits} onOpenDay={openDay} onOpenDeal={openDeal} onOpenLaunch={openLaunch} />}
           {view.tab === 'company' && <CompanyTab session={s} onOpenUnits={openUnits} onOpenBridges={() => go({ kind: 'bridges' })} />}
           {view.tab === 'street' && <StreetTab session={s} />}
           {view.tab === 'team' && (

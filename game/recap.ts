@@ -3,6 +3,7 @@
  * re-running the seeded game without it, not estimated: same world, same cards, same everything
  * else, just that one choice taken back. The difference is its effect so far.
  */
+import { unitDef } from './units';
 import { initiativeId, initiativeTitle, type Orders } from './initiatives';
 import { explainMove, type MoveCause } from '../engine/attribution';
 import { cents, fairValuePerShare, versus } from '../engine/street';
@@ -67,6 +68,7 @@ function mutateOrders(orders: Orders, quarter: number, m?: Mutation): Orders {
     start: orders.start.filter((o) => initiativeId(quarter, o.defId, o.unitId) !== id),
     scale: orders.scale.filter((x) => x !== id),
     kill: orders.kill.filter((x) => x !== id),
+    ...(orders.launch && orders.launch.id !== id ? { launch: orders.launch } : {}),
   };
 }
 
@@ -181,7 +183,7 @@ export function recapTargets(s: Session): Target[] {
   // Each unit's posture, against running it on Maintain since it was set.
   for (const [id, b] of Object.entries(s.book)) {
     if (b.since < 0 || b.posture === 'maintain' || b.posture === 'exit') continue;
-    const unit = COMPANY.units.find((u) => u.id === id)!.short;
+    const unit = unitDef(id)!.short;
     out.push({ id: `bu-${id}-${b.since}`, quarter: b.since, kind: 'bu', title: `${unit}: ${postureDef(b.posture).label} posture`, unitId: id, m: { buUnit: id, from: b.since } });
   }
   // The team you have now vs an average one at baseline pay: its direct effects and its cost (M4).
@@ -210,7 +212,7 @@ export function quarterTargets(log: QuarterLog): Target[] {
   if (log.team && hasTeamOrders(log.team)) out.push({ id: `team-${log.quarter}`, quarter: log.quarter, kind: 'team', title: `Team: ${teamSummary(log)}`, m: { teamQuarter: log.quarter } });
   // A company bought, a unit that left, leftover overhead cut.
   if (log.offer && log.dealPick && log.dealOutcome === 'won') out.push({ id: `deal-${log.quarter}`, quarter: log.quarter, kind: 'deal', title: `Bought ${log.offer.name} for ${money(priceOf(log.offer, log.dealPick.bid))}`, unitId: log.offer.unitId, m: { dealQuarter: log.quarter } });
-  for (const [id, x] of Object.entries(log.exits ?? {})) out.push({ id: `exit-${id}-${log.quarter}`, quarter: log.quarter, kind: 'exit', title: exitText(COMPANY.units.find((u) => u.id === id)!.short, x), unitId: id, m: { exitUnit: id, quarter: log.quarter } });
+  for (const [id, x] of Object.entries(log.exits ?? {})) out.push({ id: `exit-${id}-${log.quarter}`, quarter: log.quarter, kind: 'exit', title: exitText(unitDef(id)!.short, x), unitId: id, m: { exitUnit: id, quarter: log.quarter } });
   if (log.cutLeftover) out.push({ id: `overhead-${log.quarter}`, quarter: log.quarter, kind: 'exit', title: 'Cut leftover overhead', m: { cutQuarter: log.quarter } });
   // What the CFO did with spare cash on autopilot.
   if (log.cash) out.push({ id: `cash-${log.quarter}`, quarter: log.quarter, kind: 'card', title: `Spare cash: ${cashMoveText(log.cash)}`, by: ROLE_INFO.cfo.title, m: { cashQuarter: log.quarter } });

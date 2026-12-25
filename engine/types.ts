@@ -33,6 +33,15 @@ export interface BusinessUnitConfig {
   capitalIntensity: number;
   /** Quarterly idiosyncratic revenue shock s.d. */
   revenueVol: number;
+  /** A unit grown from your own R&D: the quarter it opened. Its growth fades from then on, not from the start of the game. */
+  launched?: number;
+}
+
+/** A new unit opened this quarter, out of the company's own R&D. */
+export interface LaunchOrder {
+  unit: BusinessUnitConfig;
+  /** Fixed selling and admin costs on day one, as a multiple of what its opening sales would normally carry. */
+  overhead: number;
 }
 
 export interface CompanyConfig {
@@ -246,6 +255,10 @@ export interface StreetParams {
   listingUnlock: number;
   /** Share of a deal's announced savings the Street pays for before it sees them, at full credibility. */
   promisedCredit: number;
+  /** What the Street pays for a young unit, in turns of its yearly sales, at full credibility. */
+  youngTurns: number;
+  /** Quarters after its launch when that starts to fade, and when a unit is worth only what it earns. */
+  youngFade: [number, number];
 }
 
 export type EventKind = 'litigation' | 'recall' | 'programFailure';
@@ -487,6 +500,8 @@ export interface ValuationInputs {
   /** A listed unit's EBITDA that belongs to the public ($M a year), and that unit's turns against the company's. */
   minorityEbitda?: number;
   minoritySpread?: number;
+  /** What the Street pays for new businesses beyond what they earn today: those in development and young units ($M). */
+  ventures?: number;
 }
 
 /** What the Street makes of a deal or an exit, one step at a time: the valuation after each step. */
@@ -835,6 +850,10 @@ export interface DecisionExtras {
   deals?: DealOrder[];
   /** Units sold, spun off or part-listed this quarter. */
   exits?: ExitOrder[];
+  /** New units opened this quarter. */
+  launches?: LaunchOrder[];
+  /** Announced new businesses still in development: what they would be worth to the Street at full credibility ($M). */
+  ventures?: number;
   /** Overhead left behind by earlier exits that is cut now ($M a year). */
   strandedCut?: number;
   /** Savings from deals still to come ($M a year). */

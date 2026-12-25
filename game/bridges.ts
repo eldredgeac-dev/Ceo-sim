@@ -2,6 +2,7 @@
  * The growth bridges on the quarter recap: which two quarters to compare, and the rows as shown.
  * The maths is engine/bridge.ts. Here the bars are rounded so that what you read also adds up.
  */
+import { unitDef } from './units';
 import { epsBridge, revenueBridge, type EpsBarId, type SourceKind } from '../engine/bridge';
 import type { PeriodPoint } from '../engine/types';
 import { COMPANY, type Session } from './session';
@@ -157,7 +158,7 @@ export function epsStory(change: number, quality: number, engineering: number, r
   return `${moved} Biggest drag: ${biggest(rows, -1)}.${engineering > 0 && quality < 0 ? ' Financial engineering hid some of it.' : ''}`;
 }
 
-const unitShort = (id: string) => COMPANY.units.find((u) => u.id === id)?.short ?? id;
+const unitShort = (id: string) => unitDef(id)?.short ?? id;
 
 export interface RevenueView {
   byUnit: Bridge;

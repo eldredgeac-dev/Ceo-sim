@@ -70,6 +70,9 @@ export function initialRegime(uniformDraw: number): MacroRegime {
  * identical macro, demand, pipeline and market shocks (common random numbers),
  * so differences in outcome come from decisions alone.
  */
+/** Places in the luck kept for units a company opens itself. */
+export const NEW_UNITS = 6;
+
 export function generateShockPath(seed: number, quarters: number, unitCount: number): {
   startRegime: MacroRegime;
   shocks: QuarterShocks[];
@@ -95,6 +98,10 @@ export function generateShockPath(seed: number, quarters: number, unitCount: num
       tax: rng.normal(),
     });
   }
+  // Units opened later have luck of their own, drawn apart so that nobody else's changes.
+  const extra = new Rng(seed * 51787 + 29);
+  extra.next();
+  for (const x of shocks) for (const list of [x.unitRevenue, x.pipelineLuck, x.unitTrend, x.unitMargin]) for (let i = 0; i < NEW_UNITS; i++) list.push(extra.normal());
   return { startRegime, shocks };
 }
 

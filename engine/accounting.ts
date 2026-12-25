@@ -14,7 +14,7 @@ import type {
 } from './types';
 import { REGIME_DEMAND, nextPolicyRate, nextRegime } from './macro';
 import { clamp, netDebtToEbitda, ttmEbitda } from './metrics';
-import { quarterInterest, transact, type Portfolio } from './portfolio';
+import { coreUnits, quarterInterest, transact, type Portfolio } from './portfolio';
 
 const DAYS_PER_QUARTER = 91.25;
 
@@ -61,7 +61,9 @@ const share = (x: number) => (x * 100).toFixed(0) + '%';
 export function rollEvents(state: CompanyState, shocks: QuarterShocks, p: EngineParams): CompanyEvent[] {
   const cfg = state.config;
   const events: CompanyEvent[] = [];
-  const held = state.units.map((x, i) => ({ x, i })).filter(({ x }) => !x.gone);
+  // A new unit is too small to make the news, so the same luck hits the same unit with or without it.
+  const core = coreUnits(state);
+  const held = state.units.map((x, i) => ({ x, i })).filter(({ x }) => core.includes(x));
   const n = held.length;
   const idx = held[Math.min(n - 1, Math.floor(shocks.eventUnitDraw * n))]!.i;
   const u = state.units[idx]!;
@@ -247,7 +249,7 @@ export function operateQuarter(
     }
 
     // Growth uses last quarter's capability (R&D pays off with a lag).
-    const lifecycle = uc.matureGrowth + uc.lifecycleGrowthPremium * Math.exp(-quarter / uc.lifecycleDecayQuarters);
+    const lifecycle = uc.matureGrowth + uc.lifecycleGrowthPremium * Math.exp(-(quarter - (uc.launched ?? 0)) / uc.lifecycleDecayQuarters);
     let rdBoost = rdGrowthBoost(u.capability, uc.rdRatio, p);
     if (rdBoost > 0) rdBoost *= u.pipelineLuck;
     const healthDrag = -p.healthGrowthPenalty * (1 - u.health);

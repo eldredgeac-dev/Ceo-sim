@@ -4,8 +4,9 @@
  * choices plus a default; the default is not "nothing happens" but what happens if you let it ride.
  * Many choices schedule a consequence that comes back one to four quarters later (consequences.ts).
  */
+import { unitDef } from './units';
 import { industrialCompany as COMPANY } from '../data/industrial';
-import { heldUnits } from '../engine/portfolio';
+import { coreUnits } from '../engine/portfolio';
 import { Rng } from '../engine/rng';
 import { netDebt, ttmEbitda } from '../engine/metrics';
 import type { CardOption, CardView } from './cards';
@@ -46,8 +47,8 @@ export interface EventDef {
 
 /** The key input each unit buys, and the kind of small maker that fits it. */
 const INPUT: Record<string, string> = { industrial: 'resin', electronics: 'specialty film', consumer: 'packaging' };
-export const unitName = (id?: string) => COMPANY.units.find((u) => u.id === id)?.name ?? '';
-export const unitShort = (id?: string) => COMPANY.units.find((u) => u.id === id)?.short ?? '';
+export const unitName = (id?: string) => unitDef(id)?.name ?? '';
+export const unitShort = (id?: string) => unitDef(id)?.short ?? '';
 /** Annual revenue of one of the player's units. */
 export const ua = (s: Session, id?: string) => 4 * (s.state.units.find((u) => u.id === id)?.quarterlyRevenue ?? 0);
 const totalRevenue = (s: Session) => s.state.units.reduce((a, u) => a + 4 * u.quarterlyRevenue, 0);
@@ -61,15 +62,15 @@ export const unitHealth = (s: Session, id?: string) => s.state.units.find((u) =>
 export function pickUnit(s: Session, rng: Rng): string {
   const total = totalRevenue(s);
   let x = rng.next() * total;
-  for (const u of heldUnits(s.state)) {
+  for (const u of coreUnits(s.state)) {
     x -= 4 * u.quarterlyRevenue;
     if (x <= 0) return u.id;
   }
-  return heldUnits(s.state)[0]!.id;
+  return coreUnits(s.state)[0]!.id;
 }
 
 /** That unit while you own it, else the first you do. */
-export const ownedOr = (s: Session, id: string) => (heldUnits(s.state).find((u) => u.id === id) ?? heldUnits(s.state)[0]!).id;
+export const ownedOr = (s: Session, id: string) => (coreUnits(s.state).find((u) => u.id === id) ?? coreUnits(s.state)[0]!).id;
 
 export function setUnitAndRival(s: Session, c: CardState, rng: Rng, unitId?: string) {
   c.unitId = unitId ? ownedOr(s, unitId) : pickUnit(s, rng);
@@ -201,9 +202,9 @@ export const EVENT_DEFS: Record<string, EventDef> = {
   qualityDefect: {
     group: 'event',
     category: 'product',
-    weight: (s) => 0.5 + 3 * (1 - Math.min(...heldUnits(s.state).map((u) => u.health))),
+    weight: (s) => 0.5 + 3 * (1 - Math.min(...coreUnits(s.state).map((u) => u.health))),
     setup: (s, c, rng) => {
-      const worst = [...heldUnits(s.state)].sort((a, b) => a.health - b.health)[0]!;
+      const worst = [...coreUnits(s.state)].sort((a, b) => a.health - b.health)[0]!;
       setUnitAndRival(s, c, rng, rng.next() < 0.6 ? worst.id : undefined);
     },
     view: (s, c) =>
@@ -983,7 +984,7 @@ export const EVENT_DEFS: Record<string, EventDef> = {
     category: 'product',
     weight: (s) => 0.5 + (Object.values(s.policy.rd).some((x) => x > 1.1) || Object.values(s.book).some((b) => b.posture === 'invest') ? 1.2 : 0),
     setup: (s, c, rng) => {
-      const best = [...heldUnits(s.state)].sort((a, b) => b.capability / b.quarterlyRevenue - a.capability / a.quarterlyRevenue)[0]!;
+      const best = [...coreUnits(s.state)].sort((a, b) => b.capability / b.quarterlyRevenue - a.capability / a.quarterlyRevenue)[0]!;
       setUnitAndRival(s, c, rng, rng.next() < 0.6 ? 'electronics' : best.id);
     },
     view: (s, c) =>

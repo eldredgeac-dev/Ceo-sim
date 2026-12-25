@@ -8,12 +8,13 @@ export const GUIDE_DOWN_WEIGHT = 0.7;
  * Consensus (design doc §10): anchors on management guidance, weighted by credibility;
  * the rest is the analysts' own run-rate model. A guide below their model is followed nearly all the
  * way down whoever gives it: nobody stays above a company that says it will earn less.
+ * `launch` is what opening a new unit does to this quarter's EPS, announced with the plan.
  */
-export function formConsensus(state: CompanyState, guidance: number, investment = 0): { consensus: number; analystModel: number } {
+export function formConsensus(state: CompanyState, guidance: number, investment = 0, launch = 0): { consensus: number; analystModel: number } {
   const last = state.trailing[state.trailing.length - 1]!;
   // Announced program spend is known: analysts take last quarter's out and this quarter's in.
   const perShare = (x: number) => (x * (1 - state.config.taxRate)) / state.sharesOutstanding;
-  const analystModel = (last.adjEps + (last.pf?.eps ?? 0) + perShare(state.street.lastInvestment ?? 0)) * (1 + state.street.expectedGrowth / 4) - perShare(investment);
+  const analystModel = (last.adjEps + (last.pf?.eps ?? 0) + perShare(state.street.lastInvestment ?? 0)) * (1 + state.street.expectedGrowth / 4) - perShare(investment) + launch;
   const c = guidance < analystModel ? Math.max(state.street.credibility, GUIDE_DOWN_WEIGHT) : state.street.credibility;
   return { consensus: c * guidance + (1 - c) * analystModel, analystModel };
 }
@@ -233,7 +234,9 @@ export function sumOfParts(prev: PartValue[], trailing: TrailingPoint[], sp: Str
   const sum = (id: string, k: 'revenue' | 'ebitda') => ttm.reduce((a, t) => a + (t.point.units.find((u) => u.id === id)?.[k] ?? 0) + (t.pf?.units[id]?.[k] ?? 0), 0);
   const rows = now.units.filter((u) => u.revenue > 0).map((u) => {
     const before = then.units.find((x) => x.id === u.id);
-    const g = clamp(yoy(u.volume, before ? before.volume + (yearAgo.pf?.units[u.id]?.volume ?? 0) : u.volume), -0.15, 0.2);
+    const base = before ? before.volume + (yearAgo.pf?.units[u.id]?.volume ?? 0) : u.volume;
+    // Nothing to compare a new unit with in its first year: it counts as growing as fast as the Street pays for.
+    const g = base < 1e-9 ? 0.2 : clamp(yoy(u.volume, base), -0.15, 0.2);
     const was = prev.find((x) => x.id === u.id)?.growth;
     const revenue = sum(u.id, 'revenue');
     return { id: u.id, growth: was === undefined ? g : (1 - sp.growthSmoothing) * was + sp.growthSmoothing * g, revenue, ebitda: Math.max(0, sum(u.id, 'ebitda')) };
@@ -262,7 +265,7 @@ export function fairValuePerShare(v: ValuationInputs, sp: StreetParams): { perSh
   const ntmEbitda = Math.max(0, runRate * forward + (v.promised ?? 0));
   // The public's slice of a listed unit, at that unit's own multiple, is not yours.
   const theirs = Math.max(0, v.minorityEbitda ?? 0) * forward * Math.max(0, multiple + (v.minoritySpread ?? 0));
-  const ev = multiple * ntmEbitda - theirs;
+  const ev = multiple * ntmEbitda - theirs + (v.ventures ?? 0) * Math.exp(v.marketFactor);
   const operatingCash = Math.min(v.cash, v.minCash);
   const excessCash = Math.max(0, v.cash - v.minCash);
   const equity = ev - v.debt - v.otherLiabilities + operatingCash + (1 - sp.idleCashHaircut) * excessCash;
@@ -277,10 +280,32 @@ export function fairValuePerShare(v: ValuationInputs, sp: StreetParams): { perSh
  * carry the discount for the company you took over; it shrinks in recessions, so there is less to win then.
  */
 export function focusGain(state: CompanyState, baseMultiple: number, sp: StreetParams): number {
-  const all = state.units.length;
-  const held = state.units.filter((u) => !u.gone).length;
+  // A unit you opened yourself was never part of that discount, so neither opening nor selling it counts.
+  const yours = state.units.filter((_, i) => state.config.units[i]!.launched === undefined);
+  const all = yours.length;
+  const held = yours.filter((u) => !u.gone).length;
   const unlocked = Math.min(1, (all - held) / Math.max(1, all - 1) + (state.minority ? sp.listingUnlock : 0));
   return unlocked * conglomerateDiscount(baseMultiple, sp);
+}
+
+/**
+ * What each young unit is worth to the Street beyond its earnings ($M): investors pay for its sales while
+ * it grows, as far as they trust you, so its early losses don't sink the stock. That fades with age, and
+ * a unit that earns well is simply worth its earnings.
+ */
+export function youngValue(state: Pick<CompanyState, 'config' | 'units' | 'trailing' | 'quarter' | 'minority'>, credibility: number, baseMultiple: number, sp: StreetParams): Record<string, number> {
+  const out: Record<string, number> = {};
+  const [from, to] = sp.youngFade;
+  state.config.units.forEach((uc, i) => {
+    if (uc.launched === undefined || state.units[i]!.gone) return;
+    const age = state.quarter - uc.launched;
+    const young = clamp((to - age) / (to - from), 0, 1);
+    const sales = 4 * (state.trailing.at(-1)!.point.units.find((u) => u.id === uc.id)?.revenue ?? 0);
+    const ebitda = state.trailing.slice(-4).reduce((a, t) => a + (t.point.units.find((u) => u.id === uc.id)?.ebitda ?? 0), 0);
+    const mine = state.minority?.unitId === uc.id ? 1 - state.minority.share : 1;
+    out[uc.id] = young * mine * Math.max(0, sp.youngTurns * credibility * sales - baseMultiple * ebitda);
+  });
+  return out;
 }
 
 /** The discount itself, today. */

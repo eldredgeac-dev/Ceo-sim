@@ -151,6 +151,8 @@ programs, how often it buys companies, or how it sets Investor Day targets.
 | Buying companies on the execs' read vs never: mean TSR edge gained | ≥ −0.3 pts/yr | Unsourced: design target (§7, a good read should not lose) |
 | Buying every company vs never buying (same-seed win rate) | ≤ 35% | §10: 70–90% of acquirers end up worse off |
 | Leaving a unit: ways that dominate (keep, sell, spin off, list part) | 0 | Unsourced: design target (§7.4) |
+| New ventures with a strong team, against none: mean TSR edge gained | ≥ 0.5 pts/yr | Unsourced: design target (§5.3, worth it with a strong CTO) |
+| New ventures with a weak team, against none: mean TSR edge gained | ≤ 0 | Unsourced: design target (§5.3, a loser with a weak CTO) |
 | Investor Day: realistic targets over always stretch, and over always conservative, mean TSR edge gained | ≥ 0 each | Unsourced: design target (§10) |
 | Investor Day: "always stretch" or "always conservative" dominates | none | Unsourced: design target (§10) |
 

@@ -122,17 +122,13 @@ export function BusinessResults({ session, onNext }: { session: Session; onNext:
                   <td>{u.label}</td>
                   <td>{u.sales}</td>
                   <td>
-                    <Change d={u.growth} />
+                    {u.isNew ? 'New' : <Change d={u.growth} />}
                   </td>
-                  <td>
-                    <Change d={u.volume} />
-                  </td>
-                  <td>
-                    <Change d={u.price} />
-                  </td>
+                  <td>{u.isNew ? '–' : <Change d={u.volume} />}</td>
+                  <td>{u.isNew ? '–' : <Change d={u.price} />}</td>
                   <td>
                     {u.margin}
-                    <div className={`small ${u.marginChange.tone}`}>{u.marginChange.text}</div>
+                    {u.isNew ? null : <div className={`small ${u.marginChange.tone}`}>{u.marginChange.text}</div>}
                   </td>
                 </tr>
               ))}
@@ -207,7 +203,7 @@ function DecisionItem({ r }: { r: DecisionRow }) {
       {r.faded ? <div className="small muted">Most of this gain came in earlier quarters.</div> : null}
       {r.plan ? (
         <div className="small muted" data-testid="recap-plan">
-          {r.plan.text} <strong className={r.plan.read === 'ahead' ? 'gain' : r.plan.read === 'behind' ? 'loss' : ''}>{PLAN_READ[r.plan.read]}</strong>
+          {r.plan.text} {r.plan.read ? <strong className={r.plan.read === 'ahead' ? 'gain' : r.plan.read === 'behind' ? 'loss' : ''}>{PLAN_READ[r.plan.read]}</strong> : null}
         </div>
       ) : null}
     </div>

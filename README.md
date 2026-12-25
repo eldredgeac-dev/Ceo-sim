@@ -68,6 +68,9 @@ game/     the playable session on top of the engine (no DOM)
   initiatives.ts   strategic initiatives: menu, bandwidth, milestones, payoffs
   mna.ts           companies for sale: offers, diligence, bids, financing, savings and the price test
   exits.ts         leaving a unit: sale, spin-off, part listing, stranded overhead
+  ventures.ts      R&D into new units: the ideas on offer, the odds their trial works, what the Street pays for one
+  launch.ts        launching a venture that works: its own unit, folded in or licensed, and the case for each
+  units.ts         names of every unit a company can own, opened ones included
   integration.ts   load from acquisitions, the team's capacity, and what going over costs
   investorday.ts   Investor Day: levels, the CFO's odds, premium, progress, reset and settling
   payback.ts       when a program should pay back, and what it has earned so far
@@ -84,7 +87,7 @@ game/     the playable session on top of the engine (no DOM)
   chart.ts         daily price path that lands on each quarter-end price
   explain.ts       earnings-call numbers, move labels and the one-line story
 app/      React + TypeScript + Vite PWA (phone-first)
-data/     industrial company (3 BUs) and all tuning parameters
+data/     industrial company (3 BUs), the new-business ideas (ventures.ts) and all tuning parameters
 bots/     4 engine strategies + 2 lever probes, batch harness, benchmarks check, balance report;
           players.ts: game-level players (deliberate, autopilot, random, fixed positions, simple rules,
           fixed workforce plans, hiring strategies, unit postures)
@@ -92,7 +95,7 @@ tests/    unit tests: accounting identities, engine levers, attribution, game se
           the playtest fixes (known-issues.test.ts), M3 workforce (workforce.test.ts),
           M4 executive team (execs.test.ts), business units and bridges (bu.test.ts),
           choices to EPS to the stock (choices.test.ts), the core pass before M5 (core-pass.test.ts),
-          freshness, integration load and Investor Day (strategy-depth.test.ts),
+          R&D into new units (ventures.test.ts), freshness, integration load and Investor Day (strategy-depth.test.ts),
           exec advice (advice.test.ts), news names and card numbers (newsnames.test.ts),
           guide words, your own news, the recap and trade-off lines (open-items.test.ts)
 e2e/      Playwright tests at the phone viewport (390x844)

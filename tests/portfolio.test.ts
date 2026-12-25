@@ -1,6 +1,7 @@
 /** Deals and exits in the engine: the books balance whatever is bought, however it is paid for, and whichever way a unit leaves. */
 import { describe, expect, it } from 'vitest';
 import { industrialCompany, defaultEngineParams as P, defaultStreetParams as SP } from '../data/industrial';
+import { ventureIdeas } from '../data/ventures';
 import { explainMove, splitPrice } from '../engine/attribution';
 import { epsBridge } from '../engine/bridge';
 import { zeroShocks } from '../engine/macro';
@@ -43,6 +44,8 @@ const cases: [string, DecisionExtras][] = [
   ['a sale at a loss', { exits: [exit({ proceeds: 200 })] }],
   ['a spin-off', { exits: [exit({ route: 'spin', debt: 600, value: 5, stranded: 50 })] }],
   ['a spin-off with more debt than there are loans', { exits: [exit({ unitId: 'industrial', route: 'spin', debt: 1800, value: 14 })] }],
+  ['a new unit', { launches: [{ unit: ventureIdeas[0]!.unit, overhead: 3.6 }], capex: 300 }],
+  ['a new unit in the quarter another is sold', { launches: [{ unit: ventureIdeas[4]!.unit, overhead: 3.6 }], exits: [exit({ proceeds: 3500, stranded: 50 })] }],
   ['an IPO', { exits: [exit({ route: 'ipo', proceeds: 700, share: 0.2 })] }],
 ];
 

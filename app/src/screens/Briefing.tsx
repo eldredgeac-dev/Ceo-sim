@@ -15,6 +15,8 @@ import { heldUnits } from '../../../engine/portfolio';
 import { PriceChart } from '../components/PriceChart';
 import { Icon } from '../components/bits';
 import { DealLink } from '../components/DealLink';
+import { readyVenture } from '../../../game/ventures';
+import { LaunchLink } from '../components/LaunchLink';
 import { DayTrack } from '../components/DayTrack';
 import { canReset, dayOpen, pickLabel } from '../../../game/investorday';
 
@@ -38,6 +40,7 @@ export function Briefing({
   onOpenUnits,
   onOpenDay,
   onOpenDeal,
+  onOpenLaunch,
   onClose,
 }: {
   session: Session;
@@ -47,6 +50,7 @@ export function Briefing({
   onOpenUnits: () => void;
   onOpenDay: () => void;
   onOpenDeal: () => void;
+  onOpenLaunch: () => void;
   onClose: () => void;
 }) {
   const s = session;
@@ -122,6 +126,7 @@ export function Briefing({
             {s.dayPicks.length ? Icon.check : Icon.chevron}
           </button>
         ) : null}
+        <LaunchLink session={s} onOpen={onOpenLaunch} />
         <DealLink session={s} onOpen={onOpenDeal} />
         {isReviewQuarter(s.quarter) ? (
           <button className={`card-link${samePostures(s.postures, posturesOf(s.book)) ? '' : ' done'}`} onClick={onOpenUnits} data-testid="units-card">
@@ -238,7 +243,7 @@ export function Briefing({
           </div>
         </div>
         {active.length === 0 ? (
-          <div className="init-empty small muted">No initiatives running. You are only reacting. Open Strategy to steer.</div>
+          <div className="init-empty small muted">{readyVenture(s) ? 'No initiatives running, and a new business is ready to launch.' : 'No initiatives running. You are only reacting. Open Strategy to steer.'}</div>
         ) : (
           active.map((a) => (
             <div className="panel init-panel" key={a.id}>

@@ -185,7 +185,7 @@ export function scoreboard(s: Session): { total: ScoreLine; groups: ScoreGroup[]
   const line = (i: LedgerItem): ScoreLine => ({ id: i.id, label: i.title, quarter: i.quarter, ...(i.by ? { by: i.by } : {}), ...(i.status ? { status: i.status } : {}), ...score(s, i.quarter, i.effects) });
   const group = (id: string, label: string, items: LedgerItem[]) => ({ id, label, lines: items.map(line).sort((a, b) => Math.abs(b.eps) - Math.abs(a.eps)) });
   const groups = [
-    ...COMPANY.units.map((u) => group(u.id, u.short, l.items.filter((i) => i.unitId === u.id))),
+    ...s.state.config.units.map((u) => group(u.id, u.short, l.items.filter((i) => i.unitId === u.id))),
     group('company', 'Company-wide', l.items.filter((i) => !i.unitId)),
   ].filter((g) => g.lines.length > 0);
   return { total: { id: 'all', label: 'All your choices together', ...score(s, 0, l.choices) }, groups };

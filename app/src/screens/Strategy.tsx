@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import type { Session } from '../../../game/session';
-import { COMPANY } from '../../../game/session';
+import { ownedUnits, shortOf } from '../../../game/units';
 import {
   INITIATIVES,
   bandwidth,
@@ -25,6 +25,7 @@ import { ROLE_INFO, firstName } from '../../../game/execs';
 import { Icon } from '../components/bits';
 import { meter } from '../../../game/integration';
 import { IntegrationMeter } from '../components/Integration';
+import { Ventures } from '../components/Ventures';
 
 /** A progress bar with the next milestone, as on the briefing. */
 export function InitiativeProgress({ session, a }: { session: Session; a: Initiative }) {
@@ -92,7 +93,7 @@ export function Strategy({ session, onBack, onOrders }: { session: Session; onBa
   const active = running(list);
   const past = s.initiatives.filter((a) => a.status !== 'running' || o.kill.includes(a.id));
   const free = freeSlots(s);
-  const held = COMPANY.units.filter((u) => !s.state.units.find((x) => x.id === u.id)?.gone);
+  const held = ownedUnits(s.state);
   const [units, setUnits] = useState<Record<string, string>>({});
 
   const toggle = (key: 'scale' | 'kill', id: string) =>
@@ -185,6 +186,8 @@ export function Strategy({ session, onBack, onOrders }: { session: Session; onBa
           </>
         ) : null}
 
+        <Ventures session={s} onStart={start} />
+
         <h2>The menu</h2>
         <p className="small muted">Start any of these at the start of a quarter. Costs scale with the size of the unit, or of the company. A program that pays off uses up half its freshness there: run it again too soon and it finds less.</p>
         {INITIATIVES.map((d) => {
@@ -223,8 +226,8 @@ export function Strategy({ session, onBack, onOrders }: { session: Session; onBa
                   <span>Freshness</span>
                   <span>
                     {fresh.fullAt === null
-                      ? `100%${unitId ? ` in ${COMPANY.units.find((u) => u.id === unitId)!.short}` : ''}: it can find its whole plan.`
-                      : `${pct(fresh.now)}${unitId ? ` in ${COMPANY.units.find((u) => u.id === unitId)!.short}` : ''}. Started now, it finds that share of its plan. Fully back by ${quarterTag(fresh.fullAt)}.`}
+                      ? `100%${unitId ? ` in ${shortOf(unitId)}` : ''}: it can find its whole plan.`
+                      : `${pct(fresh.now)}${unitId ? ` in ${shortOf(unitId)}` : ''}. Started now, it finds that share of its plan. Fully back by ${quarterTag(fresh.fullAt)}.`}
                   </span>
                 </div>
                 <div className="kv">

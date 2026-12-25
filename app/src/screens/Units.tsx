@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
-import { COMPANY, forecast, type Session } from '../../../game/session';
+import { shortOf } from '../../../game/units';
+import { forecast, type Session } from '../../../game/session';
 import { POSTURES, STAGE_LABEL, buAdvice, buStats, budgetShift, isReviewQuarter, postureDef, postureFit, stageNow, type BuStats, type Posture } from '../../../game/bu';
 import { money, moneyDelta, multiple, pct, pctDelta, quarterLabel, quarterTag } from '../../../game/format';
 import { exitLines, leftover, leftoverCost, setExit, type ExitPlan } from '../../../game/exits';
@@ -8,13 +9,15 @@ import { ExitPanel } from '../components/ExitPanel';
 import { Icon, Voice } from '../components/bits';
 
 function Stats({ b }: { b: BuStats }) {
+  // A young unit is priced mostly on its sales, so its profits' multiple says little.
+  const onSales = b.young > 0.5 * b.value;
   const cells: [string, string, string?][] = [
-    ['Revenue', money(b.revenue)],
-    ['Growth', pctDelta(b.growth), b.growth < 0 ? 'loss' : 'gain'],
+    [b.growth === null ? 'Revenue so far' : 'Revenue', money(b.revenue)],
+    ['Growth', b.growth === null ? 'New' : pctDelta(b.growth), b.growth !== null && b.growth < 0 ? 'loss' : 'gain'],
     ['Op. margin', pct(b.operatingMargin, 1)],
     ['ROIC', pct(b.roic, 1)],
     ['Capital', `$${b.capitalIntensity.toFixed(2)}`],
-    ['Street pays', multiple(b.multiple)],
+    ['Street pays', onSales ? `${multiple(b.value / Math.max(1, b.revenue))} sales` : multiple(b.multiple)],
   ];
   return (
     <div className="bu-stats">
@@ -71,7 +74,7 @@ export function UnitCards({ session, onReview }: { session: Session; onReview: (
           ))}
         </div>
       ) : null}
-      <p className="small muted">Last four quarters; growth is the latest quarter against a year ago, deals included. Margin and ROIC are before corporate costs. Capital is plant per $1 of sales. “Street pays” is the EV/EBITDA multiple of the unit on its own.</p>
+      <p className="small muted">Last four quarters; growth is the latest quarter against a year ago, deals included. Margin and ROIC are before corporate costs. Capital is plant per $1 of sales. “Street pays” is the EV/EBITDA multiple of the unit on its own, or a multiple of sales while a new unit is too young for profits.</p>
       {open ? (
         <button className="card-link" onClick={onReview} data-testid="bu-review-link">
           <div>
@@ -91,7 +94,7 @@ export function UnitCards({ session, onReview }: { session: Session; onReview: (
 function leaving(s: Session): string {
   const verbs = { sell: 'sell', spin: 'spin off', ipo: 'list part of' } as const;
   return heldUnits(s.state)
-    .flatMap((u) => (s.postures[u.id] === 'exit' && s.exits[u.id] ? [`${verbs[s.exits[u.id]!.route]} ${COMPANY.units.find((x) => x.id === u.id)!.short}`] : []))
+    .flatMap((u) => (s.postures[u.id] === 'exit' && s.exits[u.id] ? [`${verbs[s.exits[u.id]!.route]} ${shortOf(u.id)}`] : []))
     .join(', ');
 }
 
@@ -103,7 +106,7 @@ export function UnitReview({ session, onBack, onSet, onSession }: { session: Ses
   const stats = useMemo(() => buStats(s.state), [s.state]);
   // A year of EPS with the postures as set, against every unit on Maintain.
   const eps = useMemo(() => {
-    const flat = Object.fromEntries(COMPANY.units.map((u) => [u.id, 'maintain' as const]));
+    const flat = Object.fromEntries(s.state.units.map((u) => [u.id, 'maintain' as const]));
     const base = forecast({ ...s, postures: flat, exits: {}, cutLeftover: undefined }, s.cards).eps4;
     return forecast(s, s.cards).eps4 / base - 1;
   }, [s]);
@@ -143,7 +146,7 @@ export function UnitReview({ session, onBack, onSet, onSession }: { session: Ses
                   </button>
                 ))}
               </div>
-              <p className="small">{def.blurb}</p>
+              <p className="small">{posture === 'maintain' && b.growth === null ? 'Keeps to the launch plan: it grows, and its losses shrink as it does.' : def.blurb}</p>
               {posture === 'exit' ? <ExitPanel session={s} unitId={b.id} name={b.name} onExit={(x: ExitPlan | undefined) => onSession(setExit(s, b.id, x))} /> : null}
               {fit && posture !== 'exit' ? (
                 <p className={`small ${fit.good ? 'gain' : 'loss'}`} data-testid="posture-fit">

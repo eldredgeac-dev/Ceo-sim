@@ -1,4 +1,4 @@
-import type { BusinessUnitState, CompanyState, DealOrder, DecisionExtras, EngineParams, ExitOrder, TrailingPoint } from './types';
+import type { BusinessUnitState, CompanyState, DealOrder, DecisionExtras, EngineParams, ExitOrder, LaunchOrder, TrailingPoint } from './types';
 import { creditSpread } from './accounting';
 import { clamp, netDebtToEbitda, ttmEbitda } from './metrics';
 
@@ -30,6 +30,13 @@ const QUARTER_DAYS = 91.25;
 
 /** Units still in the company. */
 export const heldUnits = (s: CompanyState): BusinessUnitState[] => s.units.filter((u) => !u.gone);
+
+/** The units you took over that are still here: what the news and the bankers care about. New units only once they are all you have. */
+export function coreUnits(s: CompanyState): BusinessUnitState[] {
+  const held = heldUnits(s);
+  const core = held.filter((u) => s.config.units.find((x) => x.id === u.id)?.launched === undefined);
+  return core.length ? core : held;
+}
 
 /** Interest for a quarter, net of interest on cash, on the balance sheet as it stands. */
 export function quarterInterest(s: CompanyState, p: EngineParams): { expense: number; income: number } {
@@ -254,7 +261,41 @@ function list(s: CompanyState, x: ExitOrder, p: EngineParams): Portfolio {
   return { ...sameState(reguide(next, (eps) => eps - lost(s.trailing.at(-1)!))), minorityIssued: x.proceeds };
 }
 
-/** Close the quarter's deals and exits. Without any, the state comes back untouched. */
+/**
+ * Open a new unit grown from the company's own R&D. Nothing changes hands: it starts with its first
+ * customers, a cost base built for more, and a place in the past year's results with nothing in it.
+ */
+function open(s: CompanyState, x: LaunchOrder, p: EngineParams): CompanyState {
+  const uc = { ...x.unit, launched: s.quarter };
+  const q = uc.annualRevenue / 4;
+  const unit: BusinessUnitState = {
+    id: uc.id,
+    name: uc.name,
+    quarterlyRevenue: q,
+    volume: q,
+    priceIndex: 1,
+    pendingShareShift: 0,
+    salesCapacity: 1,
+    pipeline: (uc.rdRatio * q) / p.pipelineDecay,
+    recallRecovery: 0,
+    capability: uc.rdRatio,
+    sgaRatio: uc.sgaRatio,
+    fixedSga: x.overhead * uc.sgaRatio * p.sgaFixedShare * q,
+    health: 1,
+    pipelineLuck: 1,
+    trendDrift: 0,
+    marginDrift: 0,
+  };
+  const nothing = { id: uc.id, revenue: 0, volume: 0, price: 1, acquired: 0, ebitda: 0, ebit: 0 };
+  return {
+    ...s,
+    config: { ...s.config, units: [...s.config.units, uc] },
+    units: [...s.units, unit],
+    trailing: s.trailing.map((t) => ({ ...t, point: { ...t.point, units: [...t.point.units, nothing] } })),
+  };
+}
+
+/** Close the quarter's deals and exits, and open its new units. Without any, the state comes back untouched. */
 export function transact(s: CompanyState, extras: DecisionExtras | undefined, p: EngineParams): Portfolio {
   let out = sameState(s);
   for (const d of extras?.deals ?? []) {
@@ -273,6 +314,9 @@ export function transact(s: CompanyState, extras: DecisionExtras | undefined, p:
     if (heldUnits(out.state).length < 2) continue;
     const r = leave(out.state, x, p);
     out = { ...out, state: r.state, divestitures: out.divestitures + r.divestitures, gain: out.gain + r.gain, gainTax: out.gainTax + r.gainTax, spinValue: out.spinValue + r.spinValue };
+  }
+  for (const x of extras?.launches ?? []) {
+    if (!out.state.units.some((u) => u.id === x.unit.id)) out = { ...out, state: open(out.state, x, p) };
   }
   const cut = extras?.strandedCut ?? 0;
   if (cut > 0 && (out.state.stranded ?? 0) > 0) out = { ...out, state: { ...out.state, stranded: Math.max(0, out.state.stranded! - cut) } };

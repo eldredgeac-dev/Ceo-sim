@@ -35,7 +35,7 @@ const seen = new Set();
 let taken = 0;
 try {
   for (const [size, viewport] of Object.entries(SIZES)) {
-    const page = await browser.newPage({ viewport, deviceScaleFactor: 2, hasTouch: true });
+    let page = await browser.newPage({ viewport, deviceScaleFactor: 2, hasTouch: true });
     page.setDefaultTimeout(10_000);
     page.on('pageerror', (e) => errors.push(`${size}: ${e.message}`));
     const tap = (id) => page.getByTestId(id).first().click();
@@ -139,6 +139,44 @@ try {
       for (let q = 9; q < 20; q++) await results(false);
       await snap('review');
     } else for (const n of ['review', 'sold-briefing']) seen.add(n);
+    if (!only.length || only.some((n) => n.startsWith('venture'))) {
+      // Its own games: a venture that works, launched as a unit (game 8), then one that fails (game 3).
+      const begin = async (seed) => {
+        const p = await (await browser.newContext({ viewport, deviceScaleFactor: 2, hasTouch: true })).newPage();
+        p.setDefaultTimeout(10_000);
+        p.on('pageerror', (e) => errors.push(`${size}: ${e.message}`));
+        await page.close();
+        page = p;
+        await page.goto(`http://localhost:${PORT}/?seed=${seed}`);
+        await tap('start');
+        await tap('strategy-card');
+        await page.getByTestId('venture-idea').first().locator('summary').click();
+      };
+      await begin(8);
+      await snap('venture-ideas');
+      await tap('start-venture');
+      await snap('venture-running');
+      await page.getByRole('button', { name: /back/i }).first().click();
+      for (let q = 0; q < 6; q++) await results(false);
+      await snap('venture-briefing');
+      await tap('launch-card');
+      await snap('venture-launch');
+      await tap('launch-license');
+      await snap('venture-license');
+      await tap('launch-own');
+      await tap('launch-done');
+      await results(true, 'venture-');
+      for (let q = 7; q < 8; q++) await results(false);
+      await tap('units-card');
+      await snap('venture-units');
+      await tap('review-done');
+      await begin(3);
+      await tap('start-venture');
+      await page.getByRole('button', { name: /back/i }).first().click();
+      for (let q = 0; q < 3; q++) await results(false);
+      await results(true, 'venture-failed-');
+      await snap('venture-failed-briefing');
+    } else seen.add('venture-ideas');
     await page.close();
   }
 } finally {

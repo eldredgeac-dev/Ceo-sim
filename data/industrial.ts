@@ -1,5 +1,8 @@
 import type { CompanyConfig, EngineParams, StreetParams } from '../engine/types';
 
+/** Quick Play: a 5-year tenure. */
+export const TENURE_QUARTERS = 20;
+
 /**
  * The Quick Play company: a three-unit industrial (design doc §5, §12). Safety & Industrial is the big
  * mature business, Transportation & Electronics the growth bet (rich margins, heavy R&D), Consumer a
@@ -208,4 +211,6 @@ export const defaultStreetParams: StreetParams = {
   conglomerateRecession: 0.65,
   listingUnlock: 0.06,
   promisedCredit: 0.6,
+  youngTurns: 3.5,
+  youngFade: [8, 20],
 };

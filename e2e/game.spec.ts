@@ -696,3 +696,32 @@ test('doing nothing is an answer with the rest, the guidance button names the gu
   await expect(page.getByTestId('trust-change')).toBeVisible();
   await noSideways(page);
 });
+
+test('a new venture: the odds and the cost, its trial, the launch, and a fourth unit', async ({ page }) => {
+  await start(page, 8);
+  await page.getByTestId('strategy-card').click();
+  await expect(page.getByTestId('venture-idea')).toHaveCount(3);
+  const idea = page.getByTestId('venture-idea').first();
+  await idea.locator('summary').click();
+  await expect(idea).toContainText('If it fails');
+  await expect(idea.getByTestId('venture-odds')).toContainText('%');
+  await idea.getByTestId('start-venture').click();
+  await expect(page.getByTestId('initiative-running')).toContainText('New venture: Battery Materials');
+  await expect(page.getByTestId('venture-idea')).toHaveCount(2);
+  await noSideways(page);
+  await page.getByRole('button', { name: 'Back to briefing' }).click();
+  await expect(page.getByTestId('strategy-card')).toContainText('Start battery materials');
+  for (let q = 0; q < 6; q++) await playQuarter(page);
+  await page.getByTestId('launch-card').click();
+  await page.getByTestId('launch-license').click();
+  await expect(page.getByTestId('launch-done')).toHaveText('License it out');
+  await page.getByTestId('launch-own').click();
+  await noSideways(page);
+  await page.getByTestId('launch-done').click();
+  await expect(page.getByTestId('launch-card')).toContainText('Its own unit');
+  await playQuarter(page);
+  await expect(page.getByTestId('launch-card')).toHaveCount(0);
+  await page.getByRole('navigation', { name: 'Sections' }).getByRole('button', { name: 'Company' }).click();
+  await expect(page.locator('[data-testid="bu-card"][data-unit="battery"]')).toContainText('New');
+  await noSideways(page);
+});

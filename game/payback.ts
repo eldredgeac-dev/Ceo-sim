@@ -9,6 +9,8 @@ import { bookNow, withPostures } from './bu';
 import { newFx } from './fx';
 import { applyInitiatives, freshness, initiativeDef, type Initiative } from './initiatives';
 import { epsOf } from './ledger';
+import { ventureCase } from './launch';
+import { isVenture } from './ventures';
 import { ENGINE, STREET, TENURE_QUARTERS, autopilotDecisions, type Session } from './session';
 
 export interface ProgramCase {
@@ -36,6 +38,7 @@ export function paidBackAt(effects: number[]): number | null {
 
 /** The plan for a program started now. `payoff` is its owner's expected multiple of the plan. */
 export function programCase(s: Session, defId: string, unitId?: string, payoff = 1): ProgramCase {
+  if (isVenture(defId)) return ventureCase(s, defId, 'own', payoff);
   const def = initiativeDef(defId);
   const program: Initiative = { id: 'case', defId, start: s.quarter, scale: 1, status: 'running', roll: 1, luck: payoff, log: [], fresh: freshness(s.initiatives, defId, unitId, s.quarter).now, ...(unitId ? { unitId } : {}) };
   const policy = withPostures(s.policy, bookNow(s));
