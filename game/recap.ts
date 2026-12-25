@@ -51,12 +51,12 @@ export type Mutation =
 const takesAll = (m?: Mutation) => !!m && ('everything' in m || 'worldOnly' in m);
 
 /** The guide the autopilot would have given. */
-export const DEFAULT_GUIDE = defaultCall(guideDef('conservative').sandbag).guide;
+export const defaultGuide = () => defaultCall(guideDef('conservative').sandbag).guide;
 
 function mutateCall(call: CallLog | undefined, quarter: number, m?: Mutation): CallLog | undefined {
-  if (takesAll(m)) return { ...defaultCall(guideDef(DEFAULT_GUIDE).sandbag) };
+  if (takesAll(m)) return { ...defaultCall(guideDef(defaultGuide()).sandbag) };
   if (!call || !m || !('callQuarter' in m) || m.callQuarter !== quarter) return call;
-  if (m.part === 'guide') return { ...call, guide: DEFAULT_GUIDE };
+  if (m.part === 'guide') return { ...call, guide: defaultGuide() };
   return { ...call, tone: 'balanced', toneSentiment: 0, toneCredibility: 0, answers: [] };
 }
 
@@ -227,7 +227,7 @@ export function quarterTargets(log: QuarterLog): Target[] {
   // The call: the guide (if not the default cushion) and the answers, each measured on its own.
   const call = log.call;
   if (!call) return out;
-  if (call.guide !== DEFAULT_GUIDE) {
+  if (call.guide !== defaultGuide()) {
     const read = call.read === 'raise' ? ', read as a raise' : call.read === 'cut' ? ', read as a cut' : ', read as held';
     const g = call.nextGuidance !== undefined ? ` at ${dollars(call.nextGuidance)}` : '';
     out.push({ id: `guide-${log.quarter}`, quarter: log.quarter, kind: 'guidance', title: `Guidance: ${guideDef(call.guide).label}${g}${read}`, m: { callQuarter: log.quarter, part: 'guide' } });
