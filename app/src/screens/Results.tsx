@@ -2,9 +2,10 @@ import { useMemo, type ReactNode } from 'react';
 import type { Session } from '../../../game/session';
 import { COMPANY, TENURE_QUARTERS } from '../../../game/session';
 import { cfoMemo, priceView } from '../../../game/explain';
-import { dollars, pctDelta, points, quarterLabel, quarterShort, quarterTag } from '../../../game/format';
+import { capitalize, dollars, pctDelta, points, quarterLabel, quarterShort, quarterTag } from '../../../game/format';
 import { stockLine, type RecapItem } from '../../../game/recap';
 import { businessView, decisionsView, type BusinessRow, type DecisionRow, type Delta } from '../../../game/results';
+import { ventureMoments } from '../../../game/venture-news';
 import { kpiFlags } from '../../../game/kpis';
 import { rdFlagContext } from '../../../game/cards';
 import { resultText } from '../../../game/investorday';
@@ -78,6 +79,7 @@ export function PeerTable({ rows, head }: { rows: PeerRow[]; head: string }) {
 export function BusinessResults({ session, onNext }: { session: Session; onNext: () => void }) {
   const v = useMemo(() => businessView(session), [session]);
   const peers = useMemo(() => peerView(session), [session]);
+  const moments = ventureMoments(session);
   const flags = kpiFlags(session.kpis, { rd: rdFlagContext(session) }).slice(0, 2);
   return (
     <>
@@ -86,6 +88,12 @@ export function BusinessResults({ session, onNext }: { session: Session; onNext:
         <div className="when">{quarterLabel(session.quarter - 1)}</div>
       </header>
       <div className="page">
+        {moments.map((m) => (
+          <section className={`panel venture-moment ${m.tone}`} key={m.name + m.text} data-testid="venture-moment">
+            <strong>{m.name}</strong>
+            <p>{m.text}</p>
+          </section>
+        ))}
         <p className="lead" data-testid="business-story">
           {v.story}
         </p>
@@ -161,12 +169,11 @@ export function BusinessResults({ session, onNext }: { session: Session; onNext:
   );
 }
 
-const STATUS: Record<string, string> = { running: 'Running', done: 'Done', failed: 'Failed', killed: 'Killed' };
 const PLAN_READ = { ahead: 'Ahead of plan', on: 'On plan', behind: 'Behind plan' } as const;
 
 function DecisionItem({ r }: { r: DecisionRow }) {
   const i = r.item;
-  const meta = [quarterTag(i.quarter), i.status ? STATUS[i.status]! : '', i.by ? `${i.by} on autopilot` : ''].filter(Boolean).join(' · ');
+  const meta = [quarterTag(i.quarter), i.statusLabel ?? (i.status ? capitalize(i.status) : ''), i.by ? `${i.by} on autopilot` : ''].filter(Boolean).join(' · ');
   return (
     <div className="decision-row" data-testid="recap-item" data-verdict={r.verdict}>
       <div className="decision-head">
@@ -191,13 +198,13 @@ function DecisionItem({ r }: { r: DecisionRow }) {
           ))}
         </div>
       ) : null}
-      {i.credibilityWhy ? (
+      {r.trust ? (
         <div className="small muted" data-testid="recap-credibility">
           <strong className={i.credibility > 0 ? 'gain' : 'loss'}>
             {i.credibility > 0 ? '+' : '−'}
             {Math.abs(Math.round(100 * i.credibility))} credibility.
           </strong>{' '}
-          {i.credibilityWhy}
+          {r.trust}
         </div>
       ) : null}
       {r.faded ? <div className="small muted">Most of this gain came in earlier quarters.</div> : null}

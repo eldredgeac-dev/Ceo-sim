@@ -287,6 +287,9 @@ offers three at a time, in its own order. A venture takes a management slot, and
 - **A young unit is valued on sales**, not on the profits it doesn't have: up to 3.5x sales times your credibility, fading to its earnings
   as it grows up. A unit you opened never earns the focus gain for being sold.
 - **Timing:** you can't start one that couldn't launch before you leave, and the later it opens the less it pays back.
+- **Its moments lead** (`game/venture-news.ts`): the trial, the launch with the market's true size, and the unit's first profit open the
+  results and the next briefing. Its plan on the results is the one on its card, for the way it was launched. A new unit's sales have their
+  own line ("from new units") for as long as there is no year ago to compare with.
 - **Known limits:** rivals never launch new units, and events never hit yours. Market share per unit is still to come.
 
 ## 6. Workforce, morale and retention

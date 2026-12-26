@@ -77,12 +77,14 @@ export function businessView(s: Session): BusinessView {
     year: delta(f(ago, now), fmt),
     you: base ? delta(f(base.point, now), fmt) : null,
   });
-  /** Sales by volume, price and deals, rounded so that they add up to the sales line. */
+  /** Sales by volume, price, deals and units that weren't there before, rounded so that they add up to the sales line. */
   const sales = (from: PeriodPoint) => {
     const b = revenueBridge(from, now);
     const total = Math.round(now.revenue - from.revenue) + 0; // no negative zeros
-    const [volume, price, acquired] = roundToSum([b.volume, b.price, b.acquisitions], total, 1) as [number, number, number];
-    return { total, volume, price, acquired };
+    const isNew = (id: string) => !((from.units.find((u) => u.id === id)?.revenue ?? 0) > 0);
+    const fresh = b.units.filter((u) => isNew(u.id)).reduce((a, u) => a + u.volume, 0);
+    const [volume, price, acquired, opened] = roundToSum([b.volume - fresh, b.price, b.acquisitions, fresh], total, 1) as [number, number, number, number];
+    return { total, volume, price, acquired, opened };
   };
   const year = sales(ago);
   const you = base ? sales(base.point) : null;
@@ -100,6 +102,7 @@ export function businessView(s: Session): BusinessView {
     salesRow('volume', 'from volume'),
     salesRow('price', 'from price'),
     ...(year.acquired || you?.acquired ? [salesRow('acquired', 'from deals')] : []),
+    ...(year.opened || you?.opened ? [salesRow('opened', 'from new units')] : []),
     { id: 'gross', label: 'Gross margin', now: pct(gross(now), 1), ...compare((a, b) => gross(b) - gross(a), ptsDelta) },
     { id: 'operating', label: 'Operating margin', now: pct(oper(now), 1), ...compare((a, b) => oper(b) - oper(a), ptsDelta) },
     { id: 'eps', label: 'EPS', now: dollars(now.adjustedEps), ...compare((a, b) => b.adjustedEps - a.adjustedEps, epsDelta) },
@@ -162,10 +165,10 @@ function businessStory(rows: BusinessRow[], growth: number): string {
   const row = (id: string) => rows.find((r) => r.id === id)!;
   const flat = !/[1-9]/.test(pctDelta(growth));
   const head = flat ? 'Sales are level with a year ago' : `Sales are ${growth > 0 ? 'up' : 'down'} ${pctDelta(Math.abs(growth)).slice(1)} on a year ago`;
-  const parts = (['volume', 'price', 'acquired'] as const).flatMap((id) => {
+  const parts = (['volume', 'price', 'acquired', 'opened'] as const).flatMap((id) => {
     const y = rows.find((r) => r.id === id)?.year;
     if (!y || y.tone === 'muted') return [];
-    const what = id === 'volume' ? (y.raw > 0 ? 'more volume' : 'less volume') : id === 'price' ? (y.raw > 0 ? 'higher prices' : 'lower prices') : 'deals';
+    const what = id === 'volume' ? (y.raw > 0 ? 'more volume' : 'less volume') : id === 'price' ? (y.raw > 0 ? 'higher prices' : 'lower prices') : id === 'acquired' ? 'deals' : 'your new business';
     return [{ what, y }];
   });
   parts.sort((a, b) => (growth < 0 ? a.y.raw - b.y.raw : b.y.raw - a.y.raw));
@@ -210,6 +213,8 @@ export interface DecisionRow {
   faded: boolean;
   /** What else it is doing to the business this quarter: the biggest few. */
   effects: Delta[];
+  /** Why it moved credibility a lot, while that is still news: a year later it is off the screen. */
+  trust?: string;
   /** For programs: the plan against what happened. */
   plan?: { text: string; read?: 'ahead' | 'on' | 'behind' };
 }
@@ -295,7 +300,7 @@ export function decisionsView(s: Session): DecisionsView {
         .sort((a, b) => b.size - a.size)
         .slice(0, EFFECTS_SHOWN);
       const plan = planLine(i, q);
-      return { item: i, verdict: verdict(i, q), soFar: delta(i.eps, epsDelta), now: i.epsNow === undefined ? null : delta(i.epsNow, centsNow), faded: verdict(i, q) === 'paying' && i.quarters > 1 && i.epsNow !== undefined && i.epsNow < (0.3 * i.eps) / i.quarters, effects, ...(plan ? { plan } : {}) };
+      return { item: i, verdict: verdict(i, q), soFar: delta(i.eps, epsDelta), now: i.epsNow === undefined ? null : delta(i.epsNow, centsNow), faded: verdict(i, q) === 'paying' && i.quarters > 1 && i.epsNow !== undefined && i.epsNow < (0.3 * i.eps) / i.quarters, effects, ...(i.credibilityWhy && q - (i.credibilityAt ?? q) < 4 ? { trust: i.credibilityWhy } : {}), ...(plan ? { plan } : {}) };
     })
     .sort((a, b) => Math.abs(b.item.eps) - Math.abs(a.item.eps));
   return {

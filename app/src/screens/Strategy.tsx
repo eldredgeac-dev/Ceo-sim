@@ -10,6 +10,10 @@ import {
   boltLoad,
   initiativeDef,
   initiativeTitle,
+  statusLabel,
+  SCALE_COST,
+  SCALE_PAYOFF,
+  SCALE_RISK,
   planCost,
   progress,
   quarterCost,
@@ -25,13 +29,15 @@ import { ROLE_INFO, firstName } from '../../../game/execs';
 import { Icon } from '../components/bits';
 import { meter } from '../../../game/integration';
 import { IntegrationMeter } from '../components/Integration';
-import { Ventures } from '../components/Ventures';
+import { Ventures, oddsText } from '../components/Ventures';
+import { isVenture } from '../../../game/ventures';
 
 /** A progress bar with the next milestone, as on the briefing. */
 export function InitiativeProgress({ session, a }: { session: Session; a: Initiative }) {
   const p = progress(session, a);
   const def = initiativeDef(a.defId);
   const isNew = a.start === session.quarter;
+  const now = p.next !== null && !isNew && a.start + p.next.at === session.quarter;
   return (
     <div className="init" data-testid="initiative-progress">
       <div className="init-head">
@@ -53,7 +59,9 @@ export function InitiativeProgress({ session, a }: { session: Session; a: Initia
         {isNew ? 'Starts this quarter. ' : ''}
         {p.next ? (
           <>
-            Next: {p.next.text} ({quarterTag(a.start + p.next.at)}){p.next.gate ? ', can fail here' : ''}
+            {now ? 'This quarter' : 'Next'}: {p.next.text}
+            {now ? '' : ` (${quarterTag(a.start + p.next.at)})`}
+            {!p.next.gate ? '' : now && isVenture(a.defId) ? `, ${oddsText(session, a)} odds it works` : ', can fail here'}
           </>
         ) : null}
       </div>
@@ -62,13 +70,13 @@ export function InitiativeProgress({ session, a }: { session: Session; a: Initia
 }
 
 /** What a program you ran has earned so far. */
-function ToDate({ s, id }: { s: Session; id: string }) {
+function ToDate({ s, id, over }: { s: Session; id: string; over: boolean }) {
   const p = programToDate(s, id);
   if (!p) return null;
   return (
     <div className="small" data-testid="program-to-date">
       <strong className={p.eps > 0.005 ? 'gain' : p.eps < -0.005 ? 'loss' : 'muted'}>{epsDelta(p.eps)} EPS so far</strong>
-      {p.paidBack !== null ? `, paid back in ${quarterTag(p.paidBack)}` : ', not paid back yet'}
+      {p.paidBack !== null ? `, paid back in ${quarterTag(p.paidBack)}` : over ? '' : ', not paid back yet'}
     </div>
   );
 }
@@ -132,6 +140,7 @@ export function Strategy({ session, onBack, onOrders }: { session: Session; onBa
         {active.map((a) => {
           const isNew = a.start === s.quarter;
           const cost = quarterCost(s, a, s.quarter - a.start);
+          const trialAhead = isVenture(a.defId) && initiativeDef(a.defId).milestones.some((m) => m.gate && a.start + m.at >= s.quarter);
           const scaling = o.scale.includes(a.id);
           return (
             <div className="panel init-panel" key={a.id} data-testid="initiative-running">
@@ -159,6 +168,12 @@ export function Strategy({ session, onBack, onOrders }: { session: Session; onBa
                   </>
                 )}
               </div>
+              {(!isNew && a.scale === 1) || scaling ? (
+                <p className="small muted scale-note" data-testid="scale-note">
+                  {trialAhead ? `${oddsText(s, a)} odds it works. ` : ''}Scaling up costs {scaling ? `${Math.round(100 * (SCALE_COST - 1))}% more` : `${money(cost.opex * (SCALE_COST - 1))} more`} a quarter from now on, for {isVenture(a.defId) ? `a market ${Math.round(100 * (SCALE_PAYOFF - 1))}% bigger` : `a payoff ${Math.round(100 * (SCALE_PAYOFF - 1))}% bigger`}
+                  {initiativeDef(a.defId).milestones.some((m) => m.gate && a.start + m.at >= s.quarter) ? ` and ${Math.round(100 * SCALE_RISK)} points less risk` : ''}. Killing it stops the costs and earns nothing back.
+                </p>
+              ) : null}
             </div>
           );
         })}
@@ -175,11 +190,11 @@ export function Strategy({ session, onBack, onOrders }: { session: Session; onBa
                         Undo kill
                       </button>
                     ) : (
-                      <span className={`chip ${a.status}`}>{a.status === 'done' ? 'Done' : a.status === 'failed' ? 'Failed' : 'Killed'}</span>
+                      <span className={`chip ${a.status}`}>{statusLabel(a)}</span>
                     )}
                   </div>
                   <div className="small muted">{o.kill.includes(a.id) ? 'Killed this quarter. Costs stop.' : a.log.at(-1)?.text}</div>
-                  <ToDate s={s} id={a.id} />
+                  <ToDate s={s} id={a.id} over={a.status === 'failed'} />
                 </div>
               ))}
             </div>

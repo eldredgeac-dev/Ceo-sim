@@ -14,8 +14,9 @@ import { rivalSpec } from '../../../game/rivals';
 import { heldUnits } from '../../../engine/portfolio';
 import { PriceChart } from '../components/PriceChart';
 import { Icon } from '../components/bits';
+import { oddsText } from '../components/Ventures';
 import { DealLink } from '../components/DealLink';
-import { readyVenture } from '../../../game/ventures';
+import { isVenture, readyVenture } from '../../../game/ventures';
 import { LaunchLink } from '../components/LaunchLink';
 import { DayTrack } from '../components/DayTrack';
 import { canReset, dayOpen, pickLabel } from '../../../game/investorday';
@@ -62,6 +63,7 @@ export function Briefing({
   const decided = s.cards.filter((c) => c.choice !== null).length;
   const list = withOrders(s);
   const active = running(list);
+  const trial = active.find((a) => isVenture(a.defId) && initiativeDef(a.defId).milestones.some((m) => m.gate && a.start + m.at === s.quarter));
   const o = s.orders;
   const names = s.rivals.map((r) => rivalSpec(r.id).short);
   const ordered = o.start.length + o.scale.length + o.kill.length;
@@ -159,7 +161,7 @@ export function Briefing({
               <span className="tag-cat strategy">Strategy</span>
               Start, scale or kill an initiative
             </div>
-            <div className="s">{ordered ? orderText : `${active.length} of ${bandwidth(s)} management slots in use`}</div>
+            <div className="s">{ordered ? orderText : trial ? `${initiativeDef(trial.defId).name} faces its trial this quarter: ${oddsText(s, trial)} odds it works` : `${active.length} of ${bandwidth(s)} management slots in use`}</div>
           </div>
           {ordered ? Icon.check : Icon.chevron}
         </button>

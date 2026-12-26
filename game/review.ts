@@ -12,8 +12,8 @@ import { roundToSum } from './bridges';
 import { credibilityChange } from './credibility';
 import { DAY, dayValue, goalText, LEVEL_LABEL } from './investorday';
 import { ROLES, ROLE_INFO, inheritedTeam, type Exec } from './execs';
-import { dollars, money, multiple, pct, pctDelta, quarterTag } from './format';
-import { initiativeTitle } from './initiatives';
+import { dollars, dollarsDelta, money, multiple, pct, pctDelta, quarterTag } from './format';
+import { initiativeTitle, statusLabel } from './initiatives';
 import { epsOf, type LedgerItem } from './ledger';
 import { programToDate } from './payback';
 import { rivalTsr } from './rivals';
@@ -155,7 +155,10 @@ function programs(s: Session): ProgramLine[] {
       const d = programToDate(s, a.id);
       if (!d) return [];
       const paid = d.paidBack !== null;
-      const result = a.status === 'failed' ? 'Failed' : a.status === 'killed' ? 'Stopped' : paid ? `Paid back ${quarterTag(d.paidBack!)}` : a.status === 'running' ? 'Still running' : 'Not paid back';
+      const value = s.review?.find((x) => x.id === a.id)?.value ?? 0;
+      // A unit you opened can still owe EPS while the stock already pays for its sales: say both, or it reads like a mistake.
+      const open = a.launch ? `${statusLabel(a)} since ${quarterTag(a.launch.quarter)}, ${paid ? `paid back ${quarterTag(d.paidBack!)}` : `EPS not paid back${value > 0.005 ? `, but worth ${dollarsDelta(value)} a share` : ''}`}` : null;
+      const result = open ? open : a.status === 'failed' ? 'Failed' : a.status === 'killed' ? 'Stopped' : paid ? `Paid back ${quarterTag(d.paidBack!)}` : a.status === 'running' ? 'Still running' : 'Not paid back';
       return [{ id: a.id, title: initiativeTitle(a), when: `Started ${quarterTag(a.start)}${a.by ? ` by the ${ROLE_INFO[a.by].title}` : ''}`, eps: d.eps, result, tone: paid && a.status !== 'failed' ? 'gain' : a.status === 'running' ? '' : 'loss' }];
     })
     .sort((a, b) => b.eps - a.eps);
