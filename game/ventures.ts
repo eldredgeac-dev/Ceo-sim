@@ -75,22 +75,40 @@ const hopeValue = (s: Session, v: VentureIdea, share: number) => share * STREET.
 /** The same as a share of the stock price today, at the credibility you have. */
 export const streetHope = (s: Session, defId: string) => (s.state.street.credibility * hopeValue(s, ideaOf(defId), HOPE.before)) / (s.state.street.price * s.state.sharesOutstanding);
 
-const defOf = (v: VentureIdea): InitiativeDef => {
-  const gate = v.duration - 3;
+/** The one choice during development, in the quarter before the trial: hold it now, or pay for one more quarter first. */
+export type TrialTime = 'early' | 'late';
+/** Quarters each moves the trial, and with it everything after. */
+const TRIAL_MOVE: Record<TrialTime, number> = { early: -1, late: 1 };
+/**
+ * What each does to the odds the trial fails. A multiple, not points: a shaky idea has a lot left to fix,
+ * so an extra quarter helps it most, and a safe one loses little by going early.
+ */
+export const TRIAL_RISK: Record<TrialTime, number> = { early: 1.25, late: 0.7 };
+
+/** Going late also means outside labs and a second set of samples: that quarter costs this many times its usual amount. */
+export const EXTRA_COST = 3;
+
+/** The odds the trial works, given the odds it would have on schedule. */
+export const timedOdds = (odds: number, when?: TrialTime) => (when ? Math.max(ODDS_MIN, 1 - (1 - odds) * TRIAL_RISK[when]) : odds);
+
+const defOf = (v: VentureIdea, when?: TrialTime): InitiativeDef => {
+  const duration = v.duration + (when ? TRIAL_MOVE[when] : 0);
+  const gate = duration - 3;
   return {
     id: v.id,
     name: v.unit.name,
     blurb: v.pitch,
     scope: 'company',
-    duration: v.duration,
+    duration,
     upfront: 15,
     perQuarter: v.perQuarter,
     risk: v.risk,
-    riskNow: (s) => 1 - trialOdds(s, v.id).odds,
+    riskNow: (s) => 1 - timedOdds(trialOdds(s, v.id).odds, when),
     milestones: [
-      { at: 1, text: 'Samples out of the lab' },
+      // Held a quarter early, a short program's trial is its first news.
+      ...(gate > 1 ? [{ at: 1, text: 'Samples out of the lab' }] : []),
       { at: gate, text: v.trial, gate: true },
-      { at: v.duration - 1, text: 'Ready to launch' },
+      { at: duration - 1, text: 'Ready to launch' },
     ],
     payoff: () => 'A business you can open as a unit of its own, fold into a unit you have, or license out.',
     failure: v.failure,
@@ -103,7 +121,20 @@ const defOf = (v: VentureIdea): InitiativeDef => {
   };
 };
 
-export const VENTURES: InitiativeDef[] = ventureIdeas.map(defOf);
+export const VENTURES: InitiativeDef[] = ventureIdeas.map((v) => defOf(v));
+/** The same programs with the trial moved. */
+export const MOVED: Record<TrialTime, Record<string, InitiativeDef>> = {
+  early: Object.fromEntries(ventureIdeas.map((v) => [v.id, defOf(v, 'early')])),
+  late: Object.fromEntries(ventureIdeas.map((v) => [v.id, defOf(v, 'late')])),
+};
+
+/** The venture whose trial can still be moved this quarter: it is due next quarter, and you aren't killing it. */
+export const trialToSet = (s: Pick<Session, 'initiatives' | 'quarter' | 'orders'>): Initiative | undefined =>
+  s.initiatives.find((a) => isVenture(a.defId) && a.status === 'running' && !a.trial && !s.orders.kill.includes(a.id) && s.quarter === a.start + ideaOf(a.defId).duration - 4);
+
+/** Why the trial can't move that way, or null. */
+export const trialBlocked = (a: Pick<Initiative, 'defId' | 'start'>, when: TrialTime): string | null =>
+  a.start + MOVED[when][a.defId]!.duration >= TENURE_QUARTERS ? 'Too late: it couldn’t launch before you leave.' : null;
 
 /** The unit a venture would join: its natural home, or the biggest one left. */
 export function homeUnit(s: Pick<Session, 'state'>, defId: string): string {

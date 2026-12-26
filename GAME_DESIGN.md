@@ -272,6 +272,17 @@ offers three at a time, in its own order. A venture takes a management slot, and
   idea (50–70% with an ordinary CTO), plus or minus 1.3 points for each point the CTO rates above or below 60, plus or
   minus a few points for the size and skill of the R&D team against need. They stay between 10% and 85%. The card shows them as a range, because you only
   know the CTO's rating as a range, and lists each part.
+- **When to test (the one choice in development).** In the quarter before the trial, and only then, you can move it:
+
+  | Trial | Odds | Money and time |
+  |---|---|---|
+  | Test now | The risk of failing is a quarter higher (60% odds become 50%) | One quarter less to pay for, and it launches a quarter sooner |
+  | As planned (what happens if you say nothing) | As they stand | As planned |
+  | One more quarter | The risk is 30% lower (60% odds become 72%) | This quarter costs three times as much, one more is paid for, and it launches a quarter later |
+
+  The change is a share of the risk, so waiting helps a shaky idea most and a safe one loses little by going early. Late in a tenure, or with
+  another idea to start, a quarter is worth more. You can't wait past the last quarter it could launch, and waiting breaks a promise to the
+  Street that it would be done sooner. The CTO says what they would do. The trial's luck is drawn once, so all three ways face the same roll.
 - **A failure** is written off: the work so far, and about $100M to shut it down (a one-time charge, outside adjusted EPS).
 - **The Street pays for hope:** a quarter of what a young unit would be worth before the trial and three quarters after it, times your credibility.
   A failure takes it back.

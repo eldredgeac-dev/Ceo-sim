@@ -15,7 +15,7 @@ import { Rng } from '../engine/rng';
 import { industrialCompany as COMPANY } from '../data/industrial';
 import { ANALYSTS, type AnalystId } from './people';
 import { dollars, money, pct, quarterTag } from './format';
-import { initiativeDef, initiativeTitle, quarterCost } from './initiatives';
+import { initiativeTitle, programOf, quarterCost, type Initiative } from './initiatives';
 import { rivalSpec } from './rivals';
 import { unitRevenue, type PromiseKind, type SpinKind } from './promises';
 import { TENURE_QUARTERS, type Session } from './session';
@@ -291,7 +291,7 @@ interface QuestionDef {
 
 const rivalMovesNow = (c: Ctx) => c.s.rivals.flatMap((r) => r.moves.filter((m) => m.quarter === c.q).map((m) => ({ rival: r, move: m })));
 const runningPrograms = (c: Ctx) => c.s.initiatives.map((a, i) => ({ a, i })).filter(({ a }) => a.status === 'running');
-const programEnd = (a: { start: number; defId: string }) => a.start + initiativeDef(a.defId).duration - 1;
+const programEnd = (a: Pick<Initiative, 'start' | 'defId' | 'trial'>) => a.start + programOf(a).duration - 1;
 
 /** Did buybacks, tax and one-timers make up most of a real rise in EPS? */
 export const lowQuality = (r: QuarterRecord) => r.quality.growth > 0.02 && r.quality.share >= 0.5;

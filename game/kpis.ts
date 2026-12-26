@@ -6,7 +6,7 @@
 import { unitDef } from './units';
 import { industrialCompany as COMPANY, defaultEngineParams as ENGINE } from '../data/industrial';
 import type { CompanyState, QuarterRecord } from '../engine/types';
-import { initiativeDef, initiativeTitle, payoffMultiple, type Initiative } from './initiatives';
+import { initiativeTitle, payoffMultiple, programOf, type Initiative } from './initiatives';
 import { ideaOf, isVenture } from './ventures';
 import { quarterShort } from './format';
 import type { WorkforceStats } from './workforce';
@@ -280,13 +280,13 @@ export function rdProjects(state: CompanyState, quarter: number, initiatives: In
   }
   for (const a of initiatives) {
     if (a.status === 'running' && isVenture(a.defId)) {
-      const def = initiativeDef(a.defId);
+      const def = programOf(a);
       const left = a.start + def.duration - 1 - quarter;
       out.push({ name: def.name, unitId: 'new', stage: left > 2 ? 'Development' : 'Scale-up', launchQuarter: a.start + def.duration, revenue: Math.round((ideaOf(a.defId).unit.annualRevenue * state.units.reduce((t, u) => t + 4 * u.quarterlyRevenue, 0)) / 10000), initiative: true });
       continue;
     }
     if (a.status !== 'running' || (a.defId !== 'product' && a.defId !== 'platform')) continue;
-    const def = initiativeDef(a.defId);
+    const def = programOf(a);
     const u = state.units.find((x) => x.id === a.unitId);
     if (!u) continue;
     const left = a.start + def.duration - 1 - quarter;

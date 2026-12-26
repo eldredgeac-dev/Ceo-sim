@@ -28,8 +28,10 @@ Dull:
       quarters. Both leave after a year.
 
 Wishes, not built:
-- [ ] The four quarters between the start and the trial, and the years after the launch, ask nothing of you. One choice in development
-      (for example: test early at worse odds, or pay for one more quarter) would need a new rule.
+- [x] The four quarters between the start and the trial, and the years after the launch, ask nothing of you. One choice in development
+      (for example: test early at worse odds, or pay for one more quarter) would need a new rule. Built at Alex's request: "Add one real
+      choice during a venture's development, such as testing early at worse odds or paying for an extra quarter, and check the balance".
+      The years after the launch still ask little of you.
 
 ## 2026-12-23: the stock headline and luck
 

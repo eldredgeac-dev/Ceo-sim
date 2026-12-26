@@ -157,7 +157,17 @@ try {
       await tap('start-venture');
       await snap('venture-running');
       await page.getByRole('button', { name: /back/i }).first().click();
-      for (let q = 0; q < 6; q++) await results(false);
+      for (let q = 0; q < 2; q++) await results(false);
+      // The quarter before its trial: the choice, each way, and left as planned.
+      await snap('venture-trial-briefing');
+      await tap('trial-card');
+      await snap('venture-trial');
+      await tap('trial-early');
+      await snap('venture-trial-early');
+      await tap('trial-late');
+      await snap('venture-trial-late');
+      await page.getByRole('button', { name: /back/i }).first().click();
+      for (let q = 2; q < 6; q++) await results(false);
       await snap('venture-briefing');
       await tap('launch-card');
       await snap('venture-launch');

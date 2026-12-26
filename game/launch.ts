@@ -10,12 +10,13 @@ import { playQuarter } from '../engine/sim';
 import type { BusinessUnitConfig, ValuationInputs } from '../engine/types';
 import { bookNow, withPostures } from './bu';
 import { firstName, hasTrait, normalOf, seat, shownRating } from './execs';
+import { gateStrain, overload } from './integration';
 import { leanOf, skillOf } from './forecasts';
 import { newFx, shock, type Fx } from './fx';
-import { applyInitiatives, initiativeDef, payoffMultiple, planCost, type Initiative, type LaunchHow, type Orders } from './initiatives';
+import { SCALE_RISK, applyInitiatives, initiativeDef, payoffMultiple, planCost, programOf, quarterCost, type Initiative, type LaunchHow, type Orders } from './initiatives';
 import { paidBackAt, type ProgramCase } from './payback';
 import { COMPANY, ENGINE, STREET, TENURE_QUARTERS, autopilotDecisions, type Session } from './session';
-import { CTO_ODDS, ODDS_MAX, ODDS_MIN, homeUnit, ideaOf, readyVenture, sizeOf, trialOdds, windDown } from './ventures';
+import { CTO_ODDS, MOVED, ODDS_MAX, ODDS_MIN, homeUnit, ideaOf, readyVenture, sizeOf, timedOdds, trialBlocked, trialOdds, trialToSet, windDown, type TrialTime } from './ventures';
 import { unitDef } from './units';
 
 export const LAUNCH_LABEL: Record<LaunchHow, string> = { own: 'Its own unit', fold: 'Fold it in', license: 'License it' };
@@ -138,9 +139,12 @@ export interface VentureCase extends ProgramCase {
  * it launches `how`), or from its launch if it is ready. `m` is the size of the market against first hopes.
  */
 export function ventureCase(s: Session, defId: string, how: LaunchHow, m = 1, ready?: Initiative): VentureCase {
-  const def = initiativeDef(defId);
   const program: Initiative = { id: 'case', defId, start: s.quarter, scale: 1, status: 'running', roll: 1, luck: 1, log: [] };
-  const at = ready ? s.quarter : s.quarter + def.duration;
+  return ready ? forecast(s, defId, how, m, null, s.quarter) : forecast(s, defId, how, m, program, s.quarter + initiativeDef(defId).duration);
+}
+
+/** The tenure with a venture and without it: `program` runs until quarter `at`, when it launches (null: it never does, and stops after quarter `stop`). */
+function forecast(s: Session, defId: string, how: LaunchHow, m: number, program: Initiative | null, at: number | null, stop = Infinity): VentureCase {
   const policy = withPostures(s.policy, bookNow(s));
   const run = (on: boolean) => {
     let state = s.state;
@@ -151,7 +155,7 @@ export function ventureCase(s: Session, defId: string, how: LaunchHow, m = 1, re
     for (let q = s.quarter; q < TENURE_QUARTERS; q++) {
       const d = autopilotDecisions(state, policy);
       const fx = newFx({ ...s, state, quarter: q }, d, policy, true);
-      if (on && !ready && q < at) applyInitiatives(fx, [program]);
+      if (on && program && q < (at ?? Infinity) && q <= stop) applyInitiatives(fx, [program]);
       if (on && q === at) launchInto(fx, { defId }, how, m);
       const out = playQuarter(state, d, zeroShocks(state.units.length), ENGINE, STREET);
       eps.push(out.record.income.adjustedEps);
@@ -181,6 +185,86 @@ export function ventureCase(s: Session, defId: string, how: LaunchHow, m = 1, re
     // On the same trust: this forecast has nobody running the calls, so credibility drifts in it.
     worth: fairValuePerShare({ ...a.end, credibility: b.end.credibility, avgSurprise: b.end.avgSurprise, ventures: ((a.end.ventures ?? 0) * b.end.credibility) / a.end.credibility }, STREET).perShare / fairValuePerShare(b.end, STREET).perShare - 1,
   };
+}
+
+/** One way to time the trial, as you can see it before you choose. */
+export interface TrialCase {
+  blocked: string | null;
+  /** Odds the trial works, as a range (you only know the CTO's rating as one). */
+  odds: { lo: number; hi: number };
+  /** Quarter the trial is held, and the first quarter it could launch. */
+  trial: number;
+  launch: number;
+  /** Development still to pay for if it works, this quarter included ($M). */
+  left: number;
+  /** Development this quarter ($M), and what it takes off this quarter's EPS ($ a share, positive). */
+  now: number;
+  eps: number;
+  /** Still to spend if it fails: the work up to the trial, and the shutdown ($M). */
+  sunk: number;
+  /** What it does to your stock by the end of your tenure, against stopping it today: opened as its own unit, or failed. */
+  win: number;
+  lose: number;
+}
+
+/** The venture due for its trial next quarter, if the trial were held at `when` (left out: as planned). */
+export function trialCase(s: Session, a0: Initiative, when?: TrialTime): TrialCase {
+  // It pays the way it was set up: a scaled-up program aims for a bigger market. Its luck stays hidden.
+  const scaling = a0.scale === 1 && s.orders.scale.includes(a0.id);
+  const a: Initiative = { ...a0, ...(scaling ? { scale: 1.5, scaledAt: s.quarter } : {}), ...(when ? { trial: when } : {}), luck: 1 };
+  const def = programOf(a);
+  const trial = a.start + def.milestones.find((x) => x.gate)!.at;
+  const launch = a.start + def.duration;
+  const o = oddsShown(s, a.defId);
+  const more = (a.scale > 1 ? SCALE_RISK : 0) - gateStrain(a.defId, overload(s));
+  const at = (x: number) => clamp(timedOdds(x, when) + more, 0, 1);
+  const blocked = when ? trialBlocked(a, when) : null;
+  const upTo = (end: number) => Array.from({ length: end - s.quarter }, (_, i) => quarterCost(s, a, s.quarter - a.start + i).opex).reduce((t, x) => t + x, 0);
+  const now = upTo(s.quarter + 1);
+  return {
+    blocked,
+    odds: { lo: at(o.lo), hi: at(o.hi) },
+    trial,
+    launch,
+    left: upTo(launch),
+    now,
+    eps: (now * (1 - COMPANY.taxRate)) / s.state.sharesOutstanding,
+    sunk: upTo(trial + 1) + windDown(s),
+    win: blocked ? 0 : forecast(s, a.defId, 'own', payoffMultiple(a), { ...a, roll: 1 }, launch).worth,
+    lose: blocked ? 0 : forecast(s, a.defId, 'own', 1, { ...a, roll: -1 }, null, trial).worth,
+  };
+}
+
+/** What you called each way to time the trial, on the buttons and the list of decisions. */
+export const TRIAL_LABEL: Record<TrialTime | 'plan', string> = { early: 'Test now', plan: 'As planned', late: 'One more quarter' };
+
+/** Say when to hold the trial. */
+export function setTrial(s: Session, when: TrialTime | 'plan'): Session {
+  const a = trialToSet(s);
+  if (!a || s.phase !== 'briefing' || (when !== 'plan' && trialBlocked(a, when))) return s;
+  return { ...s, orders: { ...s.orders, trial: { id: a.id, when } } };
+}
+
+/** Did you promise the Street this program by a date that one more quarter would miss? */
+export function trialPromise(s: Session, a: Initiative): boolean {
+  const end = a.start + MOVED.late[a.defId]!.duration - 1;
+  return s.pending.some((p) => p.kind === 'promiseProgram' && s.initiatives[p.data ?? -1]?.id === a.id && p.fireAt - 1 < end);
+}
+
+/** Risk above which your CTO wants more time, and below which they would test now. */
+const CTO_WAIT = 0.4;
+const CTO_GO = 0.25;
+/** Quarters a new business needs in your tenure to be worth waiting for. */
+const ROOM = 6;
+
+/** When your CTO would hold the trial. */
+export function ctoTrial(s: Session, a: Initiative): { when: TrialTime | 'plan'; text: string } {
+  const { odds, launch } = trialCase(s, a);
+  const risk = 1 - (odds.lo + odds.hi) / 2;
+  if (TENURE_QUARTERS - launch < ROOM) return { when: 'early', text: 'You don’t have many quarters left. Every one we save is one it can sell in.' };
+  if (risk > CTO_WAIT) return { when: 'late', text: 'Too much can still go wrong. It will hurt this quarter’s earnings, but that’s cheaper than a failed trial.' };
+  if (risk < CTO_GO) return { when: 'early', text: 'The samples look good. Launch sooner, and the labs are free for the next idea.' };
+  return { when: 'plan', text: 'It’s on track. More time would add a few points of odds, but it hurts this quarter’s earnings and ties up the labs for longer.' };
 }
 
 /** What your CTO would do with a venture that works. */

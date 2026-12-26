@@ -3,7 +3,7 @@
  * true size, and a new unit's first profit. The results show them first, and the next briefing leads with them.
  */
 import { money } from './format';
-import { initiativeDef, marketGap } from './initiatives';
+import { initiativeDef, marketGap, programOf } from './initiatives';
 import type { Session } from './session';
 import { ideaOf, isVenture } from './ventures';
 
@@ -20,7 +20,7 @@ export function ventureMoments(s: Pick<Session, 'quarter' | 'initiatives' | 'rec
   for (const a of s.initiatives) {
     if (!isVenture(a.defId)) continue;
     const name = initiativeDef(a.defId).name;
-    const gate = a.start + initiativeDef(a.defId).milestones.find((m) => m.gate)!.at;
+    const gate = a.start + programOf(a).milestones.find((m) => m.gate)!.at;
     // From the trial on: samples out of the lab is ordinary news.
     if (q >= gate) for (const e of a.log) if (e.quarter === q && a.status !== 'killed') {
       // Shown in amber when the market came in small. The log keeps its tone: milestones move morale.
