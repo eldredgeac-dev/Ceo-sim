@@ -725,3 +725,28 @@ test('a new venture: the odds and the cost, its trial, the launch, and a fourth 
   await expect(page.locator('[data-testid="bu-card"][data-unit="battery"]')).toContainText('New');
   await noSideways(page);
 });
+
+test('a venture’s trial: test now, keep to the plan or pay for one more quarter', async ({ page }) => {
+  await start(page, 8);
+  await page.getByTestId('strategy-card').click();
+  const idea = page.getByTestId('venture-idea').first();
+  await idea.locator('summary').click();
+  await idea.getByTestId('start-venture').click();
+  await page.getByRole('button', { name: 'Back to briefing' }).click();
+  for (let q = 0; q < 2; q++) {
+    await expect(page.getByTestId('trial-card')).toHaveCount(0);
+    await playQuarter(page);
+  }
+  await page.getByTestId('trial-card').click();
+  await expect(page.getByTestId('trial-read')).toContainText('If it fails');
+  await page.getByTestId('trial-early').click();
+  await expect(page.getByTestId('trial-read')).toContainText('This quarter');
+  await page.getByTestId('trial-late').click();
+  await expect(page.getByTestId('trial-done')).toContainText('and wait');
+  await noSideways(page);
+  await page.getByTestId('trial-done').click();
+  await expect(page.getByTestId('trial-card')).toContainText('One more quarter');
+  await expect(page.getByTestId('initiative-progress').filter({ hasText: 'Battery' })).toContainText('of 7 qtrs');
+  await playQuarter(page);
+  await expect(page.getByTestId('trial-card')).toHaveCount(0);
+});

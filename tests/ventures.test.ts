@@ -4,15 +4,15 @@ import { deliberate, venturePlayer } from '../bots/players';
 import { ventureIdeas } from '../data/ventures';
 import { heldUnits } from '../engine/portfolio';
 import { buStats } from '../game/bu';
-import { INITIATIVES, cannotStart, initiativeDef } from '../game/initiatives';
-import { oddsShown, ventureCase } from '../game/launch';
+import { INITIATIVES, cannotStart, initiativeDef, quarterCost, withOrders } from '../game/initiatives';
+import { oddsShown, ventureCase, setTrial, trialCase } from '../game/launch';
 import { briefingNews, NEWS_LINES } from '../game/news';
 import { recapTargets, replay } from '../game/recap';
 import { withLedger } from '../game/ledger';
 import { ventureMoments } from '../game/venture-news';
 import { businessView } from '../game/results';
-import { deserialize, newSession, serialize, setOrders, type Session } from '../game/session';
-import { ideasNow, isVenture, readyVenture, streetHope, trialOdds } from '../game/ventures';
+import { closeQuarter, startNextQuarter, deserialize, newSession, serialize, setOrders, type Session } from '../game/session';
+import { EXTRA_COST, ideasNow, isVenture, readyVenture, streetHope, trialOdds, trialToSet } from '../game/ventures';
 import { playTo } from './play';
 
 const start = (s: Session, defId: string) => setOrders(s, { start: [{ defId }], scale: [], kill: [] });
@@ -159,5 +159,77 @@ describe('new ventures', () => {
     expect(Math.abs(year('opened') - unit.revenue)).toBeLessThan(1.01);
     expect(year('volume') + year('price') + year('acquired') + year('opened')).toBe(year('total'));
     expect(businessView(s).story).toContain('your new business');
+  });
+
+  describe('when to hold the trial', () => {
+    /** A game at the briefing where the choice comes up, found once. */
+    const due = (() => {
+      for (let seed = 1; seed < 40; seed++) {
+        const s = playTo(seed, venturePlayer('v'), undefined, 3).map((x) => startNextQuarter(x)).find((x) => trialToSet(x));
+        if (s) return s;
+      }
+      throw new Error('no trial due in 40 games');
+    })();
+    const a = trialToSet(due)!;
+    const played = (when: 'early' | 'plan' | 'late', roll: number, quarters = 9) => {
+      let s: Session = setTrial({ ...due, initiatives: due.initiatives.map((x) => (x.id === a.id ? { ...x, roll } : x)) }, when);
+      for (let i = 0; i < quarters; i++) {
+        s = closeQuarter(s);
+        if (s.initiatives.find((x) => x.id === a.id)!.status !== 'running') break;
+        s = startNextQuarter(s);
+      }
+      return s.initiatives.find((x) => x.id === a.id)!;
+    };
+    const length = initiativeDef(a.defId).duration;
+
+    it('comes up once, in the quarter before the trial', () => {
+      const gate = initiativeDef(a.defId).milestones.find((m) => m.gate)!.at;
+      expect(due.quarter).toBe(a.start + gate - 1);
+      expect(trialToSet({ ...due, quarter: due.quarter - 1 })).toBeUndefined();
+      expect(trialToSet({ ...due, quarter: due.quarter + 1 })).toBeUndefined();
+      expect(trialToSet({ ...due, orders: { ...due.orders, kill: [a.id] } })).toBeUndefined();
+    });
+
+    it('moves the launch a quarter either way, and leaves it alone if you say nothing', () => {
+      expect(played('early', 0.999).ended).toBe(a.start + length - 2);
+      expect(played('plan', 0.999).ended).toBe(a.start + length - 1);
+      expect(played('late', 0.999).ended).toBe(a.start + length);
+      expect(withOrders(due)).toEqual(withOrders(setTrial(due, 'plan')));
+    });
+
+    it('trades odds for time and money, on the same luck', () => {
+      const [early, plan, late] = (['early', undefined, 'late'] as const).map((w) => trialCase(due, a, w));
+      expect(early!.odds.lo).toBeLessThan(plan!.odds.lo);
+      expect(late!.odds.lo).toBeGreaterThan(plan!.odds.lo);
+      expect(early!.left).toBeLessThan(plan!.left);
+      const usual = quarterCost(due, a, due.quarter - a.start).opex;
+      expect(late!.left - plan!.left).toBeCloseTo(EXTRA_COST * usual, 0);
+      expect([early!.launch, late!.launch]).toEqual([plan!.launch - 1, plan!.launch + 1]);
+      expect(early!.lose).toBeGreaterThan(late!.lose);
+      // A roll that only just fails as planned passes with more work, and one that only just passes fails early.
+      const risk = 1 - trialOdds(due, a.defId).odds;
+      expect(played('plan', risk * 0.9).status).toBe('failed');
+      expect(played('late', risk * 0.9).status).toBe('done');
+      expect(played('plan', risk * 1.1).status).toBe('done');
+      expect(played('early', risk * 1.1).status).toBe('failed');
+    });
+
+    it('can’t wait past the last quarter it could launch', () => {
+      const start = 20 - length - 1;
+      const late = { ...due, quarter: start + length - 4, initiatives: [{ ...a, start }] };
+      expect(trialCase(late, late.initiatives[0]!, 'late').blocked).toMatch(/Too late/);
+      expect(setTrial(late, 'late')).toBe(late);
+      expect(setTrial(late, 'early').orders.trial?.when).toBe('early');
+    });
+
+    it('replays and saves, and goes when the venture is taken back', () => {
+      for (const trial of ['early', 'late'] as const) {
+        const end = playTo(due.seed, venturePlayer('v', { trial, most: 1 }), undefined, 10).at(-1)!;
+        expect(end.initiatives.find((x) => x.defId === a.defId)!.trial).toBe(trial);
+        expect(replay(due.seed, end.history).state).toEqual(end.state);
+        expect(deserialize(serialize(end))!.initiatives).toEqual(end.initiatives);
+        expect(replay(due.seed, end.history, undefined, { initiativeId: a.id }).initiatives.some((x) => x.id === a.id)).toBe(false);
+      }
+    });
   });
 });

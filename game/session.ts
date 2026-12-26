@@ -22,7 +22,7 @@ import { applyDeal, dealOutcome, digestDeals, offerFor, pickText, type DealOutco
 import { applyExits, exitsNow, type ExitPlans } from './exits';
 import { ACTIVIST_QUARTERS, announce, canReset, cfoPicks, dayOpen, dayTurns, emptyDayBook, restateDay, settle, type DayBook, type DayPick } from './investorday';
 import { advanceInitiatives, applyInitiatives, emptyOrders, running, withOrders, type Initiative, type Orders } from './initiatives';
-import { readyVenture } from './ventures';
+import { readyVenture, trialToSet } from './ventures';
 import { kpiSnapshot, type Kpi } from './kpis';
 import { ANALYSTS } from './people';
 import { quarterTag as quarterTagOf } from './format';
@@ -791,7 +791,7 @@ export function setTeamOrders(s: Session, teamOrders: TeamOrders): Session {
  * review (in Q1), the people plan if it needs you, the strategy slot, then the cards.
  */
 export function decisionPlace(s: Session, cardId: string): { n: number; of: number } {
-  const before = (isReviewQuarter(s.quarter) ? 1 : 0) + (planCalls(s).length ? 1 : 0) + (dayOpen(s) ? 1 : 0) + (s.offer ? 1 : 0) + (readyVenture(s) ? 1 : 0) + 1;
+  const before = (isReviewQuarter(s.quarter) ? 1 : 0) + (planCalls(s).length ? 1 : 0) + (dayOpen(s) ? 1 : 0) + (s.offer ? 1 : 0) + (readyVenture(s) || trialToSet(s) ? 1 : 0) + 1;
   return { n: before + s.cards.findIndex((c) => c.id === cardId) + 1, of: before + s.cards.length };
 }
 

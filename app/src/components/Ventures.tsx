@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import { TENURE_QUARTERS, type Session } from '../../../game/session';
 import { SCALE_RISK, cannotStart, initiativeDef, planCost, running, withOrders, type Initiative } from '../../../game/initiatives';
 import { developmentEps, oddsShown, ventureCase, ventureSunk } from '../../../game/launch';
-import { ideasNow, isVenture, streetHope } from '../../../game/ventures';
+import { ideasNow, isVenture, streetHope, timedOdds } from '../../../game/ventures';
 import { gateStrain, overload } from '../../../game/integration';
 import { clamp } from '../../../engine/metrics';
 import type { VentureIdea } from '../../../data/ventures';
@@ -11,12 +11,12 @@ import { epsDelta, money, pct, pctDelta, ptsDelta, quarterLabel, quarterTag } fr
 import { credScore } from '../../../game/explain';
 import { Icon, Row } from './bits';
 
-const range = (o: { lo: number; hi: number }) => (Math.round(100 * o.lo) === Math.round(100 * o.hi) ? pct(o.lo) : `${Math.round(100 * o.lo)}–${pct(o.hi)}`);
+export const range = (o: { lo: number; hi: number }) => (Math.round(100 * o.lo) === Math.round(100 * o.hi) ? pct(o.lo) : `${Math.round(100 * o.lo)}–${pct(o.hi)}`);
 /** The odds of a venture under way, as you can see them. Scaling it up helps a little; too many deals to integrate hurts. */
 export function oddsText(s: Session, a: Initiative): string {
   const o = oddsShown(s, a.defId);
   const more = (a.scale > 1 ? SCALE_RISK : 0) - gateStrain(a.defId, overload(s));
-  return range({ lo: clamp(o.lo + more, 0, 1), hi: clamp(o.hi + more, 0, 1) });
+  return range({ lo: clamp(timedOdds(o.lo, a.trial) + more, 0, 1), hi: clamp(timedOdds(o.hi, a.trial) + more, 0, 1) });
 }
 const points = (x: number) => (Math.abs(x) < 0.005 ? 'no change' : ptsDelta(x));
 const tone = (x: number) => (x >= 0.005 ? 'gain' : x <= -0.005 ? 'loss' : 'muted');
@@ -110,7 +110,7 @@ function Idea({ s, v, onStart }: { s: Session; v: VentureIdea; onStart: () => vo
           </div>
         )}
         <p className="small muted">
-          The trial comes in {quarterLabel(s.quarter + gate.at)}: {gate.text.charAt(0).toLowerCase() + gate.text.slice(1)}.{late ? '' : ' If it passes, you choose how to launch it.'}
+          The trial comes in {quarterLabel(s.quarter + gate.at)}: {gate.text.charAt(0).toLowerCase() + gate.text.slice(1)}.{late ? '' : ' The quarter before, you can hold it early or pay for more time. If it passes, you choose how to launch it.'}
         </p>
         <button className="btn btn-primary" disabled={!!why} onClick={onStart} data-testid="start-venture">
           {why ?? `Develop ${v.unit.name}`}

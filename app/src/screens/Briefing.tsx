@@ -4,7 +4,7 @@ import { COMPANY, TENURE_QUARTERS, isPlanQuarter, planCalls, resolveCards, stree
 import { planSummary, samePlan } from '../../../game/workforce';
 import { cardView, categoryOf, choiceSummary, isCore } from '../../../game/cards';
 import { CATEGORY_LABEL } from '../../../game/events';
-import { bandwidth, initiativeTitle, initiativeDef, running, withOrders } from '../../../game/initiatives';
+import { bandwidth, initiativeTitle, initiativeDef, programOf, running, withOrders } from '../../../game/initiatives';
 import { InitiativeProgress } from './Strategy';
 import { NEWS_LINES, briefingNews, type NewsLine } from '../../../game/news';
 import { dollars, grade, midSentence, pctDelta, quarterLabel, quarterShort } from '../../../game/format';
@@ -63,7 +63,7 @@ export function Briefing({
   const decided = s.cards.filter((c) => c.choice !== null).length;
   const list = withOrders(s);
   const active = running(list);
-  const trial = active.find((a) => isVenture(a.defId) && initiativeDef(a.defId).milestones.some((m) => m.gate && a.start + m.at === s.quarter));
+  const trial = active.find((a) => isVenture(a.defId) && programOf(a).milestones.some((m) => m.gate && a.start + m.at === s.quarter));
   const o = s.orders;
   const names = s.rivals.map((r) => rivalSpec(r.id).short);
   const ordered = o.start.length + o.scale.length + o.kill.length;

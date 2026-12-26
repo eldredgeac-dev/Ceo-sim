@@ -64,6 +64,7 @@ export const BENCHMARKS: Benchmark[] = [
   { id: 'readDealsEdge', label: 'Buying companies on the execs’ read against never: mean TSR edge gained', min: -0.003, unit: 'pts', source: 'Unsourced: design target (§7, a good read should not lose)' },
   { id: 'allDealsWin', label: 'Buying every company beats never buying (same seeds)', max: 0.35, unit: 'pct', source: '§10: 70–90% of acquirers end up worse off' },
   { id: 'exitDominant', label: 'Leaving a unit: ways that dominate (keep, sell, spin off, list part)', max: 0, unit: 'count', source: 'Unsourced: design target (§7.4)' },
+  { id: 'trialDominant', label: 'Timing a venture’s trial: ways that dominate (early, as planned, a quarter late)', max: 0, unit: 'count', source: 'Unsourced: design target (§5.3)' },
   { id: 'venturesStrongEdge', label: 'New ventures with a strong team, against none: mean TSR edge gained', min: 0.005, unit: 'pts', source: 'Unsourced: design target (§5.3, worth it with a strong CTO)' },
   { id: 'venturesWeakEdge', label: 'New ventures with a weak team, against none: mean TSR edge gained', max: 0, unit: 'pts', source: 'Unsourced: design target (§5.3, a loser with a weak CTO)' },
   { id: 'dayStretchEdge', label: 'Investor Day: realistic targets over always stretch, mean TSR edge gained', min: 0, unit: 'pts', source: 'Unsourced: design target (§10)' },

@@ -151,6 +151,7 @@ programs, how often it buys companies, or how it sets Investor Day targets.
 | Buying companies on the execs' read vs never: mean TSR edge gained | ≥ −0.3 pts/yr | Unsourced: design target (§7, a good read should not lose) |
 | Buying every company vs never buying (same-seed win rate) | ≤ 35% | §10: 70–90% of acquirers end up worse off |
 | Leaving a unit: ways that dominate (keep, sell, spin off, list part) | 0 | Unsourced: design target (§7.4) |
+| Timing a venture's trial: ways that dominate (always early, as planned, always a quarter late) | 0 | Unsourced: design target (§5.3) |
 | New ventures with a strong team, against none: mean TSR edge gained | ≥ 0.5 pts/yr | Unsourced: design target (§5.3, worth it with a strong CTO) |
 | New ventures with a weak team, against none: mean TSR edge gained | ≤ 0 | Unsourced: design target (§5.3, a loser with a weak CTO) |
 | Investor Day: realistic targets over always stretch, and over always conservative, mean TSR edge gained | ≥ 0 each | Unsourced: design target (§10) |
@@ -226,6 +227,12 @@ These are places where a target departs from the research or the research is not
    (65%) and doesn't chase boom-period rates (82–85%).
 
 ## Change log
+
+- When to test a venture (GAME_DESIGN.md §5.3): one new check, that no way of timing the trial dominates. No existing target or number changed.
+  Always one way against as planned, ventures all tenure from the first quarter, 200 games each, mean edge in points a year (± standard error):
+  strong team, early +1.0 ± 0.3 and late −1.6 ± 0.3; weak team, early −1.0 ± 0.3 and late +0.6 ± 0.3. With a single venture the differences
+  are mostly within the noise. A weak team that times its trials well gains about 0.8, so ventures may no longer lose for it: the weak-team
+  check above only plays them as planned.
 
 - M6 (GAME_DESIGN.md §5.3): added two checks for new ventures under Strategy depth. No existing target or number changed. Over 40 games:
   +2.0 points a year with a strong team, −1.3 with a weak one. Over 60 games with the inherited team: +0.7 when started from the first

@@ -10,8 +10,8 @@ import { defaultStreetParams } from '../data/industrial';
 import { sentimentShare, splitPoint, varianceShares, type SplitPoint, type VarianceShares } from './harness';
 import { cardView } from '../game/cards';
 import { CALL_QA, GUIDES, TONES, callQuestions, guideFor, logAnswer, toneEffect, type AnswerKind, type CallLog, type GuideId, type Question, type ToneId } from '../game/call';
-import { ideasNow, readyVenture } from '../game/ventures';
-import { oddsShown } from '../game/launch';
+import { ideasNow, isVenture, readyVenture, trialToSet, type TrialTime } from '../game/ventures';
+import { ctoTrial, oddsShown, trialCase } from '../game/launch';
 import { type LaunchHow, INITIATIVES, cannotStart, freeSlots, freshness, initiativeDef, running, type Orders } from '../game/initiatives';
 import { DAY_LEVELS, DAY_METRICS, MAX_TARGETS, canReset, cfoOdds, dayOpen, pickAt, setDayPicks, worth, type DayLevel, type DayMetric } from '../game/investorday';
 import { DIV_IDS, need, type DivId, MARKET_RAISE, STAFF_MIN, SBC_BENCHMARK, nearest, RAISE_STEPS, type AnnualPlan } from '../game/workforce';
@@ -431,22 +431,40 @@ export function onePlayer(name: string, rotate: boolean): Player {
   };
 }
 
+export type TrialRule = TrialTime | 'cto' | 'read';
+
+/** The way to time a trial that looks worth most on the odds and the values the screen shows. */
+export function readTrial(s: Session): TrialTime | undefined {
+  const a = trialToSet(s)!;
+  const worth = (when?: TrialTime) => {
+    const c = trialCase(s, a, when);
+    const p = (c.odds.lo + c.odds.hi) / 2;
+    return c.blocked ? -Infinity : p * c.win + (1 - p) * c.lose;
+  };
+  return ([undefined, 'early', 'late'] as const).map((when) => ({ when, v: worth(when) })).sort((x, y) => y.v - x.v)[0]!.when;
+}
+
 /**
  * Deliberate play that also develops new businesses, from quarter `from` on: the likeliest idea on offer,
  * if its trial looks at least `odds` likely to work. The CTO launches what works, or `how` says.
+ * `trial` times its trial: always one way, the CTO's way, on what each way looks worth (`read`), or as planned.
+ * `most` stops it after that many ventures.
  */
-export function venturePlayer(name: string, opts: { from?: number; odds?: number; how?: LaunchHow; start?: Player['start'] } = {}): Player {
+export function venturePlayer(name: string, opts: { from?: number; odds?: number; how?: LaunchHow; start?: Player['start']; trial?: TrialRule; most?: number } = {}): Player {
   const base = deliberate({ name });
   return {
     ...base,
     ...(opts.start ? { start: opts.start } : {}),
     orders: (s, rng) => {
       const launch = readyVenture(s) && opts.how ? { launch: { id: readyVenture(s)!.id, how: opts.how } } : {};
+      const due = opts.trial ? trialToSet(s) : undefined;
+      const when = due && (opts.trial === 'read' ? readTrial(s) : opts.trial === 'cto' ? ctoTrial(s, due).when : opts.trial);
+      const trial = due && when ? { trial: { id: due.id, when } } : {};
       const mid = (id: string) => { const o = oddsShown(s, id); return (o.lo + o.hi) / 2; };
-      const best = s.quarter >= (opts.from ?? 0) ? ideasNow(s).map((v) => v.id).sort((a, b) => mid(b) - mid(a))[0] : undefined;
+      const best = s.quarter >= (opts.from ?? 0) && s.initiatives.filter((a) => isVenture(a.defId)).length < (opts.most ?? Infinity) ? ideasNow(s).map((v) => v.id).sort((a, b) => mid(b) - mid(a))[0] : undefined;
       const first = best && mid(best) >= (opts.odds ?? 0) && s.quarter + initiativeDef(best).duration < TENURE_QUARTERS && !cannotStart(s, best) ? [{ defId: best }] : [];
       const rest = base.orders(first.length ? setOrders(s, { start: first, scale: [], kill: [] }) : s, rng);
-      return { ...rest, start: [...first, ...rest.start.slice(0, Math.max(0, freeSlots(s) - first.length))], ...launch };
+      return { ...rest, start: [...first, ...rest.start.slice(0, Math.max(0, freeSlots(s) - first.length))], ...launch, ...trial };
     },
   };
 }
@@ -843,6 +861,8 @@ export function playerReport(games: number, seedBase: number, done: Map<string, 
   const strongSet = teamed('strong');
   const weakSet = teamed('weak');
   const ventureSet = [{ name: 'No ventures', rs: ref.rs }, run(venturePlayer('Ventures at even odds or better', { odds: 0.5 })), run(venturePlayer('Every venture it can', {}))];
+  // Timing the trial: the same ventures, always tested early, always as planned, always a quarter late.
+  const trialSet = [{ name: 'Trial as planned', rs: ventureSet[2]!.rs }, ...(['early', 'late'] as const).map((trial) => run(venturePlayer(trial === 'early' ? 'Trial always early' : 'Trial always a quarter late', { trial })))];
   const ventureEdge = (set: { rs: PlayResult[] }[]) => playStats('', set[1]!.rs).meanEdge - playStats('', set[0]!.rs).meanEdge;
   const noPrograms = run({ ...deliberate({ name: 'No programs' }), orders: () => ({ start: [], scale: [], kill: [] }) });
   const keep = openings[0]!.rs;
@@ -879,6 +899,7 @@ export function playerReport(games: number, seedBase: number, done: Map<string, 
     allDealsWin: headToHead(allDeals.rs, ref.rs),
     venturesStrongEdge: ventureEdge(strongSet),
     venturesWeakEdge: ventureEdge(weakSet),
+    trialDominant: dominantOf(trialSet) ? 1 : 0,
     exitDominant: dominantOf(exitSet) ? 1 : 0,
     dayStretchEdge: playStats('', ref.rs).meanEdge - playStats('', dayRules[0]!.rs).meanEdge,
     dayConservativeEdge: playStats('', ref.rs).meanEdge - playStats('', dayRules[1]!.rs).meanEdge,
@@ -928,6 +949,7 @@ export function playerReport(games: number, seedBase: number, done: Map<string, 
       { title: 'New ventures', rows: ventureSet },
       { title: 'New ventures with a strong team', rows: strongSet },
       { title: 'New ventures with a weak team', rows: weakSet },
+      { title: 'Timing a venture’s trial', rows: trialSet },
       { title: 'Investor Day', rows: daySet },
     ].map((x) => ({ title: x.title, rows: x.rows.map((y) => ({ stats: playStats(y.name, y.rs), h2h: headToHead(y.rs, x.rows[0]!.rs) })) })),
     drivers,

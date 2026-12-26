@@ -69,6 +69,7 @@ function mutateOrders(orders: Orders, quarter: number, m?: Mutation): Orders {
     scale: orders.scale.filter((x) => x !== id),
     kill: orders.kill.filter((x) => x !== id),
     ...(orders.launch && orders.launch.id !== id ? { launch: orders.launch } : {}),
+    ...(orders.trial && orders.trial.id !== id ? { trial: orders.trial } : {}),
   };
 }
 

@@ -244,6 +244,11 @@
   "target": "<= 0",
   "ok": true
  },
+ "Timing a venture’s trial: ways that dominate (early, as planned, a quarter late)": {
+  "value": "0",
+  "target": "<= 0",
+  "ok": true
+ },
  "New ventures with a strong team, against none: mean TSR edge gained": {
   "value": "+2.0 pts/yr",
   "target": ">= +0.5 pts/yr",

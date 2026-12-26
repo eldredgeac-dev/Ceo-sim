@@ -15,6 +15,7 @@ import {
   SCALE_PAYOFF,
   SCALE_RISK,
   planCost,
+  programOf,
   progress,
   quarterCost,
   running,
@@ -35,7 +36,7 @@ import { isVenture } from '../../../game/ventures';
 /** A progress bar with the next milestone, as on the briefing. */
 export function InitiativeProgress({ session, a }: { session: Session; a: Initiative }) {
   const p = progress(session, a);
-  const def = initiativeDef(a.defId);
+  const def = programOf(a);
   const isNew = a.start === session.quarter;
   const now = p.next !== null && !isNew && a.start + p.next.at === session.quarter;
   return (
@@ -140,7 +141,7 @@ export function Strategy({ session, onBack, onOrders }: { session: Session; onBa
         {active.map((a) => {
           const isNew = a.start === s.quarter;
           const cost = quarterCost(s, a, s.quarter - a.start);
-          const trialAhead = isVenture(a.defId) && initiativeDef(a.defId).milestones.some((m) => m.gate && a.start + m.at >= s.quarter);
+          const trialAhead = isVenture(a.defId) && programOf(a).milestones.some((m) => m.gate && a.start + m.at >= s.quarter);
           const scaling = o.scale.includes(a.id);
           return (
             <div className="panel init-panel" key={a.id} data-testid="initiative-running">
@@ -171,7 +172,7 @@ export function Strategy({ session, onBack, onOrders }: { session: Session; onBa
               {(!isNew && a.scale === 1) || scaling ? (
                 <p className="small muted scale-note" data-testid="scale-note">
                   {trialAhead ? `${oddsText(s, a)} odds it works. ` : ''}Scaling up costs {scaling ? `${Math.round(100 * (SCALE_COST - 1))}% more` : `${money(cost.opex * (SCALE_COST - 1))} more`} a quarter from now on, for {isVenture(a.defId) ? `a market ${Math.round(100 * (SCALE_PAYOFF - 1))}% bigger` : `a payoff ${Math.round(100 * (SCALE_PAYOFF - 1))}% bigger`}
-                  {initiativeDef(a.defId).milestones.some((m) => m.gate && a.start + m.at >= s.quarter) ? ` and ${Math.round(100 * SCALE_RISK)} points less risk` : ''}. Killing it stops the costs and earns nothing back.
+                  {programOf(a).milestones.some((m) => m.gate && a.start + m.at >= s.quarter) ? ` and ${Math.round(100 * SCALE_RISK)} points less risk` : ''}. Killing it stops the costs and earns nothing back.
                 </p>
               ) : null}
             </div>

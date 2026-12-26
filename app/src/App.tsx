@@ -13,7 +13,9 @@ import { UnitReview } from './screens/Units';
 import { InvestorDay } from './screens/InvestorDay';
 import { Deal } from './screens/Deal';
 import { Launch } from './screens/Launch';
-import { setLaunch } from '../../game/launch';
+import { Trial } from './screens/Trial';
+import { readyVenture } from '../../game/ventures';
+import { setLaunch, setTrial } from '../../game/launch';
 import { setDealPick } from '../../game/mna';
 import { setDayPicks } from '../../game/investorday';
 import { Strategy } from './screens/Strategy';
@@ -210,6 +212,20 @@ export function App() {
         </div>
       );
     case 'launch':
+      // A venture has one screen at a time: when to hold its trial, or how to launch it.
+      if (!readyVenture(s))
+        return (
+          <div className="screen">
+            <Trial
+              session={s}
+              onBack={() => go({ kind: 'main', tab: view.from })}
+              onPick={(when) => {
+                update(setTrial(s, when));
+                go({ kind: 'main', tab: view.from });
+              }}
+            />
+          </div>
+        );
       return (
         <div className="screen">
           <Launch

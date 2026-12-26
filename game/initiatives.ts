@@ -13,7 +13,7 @@ import { money, quarterTag } from './format';
 import type { Session } from './session';
 import type { Role } from './execs';
 import { buy, dealLoad, gateStrain, overload, synergyShortfall } from './integration';
-import { VENTURES, homeUnit, isVenture, windDown } from './ventures';
+import { EXTRA_COST, MOVED, VENTURES, homeUnit, isVenture, trialBlocked, trialToSet, windDown, type TrialTime } from './ventures';
 import { everyUnitId, unitDef } from './units';
 
 export type InitiativeStatus = 'running' | 'done' | 'failed' | 'killed';
@@ -87,6 +87,8 @@ export interface Initiative {
   log: InitiativeEvent[];
   /** Started by an exec on autopilot (the COO fills free slots), not by you. */
   by?: Role;
+  /** A venture whose trial you moved: a quarter early, or a quarter late. */
+  trial?: TrialTime;
   /** A venture that worked: how it was launched, when, and by whom if not by you. */
   launch?: { how: LaunchHow; quarter: number; by?: Role };
 }
@@ -101,6 +103,8 @@ export interface Orders {
   kill: string[];
   /** How to launch the venture that is ready. */
   launch?: { id: string; how: LaunchHow; by?: Role };
+  /** When to hold the trial of the venture that is due for it next quarter. Left out, it is held as planned. */
+  trial?: { id: string; when: TrialTime | 'plan' };
 }
 
 export const emptyOrders = (): Orders => ({ start: [], scale: [], kill: [] });
@@ -443,6 +447,9 @@ export const initiativeDef = (id: string) => {
   return d;
 };
 
+/** The program as it runs: a venture whose trial was moved has its own length, milestones and odds. */
+export const programOf = (a: Pick<Initiative, 'defId' | 'trial'>): InitiativeDef => (a.trial ? MOVED[a.trial][a.defId]! : initiativeDef(a.defId));
+
 // ------------------------------------------------------------------ bandwidth and orders
 
 /**
@@ -478,8 +485,11 @@ export const previewLuck = (s: Session, defId: string, unitId?: string) => drawL
 /** The initiatives as they stand for this quarter, once the player's orders are applied. */
 export function withOrders(s: Session): Initiative[] {
   const o = s.orders;
-  const list = s.initiatives.map((a) => {
-    if (a.status !== 'running') return a;
+  const due = o.trial && o.trial.when !== 'plan' && trialToSet(s);
+  const list = s.initiatives.map((a0) => {
+    if (a0.status !== 'running') return a0;
+    const when = due && due.id === a0.id && o.trial!.id === a0.id ? (o.trial!.when as TrialTime) : undefined;
+    const a = when && !trialBlocked(a0, when) ? { ...a0, trial: when } : a0;
     if (o.kill.includes(a.id)) return { ...a, status: 'killed' as const, ended: s.quarter };
     if (o.scale.includes(a.id) && a.scale === 1) return { ...a, scale: 1.5, scaledAt: s.quarter };
     return a;
@@ -551,10 +561,12 @@ const programSize = (s: Session, unitId?: string) => (unitId ? UNIT_COST * unitC
 
 /** Cost of one quarter of the program ($M). */
 export function quarterCost(s: Session, a: Initiative, k: number): { opex: number; capex: number } {
-  const def = initiativeDef(a.defId);
+  const def = programOf(a);
   const scaled = a.scale > 1 && a.scaledAt !== undefined && s.quarter >= a.scaledAt ? SCALE_COST : 1;
   const size = programSize(s, a.unitId);
   let opex = sized(s, def.perQuarter * size) * scaled;
+  // The extra quarter is paid for when you order it: two quarters before the trial it buys.
+  if (a.trial === 'late' && k === gateOf(def) - 2) opex *= EXTRA_COST;
   if (k === 0) opex += sized(s, def.upfront * size);
   const capex = def.capex && def.capex.at === k ? sized(s, def.capex.amount * size) * (a.scale > 1 ? 1.25 : 1) : 0;
   return { opex, capex };
@@ -568,7 +580,7 @@ export function applyInitiatives(fx: Fx, list: Initiative[]): void {
   const s = fx.s;
   const over = overload(s);
   for (const a of list) {
-    const def = initiativeDef(a.defId);
+    const def = programOf(a);
     const before = fx.later.length;
     if (a.status === 'done') {
       def.ongoing?.(fx, a, payoffMultiple(a));
@@ -595,7 +607,7 @@ export function advanceInitiatives(s: Session, list: Initiative[]): Initiative[]
   const over = overload(s);
   return list.map((a0) => {
     const a = { ...a0, log: [...a0.log] };
-    const def = initiativeDef(a.defId);
+    const def = programOf(a);
     if (a.status === 'killed' && a.ended === q) {
       a.log.push({ quarter: q, text: 'Killed. Costs stop; what it already delivered stays.', tone: 'neutral' });
       return a;
@@ -610,6 +622,8 @@ export function advanceInitiatives(s: Session, list: Initiative[]): Initiative[]
     if (a.status !== 'running') return a;
     const k = q - a.start;
     if (k === 0) a.log.push({ quarter: q, text: 'Started.', tone: 'neutral' });
+    // Held early, its result this quarter says it all.
+    if (a.trial === 'late' && s.orders.trial?.id === a.id) a.log.push({ quarter: q, text: 'You gave it one more quarter before the trial.', tone: 'neutral' });
     if (a.scaledAt === q) a.log.push({ quarter: q, text: 'Scaled up: more people and budget.', tone: 'neutral' });
     if (k === gateOf(def) && failsAtGate(def, a, over, s)) {
       a.status = 'failed';
@@ -637,7 +651,7 @@ export function advanceInitiatives(s: Session, list: Initiative[]): Initiative[]
 
 /** Quarters completed and the next milestone, for the briefing's progress bars. */
 export function progress(s: Session, a: Initiative): { done: number; total: number; next: Milestone | null } {
-  const def = initiativeDef(a.defId);
+  const def = programOf(a);
   const done = Math.min(def.duration, (a.ended !== undefined ? a.ended + 1 : s.quarter) - a.start);
   const next = a.status === 'running' ? (def.milestones.find((m) => m.at >= done) ?? null) : null;
   return { done, total: def.duration, next };
@@ -666,7 +680,7 @@ export function launchText(a: Initiative, s: Pick<Session, 'state'>): string {
 }
 
 export function initiativeTitle(a: Initiative): string {
-  const def = initiativeDef(a.defId);
+  const def = programOf(a);
   if (isVenture(a.defId)) return `New venture: ${def.name}`;
   if (!a.unitId) return def.name;
   return `${def.name}: ${unitDef(a.unitId)?.short ?? a.unitId}`;
