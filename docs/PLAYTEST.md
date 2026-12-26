@@ -8,7 +8,7 @@ Tick an item when it's merged, with the PR number. Don't delete old entries.
 > "Playtest a full game where I start a venture in the first quarter, and fix what's confusing or dull"
 
 No screenshots. Claude played two full tenures through the screens: game 8 (Battery Materials works and opens as a unit) and game 3
-(Medical Adhesives fails its trial). The findings are Claude's and the fresh critic's, not Alex's.
+(Medical Adhesives fails its trial). The findings are Claude's and the fresh critic's, not Alex's. The ticked fixes are in PR #36.
 
 Broken:
 - [x] The trial working was never shown: it sat behind "3 more" in the news. The trial, the launch and the first profit now open the
