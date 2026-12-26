@@ -9,7 +9,7 @@ import { industrialCompany as COMPANY } from '../data/industrial';
 import { Rng } from '../engine/rng';
 import { netDebt, ttmEbitda } from '../engine/metrics';
 import { add, price, shock, type Fx, type Pending } from './fx';
-import { money } from './format';
+import { money, quarterTag } from './format';
 import type { Session } from './session';
 import type { Role } from './execs';
 import { buy, dealLoad, gateStrain, overload, synergyShortfall } from './integration';
@@ -619,7 +619,7 @@ export function advanceInitiatives(s: Session, list: Initiative[]): Initiative[]
       a.log.push({ quarter: q, text: `Failed at “${def.milestones.find((m) => m.gate)!.text}”. ${def.failure}${spent ? ` You write off about ${money(spent)}.` : ''}`, tone: 'bad' });
       return a;
     }
-    for (const m of def.milestones) if (m.at === k && k !== def.duration - 1) a.log.push({ quarter: q, text: `${m.text}${m.gate && isVenture(a.defId) ? ': it worked' : ''}.`, tone: 'good' });
+    for (const m of def.milestones) if (m.at === k && k !== def.duration - 1) a.log.push({ quarter: q, text: m.gate && isVenture(a.defId) ? `The trial worked. You can launch it in ${quarterTag(a.start + def.duration)}.` : `${m.text}.`, tone: 'good' });
     if (k === def.duration - 1) {
       a.status = 'done';
       a.ended = q;
@@ -643,10 +643,26 @@ export function progress(s: Session, a: Initiative): { done: number; total: numb
   return { done, total: def.duration, next };
 }
 
-/** How a venture was launched, in a line. */
+/** How much bigger or smaller the market is than first hoped, in %. */
+export const marketGap = (a: Initiative) => Math.round(100 * (payoffMultiple(a) - 1));
+/** The market's true size, which you learn once you are in it, against what you hoped. */
+function marketText(a: Initiative): string {
+  const gap = marketGap(a);
+  if (Math.abs(gap) < 5) return 'The first orders say the market is about as big as you hoped.';
+  return `The first orders say the market is ${Math.abs(gap)}% ${gap > 0 ? 'bigger' : 'smaller'} than you hoped.`;
+}
+
+/** Where a program stands, in a word or two. A venture that worked is a business, not just "done". */
+export function statusLabel(a: Initiative): string {
+  if (a.status === 'done' && isVenture(a.defId)) return !a.launch ? 'Ready to launch' : a.launch.how === 'own' ? 'Its own unit' : a.launch.how === 'fold' ? 'Folded in' : 'Licensed out';
+  return { running: 'Running', done: 'Done', failed: 'Failed', killed: 'Killed' }[a.status];
+}
+
+/** How a venture was launched, in a line, and how big its market turned out. */
 export function launchText(a: Initiative, s: Pick<Session, 'state'>): string {
   const how = a.launch!.how;
-  return how === 'own' ? 'Opened as a unit of its own.' : how === 'fold' ? `Folded into ${unitDef(homeUnit(s, a.defId))!.short}.` : 'Licensed to others, for a royalty.';
+  const done = how === 'own' ? 'Opened as a unit of its own.' : how === 'fold' ? `Folded into ${unitDef(homeUnit(s, a.defId))!.short}.` : 'Licensed to others, for a royalty.';
+  return `${done} ${marketText(a)}`;
 }
 
 export function initiativeTitle(a: Initiative): string {

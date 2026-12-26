@@ -11,6 +11,7 @@ import { COMPANY, currentNotes, type Session } from './session';
 import { openingBrief } from './cards';
 import { ROLES, ROLE_INFO, UNHAPPY, clashNews } from './execs';
 import { initiativeDef, initiativeTitle } from './initiatives';
+import { ventureMoments } from './venture-news';
 import { isVenture } from './ventures';
 import { dayOpen, resultText } from './investorday';
 
@@ -272,9 +273,12 @@ export function briefingNews(s: Session): NewsLine[] {
   if (dayOpen(s)) push(0.6, { tag: 'Investor Day', text: 'It’s Investor Day. The Street wants to hear where the company will be in three years.', tone: 'neutral' });
   const opening = openingBrief(s);
   if (opening) push(3, { tag: 'Opening', text: opening, tone: 'neutral' });
+  // A trial, a launch or a first profit leads the news: it is what you waited over a year for.
+  const moments = ventureMoments(s);
+  for (const m of moments) push(0.3, { tag: 'Strategy', text: `${m.name}: ${m.text}`, tone: m.tone });
   for (const a of s.initiatives)
     for (const e of a.log)
-      if (e.quarter === s.quarter - 1 && !/^(Started|Scaled up)/.test(e.text)) push(e.tone === 'bad' ? 1.5 : 4.05, { tag: 'Strategy', text: `${isVenture(a.defId) ? initiativeDef(a.defId).name : initiativeTitle(a)}: ${e.text}`, tone: e.tone });
+      if (e.quarter === s.quarter - 1 && !(isVenture(a.defId) && moments.some((m) => m.text === e.text)) && !/^(Started|Scaled up)/.test(e.text)) push(e.tone === 'bad' ? 1.5 : 4.05, { tag: 'Strategy', text: `${isVenture(a.defId) ? initiativeDef(a.defId).name : initiativeTitle(a)}: ${e.text}`, tone: e.tone });
   const seats = ROLES.map((r) => s.team.seats[r]);
   for (const n of s.team.news) if (n.quarter === s.quarter && n.kind === 'poached') push(1, { tag: 'Team', text: `${n.text}. An acting ${ROLE_INFO[n.role].title} covers until you hire.`, tone: 'bad' });
   for (const e of seats) {

@@ -59,6 +59,9 @@ export function ventureSunk(s: Session, defId: string): { spent: number; charge:
   return { spent, charge, total: spent + charge, eps: (spent * (1 - COMPANY.taxRate)) / s.state.sharesOutstanding };
 }
 
+/** What an ordinary quarter of development takes off EPS ($ a share, positive). */
+export const developmentEps = (s: Session, defId: string) => (planCost(s, initiativeDef(defId)).perQuarter * (1 - COMPANY.taxRate)) / s.state.sharesOutstanding;
+
 /** Launch a venture into this quarter, with the market `m` times as big as hoped. */
 export function launchInto(fx: Fx, a: Pick<Initiative, 'defId'>, how: LaunchHow, m: number): void {
   const s = fx.s;

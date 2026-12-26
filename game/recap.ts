@@ -4,7 +4,7 @@
  * else, just that one choice taken back. The difference is its effect so far.
  */
 import { unitDef } from './units';
-import { initiativeId, initiativeTitle, type Orders } from './initiatives';
+import { initiativeId, initiativeTitle, statusLabel, type Orders } from './initiatives';
 import { explainMove, type MoveCause } from '../engine/attribution';
 import { cents, fairValuePerShare, versus } from '../engine/street';
 import { priceOf } from './mna';
@@ -129,6 +129,8 @@ export interface RecapItem {
   title: string;
   /** For initiatives: running, done, failed or killed. */
   status?: string;
+  /** The same for the screen: a venture that worked says how it was launched (missing in older saves). */
+  statusLabel?: string;
   unitId?: string;
   /** Effects so far vs the run without it: revenue summed ($M), adjusted EPS summed ($/share). */
   revenue: number;
@@ -153,6 +155,8 @@ export interface RecapItem {
   credibility: number;
   /** Where a big credibility difference came from, in a sentence (missing when it is small, and in older saves). */
   credibilityWhy?: string;
+  /** The quarter that made most of that difference. */
+  credibilityAt?: number;
   /** Quarters measured. */
   quarters: number;
   /** Company morale difference now (points on the 0–100 score). */
@@ -167,6 +171,7 @@ export interface Target {
   kind: RecapItem['kind'];
   title: string;
   status?: string;
+  statusLabel?: string;
   unitId?: string;
   by?: string;
   m: Mutation;
@@ -176,8 +181,9 @@ export interface Target {
 export function recapTargets(s: Session): Target[] {
   const out: Target[] = [];
   for (const a of s.initiatives) {
-    if (a.status === 'killed' && (a.ended ?? 0) < s.quarter - 4) continue;
-    const t = { id: a.id, quarter: a.start, kind: 'initiative' as const, title: initiativeTitle(a), status: a.status, m: { initiativeId: a.id }, ...(a.by ? { by: ROLE_INFO[a.by].title } : {}) };
+    // Nothing more will come of these: they leave the list, and count among your older choices.
+    if ((a.status === 'killed' || a.status === 'failed') && (a.ended ?? 0) < s.quarter - 4) continue;
+    const t = { id: a.id, quarter: a.start, kind: 'initiative' as const, title: initiativeTitle(a), status: a.status, statusLabel: statusLabel(a), m: { initiativeId: a.id }, ...(a.by ? { by: ROLE_INFO[a.by].title } : {}) };
     out.push(a.unitId ? { ...t, unitId: a.unitId } : t);
   }
   // Each unit's posture, against running it on Maintain since it was set.
@@ -295,7 +301,7 @@ const BIG_CREDIBILITY = 0.03;
  * without the choice. Saving money earns no trust by itself. It moves EPS after the guide is set, and that can
  * turn a miss into a beat.
  */
-export function credibilityWhy(actual: Session, cf: Session, since: number): string | undefined {
+export function credibilityWhy(actual: Session, cf: Session, since: number): { text: string; quarter: number } | undefined {
   const total = actual.state.street.credibility - cf.state.street.credibility;
   if (Math.abs(total) < BIG_CREDIBILITY) return undefined;
   const sign = Math.sign(total);
@@ -304,7 +310,8 @@ export function credibilityWhy(actual: Session, cf: Session, since: number): str
   for (let i = since; i < actual.quarter; i++) if (sign * (change(actual, i) - change(cf, i)) > sign * (change(actual, q) - change(cf, q))) q = i;
   const [a, b] = [actual.records[q]!, cf.records[q]!];
   const when = quarterTag(q);
-  const gradual = `Small differences since you made it, the biggest in ${when}.`;
+  const say = (text: string) => ({ text, quarter: q });
+  const gradual = say(`Small differences since you made it, the biggest in ${when}.`);
   if (sign * (change(actual, q) - change(cf, q)) < 0.3 * Math.abs(total)) return gradual;
 
   // How the guide turned out, when that is the bigger part of the difference.
@@ -312,10 +319,10 @@ export function credibilityWhy(actual: Session, cf: Session, since: number): str
   if (a.guideCall !== b.guideCall && sign * fromGuide > Math.abs(change(actual, q) - change(cf, q)) / 2) {
     const was = (r: typeof a) => (r.guideCall === 'delivered' ? 'you delivered the raised guide' : r.guideCall === 'warned' ? 'your warning came true' : 'your warning was a false alarm');
     const other = (r: typeof a) => (r.guideCall === 'delivered' ? 'you would have delivered a raised guide' : r.guideCall === 'warned' ? 'your warning would have come true' : 'your warning would have been a false alarm');
-    if (a.guideCall && b.guideCall) return `In ${when}, ${was(a)}. Without this, ${other(b)}.`;
-    if (!a.guideCall) return `Without this, in ${when}, ${other(b)}.`;
+    if (a.guideCall && b.guideCall) return say(`In ${when}, ${was(a)}. Without this, ${other(b)}.`);
+    if (!a.guideCall) return say(`Without this, in ${when}, ${other(b)}.`);
     const instead = a.guideCall !== 'delivered' ? 'the guide wouldn’t have read as a warning' : versus(b.income.adjustedEps, b.guidance) < 0 ? 'you would have fallen short of it' : 'it wouldn’t have read as a raise';
-    return `In ${when}, ${was(a)}. Without this, ${instead}.`;
+    return say(`In ${when}, ${was(a)}. Without this, ${instead}.`);
   }
 
   const [va, vb] = [versus(a.income.adjustedEps, a.consensus), versus(b.income.adjustedEps, b.consensus)];
@@ -323,10 +330,10 @@ export function credibilityWhy(actual: Session, cf: Session, since: number): str
   const would = vb > 0 ? 'beaten' : vb < 0 ? 'missed' : 'met';
   const now = `${when} EPS of ${dollars(a.income.adjustedEps)} ${did} the Street’s ${dollars(a.consensus)}.`;
   const bar = dollars(a.consensus) === dollars(b.consensus) ? 'it' : dollars(b.consensus);
-  if (va < 0 !== vb < 0 && sign > 0 === vb < 0) return `${now} Without this, ${dollars(b.income.adjustedEps)} would have ${would} ${bar}.`;
+  if (va < 0 !== vb < 0 && sign > 0 === vb < 0) return say(`${now} Without this, ${dollars(b.income.adjustedEps)} would have ${would} ${bar}.`);
   // Both missed: only call one bigger when the cents on screen show it.
   const short = (x: typeof a) => Math.round(100 * (cents(x.consensus) - cents(x.income.adjustedEps)));
-  if (va < 0 && vb < 0 && sign * (short(b) - short(a)) > 0) return `${now} Without this it would have been a ${sign > 0 ? 'bigger' : 'smaller'} miss: ${dollars(b.income.adjustedEps)} against ${dollars(b.consensus)}.`;
+  if (va < 0 && vb < 0 && sign * (short(b) - short(a)) > 0) return say(`${now} Without this it would have been a ${sign > 0 ? 'bigger' : 'smaller'} miss: ${dollars(b.income.adjustedEps)} against ${dollars(b.consensus)}.`);
   return gradual;
 }
 
@@ -338,7 +345,7 @@ function holding(a: Session, b: Session): number {
 }
 
 /** The effect of one choice: actual minus the counterfactual, over the quarters since it was made. */
-export function measure(actual: Session, cf: Session, since: number, unitId?: string): Pick<RecapItem, 'revenue' | 'eps' | 'margin' | 'volume' | 'price' | 'credibility' | 'credibilityWhy' | 'quarters' | 'morale' | 'shares' | 'why' | 'epsNow' | 'revenueNow' | 'rdPipeline'> {
+export function measure(actual: Session, cf: Session, since: number, unitId?: string): Pick<RecapItem, 'revenue' | 'eps' | 'margin' | 'volume' | 'price' | 'credibility' | 'credibilityWhy' | 'credibilityAt' | 'quarters' | 'morale' | 'shares' | 'why' | 'epsNow' | 'revenueNow' | 'rdPipeline'> {
   let revenue = 0;
   let eps = 0;
   for (let q = since; q < actual.quarter; q++) {
@@ -350,7 +357,7 @@ export function measure(actual: Session, cf: Session, since: number, unitId?: st
   const [now, then] = [actual.records.at(-1)!, cf.records.at(-1)!];
   return {
     ...(why ? { why } : {}),
-    ...(trust ? { credibilityWhy: trust } : {}),
+    ...(trust ? { credibilityWhy: trust.text, credibilityAt: trust.quarter } : {}),
     revenue,
     eps,
     epsNow: now.income.adjustedEps - then.income.adjustedEps,
@@ -378,6 +385,7 @@ export function recap(s: Session): RecapItem[] {
     const cf = replayFrom(briefings[t.quarter]!, s.history, s.quarter, t.m);
     const item: RecapItem = { id: t.id, quarter: t.quarter, kind: t.kind, title: t.title, ...measure(s, cf, t.quarter, t.unitId) };
     if (t.status) item.status = t.status;
+    if (t.statusLabel) item.statusLabel = t.statusLabel;
     if (t.by) item.by = t.by;
     if (t.unitId) item.unitId = t.unitId;
     return item;

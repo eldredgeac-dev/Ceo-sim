@@ -2771,3 +2771,23 @@ tr.is-init td:first-child {
 .odds .impact-row:first-child {
   padding-bottom: 6px;
 }
+
+/* A venture's trial, launch or first profit, at the top of the results. */
+.venture-moment {
+  border-left: 4px solid var(--gain);
+}
+.venture-moment.bad {
+  border-left-color: var(--loss);
+}
+.venture-moment.neutral {
+  border-left-color: var(--amber);
+}
+.venture-moment {
+  padding: 10px 14px;
+}
+.venture-moment p {
+  margin: 4px 0 0;
+}
+.scale-note {
+  margin: 8px 0 0;
+}

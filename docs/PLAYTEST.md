@@ -3,6 +3,34 @@
 Newest first. Alex's words stay as he said them; the fix list under them is Claude's reading.
 Tick an item when it's merged, with the PR number. Don't delete old entries.
 
+## 2026-12-26: a venture from the first quarter
+
+> "Playtest a full game where I start a venture in the first quarter, and fix what's confusing or dull"
+
+No screenshots. Claude played two full tenures through the screens: game 8 (Battery Materials works and opens as a unit) and game 3
+(Medical Adhesives fails its trial). The findings are Claude's and the fresh critic's, not Alex's. The ticked fixes are in PR #36.
+
+Broken:
+- [x] The trial working was never shown: it sat behind "3 more" in the news. The trial, the launch and the first profit now open the
+      results and lead the next briefing.
+- [x] The launch promised you would find out the market's true size, and nothing ever said it. Now: "the market is 15% smaller than you hoped".
+- [x] The idea's card said "pays back by Y5 Q3" and the results "due Y5 Q4". The plan is now the card's, for the way you launched it.
+- [x] A new unit's sales counted as "more volume", which hid that the rest had shrunk. They have their own line.
+
+Confusing:
+- [x] Starting one cut Street EPS by $0.09 without warning. The card now shows the EPS cost a quarter and the total.
+- [x] A launched business was called "Done". It says "Its own unit", "Folded in" or "Licensed out", and the tenure review says what it's
+      worth when EPS hasn't paid back.
+- [x] "Scale up" and "Kill" didn't say what they do. The briefing also names the trial quarter, with its odds.
+
+Dull:
+- [x] A failed program stayed on the results for the rest of the game, and one line about an old credibility change repeated for 11
+      quarters. Both leave after a year.
+
+Wishes, not built:
+- [ ] The four quarters between the start and the trial, and the years after the launch, ask nothing of you. One choice in development
+      (for example: test early at worse odds, or pay for one more quarter) would need a new rule.
+
 ## 2026-12-23: the stock headline and luck
 
 > "The stock headline names luck as the biggest cause in about 4 quarters of 10. Make it lead with what my decisions or my rivals did

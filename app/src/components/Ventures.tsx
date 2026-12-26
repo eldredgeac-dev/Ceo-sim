@@ -1,8 +1,10 @@
 import { useMemo } from 'react';
 import { TENURE_QUARTERS, type Session } from '../../../game/session';
-import { cannotStart, initiativeDef, planCost, running, withOrders } from '../../../game/initiatives';
-import { oddsShown, ventureCase, ventureSunk } from '../../../game/launch';
+import { SCALE_RISK, cannotStart, initiativeDef, planCost, running, withOrders, type Initiative } from '../../../game/initiatives';
+import { developmentEps, oddsShown, ventureCase, ventureSunk } from '../../../game/launch';
 import { ideasNow, isVenture, streetHope } from '../../../game/ventures';
+import { gateStrain, overload } from '../../../game/integration';
+import { clamp } from '../../../engine/metrics';
 import type { VentureIdea } from '../../../data/ventures';
 import { firstName, seat } from '../../../game/execs';
 import { epsDelta, money, pct, pctDelta, ptsDelta, quarterLabel, quarterTag } from '../../../game/format';
@@ -10,6 +12,12 @@ import { credScore } from '../../../game/explain';
 import { Icon, Row } from './bits';
 
 const range = (o: { lo: number; hi: number }) => (Math.round(100 * o.lo) === Math.round(100 * o.hi) ? pct(o.lo) : `${Math.round(100 * o.lo)}–${pct(o.hi)}`);
+/** The odds of a venture under way, as you can see them. Scaling it up helps a little; too many deals to integrate hurts. */
+export function oddsText(s: Session, a: Initiative): string {
+  const o = oddsShown(s, a.defId);
+  const more = (a.scale > 1 ? SCALE_RISK : 0) - gateStrain(a.defId, overload(s));
+  return range({ lo: clamp(o.lo + more, 0, 1), hi: clamp(o.hi + more, 0, 1) });
+}
 const points = (x: number) => (Math.abs(x) < 0.005 ? 'no change' : ptsDelta(x));
 const tone = (x: number) => (x >= 0.005 ? 'gain' : x <= -0.005 ? 'loss' : 'muted');
 
@@ -21,6 +29,7 @@ function Idea({ s, v, onStart }: { s: Session; v: VentureIdea; onStart: () => vo
   const cto = seat(s, 'cto');
   const c = useMemo(() => ventureCase(s, v.id, 'own'), [s, v.id]);
   const lost = ventureSunk(s, v.id);
+  const drag = developmentEps(s, v.id);
   const hope = streetHope(s, v.id);
   const gate = def.milestones.find((m) => m.gate)!;
   const late = s.quarter + def.duration >= TENURE_QUARTERS;
@@ -55,6 +64,18 @@ function Idea({ s, v, onStart }: { s: Session; v: VentureIdea; onStart: () => vo
             <Row
               label={
                 <span>
+                  While you develop it
+                  <span className="small muted block-note">
+                    {money(cost.upfront + cost.perQuarter)} this quarter, then {money(cost.perQuarter)} a quarter: {money(cost.opex)} in all
+                  </span>
+                </span>
+              }
+            >
+              <span className="loss" data-testid="venture-drag">{epsDelta(-drag)} EPS a quarter</span>
+            </Row>
+            <Row
+              label={
+                <span>
                   If it works
                   <span className="small muted block-note">
                     A new unit in {quarterLabel(s.quarter + def.duration)}, with {money(c.sales)} of sales in your last year. {c.payback !== null ? `Pays back by ${quarterTag(c.payback).replace(' ', '\u00a0')}` : 'It won’t pay back in your tenure'}
@@ -69,7 +90,7 @@ function Idea({ s, v, onStart }: { s: Session; v: VentureIdea; onStart: () => vo
                 <span>
                   If it fails
                   <span className="small muted block-note">
-                    You write off {money(lost.total)}: {money(lost.spent)} of work and {money(lost.charge)} to shut it down
+                    The {money(lost.spent)} you spent by then is gone, and shutting it down costs {money(lost.charge)} more
                   </span>
                 </span>
               }
@@ -79,8 +100,8 @@ function Idea({ s, v, onStart }: { s: Session; v: VentureIdea; onStart: () => vo
             <Row
               label={
                 <span>
-                  While you develop it
-                  <span className="small muted block-note">What the Street pays for the hope of it, at your credibility of {credScore(s.state.street.credibility)}. A failure takes it back</span>
+                  The Street’s hope
+                  <span className="small muted block-note">What it pays for the idea before the trial, at your credibility of {credScore(s.state.street.credibility)}. A failure takes it back</span>
                 </span>
               }
             >
@@ -89,7 +110,7 @@ function Idea({ s, v, onStart }: { s: Session; v: VentureIdea; onStart: () => vo
           </div>
         )}
         <p className="small muted">
-          It costs {money(cost.upfront + cost.perQuarter)} in the first quarter, then {money(cost.perQuarter)} a quarter. The trial comes in {quarterLabel(s.quarter + gate.at)}: {gate.text.charAt(0).toLowerCase() + gate.text.slice(1)}.{late ? '' : ' If it passes, you choose how to launch it.'}
+          The trial comes in {quarterLabel(s.quarter + gate.at)}: {gate.text.charAt(0).toLowerCase() + gate.text.slice(1)}.{late ? '' : ' If it passes, you choose how to launch it.'}
         </p>
         <button className="btn btn-primary" disabled={!!why} onClick={onStart} data-testid="start-venture">
           {why ?? `Develop ${v.unit.name}`}

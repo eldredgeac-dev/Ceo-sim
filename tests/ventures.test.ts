@@ -6,7 +6,10 @@ import { heldUnits } from '../engine/portfolio';
 import { buStats } from '../game/bu';
 import { INITIATIVES, cannotStart, initiativeDef } from '../game/initiatives';
 import { oddsShown, ventureCase } from '../game/launch';
-import { replay } from '../game/recap';
+import { briefingNews, NEWS_LINES } from '../game/news';
+import { recapTargets, replay } from '../game/recap';
+import { withLedger } from '../game/ledger';
+import { ventureMoments } from '../game/venture-news';
 import { businessView } from '../game/results';
 import { deserialize, newSession, serialize, setOrders, type Session } from '../game/session';
 import { ideasNow, isVenture, readyVenture, streetHope, trialOdds } from '../game/ventures';
@@ -112,5 +115,49 @@ describe('new ventures', () => {
     expect(end.records).toHaveLength(18);
     for (const r of end.records) expect(r.balance.totalAssets - r.balance.totalLiabilities - r.balance.totalEquity).toBeCloseTo(0, 5);
     expect(replay(seed, end.history).state).toEqual(end.state);
+  });
+
+  it('leads the news with the trial, the market’s true size at the launch, and the first profit', () => {
+    const { run, end } = opened;
+    const a = end.initiatives.find((x) => x.launch?.how === 'own')!;
+    const gate = a.start + initiativeDef(a.defId).milestones.find((m) => m.gate)!.at;
+    const after = (q: number) => run.find((s) => s.quarter === q + 1)!;
+    expect(ventureMoments(after(gate)).map((m) => m.text).join()).toMatch(/The trial worked. You can launch it in Y\d Q\d/);
+    expect(ventureMoments(after(a.launch!.quarter)).map((m) => m.text).join()).toMatch(/orders say the market is .* you hoped/);
+    // Once each, however long the unit runs.
+    const all = run.flatMap((s) => ventureMoments(s).filter((m) => m.name === initiativeDef(a.defId).name).map((m) => m.text));
+    expect(new Set(all).size).toBe(all.length);
+    expect(all.filter((x) => x.startsWith('Its first profit')).length).toBeLessThanOrEqual(1);
+    const news = briefingNews({ ...after(gate), phase: 'briefing' }).slice(0, NEWS_LINES).map((n) => n.text);
+    expect(news.some((x) => x.includes('trial worked'))).toBe(true);
+  });
+
+  it('plans on what its card promised, and calls it what it became', () => {
+    const { seed, end } = opened;
+    const a = end.initiatives.find((x) => x.launch?.how === 'own')!;
+    expect(a.start).toBe(0);
+    const card = ventureCase(newSession(seed), a.defId, 'own');
+    const item = withLedger({ ...end, phase: 'results' }).recap!.find((i) => i.id === a.id)!;
+    expect(item.plan!.payback).toBe(card.payback);
+    expect(item.statusLabel).toBe('Its own unit');
+  });
+
+  it('a failed venture leaves the results after a year', () => {
+    const a = { ...opened.end.initiatives.find((x) => isVenture(x.defId))!, status: 'failed' as const, ended: 4 };
+    const shown = (quarter: number) => recapTargets({ ...opened.end, quarter, initiatives: [a] }).some((t) => t.id === a.id);
+    expect(shown(8)).toBe(true);
+    expect(shown(9)).toBe(false);
+  });
+
+  it('counts a new unit’s sales on their own line, not as volume', () => {
+    const { run, end } = opened;
+    const a = end.initiatives.find((x) => x.launch?.how === 'own')!;
+    const s = run.find((x) => x.quarter === a.launch!.quarter + 1)!;
+    const rows = businessView(s).rows;
+    const year = (id: string) => rows.find((r) => r.id === id)?.year?.raw ?? 0;
+    const unit = s.records.at(-1)!.point.units.find((u) => u.id === a.defId.replace('venture-', ''))!;
+    expect(Math.abs(year('opened') - unit.revenue)).toBeLessThan(1.01);
+    expect(year('volume') + year('price') + year('acquired') + year('opened')).toBe(year('total'));
+    expect(businessView(s).story).toContain('your new business');
   });
 });

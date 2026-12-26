@@ -14,6 +14,8 @@ import { initiativeTitle } from './initiatives';
 import type { Kpi } from './kpis';
 import { programRead } from './forecasts';
 import { programCase, type ProgramCase } from './payback';
+import { ventureCase } from './launch';
+import { isVenture } from './ventures';
 import { ROLE_INFO } from './execs';
 import { postureDef } from './bu';
 import { shareValue, type TenureEffect } from './review';
@@ -145,11 +147,14 @@ function runsFor(s: Session): Runs {
 /** What a program was expected to have done by now, from its owner's forecast on the day it started. */
 function planOf(r: Runs, s: Session, id: string): NonNullable<RecapItem['plan']> {
   const a = s.initiatives.find((x) => x.id === id)!;
-  let c = r.plans.get(id);
+  // A venture's plan is what its card promised, for the way it was launched. The CTO's hunch about the market isn't on the card.
+  const how = isVenture(a.defId) ? (a.launch?.how ?? 'own') : undefined;
+  const key = how ? `${id}|${how}` : id;
+  let c = r.plans.get(key);
   if (!c) {
     const b = r.briefings[a.start]!;
-    c = programCase(b, a.defId, a.unitId, programRead(b, a.defId, a.unitId).payoff.mid);
-    r.plans.set(id, c);
+    c = how ? ventureCase(b, a.defId, how) : programCase(b, a.defId, a.unitId, programRead(b, a.defId, a.unitId).payoff.mid);
+    r.plans.set(key, c);
   }
   return { byNow: c.effects.slice(0, s.quarter - a.start).reduce((x, y) => x + y, 0), payback: c.payback };
 }
