@@ -1,6 +1,7 @@
-// A small balance run (about 80 seconds instead of 5 to 10 minutes) that shows what this change did.
+// A small balance run (about 3 minutes; the full report takes far longer) that shows what this change did.
 // It plays the same seeds as main's saved quick run, so a difference comes from the code, not from
-// luck. It can't replace the full report for judging a number against its target.
+// luck. The weak-team venture checks play 200 games, because 40 are mostly luck there; the
+// rest play 40. It can't replace the full report for judging a number against its target.
 //   npm run balance:quick
 import { execFileSync, spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
@@ -9,7 +10,7 @@ import { join } from 'node:path';
 
 const FILE = 'reports/quick-baseline.json';
 const out = join(mkdtempSync(join(tmpdir(), 'balance-')), 'quick.md');
-const run = spawnSync('npx', ['tsx', 'bots/run.ts', '--games', '150', '--players', '40', '--out', out], {
+const run = spawnSync('npx', ['tsx', 'bots/run.ts', '--games', '150', '--players', '40', '--weak-games', '200', '--out', out], {
   stdio: ['ignore', 'ignore', 'inherit'],
 });
 if (run.status !== 0) process.exit(run.status ?? 1);

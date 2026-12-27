@@ -806,9 +806,19 @@ const edgePlayers = (): Player[] => [deliberate(), autopilot, autoTeam('strong')
  */
 export const edgeRuns = (seeds: number[]): Map<string, PlayResult[]> => new Map(edgePlayers().map((p) => [p.name, runPlayer(p, seeds)]));
 
+/** A weak team without ventures, with them as planned, and with each trial timed on what the screen shows (which should bring ventures back to about even). */
+const weakVenturePlayers = (): Player[] => [
+  { ...deliberate({ name: 'No ventures, weak team' }), start: { team: 'weak' } },
+  venturePlayer('New ventures, weak team', { start: { team: 'weak' } }),
+  venturePlayer('New ventures, weak team, trials timed well', { start: { team: 'weak' }, trial: 'read' }),
+];
+
+/** More games for the weak-team venture checks, which sit too close to their targets for a quick run's few games. */
+export const weakVentureRuns = (seeds: number[]): Map<string, PlayResult[]> => new Map(weakVenturePlayers().map((p) => [p.name, runPlayer(p, seeds)]));
+
 /**
  * Every player over the same seeds: the numbers behind the Quick Play checks in BENCHMARKS.md. `done` holds games already played (by player
- * name, in seed order) and collects the rest, so a run can be split across processes. `more` adds games for the edges over the rivals.
+ * name, in seed order) and collects the rest, so a run can be split across processes. `more` adds games for the edges over the rivals and the weak-team ventures.
  */
 export function playerReport(games: number, seedBase: number, done: Map<string, PlayResult[]> = new Map(), more: Map<string, PlayResult[]> = new Map()): PlayerReport {
   const seeds = Array.from({ length: games }, (_, i) => seedBase + i);
@@ -857,10 +867,8 @@ export function playerReport(games: number, seedBase: number, done: Map<string, 
   const allDeals = run({ ...deliberate({ name: 'Buy everything' }), deal: buyAll('ask') });
   const wholeSet = [{ name: 'Never buy', rs: ref.rs }, readDeals, allDeals];
   const exitSet = [{ name: 'Keep every unit', rs: ref.rs }, ...(['sell', 'spin', 'ipo'] as const).map((r) => run({ ...deliberate({ name: `Consumer in Year 2: ${r}` }), exits: leaveUnit(() => 'consumer', r, true) }))];
-  const teamed = (team: 'strong' | 'weak') => [run({ ...deliberate({ name: `No ventures, ${team} team` }), start: { team } }), run(venturePlayer(`New ventures, ${team} team`, { start: { team } }))];
-  const strongSet = teamed('strong');
-  // The weak team also plays with each trial timed on what the screen shows: that should bring ventures back to about even.
-  const weakSet = [...teamed('weak'), run(venturePlayer('New ventures, weak team, trials timed well', { start: { team: 'weak' }, trial: 'read' }))];
+  const strongSet = [run({ ...deliberate({ name: 'No ventures, strong team' }), start: { team: 'strong' } }), run(venturePlayer('New ventures, strong team', { start: { team: 'strong' } }))];
+  const weakSet = weakVenturePlayers().map(run).map((x) => ({ ...x, rs: [...x.rs, ...(more.get(x.name) ?? [])] }));
   const ventureSet = [{ name: 'No ventures', rs: ref.rs }, run(venturePlayer('Ventures at even odds or better', { odds: 0.5 })), run(venturePlayer('Every venture it can', {}))];
   // Timing the trial: the same ventures, always tested early, always as planned, always a quarter late.
   const trialSet = [{ name: 'Trial as planned', rs: ventureSet[2]!.rs }, ...(['early', 'late'] as const).map((trial) => run(venturePlayer(trial === 'early' ? 'Trial always early' : 'Trial always a quarter late', { trial })))];
