@@ -259,6 +259,11 @@
   "target": "<= +0.0 pts/yr",
   "ok": true
  },
+ "New ventures with a weak team that times its trials well, against none: mean TSR edge gained": {
+  "value": "−2.1 pts/yr",
+  "target": "−1.0 pts/yr to +1.0 pts/yr",
+  "ok": false
+ },
  "Investor Day: realistic targets over always stretch, mean TSR edge gained": {
   "value": "+3.7 pts/yr",
   "target": ">= +0.0 pts/yr",
