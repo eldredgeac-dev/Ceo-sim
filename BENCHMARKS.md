@@ -232,8 +232,8 @@ These are places where a target departs from the research or the research is not
 - Ventures with a weak team (GAME_DESIGN.md §5.3): the design now says they roughly break even when the trials are timed well, with one new
   check for it. "Timed well" picks, for each trial, the way worth most on the odds and values the screen shows. Nothing in the game changed,
   and the check with trials as planned stays (≤ 0). Over 300 games, mean edge against no ventures in points a year (± standard error):
-  timed well +0.2 ± 0.3, as planned −0.4 ± 0.3. Judge the new check on the full report: over the quick run's 40 games the error is about
-  0.8, and those seeds happen to read −2.1.
+  timed well +0.2 ± 0.3, as planned −0.4 ± 0.3. Over 40 games the error is about 0.8, so the quick run plays 200 games for both
+  weak-team checks (error about 0.35).
 - When to test a venture (GAME_DESIGN.md §5.3): one new check, that no way of timing the trial dominates. No existing target or number changed.
   Always one way against as planned, ventures all tenure from the first quarter, 200 games each, mean edge in points a year (± standard error):
   strong team, early +1.0 ± 0.3 and late −1.6 ± 0.3; weak team, early −1.0 ± 0.3 and late +0.6 ± 0.3. With a single venture the differences

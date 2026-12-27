@@ -23,7 +23,7 @@ import {
   type GameSummary,
 } from './harness';
 import { BENCHMARKS, FUTURE_TARGETS, fmtBench, passes, rangeText } from './benchmarks';
-import { edgeRuns, playerReport, type PlayResult, type PlayStats } from './players';
+import { edgeRuns, playerReport, weakVentureRuns, type PlayResult, type PlayStats } from './players';
 import { percentile, mean, stdev } from '../engine/metrics';
 
 function arg(name: string, fallback: string): string {
@@ -52,11 +52,15 @@ const common = {
 // Extra seeds for the edges over the rivals, which need more games than the same-seed comparisons. Quick runs skip them.
 const edgeGames = Math.max(playerGames, Number(arg('edge-games', playerGames >= 300 ? '1000' : '0')));
 
+// The same for the weak-team venture checks: a quick run asks for more of them than of the rest.
+const weakGames = Math.max(playerGames, Number(arg('weak-games', '0')));
+
 // A worker process plays every Quick Play bot on its own slice of the seeds and sends the games back.
 if (process.argv.includes('--slice')) {
   const [from, n] = arg('slice', '').split(':').map(Number) as [number, number];
   const done = new Map<string, PlayResult[]>();
-  if (process.argv.includes('--edges')) for (const [name, rs] of edgeRuns(Array.from({ length: n }, (_, i) => from + i))) done.set(name, rs);
+  const extra = process.argv.includes('--edges') ? edgeRuns : process.argv.includes('--weak') ? weakVentureRuns : null;
+  if (extra) for (const [name, rs] of extra(Array.from({ length: n }, (_, i) => from + i))) done.set(name, rs);
   else playerReport(n, from, done);
   await new Promise<void>((ok) => process.send!([...done], () => ok()));
   process.exit(0);
@@ -91,7 +95,11 @@ async function playAll(first: number, count: number, ...flags: string[]): Promis
 }
 
 const t0 = Date.now();
-const playing = playAll(seedBase, playerGames).then(async (done) => [done, await playAll(seedBase + playerGames, edgeGames - playerGames, '--edges')] as const);
+const playing = playAll(seedBase, playerGames).then(async (done) => {
+  const edges = await playAll(seedBase + playerGames, edgeGames - playerGames, '--edges');
+  const weak = await playAll(seedBase + playerGames, weakGames - playerGames, '--weak');
+  return [done, new Map([...edges, ...weak])] as const;
+});
 const results = runBatch(ALL_STRATEGIES, { ...common, quarters });
 const probes = runBatch(PROBES, { ...common, quarters, legacyQuarters: 0 });
 const earlyExit = runBatch(ALL_STRATEGIES, { ...common, quarters: EARLY_EXIT_QUARTERS });
