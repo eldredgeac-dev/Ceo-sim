@@ -859,7 +859,8 @@ export function playerReport(games: number, seedBase: number, done: Map<string, 
   const exitSet = [{ name: 'Keep every unit', rs: ref.rs }, ...(['sell', 'spin', 'ipo'] as const).map((r) => run({ ...deliberate({ name: `Consumer in Year 2: ${r}` }), exits: leaveUnit(() => 'consumer', r, true) }))];
   const teamed = (team: 'strong' | 'weak') => [run({ ...deliberate({ name: `No ventures, ${team} team` }), start: { team } }), run(venturePlayer(`New ventures, ${team} team`, { start: { team } }))];
   const strongSet = teamed('strong');
-  const weakSet = teamed('weak');
+  // The weak team also plays with each trial timed on what the screen shows: that should bring ventures back to about even.
+  const weakSet = [...teamed('weak'), run(venturePlayer('New ventures, weak team, trials timed well', { start: { team: 'weak' }, trial: 'read' }))];
   const ventureSet = [{ name: 'No ventures', rs: ref.rs }, run(venturePlayer('Ventures at even odds or better', { odds: 0.5 })), run(venturePlayer('Every venture it can', {}))];
   // Timing the trial: the same ventures, always tested early, always as planned, always a quarter late.
   const trialSet = [{ name: 'Trial as planned', rs: ventureSet[2]!.rs }, ...(['early', 'late'] as const).map((trial) => run(venturePlayer(trial === 'early' ? 'Trial always early' : 'Trial always a quarter late', { trial })))];
@@ -899,6 +900,7 @@ export function playerReport(games: number, seedBase: number, done: Map<string, 
     allDealsWin: headToHead(allDeals.rs, ref.rs),
     venturesStrongEdge: ventureEdge(strongSet),
     venturesWeakEdge: ventureEdge(weakSet),
+    venturesWeakTimedEdge: ventureEdge([weakSet[0]!, weakSet[2]!]),
     trialDominant: dominantOf(trialSet) ? 1 : 0,
     exitDominant: dominantOf(exitSet) ? 1 : 0,
     dayStretchEdge: playStats('', ref.rs).meanEdge - playStats('', dayRules[0]!.rs).meanEdge,

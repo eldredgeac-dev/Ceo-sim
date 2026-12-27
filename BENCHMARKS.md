@@ -153,7 +153,8 @@ programs, how often it buys companies, or how it sets Investor Day targets.
 | Leaving a unit: ways that dominate (keep, sell, spin off, list part) | 0 | Unsourced: design target (§7.4) |
 | Timing a venture's trial: ways that dominate (always early, as planned, always a quarter late) | 0 | Unsourced: design target (§5.3) |
 | New ventures with a strong team, against none: mean TSR edge gained | ≥ 0.5 pts/yr | Unsourced: design target (§5.3, worth it with a strong CTO) |
-| New ventures with a weak team, against none: mean TSR edge gained | ≤ 0 | Unsourced: design target (§5.3, a loser with a weak CTO) |
+| New ventures with a weak team, against none: mean TSR edge gained | ≤ 0 | Unsourced: design target (§5.3, a loser with a weak CTO when trials go as planned) |
+| New ventures with a weak team that times its trials well, against none: mean TSR edge gained | −1 to +1 pts/yr | Unsourced: design target (§5.3, roughly breaks even) |
 | Investor Day: realistic targets over always stretch, and over always conservative, mean TSR edge gained | ≥ 0 each | Unsourced: design target (§10) |
 | Investor Day: "always stretch" or "always conservative" dominates | none | Unsourced: design target (§10) |
 
@@ -228,6 +229,11 @@ These are places where a target departs from the research or the research is not
 
 ## Change log
 
+- Ventures with a weak team (GAME_DESIGN.md §5.3): the design now says they roughly break even when the trials are timed well, with one new
+  check for it. "Timed well" picks, for each trial, the way worth most on the odds and values the screen shows. Nothing in the game changed,
+  and the check with trials as planned stays (≤ 0). Over 300 games, mean edge against no ventures in points a year (± standard error):
+  timed well +0.2 ± 0.3, as planned −0.4 ± 0.3. Judge the new check on the full report: over the quick run's 40 games the error is about
+  0.8, and those seeds happen to read −2.1.
 - When to test a venture (GAME_DESIGN.md §5.3): one new check, that no way of timing the trial dominates. No existing target or number changed.
   Always one way against as planned, ventures all tenure from the first quarter, 200 games each, mean edge in points a year (± standard error):
   strong team, early +1.0 ± 0.3 and late −1.6 ± 0.3; weak team, early −1.0 ± 0.3 and late +0.6 ± 0.3. With a single venture the differences

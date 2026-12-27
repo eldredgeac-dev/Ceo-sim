@@ -283,6 +283,9 @@ offers three at a time, in its own order. A venture takes a management slot, and
   The change is a share of the risk, so waiting helps a shaky idea most and a safe one loses little by going early. Late in a tenure, or with
   another idea to start, a quarter is worth more. You can't wait past the last quarter it could launch, and waiting breaks a promise to the
   Street that it would be done sooner. The CTO says what they would do. The trial's luck is drawn once, so all three ways face the same roll.
+- **Who it pays for.** With a strong team, ventures are worth it. With a weak team they lose when every trial goes ahead as planned, and
+  roughly break even when each trial is timed well, on the odds and values the screen shows. Good timing makes up for a weak team; it
+  doesn't turn ventures into a winner. `BENCHMARKS.md` (Strategy depth) checks all three.
 - **A failure** is written off: the work so far, and about $100M to shut it down (a one-time charge, outside adjusted EPS).
 - **The Street pays for hope:** a quarter of what a young unit would be worth before the trial and three quarters after it, times your credibility.
   A failure takes it back.
