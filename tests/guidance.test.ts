@@ -5,10 +5,17 @@ import { guidanceOutlook, guideVerdict, missCost, phi, reachChance } from '../ga
 import { epsSurprise, guideCall, guideCallCredibility, versus } from '../engine/street';
 import { dollars } from '../game/format';
 import { defaultStreetParams as SP } from '../data/industrial';
-import { deliberate, runPlayer } from '../bots/players';
+
+const seeds = Array.from({ length: 30 }, (_, i) => 1 + i);
+const played = new Map<GuideId, ReturnType<typeof playAll>>();
+/** Two tests read the same tenures: play them once. */
+function play(guide: GuideId) {
+  if (!played.has(guide)) played.set(guide, playAll(guide));
+  return played.get(guide)!;
+}
 
 /** Play tenures guiding one way every quarter; collect how the guides read and how often they were beaten. */
-function play(guide: GuideId, seeds: number[]) {
+function playAll(guide: GuideId) {
   const reads = { raise: 0, hold: 0, cut: 0 };
   let predicted = 0;
   let beaten = 0;
@@ -35,8 +42,6 @@ function play(guide: GuideId, seeds: number[]) {
 }
 
 describe('guidance (the call is guidance only)', () => {
-  const seeds = Array.from({ length: 30 }, (_, i) => 1 + i);
-
   it('the analyst Q&A is switched off', () => {
     expect(CALL_QA).toBe(false);
     const s = openCall(newSession(3));
@@ -70,13 +75,13 @@ describe('guidance (the call is guidance only)', () => {
 
   it('the shown odds of beating a guide match how often it is beaten', () => {
     for (const g of ['conservative', 'plan'] as GuideId[]) {
-      const x = play(g, seeds);
+      const x = play(g);
       expect(Math.abs(x.predicted - x.beaten)).toBeLessThan(0.06);
     }
   }, 60_000);
 
   it('guiding at your usual cushion mostly reads as a hold, not a free raise every quarter', () => {
-    const { reads } = play('conservative', seeds);
+    const { reads } = play('conservative');
     const n = reads.raise + reads.hold + reads.cut;
     expect(reads.hold / n).toBeGreaterThan(0.5);
     expect(reads.raise / n).toBeLessThan(0.4);
@@ -137,15 +142,4 @@ describe('guidance (the call is guidance only)', () => {
       expect(Math.sign(epsSurprise(a, b)) === versus(a, b)).toBe(true);
     }
   });
-
-  it('bot check: guiding on the CFO’s read clearly beats always guiding conservatively', () => {
-    // 240 games: the gain runs from 0.2 to 1.4 points a year between sets of 120, against a bar of 0.4.
-    const games = Array.from({ length: 240 }, (_, i) => 1 + i);
-    const read = runPlayer(deliberate(), games);
-    const fixed = runPlayer(deliberate({ guide: 'conservative' }), games);
-    const wins = read.filter((x, i) => x.player > fixed[i]!.player).length / games.length;
-    const gain = read.reduce((a, x, i) => a + x.edge - fixed[i]!.edge, 0) / games.length;
-    expect(wins).toBeGreaterThan(0.55);
-    expect(gain).toBeGreaterThan(0.004);
-  }, 240_000);
 });

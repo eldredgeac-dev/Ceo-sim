@@ -92,7 +92,7 @@ bots/     4 engine strategies + 2 lever probes, batch harness, benchmarks check,
           players.ts: game-level players (deliberate, autopilot, random, fixed positions, simple rules,
           fixed workforce plans, hiring strategies, unit postures)
 tests/    unit tests: accounting identities, engine levers, attribution, game session, chart, core pass 2, M2 call,
-          the playtest fixes (known-issues.test.ts), M3 workforce (workforce.test.ts),
+          the playtest fixes (known-issues.test.ts), M3 workforce (workforce.test.ts; the long bot checks are in *-bots.test.ts),
           M4 executive team (execs.test.ts), business units and bridges (bu.test.ts),
           choices to EPS to the stock (choices.test.ts), the core pass before M5 (core-pass.test.ts),
           R&D into new units (ventures.test.ts), freshness, integration load and Investor Day (strategy-depth.test.ts),

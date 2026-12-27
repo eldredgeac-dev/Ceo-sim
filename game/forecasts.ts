@@ -193,23 +193,27 @@ interface Truth {
   pass: Preview;
   with: Record<string, Preview>;
 }
-const truthCache = new WeakMap<object, Map<string, Truth>>();
+const truthCache = new WeakMap<object, { reads: Map<string, Truth>; pass: Map<string, Preview> }>();
 
 function truthOf(s: Session, card: CardState, options: string[]): Truth {
   let byState = truthCache.get(s.state);
   if (!byState) {
-    byState = new Map();
+    byState = { reads: new Map(), pass: new Map() };
     truthCache.set(s.state, byState);
   }
-  const key = `${card.id}|${JSON.stringify(s.orders)}|${JSON.stringify(s.plan)}|${JSON.stringify(s.postures)}|${ROLES.map((r) => s.team.seats[r].id).join(',')}|${JSON.stringify(s.teamOrders)}|${s.cards.map((c) => c.id).join(',')}`;
-  const hit = byState.get(key);
+  const briefing = `${JSON.stringify(s.orders)}|${JSON.stringify(s.plan)}|${JSON.stringify(s.postures)}|${ROLES.map((r) => s.team.seats[r].id).join(',')}|${JSON.stringify(s.teamOrders)}|${s.cards.map((c) => c.id).join(',')}`;
+  const key = `${card.id}|${briefing}`;
+  const hit = byState.reads.get(key);
   if (hit) return hit;
   // Other cards as dealt: the read of one card doesn't move when you decide another.
   const dealt = s.cards.map((c) => (c.id === card.id ? c : { ...c, choice: null, by: undefined }));
   const set = (choice: string) => dealt.map((c) => (c.id === card.id ? { ...c, choice } : c));
-  const t: Truth = { pass: forecast(s, set('pass')), with: {} };
+  // An undecided card plays as a pass, so passing on this one is the same quarter whichever card you read.
+  let pass = byState.pass.get(briefing);
+  if (!pass) byState.pass.set(briefing, (pass = forecast(s, set('pass'))));
+  const t: Truth = { pass, with: {} };
   for (const o of options) t.with[o] = forecast(s, set(o));
-  byState.set(key, t);
+  byState.reads.set(key, t);
   return t;
 }
 
