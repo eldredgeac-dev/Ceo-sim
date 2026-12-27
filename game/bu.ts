@@ -260,15 +260,16 @@ export function bookNow(s: Pick<Session, 'book' | 'postures' | 'quarter' | 'stat
 }
 
 /** A unit's budgets this quarter, a step closer to its posture's. */
-function budgetStep(b: BuState): Record<BudgetKey, number> {
-  const def = postureDef(b.posture);
-  return Object.fromEntries(BUDGET_KEYS.map((k) => [k, Math.abs(def[k] - b.budget[k]) < 0.005 ? def[k] : b.budget[k] + BUDGET_SPEED * (def[k] - b.budget[k])])) as Record<BudgetKey, number>;
+function budgetStepOf(b: BuState, k: BudgetKey): number {
+  const goal = postureDef(b.posture)[k];
+  return Math.abs(goal - b.budget[k]) < 0.005 ? goal : b.budget[k] + BUDGET_SPEED * (goal - b.budget[k]);
 }
+const budgetStep = (b: BuState) => Object.fromEntries(BUDGET_KEYS.map((k) => [k, budgetStepOf(b, k)])) as Record<BudgetKey, number>;
 
 /** Standing orders with the postures' budgets on top. */
 export function withPostures(policy: Policy, book: BuBook): Policy {
   const mul = (m: Record<string, number>, k: BudgetKey) =>
-    Object.fromEntries(Object.entries(m).map(([id, x]) => [id, x * (book[id] ? budgetStep(book[id]!)[k] : 1)]));
+    Object.fromEntries(Object.entries(m).map(([id, x]) => [id, x * (book[id] ? budgetStepOf(book[id]!, k) : 1)]));
   return { ...policy, rd: mul(policy.rd, 'rd'), capex: mul(policy.capex, 'capex'), sales: mul(policy.sales, 'marketing') };
 }
 

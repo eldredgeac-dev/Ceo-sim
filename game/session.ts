@@ -8,7 +8,7 @@ import { industrialCompany, defaultEngineParams, defaultStreetParams } from '../
 import { operateQuarter } from '../engine/accounting';
 import { generateShockPath, zeroShocks } from '../engine/macro';
 import { clamp, netDebt, restatedEps, ttmEbitda } from '../engine/metrics';
-import { DEFAULT_SANDBAG, createCompany, launchEffect, playQuarter, quarterGuidance } from '../engine/sim';
+import { DEFAULT_SANDBAG, createCompany, launchEffect, playQuarter, quarterGuidance, reportQuarter } from '../engine/sim';
 import { formConsensus, guideRead } from '../engine/street';
 import { Rng } from '../engine/rng';
 import type { CompanyState, Decisions, PeriodPoint, QuarterRecord, QuarterShocks } from '../engine/types';
@@ -497,17 +497,18 @@ export function streetSetup(state: CompanyState, decisions: Decisions) {
   return { guidance, consensus, revenueEstimate: forecast.income.revenue };
 }
 
+/** Investor Day's part of a quarter's decisions. */
+function withDay(d: Decisions, day: DayBook, credibility: number): Decisions {
+  return { ...d, extras: { ...d.extras, investorDay: dayTurns(day), credibility: (d.extras?.credibility ?? 0) + credibility } };
+}
+
 /**
- * Play the quarter with the player's choices; everything else on autopilot. The rivals play too.
- * `call` is the earnings call that closes it (guidance, tone, answers); without one, the autopilot
- * guides at the standing cushion and sticks to the prepared remarks.
+ * Everything about closing a quarter that happens before the earnings call, so it can't depend on what is
+ * said there. The call screen closes the quarter once per guide: this part is worked out once for all of them.
  */
-export function closeQuarter(s: Session, call?: CallLog): Session {
-  if (s.phase !== 'briefing') return s;
-  const { decisions, policy, book, fx, people } = resolveCards(s);
-  const callLog: CallLog = { ...(call ?? defaultCall(policy.sandbag)) };
-  decisions.call = callInput(callLog);
-  policy.sandbag = guideDef(callLog.guide).sandbag;
+function playedBeforeCall(s: Session) {
+  const resolved = resolveCards(s);
+  const { decisions, fx } = resolved;
   const { revenueEstimate } = streetSetup(s.state, decisions);
   const rng = new Rng(s.seed * 4099 + s.quarter * 7333 + 17);
 
@@ -534,9 +535,29 @@ export function closeQuarter(s: Session, call?: CallLog): Session {
   const said = announce(s);
   const ex = decisions.extras;
   const told = { ...said, day: ex?.deals?.length || ex?.exits?.length ? restateDay(said.day, s.state, transact(s.state, ex, ENGINE).state, s.quarter) : said.day };
+  // The quarter's own results: the Street reacts to the call only after them.
+  const reported = reportQuarter(s.state, withDay(decisions, told.day, told.credibility), shocks, ENGINE);
+  return { resolved, revenueEstimate, rivals, sector, shocks, told, reported };
+}
+type Played = ReturnType<typeof playedBeforeCall>;
+/** Kept from opening the call to closing it. A loaded save has none, and works it out again. */
+const playedAtCall = new WeakMap<Session, Played>();
+
+/**
+ * Play the quarter with the player's choices; everything else on autopilot. The rivals play too.
+ * `call` is the earnings call that closes it (guidance, tone, answers); without one, the autopilot
+ * guides at the standing cushion and sticks to the prepared remarks.
+ */
+export function closeQuarter(s: Session, call?: CallLog, played?: Played): Session {
+  if (s.phase !== 'briefing') return s;
+  const { resolved, revenueEstimate, rivals, sector, shocks, told, reported } = played ?? playedBeforeCall(s);
+  const { book, fx, people } = resolved;
+  const callLog: CallLog = { ...(call ?? defaultCall(resolved.policy.sandbag)) };
+  // Copies: `played` is shared by every guide the call offers.
+  const decisions: Decisions = { ...resolved.decisions, call: callInput(callLog) };
+  const policy: Policy = { ...resolved.policy, sandbag: guideDef(callLog.guide).sandbag };
   const street = (day: DayBook, credibility: number) => {
-    const extras = { ...decisions.extras, investorDay: dayTurns(day), credibility: (decisions.extras?.credibility ?? 0) + credibility };
-    return playQuarter(s.state, { ...decisions, extras }, shocks, ENGINE, STREET, { surprise: sector });
+    return playQuarter(s.state, withDay(decisions, day, credibility), shocks, ENGINE, STREET, { surprise: sector, reported });
   };
   let out = street(told.day, told.credibility);
   const day = settle(told.day, [...s.records, out.record].slice(-4), s.quarter);
@@ -658,8 +679,10 @@ export function openCall(s0: Session): Session {
   if (s0.phase !== 'briefing') return s0;
   // Undecided cards go to the lead exec; free strategy slots to the COO (if allowed).
   const s = delegate(s0);
+  const played = playedBeforeCall(s);
+  playedAtCall.set(s, played);
   const options: GuideOption[] = GUIDE_IDS.map((id) => {
-    const r = closeQuarter(s, { ...defaultCall(0), guide: id }).records.at(-1)!;
+    const r = closeQuarter(s, { ...defaultCall(0), guide: id }, played).records.at(-1)!;
     return {
       id,
       sandbag: guideDef(id).sandbag,
@@ -670,14 +693,14 @@ export function openCall(s0: Session): Session {
       move: r.sentimentMove.guidance ?? 0,
     };
   });
-  const provisional = closeQuarter(s);
+  const provisional = closeQuarter(s, undefined, played);
   return { ...provisional, phase: 'call', call: { from: s, options } };
 }
 
 /** Close the call with the player's guidance, tone and answers. */
 export function finishCall(s: Session, call: CallLog): Session {
   if (s.phase !== 'call' || !s.call) return s;
-  return closeQuarter(s.call.from, call);
+  return closeQuarter(s.call.from, call, playedAtCall.get(s.call.from));
 }
 
 /**

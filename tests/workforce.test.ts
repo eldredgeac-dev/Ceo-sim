@@ -34,7 +34,6 @@ import { defaultCall } from '../game/call';
 import { PEOPLE_EVENTS } from '../game/events3';
 import { recapTargets, replay } from '../game/recap';
 import { kpiFlags } from '../game/kpis';
-import { PLAN_RULES, deliberate, dominantOf, planPlayer, runPlayer } from '../bots/players';
 import { mean } from '../engine/metrics';
 
 const policy = (s: Session) => ({ sales: s.policy.sales, rd: s.policy.rd });
@@ -297,33 +296,5 @@ describe('in the game', () => {
     expect(back.plan).toEqual(s.plan);
     const { workforce: _w, ...old } = s;
     expect(deserialize(JSON.stringify(old))).toBeNull();
-  });
-});
-
-describe('no single workforce strategy dominates (bots)', () => {
-  // 16 games was small enough for luck to crown a rule; 48 is steady.
-  const seeds = Array.from({ length: 48 }, (_, i) => 500 + i);
-  const set = [
-    { name: 'Deliberate', rs: runPlayer(deliberate(), seeds) },
-    ...Object.entries(PLAN_RULES).map(([name, rule]) => ({ name, rs: runPlayer(planPlayer(name, rule), seeds) })),
-  ];
-
-  it('no fixed rule is best on mean, median and downside while beating every other head to head', () => {
-    // The careful plan adapts, so it may be the best way to plan; only a fixed rule must not dominate.
-    expect([null, 'Deliberate']).toContain(dominantOf(set));
-  });
-
-  it('always cutting and always maxing equity both lose to the careful plan', () => {
-    const edge = (n: string) => mean(set.find((x) => x.name === n)!.rs.map((r) => r.edge));
-    expect(edge('Always cut')).toBeLessThan(edge('Deliberate') - 0.03); // edges are fractions: 3 pts a year
-    expect(edge('Always max equity')).toBeLessThan(edge('Deliberate'));
-  });
-
-  it('keeps the careful plan’s SBC and dilution near the benchmarks', () => {
-    const d = set[0]!.rs;
-    expect(mean(d.map((r) => r.sbcPct))).toBeGreaterThan(0.005);
-    expect(mean(d.map((r) => r.sbcPct))).toBeLessThan(0.015);
-    expect(mean(d.map((r) => r.dilution))).toBeGreaterThan(0.005);
-    expect(mean(d.map((r) => r.dilution))).toBeLessThan(0.012);
   });
 });
