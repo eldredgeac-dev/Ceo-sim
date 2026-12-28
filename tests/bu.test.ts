@@ -7,7 +7,8 @@ import { playQuarter } from '../engine/sim';
 import type { PeriodPoint } from '../engine/types';
 import { zeroShocks } from '../engine/macro';
 import { breathe } from './breathe';
-import { deliberate, playGame, POSTURE_RULES, runPlayer, dominantOf } from '../bots/players';
+import { deliberate, playGame, POSTURE_RULES, dominantOf } from '../bots/players';
+import { playAll } from './play';
 import { PERIODS, bridgeEnds, epsView, revenueView, roundToSum } from '../game/bridges';
 import { POSTURES, buAdvice, buStats, isReviewQuarter, postureFit, posturesOf, stageOf, type Posture } from '../game/bu';
 import { analystQuestions, defaultCall, lowQuality } from '../game/call';
@@ -315,7 +316,7 @@ describe('unit postures', () => {
   it('no fixed posture pattern dominates (small sample; the balance report runs it at full size)', async () => {
     const set: Parameters<typeof dominantOf>[0] = [];
     for (const [name, rule] of Object.entries(POSTURE_RULES)) {
-      set.push({ name, rs: runPlayer(deliberate({ name, postures: rule }), Array.from({ length: 40 }, (_, i) => 900 + i)) });
+      set.push({ name, rs: await playAll(deliberate({ name, postures: rule }), Array.from({ length: 40 }, (_, i) => 900 + i)) });
       await breathe();
     }
     expect(dominantOf(set)).toBeNull();

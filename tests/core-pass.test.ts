@@ -1,6 +1,6 @@
 /** The core pass before M5: programs that pay back, guidance worth reading, a people plan on demand, a leaner deck. */
 import { beforeAll, describe, expect, it } from 'vitest';
-import { deliberate, runPlayer } from '../bots/players';
+import { deliberate } from '../bots/players';
 import { GUIDE_DOWN_WEIGHT, fairValuePerShare, formConsensus, versus } from '../engine/street';
 import { BENCHED_CORE } from '../game/cards';
 import { BENCHED, DRAWABLE, SITUATION_DEFS } from '../game/consequences';
@@ -10,7 +10,7 @@ import { FRESH_QUARTERS, INITIATIVES, freshness, withOrders, type Initiative } f
 import { withLedger } from '../game/ledger';
 import { paidBackAt, programCase, programToDate } from '../game/payback';
 import { STREET, TENURE_QUARTERS, comingSurprise, newSession, openCall, planCalls, startNextQuarter, closeQuarter, finishCall, type Session } from '../game/session';
-import { playTo } from './play';
+import { playAll, playTo } from './play';
 
 const seeds = (n: number, from = 1) => Array.from({ length: n }, (_, i) => from + i);
 
@@ -178,10 +178,10 @@ describe('a levered company that still earns keeps some value', () => {
 });
 
 describe('programs matter', () => {
-  it('a careful player with programs beats the same player without them', () => {
+  it('a careful player with programs beats the same player without them', async () => {
     // 40 games swing by about 8 points of win rate, too much to judge a 55% bar.
-    const with_ = runPlayer(deliberate(), seeds(100));
-    const without = runPlayer({ ...deliberate(), orders: () => ({ start: [], scale: [], kill: [] }) }, seeds(100));
+    const with_ = await playAll(deliberate(), seeds(100));
+    const without = await playAll({ ...deliberate(), orders: () => ({ start: [], scale: [], kill: [] }) }, seeds(100));
     expect(with_.filter((r, i) => r.edge > without[i]!.edge).length / 100).toBeGreaterThan(0.55);
   }, 540_000);
 });

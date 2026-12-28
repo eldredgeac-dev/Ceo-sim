@@ -1,6 +1,7 @@
 /** The workforce rules played over whole careers, in a file of its own because it is one of the longest. */
 import { beforeAll, describe, expect, it } from 'vitest';
-import { PLAN_RULES, deliberate, dominantOf, planPlayer, runPlayer } from '../bots/players';
+import { PLAN_RULES, deliberate, dominantOf, planPlayer } from '../bots/players';
+import { playAll } from './play';
 import { mean } from '../engine/metrics';
 import { breathe } from './breathe';
 
@@ -11,7 +12,7 @@ describe('no single workforce strategy dominates (bots)', () => {
   // Played here, not while the file loads: vitest's timings leave loading out, which hid how long this takes.
   beforeAll(async () => {
     for (const p of [deliberate(), ...Object.entries(PLAN_RULES).map(([name, rule]) => planPlayer(name, rule))]) {
-      set.push({ name: p.name, rs: runPlayer(p, seeds) });
+      set.push({ name: p.name, rs: await playAll(p, seeds) });
       await breathe();
     }
   }, 1_800_000);

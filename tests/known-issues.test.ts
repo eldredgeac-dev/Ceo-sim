@@ -12,7 +12,8 @@ import { CARD_DEFS, PRICE_IN_LINE, cardView, isCore, openingBrief, rdFlagContext
 import { SITUATION_DEFS } from '../game/consequences';
 import { kpiFlags } from '../game/kpis';
 import { RIVAL_PROGRESS, newRivals, stepRivals } from '../game/rivals';
-import { autopilot, deliberate, headToHead, positional, random, runPlayer } from '../bots/players';
+import { autopilot, deliberate, headToHead, positional, random } from '../bots/players';
+import { playAll } from './play';
 import {
   TENURE_QUARTERS,
   choose,
@@ -118,19 +119,19 @@ describe('2. deliberate play beats the rivals; autopilot, random and fixed rules
 
   it('over the same worlds, deliberate play beats autopilot, random play and the first option everywhere', async () => {
     const seeds = Array.from({ length: 60 }, (_, i) => 700 + i);
-    const d = runPlayer(deliberate(), seeds);
+    const d = await playAll(deliberate(), seeds);
     const mean = (rs: { edge: number }[]) => rs.reduce((a, r) => a + r.edge, 0) / rs.length;
     expect(mean(d)).toBeGreaterThan(0);
     for (const p of [autopilot, random, positional(0, 'First')]) {
       await breathe();
-      const rs = runPlayer(p, seeds);
+      const rs = await playAll(p, seeds);
       expect(headToHead(d, rs), p.name).toBeGreaterThanOrEqual(0.6);
       expect(mean(rs), p.name).toBeLessThan(mean(d));
     }
     await breathe();
     // Autopilot is only as good as the team running it (M4): a weak team loses to the rivals, a strong one roughly keeps up.
-    const weak = mean(runPlayer({ ...autopilot, start: { team: 'weak' } }, seeds));
-    const strong = mean(runPlayer({ ...autopilot, start: { team: 'strong' } }, seeds));
+    const weak = mean(await playAll({ ...autopilot, start: { team: 'weak' } }, seeds));
+    const strong = mean(await playAll({ ...autopilot, start: { team: 'strong' } }, seeds));
     expect(weak).toBeLessThan(-0.02);
     expect(strong).toBeGreaterThan(weak);
     expect(strong).toBeLessThan(mean(d) + 0.03);

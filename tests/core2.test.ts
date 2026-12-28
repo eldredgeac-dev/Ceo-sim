@@ -16,6 +16,7 @@ import {
   startNextQuarter,
   type Session,
 } from '../game/session';
+import { breathe } from './breathe';
 
 /** A seeded tenure with random choices; returns the session and the cards dealt each quarter. */
 function randomTenure(seed: number): { s: Session; dealt: { kind: string; drawn: boolean }[][] } {
@@ -151,10 +152,11 @@ describe('strategic initiatives', () => {
     expect(sga(kept) - sga(killed)).toBeGreaterThan(before);
   });
 
-  it('a completed initiative beats the no-initiative path in most seeds, but not always', () => {
+  it('a completed initiative beats the no-initiative path in most seeds, but not always', async () => {
     const seeds = Array.from({ length: 48 }, (_, i) => i + 1);
     const base = new Map(seeds.map((seed) => [seed, wealth(autopilot(seed))]));
     for (const d of INITIATIVES) {
+      await breathe();
       let done = 0;
       let wins = 0;
       for (const seed of seeds) {

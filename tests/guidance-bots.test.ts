@@ -1,6 +1,7 @@
 /** The longest check in the suite, in a file of its own so the other guidance tests run beside it. */
 import { describe, expect, it } from 'vitest';
-import { deliberate, runPlayer, type PlayResult, type Player } from '../bots/players';
+import { deliberate, type PlayResult, type Player } from '../bots/players';
+import { playAll } from './play';
 import { breathe } from './breathe';
 
 describe('guidance is worth reading, over whole careers', () => {
@@ -10,7 +11,7 @@ describe('guidance is worth reading, over whole careers', () => {
     const play = async (p: Player) => {
       const out: PlayResult[] = [];
       for (let i = 0; i < games.length; i += 40) {
-        out.push(...runPlayer(p, games.slice(i, i + 40)));
+        out.push(...await playAll(p, games.slice(i, i + 40)));
         await breathe();
       }
       return out;
