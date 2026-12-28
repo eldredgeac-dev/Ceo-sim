@@ -557,13 +557,15 @@ export const payoffMultiple = (a: Initiative) => a.luck * (a.scale > 1 ? SCALE_P
 
 /** Unit programs were priced for a unit half the company's size; the average unit is now a third of it. */
 const UNIT_COST = 0.7;
-const programSize = (s: Session, unitId?: string) => (unitId ? UNIT_COST * unitCostScale(s, unitId) : 1);
+/** New ventures cost what their own numbers say. */
+const VENTURE_COST = 0.75;
+const programSize = (s: Session, defId: string, unitId?: string) => (unitId ? (isVenture(defId) ? VENTURE_COST : UNIT_COST) * unitCostScale(s, unitId) : 1);
 
 /** Cost of one quarter of the program ($M). */
 export function quarterCost(s: Session, a: Initiative, k: number): { opex: number; capex: number } {
   const def = programOf(a);
   const scaled = a.scale > 1 && a.scaledAt !== undefined && s.quarter >= a.scaledAt ? SCALE_COST : 1;
-  const size = programSize(s, a.unitId);
+  const size = programSize(s, a.defId, a.unitId);
   let opex = sized(s, def.perQuarter * size) * scaled;
   // The extra quarter is paid for when you order it: two quarters before the trial it buys.
   if (a.trial === 'late' && k === gateOf(def) - 2) opex *= EXTRA_COST;
@@ -718,7 +720,7 @@ export function initiativeTitle(a: Initiative): string {
 
 /** Plan costs ($M) of a program at today's size: up front, each quarter, any capex, and the running total. */
 export function planCost(s: Session, def: InitiativeDef, unitId?: string): { upfront: number; perQuarter: number; opex: number; capex: number } {
-  const size = programSize(s, unitId);
+  const size = programSize(s, def.id, unitId);
   const upfront = sized(s, def.upfront * size);
   const perQuarter = sized(s, def.perQuarter * size);
   return { upfront, perQuarter, opex: upfront + perQuarter * def.duration, capex: def.capex ? sized(s, def.capex.amount * size) : 0 };
