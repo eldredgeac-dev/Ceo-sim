@@ -19,6 +19,8 @@ export default defineConfig({
   test: {
     include: ['tests/**/*.test.ts'],
     setupFiles: ['tests/breathe.ts'],
+    // Whole-game tests take about 5 s when every core is busy. This only catches a test that hangs.
+    testTimeout: 20_000,
     hookTimeout: 60_000,
     maxWorkers: '100%', // vitest keeps one core back for itself, but it has almost nothing to do
     sequence: { sequencer: SlowestFirst },

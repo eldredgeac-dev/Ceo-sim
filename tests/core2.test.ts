@@ -48,7 +48,7 @@ const wealth = (s: Session) => s.state.tsrUnits * s.state.street.price;
 
 describe('situational deck: variety and caps', () => {
   const games = Array.from({ length: 30 }, (_, i) => randomTenure(100 + i));
-  const situations = (d: { kind: string; drawn: boolean }[]) => d.filter((c) => !isCore(c.kind));
+  const situations = (d: { kind: string; drawn: boolean }[]) => d.filter((c) => !isCore(c.kind) && c.kind !== 'earlyWarning'); // a warning comes when it comes, outside the deck's caps
 
   it('has about 50 situational cards across 8 balanced categories', () => {
     const kinds = Object.keys(DRAWABLE);
@@ -100,7 +100,9 @@ describe('situational deck: variety and caps', () => {
     for (const { dealt } of games) {
       const kinds = dealt.flatMap((d) => situations(d).map((c) => c.kind));
       expect(new Set(kinds.map(categoryOf)).size).toBeGreaterThanOrEqual(6);
-      expect(new Set(kinds).size).toBeGreaterThanOrEqual(15);
+      // Each warning is another trouble, and each offer is for another of your leaders.
+      const people = dealt.flat().filter((c) => c.kind === 'earlyWarning' || c.kind === 'raid').length;
+      expect(new Set(kinds.filter((k) => k !== 'raid')).size + people).toBeGreaterThanOrEqual(15);
     }
   });
 });

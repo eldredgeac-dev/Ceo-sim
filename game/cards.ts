@@ -2,6 +2,7 @@
  * Decision cards (design doc §3: at most 5 a quarter; M1 deals 3). Each card maps to an engine
  * lever. Standing orders change the autopilot's policy; one-offs change only this quarter.
  */
+import { earlyWarning } from './surprises';
 import { unitDef } from './units';
 import { spareCashOf } from './treasury';
 import { RATE_OUTLOOK, maturing } from './capital';
@@ -574,8 +575,13 @@ export function drawCards(s: Session, due: CardState[] = []): CardState[] {
   const cards: CardState[] = s.quarter === 0 ? [] : s.quarter === OPENING_QUARTER && !s.start ? [opening] : bondsDue > 0 ? [{ id: `${s.quarter}-refinance`, kind: 'refinance', choice: null, amount: bondsDue }] : core[0]?.fresh ? [core[0].c] : [];
 
   // The situation: a consequence that came due first, then a rival after one of your leaders, else a weighted draw under the caps.
+  const slots0 = s.quarter === 0 ? 1 : CARDS_PER_QUARTER - cards.length;
+  const events = due.slice(0, slots0);
+  // Someone with bad news gets in before a routine lever does.
+  const warning = earlyWarning(s);
+  if (warning && events.length >= slots0 && cards.length && isCore(cards[0]!.kind) && !['refinance', 'rdOpening'].includes(cards[0]!.kind)) cards.length = 0;
   const slots = s.quarter === 0 ? 1 : CARDS_PER_QUARTER - cards.length;
-  const events = due.slice(0, slots);
+  if (warning && events.length < slots) events.push(warning);
   const luck = new Rng(hash(`${s.seed}|raid|${s.quarter}`));
   luck.next();
   if (events.length < slots && luck.next() < raidOdds(s) && !capBlocks(s, 'raid', true)) {

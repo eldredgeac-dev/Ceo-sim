@@ -9,7 +9,8 @@
 import { clamp } from '../engine/metrics';
 import type { Rng } from '../engine/rng';
 import { ROLES, ROLE_INFO, hasTrait, payOf, poachChance, type Exec, type Role, type Team } from './execs';
-import { deputyOf, hiredPresident, type President } from './presidents';
+import type { Leader } from './leaders';
+import { deputyOf, hiredPresident, promotedTo, type President } from './presidents';
 import { rivalUnitRevenue } from './rivals';
 import { momentum, stockPoaching } from './stock';
 import type { CardState, Session } from './session';
@@ -30,25 +31,29 @@ export interface Target {
 export const MATCH_YEARS = 1.5;
 export const MATCH_RAISE = 0.25;
 /** At most one raid this often, and none in your first quarters. */
-export const RAID_GAP = 6;
+export const RAID_GAP = 4;
 export const RAID_START = 3;
 /** What whoever takes an executive's seat is like, on average: for the forecast of losing one. */
 const NEXT_EXEC = 58;
 
 /** Odds that asking is enough: how they feel about you, their nature, and how the stock is doing. */
-const staysOdds = (s: Session, loyalty: number, e?: Exec) => clamp(0.12 + 0.0075 * loyalty + (e && hasTrait(e, 'loyal') ? 0.2 : 0) - (e && hasTrait(e, 'poachable') ? 0.2 : 0) + 0.3 * momentum(s), 0.1, 0.92);
+const staysOdds = (s: Session, e: Leader & { held?: number }) => clamp(0.12 + 0.0075 * e.loyalty + (hasTrait(e, 'loyal') ? 0.2 : 0) - (hasTrait(e, 'poachable') ? 0.2 : 0) + (isHeld(s, e) ? 0.15 : 0) + 0.004 * (s.workforce.morale - 65) + 0.3 * momentum(s), 0.1, 0.92);
+/** A retention grant still holds them. */
+export const isHeld = (s: Pick<Session, 'quarter'>, e: { held?: number }) => (e.held ?? -1) >= s.quarter;
+/** A rival's pull on your people as a whole: headhunters go where morale is low. */
+export const moralePull = (morale: number) => clamp(1 + 0.025 * (65 - morale), 0.6, 1.9);
 
 /** Who a rival might call, and how tempting each is. The CHRO runs the answer, so nobody calls them. */
 function shortlist(s: Session): { w: number; role?: Role; unitId?: string; target: Target }[] {
-  const pull = (skill: number, loyalty: number) => Math.max(0, (skill - 50) / 25) * (loyalty < 50 ? 1 + (50 - loyalty) / 12 : 1);
+  const pull = (e: Leader & { held?: number }) =>
+    Math.max(0, (e.ratings.competence - 50) / 25) * (e.loyalty < 50 ? 1 + (50 - e.loyalty) / 12 : 1) * (hasTrait(e, 'poachable') ? 2 : hasTrait(e, 'loyal') ? 0.4 : 1) * (isHeld(s, e) ? 0.4 : 1);
   const execs = ROLES.filter((r) => r !== 'chro' && !s.team.seats[r].interim && s.team.seats[r].since < s.quarter - 1).map((role) => {
     const e = s.team.seats[role];
-    const w = pull(e.ratings.competence, e.loyalty) * (hasTrait(e, 'poachable') ? 2 : hasTrait(e, 'loyal') ? 0.4 : 1);
-    return { w, role, target: { id: e.id, name: e.name, role, pay: payOf(e), stays: staysOdds(s, e.loyalty, e) } };
+    return { w: pull(e), role, target: { id: e.id, name: e.name, role, pay: payOf(e), stays: staysOdds(s, e) } };
   });
   const presidents = Object.values(s.team.presidents ?? {})
     .filter((p) => p.since < s.quarter - 1)
-    .map((p) => ({ w: pull(p.skill, p.loyalty), unitId: p.unitId, target: { id: p.id, name: p.name, pay: p.pay, stays: staysOdds(s, p.loyalty) } }));
+    .map((p) => ({ w: pull(p), unitId: p.unitId, target: { id: p.id, name: p.name, pay: p.pay, stays: staysOdds(s, p) } }));
   return [...execs, ...presidents].filter((x) => x.w > 0);
 }
 
@@ -57,8 +62,13 @@ export function raidOdds(s: Session): number {
   if (s.quarter < RAID_START || s.quarter - (s.dealt.raid ?? -99) < RAID_GAP || !shortlist(s).length) return 0;
   const unhappy = Math.max(...ROLES.map((r) => (r === 'chro' ? 0 : poachChance(s.team.seats[r]))));
   const provoked = (s.flags.raidedUntil ?? -1) >= s.quarter ? 1.6 : 1;
-  return clamp((0.26 + 0.5 * unhappy) * stockPoaching(momentum(s)) * provoked, 0, 0.8);
+  // Star leaders under a retention grant are off the market, so fewer calls come at all.
+  const list = shortlist(s);
+  const free = list.reduce((a, x) => a + x.w, 0) / list.reduce((a, x) => a + x.w / (heldNow(s, x) ? 0.4 : 1), 0);
+  return clamp((0.34 + 0.5 * unhappy) * free * moralePull(s.workforce.morale) * stockPoaching(momentum(s)) * provoked, 0, 0.8);
 }
+
+const heldNow = (s: Session, x: { role?: Role; unitId?: string }) => isHeld(s, x.role ? s.team.seats[x.role] : s.team.presidents![x.unitId!]!);
 
 /** Put a target, a rival and the luck on the card. */
 export function setUpRaid(s: Session, c: CardState, rng: Rng): void {
@@ -99,7 +109,7 @@ export function leaves(c: CardState, choice: string, preview: boolean): number {
 
 /** Volume that walks out with them: a president takes customers from one unit, an executive a little from every unit. */
 export function disruption(p: { exec?: Exec; president?: President }): number {
-  if (p.president) return 0.01 * clamp((p.president.skill - 50) / 50, 0, 1);
+  if (p.president) return 0.01 * clamp((p.president.ratings.competence - 50) / 50, 0, 1);
   return 0.003 * clamp((p.exec!.ratings.competence - 55) / 45, 0, 1);
 }
 
@@ -118,7 +128,7 @@ export function raidOutcome(s: Session): RaidResult | null {
   const choice = card.choice ?? 'pass';
   // Someone you are replacing anyway doesn't need an answer.
   if (who.exec && (s.teamOrders.fire.includes(who.exec.role) || s.teamOrders.hire[who.exec.role])) return null;
-  if (who.president && hiredPresident(s, who.president.unitId)) return null;
+  if (who.president && (hiredPresident(s, who.president.unitId) || promotedTo(s, who.president.unitId))) return null;
   return { card, ...who, how: choice === 'match' ? 'matched' : leaves(card, choice, false) ? 'left' : 'stayed' };
 }
 
@@ -136,7 +146,7 @@ export function teamAhead(s: Session, cards: CardState[]): Team {
   if (who.president) {
     const p = who.president;
     const d = deputyOf(s, p.unitId, s.quarter + 1);
-    return { ...t, presidents: { ...t.presidents, [p.unitId]: { ...p, skill: mix(p.skill, d.skill), pay: mix(p.pay * raise, d.pay) } } };
+    return { ...t, presidents: { ...t.presidents, [p.unitId]: { ...p, ratings: { ...p.ratings, competence: mix(p.ratings.competence, d.ratings.competence), leadership: mix(p.ratings.leadership, d.ratings.leadership) }, pay: mix(p.pay * raise, d.pay) } } };
   }
   const e = who.exec!;
   const next = { competence: NEXT_EXEC, leadership: NEXT_EXEC, integrity: NEXT_EXEC, street: NEXT_EXEC };

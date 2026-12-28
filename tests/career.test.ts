@@ -9,7 +9,7 @@ import { lengthOf } from '../game/length';
 import { STYLE, SETTLING, deputyOf, liftOf, presidentMarket, shownSkill, type President } from '../game/presidents';
 import { MATCH_RAISE, RAID_GAP, raidOutcome } from '../game/raids';
 import { replayFrom } from '../game/recap';
-import { choose, closeQuarter, dayOne, deserialize, openCall, finishCall, serialize, setTeamOrders, startNextQuarter, type Session } from '../game/session';
+import { choose, closeQuarter, dayOne, deserialize, openCall, finishCall, serialize, setPosture, setTeamOrders, startNextQuarter, type Session } from '../game/session';
 import { defaultCall } from '../game/call';
 
 /** One quarter on autopilot, up to the results. */
@@ -125,7 +125,7 @@ describe('group presidents', () => {
   it('one runs each business; skill moves growth and margin, and a style pays on its own posture', () => {
     const s = newCareer(3);
     expect(Object.keys(s.team.presidents!).sort()).toEqual(['consumer', 'electronics', 'industrial']);
-    const [weak, strong] = [liftOf(p({ skill: 40, style: 'grower' }), 'maintain'), liftOf(p({ skill: 85, style: 'grower' }), 'maintain')];
+    const [weak, strong] = [liftOf(p({ ratings: { competence: 40, leadership: 60, integrity: 60, street: 50 }, style: 'grower' }), 'maintain'), liftOf(p({ ratings: { competence: 85, leadership: 60, integrity: 60, street: 50 }, style: 'grower' }), 'maintain')];
     expect(strong.trend).toBeGreaterThan(weak.trend);
     expect(strong.margin).toBeGreaterThan(weak.margin);
     for (const style of ['grower', 'operator', 'fixer'] as const) {
@@ -136,10 +136,12 @@ describe('group presidents', () => {
   });
 
   it('a star in every seat beats a weak one, in sales and margin', () => {
-    const end = (skill: number) => {
+    const end = (competence: number) => {
       let s = newCareer(5);
       for (let q = 0; q < 12; q++) {
-        s = { ...s, team: { ...s.team, presidents: Object.fromEntries(Object.entries(s.team.presidents!).map(([k, x]) => [k, { ...x, skill, style: 'operator' as const }])) } };
+        s = { ...s, team: { ...s.team, presidents: Object.fromEntries(Object.entries(s.team.presidents!).map(([k, x]) => [k, { ...x, ratings: { ...x.ratings, competence }, style: 'operator' as const }])) } };
+        // Same postures for both: each would draft their own.
+        for (const id of Object.keys(s.postures)) s = setPosture(s, id, 'maintain');
         s = startNextQuarter(closeQuarter(s));
       }
       const r = s.records.at(-1)!.income;

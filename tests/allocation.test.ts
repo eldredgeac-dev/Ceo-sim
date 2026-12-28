@@ -160,8 +160,14 @@ describe('no capital strategy dominates (bots)', () => {
     expect(dominantOf(set)).toBeNull();
     const edge = (n: string) => mean(set.find((x) => x.name === n)!.rs.map((r) => r.edge));
     expect(edge('Max leverage')).toBeLessThan(edge('The CFO’s plan') - 0.03);
-    const cheap = mean(runPlayer(timingPlayer('Buys cheap', false), seeds).map((r) => r.edge));
-    await breathe();
-    expect(cheap).toBeGreaterThan(mean(runPlayer(timingPlayer('Buys dear', true), seeds).map((r) => r.edge)));
+    // Worth about 0.7 points a year, which 40 games can hide.
+    const [cheap, dear] = [0, 0].map(() => [] as number[]);
+    for (let i = 0; i < 100; i += 25) {
+      const some = Array.from({ length: 25 }, (_, k) => 700 + i + k);
+      cheap!.push(...runPlayer(timingPlayer('Buys cheap', false), some).map((r) => r.edge));
+      dear!.push(...runPlayer(timingPlayer('Buys dear', true), some).map((r) => r.edge));
+      await breathe();
+    }
+    expect(mean(cheap!)).toBeGreaterThan(mean(dear!));
   }, 240_000);
 });

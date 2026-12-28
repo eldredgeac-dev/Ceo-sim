@@ -38,6 +38,7 @@ export const STANCE: Record<string, Partial<Record<Role, Stance>>> = {
   rdOpening: { cto: ['pass', 'double', 'refocus'], cfo: ['trim', 'refocus'] },
   restructure: { chro: ['pass'], cfo: any },
   refinance: { cfo: ['pass'], coo: ['loan'] },
+  earlyWarning: { coo: ['fix'], cfo: ['watch'] },
   // Situations
   keyCustomer: { cmo: ['service'], cfo: ['service', 'pass'] },
   supplierSpike: { coo: ['dual'], cmo: ['surcharge'] },

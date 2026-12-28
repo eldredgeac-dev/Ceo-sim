@@ -27,6 +27,8 @@ const CHOICE: Record<string, Record<string, Name>> = {
 
 /** Consequences that come back: when they fired, and when they did not. */
 const RETURN: Record<string, { fired?: Name; not?: Name }> = {
+  trouble: { fired: 'the trouble nobody fixed' },
+  luck: { fired: 'a lucky break' },
   forcedRecall: { fired: (u) => `the forced ${u} recall` },
   rumorFades: { fired: 'the fading buyout rumor' },
   talksCollapse: { fired: 'the collapse of the buyout talks', not: 'the stalled buyout talks' },

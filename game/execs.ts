@@ -14,7 +14,8 @@ import { momentum, stockCandidates } from './stock';
 import { Rng } from '../engine/rng';
 import { clamp } from '../engine/metrics';
 import { PEOPLE } from './people';
-import { hiredPresident, presidentOrders, presidentsCost, presidentsText, type Presidents } from './presidents';
+import { HOLD_QUARTERS, insiders, presidentOrders, presidentsCost, presidentsText, type Presidents } from './presidents';
+import { LEAD_MORALE, PAR, leadershipOf, presidentExit, quitFactor, type Leader } from './leaders';
 import { MATCH_RAISE, raidOutcome } from './raids';
 import { rivalSpec } from './rivals';
 import { shortOf } from './units';
@@ -85,6 +86,10 @@ export interface Exec {
   interim?: boolean;
   /** The rival a candidate works for now: hiring them costs a signing payment, and the rival remembers. */
   from?: string;
+  /** One of your own presidents, up for a top seat: the unit they run now. */
+  unitId?: string;
+  /** A retention grant holds them until this quarter. */
+  held?: number;
   /** Recommendations of theirs you followed and overruled. */
   followed: number;
   ignored: number;
@@ -129,6 +134,8 @@ export interface Team {
   alumni: Departure[];
   /** Who runs each business (presidents.ts), by unit. */
   presidents?: Presidents;
+  /** Trouble a leader knew about and kept from you (surprises.ts), and the quarter it comes out. */
+  hidden?: { id: string; name: string; quarter: number; out: number }[];
 }
 
 /** What the player asked for this quarter on the Team tab. Applied when the quarter is reported. */
@@ -143,10 +150,12 @@ export interface TeamOrders {
   settle: { key: string; pick: 'a' | 'b' | 'split'; /** Settled by this exec on autopilot, not by you. */ by?: Role }[];
   /** A new group president for a unit, from this quarter's market. */
   gp?: Record<string, string>;
+  /** Retention grants for group presidents, by unit. */
+  keep?: string[];
 }
 
 export const emptyTeamOrders = (): TeamOrders => ({ fire: [], hire: {}, retain: [], settle: [] });
-export const hasTeamOrders = (o: TeamOrders) => o.fire.length + Object.keys(o.hire).length + o.retain.length + o.settle.length + Object.keys(o.gp ?? {}).length > 0;
+export const hasTeamOrders = (o: TeamOrders) => o.fire.length + Object.keys(o.hire).length + o.retain.length + o.settle.length + Object.keys(o.gp ?? {}).length + (o.keep?.length ?? 0) > 0;
 
 // ------------------------------------------------------------------ randomness
 
@@ -188,6 +197,7 @@ export function marketPay(role: Role, r: Ratings): number {
   return (1.5 + 9 * Math.pow(clamp(v, 0, 1), 2.2)) * ROLE_INFO[role].pay;
 }
 
+export const execPay = marketPay;
 export const payOf = (e: Exec) => e.salary + e.equity;
 export function teamCost(t: Team): number {
   return ROLES.reduce((a, r) => a + payOf(t.seats[r]), 0);
@@ -413,25 +423,29 @@ export function market(s: Session, role: Role): Exec[] {
   return theirs ? [...out, theirs] : out;
 }
 
+/** Everyone you could put in a seat this quarter: the market, and your own presidents. */
+export const candidates = (s: Session, role: Role): Exec[] => [...market(s, role), ...insiders(s, role)];
+const picked = (s: Session, role: Role, id: string): Exec | undefined => candidates(s, role).find((x) => x.id === id);
+
 // ------------------------------------------------------------------ what you can see
 
 /** The exec in a seat now (an acting exec if it is vacant). */
 export const seat = (s: Pick<Session, 'team'>, role: Role) => s.team.seats[role];
 
 /** Quarters you have watched them work. */
-export const observed = (s: Pick<Session, 'quarter'>, e: Exec) => Math.max(0, s.quarter - e.since);
+export const observed = (s: Pick<Session, 'quarter'>, e: Leader) => Math.max(0, s.quarter - e.since);
 
 /** A rating as you can see it: a range around the truth that narrows the longer they work for you. */
-export function shownRating(s: Pick<Session, 'quarter'>, e: Exec, k: RatingKey): { lo: number; mid: number; hi: number } {
+export function shownRating(s: Pick<Session, 'quarter'>, e: Leader, k: RatingKey): { lo: number; mid: number; hi: number } {
   if (e.interim) return { lo: e.ratings[k], mid: e.ratings[k], hi: e.ratings[k] };
   const w = e.assess / Math.sqrt(1 + observed(s, e) / 2);
   const mid = clamp(e.ratings[k] + (e.seen[k] * w) / 1.28, 0, 100);
   return { lo: Math.round(clamp(mid - w, 0, 100)), mid: Math.round(mid), hi: Math.round(clamp(mid + w, 0, 100)) };
 }
 
-export const hasTrait = (e: Exec, t: Trait) => e.traits.includes(t);
+export const hasTrait = (e: Pick<Exec, 'traits'>, t: Trait) => e.traits.includes(t);
 export const fullTitle = (e: Exec) => (e.interim ? e.name : `${e.name}, ${ROLE_INFO[e.role].title}`);
-export const firstName = (e: Exec) => (e.interim ? e.name : e.name.split(' ')[0]!);
+export const firstName = (e: Pick<Exec, 'name' | 'interim'>) => (e.interim ? e.name : e.name.split(' ')[0]!);
 /** A first name for card text ("Lena wants more"), or the title when the seat has an acting exec. */
 export const nameIn = (s: Pick<Session, 'team'>, role: Role) => firstName(seat(s, role));
 /** “Lena’s”, or “the acting CTO’s”. */
@@ -552,15 +566,15 @@ export const NEUTRAL_EFFECTS: ExecEffects = { volume: 1, grossMargin: 0, rd: 1, 
 export function execEffects(t: Team, quarter: number, neutral = false): ExecEffects {
   if (neutral) return NEUTRAL_EFFECTS;
   const c = (r: Role) => t.seats[r].ratings.competence / 100;
-  const lead = ROLES.reduce((a, r) => a + t.seats[r].ratings.leadership, 0) / ROLES.length / 100;
+  const lead = leadershipOf(t);
   const k = EFFECT_SCALE;
   return {
     volume: 1 + k * 0.015 * (c('cmo') - 0.6),
     grossMargin: k * 0.005 * (c('coo') - 0.6),
     rd: 1 + k * 0.3 * (c('cto') - 0.6),
     recruiting: 1 + k * 0.25 * (c('chro') - 0.6),
-    attrition: 1 - k * 0.2 * (c('chro') - 0.6),
-    morale: k * 8 * (lead - 0.6) - CLASH_MORALE * clashes(t, quarter).length,
+    attrition: (1 - k * 0.2 * (c('chro') - 0.6)) * quitFactor(lead),
+    morale: LEAD_MORALE * (lead - PAR) - CLASH_MORALE * clashes(t, quarter).length,
     opex: (teamCost(t) - BASE_TEAM_COST + presidentsCost(t)) / 4,
   };
 }
@@ -606,11 +620,11 @@ export function orderEffects(s: Session): { charge: number; opex: number; news: 
     });
   }
   for (const [role, id] of Object.entries(o.hire) as [Role, string][]) {
-    const e = market(s, role).find((x) => x.id === id);
+    const e = picked(s, role, id);
     if (!e) continue;
     opex += execSigning(e);
     if (e.from) from.push({ rivalId: e.from });
-    news.push({ quarter: s.quarter, role, kind: 'hired', text: `New ${ROLE_INFO[role].title}: ${e.name}`, move: hireMove(e), credibility: role === 'cfo' ? 0.04 * (e.ratings.street / 100 - 0.6) : 0 });
+    news.push({ quarter: s.quarter, role, kind: 'hired', text: `New ${ROLE_INFO[role].title}: ${e.name}`, move: hireMove(e), credibility: (role === 'cfo' ? 0.04 : 0.01) * (e.ratings.street / 100 - 0.6) });
   }
   for (const role of o.retain) if (!departing.has(role)) opex += RETENTION_YEARS * payOf(t.seats[role]);
   if (o.settle.some((x) => x.pick === 'split')) opex += SPLIT_COST;
@@ -623,9 +637,10 @@ export function ordersText(s: Session): string {
   const t = s.team;
   const parts: string[] = [];
   for (const [role, id] of Object.entries(o.hire) as [Role, string][]) {
-    const e = market(s, role).find((x) => x.id === id);
+    const e = picked(s, role, id);
     const old = t.seats[role];
-    parts.push(old.interim ? `hired ${e?.name ?? 'a new'} as ${ROLE_INFO[role].title}` : `replaced ${ROLE_INFO[role].title} ${old.name} with ${e?.name ?? 'a new hire'}`);
+    if (e?.unitId) parts.push(`promoted ${e.name} to ${ROLE_INFO[role].title}${old.interim ? '' : ` in place of ${old.name}`}`);
+    else parts.push(old.interim ? `hired ${e?.name ?? 'a new'} as ${ROLE_INFO[role].title}` : `replaced ${ROLE_INFO[role].title} ${old.name} with ${e?.name ?? 'a new hire'}`);
   }
   for (const role of o.fire) parts.push(`fired ${ROLE_INFO[role].title} ${t.seats[role].name}`);
   for (const role of o.retain) parts.push(`retention grant for ${t.seats[role].name}`);
@@ -664,7 +679,7 @@ export function closeTeam(s: Session, cards: { recs?: Rec[]; choice: string | nu
   const o = s.teamOrders;
   const q = s.quarter;
   const seats = Object.fromEntries(ROLES.map((r) => [r, { ...s.team.seats[r] }])) as Record<Role, Exec>;
-  const t: Team = { seats, incoming: { ...s.team.incoming }, settled: { ...s.team.settled }, news: s.team.news.filter((n) => n.quarter > q), alumni: [...s.team.alumni] };
+  const t: Team = { seats, incoming: { ...s.team.incoming }, settled: { ...s.team.settled }, ...(s.team.hidden ? { hidden: s.team.hidden } : {}), news: s.team.news.filter((n) => n.quarter > q), alumni: [...s.team.alumni] };
   if (s.team.clash) t.clash = s.team.clash;
   if (s.team.calmUntil !== undefined) t.calmUntil = s.team.calmUntil;
   const bump = (e: Exec, x: number) => {
@@ -705,7 +720,10 @@ export function closeTeam(s: Session, cards: { recs?: Rec[]; choice: string | nu
       bump(seats[lose.role], -20);
     }
   }
-  for (const role of o.retain) bump(seats[role], 25);
+  for (const role of o.retain) {
+    bump(seats[role], 25);
+    if (!seats[role].interim) seats[role].held = q + HOLD_QUARTERS;
+  }
   // Loyalty drifts back toward ordinary over time.
   for (const r of ROLES) bump(seats[r], 0.05 * (65 - seats[r].loyalty));
 
@@ -717,10 +735,12 @@ export function closeTeam(s: Session, cards: { recs?: Rec[]; choice: string | nu
   };
   for (const role of o.fire) leave(role, 'fired');
   for (const [role, id] of Object.entries(o.hire) as [Role, string][]) {
-    const e = market(s, role).find((x) => x.id === id);
+    const e = picked(s, role, id);
     if (!e) continue;
     leave(role, 'fired');
-    t.incoming[role] = { ...e, since: q + 1 };
+    // A promoted president keeps their history with you: you know them as well as you did.
+    const { unitId, ...person } = e;
+    t.incoming[role] = unitId ? { ...person, id: s.team.presidents![unitId]!.id } : { ...e, since: q + 1 };
   }
 
   // The leader a rival came for: kept at a price, talked round, or gone.
@@ -731,7 +751,7 @@ export function closeTeam(s: Session, cards: { recs?: Rec[]; choice: string | nu
     const name = raid.card.person!.name;
     const what = e ? `your ${ROLE_INFO[e.role].title}` : `who runs ${shortOf(raid.card.unitId!)}`;
     if (raid.how === 'left') {
-      t.news.push({ quarter: q + 1, role: e?.role ?? 'coo', kind: 'poached', ...(e ? {} : { unitId: raid.card.unitId! }), text: `${name}, ${what}, left for ${to}`, move: e ? departureMove(e, false) : 0, credibility: e?.role === 'cfo' ? -0.03 : 0 });
+      t.news.push({ quarter: q + 1, role: e?.role ?? 'coo', kind: 'poached', ...(e ? {} : { unitId: raid.card.unitId! }), text: `${name}, ${what}, left for ${to}`, move: e ? departureMove(e, false) : presidentExit(raid.president!.ratings.street), credibility: e?.role === 'cfo' ? -0.03 : 0 });
       if (e) leave(e.role, 'poached', raid.card.rivalId);
     } else {
       t.news.push({ quarter: q + 1, role: e?.role ?? 'coo', kind: 'stayed', text: `${name}, ${what}, turned ${to} down`, move: 0, credibility: 0 });
@@ -745,13 +765,13 @@ export function closeTeam(s: Session, cards: { recs?: Rec[]; choice: string | nu
 }
 
 /** At the next briefing: hires waiting to join take their seats. */
-export function seatIncoming(t: Team, quarter: number): Team {
+export function seatIncoming(t: Team, _quarter?: number): Team {
   const seats = { ...t.seats };
   const incoming = { ...t.incoming };
   for (const role of ROLES) {
     const e = incoming[role];
     if (!e) continue;
-    seats[role] = { ...e, since: quarter };
+    seats[role] = { ...e };
     delete incoming[role];
   }
   return { ...t, seats, incoming };

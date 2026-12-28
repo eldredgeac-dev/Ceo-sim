@@ -3,6 +3,44 @@
 Newest first. Alex's words stay as he said them; the fix list under them is Claude's reading.
 Tick an item when it's merged, with the PR number. Don't delete old entries.
 
+## 2026-12-28: build 3 of 5, presidents who lead, markets to bet on, and doubt
+
+> "Build 3 of 5 (notes in docs/PLAYTEST.md):
+> 1. Group presidents: each business unit gets a president with ratings and traits who runs the unit's autopilot, gives its forecasts and can
+> be promoted to the C-suite. Rivals poach top performers and key talent more often; retention grants and morale matter.
+> 2. New initiatives: sales execution, working capital focus, invest in employees and growth, a company-wide new product push and
+> international expansion, on the existing freshness and integration-load rules.
+> 3. Priority verticals: once a year, pick up to 3 end markets to bet on from: data centers, aerospace & defense, semiconductors and
+> electronics, automotive electrification, energy and grid, industrial automation, worker safety, general industrial, consumer/home, and
+> construction/roofing. Each has its own growth trend, its own cycle tied to the economy (construction and consumer are rate-sensitive;
+> aerospace runs long cycles; semis and data centers are booming but volatile) and random shocks. Betting shifts R&D, sales and capex toward
+> it; units grow with their verticals. Show vertical growth and orders in the briefing.
+> 4. More uncertainty: widen outcome ranges on choices, add hidden variance and occasional surprises (good and bad), so forecasts are a guide,
+> not a promise. Keep careful play winning about 60–70% of the time.
+> 5. Make traits and people effects clear on a phone: tap a trait chip to see what it does (title tooltips don't work on iPhone); flag a
+> biased forecast with the exec's trait ("Tomás is a Visionary: this growth number likely runs high"); on the people plan, show in one line how
+> morale and talent feed sales, margin and quitting."
+
+Added while it was being built:
+
+> "Show talent's trend (last 8 quarters) and a one-line "what's moving it" (pay vs market, culture, quitting, deals) wherever talent appears,
+> and say what a point of talent is worth in sales and margin."
+
+And later the same day:
+
+> "Make all four exec ratings matter and say so on the card: competence (forecast accuracy, risk sight, autopilot: keep), leadership (drives that
+> leader's unit or function morale, attrition and initiative milestone odds), integrity (bad news surfaces early vs. is hidden until it hits; sets
+> up M9's gray zone), Street cred (hire/exit moves, credibility, keep). Tap a rating to see what it does. Keep careful play at 60–70% wins."
+
+- [x] Presidents have ratings and traits, run their unit's autopilot, forecast it, and can be promoted to the C-suite (PR #44).
+- [x] Rivals come for leaders and key talent more often; morale and retention grants change the odds (PR #44).
+- [x] Five programs: sales execution, working capital focus, invest in employees and growth, a company-wide product push, going international (PR #44).
+- [x] Priority verticals: ten end markets, up to three bets a year, growth and orders in the briefing (PR #44).
+- [x] Wider ranges, hidden variance and surprises, with careful play winning 60–70% of games (PR #44).
+- [x] Trait chips you can tap, a flag on a biased forecast, and one line on what morale and talent do (PR #44).
+- [x] Talent: its last 8 quarters, what is moving it, and what a point is worth, wherever it appears (PR #44).
+- [x] All four ratings matter, the card says what each does, and tapping one explains it (PR #44).
+
 ## 2026-12-28: build 3 of 5, a career
 
 > "Build 3 of 5: a longer game with the career part folded in, more poaching of leaders and talent, and a group president for each business
@@ -61,8 +99,8 @@ Later builds (from the notes, grouping is Claude's; don't start them without Ale
 - [x] Capital allocation: selling stock to fund priorities, buyback timing, dividends, bonds coming due, credit rating. Less detail on pay,
       staffing and headcount by division (build 2, PR #42).
 - [x] A longer game with the career part folded in, more poaching of leaders and talent, a group president for each business (PR #43).
-- [ ] New initiatives (sales execution, working capital, employee growth, company-wide new products, international) and priority verticals
-      that move with the cycle and luck. More uncertainty in choices.
+- [x] New initiatives (sales execution, working capital, employee growth, company-wide new products, international) and priority verticals
+      that move with the cycle and luck. More uncertainty in choices (PR #44).
 - [ ] Quarterly earnings as slides like a real deck (3M as a model), with a logo, a theme and notes on what drove volume. The whole UI to match.
 
 ## 2026-12-26: a venture from the first quarter

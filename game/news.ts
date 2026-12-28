@@ -16,6 +16,7 @@ import { initiativeDef, initiativeTitle } from './initiatives';
 import { ventureMoments } from './venture-news';
 import { isVenture } from './ventures';
 import { dayOpen, resultText } from './investorday';
+import { marketNews, salesIn } from './markets';
 
 export interface Headline {
   tag: 'Economy' | 'Rivals' | 'Sector';
@@ -241,7 +242,7 @@ export function headlines(s: Session): Headline[] {
 
 /** One line in the briefing's news box. */
 export interface NewsLine {
-  tag: Headline['tag'] | 'Opening' | 'Strategy' | 'Team' | 'Comes back' | 'Investor Day' | 'Deals' | 'Capital' | 'Board';
+  tag: Headline['tag'] | 'Opening' | 'Strategy' | 'Team' | 'Comes back' | 'Investor Day' | 'Deals' | 'Capital' | 'Board' | 'Markets' | 'Luck';
   text: string;
   tone: Headline['tone'];
   /** The earlier decision it came from. */
@@ -262,7 +263,11 @@ export function briefingNews(s: Session): NewsLine[] {
   const before = s.records.at(-2)?.regime ?? (s.records.length === 1 ? initialRegime(new Rng(s.seed).next()) : undefined);
   const turned = s.quarter > 0 && before !== undefined && before !== s.state.regime;
   headlines(s).forEach((h, i) => push(h.tag === 'Economy' && turned ? 2 : 4 + 0.1 * i, h));
-  for (const n of currentNotes(s)) push(0, { tag: 'Comes back', text: n.text, tone: n.tone, cause: `From ${quarterLabel(n.cause.quarter)}: ${n.cause.choice}` });
+  for (const n of currentNotes(s).filter((x) => x.kind === 'luck')) push(1.2, { tag: 'Luck', text: n.text, tone: n.tone });
+  for (const n of currentNotes(s).filter((x) => x.kind !== 'luck')) push(0, { tag: 'Comes back', text: n.text, tone: n.tone, cause: `From ${quarterLabel(n.cause.quarter)}: ${n.cause.choice}` });
+  // A shock in a market that matters to you: one you bet on, or a big slice of your sales.
+  const shock = marketNews(s).find((m) => s.bets.includes(m.id) || salesIn(s, m.id) >= 0.05 * s.state.units.reduce((a, u) => a + 4 * u.quarterlyRevenue, 0));
+  if (shock) push(1.4, { tag: 'Markets', text: shock.text, tone: shock.good ? 'good' : 'bad' });
   const log = s.history.at(-1);
   if (log?.offer && log.dealPick) {
     const price = money(priceOf(log.offer, log.dealPick.bid));

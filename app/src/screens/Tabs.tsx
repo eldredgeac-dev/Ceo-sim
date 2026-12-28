@@ -7,6 +7,8 @@ import { ENGINE, STREET, lengthOf, isPlanQuarter, planCalls, rivalMoves, tenureT
 import { equityPosition, headcountOf, planSummary } from '../../../game/workforce';
 import { agencyNote, capitalView } from '../../../game/capital';
 import { capitalSummary, yearView, type CapitalCheck } from '../../../game/allocation';
+import { MarketLink } from './Markets';
+import { TalentNote } from '../components/Talent';
 import { Agency, BuybackScore, CapitalLink } from '../components/Capital';
 import { ttmOf } from '../../../game/kpis';
 import { rivalSpec, rivalTsr } from '../../../game/rivals';
@@ -47,7 +49,7 @@ function Header({ title, when }: { title: string; when?: string }) {
   );
 }
 
-export function DecisionsTab({ session, onOpenCard, onOpenStrategy, onOpenPlan, onOpenUnits, onOpenDay, onOpenDeal, onOpenLaunch, onOpenCapital, onCheck }: { session: Session; onOpenCapital: () => void; onCheck: (c: CapitalCheck) => void; onOpenLaunch: () => void; onOpenDeal: () => void; onOpenCard: (id: string) => void; onOpenStrategy: () => void; onOpenPlan: () => void; onOpenUnits: () => void; onOpenDay: () => void }) {
+export function DecisionsTab({ session, onOpenCard, onOpenStrategy, onOpenPlan, onOpenUnits, onOpenDay, onOpenDeal, onOpenLaunch, onOpenCapital, onOpenMarkets, onCheck }: { session: Session; onOpenMarkets: () => void; onOpenCapital: () => void; onCheck: (c: CapitalCheck) => void; onOpenLaunch: () => void; onOpenDeal: () => void; onOpenCard: (id: string) => void; onOpenStrategy: () => void; onOpenPlan: () => void; onOpenUnits: () => void; onOpenDay: () => void }) {
   const s = session;
   const p = s.policy;
   const active = running(withOrders(s));
@@ -82,6 +84,7 @@ export function DecisionsTab({ session, onOpenCard, onOpenStrategy, onOpenPlan, 
             {samePostures(s.postures, posturesOf(s.book)) ? Icon.chevron : Icon.check}
           </button>
         ) : null}
+        <MarketLink session={s} onOpen={onOpenMarkets} />
         <CapitalLink session={s} onOpen={onOpenCapital} onCheck={onCheck} />
         {isPlanQuarter(s.quarter) ? (
           <button className="card-link" onClick={onOpenPlan} data-testid="plan-link">
@@ -283,7 +286,7 @@ function People({ session }: { session: Session }) {
       <div className="panel" data-testid="workforce">
         <Row label="People">{(headcountOf(s.state) / 1000).toFixed(1)}k</Row>
         <Row label="Leaving a year"><span className={w.attrition > 0.16 ? 'loss' : ''}>{pct(w.attrition)}</span></Row>
-        <Row label="Talent (100 = average for the industry)"><span className={w.quality < 0.95 ? 'loss' : w.quality > 1.03 ? 'gain' : ''}>{Math.round(w.quality * 100)}</span></Row>
+        <TalentNote session={s} />
         <Row label="Company morale">{Math.round(w.morale)} of 100</Row>
         <Row label="Pay vs market">{Math.abs(w.payIndex - 1) < 0.0005 ? 'At market' : pctDelta(w.payIndex - 1)}</Row>
         <Row label="Unvested equity">{eq.underwater > 0.05 ? <span className={eq.underwater > 0.5 ? 'loss' : ''}>{pct(eq.underwater)} underwater</span> : 'Above water'}</Row>

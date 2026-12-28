@@ -65,7 +65,13 @@ game/     the playable session on top of the engine (no DOM)
   allocation.ts    the yearly capital plan, the quarterly check, stock sales, and how the Street reads them
   capital.ts       bonds, what comes due when, what your credit rating costs, and the agency's notes
   workforce.ts     morale, attrition, talent, pay, equity grants, SBC and dilution; the annual people plan
-  presidents.ts    group presidents: skill, style, hiring, their lift on a unit
+  presidents.ts    group presidents: ratings, style, hiring, promotion, the posture they draft, their lift on a unit
+  unitplan.ts      each president's sales forecast for their unit, and how often it was right
+  leaders.ts       what the four ratings do for executives and presidents, and the text that says so
+  reads.ts         how well someone reads a number: error, bias, confidence
+  surprises.ts     trouble that brews (told early or hidden) and good luck
+  scatter.ts       the hidden luck in how a choice turns out
+  markets.ts       ten end markets, their orders, and your yearly bets (numbers in data/markets.ts)
   raids.ts         rivals' offers to your leaders, and how they end
   career.ts        contracts, the board, job offers, taking over a rival, the career score
   length.ts        how many quarters a job runs

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { Fragment, useMemo, useState } from 'react';
 import type { Session } from '../../../game/session';
 import { ownedUnits, shortOf } from '../../../game/units';
 import {
@@ -206,7 +206,10 @@ export function Strategy({ session, onBack, onOrders }: { session: Session; onBa
 
         <h2>The menu</h2>
         <p className="small muted">Start any of these at the start of a quarter. Costs scale with the size of the unit, or of the company. A program that pays off uses up half its freshness there: run it again too soon and it finds less.</p>
-        {INITIATIVES.map((d) => {
+        {(['unit', 'company'] as const).map((scope) => (
+          <Fragment key={scope}>
+            <h3 className="menu-group">{scope === 'unit' ? 'In one business' : 'Across the company'}</h3>
+        {INITIATIVES.filter((d) => d.scope === scope).map((d) => {
           const unitId = d.scope === 'unit' ? (held.find((u) => u.id === units[d.id]) ?? held[0]!).id : undefined;
           const why = cannotStart(s, d.id, unitId);
           const cost = planCost(s, d, unitId);
@@ -268,6 +271,7 @@ export function Strategy({ session, onBack, onOrders }: { session: Session; onBa
                   <span>{who}’s read</span>
                   <span>
                     {(read.payoff.lo * fresh.now).toFixed(1)}x to {(read.payoff.hi * fresh.now).toFixed(1)}x the plan’s payoff, if started now ({read.confidence} confidence, {read.exec.interim ? 'acting' : ROLE_INFO[read.exec.role].title})
+                    {read.bias ? <span className="bias" data-testid="bias">{read.bias.text}</span> : null}
                   </span>
                 </div>
                 <div className="kv">
@@ -303,6 +307,8 @@ export function Strategy({ session, onBack, onOrders }: { session: Session; onBa
             </details>
           );
         })}
+          </Fragment>
+        ))}
         <p className="small muted">
           {free > 0 ? `${free} slot${free > 1 ? 's' : ''} free this quarter.` : 'All slots in use.'} Orders take effect when you report the quarter.
         </p>

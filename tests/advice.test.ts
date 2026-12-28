@@ -13,7 +13,8 @@ const next = (s: Session) => startNextQuarter(finishCall(openCall(s), defaultCal
 const mid = (() => {
   let s = newSession(3);
   for (let i = 0; i < 6; i++) s = next(s);
-  return s;
+  // Cash to spare, so every answer to a bond coming due is on the table.
+  return { ...s, state: { ...s.state, balance: { ...s.state.balance, cash: s.state.balance.cash + 600 } } };
 })();
 
 /** Every card a player can be dealt, in a mid-tenure briefing. */

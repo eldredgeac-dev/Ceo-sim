@@ -55,7 +55,7 @@ describe('the choice ledger', () => {
       s = withLedger(closeQuarter(s));
       if (q < 7) s = startNextQuarter(s);
     }
-    const ids = s.ledger!.items.filter((i) => i.kind === 'bu').map((i) => i.id);
+    const ids = s.ledger!.items.filter((i) => i.kind === 'bu' && !i.by).map((i) => i.id); // yours, not the ones the presidents drafted
     expect(ids).toEqual(['bu-electronics-0', 'bu-electronics-4']);
   });
 

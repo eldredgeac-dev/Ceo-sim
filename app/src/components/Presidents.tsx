@@ -1,9 +1,15 @@
 import type { Session } from '../../../game/session';
 import type { Posture } from '../../../game/bu';
-import { SEVERANCE_YEARS, type TeamOrders } from '../../../game/execs';
-import { quarterLabel, salary } from '../../../game/format';
-import { STYLE, SETTLING, employer, hiredPresident, liftOf, presidentMarket, shownSkill, signingFee, type President } from '../../../game/presidents';
-import { postureDef } from '../../../game/bu';
+import { useMemo, useState } from 'react';
+import { RETENTION_YEARS, ROLES, ROLE_INFO, SEVERANCE_YEARS, payOf, shownRating, type Role, type TeamOrders } from '../../../game/execs';
+import { money, quarterLabel, salary } from '../../../game/format';
+import { biasFlag } from '../../../game/forecasts';
+import { crewMorale } from '../../../game/leaders';
+import { isHeld } from '../../../game/raids';
+import { unitOutlook, unitRecord } from '../../../game/unitplan';
+import { Candor, Ratings, TraitChips } from './Leaders';
+import { STYLE, SETTLING, employer, hiredPresident, liftOf, presidentMarket, promotedTo, shownSkill, signingFee, type President } from '../../../game/presidents';
+import { isReviewQuarter, postureDef } from '../../../game/bu';
 import { ExecAvatar, Icon } from './bits';
 
 const firstName = (p: President) => p.name.split(' ')[0]!;
@@ -13,48 +19,59 @@ const nameOf = (s: Session, unitId: string) => s.state.config.units.find((u) => 
 const postureOf = (s: Session, unitId: string): Posture => s.postures[unitId] ?? s.book[unitId]!.posture;
 const a = (style: string) => (/^[aeiou]/i.test(style) ? 'an' : 'a');
 
-function SkillBar({ s, p }: { s: Pick<Session, 'quarter'>; p: President }) {
-  const r = shownSkill(s, p);
-  return (
-    <div className="rating">
-      <span className="rating-lbl">Skill</span>
-      <span className="rating-track" aria-hidden="true">
-        <span className="rating-fill" style={{ left: `${r.lo}%`, width: `${Math.max(2, r.hi - r.lo)}%` }} />
-      </span>
-      <span className="rating-num">{span(r)}</span>
-    </div>
-  );
-}
-
 /** One line on a unit: who runs it, and whether its posture suits them. */
 export function RunBy({ session, unitId, posture }: { session: Session; unitId: string; posture: Posture }) {
   const p = session.team.presidents?.[unitId];
   if (!p) return null;
   const suits = STYLE[p.style].suits.includes(posture);
   const label = STYLE[p.style].label.toLowerCase();
+  const draft = isReviewQuarter(session.quarter) ? session.drafts?.[unitId]?.posture : undefined;
+  const flag = draft === 'invest' ? biasFlag(p, { growth: true }) : null;
   return (
     <p className="small run-by" data-testid="run-by">
       <ExecAvatar e={p} size={24} />
       <span>
-        Run by <strong>{p.name}</strong>, {a(label)} {label}, skill {skillText(session, p)}. {suits ? <span className="gain">{postureDef(posture).label} suits {firstName(p)}.</span> : <span className="muted">Best on {STYLE[p.style].best}.</span>}
+        Run by <strong>{p.name}</strong>, {a(label)} {label}, competence {skillText(session, p)}. {suits ? <span className="gain">{postureDef(posture).label} suits {firstName(p)}.</span> : <span className="muted">Best on {STYLE[p.style].best}.</span>}
+        {draft ? <> {firstName(p)}’s draft: <strong>{postureDef(draft).label}</strong>.{flag ? <span className="bias-inline"> {flag.text}</span> : null}</> : null}
       </span>
     </p>
   );
 }
 
+/** What they expect their unit to sell, and how good their past forecasts were. */
+function UnitCall({ s, p }: { s: Session; p: President }) {
+  const f = useMemo(() => unitOutlook(s, p), [s, p]);
+  const { n, hits } = unitRecord(s, p.id);
+  const flag = biasFlag(p, { growth: true });
+  if (!f) return null;
+  return (
+    <div className="small" data-testid="unit-forecast">
+      <strong>Expects</strong> {money(f.lo)} to {money(f.hi)} of sales this quarter{n ? <span className="muted"> · {hits} of {n} forecasts in range</span> : null}
+      {flag ? <div className="bias">{flag.text}</div> : null}
+    </div>
+  );
+}
+
 /** The group presidents on the Team tab. */
-export function PresidentCards({ session, orders, onReplace }: { session: Session; orders: TeamOrders; onReplace: (unitId: string) => void }) {
+export function PresidentCards({ session, orders, onReplace, onOrders }: { session: Session; orders: TeamOrders; onReplace: (unitId: string) => void; onOrders: (o: TeamOrders) => void }) {
   const s = session;
+  const [promoting, setPromoting] = useState<string | null>(null);
+  const promote = (unitId: string, role: Role | null) => {
+    const hire = Object.fromEntries(Object.entries(orders.hire).filter(([r, id]) => id !== `promote-${unitId}` && r !== role));
+    onOrders({ ...orders, hire: role ? { ...hire, [role]: `promote-${unitId}` } : hire, fire: orders.fire.filter((r) => r !== role) });
+  };
   const list = s.state.units.flatMap((u) => (!u.gone && s.team.presidents?.[u.id] ? [s.team.presidents[u.id]!] : []));
   if (!list.length) return null;
   return (
     <section className="presidents" aria-label="Group presidents">
       <h2>Your group presidents</h2>
-      <p className="small muted">One runs each business. Skill moves its growth and margin, and style decides which posture gets the best out of them.</p>
+      <p className="small muted">One runs each business: they draft its posture, forecast its sales and decide any of its cards you leave alone. Style says which posture gets the best out of them. Tap a rating or a trait to see what it does.</p>
       {list.map((p) => {
         const hire = orders.gp?.[p.unitId] ? hiredPresident(s, p.unitId) : undefined;
         const posture = postureOf(s, p.unitId);
         const suits = STYLE[p.style].suits.includes(posture);
+        const seat = promotedTo(s, p.unitId);
+        const kept = !!orders.keep?.includes(p.unitId);
         return (
           <div className="panel exec-card" key={p.unitId} data-testid="president-card" data-unit={p.unitId}>
             <div className="exec-head">
@@ -66,22 +83,54 @@ export function PresidentCards({ session, orders, onReplace }: { session: Sessio
                   {p.since > 0 ? ` · since ${quarterLabel(p.since)}` : ' · inherited'}
                 </div>
               </div>
-              <button className="btn btn-outline small-btn" onClick={() => onReplace(p.unitId)} data-testid="replace-president">
-                {hire ? 'Change' : 'Replace'}
-              </button>
             </div>
-            <SkillBar s={s} p={p} />
+            <Ratings s={s} e={p} />
+            <TraitChips traits={p.traits} />
+            <Candor s={s} e={p} />
             <div className="small">
               <strong>{STYLE[p.style].label}.</strong> {STYLE[p.style].blurb} The unit is on {postureDef(posture).label}
               {suits ? <span className="gain">, which suits them.</span> : '.'}
             </div>
             <div className="small muted">
-              {salary(p.pay)} a year · loyalty <span className={p.loyalty < 45 ? 'loss' : ''}>{Math.round(p.loyalty)}</span>
+              {salary(p.pay)} a year · {nameOf(s, p.unitId)} morale {Math.round(Math.max(0, Math.min(100, s.workforce.morale + crewMorale(shownRating(s, p, 'leadership').mid))))} · loyalty <span className={p.loyalty < 45 ? 'loss' : ''}>{Math.round(p.loyalty)}</span>
+              {isHeld(s, p) ? ` · retention grant to ${quarterLabel(p.held!)}` : ''}
               {s.quarter - p.since < SETTLING ? ' · still settling in' : ''}
             </div>
-            {hire ? (
+            <UnitCall s={s} p={p} />
+            {kept ? <div className="small exec-note gain">Retention grant: {salary(RETENTION_YEARS * p.pay)}, loyalty up 25, and rivals mostly leave them alone for two years.</div> : null}
+            {seat ? (
+              <div className="small exec-note gain" data-testid="pending-promotion">
+                {firstName(p)} becomes your {ROLE_INFO[seat].title} next quarter, and their deputy takes over {nameOf(s, p.unitId)}.{s.team.seats[seat].interim ? '' : ` ${s.team.seats[seat].name} leaves with ${salary(SEVERANCE_YEARS * payOf(s.team.seats[seat]))} severance.`}
+              </div>
+            ) : null}
+            {hire && !seat ? (
               <div className="small exec-note gain" data-testid="pending-president">
                 {hire.name} takes over next quarter. {firstName(p)} leaves with {salary(SEVERANCE_YEARS * p.pay)} severance.
+              </div>
+            ) : null}
+            <div className="exec-actions">
+              <button className="btn btn-outline small-btn" onClick={() => onReplace(p.unitId)} data-testid="replace-president">
+                {hire ? 'Change' : 'Replace'}
+              </button>
+              <button className={`btn btn-outline small-btn${seat ? ' on' : ''}`} aria-expanded={promoting === p.unitId} onClick={() => setPromoting(promoting === p.unitId ? null : p.unitId)} data-testid="promote">
+                Promote
+              </button>
+              {isHeld(s, p) ? null : (
+                <button className={`btn btn-outline small-btn${kept ? ' on' : ''}`} aria-pressed={kept} onClick={() => onOrders({ ...orders, keep: kept ? orders.keep!.filter((x) => x !== p.unitId) : [...(orders.keep ?? []), p.unitId] })} data-testid="retain-president">
+                  {kept ? 'Cancel grant' : `Retain (${salary(RETENTION_YEARS * p.pay)})`}
+                </button>
+              )}
+            </div>
+            {promoting === p.unitId ? (
+              <div data-testid="promote-seats">
+                <div className="small muted">Which seat? Whoever holds it now leaves.</div>
+                <div className="segmented seats" role="group" aria-label={`Promote ${p.name} to`}>
+                  {ROLES.map((r) => (
+                    <button className="seg" key={r} aria-pressed={seat === r} onClick={() => promote(p.unitId, seat === r ? null : r)}>
+                      {ROLE_INFO[r].title}
+                    </button>
+                  ))}
+                </div>
               </div>
             ) : null}
           </div>
@@ -102,7 +151,7 @@ export function HirePresident({ session, unitId, onBack, onPick }: { session: Se
   const picked = s.teamOrders.gp?.[unitId];
   const posture = postureOf(s, unitId);
   // What you can see: the middle of the range, for them and for whoever has the job.
-  const shown = (p: President, at: number) => liftOf({ ...p, skill: shownSkill({ quarter: at }, p).mid }, posture);
+  const shown = (p: President, at: number) => liftOf({ ...p, ratings: { ...p.ratings, competence: shownSkill({ quarter: at }, p).mid, leadership: shownRating({ quarter: at }, p, 'leadership').mid } }, posture);
   const base = shown(now, s.quarter);
   return (
     <>
@@ -115,7 +164,7 @@ export function HirePresident({ session, unitId, onBack, onPick }: { session: Se
       <div className="page">
         <h1>Who should run {nameOf(s, unitId)}?</h1>
         <p className="small muted" style={{ margin: 0 }}>
-          {now.name} runs it now: {a(STYLE[now.style].label)} {STYLE[now.style].label.toLowerCase()}, skill {skillText(s, now)}. Replacing {firstName(now)} costs {salary(SEVERANCE_YEARS * now.pay)} in severance, and a newcomer needs {SETTLING} quarters before it shows.
+          {now.name} runs it now: {a(STYLE[now.style].label)} {STYLE[now.style].label.toLowerCase()}, competence {skillText(s, now)}. Replacing {firstName(now)} costs {salary(SEVERANCE_YEARS * now.pay)} in severance, and a newcomer needs {SETTLING} quarters before it shows.
         </p>
         {presidentMarket(s, unitId).map((c) => {
           const on = picked === c.id;
@@ -131,7 +180,8 @@ export function HirePresident({ session, unitId, onBack, onPick }: { session: Se
                   <div className="small muted">{employer(c.from)}</div>
                 </div>
               </div>
-              <SkillBar s={{ quarter: c.since }} p={c} />
+              <Ratings s={s} e={c} at={c.since} />
+              <TraitChips traits={c.traits} />
               <div className="small">
                 <strong>{STYLE[c.style].label}.</strong> {STYLE[c.style].blurb}
               </div>

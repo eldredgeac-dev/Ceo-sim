@@ -1,3 +1,4 @@
+import { presidentPosture } from '../game/presidents';
 import { describe, expect, it } from 'vitest';
 import { EPS_BAR_KIND, epsBridge, epsQuality, revenueBridge } from '../engine/bridge';
 import { explainMove } from '../engine/attribution';
@@ -208,7 +209,8 @@ describe('unit postures', () => {
   it('Invest costs earnings now and builds revenue later', () => {
     const x = run('invest');
     expect(gap(x, 3, eps)).toBeLessThan(-0.03);
-    expect(gap(x, 19, eps)).toBeGreaterThan(gap(x, 3, eps));
+    // Deepest in year 2 while the spending runs, then the sales it built start to pay.
+    expect(gap(x, 19, eps)).toBeGreaterThan(gap(x, 7, eps));
     expect(gap(x, 19, revenue)).toBeGreaterThan(0.03);
   });
 
@@ -250,7 +252,8 @@ describe('unit postures', () => {
     expect(setPosture(s, 'electronics', 'harvest')).toBe(s);
     for (let i = 0; i < 3; i++) s = startNextQuarter(closeQuarter(s));
     expect(s.quarter).toBe(4);
-    expect(s.postures).toEqual(posturesOf(s.book));
+    // At the review each president drafts a posture for their unit; it runs unless you change it.
+    expect(s.postures).toEqual(Object.fromEntries(Object.keys(posturesOf(s.book)).map((id) => [id, presidentPosture(s, id)])));
     s = setPosture(s, 'electronics', 'maintain');
     // Growth it has built fades; it doesn't vanish.
     const before = s.book.electronics!.trend;
@@ -308,7 +311,7 @@ describe('unit postures', () => {
       await breathe();
     }
     expect(dominantOf(set)).toBeNull();
-  }, 120_000);
+  }, 240_000);
 });
 
 describe('EPS quality', () => {

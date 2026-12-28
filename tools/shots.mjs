@@ -70,6 +70,16 @@ try {
     await snap('start');
     await tap('start');
     await snap('first-briefing');
+    // The year's bets on end markets, and a leader with a rating and a trait tapped open.
+    await tap('markets-card');
+    await snap('markets');
+    await tap('bets-lock');
+    await tab('Team');
+    await page.locator('[data-testid="president-card"] [data-rating="leadership"]').first().click();
+    await tap('trait');
+    await tap('promote');
+    await snap('leaders');
+    await tab('Briefing');
     // The year's capital plan: the CFO's draft, a stock sale to fund deals, and a year that goes too far.
     const more = (id, n, less = false) => (async () => { for (let i = 0; i < n; i++) await page.getByTestId(id).locator('.seg').nth(less ? 0 : 1).click(); })();
     await tap('capital-card');
@@ -131,6 +141,9 @@ try {
     await tap('day-done');
     await results(false); // Year 2, Q2: a game with some history
     await snap('briefing');
+    await tap('markets-open');
+    await snap('markets-year2');
+    await page.getByRole('button', { name: /back/i }).first().click();
     await tap('decision-card');
     await snap('decision');
     await page.locator('.seg').last().click();
@@ -182,6 +195,11 @@ try {
       await tab('Team');
       await tap('replace-president');
       await snap('president-hire');
+      await page.getByRole('button', { name: /back/i }).first().click();
+      await page.getByTestId('replace').first().click();
+      await snap('exec-hire');
+      await page.getByRole('button', { name: /back/i }).first().click();
+      await tap('replace-president');
       await page.getByTestId('hire-president').last().click();
       await snap('president-team');
       await tab('Briefing');
@@ -222,6 +240,17 @@ try {
       for (let q = 0; q < 16; q++) await results(false);
       await snap('board-fired');
     } else seen.add('career');
+    if (!only.length || only.some((n) => ['biased-decision', 'early-warning'].includes(n))) {
+      // Game 1: a forecast from someone whose traits bend it, then trouble someone brought you early.
+      await open(1);
+      await results(false);
+      await page.getByTestId('decision-card').nth(1).click();
+      await snap('biased-decision');
+      await page.getByRole('button', { name: /back/i }).first().click();
+      await results(false);
+      await page.getByTestId('decision-card').filter({ hasText: 'told you before it was too late' }).click();
+      await snap('early-warning');
+    } else seen.add('biased-decision').add('early-warning');
     if (!only.length || only.some((n) => n.startsWith('venture'))) {
       // Its own games: a venture that works, launched as a unit (game 8), then one that fails (game 3).
       const begin = async (seed) => {

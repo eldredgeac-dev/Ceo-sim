@@ -9,7 +9,7 @@
  */
 import { epsBridge, grossProfit, operatingProfit, revenueBridge, type EpsBarId } from '../engine/bridge';
 import type { PeriodPoint } from '../engine/types';
-import { cashChange, causeText, measure, playLogged, stockCause, quarterTargets, recapTargets, type Mutation, type RecapItem, type Target } from './recap';
+import { cashChange, causeText, draftedBy, measure, playLogged, stockCause, quarterTargets, recapTargets, type Mutation, type RecapItem, type Target } from './recap';
 import { initiativeTitle } from './initiatives';
 import type { Kpi } from './kpis';
 import { programRead } from './forecasts';
@@ -96,7 +96,7 @@ export function ledgerTargets(s: Session): Target[] {
     changes.forEach(({ quarter, posture }, i) => {
       if (posture === 'maintain' || posture === 'exit') return;
       const to = changes[i + 1]?.quarter;
-      out.push({ id: `bu-${u.id}-${quarter}`, quarter, kind: 'bu', title: `${u.short}: ${postureDef(posture).label} posture`, unitId: u.id, m: { buUnit: u.id, from: quarter, ...(to !== undefined ? { to } : {}) } });
+      out.push({ id: `bu-${u.id}-${quarter}`, quarter, kind: 'bu', title: `${u.short}: ${postureDef(posture).label} posture`, unitId: u.id, m: { buUnit: u.id, from: quarter, ...(to !== undefined ? { to } : {}) }, ...draftedBy(s.history.find((h) => h.quarter === quarter), u.id) });
     });
   }
   // Hires, pay and what the team does to the business belong together: one bar for the team.

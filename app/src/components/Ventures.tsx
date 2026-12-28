@@ -1,3 +1,4 @@
+import { TalentNote } from './Talent';
 import { useMemo } from 'react';
 import { lengthOf, type Session } from '../../../game/session';
 import { SCALE_RISK, cannotStart, initiativeDef, planCost, running, withOrders, type Initiative } from '../../../game/initiatives';
@@ -58,6 +59,7 @@ function Idea({ s, v, onStart }: { s: Session; v: VentureIdea; onStart: () => vo
           <Row label="Talent of your people">
             <span className={tone(odds.skill)}>{points(odds.skill)}</span>
           </Row>
+          <TalentNote session={s} />
         </div>
         {late ? null : (
           <div className="venture-block">
