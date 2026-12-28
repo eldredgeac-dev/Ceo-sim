@@ -312,7 +312,7 @@ describe('delegation and the track record', () => {
     }
     expect(hitStrong).toBeGreaterThan(hitWeak);
     void quarterForecasts;
-  }, 60_000);
+  }, 180_000);
 
   it('the recap measures the team itself, and team orders, by exact replay', () => {
     let s = newSession(801);
@@ -349,7 +349,7 @@ describe('autopilot is only as good as the team', () => {
       if (run('strong') > run('weak')) wins++;
     }
     expect(wins).toBeGreaterThanOrEqual(0.75 * n);
-  }, 60_000);
+  }, 180_000);
 });
 
 void presetTeam;

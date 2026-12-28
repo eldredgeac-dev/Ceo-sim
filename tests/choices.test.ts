@@ -19,7 +19,7 @@ beforeAll(() => {
   for (const seed of [2, 5, 11]) GAMES.push(playTo(seed, deliberate({ team: upgradeTeam }), withLedger));
   GAMES.push(playTo(8, autopilot, withLedger));
   GAMES.push(playTo(3, deliberate({ guide: 'stretch' }), withLedger, 8));
-}, 60_000);
+}, 180_000);
 
 describe('the choice ledger', () => {
   it('replays the game exactly, and measures each choice as "Your decisions at work" does', () => {
@@ -178,5 +178,5 @@ describe('fundamentals drive the stock (BENCHMARKS.md, small sample)', () => {
     expect(v.eps).toBeGreaterThanOrEqual(0.5);
     expect(sentimentShare(v)).toBeLessThanOrEqual(0.3);
     expect(TENURE_QUARTERS).toBe(20);
-  }, 30_000);
+  }, 90_000);
 });

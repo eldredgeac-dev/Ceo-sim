@@ -169,7 +169,7 @@ describe('strategic initiatives', () => {
       expect(wins / done, `${d.id} win rate`).toBeGreaterThan(0.5);
       expect(wins, `${d.id} should not always win`).toBeLessThan(done);
     }
-  }, 60_000);
+  }, 180_000);
 
   it('can fail at its gate, which stops its costs', () => {
     const failed = INITIATIVES.flatMap((d) =>
@@ -177,7 +177,7 @@ describe('strategic initiatives', () => {
     ).filter((a) => a.status === 'failed');
     expect(failed.length).toBeGreaterThan(10);
     for (const a of failed) expect(a.log.at(-1)!.text).toMatch(/^Failed at/);
-  }, 30_000);
+  }, 90_000);
 });
 
 describe('"Your decisions at work": measured by counterfactual replay', () => {

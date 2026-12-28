@@ -78,14 +78,14 @@ describe('guidance (the call is guidance only)', () => {
       const x = play(g);
       expect(Math.abs(x.predicted - x.beaten)).toBeLessThan(0.06);
     }
-  }, 60_000);
+  }, 180_000);
 
   it('guiding at your usual cushion mostly reads as a hold, not a free raise every quarter', () => {
     const { reads } = play('conservative');
     const n = reads.raise + reads.hold + reads.cut;
     expect(reads.hold / n).toBeGreaterThan(0.5);
     expect(reads.raise / n).toBeLessThan(0.4);
-  }, 60_000);
+  }, 180_000);
 
   it('pays for a guide that told the Street something true, and only for that', () => {
     // A raise you deliver, a warning that comes true, a false alarm, a raise you miss, and a guide at your habit.

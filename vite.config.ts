@@ -1,12 +1,29 @@
+import { execFileSync } from 'node:child_process';
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
+
+/**
+ * The version line on the start screen, from the commit being built, so nobody has to keep it up to date.
+ * On main the number is the pull request that was merged last; a build from a branch says so instead.
+ */
+function versionNote(): string {
+  try {
+    const git = (format: string) => execFileSync('git', ['log', '-1', `--format=${format}`], { encoding: 'utf8' }).trim();
+    const pr = git('%s').match(/^Merge pull request #(\d+)|\(#(\d+)\)$/);
+    const when = new Date(git('%cI')).toLocaleString('en-US', { timeZone: 'America/Chicago', dateStyle: 'medium', timeStyle: 'short' });
+    return `${pr ? `Version ${pr[1] ?? pr[2]}` : `Preview ${git('%h')}`}, updated ${when} CT`;
+  } catch {
+    return 'Unnumbered version';
+  }
+}
 
 // The app lives in app/; it imports the engine and game layer from the repo root.
 // base './' keeps every URL relative, so the same build runs on GitHub Pages or any static host.
 export default defineConfig({
   root: 'app',
   base: './',
+  define: { __VERSION_NOTE__: JSON.stringify(versionNote()) },
   build: { outDir: '../dist', emptyOutDir: true },
   plugins: [
     react(),

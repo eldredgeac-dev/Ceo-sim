@@ -17,7 +17,7 @@ const sum = (xs: number[]) => xs.reduce((a, x) => a + x, 0);
 let games: Session[][] = [];
 beforeAll(() => {
   games = [101, 102, 103, 104].map((seed) => playTo(seed, deliberate({ team: upgradeTeam }), withLedger));
-}, 120_000);
+}, 360_000);
 
 describe('1: against the rivals', () => {
   it('every quarter has the comparison, and each gap is the two figures shown', () => {
@@ -105,7 +105,7 @@ describe('3: the new CEO, and every change in credibility named', () => {
     }
     const worst = (early: boolean) => Math.max(...seen.filter((x) => x.early === early).map((x) => -x.v));
     expect(worst(true)).toBeCloseTo(worst(false) / 2, 2);
-  }, 60_000);
+  }, 180_000);
 
   it('the causes add up to the change shown, and none is anonymous', () => {
     for (const s of games.map((g) => g.at(-1)!))

@@ -1014,6 +1014,12 @@ p {
   line-height: 1.45;
   margin-top: 14px;
 }
+.version-note {
+  padding: 0 20px calc(20px + env(safe-area-inset-bottom));
+  font-size: 13px;
+  text-align: center;
+  color: var(--muted);
+}
 .start-actions {
   padding: 12px 20px 26px;
   display: flex;

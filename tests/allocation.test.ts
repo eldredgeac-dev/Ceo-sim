@@ -169,5 +169,5 @@ describe('no capital strategy dominates (bots)', () => {
       await breathe();
     }
     expect(mean(cheap!)).toBeGreaterThan(mean(dear!));
-  }, 240_000);
+  }, 720_000);
 });

@@ -14,7 +14,7 @@ describe('no single workforce strategy dominates (bots)', () => {
       set.push({ name: p.name, rs: runPlayer(p, seeds) });
       await breathe();
     }
-  }, 240_000);
+  }, 720_000);
 
   it('no fixed rule is best on mean, median and downside while beating every other head to head', () => {
     // The careful plan adapts, so it may be the best way to plan; only a fixed rule must not dominate.

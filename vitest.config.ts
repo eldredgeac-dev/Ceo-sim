@@ -19,9 +19,10 @@ export default defineConfig({
   test: {
     include: ['tests/**/*.test.ts'],
     setupFiles: ['tests/breathe.ts'],
-    // Whole-game tests take about 5 s when every core is busy. This only catches a test that hangs.
-    testTimeout: 20_000,
-    hookTimeout: 60_000,
+    // Generous on purpose: GitHub's machine is a few times slower than a session's, and a test that runs out
+    // of time there stops the live site from updating. Set a long test's own limit to several times what it takes here.
+    testTimeout: 30_000,
+    hookTimeout: 180_000,
     maxWorkers: '100%', // vitest keeps one core back for itself, but it has almost nothing to do
     sequence: { sequencer: SlowestFirst },
   },
