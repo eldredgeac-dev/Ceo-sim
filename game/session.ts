@@ -43,9 +43,9 @@ import { choiceNews, choiceNewsIsYours, choiceTrust, newsTitle, returnNews, retu
 import { ROLES, closeTeam, emptyTeamOrders, hasTeamOrders, ordersText, execEffects, inheritedTeam, newsLabel, orderEffects, presetTeam, seatIncoming, stepClash, type Rec, type Role, type Team, type TeamOrders } from './execs';
 import { OPENING_BONDS } from './capital';
 import { delegate, metricValues, quarterForecasts, type QuarterForecast } from './forecasts';
-import { mainUnit, newRivals, peerSurprise, peerTsr, reactToPrices, rivalInitiatives, rivalUnitRevenue, stepRivals, type RivalMove, type RivalState } from './rivals';
+import { addPressure, mainUnit, newRivals, peerSurprise, peerTsr, reactToPrices, rivalInitiatives, rivalUnitRevenue, stepRivals, type RivalMove, type RivalState } from './rivals';
 
-export const SAVE_VERSION = 18;
+export const SAVE_VERSION = 19;
 /** The oldest save format whose tenure review still opens. */
 const OLDEST_REVIEW = 8;
 export { TENURE_QUARTERS, lengthOf };
@@ -506,6 +506,7 @@ export function resolveCards(s: Session, cards: CardState[] = s.cards, preview =
   const decisions = autopilotDecisions(s.state, budgets);
   const markets = stepMarkets(s.seed, s.state, s.markets, s.bets, s.quarter);
   addMarkets(decisions, markets);
+  addPressure(decisions, s.state);
   const book = applyBook(bus, s.state, decisions, s.quarter, s.neutralTeam ? {} : lifts(s.team, (id) => bus[id]?.posture, s.quarter));
   const fx = newFx(s, decisions, policy, preview);
   const sentiment = () => fx.d.extras?.sentiment ?? 0;
@@ -1058,6 +1059,7 @@ export function forecast(s: Session, cards: CardState[], opts: { programs?: Init
     const step = stepMarkets(s.seed, state, markets, s.bets, quarter, s.quarter - 1);
     markets = step.book;
     addMarkets(decisions, step);
+    addPressure(decisions, state);
     const postures = book;
     book = applyBook(book, state, decisions, quarter, s.neutralTeam ? {} : lifts(team, (id) => postures[id]?.posture, quarter));
     const ahead = { ...s, state, quarter, deals, capital, capitalUsed: used, capitalCheck: ON_PLAN, exits: {}, records: [] };

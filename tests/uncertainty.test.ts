@@ -8,8 +8,9 @@ import { MARKETS, MAX_BETS, addMarkets, betsText, cmoBets, growthOf, isBetQuarte
 import { HOLD_QUARTERS } from '../game/presidents';
 import { isHeld, moralePull, raidOdds } from '../game/raids';
 import { replayFrom } from '../game/recap';
+import { RIVAL_PRESSURE, addPressure } from '../game/rivals';
 import { turnOf } from '../game/scatter';
-import { choose, closeQuarter, dayOne, deserialize, newSession, serialize, setBets, setOrders, setTeamOrders, startNextQuarter, type Session } from '../game/session';
+import { choose, closeQuarter, dayOne, deserialize, newSession, resolveCards, serialize, setBets, setOrders, setTeamOrders, startNextQuarter, type Session } from '../game/session';
 import { LUCKS, TROUBLES, brewing, earlyWarning, luckNow, silentTrouble, speaksUp } from '../game/surprises';
 import { unitOutlook, unitRecord } from '../game/unitplan';
 import { peopleWorth, planOutlook, pointWorth, talentView } from '../game/workforce';
@@ -249,6 +250,20 @@ describe('talent', () => {
     const s = newSession(3);
     const out = planOutlook(s.workforce, s.state, 0, s.plan, execEffects(s.team, 0));
     expect(out.quality).toBeGreaterThan(0.5);
+  });
+});
+
+describe('pressure from the rivals', () => {
+  it('takes the same margin from every unit you own, and none from one you left', () => {
+    const s = newSession(3);
+    const state = { ...s.state, units: s.state.units.map((u) => (u.id === 'consumer' ? { ...u, gone: 'sold' as const } : u)) };
+    const d = { ...resolveCards(s, []).decisions, extras: { units: { industrial: { margin: 0.01 } } } };
+    addPressure(d, state);
+    expect(d.extras.units).toEqual({ industrial: { margin: 0.01 - RIVAL_PRESSURE }, electronics: { margin: -RIVAL_PRESSURE } });
+  });
+  it('reaches the quarter you play', () => {
+    const s = newSession(3);
+    for (const u of s.state.units) expect(resolveCards(s, []).decisions.extras!.units![u.id]!.margin).toBeLessThan(0);
   });
 });
 

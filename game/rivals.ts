@@ -97,7 +97,20 @@ const RIVAL_STREET = { ...defaultStreetParams, honeymoonQuarters: 0 };
  * drift, which decays 10% a quarter) and annual growth (into the trend, which decays 5%). A player who
  * runs no programs of their own falls behind; one who runs them well pulls ahead.
  */
-export const RIVAL_PROGRESS = { margin: 0.00072, trend: 0.00036 };
+export const RIVAL_PROGRESS = { margin: 0.0007, trend: 0.00034 };
+
+/**
+ * What their progress costs you: as they get better, your customers ask for more. Each of your units
+ * loses this much gross margin a quarter (into margin drift, so it levels off at about ten times this).
+ * Standing still loses ground; good programs and good calls more than make it up.
+ */
+export const RIVAL_PRESSURE = 0.00095;
+
+/** Add that pressure to your quarter. */
+export function addPressure(d: Decisions, state: CompanyState): void {
+  const x = ((d.extras ??= {}).units ??= {});
+  for (const u of state.units) if (!u.gone) (x[u.id] ??= {}).margin = (x[u.id]!.margin ?? 0) - RIVAL_PRESSURE;
+}
 
 export type RivalMoveKind =
   | 'matched' // matched the player's price rise

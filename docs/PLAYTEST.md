@@ -3,6 +3,15 @@
 Newest first. Alex's words stay as he said them; the fix list under them is Claude's reading.
 Tick an item when it's merged, with the PR number. Don't delete old entries.
 
+## 2026-12-28: balance pass
+
+> "Balance pass: make autopilot lose slightly, bring careful play's edge down to 2–4 points a year while it still wins 60–70%, and show each
+> program's payoff first in the program list."
+
+- [ ] Autopilot loses slightly.
+- [ ] Careful play: 2 to 4 points a year over the rivals, winning 60 to 70% of games.
+- [ ] Program list: each row leads with its payoff.
+
 ## 2026-12-28: build 3 of 5, presidents who lead, markets to bet on, and doubt
 
 > "Build 3 of 5 (notes in docs/PLAYTEST.md):

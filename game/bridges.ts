@@ -119,7 +119,7 @@ function epsNotes(e: BridgeEnds, rev: RevenueBridge): Record<EpsBarId, string> {
     volume: `Units sold${v.length ? `: ${listUnits(v, (x) => pctDelta(x))}` : ' held level'}.${opened.length ? ` ${opened.join(' and ')} opened.` : ''}`,
     price: p.length ? `${listUnits(p, (x) => pctDelta(x))}.` : 'Prices held.',
     acquisitions: [...bought.map((u) => `${unitShort(u.id)} bought ${moneyDelta(u.acquisitions).slice(1)} of sales`), ...left.map((u) => `${unitShort(u.id)} took ${money(-u.acquisitions)} of sales with it`)].join('. ') + (bought.length + left.length ? '. This is what those sales earn, before interest.' : ''),
-    grossMargin: `Input costs, plant efficiency and mix. Gross margin went from ${gm(a)} to ${gm(b)}, price included.`,
+    grossMargin: `Input costs, plant efficiency, mix and pressure from rivals. Gross margin went from ${gm(a)} to ${gm(b)}, price included.`,
     sga: `Selling and overhead: ${spend(a.sga, b.sga)}.${withDeals}`,
     rd: `${spend(a.rd, b.rd)}.${withDeals}${b.rd > a.rd && !withDeals ? ' It cuts EPS now and pays off later.' : ''}`,
     interest: `Net interest: ${spend(a.interest, b.interest)}.${b.interest > a.interest && bought.length ? ' Some of it pays for the businesses you bought.' : ''}`,

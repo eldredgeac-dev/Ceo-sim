@@ -48,7 +48,7 @@ Every later system plugs into them.
 - Each has an **upfront and a per-quarter cost**, a **duration of 2–8 quarters**, **milestones**, one **gate**
   where it can fail (its failure risk), and an **expected payoff** that lands through the same engine levers as
   everything else (price, volume, share, margin, SG&A, working capital, pipeline, growth). The realized payoff
-  varies around plan, so a completed program usually pays, but not always. The rivals run programs of their
+  varies around plan, so a completed program usually pays, but not always. Each row of the menu leads with that payoff in EPS. The rivals run programs of their
   own (§16), so running programs keeps pace with the peer group; choosing and running them well gets ahead.
 - **Gains last (core pass before M5).** A program's margin and SG&A gains stay in the cost structure instead of
   fading, so most programs earn their cost back within two to three years. The menu shows when each should pay
@@ -1032,6 +1032,19 @@ From the full report (300 games a player, the same seeds):
   beats the closest fixed rule in 53.7% of games and no programs in 58.3% (both should be 60%), the closest fixed people plan in 49%
   (should be 50%), and rivals return 10.0% a year at the median (just over the top of 7–10%). Still out: careful play's median edge, +5.4
   points a year (target 2 to 4), and the CFO's read against always guiding low (53.7%).
+
+### Balance pass (Dec 2026)
+
+- **Rivals press on your margins** (`RIVAL_PRESSURE` in `game/rivals.ts`). As they improve, customers ask you for more: each unit you own loses
+  0.095 points of gross margin a quarter, levelling off near 1 point. It is in every forecast, and the growth screen's gross-margin note names it.
+  Speeding the rivals up instead would have pushed their returns past the 7–10% range.
+- **Executives act a little more readily on autopilot** (`TUNE.delegateBar`, 0.022 instead of 0.05). The pressure hurts autopilot more than careful
+  play, and holding back was costing weak teams the most, so this keeps autopilot's loss small.
+- **The program list leads with the payoff:** the EPS each adds if it works and when it is paid back, then length, total cost, risk and freshness.
+- **What makes careful play strong** (same seeds, 100 to 200 games each): situation cards most of all, then market bets (about 1 point a year) and programs.
+  Taking the sales and R&D budget cards as the forecast suggests loses it about 1.6 points a year.
+- **Balance:** @@BALANCE@@
+- Games in progress from before (format 18) don't carry over. Finished reviews still open.
 
 ## 17. Open questions
 - Working title: *The Street*, *Beat & Raise* or *Consensus*?
