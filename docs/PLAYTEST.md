@@ -18,14 +18,14 @@ Tick an item when it's merged, with the PR number. Don't delete old entries.
 > with business cycles and randomness. More uncertainty in choices. Display quarterly earnings in a slide format like real company
 > earnings decks (3M as a model), with a logo and theme and notes on what drove volume, and update the overall UI to match."
 
-No screenshots. Alex split it into five builds. Build 1:
-- [ ] Results lead with each choice's effect on sales, gross and operating margin, EPS and cash. No per-decision stock bars. Only big moves
+No screenshots. Alex split it into five builds. Build 1 (PR #41):
+- [x] Results lead with each choice's effect on sales, gross and operating margin, EPS and cash. No per-decision stock bars. Only big moves
       re-rate the P/E: an acquisition, a divestiture, Investor Day targets, a dividend change, a credit downgrade, a big program result.
       The stock section says "EPS did this, the P/E did this, because…"
-- [ ] The stock feeds back: morale, what equity grants are worth, recruiting, investor pressure and activist odds, stock as deal currency.
-- [ ] Valuation panel: your P/E against the rivals and the sector, a fair P/E from expected EPS growth, and why you trade where you do.
-- [ ] The growth waterfall (EPS and sales) is the first results screen, larger, with the clearest notes.
-- [ ] After a deal or an exit: organic growth against acquisitions and divestitures, and a GAAP-to-adjusted EPS bridge of special items.
+- [x] The stock feeds back: morale, what equity grants are worth, recruiting, investor pressure and activist odds, stock as deal currency.
+- [x] Valuation panel: your P/E against the rivals and the sector, a fair P/E from expected EPS growth, and why you trade where you do.
+- [x] The growth waterfall (EPS and sales) is the first results screen, larger, with the clearest notes.
+- [x] After a deal or an exit: organic growth against acquisitions and divestitures, and a GAAP-to-adjusted EPS bridge of special items.
 
 Later builds (from the notes, grouping is Claude's; don't start them without Alex):
 - [ ] Capital allocation: selling stock to fund priorities, buyback timing, dividends, bonds coming due, credit rating. Less detail on pay,
