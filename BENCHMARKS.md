@@ -125,8 +125,8 @@ unless the CFO's read says it won't hold (more cushion) or isn't needed (none), 
 | Opening R&D card: an answer that dominates the others (same test) | none | Unsourced: design target (§16) |
 
 Checked by hand with `playGame({ length: 40 })` and `playCareer` when the career changes, not in the report: careful play at one company for ten
-years, median edge +2 to +4 pts/yr (measured +3.0, 180 games); staying put or taking every offer never beats the other clearly on
-career score (52 against 50, 90 games each); autopilot careers end behind the rivals.
+years, median edge +2 to +4 pts/yr (measured +3.2, 180 games); staying put or taking every offer never beats the other clearly on
+career score (53 against 49, 90 games each); autopilot careers end behind the rivals.
 
 ## M&A and spin-offs
 

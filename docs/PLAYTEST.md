@@ -8,9 +8,9 @@ Tick an item when it's merged, with the PR number. Don't delete old entries.
 > "Build 3 of 5: a longer game with the career part folded in, more poaching of leaders and talent, and a group president for each business
 > (notes in docs/PLAYTEST.md)."
 
-- [ ] A ten-year career: contracts the board renews or ends, offers from rivals, and a score for the whole career.
-- [ ] A group president for each business, whose skill and style move its growth and margin.
-- [ ] Poaching both ways: rivals make offers to your leaders and you answer; you can hire theirs.
+- [x] A ten-year career: contracts the board renews or ends, offers from rivals, and a score for the whole career (PR #43).
+- [x] A group president for each business, whose skill and style move its growth and margin (PR #43).
+- [x] Poaching both ways: rivals make offers to your leaders and you answer; you can hire theirs (PR #43).
 
 ## 2026-12-28: build 2 of 5, capital allocation
 
@@ -60,7 +60,7 @@ No screenshots. Alex split it into five builds. Build 1 (PR #41):
 Later builds (from the notes, grouping is Claude's; don't start them without Alex):
 - [x] Capital allocation: selling stock to fund priorities, buyback timing, dividends, bonds coming due, credit rating. Less detail on pay,
       staffing and headcount by division (build 2, PR #42).
-- [ ] A longer game with the career part folded in, more poaching of leaders and talent, a group president for each business.
+- [x] A longer game with the career part folded in, more poaching of leaders and talent, a group president for each business (PR #43).
 - [ ] New initiatives (sales execution, working capital, employee growth, company-wide new products, international) and priority verticals
       that move with the cycle and luck. More uncertainty in choices.
 - [ ] Quarterly earnings as slides like a real deck (3M as a model), with a logo, a theme and notes on what drove volume. The whole UI to match.

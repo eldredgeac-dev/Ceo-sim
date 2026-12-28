@@ -966,9 +966,11 @@ From the full report (300 games a player, the same seeds):
 
 - The game is a ten-year career with contracts, a board that renews or ends them, offers from rivals and one score (§4).
 - A group president runs each business (§9.2), and leaders are poached both ways (§9.3).
-- **Balance.** Careful play over ten years at one company beats the rivals by a median 3.0 points a year (180 games). Over
+- **Balance.** Careful play over ten years at one company beats the rivals by a median 3.2 points a year (180 games). Over
   whole careers (90 games each way) careful play scores about 50 whether it stays or takes every offer, and beats the rivals by about a point a
   year: the bot is let go in about half of its careers and starts again at a weaker company. Autopilot loses either way.
+- **Watch.** In the 5-year report careful play's median edge is 4.5 points a year against a 2 to 4 target (3.9 before). The mean (3.8 against 3.7)
+  and the share of games won (64%) didn't move, so nothing was retuned.
 - **Rivals over ten years.** Some used to go broke or pile up years of cash. A rival whose EBITDA margin falls under 10% now cuts costs, and one
   with spare cash past 0.75 times EBITDA buys back stock.
 
