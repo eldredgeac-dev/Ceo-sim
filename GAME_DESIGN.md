@@ -1027,8 +1027,11 @@ From the full report (300 games a player, the same seeds):
 - Presidents run their units and can be promoted (§9.2), ten end markets to bet on (§5.4), four new programs (§3a), and trouble, luck and wider
   outcomes (§9.4).
 - **Fixed on the way:** leadership was meant to move morale, but the number was worked out and never used. It counts now.
-- **Balance.** Over 300 new worlds careful play wins 64% of games (+4.4 points a year on average, +5.5 in the middle game) and
-  leaving everything to your team wins 52%. No fixed list of bets and no single program always wins (80 games each).
+- **Balance.** Full report: careful play wins 66.8% of games and nothing dominates (bets, programs, people plans, hiring, postures).
+  63 of 71 checks are in range, against 68 before. Newly out: autopilot is a coin flip (50.7% of games, target 50% at most), careful play
+  beats the closest fixed rule in 53.7% of games and no programs in 58.3% (both should be 60%), the closest fixed people plan in 49%
+  (should be 50%), and rivals return 10.0% a year at the median (just over the top of 7–10%). Still out: careful play's median edge, +5.4
+  points a year (target 2 to 4), and the CFO's read against always guiding low (53.7%).
 
 ## 17. Open questions
 - Working title: *The Street*, *Beat & Raise* or *Consensus*?
