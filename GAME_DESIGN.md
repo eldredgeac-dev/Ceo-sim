@@ -1043,7 +1043,9 @@ From the full report (300 games a player, the same seeds):
 - **The program list leads with the payoff:** the EPS each adds if it works and when it is paid back, then length, total cost, risk and freshness.
 - **What makes careful play strong** (same seeds, 100 to 200 games each): situation cards most of all, then market bets (about 1 point a year) and programs.
   Taking the sales and R&D budget cards as the forecast suggests loses it about 1.6 points a year.
-- **Balance:** @@BALANCE@@
+- **Balance:** full report, 68 of 71 checks in range (was 63). Careful play beats the rivals by 3.7 points a year at the median (was 5.4) and wins
+  61.8% of 1,000 games. Autopilot loses by 0.8 points and wins 47.2%. Rivals return 9.9% a year. Still out, all with a 60% target: careful play against
+  the closest simple rule (59.3%), the CFO's read against always guiding low (59.3%) and programs against none (58.0%).
 - Games in progress from before (format 18) don't carry over. Finished reviews still open.
 
 ## 17. Open questions
