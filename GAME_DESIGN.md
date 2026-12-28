@@ -1027,7 +1027,8 @@ From the full report (300 games a player, the same seeds):
 - Presidents run their units and can be promoted (§9.2), ten end markets to bet on (§5.4), four new programs (§3a), and trouble, luck and wider
   outcomes (§9.4).
 - **Fixed on the way:** leadership was meant to move morale, but the number was worked out and never used. It counts now.
-- **Balance.** BALANCE_LINE
+- **Balance.** Over 300 new worlds careful play wins 64% of games (+4.4 points a year on average, +5.5 in the middle game) and
+  leaving everything to your team wins 52%. No fixed list of bets and no single program always wins (80 games each).
 
 ## 17. Open questions
 - Working title: *The Street*, *Beat & Raise* or *Consensus*?

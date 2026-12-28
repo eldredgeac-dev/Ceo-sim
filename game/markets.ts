@@ -62,6 +62,8 @@ interface Tape {
   phase: number;
   /** By quarter, from LOOK_BACK quarters before you start. */
   news: News[];
+  /** What `luckOf` has worked out, by quarter and by the last news known. Every forecast asks again. */
+  luck: Map<number, number>;
 }
 const tapes = new Map<number, Record<MarketId, Tape>>();
 /** Every market's own news for a world: its luck each quarter, and now and then a shock. */
@@ -69,7 +71,7 @@ function tapeOf(seed: number, m: MarketDef): Tape {
   let all = tapes.get(seed);
   if (!all) {
     if (tapes.size > 50) tapes.clear();
-    all = Object.fromEntries(MARKETS.map((d) => [d.id, { phase: uniformOf(`${seed}|${d.id}|phase`), news: [] }])) as unknown as Record<MarketId, Tape>;
+    all = Object.fromEntries(MARKETS.map((d) => [d.id, { phase: uniformOf(`${seed}|${d.id}|phase`), news: [], luck: new Map() }])) as unknown as Record<MarketId, Tape>;
     tapes.set(seed, all);
   }
   return all[m.id];
@@ -88,11 +90,17 @@ function newsOf(seed: number, m: MarketDef, q: number): News {
 
 /** What a market's own luck and shocks do to quarter `q`, going by the news up to `known`. */
 function luckOf(seed: number, m: MarketDef, q: number, known: number): number {
+  const { luck } = tapeOf(seed, m);
+  const last = Math.min(q, known);
+  const key = 1000 * (q + LOOK_BACK) + last + LOOK_BACK;
+  const had = luck.get(key);
+  if (had !== undefined) return had;
   let sum = 0;
-  for (let j = q - LOOK_BACK; j <= Math.min(q, known); j++) {
+  for (let j = q - LOOK_BACK; j <= last; j++) {
     const x = newsOf(seed, m, j);
     sum += MEMORY ** (q - j) * x.noise + SHOCK_FADE ** (q - j) * x.shock;
   }
+  luck.set(key, sum);
   return sum;
 }
 
@@ -147,10 +155,14 @@ export interface MarketStep {
 export function stepMarkets(seed: number, state: CompanyState, book: MarketBook, bets: MarketId[], q: number, known = q - 1): MarketStep {
   const tilt = pushed(book.tilt, bets);
   const total = ids(tilt).reduce((a, id) => a + tilt[id]!, 0);
-  const at = Object.fromEntries(MARKETS.map((m) => {
-    const seen = growthOf(seed, m.id, q, state, known);
-    return [m.id, { seen, real: growthOf(seed, m.id, q, state), usual: m.trend + m.cycle[state.regime] }];
-  })) as Record<MarketId, { seen: number; real: number; usual: number }>;
+  // Every forecast plays this many times over, so it is written as plain loops.
+  const at = {} as Record<MarketId, { seen: number; real: number; usual: number }>;
+  const growth = {} as Record<MarketId, number>;
+  for (const m of MARKETS) {
+    const real = growthOf(seed, m.id, q, state);
+    at[m.id] = { seen: growthOf(seed, m.id, q, state, known), real, usual: m.trend + m.cycle[state.regime] };
+    growth[m.id] = real;
+  }
   const units: MarketStep['units'] = {};
   const mix: MarketBook['mix'] = {};
   state.units.forEach((u) => {
@@ -159,16 +171,27 @@ export function stepMarkets(seed: number, state: CompanyState, book: MarketBook,
       mix[u.id] = now;
       return;
     }
-    const effect = (k: 'seen' | 'real') =>
-      ids(now).reduce((a, id) => a + now[id]! * (PULL * (at[id][k] - at[id].usual) + (tilt[id] ?? 0) * (BET * at[id][k] + DEFS[id].win)), 0) - DRAG * total;
-    const seen = effect('seen');
-    units[u.id] = { seen: seen / 4, surprise: (effect('real') - seen) / 4 };
+    let seen = 0;
+    let real = 0;
     // The mix moves toward what grows, faster where you push.
-    const grown = Object.fromEntries(ids(now).map((id) => [id, now[id]! * (1 + (at[id].real * (PULL + BET * (tilt[id] ?? 0)) + DEFS[id].win * (tilt[id] ?? 0)) / 4)])) as Mix;
-    const sum = ids(grown).reduce((a, id) => a + grown[id]!, 0);
-    mix[u.id] = Object.fromEntries(ids(grown).map((id) => [id, grown[id]! / sum]));
+    const grown: Mix = {};
+    let sum = 0;
+    for (const id of ids(now)) {
+      const share = now[id]!;
+      const x = at[id];
+      const push = tilt[id] ?? 0;
+      const { win } = DEFS[id];
+      seen += share * (PULL * (x.seen - x.usual) + push * (BET * x.seen + win));
+      real += share * (PULL * (x.real - x.usual) + push * (BET * x.real + win));
+      sum += grown[id] = share * (1 + (x.real * (PULL + BET * push) + win * push) / 4);
+    }
+    seen -= DRAG * total;
+    real -= DRAG * total;
+    units[u.id] = { seen: seen / 4, surprise: (real - seen) / 4 };
+    for (const id of ids(grown)) grown[id]! /= sum;
+    mix[u.id] = grown;
   });
-  const point: MarketPoint = { quarter: q, growth: Object.fromEntries(MARKETS.map((m) => [m.id, at[m.id].real])) as Record<MarketId, number> };
+  const point: MarketPoint = { quarter: q, growth };
   return { book: { tilt, mix, past: [...book.past, point] }, units };
 }
 
