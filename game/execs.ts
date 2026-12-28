@@ -558,7 +558,7 @@ export interface ExecEffects {
 }
 
 /** How strongly exec quality moves the business directly (tuned with the bots: decisions and information do most of the work). */
-export const EFFECT_SCALE = 0.4;
+export const EFFECT_SCALE = 0.2;
 
 export const NEUTRAL_EFFECTS: ExecEffects = { volume: 1, grossMargin: 0, rd: 1, recruiting: 1, attrition: 1, morale: 0, opex: 0 };
 

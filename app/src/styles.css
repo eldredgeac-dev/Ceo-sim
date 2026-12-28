@@ -1231,6 +1231,11 @@ p {
   font-size: 13px;
   color: var(--muted);
 }
+.menu-item summary .payoff {
+  margin: 2px 0;
+  font-size: 14px;
+  line-height: 1.35;
+}
 .menu-item[open] summary svg {
   transform: rotate(90deg);
 }

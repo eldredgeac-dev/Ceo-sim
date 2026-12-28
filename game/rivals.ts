@@ -5,7 +5,7 @@
  * courts the player's customers and engineers, and bids for the same deals. Together they are the
  * peer group the player's TSR is measured against.
  */
-import { plainMarkets, withMarkets } from './markets';
+import { isBetQuarter, newMarkets, rivalBets, stepMarkets, withBets, withMarkets, type MarketBook, type MarketId } from './markets';
 import { industrialCompany, defaultEngineParams, defaultStreetParams } from '../data/industrial';
 import { generateShockPath } from '../engine/macro';
 import { splitPrice } from '../engine/attribution';
@@ -97,7 +97,27 @@ const RIVAL_STREET = { ...defaultStreetParams, honeymoonQuarters: 0 };
  * drift, which decays 10% a quarter) and annual growth (into the trend, which decays 5%). A player who
  * runs no programs of their own falls behind; one who runs them well pulls ahead.
  */
-export const RIVAL_PROGRESS = { margin: 0.00072, trend: 0.00036 };
+export const RIVAL_PROGRESS = { margin: 0.0002, trend: 0.0001 };
+
+/**
+ * What their progress costs you: as they get better, your customers ask for more. Each of your units
+ * loses this much gross margin a quarter (into margin drift, so it levels off at about ten times this).
+ * Standing still loses ground; good programs and good calls more than make it up.
+ */
+export const RIVAL_PRESSURE = 0.0017;
+/** Where that settles: the gross margin a business has lost for good once it has been yours for a few years. */
+export const PRESSURE_SETTLED = 10 * RIVAL_PRESSURE;
+
+/** Add that pressure to your quarter. Everyone sees it coming, so next quarter's plan carries it too. */
+export function addPressure(d: Decisions, state: CompanyState): void {
+  const x = ((d.extras ??= {}).units ??= {});
+  d.extras.pressure = {};
+  for (const u of state.units) {
+    if (u.gone) continue;
+    (x[u.id] ??= {}).margin = (x[u.id]!.margin ?? 0) - RIVAL_PRESSURE;
+    d.extras.pressure[u.id] = RIVAL_PRESSURE;
+  }
+}
 
 export type RivalMoveKind =
   | 'matched' // matched the player's price rise
@@ -141,6 +161,9 @@ export interface RivalState {
   };
   /** Trailing EPS when your tenure began (missing in older saves). */
   startEps?: number;
+  /** Its bets on end markets this year, and how far they have got (none until its first quarter against you). */
+  bets?: MarketId[];
+  markets?: MarketBook;
 }
 
 /** Effects the player's choices have on a rival this quarter. */
@@ -318,6 +341,12 @@ export function stepRivals(
 ): RivalState[] {
   // Everyone reports first, then the Street reacts: a miss the other rivals shared costs a rival less trust too.
   const quarterOf = rivals.map((r, i) => {
+    // They sell into the same end markets as you, and bet on them once a year too.
+    const book = r.markets ?? newMarkets(r.state);
+    const bets = isBetQuarter(quarter) || !r.bets ? rivalBets(seed, r.id, r.state, book, quarter) : r.bets;
+    const markets = stepMarkets(seed, r.state, book, bets, quarter);
+    const even = Object.fromEntries(r.state.units.map((u) => [u.id, 1]));
+    const budgets = withBets({ rd: even, capex: even, sales: even }, r.state, book, bets);
     const units: Decisions['units'] = {};
     for (const u of r.state.units) {
       // After a price war, a rival works its prices back up toward where it started. It doesn't
@@ -325,15 +354,13 @@ export function stepRivals(
       // of its own (and a visible one).
       const gap = 1 / u.priceIndex - 1;
       const drift = gap > 0.005 ? Math.min(0.02, 0.4 * gap) : 0;
-      units[u.id] = { rdMultiplier: 1, capexMultiplier: 1, priceChange: prices[r.id]?.[u.id] ?? drift };
+      units[u.id] = { rdMultiplier: budgets.rd[u.id]!, capexMultiplier: budgets.capex[u.id]!, salesMultiplier: budgets.sales[u.id]!, priceChange: prices[r.id]?.[u.id] ?? drift };
     }
     // The rivals' managements run improvement programs too: a steady inflow of margin and growth
     // that builds to a plateau (margin drift decays, so it settles near step / (1 - persistence)).
     const shocks: Record<string, UnitShock> = {};
-    // They sell into the same end markets as you, without a bet on any.
-    const markets = plainMarkets(seed, r.state, quarter);
     const repair = repairs(r.state);
-    for (const u of r.state.units) shocks[u.id] = { margin: RIVAL_PROGRESS.margin + repair, trend: RIVAL_PROGRESS.trend, volume: markets[u.id]?.seen ?? 0 };
+    for (const u of r.state.units) shocks[u.id] = { margin: RIVAL_PROGRESS.margin + repair, trend: RIVAL_PROGRESS.trend, volume: markets.units[u.id]?.seen ?? 0 };
     const acquisitions: { unitId: string; price: number; annualRevenue: number }[] = [];
     let debt = 0;
     for (const e of effects) {
@@ -363,11 +390,11 @@ export function stepRivals(
         sharesIssued: (RIVAL_DILUTION / 4) * r.state.sharesOutstanding,
       },
     };
-    const shock = withMarkets(rivalShocks(seed, i, quarters, playerShocks, quarter), r.state, { units: markets });
-    return { d, shock, reported: reportQuarter(r.state, d, shock, defaultEngineParams) };
+    const shock = withMarkets(rivalShocks(seed, i, quarters, playerShocks, quarter), r.state, markets);
+    return { bets, markets: markets.book, d, shock, reported: reportQuarter(r.state, d, shock, defaultEngineParams) };
   });
   return rivals.map((r, i) => {
-    const { d, shock, reported } = quarterOf[i]!;
+    const { d, shock, reported, bets, markets } = quarterOf[i]!;
     const prevRevenue = r.state.trailing[r.state.trailing.length - 1]!.revenue;
     const others = quarterOf.filter((_, j) => j !== i).map((x) => x.reported.surprise);
     const out = playQuarter(r.state, d, shock, defaultEngineParams, RIVAL_STREET, { reported, ...(others.length ? { surprise: mean(others) } : {}) });
@@ -380,6 +407,8 @@ export function stepRivals(
       .map((e) => ({ quarter, kind: e.move!, unitId: e.unitId, size: e.acquisition?.annualRevenue ?? e.revenue }));
     return {
       ...r,
+      bets,
+      markets,
       state: out.state,
       prices: [...r.prices, rec.price],
       tsrUnits: [...r.tsrUnits, r.tsrUnits[r.tsrUnits.length - 1]! * (1 + rec.dividendPerShare / rec.price)],

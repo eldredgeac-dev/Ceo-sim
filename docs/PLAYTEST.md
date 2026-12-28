@@ -3,6 +3,27 @@
 Newest first. Alex's words stay as he said them; the fix list under them is Claude's reading.
 Tick an item when it's merged, with the PR number. Don't delete old entries.
 
+## 2026-12-28: balance pass
+
+> "Balance pass: make autopilot lose slightly, bring careful play's edge down to 2–4 points a year while it still wins 60–70%, and show each
+> program's payoff first in the program list."
+
+> "Cover all 8 missed checks in GAME_DESIGN.md §16, not only autopilot and careful play. Programs and the CFO's read should clearly pay, and
+> no simple rule should come close to careful play. Let rivals place end-market bets too, with ordinary judgment, before retuning anything
+> else. Then measure how much of the excess edge that removes. No other new features."
+
+- [x] Rivals bet on end markets, with ordinary judgment, and the effect on the edge is measured.
+- [x] Autopilot loses slightly.
+- [x] Careful play: 2 to 4 points a year over the rivals, winning 60 to 70% of games.
+- [x] Programs and the CFO's read clearly pay; rivals' returns back in range.
+- [ ] No simple rule comes close to careful play. The fixed guiding rules now lose clearly, but "never borrow" still loses only 57% of games.
+      See GAME_DESIGN.md §16.
+- [x] Program list: each row leads with its payoff, biggest first.
+
+> "No more tuning. If careful play is at 4.5 points or less and still wins 60–70% of games, accept it and merge. Record any small misses."
+
+- [x] Accepted at +4.0 points and 61.6% of games. CLAUDE.md now caps a balance pass at two rounds of tuning.
+
 ## 2026-12-28: build 3 of 5, presidents who lead, markets to bet on, and doubt
 
 > "Build 3 of 5 (notes in docs/PLAYTEST.md):

@@ -13,9 +13,9 @@ export function skillOf(e: Pick<Exec, 'ratings'>): number {
 /** Tuning knobs, set against the bot checks (BENCHMARKS.md: autopilot with a strong team near even, a weak one near −5). */
 export const TUNE = {
   /** Forecast error of a weak exec: s.d. ≈ 0.06 + skill × (1 − competence)^1.6, as a share of the effect. */
-  skill: 1.0,
-  /** On autopilot, an exec acts only if their read beats passing by this much more than you would need. */
-  delegateBar: 0.05,
+  skill: 0.92,
+  /** On autopilot, how much more than you an exec needs to see before acting. None: they act on their read as you would. */
+  delegateBar: 0,
   /** Slots the COO leaves open on autopilot (with 2–3 slots, the COO runs one program at a time). */
   cooSpare: 2,
   /** How much a weak exec pushes their own silo when picking (0 = not at all). */
@@ -24,7 +24,7 @@ export const TUNE = {
    * What nobody can see on paper about a situation, as a share of what is at stake on the card (s.d.).
    * It is sized to the card, not the option, so it can change which option looks best.
    */
-  unknown: 1.3,
+  unknown: 1.9,
 };
 
 /** How hard an exec's traits pull their numbers: strong, honest execs barely lean. */

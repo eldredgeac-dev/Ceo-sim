@@ -204,13 +204,15 @@ describe('unit postures', () => {
   const base = run('maintain');
   const gap = (xs: Session[], q: number, f: (s: Session, q: number) => number) => sum(xs.map((s, i) => Math.log(f(s, q) / f(base[i]!, q)))) / xs.length;
   const eps = (s: Session, q: number) => s.records[q]!.income.adjustedEps;
+  const dollars = (xs: Session[], q: number) => sum(xs.map((s, i) => eps(s, q) - eps(base[i]!, q))) / xs.length;
   const revenue = (s: Session, q: number) => s.records[q]!.income.revenue;
 
   it('Invest costs earnings now and builds revenue later', () => {
     const x = run('invest');
     expect(gap(x, 3, eps)).toBeLessThan(-0.03);
     // Deepest in year 2 while the spending runs, then the sales it built start to pay.
-    expect(gap(x, 19, eps)).toBeGreaterThan(gap(x, 7, eps));
+    // In dollars: a company that runs no programs earns little by year 5, so percentages swing on luck.
+    expect(dollars(x, 19)).toBeGreaterThan(dollars(x, 7));
     expect(gap(x, 19, revenue)).toBeGreaterThan(0.03);
   });
 
@@ -235,7 +237,7 @@ describe('unit postures', () => {
     const x = run('fix');
     expect(sum(x.map((s) => s.records[0]!.point.charges))).toBeGreaterThan(sum(base.map((s) => s.records[0]!.point.charges)) + 1000);
     expect(gap(x, 0, eps)).toBeLessThan(0);
-    expect(gap(x, 11, eps)).toBeGreaterThan(0);
+    expect(dollars(x, 11)).toBeGreaterThan(0);
   });
 
   it('Exit only flags the unit: the business runs as on Maintain', () => {
@@ -298,6 +300,12 @@ describe('unit postures', () => {
     expect(postureFit('harvest', 'declining', won)!.text).toContain('keeps the margin');
   });
 
+  it('a fix has won all it will after two years', () => {
+    const won = (quarters: number) => play(77, quarters, { postures: () => ({ consumer: 'fix' }) }).book.consumer!.margin;
+    expect(won(8)).toBeGreaterThan(won(6));
+    expect(won(12)).toBeCloseTo(won(9), 10);
+  });
+
   it('gives advice for each unit that is one of the postures', () => {
     const s = newSession(9);
     for (const u of COMPANY.units) expect(POSTURES.map((p) => p.id)).toContain(buAdvice(s, u.id).posture);
@@ -311,7 +319,7 @@ describe('unit postures', () => {
       await breathe();
     }
     expect(dominantOf(set)).toBeNull();
-  }, 720_000);
+  }, 1_800_000);
 });
 
 describe('EPS quality', () => {

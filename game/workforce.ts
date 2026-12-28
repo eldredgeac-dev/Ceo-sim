@@ -48,7 +48,7 @@ export const SHARES_PER_VALUE = 1.75;
 /** Target bonus as a share of payroll (paid at 100% of target in the baseline cost structure). */
 export const TARGET_BONUS = 0.05;
 /** Culture and training spend a year at standard, as a share of revenue (in the baseline). */
-export const CULTURE_SPEND = 0.0085;
+export const CULTURE_SPEND = 0.011;
 
 export const RAISE_STEPS = [0, 0.01, 0.02, 0.03, 0.035, 0.04, 0.05, 0.06, 0.07];
 export const BONUS_STEPS = [0.5, 0.75, 1, 1.25, 1.5];

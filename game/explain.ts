@@ -62,7 +62,7 @@ function label(cause: Detail, pts: number, r: QuarterRecord, news?: string, exec
     case 'cap':
       return up ? 'Part of the fall still to come' : 'Part of the rise still to come';
     case 'credibility':
-      return credibilityLabel(r);
+      return credibilityLabel(r, up);
     case 'investorDay':
       return up ? 'Investor Day targets' : 'Investor Day targets missed or cut';
     case 'surprise':
@@ -261,9 +261,11 @@ export function priceView(s: Session): PriceView {
 /** The credibility score (0–100) shown to the player. */
 export const credScore = (c: number) => Math.round(c * 100);
 
-function credibilityLabel(r: QuarterRecord): string {
+function credibilityLabel(r: QuarterRecord, up: boolean): string {
   const a = credScore(r.credibilityBefore);
   const b = credScore(r.credibility);
+  // Trust reaches the price over a few quarters, so an earlier change can outweigh this quarter's.
+  if (up ? b <= a : b >= a) return `Credibility, ${b}: an earlier ${up ? 'gain' : 'loss'} still sinking in`;
   return a === b ? `Credibility, ${b}` : `Credibility ${a}→${b}`;
 }
 

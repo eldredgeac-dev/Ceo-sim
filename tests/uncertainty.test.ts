@@ -4,12 +4,13 @@ import { ROLES, candidates, emptyTeamOrders, execEffects, type Team } from '../g
 import { biasFlag, cardRead } from '../game/forecasts';
 import { cannotStart, freshness, INITIATIVES } from '../game/initiatives';
 import { candor, candorRecord, crewMorale, gateFactor, quitFactor, ratingEffect } from '../game/leaders';
-import { MARKETS, MAX_BETS, addMarkets, betsText, cmoBets, growthOf, isBetQuarter, marketRows, stepMarkets } from '../game/markets';
+import { MARKETS, MAX_BETS, addMarkets, betsText, cmoBets, growthOf, isBetQuarter, marketRows, rivalBets, stepMarkets } from '../game/markets';
 import { HOLD_QUARTERS } from '../game/presidents';
 import { isHeld, moralePull, raidOdds } from '../game/raids';
 import { replayFrom } from '../game/recap';
+import { RIVAL_PRESSURE, addPressure } from '../game/rivals';
 import { turnOf } from '../game/scatter';
-import { choose, closeQuarter, dayOne, deserialize, newSession, serialize, setBets, setOrders, setTeamOrders, startNextQuarter, type Session } from '../game/session';
+import { choose, closeQuarter, dayOne, deserialize, newSession, resolveCards, serialize, setBets, setOrders, setTeamOrders, startNextQuarter, type Session } from '../game/session';
 import { LUCKS, TROUBLES, brewing, earlyWarning, luckNow, silentTrouble, speaksUp } from '../game/surprises';
 import { unitOutlook, unitRecord } from '../game/unitplan';
 import { peopleWorth, planOutlook, pointWorth, talentView } from '../game/workforce';
@@ -67,6 +68,20 @@ describe('priority markets', () => {
     expect(rows[0]!.def.id).toBe('aerospace');
     expect(rows.every((r) => Number.isFinite(r.orders) && r.growth !== null)).toBe(true);
     expect(betsText(['aerospace'])).toMatch(/aero/i);
+  });
+
+  it('each rival bets too: up to three a year, on its own sales, kept until the next first quarter', () => {
+    const s = play(newSession(5), 1);
+    for (const r of s.rivals) {
+      expect(r.bets!.length).toBeGreaterThan(0);
+      expect(r.bets!.length).toBeLessThanOrEqual(MAX_BETS);
+      expect(Object.keys(r.markets!.tilt).sort()).toEqual([...r.bets!].sort());
+    }
+    expect(new Set(s.rivals.map((r) => r.bets!.join())).size).toBeGreaterThan(1);
+    const later = play(s, 2);
+    expect(later.rivals.map((r) => r.bets)).toEqual(s.rivals.map((r) => r.bets));
+    const r = later.rivals[0]!;
+    expect(rivalBets(5, r.id, r.state, r.markets!, 4)).toEqual(rivalBets(5, r.id, r.state, r.markets!, 4));
   });
 
   it('growth is the same every time you ask', () => {
@@ -249,6 +264,21 @@ describe('talent', () => {
     const s = newSession(3);
     const out = planOutlook(s.workforce, s.state, 0, s.plan, execEffects(s.team, 0));
     expect(out.quality).toBeGreaterThan(0.5);
+  });
+});
+
+describe('pressure from the rivals', () => {
+  it('takes the same margin from every unit you own, and none from one you left', () => {
+    const s = newSession(3);
+    const state = { ...s.state, units: s.state.units.map((u) => (u.id === 'consumer' ? { ...u, gone: 'sold' as const } : u)) };
+    const d = { ...resolveCards(s, []).decisions, extras: { units: { industrial: { margin: 0.01 } } } };
+    addPressure(d, state);
+    expect(d.extras.units).toEqual({ industrial: { margin: 0.01 - RIVAL_PRESSURE }, electronics: { margin: -RIVAL_PRESSURE } });
+  });
+
+  it('reaches the quarter you play', () => {
+    const s = newSession(3);
+    for (const u of s.state.units) expect(resolveCards(s, []).decisions.extras!.units![u.id]!.margin).toBeLessThan(0);
   });
 });
 

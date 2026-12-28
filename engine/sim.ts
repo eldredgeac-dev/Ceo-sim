@@ -230,6 +230,9 @@ export function carryForward(d: Decisions): Decisions {
   // Announced programs keep running: their spend is in the plan.
   const investment = d.extras?.investment ?? 0;
   if (investment > 0) out.extras = { investment };
+  // So does a steady squeeze on margins.
+  const pressure = Object.entries(d.extras?.pressure ?? {});
+  if (pressure.length) out.extras = { ...out.extras, units: Object.fromEntries(pressure.map(([id, x]) => [id, { margin: -x }])) };
   // Payroll, grants vesting and productivity carry on; severance is a one-off.
   if (d.workforce) {
     const { severance: _severance, ...recurring } = d.workforce;
@@ -391,6 +394,9 @@ export function playQuarter(
   const marketFactor = nextMarketFactor(state.street.marketFactor, shocks.market, sp);
   const baseMultiple = smoothBaseMultiple(state.street.baseMultiple, r.regime, sp);
   const pricedLeverage = nextPricedLeverage(state.street.pricedLeverage, r.leverage, sp);
+  // Trust sinks into the price over a few quarters: a habit is worth more than one good or bad call.
+  const trusted = state.street.valuation.credibility;
+  const pricedTrust = trusted + sp.credibilityNotice * (credibility - trusted);
   const minCash = state.config.minCashRatio * r.income.revenue * 4;
   const valuation: ValuationInputs = {
       regime: r.regime,
@@ -406,7 +412,7 @@ export function playQuarter(
       leverage: pricedLeverage,
       avgSurprise,
       marketFactor,
-      credibility,
+      credibility: pricedTrust,
       excessRd: r.excessRd,
       mix,
       lowQuality: quality.discounted,

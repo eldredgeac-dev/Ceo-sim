@@ -117,7 +117,7 @@ describe('2. deliberate play beats the rivals; autopilot, random and fixed rules
   });
 
   it('over the same worlds, deliberate play beats autopilot, random play and the first option everywhere', async () => {
-    const seeds = Array.from({ length: 30 }, (_, i) => 700 + i);
+    const seeds = Array.from({ length: 60 }, (_, i) => 700 + i);
     const d = runPlayer(deliberate(), seeds);
     const mean = (rs: { edge: number }[]) => rs.reduce((a, r) => a + r.edge, 0) / rs.length;
     expect(mean(d)).toBeGreaterThan(0);
@@ -134,7 +134,7 @@ describe('2. deliberate play beats the rivals; autopilot, random and fixed rules
     expect(weak).toBeLessThan(-0.02);
     expect(strong).toBeGreaterThan(weak);
     expect(strong).toBeLessThan(mean(d) + 0.03);
-  }, 360_000);
+  }, 1_800_000);
 });
 
 describe('3. the R&D level is an opening decision', () => {
