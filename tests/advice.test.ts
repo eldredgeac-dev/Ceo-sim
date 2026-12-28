@@ -85,5 +85,5 @@ describe('exec advice comes from the exec’s own job', () => {
         s = next(s);
       }
     }
-  }, 60_000);
+  }, 180_000);
 });

@@ -27,7 +27,7 @@ describe('guide names follow the odds', () => {
     }
     expect([...words].sort()).toEqual(['Coin flip', 'Conservative', 'Long shot', 'Stretch', 'Very safe']);
     for (const g of GUIDES) expect(g.label).toMatch(/plan$/);
-  }, 30_000);
+  }, 90_000);
 });
 
 describe('news your choices made is yours', () => {

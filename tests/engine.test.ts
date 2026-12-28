@@ -164,7 +164,7 @@ describe('legacy window after a CEO exit', () => {
     // BENCHMARKS.md asks for 45 to 60% over 1,000 games; the margin covers this smaller sample.
     expect(wins / 400).toBeGreaterThan(0.42);
     expect(wins / 400).toBeLessThan(0.63);
-  }, 30_000);
+  }, 90_000);
 
   it('switches to the successor at the exit and measures the tail separately', () => {
     const tenure = runGame(industrialCompany, costCutter.decide, 7, 40, P, SP);

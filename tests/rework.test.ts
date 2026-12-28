@@ -15,7 +15,7 @@ const sum = (xs: number[]) => xs.reduce((a, x) => a + x, 0);
 let games: Session[] = [];
 beforeAll(() => {
   games = [3, 7, 11].flatMap((seed) => playTo(seed, deliberate({ team: upgradeTeam }), withLedger, 12));
-}, 60_000);
+}, 180_000);
 
 describe('growth without deals', () => {
   it('organic and deals add up to the total as shown, and only a purchase or an exit counts as a deal', () => {

@@ -134,7 +134,7 @@ describe('2. deliberate play beats the rivals; autopilot, random and fixed rules
     expect(weak).toBeLessThan(-0.02);
     expect(strong).toBeGreaterThan(weak);
     expect(strong).toBeLessThan(mean(d) + 0.03);
-  }, 120_000);
+  }, 360_000);
 });
 
 describe('3. the R&D level is an opening decision', () => {

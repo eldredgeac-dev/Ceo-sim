@@ -44,6 +44,9 @@ export function Start({ saved, onNew, onContinue }: { saved: Session | null; onN
           </button>
         ) : null}
       </div>
+      <p className="version-note" data-testid="version">
+        {__VERSION_NOTE__}
+      </p>
     </>
   );
 }

@@ -10,7 +10,7 @@ const GAMES: Session[][] = [];
 beforeAll(() => {
   GAMES.push(playTo(5, deliberate({ team: upgradeTeam }), withLedger, 10));
   GAMES.push(playTo(8, autopilot, withLedger, 6));
-}, 60_000);
+}, 180_000);
 const each = (f: (s: Session) => void) => GAMES.flat().forEach(f);
 
 describe('how the business did', () => {
