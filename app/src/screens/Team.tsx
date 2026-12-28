@@ -16,6 +16,7 @@ import {
   CLASH_STALE,
   clashes,
   peacemaker,
+  execSigning,
   firstName,
   market,
   payOf,
@@ -26,6 +27,9 @@ import {
   type Role,
   type TeamOrders,
 } from '../../../game/execs';
+import { PAY_BASE } from '../../../game/presidents';
+import { rivalSpec } from '../../../game/rivals';
+import { PresidentCards } from '../components/Presidents';
 import { QUARTER_METRIC, trackRecord } from '../../../game/forecasts';
 import { money, pct, quarterLabel } from '../../../game/format';
 import { ExecAvatar, Icon } from '../components/bits';
@@ -162,19 +166,23 @@ export function TeamTab({
   onAutoStrategy,
   onAutoCash,
   onHire,
+  onHirePresident,
   onNewGame,
 }: {
   session: Session;
   onOrders: (o: TeamOrders) => void;
   onAutoStrategy: (on: boolean) => void; onAutoCash: (on: boolean) => void;
   onHire: (role: Role) => void;
+  onHirePresident: (unitId: string) => void;
   onNewGame: () => void;
 }) {
   const [confirm, setConfirm] = useState(false);
   const s = session;
   const orders = s.teamOrders;
   const last = s.history.at(-1)?.forecasts;
-  const cost = teamCost(s.team);
+  const presidents = Object.values(s.team.presidents ?? {});
+  const cost = teamCost(s.team) + presidents.reduce((a, p) => a + p.pay, 0);
+  const gap = Math.round(10 * (cost - BASE_TEAM_COST - PAY_BASE * presidents.length)) / 10;
   const open = clashes(s.team, s.quarter);
   const settle = (key: string, pick: 'a' | 'b' | 'split' | null) =>
     onOrders({ ...orders, settle: [...orders.settle.filter((x) => x.key !== key), ...(pick ? [{ key, pick }] : [])] });
@@ -185,7 +193,7 @@ export function TeamTab({
         <div className="when">{quarterLabel(s.quarter)}</div>
       </header>
       <div className="page">
-        <h1>Your executive team</h1>
+        <h1>Your leaders</h1>
         <div className="panel team-cost" data-testid="team-cost">
           <div className="impact-row">
             <span>Team pay, in SG&amp;A</span>
@@ -193,15 +201,11 @@ export function TeamTab({
           </div>
           <div className="impact-row">
             <span>Against a typical team</span>
-            <strong className={cost > BASE_TEAM_COST ? 'loss' : 'gain'}>
-              {cost >= BASE_TEAM_COST ? '+' : '−'}
-              {fmtPay(Math.abs(cost - BASE_TEAM_COST))}
-            </strong>
+            <strong className={gap > 0 ? 'loss' : gap < 0 ? 'gain' : ''}>{gap ? `${gap > 0 ? '+' : '−'}${fmtPay(Math.abs(gap))}` : 'The same'}</strong>
           </div>
         </div>
-        <p className="small muted" style={{ margin: 0 }}>
-          Each exec forecasts the cards in their area and runs it on autopilot. Strong ones give tight, honest ranges and see the hidden risks; weak ones guess wide and lean the way their traits pull. You see ratings as ranges until they’ve worked for you a while.
-        </p>
+        <PresidentCards session={s} orders={orders} onReplace={onHirePresident} />
+
 
         {open.length ? (
           <section className="clashes" aria-label="Clashes">
@@ -231,6 +235,10 @@ export function TeamTab({
           </section>
         ) : null}
 
+        <h2 style={{ marginBottom: 0 }}>Your executives</h2>
+        <p className="small muted" style={{ margin: 0 }}>
+          Each exec forecasts the cards in their area and runs it on autopilot. Strong ones give tight, honest ranges and see the hidden risks; weak ones guess wide and lean the way their traits pull. You see ratings as ranges until they’ve worked for you a while.
+        </p>
         {ROLES.map((r) => (
           <ExecCard key={r} s={s} e={s.team.seats[r]} orders={orders} onOrders={onOrders} onHire={onHire} />
         ))}
@@ -309,7 +317,7 @@ export function Hire({ session, role, onBack, onPick }: { session: Session; role
       <div className="page">
         <h1>{now.interim ? `Hire a ${ROLE_INFO[role].title}` : `Replace ${firstName(now)}?`}</h1>
         <p className="small muted" style={{ margin: 0 }}>
-          {firstName(chro)} assessed three candidates. {chro.interim ? 'An acting CHRO reads people poorly: the ranges are wide.' : 'A stronger CHRO reads people more tightly.'} A hire joins next quarter
+          {firstName(chro)} assessed {market(s, role).length === 4 ? 'four' : 'three'} candidates. {chro.interim ? 'An acting CHRO reads people poorly: the ranges are wide.' : 'A stronger CHRO reads people more tightly.'} A hire joins next quarter
           {now.interim ? '.' : `; ${firstName(now)} leaves with ${money(SEVERANCE_YEARS * payOf(now))} severance, and the Street reacts${role === 'cfo' ? ' (a CFO exit most of all)' : ''}.`}
         </p>
         {market(s, role).map((c) => {
@@ -320,7 +328,7 @@ export function Hire({ session, role, onBack, onPick }: { session: Session; role
                 <ExecAvatar e={c} size={44} />
                 <div className="exec-id">
                   <div className="n">{c.name}</div>
-                  <div className="small muted">Asks {payText(c)}</div>
+                  <div className="small muted">{c.from ? `${ROLE_INFO[role].title} at ${rivalSpec(c.from).short}. ` : ''}Asks {payText(c)}</div>
                 </div>
               </div>
               {RATING_KEYS.map((k) => (
@@ -330,6 +338,7 @@ export function Hire({ session, role, onBack, onPick }: { session: Session; role
               <div className="small muted">
                 {c.traits.map((t) => TRAITS[t].blurb).join(' ')}
               </div>
+              {c.from ? <div className="small" data-testid="signing">{firstName(c)} has a job. Signing them costs {money(execSigning(c))} now, and {rivalSpec(c.from).short} will come after your people.</div> : null}
               <button className={`btn ${on ? 'btn-outline' : 'btn-primary'}`} onClick={() => onPick(on ? null : c.id)} data-testid="hire">
                 {on ? 'Cancel this hire' : `Hire ${firstName(c)}`}
               </button>

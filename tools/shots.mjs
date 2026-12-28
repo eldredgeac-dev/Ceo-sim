@@ -160,19 +160,72 @@ try {
       await tab('Company');
       await snap('sold-company');
       await tab('Briefing');
-      for (let q = 9; q < 20; q++) await results(false);
+      // On to the first contract's end: the board, and the full review of the job behind it.
+      for (let q = 9; q < 16; q++) await results(false);
+      await tap('job-review');
       await snap('review');
+      await tap('review-back');
     } else for (const n of ['review', 'sold-briefing']) seen.add(n);
+    // Other games: a fresh page on another seed.
+    const open = async (seed) => {
+      const p = await (await browser.newContext({ viewport, deviceScaleFactor: 2, hasTouch: true })).newPage();
+      p.setDefaultTimeout(10_000);
+      p.on('pageerror', (e) => errors.push(`${size}: ${e.message}`));
+      await page.close();
+      page = p;
+      await page.goto(`http://localhost:${PORT}/?seed=${seed}`);
+      await tap('start');
+    };
+    if (!only.length || only.some((n) => /^(career|board|president|raid|newjob)/.test(n))) {
+      // A career that moves at every offer (game 12), and one that gets let go (game 2).
+      await open(12);
+      await tab('Team');
+      await tap('replace-president');
+      await snap('president-hire');
+      await page.getByTestId('hire-president').last().click();
+      await snap('president-team');
+      await tab('Briefing');
+      await tap('career-link');
+      await snap('career');
+      await page.getByRole('button', { name: /back/i }).first().click();
+      let raid = false;
+      let moved = false;
+      while (!(await page.getByTestId('career-score').count())) {
+        const card = page.getByTestId('decision-card').filter({ hasText: 'An offer is out to' });
+        if (!raid && (await card.count())) {
+          raid = true;
+          await card.first().click();
+          await snap('raid');
+          await page.getByRole('button', { name: /back/i }).first().click();
+        }
+        await results(false);
+        if (!(await page.getByTestId('board-points').count())) continue;
+        const offer = (await page.getByTestId('take-job').count()) > 0;
+        await snap((await page.getByTestId('retire').count()) ? 'board-contract' : 'board-call');
+        if (!offer) {
+          await tap('stay');
+          continue;
+        }
+        await tap('take-job');
+        await tap('take-job');
+        if (moved) continue;
+        moved = true;
+        await snap('newjob');
+        for (const t of ['Company', 'Team']) {
+          await tab(t);
+          await snap(`newjob-${t.toLowerCase()}`);
+        }
+        await tab('Briefing');
+      }
+      await snap('career-end');
+      await open(2);
+      for (let q = 0; q < 16; q++) await results(false);
+      await snap('board-fired');
+    } else seen.add('career');
     if (!only.length || only.some((n) => n.startsWith('venture'))) {
       // Its own games: a venture that works, launched as a unit (game 8), then one that fails (game 3).
       const begin = async (seed) => {
-        const p = await (await browser.newContext({ viewport, deviceScaleFactor: 2, hasTouch: true })).newPage();
-        p.setDefaultTimeout(10_000);
-        p.on('pageerror', (e) => errors.push(`${size}: ${e.message}`));
-        await page.close();
-        page = p;
-        await page.goto(`http://localhost:${PORT}/?seed=${seed}`);
-        await tap('start');
+        await open(seed);
         await tap('strategy-card');
         await page.getByTestId('venture-idea').first().locator('summary').click();
       };

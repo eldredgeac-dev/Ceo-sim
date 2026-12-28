@@ -1,6 +1,7 @@
+import { careerMoment } from '../../../game/career';
 import { useMemo, type ReactNode } from 'react';
 import type { Session } from '../../../game/session';
-import { COMPANY, TENURE_QUARTERS } from '../../../game/session';
+import { lengthOf } from '../../../game/session';
 import { cfoMemo, priceView } from '../../../game/explain';
 import { capitalize, dollars, pctDelta, points, quarterLabel, quarterShort, quarterTag } from '../../../game/format';
 import { valuationView } from '../../../game/valuation';
@@ -242,7 +243,8 @@ function DecisionItem({ r }: { r: DecisionRow }) {
 /** The third results screen: what each choice has done to sales, margins, EPS and cash, then the stock that followed. */
 export function DecisionResults({ session, onNext }: { session: Session; onNext: () => void }) {
   const v = useMemo(() => decisionsView(session), [session]);
-  const ended = session.quarter >= TENURE_QUARTERS;
+  const moment = useMemo(() => careerMoment(session), [session]);
+  const ended = session.quarter >= lengthOf(session);
   return (
     <>
       <header className="topbar">
@@ -319,7 +321,7 @@ export function DecisionResults({ session, onNext }: { session: Session; onNext:
       </div>
       <div className="btn-single">
         <button className="btn btn-primary" style={{ width: '100%' }} onClick={onNext} data-testid="next-quarter">
-          {ended ? 'See your tenure review' : `Start ${quarterShort(session.quarter)}`}
+          {ended ? (session.career ? 'See how your career went' : 'See your tenure review') : moment ? (moment.due ? 'Meet the board' : 'Take a call about a job') : `Start ${quarterShort(session.quarter)}`}
         </button>
       </div>
     </>
@@ -354,7 +356,7 @@ function StockPanel({ session }: { session: Session }) {
             {pctDelta(r.priceReturn)}
           </strong>
           <span className="small muted">
-            {COMPANY.ticker} closed at {dollars(r.price)}
+            {session.state.config.ticker} closed at {dollars(r.price)}
           </span>
         </div>
         <div className="src-split price-split" data-testid="price-split">

@@ -7,7 +7,7 @@ export const TeamContext = createContext<Team | null>(null);
 
 const isRole = (who: string): who is Role => (ROLES as string[]).includes(who);
 
-export function ExecAvatar({ e, size = 36 }: { e: Exec; size?: number }) {
+export function ExecAvatar({ e, size = 36 }: { e: Pick<Exec, 'initials' | 'color'> & { interim?: boolean }; size?: number }) {
   return (
     <div className={`avatar${e.interim ? ' interim' : ''}`} style={{ background: e.color, width: size, height: size }} aria-hidden="true">
       {e.initials}

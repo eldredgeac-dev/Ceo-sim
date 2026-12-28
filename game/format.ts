@@ -7,6 +7,9 @@ export function money(m: number): string {
   return `${sign}$${Math.round(a)}M`;
 }
 
+/** Someone's pay, to a tenth of a million: "$3.4M". */
+export const salary = (m: number): string => (Math.abs(m) >= 20 ? money(m) : `$${m.toFixed(1)}M`);
+
 /** Ordinary capitalized words in lower case, for use inside a sentence. EPS, R&D and IT stay as they are. */
 export const midSentence = (x: string) => x.replace(/\b[A-Z][a-z]+/g, (w) => w.toLowerCase());
 

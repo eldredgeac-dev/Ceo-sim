@@ -3142,3 +3142,143 @@ tr.is-init td:first-child {
 .capital-page .plan-row:last-child {
   border-bottom: 0;
 }
+
+/* ---- Career (Career.tsx) and group presidents (Presidents.tsx) */
+.board h1 {
+  margin-bottom: 0;
+}
+.board .quiet-link {
+  width: 100%;
+  margin: 0;
+}
+.board > p {
+  margin: 0;
+}
+.points-line {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 16px;
+  padding: 9px 0;
+  border-top: 1px solid var(--row);
+}
+.points-line:first-child {
+  border-top: 0;
+}
+.points-line > span > .small {
+  display: block;
+}
+.points-line strong {
+  font-variant-numeric: tabular-nums;
+}
+.points-line.total {
+  border-top: 2px solid var(--ink);
+  font-weight: 700;
+}
+.points-line.total strong {
+  font-size: 22px;
+}
+.offer {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.offer h3,
+.offer p {
+  margin: 0;
+}
+.offer h3 {
+  font-size: 18px;
+}
+.board .offer,
+.board .resume,
+.board .hundred {
+  padding-top: 14px;
+  padding-bottom: 14px;
+}
+.offer.mine {
+  border: 2px solid var(--brand);
+}
+.offer .btn {
+  margin-top: 4px;
+}
+.offer-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.offer-head .dot {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+}
+.resume-job + .resume-job {
+  border-top: 1px solid var(--row);
+  margin-top: 10px;
+  padding-top: 10px;
+}
+.resume-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+}
+.hundred {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.hundred-row {
+  display: grid;
+  grid-template-columns: 96px 1fr 58px;
+  align-items: center;
+  gap: 10px;
+}
+.hundred-row strong {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.hundred-track {
+  height: 18px;
+}
+.hundred-fill {
+  display: block;
+  height: 100%;
+  border-radius: 0 4px 4px 0;
+  background: var(--axis);
+}
+.hundred-fill.you {
+  background: var(--brand);
+}
+.career-title {
+  margin: 4px 0;
+  font-size: 22px;
+}
+.btn-single.stack {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.presidents {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.presidents h2,
+.presidents > p {
+  margin: 0;
+}
+.presidents .exec-id {
+  flex: 1;
+}
+.presidents .exec-head .small-btn {
+  flex: none;
+  width: auto;
+  min-width: 92px;
+}
+.run-by {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 0 0;
+}

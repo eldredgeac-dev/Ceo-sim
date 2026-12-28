@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import type { Session } from '../../../game/session';
-import { COMPANY, TENURE_QUARTERS, tenureTsr } from '../../../game/session';
+import { COMPANY, tenureTsr } from '../../../game/session';
+import { FIRST_CONTRACT } from '../../../game/career';
 import { RIVAL_SPECS, rivalSpec, rivalTsr } from '../../../game/rivals';
 import { capitalize, dollars, dollarsDelta, grade, pctDelta, quarterLabel, quarterTag } from '../../../game/format';
 import { reviewView, type TenureEffect } from '../../../game/review';
@@ -15,8 +16,8 @@ export function Start({ saved, onNew, onContinue }: { saved: Session | null; onN
       <section className="title-block">
         <div className="game-title">The Street</div>
         <p className="lede">
-          You’re the new CEO of {COMPANY.name}. Run it quarter by quarter for {TENURE_QUARTERS / 4} years, and beat your rivals,{' '}
-          {RIVAL_SPECS.map((r) => r.short).join(', ').replace(/, ([^,]*)$/, ' and $1')}, on total shareholder return.
+          Ten years as a CEO, one contract at a time. You start at {COMPANY.name}. Beat your rivals,{' '}
+          {RIVAL_SPECS.map((r) => r.short).join(', ').replace(/, ([^,]*)$/, ' and $1')}, on total shareholder return. Fall far behind and the board lets you go. Do well and one of them may hire you away.
         </p>
       </section>
       <div className="page">
@@ -24,6 +25,7 @@ export function Start({ saved, onNew, onContinue }: { saved: Session | null; onN
           <Row label="Company">{COMPANY.ticker}, {COUNT[COMPANY.units.length]} business units</Row>
           <Row label="Each quarter">Strategy, one core lever and one situation</Row>
           <Row label="Your choices">Some come back later</Row>
+          <Row label="First contract">{FIRST_CONTRACT / 4} years</Row>
           <Row label="Everything else">Runs on autopilot</Row>
         </div>
       </div>
@@ -38,7 +40,7 @@ export function Start({ saved, onNew, onContinue }: { saved: Session | null; onN
         </button>
         {saved?.phase === 'ended' ? (
           <button className="btn btn-outline" onClick={onContinue} data-testid="last-review">
-            Your last tenure review
+            {saved.career ? 'Your last career' : 'Your last tenure review'}
           </button>
         ) : null}
       </div>
@@ -123,7 +125,9 @@ function TrustChart({ path }: { path: number[] }) {
 }
 
 /** The report card: the return and what made it, the decisions that mattered, and what you leave behind. */
-export function TenureReview({ session, onNew }: { session: Session; onNew: () => void }) {
+export function TenureReview({ session, onNew, onBack }: { session: Session; onNew: () => void; onBack?: () => void }) {
+  const n = session.quarter / 4;
+  const years = n === 1 ? '1 year' : `${n} years`;
   const t = tenureTsr(session);
   const v = useMemo(() => reviewView(session), [session]);
   const beats = session.records.filter((r) => r.surprise > 0).length;
@@ -132,8 +136,8 @@ export function TenureReview({ session, onNew }: { session: Session; onNew: () =
   return (
     <>
       <header className="topbar">
-        <div className="name">Tenure review</div>
-        <div className="when">{TENURE_QUARTERS / 4} years</div>
+        <div className="name">{onBack ? `Your time at ${session.state.config.ticker}` : 'Tenure review'}</div>
+        <div className="when">{years}</div>
       </header>
       <section className="result">
         <div className="small muted">Your total shareholder return, per year</div>
@@ -200,7 +204,7 @@ export function TenureReview({ session, onNew }: { session: Session; onNew: () =
               <Marks title="Cost the most" rows={v.decisions.worst} none="No decision left your shareholders worse off." />
             </div>
             <p className="small muted under">
-              Each is your game against the same game without that one decision: what a share from day one is worth at the end, dividends included, and the EPS it added over the {TENURE_QUARTERS / 4} years.
+              Each is your game against the same game without that one decision: what a share from day one is worth at the end, dividends included, and the EPS it added over the {years}.
             </p>
           </section>
         ) : null}
@@ -252,7 +256,7 @@ export function TenureReview({ session, onNew }: { session: Session; onNew: () =
               <p className="small muted empty">You ran none.</p>
             )}
           </div>
-          {v.programs.length ? <p className="small muted under">EPS each added over the {TENURE_QUARTERS / 4} years, after its costs.</p> : null}
+          {v.programs.length ? <p className="small muted under">EPS each added over the {years}, after its costs.</p> : null}
         </section>
 
         <section aria-label="Your team">
@@ -327,8 +331,8 @@ export function TenureReview({ session, onNew }: { session: Session; onNew: () =
         ) : null}
       </div>
       <div className="btn-single">
-        <button className="btn btn-primary" style={{ width: '100%' }} onClick={onNew} data-testid="play-again">
-          Play again
+        <button className="btn btn-primary" style={{ width: '100%' }} onClick={onBack ?? onNew} data-testid={onBack ? 'review-back' : 'play-again'}>
+          {onBack ? 'Back' : 'Play again'}
         </button>
       </div>
     </>

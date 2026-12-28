@@ -9,7 +9,7 @@ import { fairValuePerShare } from '../engine/street';
 import type { CompanyState, ValuationInputs } from '../engine/types';
 import { roundToSum } from './bridges';
 import { rivalSpec } from './rivals';
-import { COMPANY, STREET, type Session } from './session';
+import { STREET, type Session } from './session';
 
 /** Trailing EPS counting only what the company still owns: the P/E a buyer of the stock sees. */
 const epsOf = (s: CompanyState) => restatedEps(s);
@@ -101,7 +101,7 @@ export function valuationView(s: Session): ValuationView | null {
   const mine = peOf(s.state);
   const theirs = s.rivals.filter((r) => peOf(r.state) !== null);
   if (mine === null || !theirs.length) return null;
-  const you: ValuationRow = { id: 'you', name: `${COMPANY.ticker} (you)`, pe: tenth(mine), growth: epsGrowth(s.state), you: true };
+  const you: ValuationRow = { id: 'you', name: `${s.state.config.ticker} (you)`, pe: tenth(mine), growth: epsGrowth(s.state), you: true };
   const rows = [you, ...s.rivals.map((r): ValuationRow => { const pe = peOf(r.state); return { id: r.id, name: rivalSpec(r.id).short, pe: pe === null ? null : tenth(pe), growth: epsGrowth(r.state) }; })];
   const rivals = tenth(mean(theirs.map((r) => peOf(r.state)!)));
   const all = [s.state, ...s.rivals.map((r) => r.state)];

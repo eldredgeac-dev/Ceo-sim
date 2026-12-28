@@ -126,6 +126,12 @@ export interface BuState {
   /** The quarter you opened it, for a unit grown from your own R&D. */
   opened?: number;
 }
+/** What a group president adds to a unit (presidents.ts): growth a year and gross margin. */
+export interface Lift {
+  trend: number;
+  margin: number;
+}
+
 export type BuBook = Record<string, BuState>;
 
 /** The review comes with each first quarter, like the people plan. */
@@ -284,9 +290,10 @@ export function marginGoal(state: CompanyState, id: string, posture: Posture, st
 /**
  * One quarter of the postures: adds each unit's growth and margin steps and any turnaround costs to the
  * quarter's decisions, and returns the book after it. Growth and margin move toward the posture's
- * level a bit each quarter, so a change takes a year or two to show and as long to undo.
+ * level a bit each quarter, so a change takes a year or two to show and as long to undo. `lifts` is what
+ * each unit's president adds on top of the posture.
  */
-export function applyBook(book: BuBook, state: CompanyState, d: Decisions, quarter: number): BuBook {
+export function applyBook(book: BuBook, state: CompanyState, d: Decisions, quarter: number, lifts: Record<string, Lift> = {}): BuBook {
   const next: BuBook = {};
   for (const u of state.units) {
     const b = book[u.id];
@@ -296,8 +303,10 @@ export function applyBook(book: BuBook, state: CompanyState, d: Decisions, quart
       continue;
     }
     const def = postureDef(b.posture);
-    const trend = b.trend + TREND_SPEED * (def.trend[b.stage] - b.trend);
-    const goal = marginGoal(state, u.id, b.posture, b.stage);
+    const lift = lifts[u.id] ?? { trend: 0, margin: 0 };
+    const trendGoal = def.trend[b.stage] + lift.trend;
+    const trend = b.trend + TREND_SPEED * (trendGoal - b.trend);
+    const goal = marginGoal(state, u.id, b.posture, b.stage) + lift.margin;
     // A fix aims at what is still left to fix, so it never gives back what it has won.
     // Nor does running a declining unit for cash: nobody rebuilds the costs a fix took out.
     const keeps = b.posture === 'fix' || (b.posture === 'harvest' && b.stage === 'declining');
@@ -312,7 +321,7 @@ export function applyBook(book: BuBook, state: CompanyState, d: Decisions, quart
     // The engine lets drift fade a little each first quarter; top it up, so the posture's part stays as booked.
     const fades = quarter % 4 === 0;
     // What the posture should still do to growth, for the Street to price ahead of time.
-    (e.outlook ??= {})[u.id] = def.trend[b.stage] - trend;
+    (e.outlook ??= {})[u.id] = trendGoal - trend;
     x.trend = (x.trend ?? 0) + trend - (fades ? ENGINE.trendPersistence : 1) * b.trend;
     x.margin = (x.margin ?? 0) + margin - (fades ? ENGINE.marginPersistence : 1) * b.margin;
     if (starting && (b.posture === 'fix' || b.posture === 'harvest')) x.health = (x.health ?? 0) - (b.posture === 'fix' ? 0.04 : 0.02);

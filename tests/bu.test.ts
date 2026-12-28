@@ -37,10 +37,11 @@ import {
 const every = (p: Posture) => Object.fromEntries(COMPANY.units.map((u) => [u.id, p]));
 
 /** Play a tenure with cards on a fixed rule, so buybacks, deals, charges and tax moves all turn up. */
-function play(seed: number, quarters: number, opts: { pick?: number; postures?: (s: Session) => Record<string, Posture>; deal?: boolean; keepCash?: boolean } = {}): Session {
+function play(seed: number, quarters: number, opts: { pick?: number; postures?: (s: Session) => Record<string, Posture>; deal?: boolean; keepCash?: boolean; noPresidents?: boolean } = {}): Session {
   let s = setAutoStrategy(newSession(seed), false);
   if (opts.deal) s = setOrders(s, { start: [{ defId: 'boltOn', unitId: 'consumer' }], scale: [], kill: [] });
   for (;;) {
+    if (opts.noPresidents) s = { ...s, team: { ...s.team, presidents: {} } };
     if (opts.keepCash && isCapitalQuarter(s.quarter)) s = setCapital(s, { ...s.capital, buyback: 0, debt: 0 });
     if (isReviewQuarter(s.quarter) && opts.postures) for (const [id, p] of Object.entries(opts.postures(s))) s = setPosture(s, id, p);
     for (const c of s.cards) {
@@ -220,7 +221,8 @@ describe('unit postures', () => {
 
   it('Harvest lifts margin where growth has gone and costs it where the unit grows; Invest wastes money in a mature unit', () => {
     // After the first year, before a posture has had time to change a unit's stage.
-    const books = (p: Posture, id: string) => seeds.map((seed) => play(seed, 4, { postures: () => every(p) }).book[id]!);
+    // What the unit's president adds is measured apart (presidents.ts), so it comes off here.
+    const books = (p: Posture, id: string) => seeds.map((seed) => play(seed, 4, { postures: () => every(p), noPresidents: true }).book[id]!);
     for (const b of books('harvest', 'electronics')) expect([b.stage, b.margin < -0.003]).toEqual(['growth', true]);
     for (const b of books('harvest', 'consumer')) expect([b.stage, b.margin > 0.002]).toEqual(['declining', true]);
     for (const b of books('invest', 'industrial')) expect([b.stage, b.margin < -0.002]).toEqual(['mature', true]);

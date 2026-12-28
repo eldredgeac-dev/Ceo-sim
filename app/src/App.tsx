@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
-import { choose, finishCall, newSession, openCall, serialize, deserialize, setAutoCash, setAutoStrategy, setCapital, setCheck, setOrders, setPlan, setPosture, setTeamOrders, startNextQuarter, type Session } from '../../game/session';
+import { choose, finishCall, openCall, serialize, deserialize, setAutoCash, setAutoStrategy, setCapital, setCheck, setOrders, setPlan, setPosture, setTeamOrders, startNextQuarter, type Session } from '../../game/session';
 import type { Role } from '../../game/execs';
+import { careerMoment, finishCareer, newCareer, retire, stay, takeJob } from '../../game/career';
+import { lengthOf } from '../../game/length';
 import { withLedger } from '../../game/ledger';
 import { loadGame, saveGame } from './storage';
 import { Nav, TeamContext, type Tab } from './components/bits';
@@ -22,6 +24,8 @@ import { Strategy } from './screens/Strategy';
 import { Capital } from './screens/Capital';
 import { Plan } from './screens/Plan';
 import { CompanyTab, DecisionsTab, StreetTab } from './screens/Tabs';
+import { HirePresident } from './components/Presidents';
+import { Board, CareerEnd, CareerPage } from './screens/Career';
 import { Hire, TeamTab } from './screens/Team';
 import { Start, TenureReview } from './screens/StartEnd';
 
@@ -34,6 +38,10 @@ type View =
   | { kind: 'plan'; from: Tab }
   | { kind: 'capital'; from: Tab }
   | { kind: 'hire'; role: Role }
+  | { kind: 'president'; unitId: string }
+  | { kind: 'career'; from: Tab }
+  | { kind: 'board' }
+  | { kind: 'review'; from: 'board' | 'end' }
   | { kind: 'call' }
   | { kind: 'bridges' }
   | { kind: 'units'; from: Tab }
@@ -110,7 +118,7 @@ export function App() {
             go(resumeView(saved));
           }}
           onNew={() => {
-            const s = newSession(freshSeed());
+            const s = newCareer(freshSeed());
             update(s);
             go({ kind: 'main', tab: 'briefing' });
           }}
@@ -128,6 +136,11 @@ export function App() {
     setSession(null);
     latest.current = null;
     go({ kind: 'start' });
+  };
+  /** The next quarter, the next job, or the end. */
+  const begin = (next: Session) => {
+    update(next);
+    go(next.phase === 'ended' ? { kind: 'end' } : { kind: 'main', tab: 'briefing' });
   };
   const closeTheQuarter = () => {
     update(openCall(s));
@@ -292,9 +305,9 @@ export function App() {
           <DecisionResults
             session={s}
             onNext={() => {
-              const next = startNextQuarter(s);
-              update(next);
-              go(next.phase === 'ended' ? { kind: 'end' } : { kind: 'main', tab: 'briefing' });
+              if (careerMoment(s)) return go({ kind: 'board' });
+              const next = s.career && s.quarter >= lengthOf(s) ? finishCareer(s) : startNextQuarter(s);
+              begin(next);
             }}
           />
         </div>
@@ -302,7 +315,40 @@ export function App() {
     case 'end':
       return (
         <div className="screen">
-          <TenureReview session={s} onNew={newGame} />
+          {s.career ? <CareerEnd session={s} onNew={newGame} onReview={() => go({ kind: 'review', from: 'end' })} /> : <TenureReview session={s} onNew={newGame} />}
+        </div>
+      );
+    case 'review':
+      return (
+        <div className="screen">
+          <TenureReview session={s} onNew={newGame} onBack={() => go({ kind: view.from })} />
+        </div>
+      );
+    case 'board':
+      return (
+        <div className="screen">
+          <Board session={s} onStay={() => begin(stay(s))} onTake={(id) => begin(takeJob(s, id))} onRetire={() => begin(retire(s))} onReview={() => go({ kind: 'review', from: 'board' })} />
+        </div>
+      );
+    case 'career':
+      return (
+        <div className="screen">
+          <CareerPage session={s} onBack={() => go({ kind: 'main', tab: view.from })} />
+        </div>
+      );
+    case 'president':
+      return (
+        <div className="screen">
+          <HirePresident
+            session={s}
+            unitId={view.unitId}
+            onBack={() => go({ kind: 'main', tab: 'team' })}
+            onPick={(id) => {
+              const { [view.unitId]: _, ...gp } = s.teamOrders.gp ?? {};
+              update(setTeamOrders(s, { ...s.teamOrders, gp: id ? { ...gp, [view.unitId]: id } : gp }));
+              go({ kind: 'main', tab: 'team' });
+            }}
+          />
         </div>
       );
     case 'main': {
@@ -317,7 +363,7 @@ export function App() {
       const openDay = () => go({ kind: 'day', from: view.tab });
       return (
         <div className="screen">
-          {view.tab === 'briefing' && <Briefing session={s} onOpenCard={open} onOpenStrategy={openStrategy} onOpenPlan={openPlan} onOpenUnits={openUnits} onOpenDay={openDay} onOpenDeal={openDeal} onOpenLaunch={openLaunch} onOpenCapital={openCapital} onCheck={check} onClose={closeTheQuarter} />}
+          {view.tab === 'briefing' && <Briefing session={s} onOpenCard={open} onOpenStrategy={openStrategy} onOpenPlan={openPlan} onOpenUnits={openUnits} onOpenDay={openDay} onOpenDeal={openDeal} onOpenLaunch={openLaunch} onOpenCapital={openCapital} onOpenCareer={() => go({ kind: 'career', from: view.tab })} onCheck={check} onClose={closeTheQuarter} />}
           {view.tab === 'decisions' && <DecisionsTab session={s} onOpenCard={open} onOpenStrategy={openStrategy} onOpenPlan={openPlan} onOpenUnits={openUnits} onOpenDay={openDay} onOpenDeal={openDeal} onOpenLaunch={openLaunch} onOpenCapital={openCapital} onCheck={check} />}
           {view.tab === 'company' && <CompanyTab session={s} onOpenUnits={openUnits} onOpenBridges={() => go({ kind: 'bridges' })} />}
           {view.tab === 'street' && <StreetTab session={s} />}
@@ -328,6 +374,7 @@ export function App() {
               onAutoStrategy={(on) => update(setAutoStrategy(s, on))}
               onAutoCash={(on) => update(setAutoCash(s, on))}
               onHire={(role) => go({ kind: 'hire', role })}
+              onHirePresident={(unitId) => go({ kind: 'president', unitId })}
               onNewGame={newGame}
             />
           )}

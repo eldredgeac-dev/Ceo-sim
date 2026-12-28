@@ -13,13 +13,14 @@ import { priceOf } from './mna';
 import { exitText } from './exits';
 import { dollars, dollarsDelta, money, moneyDelta, pctDelta, ptsDelta, quarterShort, quarterTag } from './format';
 import { postureDef } from './bu';
-import { COMPANY, STREET, closeQuarter, newSession, startNextQuarter, type QuarterLog, type Session } from './session';
+import { COMPANY, STREET, closeQuarter, dayOne, newSession, startNextQuarter, type QuarterLog, type Session } from './session';
 import { defaultCall, guideDef, type CallLog } from './call';
 import { ANALYSTS } from './people';
 import { cashMoveText } from './treasury';
 import { ON_PLAN, capitalSummary, checkText, sameCapital } from './allocation';
 import { isDayQuarter, pickLabel } from './investorday';
 import { planSummary, samePlan } from './workforce';
+import { fillSeats } from './forecasts';
 import { ROLE_INFO, emptyTeamOrders, hasTeamOrders, type TeamOrders } from './execs';
 
 /**
@@ -95,7 +96,9 @@ export function playLogged(s: Session, log: QuarterLog, m?: Mutation): Session {
   else if (m && 'buUnit' in m && s.quarter >= m.from && s.quarter < (m.to ?? Infinity)) postures = { ...postures, [m.buUnit]: 'maintain' };
   // Team orders as logged, or none (when they are the choice taken back).
   const noTeam = all || (m && 'teamAll' in m);
-  const teamOrders: TeamOrders = noTeam || (m && 'teamQuarter' in m && m.teamQuarter === s.quarter) ? emptyTeamOrders() : (log.team ?? emptyTeamOrders());
+  let teamOrders: TeamOrders = noTeam || (m && 'teamQuarter' in m && m.teamQuarter === s.quarter) ? emptyTeamOrders() : (log.team ?? emptyTeamOrders());
+  // Someone who left only in this run is replaced the way the CHRO always does it.
+  if (m && !all && !noTeam && !('teamQuarter' in m && m.teamQuarter === s.quarter)) teamOrders = { ...teamOrders, hire: fillSeats(s, teamOrders) };
   const neutral = noTeam || (m && 'neutralTeam' in m) ? { neutralTeam: true } : {};
   const calm = m && 'worldOnly' in m ? { calm: true } : {};
   const cash = all || (m && 'cashQuarter' in m && m.cashQuarter === s.quarter) ? undefined : log.cash;
@@ -421,7 +424,7 @@ export function recap(s: Session): RecapItem[] {
   if (targets.length === 0) return [];
   // One baseline replay, keeping each briefing, so each counterfactual starts where its choice was made.
   const briefings: Session[] = [];
-  replayFrom(newSession(s.seed, s.history[0]!.cards, { bonds: !!s.state.bonds }), s.history, s.quarter, undefined, (b) => briefings.push(b));
+  replayFrom(dayOne(s), s.history, s.quarter, undefined, (b) => briefings.push(b));
   return targets.map((t) => {
     const cf = replayFrom(briefings[t.quarter]!, s.history, s.quarter, t.m);
     const item: RecapItem = { id: t.id, quarter: t.quarter, kind: t.kind, title: t.title, ...measure(s, cf, t.quarter, t.unitId) };

@@ -23,7 +23,7 @@ import { ROLES, emptyTeamOrders, market, poachChance, shownRating, clashes, payO
 import { POSTURES, buAdvice, isReviewQuarter, stageNow, type Postures } from '../game/bu';
 import { cardRead, programRead, scoreOption, LONG_WEIGHT, PICK_BAR } from '../game/forecasts';
 import {
-  TENURE_QUARTERS,
+  lengthOf,
   isPlanQuarter,
   setPlan,
   setCapital,
@@ -42,6 +42,7 @@ import {
   tenureTsr,
   type Session,
 } from '../game/session';
+import { careerMoment, careerReturn, careerView, finishCareer, newCareer, stay, takeJob, type CareerView } from '../game/career';
 import { COMPANY } from '../game/session';
 import { BIDS, cfoPick, dealOutcome, diligence, fitPick, overpayOdds, payLimits, priceOf, setDealPick, type BidId, type DealPick } from '../game/mna';
 import { gone, setExit, type ExitPlan, type ExitRoute } from '../game/exits';
@@ -133,6 +134,61 @@ export function playPortfolio(s: Session, p: Player): Session {
   return p.deal && s.offer ? setDealPick(s, p.deal(s)) : s;
 }
 
+/** One quarter of a bot's play, from the briefing to the results. */
+export function playOne(s: Session, p: Player, rng: Rng, answers: Record<AnswerKind, number> = { candid: 0, spin: 0, promise: 0 }): Session {
+  if (p.team) s = setTeamOrders(s, p.team(s, rng));
+  if (p.plan && isPlanQuarter(s.quarter)) s = setPlan(s, p.plan(s, rng));
+  if (p.capital && isCapitalQuarter(s.quarter)) s = setCapital(s, p.capital(s, rng));
+  if (p.check) s = setCheck(s, p.check(s, rng));
+  if (p.postures && isReviewQuarter(s.quarter)) for (const [id, x] of Object.entries(p.postures(s, rng))) s = setPosture(s, id, x);
+  s = playPortfolio(s, p);
+  s = setOrders(s, p.orders(s, rng));
+  s = playDay(s, p);
+  for (const c of s.cards) {
+    const v = cardView(s, c);
+    const pick = p.card(s, c.id, v.options.map((o) => o.id), rng);
+    if (pick !== null) s = choose(s, c.id, pick);
+  }
+  s = openCall(s);
+  return finishCall(s, playCall(s, p, rng, answers));
+}
+
+/** Whether a career bot takes a job when one is offered (it always does when it has been let go). */
+export type Mover = 'stay' | 'move';
+export interface CareerResult {
+  seed: number;
+  /** Points a year ahead of the rivals over the ten years, across companies. */
+  edge: number;
+  score: number;
+  jobs: number;
+  renewed: number;
+  fired: number;
+  /** Each job's points a year against its rivals, and its length. */
+  each: { edge: number; quarters: number }[];
+  view: CareerView;
+}
+
+/** Play a ten-year career. */
+export function playCareer(seed: number, p: Player, mover: Mover): CareerResult {
+  const rng = new Rng(seed * 7919 + 101);
+  let s = newCareer(seed);
+  if (p.autoStrategy !== undefined) s = setAutoStrategy(s, p.autoStrategy);
+  while (s.phase !== 'ended') {
+    s = playOne(s, p, rng);
+    if (s.quarter >= lengthOf(s)) {
+      s = finishCareer(s);
+      break;
+    }
+    const m = careerMoment(s);
+    if (m?.offers.length && (mover === 'move' || (m.due && !m.board.renews))) s = takeJob(s, m.offers[0]!.rivalId);
+    else s = m ? stay(s) : startNextQuarter(s);
+  }
+  const view = careerView(s);
+  const c = s.career!;
+  const each = view.jobs.map((j) => ({ edge: 100 * (Math.pow(j.you, 4 / j.quarters) - Math.pow(j.peers, 4 / j.quarters)), quarters: j.quarters }));
+  return { seed, edge: careerReturn(s).edge, score: view.score, jobs: view.jobs.length, renewed: c.renewed, fired: c.fired, each, view };
+}
+
 export function playGame(seed: number, p: Player): PlayResult {
   const rng = new Rng(seed * 7919 + 101);
   let s = newSession(seed, undefined, p.start);
@@ -141,23 +197,9 @@ export function playGame(seed: number, p: Player): PlayResult {
   let pay = 0;
   let delegated = 0;
   while (s.phase !== 'ended') {
-    if (p.team) s = setTeamOrders(s, p.team(s, rng));
-    if (p.plan && isPlanQuarter(s.quarter)) s = setPlan(s, p.plan(s, rng));
-    if (p.capital && isCapitalQuarter(s.quarter)) s = setCapital(s, p.capital(s, rng));
-    if (p.check) s = setCheck(s, p.check(s, rng));
-    if (p.postures && isReviewQuarter(s.quarter)) for (const [id, x] of Object.entries(p.postures(s, rng))) s = setPosture(s, id, x);
-    s = playPortfolio(s, p);
-    s = setOrders(s, p.orders(s, rng));
-    s = playDay(s, p);
-    for (const c of s.cards) {
-      const v = cardView(s, c);
-      const pick = p.card(s, c.id, v.options.map((o) => o.id), rng);
-      if (pick !== null) s = choose(s, c.id, pick);
-    }
     pay += teamCost(s.team);
-    s = openCall(s);
-    delegated += s.call!.from.cards.filter((c) => c.by).length;
-    s = finishCall(s, playCall(s, p, rng, answers));
+    s = playOne(s, p, rng, answers);
+    delegated += s.history.at(-1)!.cards.filter((c) => c.by).length;
     s = startNextQuarter(s);
   }
   p.onEnd?.(s);
@@ -179,7 +221,7 @@ export function playGame(seed: number, p: Player): PlayResult {
     sbcPct: k.reduce((a, x) => a + (x.sbcPct ?? 0) * x.revenue, 0) / revenue,
     dilution: 4 * avg((x) => x.dilution ?? 0),
     netShares: Math.pow(s.state.sharesOutstanding / COMPANY.sharesOutstanding, 4 / k.length) - 1,
-    teamPay: pay / TENURE_QUARTERS,
+    teamPay: pay / s.quarter,
     hires: s.history.reduce((a, h) => a + Object.keys(h.team?.hire ?? {}).length, 0),
     poached: s.team.alumni.filter((x) => x.why === 'poached').length,
     delegated,
@@ -356,7 +398,7 @@ export function deliberateOrders(s: Session, preference = PROGRAM_PREFERENCE): O
   const cost = new Set(['lean', 'costReset', 'workingCapital', 'pricing', 'automation']);
   const ranked = late ? [...preference.filter((m) => cost.has(m.defId)), ...preference.filter((m) => !cost.has(m.defId))] : preference;
   // Nothing that won't finish before the tenure ends, and nothing the program's owner reads as a dud this time.
-  const left = TENURE_QUARTERS - s.quarter;
+  const left = lengthOf(s) - s.quarter;
   return fill(
     s,
     ranked.filter((m) => {
@@ -433,7 +475,7 @@ export function onePlayer(name: string, rotate: boolean): Player {
       if (running(s.initiatives).length) return none;
       const first = s.seed % programs.length;
       const order = rotate ? programs.map((_, i) => programs[(first + s.initiatives.length + i) % programs.length]!) : [programs[first]!];
-      const next = order.find((m) => cannotStart(s, m.defId, m.unitId) === null && initiativeDef(m.defId).duration <= TENURE_QUARTERS - s.quarter);
+      const next = order.find((m) => cannotStart(s, m.defId, m.unitId) === null && initiativeDef(m.defId).duration <= lengthOf(s) - s.quarter);
       return next ? { ...none, start: [next] } : none;
     },
   };
@@ -470,7 +512,7 @@ export function venturePlayer(name: string, opts: { from?: number; odds?: number
       const trial = due && when ? { trial: { id: due.id, when } } : {};
       const mid = (id: string) => { const o = oddsShown(s, id); return (o.lo + o.hi) / 2; };
       const best = s.quarter >= (opts.from ?? 0) && s.initiatives.filter((a) => isVenture(a.defId)).length < (opts.most ?? Infinity) ? ideasNow(s).map((v) => v.id).sort((a, b) => mid(b) - mid(a))[0] : undefined;
-      const first = best && mid(best) >= (opts.odds ?? 0) && s.quarter + initiativeDef(best).duration < TENURE_QUARTERS && !cannotStart(s, best) ? [{ defId: best }] : [];
+      const first = best && mid(best) >= (opts.odds ?? 0) && s.quarter + initiativeDef(best).duration < lengthOf(s) && !cannotStart(s, best) ? [{ defId: best }] : [];
       const rest = base.orders(first.length ? setOrders(s, { start: first, scale: [], kill: [] }) : s, rng);
       return { ...rest, start: [...first, ...rest.start.slice(0, Math.max(0, freeSlots(s) - first.length))], ...launch, ...trial };
     },
@@ -485,7 +527,7 @@ export function dealPlayer(name: string, pace: 'none' | 'steady' | 'stack'): Pla
     autoStrategy: false,
     orders: (s) => {
       const none: Orders = { start: [], scale: [], kill: [] };
-      if (pace === 'none' || TENURE_QUARTERS - s.quarter < 10 || (pace === 'steady' && running(s.initiatives).length)) return none;
+      if (pace === 'none' || lengthOf(s) - s.quarter < 10 || (pace === 'steady' && running(s.initiatives).length)) return none;
       const units = COMPANY.units.map((u) => u.id);
       const from = s.initiatives.length % units.length;
       const open = units.map((_, i) => units[(from + i) % units.length]!).filter((u) => cannotStart(s, 'boltOn', u) === null);
@@ -558,7 +600,7 @@ export const POSTURE_RULES: Record<string, PostureRule> = {
   'Always Harvest': everyUnit(() => 'harvest'),
   'Always Fix': everyUnit(() => 'fix'),
   'Feed growth, harvest the rest': everyUnit((id, s) => (['emerging', 'growth'].includes(stageNow(s, id)) ? 'invest' : 'harvest')),
-  'Invest, then harvest the last two years': everyUnit((_id, s) => (s.quarter < TENURE_QUARTERS - 8 ? 'invest' : 'harvest')),
+  'Invest, then harvest the last two years': everyUnit((_id, s) => (s.quarter < lengthOf(s) - 8 ? 'invest' : 'harvest')),
   'Feed growth, fix the rest': everyUnit((id, s) => (['emerging', 'growth'].includes(stageNow(s, id)) ? 'invest' : 'fix')),
 };
 
@@ -583,7 +625,7 @@ function housekeeping(s: Session, o: TeamOrders, fill: (role: Role) => Exec): Te
   for (const role of ROLES) {
     const e = s.team.seats[role];
     if (e.interim && !s.team.incoming[role] && !o.hire[role]) o.hire[role] = fill(role).id;
-    else if (!e.interim && !o.hire[role] && poachChance(e) > 0 && shown(s, e) >= 65 && s.quarter < TENURE_QUARTERS - 2) o.retain.push(role);
+    else if (!e.interim && !o.hire[role] && poachChance(e) > 0 && shown(s, e) >= 65 && s.quarter < lengthOf(s) - 2) o.retain.push(role);
   }
   for (const c of clashes(s.team, s.quarter)) {
     if (o.hire[c.a.role] || o.hire[c.b.role]) continue;

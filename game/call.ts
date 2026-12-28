@@ -18,7 +18,8 @@ import { dollars, money, pct, quarterTag } from './format';
 import { initiativeTitle, programOf, quarterCost, type Initiative } from './initiatives';
 import { rivalSpec } from './rivals';
 import { unitRevenue, type PromiseKind, type SpinKind } from './promises';
-import { TENURE_QUARTERS, type Session } from './session';
+import { lengthOf } from './length';
+import { type Session } from './session';
 
 // ------------------------------------------------------------------ guidance and tone
 
@@ -804,7 +805,7 @@ function context(s: Session, opt: GuideOption): Ctx {
     opt,
     cred: r.credibility,
     margin: r.income.adjustedEbitda / Math.max(1, r.income.revenue),
-    tenure: TENURE_QUARTERS,
+    tenure: lengthOf(s),
   };
   if (q >= 4) c.yearAgo = s.records[q - 4]!;
   return c;

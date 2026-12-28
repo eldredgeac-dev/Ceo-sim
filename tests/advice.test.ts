@@ -54,7 +54,8 @@ describe('exec advice comes from the exec’s own job', () => {
       expect(hit, kind).toBeDefined();
       const ids = [...cardView(hit!.s, hit!.card).options.map((o) => o.id), 'pass', 'up', 'down', 'any'];
       for (const [role, t] of Object.entries(roles)) {
-        expect([leadRole(kind), secondRole(kind)], `${kind}: ${role}`).toContain(role);
+        // A CFO being courted leaves the second seat to the COO.
+        expect([leadRole(kind), secondRole(kind), ...(kind === 'raid' ? [secondRole(kind, 'cfo')] : [])], `${kind}: ${role}`).toContain(role);
         for (const id of Object.keys(t!)) expect(ids, `${kind}: ${role}`).toContain(id);
       }
     }

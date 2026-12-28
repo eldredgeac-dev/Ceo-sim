@@ -3,6 +3,15 @@
 Newest first. Alex's words stay as he said them; the fix list under them is Claude's reading.
 Tick an item when it's merged, with the PR number. Don't delete old entries.
 
+## 2026-12-28: build 3 of 5, a career
+
+> "Build 3 of 5: a longer game with the career part folded in, more poaching of leaders and talent, and a group president for each business
+> (notes in docs/PLAYTEST.md)."
+
+- [ ] A ten-year career: contracts the board renews or ends, offers from rivals, and a score for the whole career.
+- [ ] A group president for each business, whose skill and style move its growth and margin.
+- [ ] Poaching both ways: rivals make offers to your leaders and you answer; you can hire theirs.
+
 ## 2026-12-28: build 2 of 5, capital allocation
 
 > "Build 2 of 5 (notes in docs/PLAYTEST.md): shift the financial game toward capital allocation and simplify the people side (GAME_DESIGN §3,

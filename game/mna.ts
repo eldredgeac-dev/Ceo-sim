@@ -19,6 +19,7 @@ import { add, dealCharge, later, morale, shock, type Fx } from './fx';
 import { hasTrait, normalOf, seat, uniformOf } from './execs';
 import { skillOf } from './forecasts';
 import { LOAD_QUARTERS, capacity, loadAt, overBy, synergyShortfall, troubleOdds, wholeLoad } from './integration';
+import { lengthOf } from './length';
 import { ENGINE, STREET, TENURE_QUARTERS, forecast, resolveCards, type Session } from './session';
 import { unitShort } from './events';
 import { mainRival } from './rivals';
@@ -102,16 +103,18 @@ const TARGETS: Record<string, { small: Maker[]; large: Maker[] }> = {
 /** The first quarter (0-based) that can bring an offer: you have to settle in first. */
 export const FIRST_OFFER = 2;
 /** No offers so late that you would never see how they turn out. */
-export const lastOffer = () => TENURE_QUARTERS - 3;
+export const lastOffer = (length: number = TENURE_QUARTERS) => length - 3;
 
 /** What comes up for sale over a tenure, by quarter. First quarters have the unit review, so nothing comes then. */
-export function dealCalendar(seed: number): (DealSize | null)[] {
-  const out: (DealSize | null)[] = Array.from({ length: TENURE_QUARTERS }, () => null);
+export function dealCalendar(seed: number, length: number = TENURE_QUARTERS): (DealSize | null)[] {
+  const out: (DealSize | null)[] = Array.from({ length }, () => null);
   let big = false;
-  for (let y = 0; y < TENURE_QUARTERS / 4; y++) {
+  for (let y = 0; y < length / 4; y++) {
+    // One company-changing deal every five years at most.
+    if (y % 5 === 0) big = false;
     const rng = new Rng(seed * 6151 + y * 389 + 71);
     rng.next();
-    const open = [1, 2, 3].map((q) => 4 * y + q).filter((q) => q >= FIRST_OFFER && q <= lastOffer());
+    const open = [1, 2, 3].map((q) => 4 * y + q).filter((q) => q >= FIRST_OFFER && q <= lastOffer(length));
     const r = rng.next();
     const small = Math.min(open.length, y === 0 ? 1 : r < 0.45 ? 1 : r < 0.85 ? 2 : 3);
     const order = open.map((q) => ({ q, r: rng.next() })).sort((a, b) => a.r - b.r);
@@ -143,7 +146,7 @@ const ALONE = 0.82;
 
 /** The company for sale this quarter, if there is one. */
 export function offerFor(s: Session): Offer | undefined {
-  const size = dealCalendar(s.seed)[s.quarter];
+  const size = dealCalendar(s.seed, lengthOf(s))[s.quarter];
   if (!size) return undefined;
   const rng = new Rng(s.seed * 15013 + s.quarter * 2741 + 29);
   rng.next();

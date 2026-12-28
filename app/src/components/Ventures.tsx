@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { TENURE_QUARTERS, type Session } from '../../../game/session';
+import { lengthOf, type Session } from '../../../game/session';
 import { SCALE_RISK, cannotStart, initiativeDef, planCost, running, withOrders, type Initiative } from '../../../game/initiatives';
 import { developmentEps, oddsShown, ventureCase, ventureSunk } from '../../../game/launch';
 import { ideasNow, isVenture, streetHope, timedOdds } from '../../../game/ventures';
@@ -32,7 +32,7 @@ function Idea({ s, v, onStart }: { s: Session; v: VentureIdea; onStart: () => vo
   const drag = developmentEps(s, v.id);
   const hope = streetHope(s, v.id);
   const gate = def.milestones.find((m) => m.gate)!;
-  const late = s.quarter + def.duration >= TENURE_QUARTERS;
+  const late = s.quarter + def.duration >= lengthOf(s);
   return (
     <details className="menu-item" data-testid="venture-idea" data-id={v.id}>
       <summary>

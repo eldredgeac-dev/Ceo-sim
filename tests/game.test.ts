@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { RAID_GAP } from '../game/raids';
 import { defaultStreetParams as SP } from '../data/industrial';
 import { explainMove, splitPrice } from '../engine/attribution';
 import { fairValuePerShare } from '../engine/street';
@@ -219,7 +220,11 @@ describe('situational cards', () => {
       dealt.forEach((kinds, q) => {
         for (const k of kinds) {
           if (isCore(k)) continue;
-          if (last[k] !== undefined) expect(q - last[k]!).toBeGreaterThan(EVENT_COOLDOWN);
+          if (last[k] !== undefined) {
+            // A raid is after someone else each time, so it can come round a little sooner.
+            if (k === 'raid') expect(q - last[k]!).toBeGreaterThanOrEqual(RAID_GAP);
+            else expect(q - last[k]!).toBeGreaterThan(EVENT_COOLDOWN);
+          }
           last[k] = q;
         }
       });

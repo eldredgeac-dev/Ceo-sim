@@ -4,12 +4,13 @@
  * Nothing here may load initiatives.ts, which builds its list from this file.
  */
 import { ventureIdeas, type VentureIdea } from '../data/ventures';
-import { TENURE_QUARTERS, defaultStreetParams as STREET } from '../data/industrial';
+import { defaultStreetParams as STREET } from '../data/industrial';
 import { clamp } from '../engine/metrics';
 import { coreUnits } from '../engine/portfolio';
 import { Rng } from '../engine/rng';
 import { add } from './fx';
 import type { Initiative, InitiativeDef } from './initiatives';
+import { lengthOf } from './length';
 import type { Session } from './session';
 
 export const isVenture = (defId: string) => defId.startsWith('venture-');
@@ -116,7 +117,7 @@ const defOf = (v: VentureIdea, when?: TrialTime): InitiativeDef => {
       add(fx, 'ventures', hopeValue(fx.s, v, hope) * (a.scale > 1 ? 1.4 : 1));
     },
     onFail: (fx) => add(fx, 'charge', windDown(fx.s)),
-    blocked: (s, list) => (s.quarter + v.duration >= TENURE_QUARTERS ? 'Too late: it couldn’t launch before you leave.' : list.some((a) => isVenture(a.defId) && a.status === 'running') ? 'One new venture at a time.' : list.some((a) => a.defId === v.id) ? 'Already tried.' : null),
+    blocked: (s, list) => (s.quarter + v.duration >= lengthOf(s) ? 'Too late: it couldn’t launch before you leave.' : list.some((a) => isVenture(a.defId) && a.status === 'running') ? 'One new venture at a time.' : list.some((a) => a.defId === v.id) ? 'Already tried.' : null),
   };
 };
 
@@ -132,8 +133,8 @@ export const trialToSet = (s: Pick<Session, 'initiatives' | 'quarter' | 'orders'
   s.initiatives.find((a) => isVenture(a.defId) && a.status === 'running' && !a.trial && !s.orders.kill.includes(a.id) && s.quarter === a.start + ideaOf(a.defId).duration - 4);
 
 /** Why the trial can't move that way, or null. */
-export const trialBlocked = (a: Pick<Initiative, 'defId' | 'start'>, when: TrialTime): string | null =>
-  a.start + MOVED[when][a.defId]!.duration >= TENURE_QUARTERS ? 'Too late: it couldn’t launch before you leave.' : null;
+export const trialBlocked = (a: Pick<Initiative, 'defId' | 'start'>, when: TrialTime, s: Pick<Session, 'length'>): string | null =>
+  a.start + MOVED[when][a.defId]!.duration >= lengthOf(s) ? 'Too late: it couldn’t launch before you leave.' : null;
 
 /** The unit a venture would join: its natural home, or the biggest one left. */
 export function homeUnit(s: Pick<Session, 'state'>, defId: string): string {

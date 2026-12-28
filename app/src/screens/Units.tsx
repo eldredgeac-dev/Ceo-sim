@@ -5,6 +5,7 @@ import { POSTURES, STAGE_LABEL, buAdvice, buStats, budgetShift, isReviewQuarter,
 import { money, moneyDelta, multiple, pct, pctDelta, quarterLabel, quarterTag } from '../../../game/format';
 import { exitLines, leftover, leftoverCost, setExit, type ExitPlan } from '../../../game/exits';
 import { heldUnits } from '../../../engine/portfolio';
+import { RunBy } from '../components/Presidents';
 import { ExitPanel } from '../components/ExitPanel';
 import { Icon, Voice } from '../components/bits';
 
@@ -42,6 +43,7 @@ export function UnitCards({ session, onReview }: { session: Session; onReview: (
       <h2>Business units</h2>
       {stats.map((b) => {
         const u = s.state.units.find((x) => x.id === b.id)!;
+        const prices = u.priceIndex / (s.start?.state.units.find((x) => x.id === b.id)?.priceIndex ?? 1) - 1;
         const book = s.book[b.id]!;
         const posture = open ? s.postures[b.id]! : book.posture;
         // The stage is read once a year, at the review.
@@ -55,8 +57,9 @@ export function UnitCards({ session, onReview }: { session: Session; onReview: (
               </span>
             </div>
             <Stats b={b} />
+            <RunBy session={s} unitId={b.id} posture={posture} />
             <div className="small muted bu-foot">
-              {pct(b.share)} of revenue. {Math.abs(u.priceIndex - 1) < 0.0005 ? 'Prices are where you found them.' : `Prices ${pctDelta(u.priceIndex - 1)} since you started.`} Posture: <strong data-testid="bu-posture">{postureDef(posture).label}</strong>
+              {pct(b.share)} of revenue. {Math.abs(prices) < 0.0005 ? 'Prices are where you found them.' : `Prices ${pctDelta(prices)} since you started.`} Posture: <strong data-testid="bu-posture">{postureDef(posture).label}</strong>
               {book.since >= 0 && posture === book.posture ? ` since ${quarterTag(book.since)}` : ''}
               {posture === 'exit' ? ', and still yours' : ''}.
               {s.state.minority?.unitId === b.id ? ` The public owns ${pct(s.state.minority.share)} of it.` : ''}
@@ -147,6 +150,7 @@ export function UnitReview({ session, onBack, onSet, onSession }: { session: Ses
                 ))}
               </div>
               <p className="small">{posture === 'maintain' && b.growth === null ? 'Keeps to the launch plan: it grows, and its losses shrink as it does.' : def.blurb}</p>
+              {posture === 'exit' ? null : <RunBy session={s} unitId={b.id} posture={posture} />}
               {posture === 'exit' ? <ExitPanel session={s} unitId={b.id} name={b.name} onExit={(x: ExitPlan | undefined) => onSession(setExit(s, b.id, x))} /> : null}
               {fit && posture !== 'exit' ? (
                 <p className={`small ${fit.good ? 'gain' : 'loss'}`} data-testid="posture-fit">

@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import type { Session } from '../../../game/session';
-import { TENURE_QUARTERS } from '../../../game/session';
+import { lengthOf } from '../../../game/session';
 import { ATM_DISCOUNT, buybackRecord, capitalSummary, isCapitalQuarter, quarterFlows, sameCapital, stockValue, yearView, type CapitalCheck, type CapitalPlan, type FlowBar, type YearView } from '../../../game/allocation';
 import { AGENCY, agencyNote, capitalView, type AgencyNote } from '../../../game/capital';
 import { stockDiscount } from '../../../game/mna';
@@ -77,7 +77,7 @@ export function MaturityLadder({ session, issue = 0 }: { session: Session; issue
     <div className="ladder" data-testid="maturity-ladder">
       {list.map((b, i) => (
         <div className="flow" key={`${b.due}-${b.rate}-${i}`}>
-          <span>{b.due < TENURE_QUARTERS ? quarterTag(b.due) : `Year ${Math.floor(b.due / 4) + 1}`}</span>
+          <span>{b.due < lengthOf(session) ? quarterTag(b.due) : `Year ${Math.floor(b.due / 4) + 1}`}</span>
           <span className="flow-track" aria-hidden="true">
             <span className="flow-bar" style={{ width: `${(100 * b.amount) / top}%` }} />
           </span>

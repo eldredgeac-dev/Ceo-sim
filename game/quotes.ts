@@ -51,6 +51,7 @@ export const STANCE: Record<string, Partial<Record<Role, Stance>>> = {
   regulation: { gc: ['comply'], coo: ['exit'] },
   tariffs: { coo: ['reshore'], cmo: ['price'] },
   talentPoach: { cto: ['retain'], chro: ['sue', 'pass'] },
+  raid: { chro: ['match', 'case'], cfo: ['case', 'pass'] },
   distributorMerger: { cmo: ['direct'], cfo: ['concede', 'pass'] },
   capacityCrunch: { coo: ['expand', 'pass'], cfo: ['overtime', 'pass'] },
   energySpike: { cfo: ['hedge'], cmo: ['surcharge'] },

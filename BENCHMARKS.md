@@ -124,6 +124,10 @@ unless the CFO's read says it won't hold (more cushion) or isn't needed (none), 
 | Deliberate play vs the same play with no strategic programs (same-seed win rate) | ≥ 60% | Unsourced: core pass target (programs pay) |
 | Opening R&D card: an answer that dominates the others (same test) | none | Unsourced: design target (§16) |
 
+Checked by hand with `playGame({ length: 40 })` and `playCareer` when the career changes, not in the report: careful play at one company for ten
+years, median edge +2 to +4 pts/yr (measured +3.0, 180 games); staying put or taking every offer never beats the other clearly on
+career score (52 against 50, 90 games each); autopilot careers end behind the rivals.
+
 ## M&A and spin-offs
 
 What the deal and exit rules in `game/mna.ts`, `game/exits.ts` and `data/industrial.ts` are set from. `tests/mna.test.ts`

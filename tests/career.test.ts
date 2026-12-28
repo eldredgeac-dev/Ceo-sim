@@ -1,0 +1,220 @@
+import { describe, expect, it } from 'vitest';
+import { deliberate, playCareer } from '../bots/players';
+import { ttmEbitda } from '../engine/metrics';
+import { CAREER_QUARTERS, RENEW_BAR, boardView, careerMoment, careerView, finishCareer, newCareer, retire, stay, takeJob } from '../game/career';
+import { cardView } from '../game/cards';
+import { ROLES, emptyTeamOrders, execSigning, market } from '../game/execs';
+import { withLedger } from '../game/ledger';
+import { lengthOf } from '../game/length';
+import { STYLE, SETTLING, deputyOf, liftOf, presidentMarket, shownSkill, type President } from '../game/presidents';
+import { MATCH_RAISE, RAID_GAP, raidOutcome } from '../game/raids';
+import { replayFrom } from '../game/recap';
+import { choose, closeQuarter, dayOne, deserialize, openCall, finishCall, serialize, setTeamOrders, startNextQuarter, type Session } from '../game/session';
+import { defaultCall } from '../game/call';
+
+/** One quarter on autopilot, up to the results. */
+const report = (s: Session) => finishCall(openCall(s), defaultCall(0.036));
+/** Autopilot to the first career moment that fits, staying at the others. */
+function until(seed: number, fits: (s: Session) => boolean): Session | null {
+  let s = newCareer(seed);
+  for (;;) {
+    s = report(s);
+    if (s.quarter >= lengthOf(s)) return null;
+    const m = careerMoment(s);
+    if (m && fits(s)) return s;
+    if (m?.due && !m.board.renews) return null;
+    s = m ? stay(s) : startNextQuarter(s);
+  }
+}
+const find = (fits: (s: Session) => boolean): Session => {
+  for (let seed = 1; seed < 60; seed++) {
+    const s = until(seed, fits);
+    if (s) return s;
+  }
+  throw new Error('No game got there.');
+};
+
+describe('a ten-year career', () => {
+  it('runs forty quarters over contracts that end after years 4, 7 and 10', () => {
+    let s = newCareer(9);
+    const ends: number[] = [];
+    while (s.quarter < CAREER_QUARTERS && s.phase !== 'ended') {
+      s = report(s);
+      if (s.quarter >= lengthOf(s)) break;
+      const m = careerMoment(s);
+      if (m?.due) {
+        ends.push(s.quarter);
+        expect(m.board.renews).toBe(true);
+      }
+      s = m ? stay(s) : startNextQuarter(s);
+    }
+    expect(ends).toEqual([16, 28]);
+    expect([s.career!.contract.until, s.quarter, s.career!.renewed]).toEqual([40, 40, 2]);
+    const done = finishCareer(s);
+    expect([done.phase, done.career!.end]).toEqual(['ended', 'finished']);
+    expect(serialize(deserialize(serialize(done))!)).toBe(serialize(done));
+  });
+
+  it('the board renews at the bar and lets you go below it, and then someone always calls', () => {
+    const s = find((x) => careerMoment(x)!.due);
+    // Holders did far worse than the rivals': out, with a job to go to.
+    const bad = { ...s, records: s.records.map((r) => ({ ...r, totalReturn: r.totalReturn - 0.05 })) };
+    const m = careerMoment(bad)!;
+    expect(m.board.score).toBeLessThan(RENEW_BAR);
+    expect(m.board.renews).toBe(false);
+    expect(m.offers.length).toBeGreaterThan(0);
+    expect(stay(bad)).toBe(bad);
+    expect(retire(bad).career!.end).toBe('fired');
+    const good = { ...s, records: s.records.map((r) => ({ ...r, totalReturn: r.totalReturn + 0.05 })) };
+    expect(careerMoment(good)!.board.renews).toBe(true);
+    expect(retire(good).career!.end).toBe('retired');
+    // The points shown add up to the score.
+    expect(50 + boardView(good)!.lines.reduce((a, l) => a + l.points, 0)).toBeGreaterThanOrEqual(boardView(good)!.score);
+  });
+
+  it('taking a rival’s job hands you their company as it stands and makes yours a rival', () => {
+    const s = find((x) => careerMoment(x)!.offers.length > 0 && careerMoment(x)!.board.renews);
+    const o = careerMoment(s)!.offers[0]!;
+    const theirs = s.rivals.find((r) => r.id === o.rivalId)!.state;
+    const n = takeJob(s, o.rivalId);
+    expect([n.quarter, n.phase, lengthOf(n)]).toEqual([0, 'briefing', 40 - s.quarter]);
+    expect(n.state.config.name).toBe(theirs.config.name);
+    expect(n.state.street.price).toBe(theirs.street.price);
+    expect(n.state.units.map((u) => u.quarterlyRevenue)).toEqual(theirs.units.map((u) => u.quarterlyRevenue));
+    const old = n.rivals.find((r) => r.id === 'mcax')!;
+    expect(old.state.street.price).toBe(s.state.street.price);
+    expect(old.state.units.map((u) => u.quarterlyRevenue)).toEqual(s.state.units.map((u) => u.quarterlyRevenue));
+    expect(n.rivals).toHaveLength(s.rivals.length);
+    // A mid-contract move forfeits the stock; the résumé keeps the job.
+    expect(n.career!.jobs).toMatchObject([{ ticker: 'MCAX', quarters: s.quarter, end: careerMoment(s)!.due ? 'moved' : 'quit' }]);
+    // The new job plays, saves, and replays exactly, with its decisions measured.
+    let x = n;
+    for (let q = 0; q < 4; q++) x = q < 3 ? startNextQuarter(report(x)) : withLedger(report(x));
+    expect(replayFrom(dayOne(x), x.history, x.quarter).state).toEqual(x.state);
+    expect(x.review).toBeDefined();
+    expect(serialize(deserialize(serialize(x))!)).toBe(serialize(x));
+  });
+
+  it('the return follows you from job to job into one score', () => {
+    const r = [2, 12].map((seed) => playCareer(seed, deliberate(), 'move'));
+    for (const c of r) {
+      expect(c.view.jobs.reduce((a, j) => a + j.quarters, 0)).toBe(CAREER_QUARTERS);
+      expect(c.view.you).toBeCloseTo(100 * c.view.jobs.reduce((a, j) => a * j.you, 1), 6);
+      expect(c.score).toBeGreaterThanOrEqual(0);
+      expect(c.score).toBeLessThanOrEqual(100);
+    }
+    expect(r.some((c) => c.jobs > 1)).toBe(true);
+    expect(careerView(newCareer(1)).score).toBeGreaterThan(0);
+  });
+
+  it('no rival is run into the ground or hoards cash over ten years', () => {
+    for (const seed of [51, 4]) {
+      let s = newCareer(seed);
+      while (s.quarter < 39) s = startNextQuarter({ ...closeQuarter(s), career: undefined });
+      for (const r of s.rivals) {
+        expect(ttmEbitda(r.state)).toBeGreaterThan(0);
+        expect(r.state.balance.cash - r.state.balance.debt).toBeLessThan(1.5 * ttmEbitda(r.state));
+      }
+    }
+  });
+});
+
+describe('group presidents', () => {
+  const p = (patch: Partial<President>): President => ({ ...newCareer(1).team.presidents!.industrial!, ...patch });
+
+  it('one runs each business; skill moves growth and margin, and a style pays on its own posture', () => {
+    const s = newCareer(3);
+    expect(Object.keys(s.team.presidents!).sort()).toEqual(['consumer', 'electronics', 'industrial']);
+    const [weak, strong] = [liftOf(p({ skill: 40, style: 'grower' }), 'maintain'), liftOf(p({ skill: 85, style: 'grower' }), 'maintain')];
+    expect(strong.trend).toBeGreaterThan(weak.trend);
+    expect(strong.margin).toBeGreaterThan(weak.margin);
+    for (const style of ['grower', 'operator', 'fixer'] as const) {
+      const suited = liftOf(p({ style }), STYLE[style].suits[0]!);
+      const other = liftOf(p({ style }), style === 'grower' ? 'fix' : 'invest');
+      expect(suited.trend + suited.margin).toBeGreaterThan(other.trend + other.margin);
+    }
+  });
+
+  it('a star in every seat beats a weak one, in sales and margin', () => {
+    const end = (skill: number) => {
+      let s = newCareer(5);
+      for (let q = 0; q < 12; q++) {
+        s = { ...s, team: { ...s.team, presidents: Object.fromEntries(Object.entries(s.team.presidents!).map(([k, x]) => [k, { ...x, skill, style: 'operator' as const }])) } };
+        s = startNextQuarter(closeQuarter(s));
+      }
+      const r = s.records.at(-1)!.income;
+      return { revenue: r.revenue, margin: r.adjustedEbitda / r.revenue };
+    };
+    const [star, weak] = [end(90), end(35)];
+    expect(star.revenue).toBeGreaterThan(1.005 * weak.revenue);
+    expect(star.margin).toBeGreaterThan(weak.margin + 0.002);
+  });
+
+  it('a new one takes over next quarter, costs severance, and needs time to show', () => {
+    const s = newCareer(4);
+    const c = presidentMarket(s, 'consumer');
+    expect(c[0]!.from).toBe('deputy');
+    const hire = c.at(-1)!;
+    const n = closeQuarter(setTeamOrders(s, { ...emptyTeamOrders(), gp: { consumer: hire.id } }));
+    expect(n.team.presidents!.consumer).toMatchObject({ name: hire.name, since: 1 });
+    expect(n.records[0]!.income.netIncome).toBeLessThan(closeQuarter(s).records[0]!.income.netIncome);
+    expect(SETTLING).toBeGreaterThan(0);
+    const r = shownSkill(s, s.team.presidents!.consumer!);
+    expect(r.hi).toBeGreaterThan(r.lo);
+  });
+});
+
+describe('poaching, both ways', () => {
+  const raided = (fits: (s: Session) => boolean): Session => {
+    for (let seed = 1; seed < 80; seed++) {
+      let s: Session = { ...newCareer(seed), career: undefined };
+      for (let q = 0; q < 14; q++) {
+        if (s.cards.some((c) => c.kind === 'raid') && fits(s)) return s;
+        s = startNextQuarter(report(s));
+      }
+    }
+    throw new Error('No raid found.');
+  };
+  const raid = (s: Session) => s.cards.find((c) => c.kind === 'raid')!;
+
+  it('match keeps a president and raises their pay; letting go brings in the deputy', () => {
+    const s = raided((x) => !!raid(x).unitId);
+    const c = raid(s);
+    const now = s.team.presidents![c.unitId!]!;
+    expect(cardView(s, c).options.map((o) => o.id).sort()).toEqual(['case', 'match']);
+    const kept = closeQuarter(choose(s, c.id, 'match')).team.presidents![c.unitId!]!;
+    expect([kept.id, kept.pay]).toEqual([now.id, Math.round(10 * now.pay * (1 + MATCH_RAISE)) / 10]);
+    const gone = closeQuarter(choose(s, c.id, 'pass')).team.presidents![c.unitId!]!;
+    expect(gone.name).toBe(deputyOf(s, c.unitId!, s.quarter + 1).name);
+    // Asking works or fails by the luck on the card.
+    const asked = choose(s, c.id, 'case');
+    expect(raidOutcome(asked)!.how).toBe(c.roll! < c.person!.stays ? 'stayed' : 'left');
+  });
+
+  it('letting an executive go empties the seat, with a mark in the news, and replays exactly', () => {
+    const s = raided((x) => !!raid(x).person!.role);
+    const c = raid(s);
+    const role = c.person!.role!;
+    expect(role).not.toBe('chro');
+    let n = withLedger(finishCall(openCall(choose(s, c.id, 'pass')), defaultCall(0.036)));
+    expect(n.team.alumni.at(-1)).toMatchObject({ why: 'poached', exec: { name: c.person!.name } });
+    expect(n.team.seats[role].name).not.toBe(c.person!.name);
+    n = startNextQuarter(n);
+    expect(n.team.news.some((x) => x.kind === 'poached')).toBe(true);
+    expect(replayFrom(dayOne(n), n.history, n.quarter).state).toEqual(n.state);
+    // The next raid waits.
+    for (let q = 1; q < RAID_GAP; q++) {
+      expect(n.cards.some((x) => x.kind === 'raid')).toBe(false);
+      n = startNextQuarter(report(n));
+    }
+  });
+
+  it('hiring from a rival costs a signing payment and brings them after your people', () => {
+    const s = newCareer(11);
+    const [role, them] = ROLES.flatMap((r) => market(s, r).filter((e) => e.from).map((e) => [r, e] as const))[0]!;
+    expect(execSigning(them)).toBeGreaterThan(0);
+    const n = closeQuarter(setTeamOrders(s, { ...emptyTeamOrders(), hire: { [role]: them.id } }));
+    expect(n.flags.raidedUntil).toBeGreaterThan(s.quarter);
+    expect(n.records[0]!.income.netIncome).toBeLessThan(closeQuarter(s).records[0]!.income.netIncome);
+  });
+});

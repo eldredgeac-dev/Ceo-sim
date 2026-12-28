@@ -3,7 +3,7 @@ import { ownedUnits } from '../../../game/units';
 import { useState } from 'react';
 import type { QuarterRecord } from '../../../engine/types';
 import type { Session } from '../../../game/session';
-import { COMPANY, ENGINE, STREET, TENURE_QUARTERS, isPlanQuarter, planCalls, rivalMoves, tenureTsr } from '../../../game/session';
+import { ENGINE, STREET, lengthOf, isPlanQuarter, planCalls, rivalMoves, tenureTsr } from '../../../game/session';
 import { equityPosition, headcountOf, planSummary } from '../../../game/workforce';
 import { agencyNote, capitalView } from '../../../game/capital';
 import { capitalSummary, yearView, type CapitalCheck } from '../../../game/allocation';
@@ -182,7 +182,7 @@ export function CompanyTab({ session, onOpenUnits, onOpenBridges }: { session: S
     <>
       <Header title="Company" when={quarterLabel(s.quarter)} />
       <div className="page">
-        <h1>{COMPANY.name}</h1>
+        <h1>{s.state.config.name}</h1>
         {s.records.length ? (
           <button className="card-link" onClick={onOpenBridges} data-testid="bridges-link">
             <div>
@@ -242,7 +242,7 @@ function Capital({ session }: { session: Session }) {
               <tr key={`${x.due}-${x.rate}`}>
                 <td>{money(x.amount)} bond</td>
                 <td>{rate(x.rate)} fixed</td>
-                <td>{x.due === s.quarter ? 'This quarter' : x.due < TENURE_QUARTERS ? quarterTag(x.due) : 'After your term'}</td>
+                <td>{x.due === s.quarter ? 'This quarter' : x.due < lengthOf(session) ? quarterTag(x.due) : 'After your term'}</td>
               </tr>
             ))}
             {c.loans.amount >= 0.5 ? (
@@ -303,7 +303,7 @@ export function StreetTab({ session }: { session: Session }) {
       <Header title="The Street" when={quarterLabel(s.quarter)} />
       <div className="page">
         <h1>
-          {COMPANY.ticker} at {dollars(s.state.street.price)}
+          {s.state.config.ticker} at {dollars(s.state.street.price)}
         </h1>
         <Valuation session={s} />
         <h2>How the Street sees you</h2>
@@ -343,7 +343,7 @@ export function StreetTab({ session }: { session: Session }) {
             <tbody>
               <tr>
                 <td>
-                  <b>{COMPANY.ticker}</b> (you)
+                  <b>{s.state.config.ticker}</b> (you)
                 </td>
                 <td>{dollars(s.state.street.price)}</td>
                 <td className={(s.records.at(-1)?.priceReturn ?? 0) >= 0 ? 'gain' : 'loss'}>{s.quarter ? pctDelta(s.records.at(-1)!.priceReturn) : '—'}</td>
