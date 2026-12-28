@@ -5,6 +5,7 @@
  * payment apart. The savings then arrive over six quarters, as far as the team can carry the
  * integration (integration.ts), and a year after closing the price is tested against what you got.
  */
+import { momentum, stockCurrency } from './stock';
 import { bondRate, loanRate } from '../engine/accounting';
 import { splitPrice } from '../engine/attribution';
 import { zeroShocks } from '../engine/macro';
@@ -14,7 +15,7 @@ import { Rng } from '../engine/rng';
 import { playQuarter } from '../engine/sim';
 import type { DealOrder } from '../engine/types';
 import { creditRating, money, multiple, pct } from './format';
-import { add, later, morale, shock, type Fx } from './fx';
+import { add, dealCharge, later, morale, shock, type Fx } from './fx';
 import { hasTrait, normalOf, seat, uniformOf } from './execs';
 import { skillOf } from './forecasts';
 import { LOAD_QUARTERS, capacity, loadAt, overBy, synergyShortfall, troubleOdds, wholeLoad } from './integration';
@@ -257,8 +258,8 @@ export function voteOdds(s: Session, o: Offer, p: DealPick): number | null {
   return clamp(0.5 + 0.75 * (s.state.street.credibility - 0.5) - 0.25 * p.stock - 0.3 * (over - 0.5), 0.1, 0.95);
 }
 
-/** The discount new shares go out at: small when the Street trusts you, bigger when it doesn't. */
-export const stockDiscount = (s: Session) => clamp(0.03 + 0.12 * (0.65 - s.state.street.credibility), 0.02, 0.09);
+/** The discount new shares go out at: small when the Street trusts you and the stock is strong, bigger when it doesn't or it is weak. */
+export const stockDiscount = (s: Session) => clamp(0.03 + 0.12 * (0.65 - s.state.street.credibility) + stockCurrency(momentum(s)), 0.01, 0.1);
 
 /** Cash you can put into a deal: what operations don't need. */
 export const cashForDeal = (s: Session) => Math.max(0, s.state.balance.cash - minOperatingCash(s.state));
@@ -373,7 +374,7 @@ export function applyDeal(fx: Fx): void {
   const price = priceOf(o, p.bid);
   const outcome = fx.preview ? 'won' : dealOutcome(s, o, p);
   if (outcome !== 'won') {
-    add(fx, 'charge', FEES_LOST * price);
+    dealCharge(fx, 'deal', FEES_LOST * price);
     if (outcome === 'votedDown') {
       add(fx, 'credibility', -0.02);
       fx.trust.push({ name: `Holders voted down ${o.name}`, v: -0.02 });
@@ -395,7 +396,7 @@ export function applyDeal(fx: Fx): void {
     load,
     whole: { name: o.name, size: o.size, price: price * (1 - p.earnout) + deferred, ebitda: o.revenue * o.margin, announced, synergy: o.truth.synergy, gap: o.truth.gap, hidden: o.truth.hidden, turns: unitTurns(s, o.unitId), got: 0 },
   });
-  add(fx, 'charge', FEES * price);
+  dealCharge(fx, 'deal', FEES * price);
   if (o.size !== 'tuckIn') morale(fx, o.size === 'transform' ? -3 : -1);
   const over = overBy(loadAt([...s.deals, ...fx.deals], s.quarter), capacity(s));
   later(fx, 'integration', 2, troubleOdds(over, o.size === 'tuckIn' ? 0.1 : 0.25), { unitId: o.unitId });
@@ -416,7 +417,7 @@ export function digestDeals(fx: Fx): void {
     const k = s.quarter - d.quarter;
     const u = s.state.units.find((x) => x.id === d.unitId)!;
     if (u.gone) return;
-    if (k < COST_QUARTERS) add(fx, 'charge', w.announced / COST_QUARTERS);
+    if (k < COST_QUARTERS) dealCharge(fx, 'integration', w.announced / COST_QUARTERS);
     if (k >= 1 && k <= SYNERGY_QUARTERS) {
       const step = (w.synergy / SYNERGY_QUARTERS) * (1 - synergyShortfall(over));
       shock(fx, d.unitId, 'marginGain', (step + w.gap / SYNERGY_QUARTERS) / Math.max(1, 4 * u.volume));

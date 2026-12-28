@@ -1,3 +1,4 @@
+import { StockFeedback, Valuation } from '../components/Valuation';
 import { ownedUnits } from '../../../game/units';
 import { useState } from 'react';
 import type { QuarterRecord } from '../../../engine/types';
@@ -333,6 +334,8 @@ export function StreetTab({ session }: { session: Session }) {
         <h1>
           {COMPANY.ticker} at {dollars(s.state.street.price)}
         </h1>
+        <Valuation session={s} />
+        <h2>How the Street sees you</h2>
         <div className="panel">
           <Row label="EV / EBITDA">{multiple(s.state.street.evMultiple || s.state.street.valuation.baseMultiple)}</Row>
           <Row label="Business mix, in the multiple">{turns(s.state.street.valuation.mix)}</Row>
@@ -354,6 +357,7 @@ export function StreetTab({ session }: { session: Session }) {
           <Row label={t.annualized ? 'Your TSR, per year' : 'Your TSR so far'}>{s.quarter ? pctDelta(t.player) : '—'}</Row>
           <Row label={t.annualized ? 'Peers, per year' : 'Peers so far'}>{s.quarter ? pctDelta(t.peers) : '—'}</Row>
         </div>
+        <StockFeedback session={s} />
         <h2>Peer group</h2>
         <div className="panel" data-testid="peers">
           <table className="table">

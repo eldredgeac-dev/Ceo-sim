@@ -7,9 +7,9 @@
  *
  * EPS here is adjusted EPS, the number the Street quotes and prices.
  */
-import { epsBridge, revenueBridge, type EpsBarId } from '../engine/bridge';
+import { epsBridge, grossProfit, operatingProfit, revenueBridge, type EpsBarId } from '../engine/bridge';
 import type { PeriodPoint } from '../engine/types';
-import { causeText, measure, playLogged, stockCause, quarterTargets, recapTargets, type Mutation, type RecapItem, type Target } from './recap';
+import { cashChange, causeText, measure, playLogged, stockCause, quarterTargets, recapTargets, type Mutation, type RecapItem, type Target } from './recap';
 import { initiativeTitle } from './initiatives';
 import type { Kpi } from './kpis';
 import { programRead } from './forecasts';
@@ -36,14 +36,11 @@ export const epsOf = (e: Effect): number => e.slice(0, PARTS.length).reduce((a, 
 export const noEffect = (): Effect => Array.from({ length: EFFECT_SIZE }, () => 0);
 export const plus = (a: Effect, b: Effect, sign = 1): Effect => a.map((x, i) => x + sign * b[i]!);
 
-/** The quarter without one-time charges, or the gain on a unit sold: adjusted EPS. */
-const adjusted = (p: PeriodPoint): PeriodPoint => ({ ...p, charges: 0, impairment: 0, gain: 0, eps: p.adjustedEps });
-export const grossProfit = (p: PeriodPoint) => p.revenue - p.cogs;
-export const operatingProfit = (p: PeriodPoint) => grossProfit(p) - p.depreciation - p.rd - p.sga - p.oneOffOpex;
+export { grossProfit, operatingProfit };
 
 /** From one quarter's results to another's: EPS by part, and the dollars. */
 export function effectBetween(from: PeriodPoint, to: PeriodPoint): Effect {
-  const bars = epsBridge(adjusted(from), adjusted(to)).bars;
+  const bars = epsBridge(from, to, 'adjusted').bars;
   const rev = revenueBridge(from, to);
   return [...PARTS.map((id) => bars.find((b) => b.id === id)!.value), to.revenue - from.revenue, rev.volume, rev.price, rev.acquisitions, grossProfit(to) - grossProfit(from), operatingProfit(to) - operatingProfit(from)];
 }
@@ -73,8 +70,11 @@ export interface Ledger {
   /** What all your choices did together, each quarter. */
   choices: Effect[];
   /** The latest quarter of the company with every choice taken back: what "your effect" is measured against (missing in older saves). */
-  base?: { point: PeriodPoint; kpi: Kpi };
+  base?: { point: PeriodPoint; kpi: Kpi; cash?: number };
 }
+
+/** EPS a quarter ($) that keeps an older choice on the decisions screen. */
+const OLD_BUT_STRONG = 0.015;
 
 /** Every choice worth a bar: initiatives, unit postures, the team as a whole, and each quarter's cards, plans, guides and calls. */
 export function ledgerTargets(s: Session): Target[] {
@@ -181,7 +181,15 @@ export function withLedger(s: Session): Session {
     review.push({ id: t.id, quarter: t.quarter, kind: t.kind, title: item.title, ...(t.by ? { by: t.by } : {}), eps: item.effects.reduce((a, e) => a + epsOf(e), 0), value: shareValue(s) - shareValue(cf), ...(why ? { why: causeText(why, 'through') } : {}) });
     return item;
   });
-  const recap = recapTargets(s).map((t): RecapItem => {
+  // An old choice that still moves EPS a lot keeps its place beside the recent ones.
+  const recent = recapTargets(s);
+  const known = new Set(recent.map((t) => t.id));
+  const strong = items
+    .filter((i) => !known.has(i.id) && !['guidance', 'call', 'day'].includes(i.kind) && Math.abs(epsOf(i.effects.at(-1)!)) >= OLD_BUT_STRONG)
+    .sort((a, b) => Math.abs(epsOf(b.effects.at(-1)!)) - Math.abs(epsOf(a.effects.at(-1)!)))
+    .slice(0, 2)
+    .map((i) => i.id);
+  const recap = [...recent, ...ledgerTargets(s).filter((t) => strong.includes(t.id))].map((t): RecapItem => {
     const { m, ...rest } = t;
     return { ...rest, ...measure(s, run(t.quarter, m), t.quarter, t.unitId), ...(t.kind === 'initiative' ? { plan: planOf(r, s, t.id) } : {}) };
   });
@@ -196,7 +204,7 @@ export function withLedger(s: Session): Session {
       world: quarters.map((q) => pointOf(world, q)),
       luck: quarters.map((q) => effectBetween(pointOf(world, q), pointOf(nothing, q))),
       choices: quarters.map((q) => effectBetween(pointOf(nothing, q), pointOf(s, q))),
-      base: { point: pointOf(nothing, s.quarter - 1), kpi: nothing.kpis.at(-1)! },
+      base: { point: pointOf(nothing, s.quarter - 1), kpi: nothing.kpis.at(-1)!, cash: cashChange(nothing) },
     },
   };
 }

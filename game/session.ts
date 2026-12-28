@@ -29,13 +29,14 @@ import { quarterTag as quarterTagOf } from './format';
 import { applyBook, bookNow, isReviewQuarter, newBook, openBook, posturesOf, withPostures, type BuBook, type Postures } from './bu';
 import type { CashMove } from './treasury';
 import { planNeeds, applyPlanPolicy, defaultPlan, newWorkforce, workforceQuarter, type AnnualPlan, type QuarterResult, type Workforce, type WorkforceStats } from './workforce';
+import { momentum, stockYear } from './stock';
 import { choiceNews, choiceNewsIsYours, choiceTrust, newsTitle, returnNews, returnNewsIsYours } from './newsnames';
 import { closeTeam, emptyTeamOrders, hasTeamOrders, ordersText, execEffects, inheritedTeam, newsLabel, orderEffects, presetTeam, seatIncoming, stepClash, type Rec, type Role, type Team, type TeamOrders } from './execs';
 import { OPENING_BONDS } from './capital';
 import { delegate, metricValues, quarterForecasts, type QuarterForecast } from './forecasts';
 import { newRivals, peerSurprise, peerTsr, reactToPrices, rivalInitiatives, stepRivals, type RivalMove, type RivalState } from './rivals';
 
-export const SAVE_VERSION = 14;
+export const SAVE_VERSION = 15;
 /** The oldest save format whose tenure review still opens. */
 const OLDEST_REVIEW = 8;
 export { TENURE_QUARTERS };
@@ -363,13 +364,6 @@ export interface Resolved {
 /** An annual plan is set in each first quarter. */
 export const isPlanQuarter = (q: number) => q % 4 === 0;
 
-/** Price change over the last 4 quarters (for morale). */
-function stockYear(s: Session): number {
-  const now = s.state.street.price;
-  const then = s.records.length >= 4 ? s.records[s.records.length - 4]!.price : s.state.initialPrice;
-  return then > 0 ? now / then - 1 : 0;
-}
-
 /** Milestones hit minus gates failed and programs killed last quarter. */
 function initiativeNews(s: Session): number {
   let n = 0;
@@ -393,6 +387,7 @@ function applyPeople(s: Session, decisions: Decisions, policy: Policy, fx: Fx, w
     costCut: decisions.costCutProgram,
     lastSurprise,
     stockYear: quarter === s.quarter ? stockYear(s) : 0,
+    momentum: quarter === s.quarter ? momentum(s) : 0,
     acquired: ([...(ex?.acquisitions ?? []), ...(ex?.deals ?? [])].reduce((a, x) => a + x.annualRevenue, 0) / 4 - (ex?.exits ?? []).reduce((a, x) => a + (x.route === 'ipo' ? 0 : (s.state.units.find((u) => u.id === x.unitId)?.quarterlyRevenue ?? 0)), 0)) / Math.max(1, s.state.units.reduce((a, u) => a + u.volume * u.priceIndex, 0)),
     initiativesRunning: ctx.running,
     initiativeNews: quarter === s.quarter ? initiativeNews(s) : 0,

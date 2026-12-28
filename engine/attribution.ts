@@ -25,6 +25,7 @@ export type MoveCause =
   | 'events' // litigation, recalls, failed programs
   | 'news' // news beyond the numbers (deal rumors, an investor day, a voluntary recall)
   | 'exec' // executive departures and hires
+  | 'credit' // a change of credit rating
   | 'deal' // a business bought, at its price
   | 'financing' // how it was paid for
   | 'exit' // a unit sold, spun off or part-listed
@@ -76,9 +77,10 @@ export function explainMove(r: QuarterRecord, sp: StreetParams): MoveContributio
     ['events', s.events],
     ['news', s.news ?? 0],
     ['exec', s.exec ?? 0],
+    ['credit', s.credit ?? 0],
     ['deal', s.deal ?? 0],
     ['financing', s.financing ?? 0],
-    ['reversion', s.reversion],
+    ['reversion', s.reversion + (s.rerateFade ?? 0)],
     ['noise', s.noise],
   );
 
@@ -97,8 +99,8 @@ export function explainMove(r: QuarterRecord, sp: StreetParams): MoveContributio
 export const PE_FLOOR = 0.25;
 
 /** What a change in the P/E is made of. */
-export type PeCause = 'deal' | 'financing' | 'growth' | 'credibility' | 'investorDay' | 'quality' | 'market' | 'sentiment';
-export const PE_CAUSES: PeCause[] = ['deal', 'financing', 'growth', 'credibility', 'investorDay', 'quality', 'market', 'sentiment'];
+export type PeCause = 'deal' | 'financing' | 'credit' | 'growth' | 'credibility' | 'investorDay' | 'quality' | 'market' | 'sentiment';
+export const PE_CAUSES: PeCause[] = ['deal', 'financing', 'credit', 'growth', 'credibility', 'investorDay', 'quality', 'market', 'sentiment'];
 
 /** The finer causes inside each P/E part, for the detail behind a bar. */
 export type PeDetail =
@@ -170,13 +172,14 @@ export function splitPrice(r: QuarterRecord, sp: StreetParams): PriceSplit {
   const details: PriceSplit['details'] = {
     deal: [['deal', step.deal], ['exit', step.exit], ['dealReaction', m.deal ?? 0], ['dealEps', like - eps]],
     financing: [['financing', step.financing + (m.financing ?? 0)]],
+    credit: [['credit', m.credit ?? 0]],
     growth: [['growth', growth], ['ventures', ventures], ['mix', mix], ['momentum', momentum], ['research', research]],
     credibility: [['surprise', m.surprise], ['guidance', m.guidance ?? 0], ['credibility', credibility], ['call', m.call ?? 0], ['exec', m.exec ?? 0]],
     investorDay: [['investorDay', investorDay]],
     quality: [['quality', quality], ['cashEarnings', cash + balanceSheet - like]],
     market: [['market', market]],
     // What the cap holds back stays in sentiment (sim.ts), so it belongs here.
-    sentiment: [['events', m.events], ['news', m.news ?? 0], ['reversion', m.reversion], ['noise', m.noise], ['cap', total - r.rawLogMove]],
+    sentiment: [['events', m.events], ['news', m.news ?? 0], ['reversion', m.reversion + (m.rerateFade ?? 0)], ['noise', m.noise], ['cap', total - r.rawLogMove]],
   };
   const causes = Object.fromEntries(PE_CAUSES.map((k) => [k, details[k].reduce((s, [, x]) => s + x, 0)])) as Record<PeCause, number>;
   return {

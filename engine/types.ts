@@ -65,6 +65,9 @@ export interface CompanyConfig {
 /** Engine tuning knobs. Kept in one place so balance passes are easy. */
 export interface EngineParams {
   quarterlyDepreciationRate: number;
+  /** Share of a deal's price above its plant and working capital that is customer lists, patents and brands, written down over `intangibleQuarters`. The rest is goodwill. */
+  intangibleShare: number;
+  intangibleQuarters: number;
   arDays: number;
   inventoryDays: number;
   apDays: number;
@@ -177,6 +180,9 @@ export interface StreetParams {
   guidanceSensitivity: number;
   /** Cuts are punished harder than raises are rewarded. */
   guidanceCutMultiplier: number;
+  /** How much of an earnings call's tone and answers, and of executive changes, reaches the stock. */
+  callSensitivity: number;
+  execSensitivity: number;
   guidanceClip: number;
   /** Guide changes smaller than this (either way) read as "held". */
   guidanceHoldBand: number;
@@ -192,6 +198,8 @@ export interface StreetParams {
   credibilityHighGain: number;
   credibilityUpkeep: number;
   sentimentPersistence: number;
+  /** Share of a re-rating by a big move (a dividend change, a rating change) still there a quarter later. */
+  ratingPersistence: number;
   idioVol: number; // quarterly idiosyncratic sentiment s.d.
   marketVol: number; // quarterly market-wide multiple s.d. (log)
   marketPersistence: number;
@@ -312,8 +320,10 @@ export interface BusinessUnitState {
   sgaGain?: number;
   /** Quarterly volume bought through acquisitions so far (cumulative, at starting prices). */
   acquired?: number;
-  /** Goodwill from what was bought into this unit, still on the books ($M): it leaves with the unit. */
+  /** Goodwill and intangibles from what was bought into this unit, still on the books ($M): they leave with the unit. */
   goodwill?: number;
+  /** The bought customer lists, patents and brands inside `goodwill`: what is left of them, and what is written down a quarter ($M). */
+  intangibles?: { left: number; perQuarter: number };
   /** Sold or spun off. The unit keeps its place in the list, with nothing in it. */
   gone?: 'sold' | 'spun';
 }
@@ -328,6 +338,9 @@ export interface UnitPoint {
   acquired: number;
   /** Before D&A and corporate costs. */
   ebitda: number;
+  /** Gross profit before depreciation, and R&D (missing in older saves). */
+  gross?: number;
+  rd?: number;
   /** After D&A, before corporate costs. */
   ebit: number;
 }
@@ -349,6 +362,8 @@ export interface PeriodPoint {
   charges: number;
   /** Goodwill impairment (not deductible). */
   impairment: number;
+  /** Write-down of bought intangibles, pre-tax. */
+  amortization?: number;
   shares: number;
   /** Cumulative effect on average shares of buybacks (positive = retired) and of grants vesting. */
   bought: number;
@@ -381,6 +396,7 @@ export interface BalanceSheet {
   receivables: number;
   inventory: number;
   ppe: number;
+  /** Goodwill and the intangibles bought with it. */
   goodwill: number;
   totalAssets: number;
   payables: number;
@@ -397,6 +413,13 @@ export interface BalanceSheet {
   totalEquity: number;
 }
 
+/** What buying and leaving businesses cost ($M, pre-tax): bankers and settling what was found, folding a business in, and splitting one off. */
+export interface DealCharges {
+  deal?: number;
+  integration?: number;
+  exit?: number;
+}
+
 export interface IncomeStatement {
   revenue: number;
   cogs: number;
@@ -404,11 +427,15 @@ export interface IncomeStatement {
   rd: number;
   sga: number;
   restructuring: number;
-  /** Litigation settlements and recall costs. */
+  /** Litigation settlements, recall costs, and what deals and exits cost to do. */
   specialCharges: number;
+  /** The parts of `specialCharges` that come from buying and leaving businesses (missing when there are none). */
+  dealCharges?: DealCharges;
   /** Non-cash goodwill impairment (not tax-deductible). */
   impairment: number;
   depreciation: number;
+  /** Write-down of the intangibles bought with businesses (non-cash, outside adjusted EPS). */
+  amortization?: number;
   /** Stock-based compensation inside SG&A (non-cash). */
   sbc?: number;
   /** One-off operating items inside SG&A (negative = a gain). */
@@ -428,7 +455,7 @@ export interface IncomeStatement {
   minority?: number;
   avgShares: number;
   eps: number;
-  /** EPS excluding restructuring, special charges and impairment (what the Street models). */
+  /** EPS without special items: restructuring, special charges, impairment, amortization of bought intangibles, and gains on businesses sold (what the Street models). */
   adjustedEps: number;
   adjustedEbitda: number;
   byUnit: { id: string; revenue: number; ebit: number; ebitda: number }[];
@@ -438,6 +465,7 @@ export interface CashFlowStatement {
   netIncome: number;
   depreciation: number;
   impairment: number; // non-cash add-back
+  amortization?: number; // non-cash add-back
   /** Stock-based compensation add-back (non-cash). */
   sbc?: number;
   changeReceivables: number; // cash effect (negative when AR grows)
@@ -533,8 +561,12 @@ export interface SentimentMove {
   noise: number;
   /** Overreaction to adverse events (negative). */
   events: number;
-  /** News beyond the numbers (deal rumors, a voluntary recall, an investor day), from Decisions.extras. */
+  /** Big moves of your own and bids for the company, from Decisions.extras. They re-rate the stock for good, or nearly. */
   news: number;
+  /** A change of credit rating. */
+  credit?: number;
+  /** Earlier re-ratings wearing off. */
+  rerateFade?: number;
   /** Reaction to next quarter's guidance vs the Street's pre-call view (raise, hold, cut). */
   guidance?: number;
   /** The earnings call itself: tone and answers to the analysts. */
@@ -550,6 +582,8 @@ export interface StreetState {
   price: number;
   /** Mean-reverting log sentiment around fundamental value. */
   sentiment: number;
+  /** What big moves have added to the P/E or taken off it (log), wearing off slowly. */
+  rerate?: number;
   /** Market-wide log multiple shock (shared by everyone in the same world). */
   marketFactor: number;
   /** Smoothed regime-driven base EV/EBITDA multiple. */
@@ -842,6 +876,8 @@ export interface DecisionExtras {
   opex?: number;
   /** One-off charge excluded from adjusted EPS, accrued and paid out like a legal reserve ($M). */
   charge?: number;
+  /** The parts of `charge` that come from deals and exits. */
+  dealCharges?: DealCharges;
   /** Extra capital spending this quarter ($M). */
   capex?: number;
   /** Businesses bought this quarter, paid in cash (borrow separately via debtChange). */

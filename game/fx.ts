@@ -2,7 +2,7 @@
  * What a card choice does, collected while resolving a quarter: changes to this quarter's engine
  * decisions, effects on rivals, flags, and consequences scheduled to come back later.
  */
-import type { Decisions, UnitShock } from '../engine/types';
+import type { DealCharges, Decisions, UnitShock } from '../engine/types';
 import type { RivalEffect, RivalMoveKind } from './rivals';
 import type { Policy, Session } from './session';
 import type { DivId, WorkforceFx } from './workforce';
@@ -55,7 +55,7 @@ export interface Fx {
   later: Omit<Pending, 'roll' | 'cause'>[];
   rivals: RivalEffect[];
   flags: Record<string, number>;
-  /** Where this quarter's news sentiment came from (named in newsnames.ts). */
+  /** Where this quarter's re-ratings came from (named in newsnames.ts). Only big moves have one: ordinary choices reach the stock through the business. */
   news: { name?: string; v: number; yours: boolean }[];
   /** Where this quarter's changes in credibility came from, by name (credibility.ts). */
   trust: { name: string; v: number }[];
@@ -97,9 +97,17 @@ export function shock(fx: Fx, id: string, key: keyof UnitShock, v: number): void
   u[key] = (u[key] ?? 0) + v;
 }
 
+/** `sentiment` re-rates the stock (engine: SentimentMove.news), so only big moves add to it: a deal gone wrong, a dividend change, a public target, a bid, a big program. */
 export function add(fx: Fx, key: 'opex' | 'charge' | 'capex' | 'sentiment' | 'credibility' | 'wcDays' | 'investment' | 'exec' | 'ventures', v: number): void {
   const e = (fx.d.extras ??= {});
   e[key] = (e[key] ?? 0) + v;
+}
+
+/** What a deal or an exit costs to do: a special item with its own line in the bridge to adjusted EPS. */
+export function dealCharge(fx: Fx, kind: keyof DealCharges, v: number): void {
+  add(fx, 'charge', v);
+  const c = (fx.d.extras!.dealCharges ??= {});
+  c[kind] = (c[kind] ?? 0) + v;
 }
 
 /** A price change this quarter on top of any other (the engine caps the total). */

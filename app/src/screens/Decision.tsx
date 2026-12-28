@@ -149,7 +149,13 @@ export function Decision({
           </div>
         </Row>
         <Row label="Credit rating">{r0 === r1 ? `Stays ${r0}` : `${r0} to ${r1}`}</Row>
-        <Row label="Likely Street reaction">{o.reaction.hi - o.reaction.lo < 0.005 && Math.abs(o.reaction.mid) < 0.0025 ? 'About flat' : span(o.reaction, (x) => pctDelta(x))}</Row>
+        {Math.abs(o.rerating) >= 0.0025 ? (
+          <Row label="Re-rates your P/E">
+            <span className={o.rerating > 0 ? 'gain' : 'loss'} data-testid="rerating">
+              {pctDelta(o.rerating)}
+            </span>
+          </Row>
+        ) : null}
         {Math.abs(o.morale.mid) >= 0.5 ? (
           <Row label="Morale in a year">
             <span className={tone(o.morale, 0.5)}>{span(o.morale, (x) => `${pts(x)} pts`)}</span>

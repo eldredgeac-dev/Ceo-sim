@@ -320,6 +320,19 @@ export function nextSentiment(prev: number, surprise: number, z: number, sp: Str
   return sp.sentimentPersistence * prev + surpriseReaction(surprise, sp) + sp.idioVol * z;
 }
 
+/** The rating agencies' ladder, on net debt / EBITDA. */
+export function creditRating(leverage: number): string {
+  if (leverage < 0.5) return 'AA';
+  if (leverage < 1.5) return 'A';
+  if (leverage < 2.8) return 'BBB';
+  if (leverage < 4) return 'BB';
+  return 'B';
+}
+/** What each rating is worth to the P/E (log). Losing investment grade costs most: many funds have to sell. */
+const RATING_WORTH: Record<string, number> = { AA: 0.01, A: 0, BBB: -0.015, BB: -0.065, B: -0.115 };
+/** The re-rating when the credit rating changes. */
+export const creditMove = (before: number, after: number) => RATING_WORTH[creditRating(after)]! - RATING_WORTH[creditRating(before)]!;
+
 /**
  * Soft cap on one quarter's log price move: tanh squash toward the caps. Keeps the worst and
  * best quarters in a believable band; the squeezed-out part stays in sentiment, so the price

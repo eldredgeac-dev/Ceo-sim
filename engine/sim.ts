@@ -18,7 +18,7 @@ import { REGIME_DEMAND, START_RATE, generateShockPath, zeroShocks } from './macr
 import { epsQuality, scalePoint } from './bridge';
 import { transact } from './portfolio';
 import { clamp, minOperatingCash, netDebtToEbitda, restatedEps, ttmAdjustedEps, ttmEbitda } from './metrics';
-import {
+import { creditMove,
   DEFAULT_CUSHION,
   addCredibility,
   epsSurprise,
@@ -449,20 +449,26 @@ export function playQuarter(
   const view = preCallView(nextBase, investment, nextForecast, sp);
   const change = guideChange(nextGuidance, view);
   const guidanceMove = guidanceReaction(change, credibility, sp);
-  const callMove = clamp(call.sentiment ?? 0, -0.15, 0.15);
-  const execMove = clamp(extras.exec ?? 0, -0.15, 0.1);
+  const callMove = sp.callSensitivity * clamp(call.sentiment ?? 0, -0.15, 0.15);
+  const execMove = sp.execSensitivity * clamp(extras.exec ?? 0, -0.15, 0.1);
 
   const dealMove = clamp(extras.reaction?.deal ?? 0, -0.1, 0.1);
   const financingMove = clamp(extras.reaction?.financing ?? 0, -0.1, 0.1);
 
+  // Big moves and the credit rating re-rate the stock, and that wears off slowly. The rest is mood, gone in a quarter.
+  const creditChange = creditMove(leverageOf(opening), r.leverage);
+  const rerateBefore = state.street.rerate ?? 0;
+  const rerate = sp.ratingPersistence * rerateBefore + news + creditChange;
   const rawSentiment =
-    nextSentiment(state.street.sentiment, surprise, shocks.sentiment, sp) - eventDrag + news + guidanceMove + callMove + execMove + dealMove + financingMove;
+    nextSentiment(state.street.sentiment, surprise, shocks.sentiment, sp) - eventDrag + rerate + guidanceMove + callMove + execMove + dealMove + financingMove;
   const sentimentMove = {
     reversion: (sp.sentimentPersistence - 1) * state.street.sentiment,
     surprise: surpriseReaction(surprise, sp),
     noise: sp.idioVol * shocks.sentiment,
     events: -eventDrag,
     news,
+    ...(creditChange ? { credit: creditChange } : {}),
+    ...(rerateBefore ? { rerateFade: (sp.ratingPersistence - 1) * rerateBefore } : {}),
     guidance: guidanceMove,
     call: callMove,
     exec: execMove,
@@ -475,7 +481,7 @@ export function playQuarter(
   const exMove = Math.log(rawPrice / state.street.price);
   const rawLogMove = exMove + spun;
   const price = state.street.price * Math.exp(capMove(exMove, sp));
-  const sentiment = Math.log(price / perShare);
+  const sentiment = Math.log(price / perShare) - rerate;
   const priceReturn = price / priceBefore - 1;
   const { spinValue } = r.portfolio;
   const totalReturn = (price + dps + spinValue) / priceBefore - 1;
@@ -501,6 +507,7 @@ export function playQuarter(
     street: {
       price,
       sentiment,
+      rerate,
       marketFactor,
       baseMultiple,
       credibility,

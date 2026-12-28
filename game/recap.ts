@@ -6,6 +6,8 @@
 import { unitDef } from './units';
 import { initiativeId, initiativeTitle, statusLabel, type Orders } from './initiatives';
 import { explainMove, type MoveCause } from '../engine/attribution';
+import { grossProfit, operatingProfit } from '../engine/bridge';
+import type { PeriodPoint, QuarterRecord } from '../engine/types';
 import { cents, fairValuePerShare, versus } from '../engine/street';
 import { priceOf } from './mna';
 import { exitText } from './exits';
@@ -120,6 +122,31 @@ export function replay(seed: number, history: QuarterLog[], upTo = history.lengt
   return replayFrom(newSession(seed, history[0]!.cards), history, upTo, m);
 }
 
+/** What a choice does to the business: sales, margins (company-wide, 0.01 = 1 point), adjusted EPS, and cash. */
+export interface Marks {
+  sales: number;
+  grossMargin: number;
+  operatingMargin: number;
+  eps: number;
+  /** Cash in the company, after debt: more (+) or less (−) than without it. */
+  cash: number;
+}
+
+/** The marks of a stretch of quarters: this game against another. */
+function marksOf(a: QuarterRecord[], b: QuarterRecord[]): Omit<Marks, 'cash'> {
+  const sum = (rs: QuarterRecord[], f: (p: PeriodPoint) => number) => rs.reduce((t, r) => t + f(r.point), 0);
+  const margin = (rs: QuarterRecord[], f: (p: PeriodPoint) => number) => sum(rs, f) / Math.max(1, sum(rs, (p) => p.revenue));
+  return {
+    sales: sum(a, (p) => p.revenue) - sum(b, (p) => p.revenue),
+    grossMargin: margin(a, grossProfit) - margin(b, grossProfit),
+    operatingMargin: margin(a, operatingProfit) - margin(b, operatingProfit),
+    eps: sum(a, (p) => p.adjustedEps) - sum(b, (p) => p.adjustedEps),
+  };
+}
+const netCash = (r?: QuarterRecord) => (r ? r.balance.cash - r.balance.debt : 0);
+/** The latest quarter's change in cash after debt (from zero in the first, where every run starts alike). */
+export const cashChange = (s: Session) => netCash(s.records.at(-1)) - netCash(s.records.at(-2));
+
 export interface RecapItem {
   id: string;
   /** Quarter the choice was made (0-based). */
@@ -136,6 +163,8 @@ export interface RecapItem {
   /** Effects so far vs the run without it: revenue summed ($M), adjusted EPS summed ($/share). */
   revenue: number;
   eps: number;
+  /** Its effect on the business in the latest quarter, and since it was made. */
+  marks?: { now: Marks; all: Marks };
   /** Adjusted EPS difference in the latest quarter alone (missing in older saves, like the pipeline and the plan). */
   epsNow?: number;
   /** Sales difference in the latest quarter alone ($M). */
@@ -288,12 +317,6 @@ export function stockCause(actual: Session, cf: Session): RecapItem['why'] {
 /** "mostly through credibility": the main reason a choice moved the stock. */
 export const causeText = (w: NonNullable<RecapItem['why']>, by = 'from') => `${w.most ? 'mostly' : 'partly'} ${by} ${CAUSE_TEXT[w.cause]}`;
 
-/** The stock effect first, with its main reason: "+7.7% on the stock, mostly from credibility". */
-export function stockLine(i: RecapItem): string {
-  if (Math.abs(i.price) < 0.0005) return 'No effect on the stock so far';
-  return `${pctDelta(i.price)} on the stock${i.why ? `, ${causeText(i.why)}` : ''}`;
-}
-
 /** A credibility difference worth explaining (3 points on the 0-100 score). */
 const BIG_CREDIBILITY = 0.03;
 
@@ -346,7 +369,7 @@ function holding(a: Session, b: Session): number {
 }
 
 /** The effect of one choice: actual minus the counterfactual, over the quarters since it was made. */
-export function measure(actual: Session, cf: Session, since: number, unitId?: string): Pick<RecapItem, 'revenue' | 'eps' | 'margin' | 'volume' | 'price' | 'credibility' | 'credibilityWhy' | 'credibilityAt' | 'quarters' | 'morale' | 'shares' | 'why' | 'epsNow' | 'revenueNow' | 'rdPipeline'> {
+export function measure(actual: Session, cf: Session, since: number, unitId?: string): Pick<RecapItem, 'revenue' | 'eps' | 'margin' | 'volume' | 'price' | 'credibility' | 'credibilityWhy' | 'credibilityAt' | 'quarters' | 'morale' | 'shares' | 'why' | 'epsNow' | 'revenueNow' | 'rdPipeline' | 'marks'> {
   let revenue = 0;
   let eps = 0;
   for (let q = since; q < actual.quarter; q++) {
@@ -356,11 +379,19 @@ export function measure(actual: Session, cf: Session, since: number, unitId?: st
   const why = stockCause(actual, cf);
   const trust = credibilityWhy(actual, cf, since);
   const [now, then] = [actual.records.at(-1)!, cf.records.at(-1)!];
+  const upTo = actual.quarter;
+  const cash = netCash(now) - netCash(then);
+  const cashBefore = upTo - since > 1 ? netCash(actual.records[upTo - 2]) - netCash(cf.records[upTo - 2]) : 0;
+  const marks = {
+    now: { ...marksOf([now], [then]), cash: cash - cashBefore },
+    all: { ...marksOf(actual.records.slice(since, upTo), cf.records.slice(since, upTo)), cash },
+  };
   return {
     ...(why ? { why } : {}),
     ...(trust ? { credibilityWhy: trust.text, credibilityAt: trust.quarter } : {}),
     revenue,
     eps,
+    marks,
     epsNow: now.income.adjustedEps - then.income.adjustedEps,
     revenueNow: now.income.revenue - then.income.revenue,
     rdPipeline: then.pipelineValue > 0 ? now.pipelineValue / then.pipelineValue - 1 : 0,

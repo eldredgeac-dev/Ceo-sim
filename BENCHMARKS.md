@@ -28,7 +28,7 @@ research says, the reason is under [Conflicts](#conflicts-with-the-research).
 ## What drives the stock
 
 Price = EPS × P/E, on the last four quarters' adjusted EPS. Each quarter's log price move splits exactly into the EPS
-change and five causes of a P/E change (`splitPrice`). Over every 4-quarter window, a part's share is its covariance with
+change and the causes of a P/E change (`splitPrice`). Over every 4-quarter window, a part's share is its covariance with
 the price move over the variance of the price move, so shares add up to 100%. For sentiment and luck, the check uses the
 higher of that share and its own variance over the price's.
 
@@ -79,11 +79,14 @@ or a **cut** when it is more than 2% above or below the Street's pre-call view (
 it has learned you keep), otherwise **held**. Bots take the default call: guidance at their standing
 cushion, no Q&A. A standing cushion always reads as a hold, so the sample adds a strategy that varies its guide.
 
+The three moves are set at half of what the research says. The player asked for a stock that follows the
+business and big moves, not each quarter's print (GAME_DESIGN.md §3b).
+
 | Metric | Target | Source |
 |---|---|---|
-| Earnings-day move on an EPS beat (all beats) | +0.5% to +1.5% (aim ≈ +1%) | §7: +0.9% to +1.0% (FactSet 5-yr average) |
-| Earnings-day move on a beat + guidance raise | +3% to +5% (aim ≈ +4%) | §7: +4.2% (30-day excess return) |
-| Earnings-day move on a miss + guidance cut | −10% to −5% | §7 and the cross-sector defaults |
+| Earnings-day move on an EPS beat (all beats) | +0.25% to +0.75% (aim ≈ +0.5%) | Half of §7: +0.9% to +1.0% (FactSet 5-yr average) |
+| Earnings-day move on a beat + guidance raise | +1.5% to +2.5% (aim ≈ +2%) | Half of §7: +4.2% (30-day excess return) |
+| Earnings-day move on a miss + guidance cut | −5% to −2.5% | Half of §7 and the cross-sector defaults |
 | Weight of the guide change vs the EPS surprise | 2–3× | §7. Measured as the ratio of OLS slopes of the earnings-day move on the guide change and on the EPS surprise, both winsorized at their ±10% clips. |
 
 The beat rate target (65–80%, aim ~76%) is in the stock behavior table above.

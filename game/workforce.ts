@@ -11,6 +11,7 @@
  * Sales and R&D headcount are the engine's sales and R&D spend (the autopilot's standing orders):
  * the plan sets those, and this module adds what talent and morale do to their productivity.
  */
+import { stockMorale, stockRecruiting } from './stock';
 import { Rng } from '../engine/rng';
 import { industrialCompany as COMPANY } from '../data/industrial';
 import { clamp } from '../engine/metrics';
@@ -371,6 +372,8 @@ export interface QuarterContext {
   lastSurprise?: number;
   /** Share price change over the last 4 quarters. */
   stockYear?: number;
+  /** That, half against the rivals: what recruits go by (stock.ts). */
+  momentum?: number;
   /** Volume bought this quarter, as a share of volume (an acquisition's people come with it). */
   /** Below zero: the share of the business that left. */
   acquired?: number;
@@ -431,7 +434,7 @@ export function workforceQuarter(wf0: Workforce, ctx: QuarterContext): QuarterRe
   // 2. Staffing: sales and R&D follow the spend orders; the rest follow the plan, hiring at a pace.
   const eq = equityPosition(wf, state, quarter);
   const morale0 = wf.morale;
-  const recruiting = clamp((0.7 + 0.3 * wf.controls + 0.006 * (morale0 - 65)) * ex.recruiting, 0.45, 1.3);
+  const recruiting = clamp((0.7 + 0.3 * wf.controls + 0.006 * (morale0 - 65)) * ex.recruiting * stockRecruiting(ctx.momentum ?? 0), 0.45, 1.3);
   let hires = 0;
   let leavers = 0;
   let weighted = 0;
@@ -529,14 +532,14 @@ export function workforceQuarter(wf0: Workforce, ctx: QuarterContext): QuarterRe
   costDelta += Math.max(0, 1 - wf.controls) * 0.012 * revenue;
 
   // 5. Morale moves toward where everything puts it, plus this quarter's events.
-  const stock = clamp(15 * (ctx.stockYear ?? 0), -4, 4);
+  const stock = stockMorale(ctx.stockYear ?? 0);
   const workload = -1.5 * Math.max(0, (ctx.initiativesRunning ?? 0) - 2);
   const staffAvg = staffingW / Math.max(1, headcount);
   const target =
     65 +
     clamp(150 * (wf.payIndex - 1), -15, 12) +
     10 * (plan.bonus - 1) +
-    clamp(3 * (eq.hold - 1), -3, 2) +
+    clamp(5 * (eq.hold - 1), -4, 2) +
     5 * plan.culture +
     stock +
     workload -

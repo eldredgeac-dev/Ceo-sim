@@ -43,7 +43,13 @@ describe('are your decisions paying off', () => {
     each((s) => {
       const v = decisionsView(s);
       const rows = v.groups.flatMap((g) => g.rows);
-      expect(rows.length + v.street.length).toBe(s.recap!.length);
+      // Guidance, the call and Investor Day move the P/E, not the business: they aren't listed here.
+      expect(rows.length).toBe(s.recap!.filter((i) => !['guidance', 'call', 'day'].includes(i.kind)).length);
+      for (const r of rows) {
+        expect(r.marks).toHaveLength(r.item.quarters > 1 ? 2 : 1);
+        expect(r.marks.at(-1)!.cells[3]!.raw).toBeCloseTo(r.item.eps, 9);
+      }
+      expect(JSON.stringify(rows.map((r) => [r.marks, r.effects]))).not.toMatch(/stock|P\/E/i);
       for (const r of rows) {
         if (r.verdict === 'paying') expect(r.item.eps).toBeGreaterThan(0);
         if (r.verdict === 'costing') expect(r.item.eps).toBeLessThan(0);
@@ -63,7 +69,7 @@ describe('are your decisions paying off', () => {
     each((s) => {
       const v = decisionsView(s);
       if (v.sum.length) expect(v.sum.reduce((a, l) => a + l.value.raw, 0)).toBeCloseTo(v.you.raw, 9);
-      const shown = new Set(s.recap!.map((i) => i.id));
+      const shown = new Set(s.recap!.filter((i) => !['guidance', 'call', 'day'].includes(i.kind)).map((i) => i.id));
       const gone = s.ledger!.items.filter((i) => !shown.has(i.id));
       const line = v.sum.find((l) => l.id === 'older');
       expect(!!line).toBe(gone.length > 0);

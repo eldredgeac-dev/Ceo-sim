@@ -3,8 +3,8 @@ import type { Session } from '../../../game/session';
 import { COMPANY, TENURE_QUARTERS } from '../../../game/session';
 import { cfoMemo, priceView } from '../../../game/explain';
 import { capitalize, dollars, pctDelta, points, quarterLabel, quarterShort, quarterTag } from '../../../game/format';
-import { stockLine, type RecapItem } from '../../../game/recap';
-import { businessView, decisionsView, type BusinessRow, type DecisionRow, type Delta } from '../../../game/results';
+import { valuationView } from '../../../game/valuation';
+import { MARK_HEADS, businessView, decisionsView, type MarkRow, type BusinessRow, type DecisionRow, type Delta } from '../../../game/results';
 import { ventureMoments } from '../../../game/venture-news';
 import { kpiFlags } from '../../../game/kpis';
 import { rdFlagContext } from '../../../game/cards';
@@ -14,7 +14,6 @@ import { credibilityChange } from '../../../game/credibility';
 import { CredibilityCauses } from '../components/Credibility';
 import { Voice } from '../components/bits';
 import { PathTable, StackedFall } from '../components/StackedFall';
-import { ChoiceDetail, choiceBar } from './Choices';
 
 const Change = ({ d }: { d: Delta | null }) => (d ? <span className={d.tone}>{d.text}</span> : <span className="muted">–</span>);
 
@@ -75,7 +74,7 @@ export function PeerTable({ rows, head }: { rows: PeerRow[]; head: string }) {
   );
 }
 
-/** The first results screen: sales, margins and what is coming, against a year ago and against no choices at all. */
+/** The second results screen: sales, margins and what is coming, against a year ago and against no choices at all. */
 export function BusinessResults({ session, onNext }: { session: Session; onNext: () => void }) {
   const v = useMemo(() => businessView(session), [session]);
   const peers = useMemo(() => peerView(session), [session]);
@@ -118,10 +117,9 @@ export function BusinessResults({ session, onNext }: { session: Session; onNext:
               <tr>
                 <th>vs last year</th>
                 <th>Sales</th>
-                <th>Growth</th>
-                <th>Volume</th>
-                <th>Price</th>
+                <th>Organic</th>
                 <th>Margin</th>
+                <th>Change</th>
               </tr>
             </thead>
             <tbody>
@@ -132,12 +130,8 @@ export function BusinessResults({ session, onNext }: { session: Session; onNext:
                   <td>
                     {u.isNew ? 'New' : <Change d={u.growth} />}
                   </td>
-                  <td>{u.isNew ? '–' : <Change d={u.volume} />}</td>
-                  <td>{u.isNew ? '–' : <Change d={u.price} />}</td>
-                  <td>
-                    {u.margin}
-                    {u.isNew ? null : <div className={`small ${u.marginChange.tone}`}>{u.marginChange.text}</div>}
-                  </td>
+                  <td>{u.margin}</td>
+                  <td>{u.isNew ? '–' : <Change d={u.marginChange} />}</td>
                 </tr>
               ))}
             </tbody>
@@ -169,6 +163,34 @@ export function BusinessResults({ session, onNext }: { session: Session; onNext:
   );
 }
 
+/** Sales, margins, EPS and cash, side by side. */
+function MarkGrid({ rows }: { rows: MarkRow[] }) {
+  return (
+    <table className="mark-grid" data-testid="marks">
+      <thead>
+        <tr>
+          <th aria-label="When" />
+          {MARK_HEADS.map((h) => (
+            <th key={h}>{h}</th>
+          ))}
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map((r) => (
+          <tr key={r.label} data-testid="mark-row" data-id={r.label}>
+            <td>{r.label}</td>
+            {r.cells.map((c, i) => (
+              <td key={MARK_HEADS[i]} className={c.tone}>
+                {c.text}
+              </td>
+            ))}
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
 const PLAN_READ = { ahead: 'Ahead of plan', on: 'On plan', behind: 'Behind plan' } as const;
 
 function DecisionItem({ r }: { r: DecisionRow }) {
@@ -181,16 +203,16 @@ function DecisionItem({ r }: { r: DecisionRow }) {
           {i.title.replace('?: ', ': ')}
           <span className="decision-meta">{meta}</span>
         </span>
-        <span className="decision-eps">
-          <strong className={r.soFar.tone} data-testid="recap-eps">
-            {r.soFar.text}
-          </strong>
-          {r.now ? <span className="small muted">{r.now.text} this qtr</span> : null}
-        </span>
+        {r.marks.length ? null : (
+          <span className="decision-eps">
+            <strong className={r.soFar.tone}>{r.soFar.text} EPS</strong>
+          </span>
+        )}
       </div>
+      {r.marks.length ? <MarkGrid rows={r.marks} /> : null}
       {r.effects.length ? (
         <div className="decision-fx" data-testid="recap-fx">
-          <span className="muted">Now:</span>
+          <span className="muted">Also:</span>
           {r.effects.map((e) => (
             <span key={e.text} className={e.tone}>
               {e.text}
@@ -217,7 +239,7 @@ function DecisionItem({ r }: { r: DecisionRow }) {
   );
 }
 
-/** The second results screen: what each choice has done to EPS and the business, then the stock that followed. */
+/** The third results screen: what each choice has done to sales, margins, EPS and cash, then the stock that followed. */
 export function DecisionResults({ session, onNext }: { session: Session; onNext: () => void }) {
   const v = useMemo(() => decisionsView(session), [session]);
   const ended = session.quarter >= TENURE_QUARTERS;
@@ -245,17 +267,17 @@ export function DecisionResults({ session, onNext }: { session: Session; onNext:
               <strong>{dollars(v.eps)}</strong>
             </div>
           </div>
+          {v.total ? <MarkGrid rows={[{ ...v.total, label: 'You' }]} /> : null}
         </section>
         {v.groups.length === 0 ? (
           <div className="panel recap-empty" data-testid="recap-empty">
             <p className="small">Nothing to measure yet: everything ran on the default plan. Start an initiative or decide a card, and what it does shows here.</p>
           </div>
         ) : (
-          v.groups.map((g, n) => (
+          v.groups.map((g) => (
             <section key={g.id} data-testid="verdict" data-id={g.id}>
               <div className="verdict-head">
                 <h2>{g.label}</h2>
-                {n === 0 ? <span className="small muted">EPS so far</span> : null}
               </div>
               <div className="panel">
                 {g.rows.map((r) => (
@@ -292,8 +314,8 @@ export function DecisionResults({ session, onNext }: { session: Session; onNext:
             </div>
           </section>
         ) : null}
-        <p className="small muted">Measured, not estimated: each is this game against the same game without that one choice.</p>
-        <StockPanel session={session} street={v.street} />
+        <p className="small muted">Measured, not estimated: each is this game against the same game without that one choice. Margins are the whole company’s, in points. Cash is after deals, buybacks and debt.</p>
+        <StockPanel session={session} />
       </div>
       <div className="btn-single">
         <button className="btn btn-primary" style={{ width: '100%' }} onClick={onNext} data-testid="next-quarter">
@@ -311,49 +333,42 @@ const Fold = ({ title, children }: { title: string; children: ReactNode }) => (
   </details>
 );
 
-/** The stock, last: price = EPS x P/E in two numbers, with every cause one tap away. */
-function StockPanel({ session, street }: { session: Session; street: RecapItem[] }) {
+/** The stock, last and short: what EPS did, what the P/E did, and why. */
+function StockPanel({ session }: { session: Session }) {
   const r = session.records[session.records.length - 1]!;
   const judged = session.day.results.find((x) => x.quarter === session.quarter - 1);
   const v = useMemo(() => priceView(session), [session]);
+  const val = useMemo(() => valuationView(session), [session]);
   const peers = useMemo(() => {
     const [stock, business] = [stockAgainst(session), peerView(session)];
     return stock ? [stock, ...(business?.rows ?? [])] : [];
   }, [session]);
   const trust = useMemo(() => credibilityChange(session), [session]);
-  // To the cent the two can read the same while the stock still moved a little on them.
-  const sameCents = dollars(v.eps.before) === dollars(v.eps.after);
   const tone = (x: number) => (x > 0 ? 'gain' : x < 0 ? 'loss' : 'muted');
   return (
     <>
       <h2>And the stock</h2>
       <section className="moved flush" aria-label="The stock">
         <div className="stock-line">
-          <strong className={tone(v.ret)} data-testid="big-move">
+          <strong className={tone(v.ret)} data-testid="big-move" data-pts={v.ret}>
             {pctDelta(r.priceReturn)}
           </strong>
           <span className="small muted">
             {COMPANY.ticker} closed at {dollars(r.price)}
           </span>
         </div>
-        <p className="small" data-testid="move-story">{v.story}</p>
-        {judged ? (
-          <p className="small" data-testid="day-judged">
-            {resultText(judged)}
-          </p>
-        ) : null}
         <div className="src-split price-split" data-testid="price-split">
           <div>
-            <span className="src-tag">From EPS</span>
+            <span className="src-tag">EPS did this</span>
             <strong className={tone(v.eps.pts)} data-testid="eps-part" data-pts={v.eps.pts}>
               {points(v.eps.pts)} pts
             </strong>
             <span className="small muted">
-              {sameCents ? (v.eps.pts === 0 ? `Steady at ${dollars(v.eps.after)} a year` : `${v.eps.pts > 0 ? 'Up' : 'Down'} less than a cent, ${dollars(v.eps.after)} a year`) : `${dollars(v.eps.before)} to ${dollars(v.eps.after)} a year`}
+              {dollars(v.eps.before)} to {dollars(v.eps.after)} a year
             </span>
           </div>
           <div>
-            <span className="src-tag">From P/E</span>
+            <span className="src-tag">The P/E did this</span>
             <strong className={tone(v.pe.pts)} data-testid="pe-part" data-pts={v.pe.pts}>
               {points(v.pe.pts)} pts
             </strong>
@@ -362,79 +377,45 @@ function StockPanel({ session, street }: { session: Session; street: RecapItem[]
             </span>
           </div>
         </div>
-        {peers.length ? <PeerTable rows={peers} head="Against your rivals" /> : null}
-        {trust ? (
-          <div className="trust-block">
-            <div className="trust-head">
-              <span>Credibility</span>
-              <strong data-testid="trust-change">
-                {trust.from === trust.to ? `Stayed at ${trust.to}` : `${trust.from} to ${trust.to}`}
-              </strong>
-            </div>
-            <CredibilityCauses change={trust} />
-          </div>
+        <p className="small" data-testid="move-story">
+          {v.story}
+        </p>
+        {judged ? (
+          <p className="small" data-testid="day-judged">
+            {resultText(judged)}
+          </p>
         ) : null}
-        <Fold title="Every cause, bar by bar">
-        {v.gap !== undefined ? (
-          <section className="moved flush" aria-label="What made the gap" data-testid="gap-bars">
-            <h2>What made the gap with your rivals</h2>
-            <p className="small muted">What moved every stock cancels out. The rest adds up to the gap.</p>
-            <PathTable lines={v.gapBars.filter((b) => b.pts !== 0).map((b) => ({ id: b.id, label: b.label, value: b.pts }))} fmt={points} />
-            <div className="total-row">
-              <span>Gap, in % points</span>
-              <span className={tone(v.gap)}>{points(v.gap)}</span>
-            </div>
+        {val ? (
+          <p className="small" data-testid="pe-against">
+            {val.story}
+          </p>
+        ) : null}
+        <Fold title="More on the P/E, rivals and credibility">
+          <section className="moved flush" aria-label="The P/E part, by cause">
+            <h2>What moved the P/E</h2>
+            <StackedFall
+              testid="move"
+              part="pe"
+              rows={v.peRows.map((x) => ({
+                id: x.id,
+                label: x.label,
+                value: x.pts,
+                notYou: x.notYou,
+                detail: x.details.length ? <PathTable lines={x.details.map((d) => ({ id: d.cause, label: d.label, value: d.pts }))} fmt={points} /> : <p className="small muted">{x.note ?? 'No change this quarter.'}</p>,
+              }))}
+              delta={points}
+              total={{ label: 'P/E change, in points', value: v.pe.pts }}
+            />
           </section>
-        ) : null}
-        <section className="moved flush" aria-label="What moved your stock">
-          <h2>What moved your stock</h2>
-            <p className="small muted">The price is the last four quarters’ EPS times the P/E, so every cause moves one or the other. In % points of the stock’s move.</p>
-          <PathTable lines={[{ id: 'eps', label: 'From EPS', value: v.eps.pts }, { id: 'pe', label: 'From P/E', value: v.pe.pts }]} fmt={points} />
-          <div className="total-row">
-            <span>Your stock, in % points</span>
-            <span className={tone(v.ret)} data-testid="move-total" data-pts={v.ret}>
-              {points(v.ret)}
-            </span>
-          </div>
-        </section>
-      <section className="moved flush" aria-label="The EPS part, by choice">
-        <h2>EPS change, by choice</h2>
-        <p className="small muted">This quarter replaced the same quarter last year in the 4-quarter total. Tap a bar for how it got there.</p>
-        <StackedFall
-          testid="move"
-          part="eps"
-          rows={v.epsRows.map((x) => ({ ...choiceBar(x), detail: x.note ? <p className="small muted">{x.note}</p> : <ChoiceDetail row={x} unit={0.001} fmt={points} per="in points of the stock’s move" scale={v.epsScale} /> }))}
-          delta={points}
-          total={{ label: 'EPS change', value: v.eps.pts }}
-        />
-      </section>
-
-      <section className="moved flush" aria-label="The P/E part, by cause">
-        <h2>P/E change, by cause</h2>
-        <StackedFall
-          testid="move"
-          part="pe"
-          rows={v.peRows.map((x) => ({
-            id: x.id,
-            label: x.label,
-            value: x.pts,
-            notYou: x.notYou,
-            detail: x.details.length ? <PathTable lines={x.details.map((d) => ({ id: d.cause, label: d.label, value: d.pts }))} fmt={points} /> : <p className="small muted">{x.note ?? 'No change this quarter.'}</p>,
-          }))}
-          delta={points}
-          total={{ label: 'P/E change', value: v.pe.pts }}
-        />
-      </section>
-
-          {street.length ? (
-            <section className="moved flush" aria-label="Your guidance and targets">
-              <h2>Your guidance and targets, on the stock so far</h2>
-              {street.map((i) => (
-                <div className="decision-row small" key={i.id} data-testid="street-item">
-                  <span className="muted">{quarterTag(i.quarter)}</span> {i.title}: <strong>{stockLine(i)}</strong>
-                </div>
-              ))}
-            </section>
+          {peers.length ? <PeerTable rows={peers} head="Against your rivals" /> : null}
+          {trust ? (
+            <div className="trust-block">
+              <div className="trust-head">
+                <span>Credibility</span>
+                <strong data-testid="trust-change">{trust.from === trust.to ? `Stayed at ${trust.to}` : `${trust.from} to ${trust.to}`}</strong>
+              </div>
+              <CredibilityCauses change={trust} />
+            </div>
           ) : null}
         </Fold>
       </section>

@@ -6,9 +6,11 @@ const start = async (page: Page, seed = 7) => {
   await expect(page.getByTestId('quarter-label')).toBeVisible();
 };
 
-/** Through guidance (the default guide) and how the business did, to the decisions. */
+/** Through guidance (the default guide), what drove growth and how the business did, to the decisions. */
 const throughCall = async (page: Page) => {
   await page.getByTestId('open-line').click();
+  await expect(page.getByTestId('eps-bridge')).toBeVisible();
+  await page.getByTestId('growth-next').click();
   await expect(page.getByTestId('business-story')).toBeVisible();
   await page.getByTestId('business-next').click();
 };
@@ -157,7 +159,7 @@ test('a decision card previews its effect and records the choice', async ({ page
   await first.click();
   await expect(page.getByText('Decision 3 of 3')).toBeVisible();
   await expect(page.getByTestId('impact')).toContainText('EPS, next 4 quarters');
-  await expect(page.getByTestId('impact')).toContainText('Likely Street reaction');
+  await expect(page.getByTestId('impact')).not.toContainText('Street reaction');
   await expect(page.getByTestId('tradeoff')).toContainText('3 years');
   for (const t of ['3-year view', 'Revenue', 'EPS', 'Value']) await expect(page.getByTestId('long-view')).toContainText(t);
   const options = page.locator('.seg');
@@ -197,18 +199,24 @@ test('the quarter plays through guidance and "What moved the stock"', async ({ p
   await expect(page.getByTestId('analyst-q')).toHaveCount(0);
   await noSideways(page);
   await page.getByTestId('open-line').click();
-  // Two results screens: the business first, with no word on the stock, then the decisions.
+  // Three results screens: what drove growth, then the business, with no word on the stock, then the decisions.
+  await expect(page.getByText('What drove growth')).toBeVisible();
+  for (const id of ['eps-bridge', 'driver-bridge', 'unit-bridge', 'organic-table', 'gaap']) await expect(page.getByTestId(id)).toBeVisible();
+  await noSideways(page);
+  await page.getByTestId('growth-next').click();
   await expect(page.getByText('How the business did')).toBeVisible();
-  for (const id of ['total', 'volume', 'price', 'gross', 'operating', 'eps', 'orders', 'salesPipeline', 'rdPipeline', 'morale']) await expect(page.locator(`[data-testid=business-row][data-id=${id}]`)).toBeVisible();
+  for (const id of ['total', 'volume', 'price', 'gross', 'operating', 'eps', 'cash', 'orders', 'salesPipeline', 'rdPipeline', 'morale']) await expect(page.locator(`[data-testid=business-row][data-id=${id}]`)).toBeVisible();
   await expect(page.getByTestId('business-unit')).toHaveCount(3);
   await expect(page.locator('.page')).not.toContainText(/stock|shares/i);
   await noSideways(page);
   await page.getByTestId('business-next').click();
   await expect(page.getByTestId('choices-you')).toHaveText(/\$\d\.\d{2}/);
   await expect(page.getByTestId('big-move')).toBeVisible();
-  await page.getByTestId('stock-more').locator('summary').click();
-  // The guide is measured like any other decision.
-  await expect(page.getByTestId('street-item').filter({ hasText: 'Guidance: 3% over plan' })).toBeVisible();
+  // Each choice in sales, margins, EPS and cash; the guide moves the P/E, so it isn't among them.
+  await expect(page.getByTestId('marks').first()).toContainText(/Sales.*Gross m\..*Op\. m\..*EPS.*Cash/);
+  await expect(page.getByTestId('recap-item').filter({ hasText: 'Guidance' })).toHaveCount(0);
+  await expect(page.getByTestId('move-story')).toContainText('The P/E');
+  await noSideways(page);
 });
 
 test('a saved game resumes after a reload', async ({ page }) => {
@@ -236,6 +244,7 @@ test('a reload during guidance restarts it; after it, picks up at the results', 
   await expect.poll(() => savedPhase(page)).toBe('results');
   await page.reload();
   await page.getByTestId('continue').click();
+  await page.getByTestId('growth-next').click();
   await page.getByTestId('business-next').click();
   await expect(page.getByTestId('price-split')).toBeVisible();
   await page.getByTestId('next-quarter').click();
@@ -410,7 +419,7 @@ test('Investor Day: targets with the CFO’s odds, then tracked on the briefing 
   await page.getByTestId('close-quarter').click();
   await throughCall(page);
   await page.getByTestId('stock-more').locator('summary').click();
-  await expect(page.getByText('Investor Day', { exact: true }).first()).toBeVisible();
+  await expect(page.locator('[data-testid=move-row][data-id=investorDay]')).toBeVisible();
   await noSideways(page);
   await page.getByTestId('next-quarter').click();
   await expect(page.getByTestId('day-row')).toHaveCount(3);
@@ -525,7 +534,7 @@ test('the growth bridges add up on screen, over all three periods', async ({ pag
     await noSideways(page);
   }
   await expect(page.getByTestId('unit-bridge-row')).toHaveCount(3);
-  await expect(page.getByTestId('eps-split')).toContainText('financial engineering');
+  await expect(page.getByTestId('eps-split')).toContainText(/financial engineering/i);
 });
 
 test('EPS by choice, then the stock as EPS x P/E: everything adds up, and bars open', async ({ page }) => {
@@ -563,8 +572,7 @@ test('EPS by choice, then the stock as EPS x P/E: everything adds up, and bars o
   await throughCall(page);
   await page.getByTestId('stock-more').locator('summary').click();
   const pts = async (id: string) => Number(await page.getByTestId(id).getAttribute('data-pts'));
-  expect((await pts('eps-part')) + (await pts('pe-part'))).toBeCloseTo(await pts('move-total'), 6);
-  expect(sum(await values(page.getByTestId('move-eps').getByTestId('move-row')))).toBeCloseTo(await pts('eps-part'), 6);
+  expect((await pts('eps-part')) + (await pts('pe-part'))).toBeCloseTo(await pts('big-move'), 6);
   expect(sum(await values(page.getByTestId('move-pe').getByTestId('move-row')))).toBeCloseTo(await pts('pe-part'), 6);
   // This is Year 2 Q1, so Investor Day (left to the CFO) is one cause, and the market is two: shared with the rivals, and only you.
   await expect(page.getByTestId('move-pe').getByTestId('move-row')).toHaveCount(7);
@@ -690,8 +698,10 @@ test('doing nothing is an answer with the rest, the guidance button names the gu
   await expect(page.getByTestId('open-line')).toHaveText(`Guide Q2 at ${amount}`);
   await expect(page.getByTestId('open-line')).toBeInViewport();
   await page.getByTestId('open-line').click();
+  await page.getByTestId('growth-next').click();
   await expect(page.getByTestId('peers').getByTestId('peer-row')).toHaveCount(3);
   await page.getByTestId('business-next').click();
+  await page.getByTestId('stock-more').locator('summary').click();
   await expect(page.getByTestId('peer-row')).toHaveCount(4);
   await expect(page.getByTestId('trust-change')).toBeVisible();
   await noSideways(page);

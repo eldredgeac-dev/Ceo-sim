@@ -15,10 +15,10 @@ export type PromiseKind = 'promiseBeat' | 'promiseRevenue' | 'promiseMargin' | '
 export type SpinKind = 'spinBeat' | 'spinRevenue' | 'spinMargin' | 'spinShare' | 'spinLeverage' | 'spinProgram' | 'spinEvent';
 
 /** Effects when a promise comes due: kept, or broken. */
-export const PROMISE_KEPT = { credibility: 0.05, sentiment: 0.015 };
-export const PROMISE_BROKEN = { credibility: -0.15, sentiment: -0.05 };
+export const PROMISE_KEPT = { credibility: 0.05 };
+export const PROMISE_BROKEN = { credibility: -0.15 };
 /** When spin is caught. */
-export const SPIN_CAUGHT = { credibility: -0.07, sentiment: -0.02 };
+export const SPIN_CAUGHT = { credibility: -0.07 };
 
 /** The target quarter of a scheduled check: it resolves in the briefing after that quarter's results. */
 export const targetOf = (p: Pending) => p.fireAt - 1;
@@ -126,12 +126,10 @@ function resolveSpin(s: Session, p: Pending) {
 function applyPromise(fx: Fx, n: Note) {
   const e = n.tone === 'good' ? PROMISE_KEPT : PROMISE_BROKEN;
   add(fx, 'credibility', e.credibility);
-  add(fx, 'sentiment', e.sentiment);
 }
 
 function applySpin(fx: Fx) {
   add(fx, 'credibility', SPIN_CAUGHT.credibility);
-  add(fx, 'sentiment', SPIN_CAUGHT.sentiment);
 }
 
 const PROMISE_KINDS: PromiseKind[] = ['promiseBeat', 'promiseRevenue', 'promiseMargin', 'promiseShare', 'promiseLeverage', 'promiseProgram'];

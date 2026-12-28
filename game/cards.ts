@@ -76,7 +76,7 @@ interface CardDef {
 }
 
 /** The stock's move for a change of 1 in the payout ratio: a raise is welcome, a cut hurts three times as much. */
-const DIVIDEND_RAISE = 0.06;
+const DIVIDEND_RAISE = 0.1;
 const DIVIDEND_CUT = 0.18;
 
 /** Spare cash that can go toward a bond that comes due ($M). */

@@ -7,9 +7,9 @@
  */
 import { industrialCompany as COMPANY } from '../data/industrial';
 import { Rng } from '../engine/rng';
-import { netDebt, ttmEbitda } from '../engine/metrics';
+import { clamp, netDebt, ttmEbitda } from '../engine/metrics';
 import { add, price, shock, type Fx, type Pending } from './fx';
-import { money, quarterTag } from './format';
+import { midSentence, money, quarterTag } from './format';
 import type { Session } from './session';
 import type { Role } from './execs';
 import { buy, dealLoad, gateStrain, overload, synergyShortfall } from './integration';
@@ -572,6 +572,32 @@ export function quarterCost(s: Session, a: Initiative, k: number): { opex: numbe
   return { opex, capex };
 }
 
+/** A program this big (its whole cost as a share of a year's sales) re-rates the stock when it fails or lands far from plan. Smaller ones only move the business. */
+const BIG_PROGRAM = 0.006;
+/** The re-rating of a program twice that size or more, when it fails, and at most when it beats or misses its plan. */
+const PROGRAM_FAILED = -0.04;
+const PROGRAM_SWING = 0.03;
+
+/** What the end of a program does to the P/E: nothing unless it was big, and failed or landed far from plan. New ventures have their own value on the Street. */
+export function programRerating(s: Session, a: Initiative, failed: boolean): number {
+  if (isVenture(a.defId)) return 0;
+  const c = planCost(s, programOf(a), a.unitId);
+  const size = (c.opex + c.capex) / Math.max(1, s.state.units.reduce((t, u) => t + 4 * u.quarterlyRevenue, 0));
+  if (size < BIG_PROGRAM) return 0;
+  const weight = Math.min(1, size / (2 * BIG_PROGRAM));
+  if (failed) return PROGRAM_FAILED * weight;
+  const off = payoffMultiple(a) - 1;
+  return Math.abs(off) < 0.15 ? 0 : PROGRAM_SWING * weight * clamp(off / 0.5, -1, 1);
+}
+
+/** The end of a big program, as news. */
+function rerateProgram(fx: Fx, a: Initiative, failed: boolean): void {
+  const v = programRerating(fx.s, a, failed);
+  if (!v) return;
+  add(fx, 'sentiment', v);
+  fx.news.push({ name: `the ${failed ? 'failure' : v > 0 ? 'success' : 'weak result'} of ${midSentence(programOf(a).name)}`, v, yours: true });
+}
+
 /**
  * This quarter's effects of every initiative: costs while running, milestone effects, the payoff,
  * and the lasting effects of those already done.
@@ -593,10 +619,14 @@ export function applyInitiatives(fx: Fx, list: Initiative[]): void {
     if (cost.capex) add(fx, 'capex', cost.capex);
     if (k === gateOf(def) && failsAtGate(def, a, over, s)) {
       def.onFail?.(fx, a);
+      rerateProgram(fx, a, true);
       continue;
     }
     def.effects(fx, a, k, payoffMultiple(a));
-    if (k === def.duration - 1) def.ongoing?.(fx, a, payoffMultiple(a));
+    if (k === def.duration - 1) {
+      def.ongoing?.(fx, a, payoffMultiple(a));
+      rerateProgram(fx, a, false);
+    }
     for (let i = before; i < fx.later.length; i++) (fx.later[i] as Pending).cause = { quarter: a.start, title: initiativeTitle(a), choice: `Start ${def.name}` };
   }
 }

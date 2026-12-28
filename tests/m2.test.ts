@@ -117,8 +117,8 @@ describe('guidance in the engine', () => {
   });
 });
 
-describe('earnings reactions are calibrated to research §7', () => {
-  it('beat ≈ +1%, beat-and-raise ≈ +4%, miss-and-cut −5% to −10%, guidance 2–3x, 65–80% beats', () => {
+describe('earnings reactions are calibrated to half of research §7', () => {
+  it('beat ≈ +0.5%, beat-and-raise ≈ +2%, miss-and-cut −2.5% to −5%, guidance 2–3x, 65–80% beats', () => {
     const res = runBatch(ALL_STRATEGIES, { games: 120, quarters: 40, seedBase: 1, config: industrialCompany, engine: P, street: SP });
     const all = [...res.values()].flat();
     // A fixed cushion always reads as a hold, so raises and cuts come from a CEO who varies the guide.

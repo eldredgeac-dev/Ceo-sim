@@ -1,10 +1,10 @@
 import type { ReactNode } from 'react';
 import type { Bridge, BridgeRow } from '../../../game/bridges';
 
-const TAG = { quality: 'quality', engineering: 'financial', neutral: null } as const;
+const TAG = { quality: null, engineering: 'financial', neutral: null } as const;
 
 /** A waterfall in the style of "What moved it": each bar starts where the last one ended. */
-export function Waterfall({ bridge, level, delta, note, testid }: { bridge: Bridge; level: (x: number) => string; delta: (x: number) => string; note?: (r: BridgeRow) => ReactNode; testid: string }) {
+export function Waterfall({ bridge, level, delta, note, testid, big }: { big?: boolean; bridge: Bridge; level: (x: number) => string; delta: (x: number) => string; note?: (r: BridgeRow) => ReactNode; testid: string }) {
   const steps = bridge.rows.map((r, i) => {
     const start = bridge.from + bridge.rows.slice(0, i).reduce((a, x) => a + x.value, 0);
     return { r, start, end: start + r.value };
@@ -25,7 +25,7 @@ export function Waterfall({ bridge, level, delta, note, testid }: { bridge: Brid
     </div>
   );
   return (
-    <div className="fall" data-testid={testid}>
+    <div className={`fall${big ? ' big' : ''}`} data-testid={testid}>
       {end(bridge.fromLabel, bridge.from, 'from')}
       {steps.map(({ r, start, end: stop }) => {
         const tag = r.kind ? TAG[r.kind] : null;

@@ -8,7 +8,7 @@ import { Briefing } from './screens/Briefing';
 import { Decision } from './screens/Decision';
 import { BusinessResults, DecisionResults } from './screens/Results';
 import { EarningsCall } from './screens/Call';
-import { BridgeScreen } from './screens/Bridges';
+import { BridgeScreen, GrowthResults } from './screens/Bridges';
 import { UnitReview } from './screens/Units';
 import { InvestorDay } from './screens/InvestorDay';
 import { Deal } from './screens/Deal';
@@ -38,6 +38,7 @@ type View =
   | { kind: 'day'; from: Tab }
   | { kind: 'deal'; from: Tab }
   | { kind: 'launch'; from: Tab }
+  | { kind: 'growth' }
   | { kind: 'business' }
   | { kind: 'decisions' }
   | { kind: 'end' };
@@ -57,7 +58,7 @@ function freshSeed(): number {
 /** Where a saved game picks up. */
 function resumeView(s: Session): View {
   if (s.phase === 'ended') return { kind: 'end' };
-  if (s.phase === 'results') return { kind: 'business' };
+  if (s.phase === 'results') return { kind: 'growth' };
   if (s.phase === 'call') return { kind: 'call' };
   return { kind: 'main', tab: 'briefing' };
 }
@@ -175,7 +176,7 @@ export function App() {
             session={s}
             onFinish={(call) => {
               update(withLedger(finishCall(s, call)));
-              go({ kind: 'business' });
+              go({ kind: 'growth' });
             }}
           />
         </div>
@@ -255,6 +256,12 @@ export function App() {
               go({ kind: 'main', tab: view.from });
             }}
           />
+        </div>
+      );
+    case 'growth':
+      return (
+        <div className="screen">
+          <GrowthResults session={s} onNext={() => go({ kind: 'business' })} />
         </div>
       );
     case 'business':

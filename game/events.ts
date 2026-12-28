@@ -10,7 +10,7 @@ import { coreUnits } from '../engine/portfolio';
 import { Rng } from '../engine/rng';
 import { netDebt, ttmEbitda } from '../engine/metrics';
 import type { CardOption, CardView } from './cards';
-import { add, flag, later, price, shock, toRival, type Fx } from './fx';
+import { add, flag, later, morale, price, shock, toRival, type Fx } from './fx';
 import type { PersonId } from './people';
 import { mainRival, moveIn, peerTsr, rivalSpec } from './rivals';
 import type { CardState, Session } from './session';
@@ -229,7 +229,6 @@ export const EVENT_DEFS: Record<string, EventDef> = {
       if (choice === 'recall') {
         add(fx, 'charge', 0.012 * ua(fx.s, u));
         shock(fx, u, 'tempVolume', 0.03);
-        add(fx, 'sentiment', -0.02);
         add(fx, 'credibility', 0.03);
       } else if (choice === 'field') {
         add(fx, 'charge', 0.004 * ua(fx.s, u));
@@ -486,7 +485,6 @@ export const EVENT_DEFS: Record<string, EventDef> = {
     apply: (fx, c, choice) => {
       if (choice === 'comply') {
         add(fx, 'capex', amt(fx.s, 100));
-        add(fx, 'sentiment', 0.01);
       } else if (choice === 'exit') {
         shock(fx, c.unitId!, 'volume', -0.025);
         shock(fx, c.unitId!, 'margin', 0.004);
@@ -711,12 +709,11 @@ export const EVENT_DEFS: Record<string, EventDef> = {
     apply: (fx, _c, choice) => {
       if (choice === 'commit') {
         add(fx, 'capex', amt(fx.s, 80));
-        add(fx, 'sentiment', 0.02);
         later(fx, 'esgDelivers', 4, 1);
       } else if (choice === 'report') {
         add(fx, 'opex', amt(fx.s, 5));
-        add(fx, 'sentiment', 0.005);
-      } else add(fx, 'sentiment', -0.025);
+        add(fx, 'credibility', 0.01);
+      } else morale(fx, -1);
     },
   },
 
