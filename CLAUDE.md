@@ -26,9 +26,10 @@ English. He gives you the whole problem; you own the steps.
 | Only docs, comments or tooling changed | nothing | 0 |
 
 - Run each once. Don't re-run passing tests, benchmark, or compare old and new unless Alex asks.
-- **The full balance report (`npm run balance`, 5 to 10 minutes) isn't part of normal work**, even if a prompt
+- **The full balance report (`npm run balance`, 20 to 30 minutes) isn't part of normal work**, even if a prompt
   says "rerun the balance report" out of habit. Run it once, in the background, only when the quick
   balance says a check left its target, or the work itself is about balance.
+- **A balance pass gets at most two rounds of tuning.** Then stop and report what's left, even if a check still misses.
 - For a bug that's hard to reproduce, or a change to saves or the engine's accounting, check as much
   as you need to.
 - Add a test for a new rule or a fixed bug. Skip tests for wording and styling.

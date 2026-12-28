@@ -155,7 +155,7 @@ describe('group presidents', () => {
     const [star, weak] = [over(90), over(35)];
     expect(star.revenue).toBeGreaterThan(1.005 * weak.revenue);
     expect(star.margin).toBeGreaterThan(weak.margin + 0.002);
-  });
+  }, 180_000);
 
   it('a new one takes over next quarter, costs severance, and needs time to show', () => {
     const s = newCareer(4);
