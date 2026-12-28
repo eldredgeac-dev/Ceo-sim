@@ -18,11 +18,11 @@ Tick an item when it's merged, with the PR number. Don't delete old entries.
 > downgrade cliff (BBB → BB), and short rating-agency notes.
 > 5. Rebalance so no capital strategy dominates (always buy back, never borrow, max leverage, always raise equity)."
 
-- [x] One people plan, no headcount by division (PR #@@PR@@).
-- [x] The yearly capital plan with its sources-and-uses chart, and the quarterly check (PR #@@PR@@).
-- [x] Selling stock, read by its price and its reason (PR #@@PR@@).
-- [x] Maturity ladder, target rating, the BBB to BB cliff and agency notes (PR #@@PR@@).
-- [x] No dominant capital or people strategy, and careful play back in its target (PR #@@PR@@).
+- [x] One people plan, no headcount by division (PR #42).
+- [x] The yearly capital plan with its sources-and-uses chart, and the quarterly check (PR #42).
+- [x] Selling stock, read by its price and its reason (PR #42).
+- [x] Maturity ladder, target rating, the BBB to BB cliff and agency notes (PR #42).
+- [x] No dominant capital or people strategy, and careful play back in its target (PR #42).
 
 ## 2026-12-28: decisions should show in the business, not the stock
 
@@ -50,7 +50,7 @@ No screenshots. Alex split it into five builds. Build 1 (PR #41):
 
 Later builds (from the notes, grouping is Claude's; don't start them without Alex):
 - [x] Capital allocation: selling stock to fund priorities, buyback timing, dividends, bonds coming due, credit rating. Less detail on pay,
-      staffing and headcount by division (build 2, PR #@@PR@@).
+      staffing and headcount by division (build 2, PR #42).
 - [ ] A longer game with the career part folded in, more poaching of leaders and talent, a group president for each business.
 - [ ] New initiatives (sales execution, working capital, employee growth, company-wide new products, international) and priority verticals
       that move with the cycle and luck. More uncertainty in choices.
