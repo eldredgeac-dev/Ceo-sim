@@ -109,9 +109,10 @@ describe('paying for a deal', () => {
 });
 
 describe('after a deal', () => {
-  const [s] = offered('midSize', 1) as [Session];
-  const run = (truth: { synergy: number; gap: number; hidden: number }) => {
-    let x = win({ ...s, offer: { ...s.offer!, truth } }, pay({}));
+  const games = offered('midSize', 6);
+  const s = games[0]!;
+  const run = (truth: { synergy: number; gap: number; hidden: number }, from = s) => {
+    let x = win({ ...from, offer: { ...from.offer!, truth } }, pay({}));
     for (let i = 0; i < 6; i++) x = closeQuarter(startNextQuarter(x));
     return x;
   };
@@ -124,7 +125,10 @@ describe('after a deal', () => {
     expect(off(good)).toBe(0);
     expect(writeDown(good, s.quarter)).toBe(0);
     balances(bad);
-    expect(bad.state.street.credibility).toBeLessThan(good.state.street.credibility);
+    // Over several games: in any one, a lucky beat along the way can hide the cost in trust.
+    const trust = (f: (o: NonNullable<Session['offer']>) => Parameters<typeof run>[0]) => mean(games.map((g) => run(f(g.offer!), g).state.street.credibility));
+    const [low, high] = [trust((x) => ({ synergy: 0, gap: -0.3 * x.revenue * x.margin, hidden: 0.15 * x.ask })), trust((x) => ({ synergy: 0.12 * x.revenue, gap: 0, hidden: 0 }))];
+    expect(low).toBeLessThan(high);
   });
 
   it('Investor Day targets are restated for what was bought or sold, but not the debt target', () => {
