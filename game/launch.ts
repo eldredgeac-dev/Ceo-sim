@@ -15,7 +15,8 @@ import { leanOf, skillOf } from './forecasts';
 import { newFx, shock, type Fx } from './fx';
 import { SCALE_RISK, applyInitiatives, initiativeDef, payoffMultiple, planCost, programOf, quarterCost, type Initiative, type LaunchHow, type Orders } from './initiatives';
 import { paidBackAt, type ProgramCase } from './payback';
-import { COMPANY, ENGINE, STREET, TENURE_QUARTERS, autopilotDecisions, type Session } from './session';
+import { lengthOf } from './length';
+import { COMPANY, ENGINE, STREET, autopilotDecisions, type Session } from './session';
 import { CTO_ODDS, MOVED, ODDS_MAX, ODDS_MIN, homeUnit, ideaOf, readyVenture, sizeOf, timedOdds, trialBlocked, trialOdds, trialToSet, windDown, type TrialTime } from './ventures';
 import { unitDef } from './units';
 
@@ -152,7 +153,7 @@ function forecast(s: Session, defId: string, how: LaunchHow, m: number, program:
     const sales: number[] = [];
     let value = 0;
     let end: ValuationInputs | undefined;
-    for (let q = s.quarter; q < TENURE_QUARTERS; q++) {
+    for (let q = s.quarter; q < lengthOf(s); q++) {
       const d = autopilotDecisions(state, policy);
       const fx = newFx({ ...s, state, quarter: q }, d, policy, true);
       if (on && program && q < (at ?? Infinity) && q <= stop) applyInitiatives(fx, [program]);
@@ -218,7 +219,7 @@ export function trialCase(s: Session, a0: Initiative, when?: TrialTime): TrialCa
   const o = oddsShown(s, a.defId);
   const more = (a.scale > 1 ? SCALE_RISK : 0) - gateStrain(a.defId, overload(s));
   const at = (x: number) => clamp(timedOdds(x, when) + more, 0, 1);
-  const blocked = when ? trialBlocked(a, when) : null;
+  const blocked = when ? trialBlocked(a, when, s) : null;
   const upTo = (end: number) => Array.from({ length: end - s.quarter }, (_, i) => quarterCost(s, a, s.quarter - a.start + i).opex).reduce((t, x) => t + x, 0);
   const now = upTo(s.quarter + 1);
   return {
@@ -241,7 +242,7 @@ export const TRIAL_LABEL: Record<TrialTime | 'plan', string> = { early: 'Test no
 /** Say when to hold the trial. */
 export function setTrial(s: Session, when: TrialTime | 'plan'): Session {
   const a = trialToSet(s);
-  if (!a || s.phase !== 'briefing' || (when !== 'plan' && trialBlocked(a, when))) return s;
+  if (!a || s.phase !== 'briefing' || (when !== 'plan' && trialBlocked(a, when, s))) return s;
   return { ...s, orders: { ...s.orders, trial: { id: a.id, when } } };
 }
 
@@ -261,7 +262,7 @@ const ROOM = 6;
 export function ctoTrial(s: Session, a: Initiative): { when: TrialTime | 'plan'; text: string } {
   const { odds, launch } = trialCase(s, a);
   const risk = 1 - (odds.lo + odds.hi) / 2;
-  if (TENURE_QUARTERS - launch < ROOM) return { when: 'early', text: 'You don’t have many quarters left. Every one we save is one it can sell in.' };
+  if (lengthOf(s) - launch < ROOM) return { when: 'early', text: 'You don’t have many quarters left. Every one we save is one it can sell in.' };
   if (risk > CTO_WAIT) return { when: 'late', text: 'Too much can still go wrong. It will hurt this quarter’s earnings, but that’s cheaper than a failed trial.' };
   if (risk < CTO_GO) return { when: 'early', text: 'The samples look good. Launch sooner, and the labs are free for the next idea.' };
   return { when: 'plan', text: 'It’s on track. More time would add a few points of odds, but it hurts this quarter’s earnings and ties up the labs for longer.' };
@@ -270,7 +271,7 @@ export function ctoTrial(s: Session, a: Initiative): { when: TrialTime | 'plan';
 /** What your CTO would do with a venture that works. */
 export function ctoPick(s: Session, a: Initiative): { how: LaunchHow; text: string } {
   const lev = ttmEbitda(s.state) > 0 ? netDebt(s.state) / ttmEbitda(s.state) : 9;
-  const left = TENURE_QUARTERS - s.quarter;
+  const left = lengthOf(s) - s.quarter;
   const home = unitDef(homeUnit(s, a.defId))!.short;
   const m = marketRead(s, a).mid;
   if (lev > 3) return { how: 'license', text: 'We owe too much to build a plant. Take the royalty.' };

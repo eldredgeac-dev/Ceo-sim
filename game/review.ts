@@ -175,7 +175,7 @@ export interface SeatLine {
 }
 
 function team(s: Session, effect?: TenureEffect) {
-  const then = inheritedTeam(s.seed);
+  const then = s.start?.team ?? inheritedTeam(s.seed);
   const seats = ROLES.map((role): SeatLine => {
     const [now, was] = [s.team.seats[role], then.seats[role]];
     const rating = Math.round(now.ratings.competence);

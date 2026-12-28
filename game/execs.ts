@@ -10,10 +10,14 @@
  * poaching, clashes, direct effects on the business) and workforce.ts (the effects land there).
  * Deterministic: every draw comes from the seed.
  */
-import { momentum, stockCandidates, stockPoaching } from './stock';
+import { momentum, stockCandidates } from './stock';
 import { Rng } from '../engine/rng';
 import { clamp } from '../engine/metrics';
 import { PEOPLE } from './people';
+import { hiredPresident, presidentOrders, presidentsCost, presidentsText, type Presidents } from './presidents';
+import { MATCH_RAISE, raidOutcome } from './raids';
+import { rivalSpec } from './rivals';
+import { shortOf } from './units';
 import type { Session } from './session';
 
 export type Role = 'cfo' | 'coo' | 'cto' | 'cmo' | 'gc' | 'chro';
@@ -79,6 +83,8 @@ export interface Exec {
   since: number;
   /** An acting exec covering a vacant seat. */
   interim?: boolean;
+  /** The rival a candidate works for now: hiring them costs a signing payment, and the rival remembers. */
+  from?: string;
   /** Recommendations of theirs you followed and overruled. */
   followed: number;
   ignored: number;
@@ -96,7 +102,9 @@ export interface Departure {
 export interface TeamNews {
   quarter: number;
   role: Role;
-  kind: 'poached' | 'fired' | 'hired';
+  kind: 'poached' | 'fired' | 'hired' | 'stayed';
+  /** For a group president: their unit. */
+  unitId?: string;
   text: string;
   /** Log move in the stock. */
   move: number;
@@ -119,6 +127,8 @@ export interface Team {
   /** Departures you didn't order (poaching), announced at the briefing of `quarter`. */
   news: TeamNews[];
   alumni: Departure[];
+  /** Who runs each business (presidents.ts), by unit. */
+  presidents?: Presidents;
 }
 
 /** What the player asked for this quarter on the Team tab. Applied when the quarter is reported. */
@@ -131,10 +141,12 @@ export interface TeamOrders {
   retain: Role[];
   /** Settle a clash: back one side, or split their turf. */
   settle: { key: string; pick: 'a' | 'b' | 'split'; /** Settled by this exec on autopilot, not by you. */ by?: Role }[];
+  /** A new group president for a unit, from this quarter's market. */
+  gp?: Record<string, string>;
 }
 
 export const emptyTeamOrders = (): TeamOrders => ({ fire: [], hire: {}, retain: [], settle: [] });
-export const hasTeamOrders = (o: TeamOrders) => o.fire.length + Object.keys(o.hire).length + o.retain.length + o.settle.length > 0;
+export const hasTeamOrders = (o: TeamOrders) => o.fire.length + Object.keys(o.hire).length + o.retain.length + o.settle.length + Object.keys(o.gp ?? {}).length > 0;
 
 // ------------------------------------------------------------------ randomness
 
@@ -186,6 +198,16 @@ export function teamCost(t: Team): number {
 const FIRST = ['Amara', 'Ben', 'Carmen', 'Deepak', 'Elise', 'Farid', 'Greta', 'Hiro', 'Ines', 'Jonah', 'Kemi', 'Lars', 'Mei', 'Nikolai', 'Olivia', 'Pavel', 'Quinn', 'Rosa', 'Sanjay', 'Tessa', 'Umar', 'Vera', 'Wes', 'Yara', 'Zoe', 'Abel', 'Bianca', 'Callum'];
 const LAST = ['Adeyemi', 'Bergstrom', 'Castillo', 'Dubois', 'Eklund', 'Fischer', 'Gallo', 'Hayashi', 'Iverson', 'Jaramillo', 'Kaur', 'Lindqvist', 'Moreau', 'Nakamura', 'Osei', 'Petrov', 'Quintero', 'Rahman', 'Sorensen', 'Tanaka', 'Underwood', 'Varga', 'Whitlock', 'Xu', 'Yilmaz', 'Zimmer'];
 const COLORS = ['#0E5A43', '#2E4237', '#3B5446', '#137A3F', '#9A5B00', '#55645B', '#1D3229', '#6B4E16', '#2F5D50', '#4A5A3C'];
+
+/** A name nobody in `taken` has, with initials and a color. */
+export function freshName(rng: Rng, taken: Set<string>): { name: string; initials: string; color: string } {
+  let name = '';
+  for (let k = 0; k < 40 && (!name || taken.has(name) || taken.has(name.split(' ')[0]!)); k++) name = `${FIRST[Math.floor(rng.next() * FIRST.length)]} ${LAST[Math.floor(rng.next() * LAST.length)]}`;
+  taken.add(name);
+  return { name, initials: name.split(' ').map((p) => p[0]).join(''), color: COLORS[Math.floor(rng.next() * COLORS.length)]! };
+}
+/** Everyone who holds or held a seat. */
+export const inTeam = (t: Pick<Team, 'seats' | 'alumni'>): string[] => [...ROLES.map((r) => t.seats[r].name), ...t.alumni.map((a) => a.exec.name)];
 
 /** The team you inherit: the names from the opening, their quality drawn per world. */
 const INHERITED: Record<Role, keyof typeof PEOPLE> = { cfo: 'cfo', coo: 'coo', cto: 'cto', cmo: 'cmo', gc: 'gc', chro: 'chro' };
@@ -284,7 +306,7 @@ export function interimExec(role: Role, quarter: number): Exec {
 /** Competence tiers of the inherited team: two strong, two middling, two weak, dealt to roles per world. */
 const INHERITED_TIERS = [82, 74, 61, 54, 43, 35];
 
-export function inheritedTeam(seed: number): Team {
+export function inheritedTeam(seed: number, fresh = false): Team {
   const rng = new Rng(seed * 6151 + 29);
   rng.next();
   const tiers = [...INHERITED_TIERS];
@@ -298,6 +320,13 @@ export function inheritedTeam(seed: number): Team {
     const ratings = { competence: Math.round(clamp(tiers[i]! + 3 * rng.normal(), 20, 95)), leadership: rating(rng, 60, 14), integrity: rating(rng, 66, 14), street: rating(rng, 58, 15) };
     seats[role] = makeExec({ id: `inh-${role}`, role, name: p.name, color: p.color, ratings, traits: pickTraits(rng), since: -8, assess: assessWidth(60), rng, loyalty: Math.round(60 + 12 * rng.next()), priced: 'true' });
   });
+  // At a company you move to, nobody has the names from the opening.
+  if (fresh) {
+    const names = new Rng(hashOf(`${seed}|names`));
+    names.next();
+    const taken = new Set<string>();
+    for (const role of ROLES) seats[role] = { ...seats[role], ...freshName(names, taken) };
+  }
   // A team that has worked together for years has made peace with all but one of its feuds.
   const t: Team = { seats, incoming: {}, settled: {}, news: [], alumni: [] };
   for (const c of feuds(t, 0).slice(1)) t.settled[c.key] = 999;
@@ -327,7 +356,25 @@ const ARCHETYPES = [
   { competence: 50, sd: 11 },
 ];
 
-/** The hiring market for a role this quarter: three candidates (the same all quarter, and in a replay). */
+/** Odds, each quarter, that someone doing the job at a rival would listen. */
+const RIVAL_CANDIDATE = 0.5;
+/** Hiring someone out of a rival: a signing payment, in years of pay. */
+export const EXEC_SIGNING_YEARS = 1;
+export const execSigning = (e: Exec) => (e.from ? EXEC_SIGNING_YEARS * payOf(e) : 0);
+
+/** Someone who does the job at a rival now: better than most, dearer, and the rival won't forget. */
+function rivalCandidate(s: Session, role: Role, taken: Set<string>, assess: number): Exec | null {
+  const rng = new Rng(hashOf(`${s.seed}|rival-exec|${s.quarter}|${role}`));
+  rng.next();
+  if (!s.rivals.length || rng.next() >= RIVAL_CANDIDATE) return null;
+  const from = s.rivals[Math.floor(rng.next() * s.rivals.length)]!.id;
+  const { name, color } = freshName(rng, taken);
+  const ratings = { competence: rating(rng, 80, 7), leadership: rating(rng, 64, 14), integrity: rating(rng, 64, 15), street: rating(rng, 70, 12) };
+  const e = makeExec({ id: `${s.quarter}-${role}-r`, role, name, color, ratings, traits: pickTraits(rng, 2, ['loyal']), since: s.quarter + 1, assess, rng, loyalty: 68 });
+  return { ...e, salary: Math.round(e.salary * 12) / 10, equity: Math.round(e.equity * 12) / 10, from };
+}
+
+/** The hiring market for a role this quarter: three candidates, and some quarters a fourth from a rival (the same all quarter, and in a replay). */
 export function market(s: Session, role: Role): Exec[] {
   const rng = new Rng(s.seed * 104723 + s.quarter * 6007 + ROLES.indexOf(role) * 389 + 11);
   rng.next();
@@ -362,7 +409,8 @@ export function market(s: Session, role: Role): Exec[] {
     const j = Math.floor(rng.next() * (i + 1));
     [out[i], out[j]] = [out[j]!, out[i]!];
   }
-  return out;
+  const theirs = rivalCandidate(s, role, taken, assess);
+  return theirs ? [...out, theirs] : out;
 }
 
 // ------------------------------------------------------------------ what you can see
@@ -465,13 +513,12 @@ export function feuds(t: Team, quarter: number): Clash[] {
 /** Morale points each open clash costs a quarter's target. */
 export const CLASH_MORALE = 3;
 
-/** The odds a rival hires this exec away this quarter: unhappy high performers go. */
-/** Odds a rival hires them away this quarter; `pull` is how the stock changes it (stock.ts). */
-export function poachChance(e: Exec, pull = 1): number {
+/** How much an unhappy high performer adds to the odds that a rival makes an offer (raids.ts). Zero for everyone else. */
+export function poachChance(e: Exec): number {
   if (e.interim || e.ratings.competence < 60 || e.loyalty >= 50) return 0;
   const base = 0.05 + 0.008 * (50 - e.loyalty);
   const trait = hasTrait(e, 'poachable') ? 2 : hasTrait(e, 'loyal') ? 0.25 : 1;
-  return clamp(pull * base * trait * (e.ratings.competence >= 80 ? 1.4 : 1), 0, 0.6);
+  return clamp(base * trait * (e.ratings.competence >= 80 ? 1.4 : 1), 0, 0.6);
 }
 
 /** Loyalty below this and the exec's name is on rival shortlists (shown on the Team tab). */
@@ -514,7 +561,7 @@ export function execEffects(t: Team, quarter: number, neutral = false): ExecEffe
     recruiting: 1 + k * 0.25 * (c('chro') - 0.6),
     attrition: 1 - k * 0.2 * (c('chro') - 0.6),
     morale: k * 8 * (lead - 0.6) - CLASH_MORALE * clashes(t, quarter).length,
-    opex: (teamCost(t) - BASE_TEAM_COST) / 4,
+    opex: (teamCost(t) - BASE_TEAM_COST + presidentsCost(t)) / 4,
   };
 }
 
@@ -534,11 +581,14 @@ export function hireMove(e: Exec): number {
 }
 
 /** This quarter's one-off costs and stock news from the team orders and any departure announced at the briefing. */
-export function orderEffects(s: Session): { charge: number; opex: number; news: TeamNews[] } {
+export function orderEffects(s: Session): { charge: number; opex: number; news: TeamNews[]; from: { rivalId: string; unitId?: string }[] } {
   const o = s.teamOrders;
   const t = s.team;
-  let charge = 0;
-  let opex = 0;
+  const gp = presidentOrders(s);
+  let charge = gp.charge;
+  let opex = gp.opex;
+  // The rivals whose people you hired this quarter.
+  const from: { rivalId: string; unitId?: string }[] = [...gp.from];
   const news: TeamNews[] = t.news.filter((n) => n.quarter === s.quarter);
   const departing = new Set<Role>([...o.fire, ...(Object.keys(o.hire) as Role[])]);
   for (const role of departing) {
@@ -558,11 +608,13 @@ export function orderEffects(s: Session): { charge: number; opex: number; news: 
   for (const [role, id] of Object.entries(o.hire) as [Role, string][]) {
     const e = market(s, role).find((x) => x.id === id);
     if (!e) continue;
+    opex += execSigning(e);
+    if (e.from) from.push({ rivalId: e.from });
     news.push({ quarter: s.quarter, role, kind: 'hired', text: `New ${ROLE_INFO[role].title}: ${e.name}`, move: hireMove(e), credibility: role === 'cfo' ? 0.04 * (e.ratings.street / 100 - 0.6) : 0 });
   }
   for (const role of o.retain) if (!departing.has(role)) opex += RETENTION_YEARS * payOf(t.seats[role]);
   if (o.settle.some((x) => x.pick === 'split')) opex += SPLIT_COST;
-  return { charge, opex, news };
+  return { charge, opex, news, from };
 }
 
 /** The team orders in a line: who was hired, fired, retained, and which clash was settled. */
@@ -583,11 +635,13 @@ export function ordersText(s: Session): string {
     if (x.by) parts.push(`${nameIn(s, x.by)} split ${firstName(c.a)}’s and ${firstName(c.b)}’s turf`);
     else parts.push(x.pick === 'split' ? `split ${firstName(c.a)}’s and ${firstName(c.b)}’s turf` : `backed ${firstName(x.pick === 'a' ? c.a : c.b)} over ${firstName(x.pick === 'a' ? c.b : c.a)}`);
   }
+  parts.push(...presidentsText(s));
   return parts.join('; ');
 }
 
 /** A label for this quarter's team news in "What moved the stock". */
-export function newsLabel(news: TeamNews[]): string | undefined {
+export function newsLabel(all: TeamNews[]): string | undefined {
+  const news = all.filter((n) => n.move !== 0);
   if (!news.length) return undefined;
   const top = [...news].sort((a, b) => Math.abs(b.move) - Math.abs(a.move))[0]!;
   if (news.length > 1) return top.kind === 'hired' ? 'Executive changes' : `${ROLE_INFO[top.role].title} exit and other changes`;
@@ -601,12 +655,10 @@ export interface Rec {
   choice: string;
 }
 
-const RIVAL_POACHERS = ['ostrander', 'vantrell', 'bramwell'];
-
 /**
  * The end of the quarter for the team: the orders take effect (departures, hires waiting to join,
  * retention grants, settled clashes), loyalty moves with whether you followed each exec's advice,
- * and rivals poach unhappy high performers (announced at the next briefing).
+ * and the leader a rival came for stays or goes (raids.ts; announced at the next briefing).
  */
 export function closeTeam(s: Session, cards: { recs?: Rec[]; choice: string | null; by?: Role }[]): Team {
   const o = s.teamOrders;
@@ -671,15 +723,23 @@ export function closeTeam(s: Session, cards: { recs?: Rec[]; choice: string | nu
     t.incoming[role] = { ...e, since: q + 1 };
   }
 
-  // Rivals poach unhappy high performers.
-  for (const role of ROLES) {
-    const e = seats[role];
-    if (e.interim || o.fire.includes(role) || o.hire[role] || e.since >= q) continue;
-    const p = poachChance(e, stockPoaching(momentum(s)));
-    if (p <= 0 || uniformOf(`${s.seed}|poach|${q}|${role}|${e.id}`) >= p) continue;
-    const rival = RIVAL_POACHERS[Math.floor(uniformOf(`${s.seed}|poacher|${q}|${role}`) * RIVAL_POACHERS.length)]!;
-    t.news.push({ quarter: q + 1, role, kind: 'poached', text: `${e.name}, your ${ROLE_INFO[role].title}, left for a rival`, move: departureMove(e, false), credibility: role === 'cfo' ? -0.03 : 0 });
-    leave(role, 'poached', rival);
+  // The leader a rival came for: kept at a price, talked round, or gone.
+  const raid = raidOutcome(s);
+  if (raid) {
+    const e = raid.exec;
+    const to = rivalSpec(raid.card.rivalId!).short;
+    const name = raid.card.person!.name;
+    const what = e ? `your ${ROLE_INFO[e.role].title}` : `who runs ${shortOf(raid.card.unitId!)}`;
+    if (raid.how === 'left') {
+      t.news.push({ quarter: q + 1, role: e?.role ?? 'coo', kind: 'poached', ...(e ? {} : { unitId: raid.card.unitId! }), text: `${name}, ${what}, left for ${to}`, move: e ? departureMove(e, false) : 0, credibility: e?.role === 'cfo' ? -0.03 : 0 });
+      if (e) leave(e.role, 'poached', raid.card.rivalId);
+    } else {
+      t.news.push({ quarter: q + 1, role: e?.role ?? 'coo', kind: 'stayed', text: `${name}, ${what}, turned ${to} down`, move: 0, credibility: 0 });
+      if (e && raid.how === 'matched') seats[e.role] = { ...seats[e.role], salary: Math.round(10 * e.salary * (1 + MATCH_RAISE)) / 10, equity: Math.round(10 * e.equity * (1 + MATCH_RAISE)) / 10 };
+      if (e) bump(seats[e.role], raid.how === 'matched' ? 20 : 5);
+      // Everyone else hears what it took.
+      if (raid.how === 'matched') for (const r of ROLES) if (r !== e?.role) bump(seats[r], -2);
+    }
   }
   return t;
 }

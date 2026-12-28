@@ -11,7 +11,8 @@ import { applyInitiatives, freshness, initiativeDef, type Initiative } from './i
 import { epsOf } from './ledger';
 import { ventureCase } from './launch';
 import { isVenture } from './ventures';
-import { ENGINE, STREET, TENURE_QUARTERS, autopilotDecisions, type Session } from './session';
+import { lengthOf } from './length';
+import { ENGINE, STREET, autopilotDecisions, type Session } from './session';
 
 export interface ProgramCase {
   /** Quarter its EPS effect, added up, turns positive for good; null if not within your tenure. */
@@ -45,7 +46,7 @@ export function programCase(s: Session, defId: string, unitId?: string, payoff =
   const run = (on: boolean) => {
     let state = s.state;
     const eps: number[] = [];
-    for (let q = s.quarter; q < TENURE_QUARTERS; q++) {
+    for (let q = s.quarter; q < lengthOf(s); q++) {
       const d = autopilotDecisions(state, policy);
       const fx = newFx({ ...s, state, quarter: q }, d, policy, true);
       if (on) applyInitiatives(fx, [q - s.quarter >= def.duration ? { ...program, status: 'done' } : program]);

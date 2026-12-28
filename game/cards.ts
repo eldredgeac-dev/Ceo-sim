@@ -17,6 +17,7 @@ import type { Category } from './events';
 import type { Fx } from './fx';
 import { rivalSpec } from './rivals';
 import type { PersonId } from './people';
+import { raidOdds, setUpRaid } from './raids';
 
 export type CardKind =
   | 'pricing'
@@ -168,7 +169,7 @@ export function rdFlagContext(s: Session): string | null {
   const fed = COMPANY.units.filter((u) => s.book[u.id]?.posture === 'invest').map((u) => u.short);
   if (fed.length) return `Your Invest posture at ${fed.join(' and ')} adds to it.`;
   const first = s.history[OPENING_QUARTER]?.cards.find((c) => c.kind === 'rdOpening');
-  if (!first) return s.quarter <= OPENING_QUARTER ? 'Your predecessor’s bet. You decide what to do with it in Y1 Q2.' : null;
+  if (!first) return !s.start && s.quarter <= OPENING_QUARTER ? 'Your predecessor’s bet. You decide what to do with it in Y1 Q2.' : null;
   const choice = first.choice ?? 'pass';
   if (choice === 'pass') return 'Your call in Y1 Q2: you kept the inherited bet on Electronics.';
   if (choice === 'double') return 'Your call in Y1 Q2: you doubled down on Electronics.';
@@ -570,11 +571,18 @@ export function drawCards(s: Session, due: CardState[] = []): CardState[] {
   // Year 1 is spread out: Q1 has the unit review, the annual plan and one situation; Q2 brings the R&D
   // you inherited (in the core-lever slot).
   const opening: CardState = { id: `${OPENING_QUARTER}-rdOpening`, kind: 'rdOpening', choice: null };
-  const cards: CardState[] = s.quarter === 0 ? [] : s.quarter === OPENING_QUARTER ? [opening] : bondsDue > 0 ? [{ id: `${s.quarter}-refinance`, kind: 'refinance', choice: null, amount: bondsDue }] : core[0]?.fresh ? [core[0].c] : [];
+  const cards: CardState[] = s.quarter === 0 ? [] : s.quarter === OPENING_QUARTER && !s.start ? [opening] : bondsDue > 0 ? [{ id: `${s.quarter}-refinance`, kind: 'refinance', choice: null, amount: bondsDue }] : core[0]?.fresh ? [core[0].c] : [];
 
-  // The situation: a consequence that came due first, else a weighted draw under the caps.
+  // The situation: a consequence that came due first, then a rival after one of your leaders, else a weighted draw under the caps.
   const slots = s.quarter === 0 ? 1 : CARDS_PER_QUARTER - cards.length;
   const events = due.slice(0, slots);
+  const luck = new Rng(hash(`${s.seed}|raid|${s.quarter}`));
+  luck.next();
+  if (events.length < slots && luck.next() < raidOdds(s) && !capBlocks(s, 'raid', true)) {
+    const c: CardState = { id: `${s.quarter}-raid`, kind: 'raid', choice: null };
+    setUpRaid(s, c, luck);
+    if (c.person) events.push(c);
+  }
   const candidates = (strict: boolean) =>
     Object.entries(DRAWABLE)
       .filter(([kind]) => !recentlyDealt(s, kind, EVENT_COOLDOWN) && !events.some((e) => e.kind === kind) && !capBlocks(s, kind, strict))

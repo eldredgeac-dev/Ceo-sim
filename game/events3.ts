@@ -4,9 +4,14 @@
  * more of them and a happy one sees the good ones.
  */
 import type { ConsequenceDef } from './consequences';
-import { amt, late, opt, setUnitAndRival, unitName, unitShort, view, type EventDef } from './events';
+import { amt, late, opt, rivalName, setUnitAndRival, unitName, unitShort, view, type EventDef } from './events';
 import { add, later, morale, people, shock, talent, type Fx } from './fx';
-import { money, pct } from './format';
+import { money, salary, pct } from './format';
+import { ROLE_INFO, UNHAPPY } from './execs';
+import { shownSkill } from './presidents';
+import { MATCH_RAISE, MATCH_YEARS, disruption, leaves, setUpRaid, targetNow } from './raids';
+import { rivalSpec } from './rivals';
+import type { PersonId } from './people';
 import type { Session } from './session';
 import { MARKET_RAISE, equityPosition, refreshValue, strain } from './workforce';
 
@@ -85,6 +90,48 @@ export const PEOPLE_EVENTS: Record<string, EventDef> = {
         morale(fx, -3);
         talent(fx, -0.006);
       }
+    },
+  },
+
+  /** A rival makes an offer to one of your leaders (raids.ts). Dealt by its own odds, not by weight (cards.ts). */
+  raid: {
+    group: 'event',
+    category: 'people',
+    weight: () => 0,
+    setup: setUpRaid,
+    view: (s, c) => {
+      const p = c.person ?? { id: '', name: 'one of your leaders', pay: 4, stays: 0.5 };
+      const now = targetNow(s.team, c);
+      const who = p.role ? `your ${ROLE_INFO[p.role].title}` : `who runs ${unitShort(c.unitId)}`;
+      const loyalty = now?.exec?.loyalty ?? now?.president?.loyalty ?? 60;
+      const skill = now?.president ? shownSkill(s, now.president) : null;
+      const mood = loyalty < UNHAPPY ? 'They haven’t been happy here, and it shows.' : loyalty >= 72 ? 'They like it here, and they told you about the call themselves.' : 'They haven’t said yes, and they haven’t said no.';
+      const know = skill ? ` You rate them ${skill.lo === skill.hi ? skill.lo : `${skill.lo} to ${skill.hi}`} of 100. If they go, their deputy steps up.` : p.role ? ' If they go, an acting executive covers until you hire.' : '';
+      return view({
+        title: `${rivalName(s, c)} wants ${p.name}`,
+        subtitle: `An offer is out to ${p.role ? who : `your ${unitShort(c.unitId)} president`}.`,
+        headline: `${rivalSpec(c.rivalId!).name} courts ${p.name}`,
+        body: `${rivalName(s, c)} has offered ${p.name}, ${who}, ${pct(MATCH_RAISE, 0)} more than the ${salary(p.pay)} a year you pay. ${mood}${know}`,
+        question: 'Your answer',
+        options: [
+          opt('match', 'Match it', 'Match the offer', `${salary(MATCH_YEARS * p.pay)} now and ${pct(MATCH_RAISE, 0)} more pay a year. They stay, and the rest of the team hears the price.`),
+          opt('case', 'Make your case', 'Ask them to stay', `Costs nothing. About ${pct(p.stays, 0)} odds they stay, going by how they feel about you.`),
+        ],
+        pass: ['Let them go', `Let ${p.name} go`],
+        voices: [
+          ['chro', 'Offers like this come to people who are good. If we shrug, the next call goes to their deputy.'],
+          // The CFO has nothing to say about their own offer.
+          ...(p.role === 'cfo' ? [] : [['cfo', 'Pay one person to stay and you’ve set the price for the whole floor.'] as [PersonId, string]]),
+        ],
+      });
+    },
+    apply: (fx, c, choice) => {
+      const who = targetNow(fx.s.team, c);
+      if (!who) return;
+      if (choice === 'match') add(fx, 'opex', MATCH_YEARS * c.person!.pay);
+      const out = leaves(c, choice, fx.preview) * disruption(who);
+      if (!out) return;
+      for (const u of fx.s.state.units) if (!u.gone && (!c.unitId || u.id === c.unitId)) shock(fx, u.id, 'volume', -out);
     },
   },
 

@@ -8,7 +8,7 @@
 import { industrialCompany, defaultEngineParams, defaultStreetParams } from '../data/industrial';
 import { generateShockPath } from '../engine/macro';
 import { splitPrice } from '../engine/attribution';
-import { mean, ttmAdjustedEps } from '../engine/metrics';
+import { clamp, mean, netDebt, ttmAdjustedEps, ttmEbitda } from '../engine/metrics';
 import { DEFAULT_SANDBAG, createCompany, playQuarter, reportQuarter } from '../engine/sim';
 import { Rng } from '../engine/rng';
 import type { CompanyConfig, CompanyState, Decisions, EventKind, MacroRegime, QuarterShocks, UnitShock } from '../engine/types';
@@ -71,7 +71,22 @@ export const RIVAL_SPECS: RivalSpec[] = [
   },
 ];
 
-export const rivalSpec = (id: string) => RIVAL_SPECS.find((r) => r.id === id)!;
+/** The company your career starts at, as a rival once you have left it. */
+const OLD_COMPANY: RivalSpec = {
+  id: 'mcax',
+  name: industrialCompany.name,
+  short: 'Minnesota',
+  ticker: industrialCompany.ticker,
+  style: 'matcher',
+  revenue: { industrial: 4500, electronics: 3500, consumer: 2000 },
+  marginShift: 0,
+  leverage: 1,
+  blurb: 'Your first company. Whoever followed you runs what you built.',
+  color: '#E8B04B',
+};
+export const rivalSpec = (id: string) => (id === OLD_COMPANY.id ? OLD_COMPANY : RIVAL_SPECS.find((r) => r.id === id)!);
+/** The business that brings in most of a rival's sales. */
+export const mainUnit = (r: RivalState): string => [...r.state.units].sort((a, b) => b.quarterlyRevenue - a.quarterlyRevenue)[0]!.id;
 
 /** The rivals' CEOs are not new: no honeymoon. */
 const RIVAL_STREET = { ...defaultStreetParams, honeymoonQuarters: 0 };
@@ -259,14 +274,14 @@ export function rivalInitiatives(rivals: RivalState[], regime: MacroRegime, quar
   const out: { rivalId: string; move: RivalMove }[] = [];
   for (const r of rivals) {
     const style = rivalSpec(r.id).style;
-    const focus = Object.entries(rivalSpec(r.id).revenue).sort((a, b) => b[1] - a[1])[0]![0];
+    const focus = mainUnit(r);
     const hard = regime === 'recession' || regime === 'late';
     const roll = rng.next();
     // A rival already priced well below where it started can't afford another cut.
     const cheap = (r.state.units.find((u) => u.id === focus)?.priceIndex ?? 1) < 0.97;
     const cut = cheap ? 0 : style === 'undercutter' ? (hard ? 0.2 : 0.09) : style === 'matcher' ? 0.03 : 0.02;
     const court = style === 'opportunist' ? 0.1 : 0.04;
-    const poach = style === 'opportunist' ? 0.07 : 0.03;
+    const poach = style === 'opportunist' ? 0.1 : 0.05;
     if (roll < cut) out.push({ rivalId: r.id, move: { quarter, kind: 'priceCut', unitId: focus, size: -0.03 } });
     else if (roll < cut + court) out.push({ rivalId: r.id, move: { quarter, kind: 'courting', unitId: courted(rng) } });
     else if (roll < cut + court + poach) out.push({ rivalId: r.id, move: { quarter, kind: 'poachTalent', unitId: rng.next() < 0.6 ? 'electronics' : 'industrial' } });
@@ -277,6 +292,16 @@ export function rivalInitiatives(rivals: RivalState[], regime: MacroRegime, quar
 /** The industrial norm for stock comp (BENCHMARKS.md): the rivals' managements pay it every year. */
 const RIVAL_SBC = 0.009;
 const RIVAL_DILUTION = 0.008;
+
+/** A rival whose margins have collapsed cuts costs until they are back above this: nobody runs a company into the ground for ten years. */
+const RESCUE_MARGIN = 0.1;
+const repairs = (state: CompanyState): number => {
+  const revenue = state.trailing.slice(-4).reduce((a, t) => a + t.revenue, 0);
+  return clamp(0.2 * (RESCUE_MARGIN - ttmEbitda(state) / Math.max(1, revenue)), 0, 0.012);
+};
+/** Over a long career cash piles up. Past most of a year's EBITDA in net cash, a rival hands the rest back. */
+const CASH_RICH = 0.75;
+const spareCash = (state: CompanyState): number => clamp(-netDebt(state) - CASH_RICH * Math.max(0, ttmEbitda(state)), 0, 0.03 * state.street.price * state.sharesOutstanding);
 
 /** Play one quarter for every rival. */
 export function stepRivals(
@@ -303,7 +328,8 @@ export function stepRivals(
     // The rivals' managements run improvement programs too: a steady inflow of margin and growth
     // that builds to a plateau (margin drift decays, so it settles near step / (1 - persistence)).
     const shocks: Record<string, UnitShock> = {};
-    for (const u of r.state.units) shocks[u.id] = { margin: RIVAL_PROGRESS.margin, trend: RIVAL_PROGRESS.trend };
+    const repair = repairs(r.state);
+    for (const u of r.state.units) shocks[u.id] = { margin: RIVAL_PROGRESS.margin + repair, trend: RIVAL_PROGRESS.trend };
     const acquisitions: { unitId: string; price: number; annualRevenue: number }[] = [];
     let debt = 0;
     for (const e of effects) {
@@ -321,7 +347,7 @@ export function stepRivals(
     const d: Decisions = {
       units,
       costCutProgram: 0,
-      buyback: 0,
+      buyback: spareCash(r.state),
       debtChange: debt,
       dividendPerShare: r.state.dividendPerShare,
       guidanceSandbag: DEFAULT_SANDBAG,

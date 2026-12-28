@@ -24,12 +24,12 @@ The risk is building something too deep to actually play. These rules prevent th
 |---|---|
 | **Delegation** | Every system (people, capital, IR) has an owner exec with an "auto" policy. A strong exec runs it well, a weak one runs it badly. Overriding is optional. |
 | **Cadence** | Quarterly: decision cards, earnings call. **Annual:** the capital plan, the people plan (raise, bonus, equity pool, culture), BU strategy review, board review. Most heavy planning happens 1 out of 4 turns. |
-| **Abstraction** | No individual employees and no headcount plan: the company has one morale and one talent level. Individuals exist only in the C-suite. |
+| **Abstraction** | No individual employees and no headcount plan: the company has one morale and one talent level. Individuals exist only in the C-suite and as one president per business. |
 | **Card cap** | Three slots a quarter (an Investor Day, §10, comes on top, once every three years): the **strategy slot** (initiatives, §3a), **one core lever** (pricing, budgets, a bond coming due; capital returns moved to the yearly capital plan in build 2; guidance moved to the earnings call in M2) and **one situation**. Later milestones may raise this, never above 5. Everything else is "Ops Room" (optional). |
 | **Progressive unlock** | Startup/small cap: 1–2 BUs, no bonds, no activists. Mid cap: bond market, tuck-in M&A, credit rating. Large cap: activists, big M&A, spin-offs, the full analyst roster. |
 | **Kill test** | If playtesting shows a system rarely changes decisions, it gets merged or cut. |
 
-**Target play feel:** a quarter in under 2 minutes on autopilot, or 5+ minutes if you go deep. A 10-year tenure takes about 60–90 minutes across several sessions.
+**Target play feel:** a quarter in under 2 minutes on autopilot, or 5+ minutes if you go deep. A 10-year career takes about 60–90 minutes across several sessions.
 
 ## 3a. Core features: steer, see, learn (core pass 2)
 
@@ -171,6 +171,8 @@ When it was built, EPS explained 63.5% (engine bots) and 60.2% (deliberate Quick
 
 ## 3c. The tenure review (as built)
 
+Since build 3 it is the review of one job, reached from the board's page and the end of the career (§4).
+
 One scrolling report card at the end (`game/review.ts`, `app/src/screens/StartEnd.tsx`), in this order:
 - **Your return against your rivals,** in points a year, split into EPS growth, P/E change and dividends, for you and for the rivals as one
   basket (a third of the money in each). The columns and the gaps add up exactly. The opening line says which part made most of the gap.
@@ -182,16 +184,28 @@ One scrolling report card at the end (`game/review.ts`, `app/src/screens/StartEn
 
 The decisions are measured once, with the last quarter, and kept in the save. A review saved before this opens without the new parts.
 
-## 4. Career mode
+## 4. The career (as built, build 3)
 
-- **Your CEO profile carries across companies:** skill tree (§8), reputation (Street, Board, Employees) and a résumé of tenures with TSR percentile.
-- **Offers** arrive based on reputation: a competitor's top job, a turnaround elsewhere, a bigger company in another sector, a startup founder role or a private-equity-backed company.
-- **Leaving mid-tenure** is allowed. Your tenure is scored at the exit point, with a reputation hit if it looks like you bailed. A stock drop on news of your exit raises your Street reputation.
-- **Getting fired** is not game over in career mode: your reputation drops and offers get worse. A scandal (§11) can end the career.
-- **Contracts:** pay package, equity, severance. You can accept, negotiate or decline.
-- **Career score:** a lifetime value-creation total plus a "Hall of Fame" checklist (e.g., a successful turnaround, an IPO, a 10x run).
+Every game is a ten-year career (`game/career.ts`, `app/src/screens/Career.tsx`). You start at the opening company.
 
-Single-tenure "Quick Play" stays available for a 20-quarter run.
+- **Contracts.** The first runs 4 years, the next 3, and the last to the end of year 10. Each pays cash every year and a stock grant
+  that is yours only when the contract ends, even if the board lets you go. A bigger company and a better name pay more.
+- **The board.** When a contract is up, the board scores you out of 100: 50 to start, your holders' return against the rivals over the
+  contract (1.6 points for each point a year, up to +35 or −45; less in its first two years), the Street's trust (up to ±10) and
+  Investor Day promises (±4 each, up to ±10). 30 keeps the job, so trailing a little is forgiven and trailing badly is not. The page
+  shows every line. A year before the end the news says where you stand, and the briefing links to the contract any quarter.
+- **Offers.** From year 2, a rival may call at a year-end, likelier when your contract is up, when they are doing worst, or when your
+  name is good. The company doing best only calls a CEO with a strong name. If the board lets you go, the weakest rival always calls.
+- **Taking a job.** You run that rival exactly as it stands: units, margins, debt, share price. The company you left becomes a rival
+  with everything you did to it still in place, and can hire you back. Leaving mid-contract forfeits the stock (the new company makes
+  up half) and costs a little career score. Your most loyal executive (loyalty 72 or more) comes along. The clock restarts at Year 1.
+- **The score.** 45 to start, then the return of $1 that followed you from job to job against the rivals (2.5 points for each point a
+  year, up to +36 or −40), contracts (+4 renewed, −10 let go, −3 walked out), promises kept and the Street's trust. The last page
+  shows the sum, what $100 became, and a résumé with the best and worst call in each job. Each job's full review (§3c) is one tap away.
+- **How it is built.** Each job is a game of its own that starts from a real company instead of the opening one, so replays and the
+  measured effect of each choice work in every job.
+
+Not built: skills that carry over (§8), other sectors, startups and private equity, negotiating pay.
 
 ## 5. Company structure: business units
 
@@ -425,7 +439,7 @@ You earn skill points from strong quarters, milestones and board reviews.
 
 ## 9. Executive team
 
-Slots: CFO, COO, CTO/CPO, CMO, CHRO, General Counsel, plus BU presidents as you grow.
+Slots: CFO, COO, CTO/CPO, CMO, CHRO, General Counsel, plus a group president for each business (§9.2).
 
 - **Ratings:** competence, leadership, integrity, Street credibility. Salary and equity asks.
 - **Traits:** *Cost Cutter, Empire Builder, Street Darling, Visionary, Risk Averse, Poachable, Loyal*
@@ -470,8 +484,8 @@ acts as the situation unfolds, without the unknown but with their own error, and
 **Recommendations and drama.** Each card shows the lead exec's pick and a second voice (usually the CFO; the COO on
 CFO cards), and they can disagree. Each exec picks by their own agenda (the CFO weighs EPS, the CMO revenue, the GC
 risk, the CHRO morale), and a weak exec pushes their silo harder. Following a recommendation adds 3 loyalty;
-overruling costs 7 (Loyal execs 3, Empire Builders 9). Loyalty drifts back toward 65. Below 50, an exec rated 60+
-can be poached by a rival (likelier if Poachable, rarely if Loyal); it's announced at the next briefing and moves
+overruling costs 7 (Loyal execs 3, Empire Builders 9). Loyalty drifts back toward 65. Rivals make offers for
+your people (§9.3). A departure is announced at the next briefing and moves
 the stock. A retention grant (a year's pay) restores loyalty. Clashing traits (Cost Cutter vs Empire Builder,
 Visionary vs Risk Averse, Street Darling vs Risk Averse) cost 3 morale points a quarter each and wear on both execs'
 loyalty until you settle them on the Team tab: back one (the other loses 20 loyalty) or split their turf ($4M).
@@ -496,6 +510,27 @@ whom to trust.
 **On the results screens.** Exec departures and hires get their own line in "What moved the stock". "Your decisions
 at work" measures the team itself (replayed with an average team at typical pay), each quarter's team orders, and
 marks autopilot calls with the exec who made them.
+
+### 9.2 Group presidents (as built, build 3)
+
+One runs each business (`game/presidents.ts`). They have a skill (shown as a range that narrows with time), a style, loyalty and pay.
+They don't speak on cards or forecast, so they add two things to read per unit and no new weekly work.
+
+- **Skill** moves the unit's growth and gross margin: each 10 points from 60 is worth about 0.15 points of growth a year and 0.1 of margin.
+- **Style** decides which posture gets the best out of them: a **grower** on Invest (+0.3 points of growth), an **operator** on Maintain
+  or Harvest (+0.2 of margin), a **fixer** on Fix (+0.35 of margin). The unit review says whether the posture suits them.
+- The effect builds like a posture's. A new president needs two quarters before anything shows.
+- **Replacing one** offers their deputy (cheap, usually weaker), an outsider, and often whoever runs the same business at a rival. The
+  screen shows what each would add against the one you have, on the unit's posture.
+
+### 9.3 Poaching, both ways (as built, build 3)
+
+- **They come for yours.** From Y1 Q4, at most once every six quarters, a rival may make an offer to an executive or a group president
+  (`game/raids.ts`). Good and unhappy people draw most of the calls, and a weak stock draws more. You **match it** (1.5 years' pay now and 25% more
+  for good, and they stay), **make your case** (free; the card shows the odds, which rest on loyalty) or **let them go**. A president's
+  deputy steps up; an executive's seat sits empty until you hire. Either way some volume leaves with them. The CHRO is never a target.
+- **You go for theirs.** About half the time an executive opening has a fourth candidate who holds that seat at a rival: better, dearer
+  and a year's pay to sign. A rival you take someone from calls your people more often for six quarters.
 
 ## 10. The Street
 
@@ -661,7 +696,8 @@ Channel stuffing, aggressive accounting estimates, deferred maintenance capex, c
 | **M7** | M&A (3 tiers, financing mix, integration, goodwill) and divestitures | *Built* (§7) |
 | M8 | Tech, staples and bank sectors | |
 | M9 | Activists, takeovers, gray zone | |
-| M10 | Career mode (offers, persistent skills, résumé) + Founder mode | |
+| **Build 3** | Career, group presidents, poaching | *Built* (§4, §9.2, §9.3) |
+| M10 | Persistent skills + Founder mode | |
 | M11 | Balance pass + polish | |
 
 **Rule:** after M1 and every 2 milestones after that, do a real playtest on the phone. If it's not fun yet, fix the core before adding systems.
@@ -925,6 +961,18 @@ From the full report (300 games a player, the same seeds):
 - **Two near misses.** Guiding on the CFO's read beats always guiding conservatively in 59.7% of games (target 60%). New ventures under a
   weak team, meant to lose a little, gain 0.4 points a year. Venture costs were nudged back up after that report: about +0.3 over 600 games.
 - Games in progress from before (format 15) don't carry over: the capital and people plans changed. Finished reviews still open.
+
+### A career, build 3 of 5 (Dec 2026)
+
+- The game is a ten-year career with contracts, a board that renews or ends them, offers from rivals and one score (§4).
+- A group president runs each business (§9.2), and leaders are poached both ways (§9.3).
+- **Balance.** Careful play over ten years at one company beats the rivals by a median 3.2 points a year (180 games). Over
+  whole careers (90 games each way) careful play scores about 50 whether it stays or takes every offer, and beats the rivals by about a point a
+  year: the bot is let go in about half of its careers and starts again at a weaker company. Autopilot loses either way.
+- **Watch.** In the 5-year report careful play's median edge is 4.5 points a year against a 2 to 4 target (3.9 before). The mean (3.8 against 3.7)
+  and the share of games won (64%) didn't move, so nothing was retuned.
+- **Rivals over ten years.** Some used to go broke or pile up years of cash. A rival whose EBITDA margin falls under 10% now cuts costs, and one
+  with spare cash past 0.75 times EBITDA buys back stock.
 
 ## 17. Open questions
 - Working title: *The Street*, *Beat & Raise* or *Consensus*?

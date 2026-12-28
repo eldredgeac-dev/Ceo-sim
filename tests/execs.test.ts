@@ -44,10 +44,15 @@ describe('the executive team: slots, market and cost', () => {
     expect(inheritedTeam(7)).toEqual(inheritedTeam(7));
   });
 
-  it('shows three candidates per opening with ratings, pay and two traits; better costs more', () => {
+  it('shows three candidates per opening, and sometimes a fourth from a rival, with ratings, pay and two traits; better costs more', () => {
     const s = newSession(11);
+    let theirs = 0;
     for (const role of ROLES) {
-      const m = market(s, role);
+      const all = market(s, role);
+      const rival = all.filter((c) => c.from);
+      expect(rival.length).toBeLessThanOrEqual(1);
+      theirs += rival.length;
+      const m = all.filter((c) => !c.from);
       expect(m).toHaveLength(3);
       for (const c of m) {
         expect(c.traits).toHaveLength(2);
@@ -57,6 +62,7 @@ describe('the executive team: slots, market and cost', () => {
       const byComp = [...m].sort((a, b) => b.ratings.competence - a.ratings.competence);
       expect(payOf(byComp[0]!)).toBeGreaterThan(payOf(byComp[2]!));
     }
+    expect(theirs).toBeGreaterThan(0);
     expect(market(s, 'cfo')).toEqual(market(newSession(11), 'cfo'));
   });
 
@@ -224,23 +230,6 @@ describe('drama: loyalty, poaching and clashes', () => {
     const follow = closeQuarter(choose(s0, card.id, rec.choice));
     const overrule = closeQuarter(choose(s0, card.id, other));
     expect(overrule.team.seats[rec.role].loyalty).toBeLessThan(follow.team.seats[rec.role].loyalty);
-  });
-
-  it('rivals poach unhappy high performers, and the departure moves the stock', () => {
-    let poached = 0;
-    for (let seed = 1; seed <= 40; seed++) {
-      let s = newSession(seed);
-      s = withExec(s, 'cmo', { ratings: { competence: 85, leadership: 70, integrity: 60, street: 60 }, loyalty: 20, traits: ['poachable'] });
-      s = closeQuarter(s);
-      if (s.team.seats.cmo.interim) {
-        poached++;
-        const n = s.team.news.find((x) => x.kind === 'poached')!;
-        expect(n.move).toBeLessThan(0);
-        expect(s.team.alumni.at(-1)!.why).toBe('poached');
-      }
-    }
-    expect(poached).toBeGreaterThan(5);
-    expect(poached).toBeLessThan(40);
   });
 
   it('clashing traits cost morale until you settle them', () => {

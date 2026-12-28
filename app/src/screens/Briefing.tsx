@@ -1,15 +1,16 @@
 import { useMemo, useState } from 'react';
 import type { Session } from '../../../game/session';
-import { COMPANY, TENURE_QUARTERS, isPlanQuarter, planCalls, resolveCards, streetSetup } from '../../../game/session';
+import { lengthOf, isPlanQuarter, planCalls, resolveCards, streetSetup } from '../../../game/session';
 import { planSummary, samePlan } from '../../../game/workforce';
 import { cardView, categoryOf, choiceSummary, isCore } from '../../../game/cards';
 import { CATEGORY_LABEL } from '../../../game/events';
 import { bandwidth, initiativeTitle, initiativeDef, programOf, running, withOrders } from '../../../game/initiatives';
+import { cameAlong, contractLine } from './Career';
 import { InitiativeProgress } from './Strategy';
 import { NEWS_LINES, briefingNews, type NewsLine } from '../../../game/news';
-import { dollars, grade, midSentence, pctDelta, quarterLabel, quarterShort } from '../../../game/format';
+import { dollars, grade, midSentence, money, pct, pctDelta, quarterLabel, quarterShort } from '../../../game/format';
 import { credScore } from '../../../game/explain';
-import { isReviewQuarter, postureSummary, posturesOf, samePostures } from '../../../game/bu';
+import { buStats, isReviewQuarter, postureSummary, posturesOf, samePostures } from '../../../game/bu';
 import { rivalSpec } from '../../../game/rivals';
 import { heldUnits } from '../../../engine/portfolio';
 import { PriceChart } from '../components/PriceChart';
@@ -34,7 +35,28 @@ const TEST_ID: Record<NewsLine['tag'], string> = {
   'Investor Day': 'day-news',
   Deals: 'deal-news',
   Capital: 'capital-news',
+  Board: 'board-news',
 };
+
+/** Day one at a company you were hired away to. */
+function NewJob({ session: s, rivals }: { session: Session; rivals: string[] }) {
+  const old = s.career?.jobs.at(-1)?.ticker;
+  const units = buStats(s.state);
+  const slow = [...units].sort((a, b) => (a.growth ?? 0) - (b.growth ?? 0))[0]!;
+  const debt = s.state.balance.debt - s.state.balance.cash;
+  const friend = cameAlong(s);
+  return (
+    <section className="welcome" aria-label="Your new job" data-testid="welcome">
+      <h1>It’s your first day at {s.state.config.name}</h1>
+      <p>
+        {s.career ? `Year ${s.career.before / 4 + 1} of your ten. ` : ''}You take over {money(units.reduce((a, u) => a + u.revenue, 0))} in sales, {debt > 0 ? `${money(debt)} of net debt` : `${money(-debt)} more cash than debt`} and a team you didn’t pick. {slow.name} is growing slowest: sales {slow.growth === null ? 'are only starting' : `${slow.growth >= 0 ? 'grew' : 'fell'} ${pct(Math.abs(slow.growth), 1)} last year`}.{friend ? ` ${friend}.` : ''}
+      </p>
+      <p>
+        <strong>To win:</strong> earn shareholders more than {rivals.slice(0, -1).join(', ')} and {rivals.at(-1)} do.{old ? ` ${old} is now a rival, with everything you built there.` : ''}
+      </p>
+    </section>
+  );
+}
 
 export function Briefing({
   session,
@@ -46,6 +68,7 @@ export function Briefing({
   onOpenDeal,
   onOpenLaunch,
   onOpenCapital,
+  onOpenCareer,
   onCheck,
   onClose,
 }: {
@@ -58,6 +81,7 @@ export function Briefing({
   onOpenDeal: () => void;
   onOpenLaunch: () => void;
   onOpenCapital: () => void;
+  onOpenCareer: () => void;
   onCheck: (c: CapitalCheck) => void;
   onClose: () => void;
 }) {
@@ -83,20 +107,22 @@ export function Briefing({
   return (
     <>
       <header className="topbar">
-        <div className="name">{COMPANY.name}</div>
+        <div className="name">{s.state.config.name}</div>
         <div className="when" data-testid="quarter-label">
           {quarterLabel(s.quarter)}
         </div>
       </header>
 
-      {s.quarter === 0 ? (
+      {s.quarter === 0 && s.start ? (
+        <NewJob session={s} rivals={names} />
+      ) : s.quarter === 0 ? (
         <section className="welcome" aria-label="Your new job" data-testid="welcome">
           <h1>It’s your first day as CEO</h1>
           <p>
             You inherit three problems: Consumer has stopped growing, R&amp;D costs more than the industry norm, and no program is running to fix either.
           </p>
           <p>
-            <strong>To win:</strong> over {TENURE_QUARTERS / 4} years, earn shareholders more than {names.slice(0, -1).join(', ')} and {names.at(-1)} do, in share price and dividends.
+            <strong>To win:</strong> earn shareholders more than {names.slice(0, -1).join(', ')} and {names.at(-1)} do, in share price and dividends. {s.career ? `Your first contract is ${s.career.contract.until / 4} years of a ten-year career. The board decides if you get another.` : `You have ${lengthOf(s) / 4} years.`}
           </p>
         </section>
       ) : null}
@@ -193,7 +219,7 @@ export function Briefing({
       </section>
 
       <section className="price-block">
-        <div className="small muted">{COMPANY.ticker} share price</div>
+        <div className="small muted">{s.state.config.ticker} share price</div>
         <div className="price-row">
           <div className="price" data-testid="share-price">
             {dollars(s.state.street.price)}
@@ -204,7 +230,7 @@ export function Briefing({
             <div className="change muted">Opening price</div>
           )}
         </div>
-        <PriceChart session={s} ticker={COMPANY.ticker} />
+        <PriceChart session={s} ticker={s.state.config.ticker} />
       </section>
 
       <section className="stats" aria-label="The Street's view">
@@ -237,7 +263,7 @@ export function Briefing({
         </div>
         <div>
           <div className="stat-label">Attrition</div>
-          <div className="stat-value">{Math.round(100 * (s.people.at(-1)?.attrition ?? 0.12))}%</div>
+          <div className="stat-value">{Math.round(100 * (s.people.at(-1)?.attrition ?? s.workforce.attrition))}%</div>
         </div>
         <div>
           <div className="stat-label">Talent</div>
@@ -281,6 +307,12 @@ export function Briefing({
       {isPlanQuarter(s.quarter) && !needs.length ? (
         <button className="quiet-link" onClick={onOpenPlan} data-testid="plan-quiet">
           {samePlan(s.plan, s.planDefault) ? 'The CHRO’s people plan runs this year unless you change it.' : `Your people plan: ${planSummary(s.plan, s.planDefault)}.`} <span className="link">Review</span>
+        </button>
+      ) : null}
+
+      {s.career ? (
+        <button className="quiet-link" onClick={onOpenCareer} data-testid="career-link">
+          {contractLine(s)} <span className="link">Your career</span>
         </button>
       ) : null}
 

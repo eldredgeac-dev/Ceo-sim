@@ -258,7 +258,7 @@ test('tabs open, and Team can start a new game', async ({ page }) => {
     ['Decisions', 'Standing orders on autopilot'],
     ['Company', 'Debt and dividend'],
     ['Street', 'Sandbagging discount'],
-    ['Team', 'Your executive team'],
+    ['Team', 'Your leaders'],
   ] as const) {
     await nav.getByRole('button', { name: tab }).click();
     await expect(page.getByText(text)).toBeVisible();
@@ -288,30 +288,57 @@ test('call controls are at least 44px', async ({ page }) => {
   expect(Math.min(...remarks)).toBeGreaterThanOrEqual(44);
 });
 
-test('a full 5-year tenure ends in a review', async ({ page }) => {
-  test.setTimeout(120_000);
-  await start(page, 3);
-  for (let q = 0; q < 20; q++) await playQuarter(page);
-  await expect(page.getByText('Tenure review')).toBeVisible();
-  await expect(page.getByTestId('tenure-tsr')).toHaveText(/%$/);
-  const tsr = (await page.getByTestId('tenure-tsr').textContent())!;
-  await expect(page.getByTestId('bridge-part')).toHaveCount(4);
-  await expect(page.getByTestId('review-decision')).toHaveCount(6);
-  for (const id of ['review-day', 'review-team', 'review-trust', 'review-shape']) await expect(page.getByTestId(id).first()).toBeVisible();
+/** Play to the next year-end that is about your own job, or the end of the career. */
+const toTheBoard = async (page: Page) => {
+  for (let q = 0; q < 40; q++) {
+    await playQuarter(page);
+    if ((await page.getByTestId('board-points').count()) || (await page.getByTestId('career-score').count())) return;
+  }
+};
+
+test('a ten-year career: the board renews you, and it ends in a score and a résumé', async ({ page }) => {
+  test.setTimeout(150_000);
+  await start(page, 9);
+  // The contract is one tap from the briefing.
+  await expect(page.getByTestId('career-link')).toContainText('Your contract runs 4 years');
+  await page.getByTestId('career-link').click();
+  await expect(page.getByTestId('resume-job')).toHaveCount(1);
   await noSideways(page);
+  await page.getByRole('button', { name: /back/i }).first().click();
+  for (;;) {
+    await toTheBoard(page);
+    if (await page.getByTestId('career-score').count()) break;
+    await expect(page.getByTestId('board-verdict')).toBeVisible();
+    await noSideways(page);
+    // The full review of the job is one tap away, and comes back.
+    await page.getByTestId('job-review').click();
+    await expect(page.getByTestId('tenure-tsr')).toHaveText(/%$/);
+    for (const id of ['review-team', 'review-trust', 'review-shape']) await expect(page.getByTestId(id).first()).toBeVisible();
+    await noSideways(page);
+    await page.getByTestId('review-back').click();
+    await page.getByTestId('stay').click();
+    await expect(page.getByTestId('quarter-label')).toHaveText(/Q1$/);
+  }
+  const score = (await page.getByTestId('career-score').textContent())!;
+  expect(Number(score)).toBeGreaterThanOrEqual(0);
+  await expect(page.getByTestId('resume-job')).toHaveCount(1);
+  await noSideways(page);
+  await page.getByTestId('job-review').click();
+  await expect(page.getByTestId('bridge-part')).toHaveCount(4);
+  // Up to three each way: a quiet career can have fewer that cost anything.
+  expect(await page.getByTestId('review-decision').count()).toBeGreaterThanOrEqual(4);
+  await page.getByTestId('review-back').click();
   await expect.poll(() => savedPhase(page)).toBe('ended');
-  // The review survives a reload...
+  // The career survives a reload...
   await page.reload();
-  await expect(page.getByText('Tenure review')).toBeVisible();
-  await expect(page.getByTestId('tenure-tsr')).toHaveText(tsr);
+  await expect(page.getByTestId('career-score')).toHaveText(score);
   // ...and stays one tap away on the start screen until a new game starts.
   await page.getByTestId('play-again').click();
   await expect(page.getByTestId('start')).toHaveText('Start as CEO');
   await expect(page.getByText('three business units')).toBeVisible();
-  await expect(page.getByText('Strategy, one core lever and one situation')).toBeVisible();
   await noSideways(page);
   await page.getByTestId('last-review').click();
-  await expect(page.getByTestId('tenure-tsr')).toHaveText(tsr);
+  await expect(page.getByTestId('career-score')).toHaveText(score);
   await page.getByTestId('play-again').click();
   await page.getByTestId('start').click();
   await expect(page.getByTestId('quarter-label')).toHaveText('Year 1, Q1');
@@ -319,6 +346,51 @@ test('a full 5-year tenure ends in a review', async ({ page }) => {
   await page.reload();
   await expect(page.getByTestId('continue')).toBeVisible();
   await expect(page.getByTestId('last-review')).toHaveCount(0);
+});
+
+test('a rival hires you away: two taps, their company, and the one you left as a rival', async ({ page }) => {
+  test.setTimeout(150_000);
+  await start(page, 12);
+  await toTheBoard(page);
+  while (!(await page.getByTestId('job-offer').count())) {
+    await page.getByTestId('stay').click();
+    await toTheBoard(page);
+  }
+  const name = (await page.getByTestId('job-offer').first().locator('h3').textContent())!;
+  await page.getByTestId('take-job').first().click();
+  await expect(page.getByTestId('take-job').first()).toContainText('Tap again');
+  await noSideways(page);
+  await page.getByTestId('take-job').first().click();
+  await expect(page.getByTestId('welcome')).toContainText(name);
+  await expect(page.getByTestId('welcome')).toContainText('MCAX is now a rival');
+  await expect(page.getByTestId('quarter-label')).toHaveText('Year 1, Q1');
+  await noSideways(page);
+  const tabs = page.getByRole('navigation', { name: 'Sections' });
+  for (const t of ['Decisions', 'Company', 'Street', 'Team', 'Briefing']) {
+    await tabs.getByRole('button', { name: t }).click();
+    await noSideways(page);
+  }
+  await playQuarter(page);
+  await page.getByTestId('career-link').click();
+  await expect(page.getByTestId('resume-job')).toHaveCount(2);
+});
+
+test('a group president runs each business, and you can replace one', async ({ page }) => {
+  await start(page);
+  const team = page.getByRole('navigation', { name: 'Sections' }).getByRole('button', { name: 'Team' });
+  await team.click();
+  await expect(page.getByTestId('president-card')).toHaveCount(3);
+  const consumer = page.locator('[data-testid=president-card][data-unit=consumer]');
+  await consumer.getByTestId('replace-president').click();
+  expect([2, 3]).toContain(await page.getByTestId('president-candidate').count());
+  await noSideways(page);
+  const name = (await page.getByTestId('president-candidate').first().locator('.n').textContent())!;
+  await page.getByTestId('hire-president').first().click();
+  await expect(consumer.getByTestId('pending-president')).toContainText(name);
+  await page.getByRole('navigation', { name: 'Sections' }).getByRole('button', { name: 'Briefing' }).click();
+  await playQuarter(page);
+  await team.click();
+  await expect(consumer).toContainText(name);
 });
 
 test('the briefing leads with three headlines, and the chart draws the rivals’ average', async ({ page }) => {
@@ -520,7 +592,7 @@ test('the Team tab shows six execs; a hire from the market joins the next quarte
   await noSideways(page);
   const cmo = page.locator('[data-testid=exec-card][data-role=cmo]');
   await cmo.getByTestId('replace').click();
-  await expect(page.getByTestId('candidate')).toHaveCount(3);
+  expect([3, 4]).toContain(await page.getByTestId('candidate').count());
   await noSideways(page);
   const name = (await page.getByTestId('candidate').first().locator('.n').textContent())!;
   await page.getByTestId('hire').first().click();

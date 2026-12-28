@@ -17,7 +17,7 @@ import { operateQuarter } from '../engine/accounting';
 import type { Decisions, QuarterRecord } from '../engine/types';
 import { CAP_GROUPS, cardView, categoryOf, isCore, type CardKind } from './cards';
 import type { Category } from './events';
-import { ROLES, ROLE_INFO, hasTrait, market, normalOf, seat, settleStale, shownRating, type Exec, type Rec, type Role, type Team } from './execs';
+import { ROLES, ROLE_INFO, hasTrait, market, normalOf, seat, settleStale, shownRating, type Exec, type Rec, type Role, type Team, type TeamOrders } from './execs';
 import { delegateLaunch } from './launch';
 import { isVenture } from './ventures';
 import { INITIATIVES, cannotStart, freeSlots, initiativeDef, effectiveRisk, freshness, previewLuck, type Orders } from './initiatives';
@@ -25,7 +25,8 @@ import { overload } from './integration';
 import { cfoPicks } from './investorday';
 import { cashMove } from './treasury';
 import { dollars, money } from './format';
-import { COMPANY, ENGINE, TENURE_QUARTERS, forecast, setOrders, type CardState, type Preview, type Session } from './session';
+import { lengthOf } from './length';
+import { COMPANY, ENGINE, forecast, setOrders, type CardState, type Preview, type Session } from './session';
 
 // ------------------------------------------------------------------ who reads what
 
@@ -64,8 +65,10 @@ export function riskRole(kind: string): Role {
 }
 
 /** The second voice on a card: the CFO, or on the CFO's own cards the COO (the GC on deals). */
-export function secondRole(kind: string): Role {
+export function secondRole(kind: string, about?: Role): Role {
   const lead = leadRole(kind);
+  // Nobody advises you on their own offer.
+  if (about === 'cfo') return 'coo';
   if (lead !== 'cfo') return 'cfo';
   return isBid(kind) ? 'gc' : 'coo';
 }
@@ -435,7 +438,7 @@ export function cardRead(s: Session, cardId: string): CardRead {
   const riskExec = seat(s, riskRole(card.kind));
   const read = (e: Exec) => execRead(s, card, options, t, e, riskExec);
   const lead = read(seat(s, leadRole(card.kind)));
-  const second2 = seat(s, secondRole(card.kind));
+  const second2 = seat(s, secondRole(card.kind, card.person?.role));
   const out: CardRead = { situation: !isCore(card.kind), lead, readBy: (role) => read(seat(s, role)), riskExec, riskSeen: seesRisks(riskExec), baseEps4: t.pass.eps4 };
   if (!second2.interim) out.second = read(second2);
   return out;
@@ -541,7 +544,7 @@ export function autoOrders(s: Session): Orders {
   // On autopilot the COO runs leaner than a full slate, keeping a slot open for you.
   if (freeSlots(s) <= TUNE.cooSpare) return orders;
   const coo = seat(s, 'coo');
-  const left = TENURE_QUARTERS - s.quarter;
+  const left = lengthOf(s) - s.quarter;
   const late = s.state.regime === 'late' || s.state.regime === 'recession';
   const ranked = menu()
     .filter((m) => initiativeDef(m.defId).duration + 4 <= left)
@@ -566,6 +569,18 @@ export function autoOrders(s: Session): Orders {
 
 // ------------------------------------------------------------------ delegation
 
+/** This quarter's hires, with the CHRO's pick for any empty seat you left open. */
+export function fillSeats(s: Session, o: TeamOrders): TeamOrders['hire'] {
+  const hire = { ...o.hire };
+  for (const role of ROLES) {
+    if (!s.team.seats[role].interim || s.team.incoming[role] || hire[role]) continue;
+    // The CHRO hires from the open market. Raiding a rival is your call.
+    const pick = market(s, role).filter((e) => !e.from).sort((a, b) => shownRating(s, b, 'competence').mid - shownRating(s, a, 'competence').mid)[0];
+    if (pick) hire[role] = pick.id;
+  }
+  return hire;
+}
+
 /**
  * Before the quarter is reported: every card gets its recommendations recorded (for loyalty), and
  * every card you left undecided goes to the lead exec, who picks what their own read favors. Free
@@ -581,12 +596,7 @@ export function delegate(s: Session): Session {
   });
   const orders = delegateLaunch(s, s.autoStrategy === false ? s.orders : autoOrders(s));
   // The CHRO fills a vacant seat you haven't filled with the candidate they rate best.
-  const hire = { ...s.teamOrders.hire };
-  for (const role of ROLES) {
-    if (!s.team.seats[role].interim || s.team.incoming[role] || hire[role]) continue;
-    const pick = [...market(s, role)].sort((a, b) => shownRating(s, b, 'competence').mid - shownRating(s, a, 'competence').mid)[0];
-    if (pick) hire[role] = pick.id;
-  }
+  const hire = fillSeats(s, s.teamOrders);
   // Spare cash past the line that the capital plan has no use for: the CFO acts.
   const cash = cashMove(s);
   // A clash left alone too long gets settled for you.

@@ -14,7 +14,8 @@ import { leanOf, skillOf } from './forecasts';
 import { dollars, multiple, pct } from './format';
 import { phi } from './guidance';
 import { withOrders } from './initiatives';
-import { COMPANY, TENURE_QUARTERS, forecast, type Session } from './session';
+import { lengthOf } from './length';
+import { COMPANY, forecast, type Session } from './session';
 
 export type DayMetric = 'revenue' | 'margin' | 'eps' | 'leverage' | 'fcf' | 'roic';
 export type DayLevel = 'conservative' | 'base' | 'stretch';
@@ -172,8 +173,8 @@ export const canReset = (s: Session) => {
   const d = s.day.now;
   return s.phase === 'briefing' && !!d && d.resetAt === undefined && s.quarter >= resetFrom(d) && s.quarter <= resetUntil(d);
 };
-const dueOf = (q: number) => Math.min(q + DAY_QUARTERS, TENURE_QUARTERS) - 1;
-const dueNow = (s: Session) => (isDayQuarter(s.quarter) ? dueOf(s.quarter) : s.day.now!.due);
+const dueOf = (q: number, length: number) => Math.min(q + DAY_QUARTERS, length) - 1;
+const dueNow = (s: Session) => (isDayQuarter(s.quarter) ? dueOf(s.quarter, lengthOf(s)) : s.day.now!.due);
 
 // ------------------------------------------------------------------ the levels and the odds
 
@@ -305,7 +306,7 @@ export function announce(s: Session): { day: DayBook; credibility: number } {
   if (!picks.length || (!isDayQuarter(s.quarter) && !canReset(s))) return { day: s.day, credibility: 0 };
   const targets = picks.map((p) => ({ ...p, turns: announceTurns(s, p.level) }));
   if (isDayQuarter(s.quarter)) {
-    const due = dueOf(s.quarter);
+    const due = dueOf(s.quarter, lengthOf(s));
     return { day: { ...s.day, now: { quarter: s.quarter, due, stake: stakeOf(due, s.quarter), start: metricsNow(s), targets } }, credibility: 0 };
   }
   return { day: { ...s.day, now: { ...old!, targets, resetAt: s.quarter } }, credibility: -RESET_COST };

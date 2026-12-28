@@ -489,7 +489,7 @@ export function withOrders(s: Session): Initiative[] {
   const list = s.initiatives.map((a0) => {
     if (a0.status !== 'running') return a0;
     const when = due && due.id === a0.id && o.trial!.id === a0.id ? (o.trial!.when as TrialTime) : undefined;
-    const a = when && !trialBlocked(a0, when) ? { ...a0, trial: when } : a0;
+    const a = when && !trialBlocked(a0, when, s) ? { ...a0, trial: when } : a0;
     if (o.kill.includes(a.id)) return { ...a, status: 'killed' as const, ended: s.quarter };
     if (o.scale.includes(a.id) && a.scale === 1) return { ...a, scale: 1.5, scaledAt: s.quarter };
     return a;

@@ -12,7 +12,7 @@ import { netDebt, ttmEbitda } from '../engine/metrics';
 import type { CardOption, CardView } from './cards';
 import { add, flag, later, morale, price, shock, toRival, type Fx } from './fx';
 import type { PersonId } from './people';
-import { mainRival, moveIn, peerTsr, rivalSpec } from './rivals';
+import { mainRival, mainUnit, moveIn, peerTsr, rivalSpec } from './rivals';
 import type { CardState, Session } from './session';
 import { money } from './format';
 import { strain } from './workforce';
@@ -840,7 +840,7 @@ export const EVENT_DEFS: Record<string, EventDef> = {
       const hit = s.rivals.find((r) => (r.last?.events.length ?? 0) > 0);
       const r = hit ?? s.rivals[Math.floor(rng.next() * s.rivals.length)]!;
       c.rivalId = r.id;
-      c.unitId = Object.entries(rivalSpec(r.id).revenue).sort((a, b) => b[1] - a[1])[0]![0];
+      c.unitId = ownedOr(s, mainUnit(r));
       c.data = hit?.last?.events[0] === 'litigation' ? 1 : hit?.last?.events[0] === 'programFailure' ? 2 : 0;
     },
     view: (s, c) => {

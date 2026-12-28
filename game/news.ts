@@ -1,4 +1,5 @@
 /** Three headlines at the top of each briefing (the economy, a rival, the sector), from the game state. */
+import { MOOD, boardView } from './career';
 import { initialRegime, nextPolicyRate, START_RATE } from '../engine/macro';
 import { Rng } from '../engine/rng';
 import type { MacroRegime } from '../engine/types';
@@ -182,9 +183,9 @@ export function moveText(r: RivalState, m: RivalMove): Headline {
     case 'acquired':
       return { tag: 'Rivals', text: `${n} buys a ${m.size ? money(m.size) + ' ' : ''}${u} maker`, tone: 'neutral' };
     case 'wonBusiness':
-      return { tag: 'Rivals', text: `${n} wins ${u} business from ${COMPANY.ticker}`, tone: 'bad' };
+      return { tag: 'Rivals', text: `${n} wins ${u} business from you`, tone: 'bad' };
     case 'lostBusiness':
-      return { tag: 'Rivals', text: `${n} loses ${u} business to ${COMPANY.ticker}`, tone: 'good' };
+      return { tag: 'Rivals', text: `${n} loses ${u} business to you`, tone: 'good' };
     case 'courting':
       return { tag: 'Rivals', text: `${n} courts big ${u} buyers with discounts`, tone: 'bad' };
     case 'poachTalent':
@@ -240,7 +241,7 @@ export function headlines(s: Session): Headline[] {
 
 /** One line in the briefing's news box. */
 export interface NewsLine {
-  tag: Headline['tag'] | 'Opening' | 'Strategy' | 'Team' | 'Comes back' | 'Investor Day' | 'Deals' | 'Capital';
+  tag: Headline['tag'] | 'Opening' | 'Strategy' | 'Team' | 'Comes back' | 'Investor Day' | 'Deals' | 'Capital' | 'Board';
   text: string;
   tone: Headline['tone'];
   /** The earlier decision it came from. */
@@ -279,6 +280,11 @@ export function briefingNews(s: Session): NewsLine[] {
   if (s.policy.cutAt !== undefined && s.policy.cutAt === s.quarter - 1 && (s.history.at(-1)?.capital?.dividend ?? 0) >= 0 && !s.history.at(-1)?.cards.some((c) => c.kind === 'creditWatch' && c.choice === 'dividend')) push(0.25, { tag: 'Capital', text: 'The board halved the dividend: debt and earnings left no choice.', tone: 'bad' });
   const day = s.day.results.at(-1);
   if (day && day.quarter === s.quarter - 1) push(0.5, { tag: 'Investor Day', text: resultText(day), tone: day.targets.every((t) => t.hit) ? 'good' : 'bad' });
+  const c = s.career?.contract;
+  if (c && c.until - s.quarter === 4) {
+    const b = boardView(s)!;
+    push(0.7, { tag: 'Board', text: `Your contract is up in a year. ${MOOD[b.mood]}${b.renews ? '' : ' and will let you go unless things change'}.`, tone: b.mood === 'uneasy' || b.mood === 'done' ? 'bad' : 'neutral' });
+  }
   if (dayOpen(s)) push(0.6, { tag: 'Investor Day', text: 'It’s Investor Day. The Street wants to hear where the company will be in three years.', tone: 'neutral' });
   const opening = openingBrief(s);
   if (opening) push(3, { tag: 'Opening', text: opening, tone: 'neutral' });
@@ -289,7 +295,7 @@ export function briefingNews(s: Session): NewsLine[] {
     for (const e of a.log)
       if (e.quarter === s.quarter - 1 && !(isVenture(a.defId) && moments.some((m) => m.text === e.text)) && !/^(Started|Scaled up)/.test(e.text)) push(e.tone === 'bad' ? 1.5 : 4.05, { tag: 'Strategy', text: `${isVenture(a.defId) ? initiativeDef(a.defId).name : initiativeTitle(a)}: ${e.text}`, tone: e.tone });
   const seats = ROLES.map((r) => s.team.seats[r]);
-  for (const n of s.team.news) if (n.quarter === s.quarter && n.kind === 'poached') push(1, { tag: 'Team', text: `${n.text}. An acting ${ROLE_INFO[n.role].title} covers until you hire.`, tone: 'bad' });
+  for (const n of s.team.news) if (n.quarter === s.quarter && n.kind !== 'hired' && n.kind !== 'fired') push(1, { tag: 'Team', text: n.kind === 'stayed' ? `${n.text}.` : n.unitId ? `${n.text}. Their deputy, ${s.team.presidents?.[n.unitId]?.name ?? 'the next in line'}, steps up.` : `${n.text}. An acting ${ROLE_INFO[n.role].title} covers until you hire.`, tone: n.kind === 'stayed' ? 'good' : 'bad' });
   for (const e of seats) {
     if (e.interim) {
       if (!s.teamOrders.hire[e.role] && !s.team.news.some((n) => n.quarter === s.quarter && n.role === e.role)) push(1.2, { tag: 'Team', text: `No ${ROLE_INFO[e.role].title}: the seat is empty. Hire on the Team tab.`, tone: 'bad' });

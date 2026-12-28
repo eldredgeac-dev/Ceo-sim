@@ -286,6 +286,11 @@ export const ADVICE: Record<string, Partial<Record<Role, Lines>>> = {
     chro: { retain: 'Forty percent raises start conversations at every desk. Get grants in front of the rest this week.' },
     cfo: { sue: 'Legal fees stop when the case does. Matching their pay never stops.', retain: 'A round of grants against two years of R&D already spent. That’s an easy one.', pass: 'If they’re worth 40% more to someone else, I can’t make that bid pay here.' },
   },
+  raid: {
+    chro: { match: 'I can’t replace this one in under a year. Pay it, and I’ll handle the grumbling.', case: 'They haven’t signed. An honest hour with you is worth more than another zero.', pass: 'I have a name ready. Wish them well, and let’s look forward.' },
+    cfo: { match: 'I’ve priced the gap they’d leave, and matching costs less. I don’t often say that about pay.', case: 'Talk first. If talk works, it’s the cheapest retention plan we’ve ever run.', pass: 'At that price I’d rather fund the search. Nobody here is worth more than the budget they run.' },
+    coo: { match: 'My plant managers take their cue from the top floor. I’d pay to keep it steady.', case: 'Walk the floor with them first. People stay for the work more than they admit.', pass: 'We’ve covered an empty chair before. The lines won’t notice for a quarter.' },
+  },
   safetyIncident: {
     chro: { pass: 'I’ve been to the hospital and to the line. The crew wants to get back to work, not sit through a program.' },
     cfo: {

@@ -1,6 +1,6 @@
 import { useMemo, useState, useSyncExternalStore } from 'react';
 import type { Session } from '../../../game/session';
-import { COMPANY, STREET } from '../../../game/session';
+import { STREET } from '../../../game/session';
 import { versus } from '../../../engine/street';
 import { GUIDES, defaultCall, guideDef, guideFor, type CallLog, type GuideId } from '../../../game/call';
 import { guidanceOutlook, guideVerdict, riskWord, type Signal } from '../../../game/guidance';
@@ -85,7 +85,7 @@ export function EarningsCall({ session, onFinish }: { session: Session; onFinish
     <>
       <header className="topbar">
         <div className="name">{quarterShort(q)} results: set guidance</div>
-        <div className="live">{COMPANY.ticker}</div>
+        <div className="live">{s.state.config.ticker}</div>
       </header>
       <section className="call-numbers">
         <div>

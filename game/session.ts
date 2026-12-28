@@ -4,6 +4,7 @@
  */
 import { TENURE_QUARTERS } from '../data/industrial';
 import { applyLaunch } from './launch';
+import { lengthOf } from './length';
 import { industrialCompany, defaultEngineParams, defaultStreetParams } from '../data/industrial';
 import { operateQuarter } from '../engine/accounting';
 import { generateShockPath, zeroShocks } from '../engine/macro';
@@ -26,21 +27,24 @@ import { readyVenture, trialToSet } from './ventures';
 import { kpiSnapshot, type Kpi } from './kpis';
 import { ANALYSTS } from './people';
 import { quarterTag as quarterTagOf } from './format';
+import { closePresidents, inheritedPresidents, lifts } from './presidents';
+import { teamAhead, type Target } from './raids';
 import { applyBook, bookNow, isReviewQuarter, newBook, openBook, posturesOf, withPostures, type BuBook, type Postures } from './bu';
 import type { CashMove } from './treasury';
 import { NOTHING_USED, ON_PLAN, applyCapital, cfoPlan, fit, isCapitalQuarter, usedAfter, type CapitalCheck, type CapitalPlan, type CapitalUsed, type Flows } from './allocation';
 import { planNeeds, defaultPlan, newWorkforce, workforceQuarter, type AnnualPlan, type QuarterResult, type Workforce, type WorkforceStats } from './workforce';
 import { momentum, stockYear } from './stock';
+import type { Career } from './career';
 import { choiceNews, choiceNewsIsYours, choiceTrust, newsTitle, returnNews, returnNewsIsYours } from './newsnames';
 import { closeTeam, emptyTeamOrders, hasTeamOrders, ordersText, execEffects, inheritedTeam, newsLabel, orderEffects, presetTeam, seatIncoming, stepClash, type Rec, type Role, type Team, type TeamOrders } from './execs';
 import { OPENING_BONDS } from './capital';
 import { delegate, metricValues, quarterForecasts, type QuarterForecast } from './forecasts';
-import { newRivals, peerSurprise, peerTsr, reactToPrices, rivalInitiatives, stepRivals, type RivalMove, type RivalState } from './rivals';
+import { mainUnit, newRivals, peerSurprise, peerTsr, reactToPrices, rivalInitiatives, rivalUnitRevenue, stepRivals, type RivalMove, type RivalState } from './rivals';
 
-export const SAVE_VERSION = 16;
+export const SAVE_VERSION = 17;
 /** The oldest save format whose tenure review still opens. */
 const OLDEST_REVIEW = 8;
-export { TENURE_QUARTERS };
+export { TENURE_QUARTERS, lengthOf };
 export const ENGINE = defaultEngineParams;
 export const STREET = defaultStreetParams;
 export const COMPANY = industrialCompany;
@@ -76,6 +80,8 @@ export interface CardState {
   data?: number;
   /** Pre-drawn luck for outcomes decided when the quarter closes. */
   roll?: number;
+  /** The leader a rival is after (raids.ts). */
+  person?: Target;
   /** For a consequence card: the earlier decision it came from. */
   cause?: Cause;
   /** Chosen option id; 'pass' takes the default; null = not decided yet (the lead exec decides it on autopilot). */
@@ -230,7 +236,23 @@ export interface Session {
   ledger?: import('./ledger').Ledger;
   /** What every choice did to the whole tenure (review.ts), measured once with the last quarter's results. */
   review?: import('./review').TenureEffect[];
+  /** Quarters in this job (missing: a single five-year tenure). */
+  length?: number;
+  /** Your career across companies (career.ts), when this game is one. */
+  career?: Career;
+  /** The company as you found it, when you moved to it from another job. */
+  start?: StartState;
 }
+
+/** A company you take over part-way through a career, on your first day. */
+export interface StartState {
+  state: CompanyState;
+  rivals: RivalState[];
+  team: Team;
+}
+
+/** Worlds are drawn this far ahead. A longer world starts exactly like a shorter one. */
+export const WORLD_QUARTERS = 40;
 
 const GUIDE_IDS = ['stretch', 'plan', 'conservative', 'sandbag'] as const;
 const ANALYST_NAMES = Object.fromEntries(Object.entries(ANALYSTS).map(([k, v]) => [k, v.name])) as Record<string, string>;
@@ -239,14 +261,14 @@ const shockCache = new Map<number, QuarterShocks[]>();
 export function shocksFor(seed: number, quarter: number): QuarterShocks {
   let path = shockCache.get(seed);
   if (!path) {
-    path = generateShockPath(seed, TENURE_QUARTERS, COMPANY.units.length).shocks;
+    path = generateShockPath(seed, WORLD_QUARTERS, COMPANY.units.length).shocks;
     shockCache.set(seed, path);
   }
   return path[quarter]!;
 }
 
-export function defaultPolicy(): Policy {
-  const ones = Object.fromEntries(COMPANY.units.map((u) => [u.id, 1]));
+export function defaultPolicy(units: { id: string }[] = COMPANY.units): Policy {
+  const ones = Object.fromEntries(units.map((u) => [u.id, 1]));
   return { rd: { ...ones }, capex: { ...ones }, sales: { ...ones }, payout: 0.4, sandbag: DEFAULT_SANDBAG };
 }
 
@@ -255,12 +277,19 @@ export interface SessionOptions {
   team?: 'strong' | 'weak';
   /** False replays a game saved before there were bonds (M5): all its debt floats. */
   bonds?: boolean;
+  /** Quarters in the job. */
+  length?: number;
+  /** Take over this company instead of the opening one. */
+  start?: StartState;
 }
 
 export function newSession(seed: number, forced?: CardState[], opts: SessionOptions = {}): Session {
-  const world = generateShockPath(seed, TENURE_QUARTERS, COMPANY.units.length);
-  const state = createCompany(COMPANY, ENGINE, STREET, world.startRegime);
-  if (opts.bonds !== false) state.bonds = OPENING_BONDS.map((b) => ({ ...b }));
+  const world = generateShockPath(seed, WORLD_QUARTERS, COMPANY.units.length);
+  const start = opts.start;
+  const state = start ? start.state : createCompany(COMPANY, ENGINE, STREET, world.startRegime);
+  if (!start && opts.bonds !== false) state.bonds = OPENING_BONDS.map((b) => ({ ...b }));
+  const units = state.units.filter((u) => !u.gone).map((u) => u.id);
+  const team = start ? start.team : opts.team ? presetTeam(seed, opts.team) : inheritedTeam(seed);
   const s: Session = {
     version: SAVE_VERSION,
     seed,
@@ -268,10 +297,10 @@ export function newSession(seed: number, forced?: CardState[], opts: SessionOpti
     phase: 'briefing',
     state,
     records: [],
-    policy: defaultPolicy(),
+    policy: defaultPolicy(state.config.units),
     cards: [],
     revenueEstimates: [],
-    rivals: newRivals(world.startRegime),
+    rivals: start ? start.rivals : newRivals(world.startRegime),
     pending: [],
     notes: [],
     dealt: {},
@@ -295,8 +324,10 @@ export function newSession(seed: number, forced?: CardState[], opts: SessionOpti
     book: newBook(state),
     postures: posturesOf(newBook(state)),
     before: state.trailing.slice(-4).map((t) => t.point),
-    team: opts.team ? presetTeam(seed, opts.team) : inheritedTeam(seed),
+    team: team.presidents ? team : { ...team, presidents: inheritedPresidents(seed, units, team) },
     teamOrders: emptyTeamOrders(),
+    ...(opts.length ? { length: opts.length } : {}),
+    ...(start ? { start } : {}),
   };
   s.planDefault = defaultPlan(s.workforce, state, 0, s.team.seats.chro.ratings.competence);
   s.plan = s.planDefault;
@@ -304,6 +335,9 @@ export function newSession(seed: number, forced?: CardState[], opts: SessionOpti
   s.capital = s.capitalDefault;
   return deal(s, [], forced);
 }
+
+/** Day one of this same game, for a replay: the same company, team, bonds and length of job. */
+export const dayOne = (s: Session): Session => newSession(s.seed, s.history[0]!.cards, { bonds: !!s.state.bonds, ...(s.length ? { length: s.length } : {}), ...(s.start ? { start: s.start } : {}) });
 
 /**
  * The cards of a replayed quarter: the logged situations and levers with their logged choices,
@@ -436,7 +470,7 @@ export function resolveCards(s: Session, cards: CardState[] = s.cards, preview =
   const bus = bookNow(s);
   const budgets = withCapex(withPostures(policy, bus), s.capital.capex);
   const decisions = autopilotDecisions(s.state, budgets);
-  const book = applyBook(bus, s.state, decisions, s.quarter);
+  const book = applyBook(bus, s.state, decisions, s.quarter, s.neutralTeam ? {} : lifts(s.team, (id) => bus[id]?.posture, s.quarter));
   const fx = newFx(s, decisions, policy, preview);
   const sentiment = () => fx.d.extras?.sentiment ?? 0;
   const trust = () => fx.d.extras?.credibility ?? 0;
@@ -454,6 +488,13 @@ export function resolveCards(s: Session, cards: CardState[] = s.cards, preview =
   const team = orderEffects(s);
   if (team.charge) add(fx, 'charge', team.charge);
   if (team.opex) add(fx, 'opex', team.opex);
+  // A rival you hire from loses some business with them, and comes for your people in return.
+  for (const x of team.from) {
+    const r = s.rivals.find((y) => y.id === x.rivalId);
+    const unitId = x.unitId ?? (r && mainUnit(r));
+    if (r && unitId) fx.rivals.push({ rivalId: r.id, unitId, revenue: -(x.unitId ? 0.015 : 0.005) * rivalUnitRevenue(r, unitId) });
+    fx.flags.raidedUntil = s.quarter + 6;
+  }
   for (const n of team.news) {
     add(fx, 'exec', n.move);
     if (n.credibility) {
@@ -535,7 +576,7 @@ function playedBeforeCall(s: Session) {
 
   const shocks = s.calm ? calmShocks(shocksFor(s.seed, s.quarter)) : shocksFor(s.seed, s.quarter);
   // The rivals report too: how much of a miss hit everyone decides what it costs you.
-  const rivals = stepRivals(s.rivals, s.seed, TENURE_QUARTERS, s.quarter, (q) => shocksFor(s.seed, q), rivalPrices, fx.rivals, [
+  const rivals = stepRivals(s.rivals, s.seed, WORLD_QUARTERS, s.quarter, (q) => shocksFor(s.seed, q), rivalPrices, fx.rivals, [
     ...reaction.moves,
     ...initiatives,
   ]);
@@ -625,7 +666,7 @@ export function closeQuarter(s: Session, call?: CallLog, played?: Played): Sessi
     workforce: people.wf,
     people: [...s.people, people.stats],
     book: openBook(book, out.state, s.quarter),
-    team: closeTeam(s, s.cards),
+    team: { ...closeTeam(s, s.cards), presidents: closePresidents(s, out.state, (id) => book[id]?.posture) },
     teamOrders: emptyTeamOrders(),
     capitalUsed: usedAfter(s, flows),
     capitalCheck: ON_PLAN,
@@ -721,7 +762,7 @@ export function finishCall(s: Session, call: CallLog): Session {
  * Call with the quarter closed.
  */
 export function comingSurprise(s: Session): { surprise: number; plan: number } {
-  if (s.quarter >= TENURE_QUARTERS) return { surprise: 0, plan: 1 };
+  if (s.quarter >= lengthOf(s)) return { surprise: 0, plan: 1 };
   const next = startNextQuarter({ ...s, phase: 'results', call: undefined });
   const { decisions } = resolveCards(next);
   const eps = (x: QuarterShocks) => playQuarter(next.state, decisions, x, ENGINE, STREET).record.income.adjustedEps;
@@ -770,7 +811,7 @@ function resolveDue(s: Session): { due: CardState[]; notes: Note[]; pending: Pen
 /** After the results: deal the next quarter's cards, or end the tenure. */
 export function startNextQuarter(s: Session, logged?: Pick<QuarterLog, 'cards' | 'offer'>): Session {
   if (s.phase !== 'results') return s;
-  if (s.quarter >= TENURE_QUARTERS) return { ...s, phase: 'ended', cards: [] };
+  if (s.quarter >= lengthOf(s)) return { ...s, phase: 'ended', cards: [] };
   const { due, notes, pending } = resolveDue(s);
   const flags = { ...s.flags };
   for (const [k, v] of Object.entries(flags)) if (k.endsWith('Until') && v < s.quarter) delete flags[k];
@@ -901,6 +942,8 @@ export function forecast(s: Session, cards: CardState[], opts: { programs?: Init
   let capital = s.capital;
   let used = usedAfter(s, resolved.flows);
   const { policy, fx } = resolved;
+  // Later quarters run with the team as this quarter's choices leave it.
+  const team = teamAhead(s, cards);
   const news = decisions.extras?.sentiment ?? 0;
   const run = running(withOrders(s)).length;
   const deals = [...s.deals, ...fx.deals];
@@ -944,7 +987,8 @@ export function forecast(s: Session, cards: CardState[], opts: { programs?: Init
     if (isCapitalQuarter(quarter)) capital = cfoPlan({ ...s, state, quarter, policy, book });
     const budgets = withCapex(withPostures(policy, book), capital.capex);
     decisions = autopilotDecisions(state, budgets);
-    book = applyBook(book, state, decisions, quarter);
+    const postures = book;
+    book = applyBook(book, state, decisions, quarter, s.neutralTeam ? {} : lifts(team, (id) => postures[id]?.posture, quarter));
     const ahead = { ...s, state, quarter, deals, capital, capitalUsed: used, capitalCheck: ON_PLAN, exits: {}, records: [] };
     // A team over its capacity keeps paying for it until the deals are integrated.
     const drag = newFx(ahead, decisions, policy, true);
@@ -953,7 +997,7 @@ export function forecast(s: Session, cards: CardState[], opts: { programs?: Init
     integrationDrag(drag);
     digestDeals(drag);
     const plan = isPlanQuarter(quarter) ? defaultPlan(wf, state, quarter, s.team.seats.chro.ratings.competence) : undefined;
-    wf = applyPeople({ ...s, state }, decisions, drag, wf, quarter, { plan, running: run }).wf;
+    wf = applyPeople({ ...s, state, team }, decisions, drag, wf, quarter, { plan, running: run }).wf;
   }
   return { eps4, revenue4, revenueY3, epsY3, valueY3: value + dividends, leverageNow, leverageAfter, valueAfterQuarter, news, morale4, later: fx.later.map((l) => ({ kind: l.kind, delay: l.fireAt - s.quarter, chance: l.chance })) };
 }

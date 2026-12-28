@@ -1,0 +1,299 @@
+import { useState } from 'react';
+import { lengthOf, type Session } from '../../../game/session';
+import {
+  CAREER_QUARTERS,
+  JOB_END,
+  MOOD,
+  RENEW_BAR,
+  boardView,
+  careerMoment,
+  careerReturn,
+  careerView,
+  follower,
+  grantValue,
+  jobLine,
+  offerFacts,
+  renewal,
+  retire,
+  standing,
+  unvested,
+  type BoardLine,
+  type Contract,
+  type JobOffer,
+} from '../../../game/career';
+import { ROLE_INFO, firstName } from '../../../game/execs';
+import { dollarsDelta, money, salary } from '../../../game/format';
+import { rivalSpec } from '../../../game/rivals';
+import { shortOf } from '../../../game/units';
+import { Icon, Row } from '../components/bits';
+import { signed } from '../components/Credibility';
+
+const tone = (x: number) => (x > 0 ? 'gain' : x < 0 ? 'loss' : 'muted');
+const years = (quarters: number) => (quarters % 4 ? `${quarters} quarters` : quarters === 4 ? '1 year' : `${quarters / 4} years`);
+
+/** Points that add up to a score. */
+function Points({ start, startLabel, lines, total, totalLabel, testid }: { start: number; startLabel: string; lines: BoardLine[]; total: number; totalLabel: string; testid: string }) {
+  return (
+    <div className="panel points" data-testid={testid}>
+      <div className="points-line muted">
+        <span>{startLabel}</span>
+        <strong>{start}</strong>
+      </div>
+      {lines.map((l) => (
+        <div className="points-line" key={l.label}>
+          <span>
+            {l.label}
+            <span className="small muted">{l.text}</span>
+          </span>
+          <strong className={tone(l.points)}>{l.points ? signed(l.points) : '0'}</strong>
+        </div>
+      ))}
+      <div className="points-line total">
+        <span>{totalLabel}</span>
+        <strong>{total}</strong>
+      </div>
+    </div>
+  );
+}
+
+const Terms = ({ c }: { c: Contract }) => (
+  <>
+    <Row label="Contract">{years(c.until - c.from)}</Row>
+    <Row label="Salary and bonus">{salary(c.cash)} a year</Row>
+    <Row label="Stock, if you see it through">{money(grantValue(c))} at today’s price</Row>
+  </>
+);
+
+function Offer({ session, o, forfeits, onTake }: { session: Session; o: JobOffer; forfeits: boolean; onTake: () => void }) {
+  const [sure, setSure] = useState(false);
+  const spec = rivalSpec(o.rivalId);
+  const rival = session.rivals.find((r) => r.id === o.rivalId)!;
+  const units = rival.state.units.filter((u) => !u.gone).sort((a, b) => b.quarterlyRevenue - a.quarterlyRevenue);
+  const all = units.reduce((a, u) => a + u.quarterlyRevenue, 0);
+  const facts = offerFacts(o).join(', ');
+  return (
+    <section className="panel offer" data-testid="job-offer" aria-label={spec.name}>
+      <div className="offer-head">
+        <span className="dot" style={{ background: spec.color }} aria-hidden="true" />
+        <h3>{spec.name}</h3>
+      </div>
+      <p>{o.why}</p>
+      <p className="small muted">{facts.charAt(0).toUpperCase() + facts.slice(1)}. Sells {units.map((u) => `${shortOf(u.id)} (${Math.round((100 * u.quarterlyRevenue) / all)}%)`).join(', ')}.</p>
+      <Terms c={o.contract} />
+      {o.signing ? <Row label="To sign, toward the stock you leave behind">{money(o.signing)}</Row> : null}
+      <button className={`btn ${sure ? 'btn-primary' : 'btn-outline'}`} onClick={() => (sure ? onTake() : setSure(true))} data-testid="take-job">
+        {sure ? `Tap again to leave for ${spec.short}` : `Take the job at ${spec.short}`}
+      </button>
+      {sure ? (
+        <p className="small muted">
+          You can’t come back from this. {forfeits ? 'You break your contract and lose its stock. ' : ''}{spec.short} becomes your company as it stands, and {session.state.config.ticker} becomes a rival.
+        </p>
+      ) : null}
+    </section>
+  );
+}
+
+/** A year-end when your own job is the decision: the contract is up, a rival is calling, or both. */
+export function Board({ session, onStay, onTake, onRetire, onReview }: { session: Session; onStay: () => void; onTake: (rivalId: string) => void; onRetire: () => void; onReview: () => void }) {
+  const [sure, setSure] = useState(false);
+  const s = session;
+  const m = careerMoment(s)!;
+  const { board, offers, due } = m;
+  const out = due && !board.renews;
+  const deal = due && board.renews ? renewal(s) : null;
+  const ticker = s.state.config.ticker;
+  const friend = offers.length ? follower(s) : null;
+  const calling = offers.map((o) => rivalSpec(o.rivalId).short).join(' and ');
+  const left = lengthOf(s) - s.quarter;
+  return (
+    <>
+      <header className="topbar">
+        <div className="name">{due ? 'Your contract is up' : 'A call about a job'}</div>
+        <div className="when">Career year {Math.round((s.career!.before + s.quarter) / 4)} of {CAREER_QUARTERS / 4}</div>
+      </header>
+      <div className="page board">
+        <h1 data-testid="board-verdict">{out ? 'The board lets you go' : due ? 'The board wants you to stay' : `${calling} ${offers.length > 1 ? 'want' : 'wants'} you`}</h1>
+        <p>
+          {out
+            ? `Your board score is under ${RENEW_BAR}, and ${ticker} wants someone else. The stock you were granted is still yours.`
+            : due
+              ? `They offer you ${years(deal!.until - deal!.from)} more.${offers.length ? ` ${calling} ${offers.length > 1 ? 'are' : 'is'} calling too.` : ''}`
+              : `Your contract at ${ticker} has ${years(board.left)} to run. Walk out and you lose the stock, and a little of your career score.`}
+        </p>
+
+        <h2>{due ? 'How the board judged you' : 'Where you stand with your board'}</h2>
+        <Points testid="board-points" start={50} startLabel="Every CEO starts at" lines={board.lines} total={board.score} totalLabel={`Board score (${RENEW_BAR} keeps the job)`} />
+        <button className="quiet-link" onClick={onReview} data-testid="job-review">
+          What made your return, and which decisions did it. <span className="link">See the full review</span>
+        </button>
+
+        {!out ? (
+          <section className="panel offer mine" data-testid="stay-offer">
+            <h3>Stay at {s.state.config.name}</h3>
+            {deal ? <Terms c={deal} /> : <p className="small muted">Your {salary(s.career!.contract.cash)} a year goes on, and your stock, worth {money(unvested(s))} today, is yours in {years(board.left)}.</p>}
+            <button className="btn btn-primary" onClick={onStay} data-testid="stay">
+              {deal ? `Sign for ${years(deal.until - deal.from)}` : 'Stay'}
+            </button>
+          </section>
+        ) : null}
+
+        {offers.length ? <h2>{out ? 'Who will still have you' : offers.length > 1 ? 'Your other choices' : 'Your other choice'}</h2> : null}
+        {offers.map((o) => (
+          <Offer key={o.rivalId} session={s} o={o} forfeits={!due} onTake={() => onTake(o.rivalId)} />
+        ))}
+        {friend ? <p className="small muted">{friend.name}, your {ROLE_INFO[friend.role].title}, would come with you.</p> : null}
+
+        {due ? (
+          <button className="btn btn-outline" onClick={() => (sure ? onRetire() : setSure(true))} data-testid="retire">
+            {sure ? `Tap again to retire, ${years(left)} early` : `Retire now with a career score of ${careerView(retire(s)).score}`}
+          </button>
+        ) : null}
+      </div>
+    </>
+  );
+}
+
+/** What $100 became, following you from job to job, and in the rivals. */
+function Hundred({ you, peers }: { you: number; peers: number }) {
+  const top = Math.max(you, peers, 100);
+  return (
+    <div className="panel hundred" data-testid="hundred">
+      {(
+        [
+          ['With you', you, 'you'],
+          ['In your rivals', peers, 'them'],
+        ] as const
+      ).map(([label, x, k]) => (
+        <div className="hundred-row" key={k}>
+          <span>{label}</span>
+          <span className="hundred-track" aria-hidden="true">
+            <span className={`hundred-fill ${k}`} style={{ width: `${(100 * x) / top}%` }} />
+          </span>
+          <strong>${Math.round(x).toLocaleString('en-US')}</strong>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function Resume({ session }: { session: Session }) {
+  const v = careerView(session);
+  const running = !session.career!.end;
+  return (
+    <div className="panel resume" data-testid="resume">
+      {v.jobs.map((j, i) => (
+        <div className="resume-job" key={i} data-testid="resume-job">
+          <div className="resume-head">
+            <strong>{j.company}</strong>
+            <span className="small muted nowrap">{running && i === v.jobs.length - 1 ? 'Now' : years(j.quarters)}</span>
+          </div>
+          <div className="small">
+            {j.quarters ? `${jobLine(j)}. ` : 'Just started. '}
+            {running && i === v.jobs.length - 1 ? '' : <span className={j.end === 'fired' ? 'loss' : 'muted'}>{JOB_END[j.end]}.</span>}
+          </div>
+          {j.best ? <div className="small muted">Best call: {j.best.title} ({dollarsDelta(j.best.value)} a share)</div> : null}
+          {j.worst ? <div className="small muted">Worst call: {j.worst.title} ({dollarsDelta(j.worst.value)} a share)</div> : null}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** Your contract and career so far, from the briefing. */
+export function CareerPage({ session, onBack }: { session: Session; onBack: () => void }) {
+  const s = session;
+  const c = s.career!;
+  const board = boardView(s)!;
+  const r = careerReturn(s);
+  const name = standing(s);
+  const elapsed = c.before + s.quarter;
+  return (
+    <>
+      <header className="backbar">
+        <button className="iconbtn" aria-label="Back to briefing" onClick={onBack}>
+          {Icon.back}
+        </button>
+        <div className="small muted">
+          Your career · year {Math.floor(elapsed / 4) + 1} of {CAREER_QUARTERS / 4}
+        </div>
+      </header>
+      <div className="page board">
+        <h1>{s.quarter === c.contract.from ? 'You just signed' : MOOD[board.mood]}</h1>
+        <p>
+          Your contract ends in {years(board.left)}. {s.quarter + board.left >= lengthOf(s) ? 'It is your last: after it you retire.' : 'Then the board renews you or lets you go.'}
+        </p>
+        <h2>How the board sees you today</h2>
+        <Points testid="board-points" start={50} startLabel="Every CEO starts at" lines={board.lines} total={board.score} totalLabel={`Board score (${RENEW_BAR} keeps the job)`} />
+        <h2>What you’re paid</h2>
+        <div className="panel">
+          <Terms c={c.contract} />
+          <Row label="Paid out before this contract">{money(c.earned)}</Row>
+        </div>
+        <h2>Your name with other boards</h2>
+        <p className="small muted" data-testid="standing">
+          {name >= 65 ? 'Any company would talk to you, even one that is winning.' : name >= 45 ? 'Companies that need a change may call at a year-end.' : name >= 30 ? 'Only a company in trouble would call.' : 'Nobody is calling.'} Your name rests on your return over the whole career, your credibility and how your jobs ended.
+        </p>
+        <h2>Your résumé</h2>
+        <Resume session={s} />
+        {r.quarters >= 4 ? (
+          <>
+            <h2>What $100 has become</h2>
+            <Hundred you={100 * r.you} peers={100 * r.peers} />
+          </>
+        ) : null}
+      </div>
+    </>
+  );
+}
+
+/** The end of a career: one score, and how you got there. */
+export function CareerEnd({ session, onReview, onNew }: { session: Session; onReview: () => void; onNew: () => void }) {
+  const v = careerView(session);
+  return (
+    <>
+      <header className="topbar">
+        <div className="name">Your career</div>
+        <div className="when">{years(4 * v.years)}</div>
+      </header>
+      <section className="result">
+        <div className="small muted">Career score, out of 100</div>
+        <div className="score" data-testid="career-score">
+          {v.score}
+        </div>
+        <h1 className="career-title">{v.title}</h1>
+        <p className="story" data-testid="career-verdict">
+          {v.verdict}
+        </p>
+      </section>
+      <div className="page board">
+        <h2>What $100 became</h2>
+        <Hundred you={v.you} peers={v.peers} />
+        <h2>Your résumé</h2>
+        <Resume session={session} />
+        <h2>How the score adds up</h2>
+        <Points testid="career-points" start={45} startLabel="Every career starts at" lines={v.lines} total={v.score} totalLabel="Your score" />
+        <div className="panel">
+          <Row label="What you were paid">{money(v.earned)}</Row>
+        </div>
+      </div>
+      <div className="btn-single stack">
+        <button className="btn btn-primary" onClick={onNew} data-testid="play-again">
+          Start a new career
+        </button>
+        <button className="btn btn-outline" onClick={onReview} data-testid="job-review">
+          Review your last job at {session.state.config.ticker}
+        </button>
+      </div>
+    </>
+  );
+}
+
+export const contractLine = (s: Session): string => {
+  const b = boardView(s)!;
+  return s.quarter === s.career!.contract.from ? `Your contract runs ${years(b.left)}.` : `Your contract ends in ${years(b.left)}. ${MOOD[b.mood]}.`;
+};
+/** The person who came with you, for the welcome. */
+export const cameAlong = (s: Session): string | null => {
+  const e = s.career?.with && s.team.seats[s.career.with];
+  return e ? `${firstName(e)} came with you as ${ROLE_INFO[e.role].title}` : null;
+};
