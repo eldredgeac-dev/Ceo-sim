@@ -32,14 +32,14 @@ And later the same day:
 > leader's unit or function morale, attrition and initiative milestone odds), integrity (bad news surfaces early vs. is hidden until it hits; sets
 > up M9's gray zone), Street cred (hire/exit moves, credibility, keep). Tap a rating to see what it does. Keep careful play at 60–70% wins."
 
-- [ ] Presidents have ratings and traits, run their unit's autopilot, forecast it, and can be promoted to the C-suite.
-- [ ] Rivals come for leaders and key talent more often; morale and retention grants change the odds.
-- [ ] Five programs: sales execution, working capital focus, invest in employees and growth, a company-wide product push, going international.
-- [ ] Priority verticals: ten end markets, up to three bets a year, growth and orders in the briefing.
-- [ ] Wider ranges, hidden variance and surprises, with careful play winning 60–70% of games.
-- [ ] Trait chips you can tap, a flag on a biased forecast, and one line on what morale and talent do.
-- [ ] Talent: its last 8 quarters, what is moving it, and what a point is worth, wherever it appears.
-- [ ] All four ratings matter, the card says what each does, and tapping one explains it.
+- [x] Presidents have ratings and traits, run their unit's autopilot, forecast it, and can be promoted to the C-suite (PR #44).
+- [x] Rivals come for leaders and key talent more often; morale and retention grants change the odds (PR #44).
+- [x] Five programs: sales execution, working capital focus, invest in employees and growth, a company-wide product push, going international (PR #44).
+- [x] Priority verticals: ten end markets, up to three bets a year, growth and orders in the briefing (PR #44).
+- [x] Wider ranges, hidden variance and surprises, with careful play winning 60–70% of games (PR #44).
+- [x] Trait chips you can tap, a flag on a biased forecast, and one line on what morale and talent do (PR #44).
+- [x] Talent: its last 8 quarters, what is moving it, and what a point is worth, wherever it appears (PR #44).
+- [x] All four ratings matter, the card says what each does, and tapping one explains it (PR #44).
 
 ## 2026-12-28: build 3 of 5, a career
 
@@ -99,8 +99,8 @@ Later builds (from the notes, grouping is Claude's; don't start them without Ale
 - [x] Capital allocation: selling stock to fund priorities, buyback timing, dividends, bonds coming due, credit rating. Less detail on pay,
       staffing and headcount by division (build 2, PR #42).
 - [x] A longer game with the career part folded in, more poaching of leaders and talent, a group president for each business (PR #43).
-- [ ] New initiatives (sales execution, working capital, employee growth, company-wide new products, international) and priority verticals
-      that move with the cycle and luck. More uncertainty in choices.
+- [x] New initiatives (sales execution, working capital, employee growth, company-wide new products, international) and priority verticals
+      that move with the cycle and luck. More uncertainty in choices (PR #44).
 - [ ] Quarterly earnings as slides like a real deck (3M as a model), with a logo, a theme and notes on what drove volume. The whole UI to match.
 
 ## 2026-12-26: a venture from the first quarter
