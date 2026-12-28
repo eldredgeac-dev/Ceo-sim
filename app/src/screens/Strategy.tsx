@@ -122,6 +122,8 @@ export function Strategy({ session, onBack, onOrders }: { session: Session; onBa
     () => Object.fromEntries(INITIATIVES.map((d) => [d.id, programCase(s, d.id, unitFor(d), programRead(s, d.id, unitFor(d)).payoff.mid)])),
     [s, units],
   );
+  // Biggest payoff first, set as the screen opens: a row never moves while you look at another unit or start one.
+  const [menu] = useState(() => [...INITIATIVES].sort((a, b) => cases[b.id]!.total - cases[a.id]!.total));
 
   const toggle = (key: 'scale' | 'kill', id: string) =>
     onOrders({ ...o, [key]: o[key].includes(id) ? o[key].filter((x) => x !== id) : [...o[key], id] });
@@ -223,11 +225,11 @@ export function Strategy({ session, onBack, onOrders }: { session: Session; onBa
         <Ventures session={s} onStart={start} />
 
         <h2>The menu</h2>
-        <p className="small muted">The green figure is all the EPS a program should add by the end of your tenure, costs taken off, if it passes its big test. “Risk unknown” means whoever would run it can’t judge the odds: a stronger leader could. A program that pays off uses up half its freshness there: run it again too soon and it finds less.</p>
+        <p className="small muted">Biggest payoff first. The green figure is all the EPS a program should add by the end of your tenure, costs taken off, if it passes its big test. “Risk unknown” means whoever would run it can’t judge the odds: a stronger leader could. A program that pays off uses up half its freshness there: run it again too soon and it finds less.</p>
         {(['unit', 'company'] as const).map((scope) => (
           <Fragment key={scope}>
             <h3 className="menu-group">{scope === 'unit' ? 'In one business' : 'Across the company'}</h3>
-        {INITIATIVES.filter((d) => d.scope === scope).map((d) => {
+        {menu.filter((d) => d.scope === scope).map((d) => {
           const unitId = unitFor(d);
           const why = cannotStart(s, d.id, unitId);
           const cost = planCost(s, d, unitId);

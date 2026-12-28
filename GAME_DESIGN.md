@@ -48,7 +48,7 @@ Every later system plugs into them.
 - Each has an **upfront and a per-quarter cost**, a **duration of 2–8 quarters**, **milestones**, one **gate**
   where it can fail (its failure risk), and an **expected payoff** that lands through the same engine levers as
   everything else (price, volume, share, margin, SG&A, working capital, pipeline, growth). The realized payoff
-  varies around plan, so a completed program usually pays, but not always. Each row of the menu leads with that payoff in EPS. The rivals run programs of their
+  varies around plan, so a completed program usually pays, but not always. Each row of the menu leads with that payoff in EPS, biggest first. The rivals run programs of their
   own (§16), so running programs keeps pace with the peer group; choosing and running them well gets ahead. As they improve, customers
   expect more from you too: each unit you own loses 0.16 pt of gross margin a quarter, leveling off near 1.6 pts (`RIVAL_PRESSURE`).
 - **Gains last (core pass before M5).** A program's margin and SG&A gains stay in the cost structure instead of
@@ -1048,8 +1048,10 @@ From the full report (300 games a player, the same seeds):
   payoff in EPS, so the gap between a good and a poor pick is there to be read.
 - **The CFO's read.** Trust is worth more in the P/E but sinks in over a few quarters (§10). A warning that comes true wins back half the
   credibility you're missing, and a guide cut costs the stock a little less, so calling it right pays.
-- **Smaller changes.** Fix costs more, and wins nothing further after two years. Investing in culture costs 1.1% of revenue. Whole companies
-  ask a slightly lower premium and bring slightly more savings, to make up for the pressure on margins.
+- **Everyone prices the pressure in.** The plan the CFO guides from allows for it, and so do the seller and your executives when a company is
+  for sale. Without that, every quarter looked like bad luck and every deal like a mistake. The CFO's odds were refitted to match.
+- **Smaller changes.** Fix costs more, and wins nothing further after two years. Investing in culture costs 1.1% of revenue. On autopilot,
+  executives act on any option they think beats passing.
 - **Test players.** The careful player now picks programs from the list, as you would; and "no programs" now stops the COO from running any.
 @@RESULT@@
 
