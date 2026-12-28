@@ -357,7 +357,7 @@ describe('(8) the first briefing', () => {
 
   it('trimming the inherited R&D costs some Electronics volume, so it is not a free lunch', () => {
     const s = startNextQuarter(closeQuarter(newSession(9)));
-    const volume = (choice: string) => resolveCards(choose(s, '1-rdOpening', choice)).decisions.extras?.units?.electronics?.volume ?? 0;
+    const volume = (choice: string) => resolveCards({ ...choose(s, '1-rdOpening', choice), calm: true }).decisions.extras?.units?.electronics?.volume ?? 0;
     expect(volume('trim') - volume('pass')).toBeCloseTo(-0.02, 9);
   });
 

@@ -4,6 +4,7 @@
  * choices plus a default; the default is not "nothing happens" but what happens if you let it ride.
  * Many choices schedule a consequence that comes back one to four quarters later (consequences.ts).
  */
+import { moralePull } from './raids';
 import { unitDef } from './units';
 import { industrialCompany as COMPANY } from '../data/industrial';
 import { coreUnits } from '../engine/portfolio';
@@ -534,7 +535,7 @@ export const EVENT_DEFS: Record<string, EventDef> = {
   talentPoach: {
     group: 'event',
     category: 'people',
-    weight: (s) => (moveIn(s.rivals, 'poachTalent', s.quarter - 1) ? 7 : 0.25),
+    weight: (s) => (moveIn(s.rivals, 'poachTalent', s.quarter - 1) ? 9 : 0.35 * moralePull(s.workforce.morale)),
     setup: (s, c, rng) => {
       const m = moveIn(s.rivals, 'poachTalent', s.quarter - 1);
       if (m) {

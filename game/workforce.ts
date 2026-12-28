@@ -122,6 +122,22 @@ export interface WorkforceStats {
   /** Payroll and people costs vs the baseline cost structure ($M this quarter, cash). */
   costDelta: number;
   leavers: number;
+  /** What moved talent this quarter, in quality (0.01 = 1 point). */
+  talent?: TalentMoves;
+}
+
+/** The parts of a quarter's change in talent. */
+export interface TalentMoves {
+  pay: number;
+  culture: number;
+  /** Experienced people walking out, beyond what is normal. */
+  quitting: number;
+  recruiting: number;
+  /** People learning, or losing their edge, back toward what this company is used to. */
+  drift: number;
+  deals: number;
+  /** Cards, programs and an overloaded team. */
+  events: number;
 }
 
 /** Morale effects of this quarter's choices and news, collected while resolving cards. */
@@ -151,6 +167,9 @@ export const headcountOf = (state: CompanyState): number => BASE_HEADCOUNT * (vo
 /** How much of a change in productivity shows up in volume, and in gross margin. */
 const VOLUME_PULL = 0.41;
 const MARGIN_PULL = 0.12;
+
+/** How fast talent moves toward the level pay, culture and recruiting support, a quarter. */
+const SETTLE = 0.05;
 
 const moraleFactor = (m: number) => clamp(1 + 0.004 * (m - 65), 0.85, 1.1);
 
@@ -356,7 +375,16 @@ export function workforceQuarter(wf0: Workforce, ctx: QuarterContext): QuarterRe
   // Talent: people learn and the culture develops them toward a level; attrition above normal takes the
   // experienced ones; new hires come in at what pay and the recruiting machine can attract.
   const settles = wf.base + 0.03 * plan.culture + 0.25 * (wf.payIndex - 1) + 0.1 * (recruiting - 1);
-  wf.quality = clamp(wf.quality + 0.05 * (settles - wf.quality) - 0.4 * (Math.max(0, rate - normal) / 4) + (fx.quality ?? 0), 0.6, 1.25);
+  const moves: TalentMoves = {
+    pay: SETTLE * 0.25 * (wf.payIndex - 1),
+    culture: SETTLE * 0.03 * plan.culture,
+    quitting: -0.4 * (Math.max(0, rate - normal) / 4),
+    recruiting: SETTLE * 0.1 * (recruiting - 1),
+    drift: SETTLE * (wf.base - wf.quality),
+    deals: 0,
+    events: fx.quality ?? 0,
+  };
+  wf.quality = clamp(wf.quality + SETTLE * (settles - wf.quality) + moves.quitting + moves.events, 0.6, 1.25);
 
   // 3. Costs vs the baseline cost structure: pay vs market, bonus vs target, recruiting beyond normal
   //    backfill, and culture and training spend vs standard.
@@ -380,6 +408,7 @@ export function workforceQuarter(wf0: Workforce, ctx: QuarterContext): QuarterRe
     clamp(5 * (eq.hold - 1), -4, 2) +
     4 * plan.culture +
     stock +
+    ex.morale +
     workload -
     wf.layoffMemory +
     (regime === 'recession' ? -3 : regime === 'expansion' ? 1 : 0);
@@ -393,7 +422,11 @@ export function workforceQuarter(wf0: Workforce, ctx: QuarterContext): QuarterRe
 
   // An acquisition brings its own people, at its own talent level (a little below yours).
   const acq = Math.max(0, ctx.acquired ?? 0);
-  if (acq > 0) wf.quality = (wf.quality + acq * 0.95) / (1 + acq);
+  if (acq > 0) {
+    const was = wf.quality;
+    wf.quality = (wf.quality + acq * 0.95) / (1 + acq);
+    moves.deals = wf.quality - was;
+  }
 
   // 6. Equity: expense and vesting.
   let sbc = 0;
@@ -437,6 +470,7 @@ export function workforceQuarter(wf0: Workforce, ctx: QuarterContext): QuarterRe
     payIndex: wf.payIndex,
     costDelta: people + culture,
     leavers,
+    talent: moves,
   };
   return { wf, input, units, stats };
 }
@@ -468,10 +502,10 @@ export function planCost(wf: Workforce, state: CompanyState, quarter: number, pl
 }
 
 /** Where morale and attrition would be in a year on a plan, with no surprises: the plan screen's outlook. */
-export function planOutlook(wf: Workforce, state: CompanyState, quarter: number, plan: AnnualPlan): { morale: number; attrition: number } {
-  let r = workforceQuarter(wf, { state, quarter, newPlan: plan });
-  for (let q = 1; q < 4; q++) r = workforceQuarter(r.wf, { state, quarter: quarter + q });
-  return { morale: r.stats.morale, attrition: r.stats.attrition };
+export function planOutlook(wf: Workforce, state: CompanyState, quarter: number, plan: AnnualPlan, exec?: ExecEffects): { morale: number; attrition: number; quality: number } {
+  let r = workforceQuarter(wf, { state, quarter, newPlan: plan, exec });
+  for (let q = 1; q < 4; q++) r = workforceQuarter(r.wf, { state, quarter: quarter + q, exec });
+  return { morale: r.stats.morale, attrition: r.stats.attrition, quality: r.stats.quality };
 }
 
 const pct1 = (x: number) => `${+(x * 100).toFixed(1)}%`;
@@ -485,4 +519,43 @@ export function planSummary(plan: AnnualPlan, base?: AnnualPlan): string {
   if (!base || plan.refresh !== base.refresh) parts.push(plan.refresh ? 'refresh grant' : 'no refresh');
   if (!base || plan.culture !== base.culture) parts.push(`${CULTURE_LABEL[plan.culture]!.toLowerCase()} culture spend`);
   return parts.length ? parts.join(', ') : 'the CHRO’s plan';
+}
+
+// ------------------------------------------------------------------ what people are worth
+
+/** What talent and morale do to results now, against an ordinary company: a share of sales, and gross margin. */
+export function peopleWorth(quality: number, morale: number): { sales: number; margin: number } {
+  const raw = quality * moraleFactor(morale);
+  const out = raw > 1 ? 1 + 0.5 * (raw - 1) : raw;
+  return { sales: VOLUME_PULL * (out - 1), margin: MARGIN_PULL * (out - 1) };
+}
+
+/** What one more point of talent is worth to this company: half as much once it is better than most. */
+export function pointWorth(wf: Pick<Workforce, 'quality' | 'morale'>): { sales: number; margin: number } {
+  const [a, b] = [peopleWorth(wf.quality, wf.morale), peopleWorth(wf.quality + 0.01, wf.morale)];
+  return { sales: b.sales - a.sales, margin: b.margin - a.margin };
+}
+
+const MOVER: Record<keyof TalentMoves, [up: string, down: string]> = {
+  pay: ['pay above the market', 'pay below the market'],
+  culture: ['culture and training', 'thin culture spending'],
+  quitting: ['', 'good people quitting'],
+  recruiting: ['strong recruiting', 'weak recruiting'],
+  drift: ['people learning on the job', 'newer gains wearing off'],
+  deals: ['the businesses you bought', 'the businesses you bought'],
+  events: ['your people programs and choices', 'recent events and choices'],
+};
+
+/** Talent on the 100 = average scale: the last eight quarters, and what has moved it over the last year. */
+export function talentView(s: { workforce: Workforce; people: WorkforceStats[] }): { now: number; past: number[]; change: number; moving: string; worth: { sales: number; margin: number } } {
+  const past = s.people.slice(-8).map((p) => 100 * p.quality);
+  const year = s.people.slice(-4);
+  const now = 100 * s.workforce.quality;
+  const first = s.people.at(-5) ?? s.people[0];
+  const change = first ? now - 100 * first.quality : 0;
+  const sums = (Object.keys(MOVER) as (keyof TalentMoves)[]).map((k) => ({ k, v: 100 * year.reduce((a, p) => a + (p.talent?.[k] ?? 0), 0) })).sort((a, b) => Math.abs(b.v) - Math.abs(a.v));
+  const say = (x: { k: keyof TalentMoves; v: number }) => `${MOVER[x.k][x.v > 0 ? 0 : 1]} (${x.v > 0 ? '+' : '−'}${Math.abs(x.v).toFixed(1)})`;
+  const top = sums.filter((x) => Math.abs(x.v) >= 0.1).slice(0, 2);
+  const moving = !s.people.length ? 'You’ll see what moves it after your first quarter.' : top.length ? `What’s moving it: ${top.map(say).join(', then ')}.` : 'Holding steady: pay is near the market and few people are quitting.';
+  return { now, past, change, moving, worth: pointWorth(s.workforce) };
 }

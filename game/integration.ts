@@ -60,7 +60,7 @@ export const overBy = (load: number, cap: number) => Math.min(MAX_OVER, Math.max
 export const overload = (s: Session) => overBy(loadAt(s.deals, s.quarter), capacity(s));
 
 /** Extra odds a program fails at its gate: a bolt-on program most, others because the same managers are stretched. */
-export const gateStrain = (defId: string, over: number) => (defId === 'boltOn' ? 0.4 : 0.15) * over;
+export const gateStrain = (defId: string, over: number) => (defId === 'boltOn' ? 0.4 : defId === 'international' ? 0.3 : 0.15) * over;
 /** Share of the planned synergies that never comes. */
 export const synergyShortfall = (over: number) => Math.min(0.8, 0.8 * over);
 /** Odds the integration stumbles (its own card), for a deal of your own or one of a program's small ones. */
@@ -95,6 +95,8 @@ export function integrationDrag(fx: Fx): void {
   talent(fx, -0.01 * over);
   const live = new Set([...s.deals, ...fx.deals].filter((d) => s.quarter - d.quarter < LOAD_QUARTERS).map((d) => d.unitId));
   for (const id of live) {
+    // Offices abroad belong to no single unit.
+    if (!id) continue;
     shock(fx, id, 'marginGain', -0.0025 * over);
     shock(fx, id, 'tempVolume', 0.015 * over);
   }

@@ -3,6 +3,7 @@
  * underwater grants or a lean, cut-back company give them a reason, so a run-down organization sees
  * more of them and a happy one sees the good ones.
  */
+import { BREWING, LEFT_ALONE, troubleOf, WATCH, costText, fixCost, warningText } from './surprises';
 import type { ConsequenceDef } from './consequences';
 import { amt, late, opt, rivalName, setUnitAndRival, unitName, unitShort, view, type EventDef } from './events';
 import { add, later, morale, people, shock, talent, type Fx } from './fx';
@@ -90,6 +91,38 @@ export const PEOPLE_EVENTS: Record<string, EventDef> = {
         morale(fx, -3);
         talent(fx, -0.006);
       }
+    },
+  },
+
+  /** Somebody tells you about trouble while it is still small (surprises.ts). Dealt by its own odds. */
+  earlyWarning: {
+    group: 'event',
+    category: 'supply',
+    weight: () => 0,
+    view: (s, c) => {
+      const t = troubleOf(c.data);
+      const w = warningText(s, c);
+      return view({
+        title: t.title,
+        subtitle: 'Someone told you before it was too late.',
+        headline: `Early warning: ${t.title.toLowerCase()}`,
+        body: `${w.who} asked for ten minutes. “${w.body}” If it goes wrong, it hits in about two quarters.`,
+        question: 'What to do about it',
+        options: [
+          opt('fix', 'Fix it now', t.fix, `${costText(s, c)} now, and it’s over.`),
+          opt('watch', 'Watch it', 'Put a team on it', `${costText(s, c, WATCH.cost)} now. It can still go wrong, but about half as badly.`),
+        ],
+        pass: ['Hope it passes', 'Left alone'],
+        voices: [
+          ['coo', 'Small problems are cheap. That’s the whole reason we want to hear about them.'],
+          ['cfo', 'It’s real money for something that may never happen. But I’ve seen what these cost when they do.'],
+        ],
+      });
+    },
+    apply: (fx, c, choice) => {
+      if (choice === 'fix') return add(fx, 'opex', fixCost(fx.s, c.data ?? 0));
+      if (choice === 'watch') add(fx, 'opex', fixCost(fx.s, c.data ?? 0, WATCH.cost));
+      later(fx, 'trouble', BREWING, LEFT_ALONE, { ...(c.unitId ? { unitId: c.unitId } : {}), data: (c.data ?? 0) + (choice === 'watch' ? 0.5 : 0) });
     },
   },
 

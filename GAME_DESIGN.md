@@ -23,9 +23,9 @@ The risk is building something too deep to actually play. These rules prevent th
 | Rule | How it shows up |
 |---|---|
 | **Delegation** | Every system (people, capital, IR) has an owner exec with an "auto" policy. A strong exec runs it well, a weak one runs it badly. Overriding is optional. |
-| **Cadence** | Quarterly: decision cards, earnings call. **Annual:** the capital plan, the people plan (raise, bonus, equity pool, culture), BU strategy review, board review. Most heavy planning happens 1 out of 4 turns. |
+| **Cadence** | Quarterly: decision cards, earnings call. **Annual:** the capital plan, the people plan (raise, bonus, equity pool, culture), BU strategy review, bets on end markets (§5.4), board review. Most heavy planning happens 1 out of 4 turns. |
 | **Abstraction** | No individual employees and no headcount plan: the company has one morale and one talent level. Individuals exist only in the C-suite and as one president per business. |
-| **Card cap** | Three slots a quarter (an Investor Day, §10, comes on top, once every three years): the **strategy slot** (initiatives, §3a), **one core lever** (pricing, budgets, a bond coming due; capital returns moved to the yearly capital plan in build 2; guidance moved to the earnings call in M2) and **one situation**. Later milestones may raise this, never above 5. Everything else is "Ops Room" (optional). |
+| **Card cap** | Three slots a quarter (an Investor Day, §10, comes on top, once every three years): the **strategy slot** (initiatives, §3a), **one core lever** (pricing, budgets, a bond coming due; capital returns moved to the yearly capital plan in build 2; guidance moved to the earnings call in M2) and **one situation**. The yearly bets are drafted for you and run unless you change them. An early warning (§9.4) takes the situation slot. Later milestones may raise this, never above 5. Everything else is "Ops Room" (optional). |
 | **Progressive unlock** | Startup/small cap: 1–2 BUs, no bonds, no activists. Mid cap: bond market, tuck-in M&A, credit rating. Large cap: activists, big M&A, spin-offs, the full analyst roster. |
 | **Kill test** | If playtesting shows a system rarely changes decisions, it gets merged or cut. |
 
@@ -39,10 +39,12 @@ Every later system plugs into them.
 
 ### Strategic initiatives (the proactive layer)
 
-- A **Strategy screen** with a menu of 12 multi-quarter programs: pricing excellence, lean ops / 80-20
+- A **Strategy screen** with a menu of 16 multi-quarter programs, split into *In one business* and *Across the company*: pricing excellence, lean ops / 80-20
   simplification, a new product push in a chosen unit, entering a new region, sales force expansion,
-  digital/IT modernization, a cost reset, a working-capital program, a bolt-on M&A program, an R&D platform bet,
-  plant automation and a customer experience program.
+  digital/IT modernization, a cost reset, a working capital focus, a bolt-on M&A program, an R&D platform bet,
+  plant automation, a customer experience program, sales execution, investing in employees and growth, a company-wide product push
+  and international expansion. The last three company-wide ones overlap a unit program (sales, product, region): running one leaves its
+  twin 70% fresh. Going abroad also adds 35 to the integration load, and strain raises its odds of failing.
 - Each has an **upfront and a per-quarter cost**, a **duration of 2–8 quarters**, **milestones**, one **gate**
   where it can fail (its failure risk), and an **expected payoff** that lands through the same engine levers as
   everything else (price, volume, share, margin, SG&A, working capital, pipeline, growth). The realized payoff
@@ -322,6 +324,22 @@ offers three at a time, in its own order. A venture takes a management slot, and
   own line ("from new units") for as long as there is no year ago to compare with.
 - **Known limits:** rivals never launch new units, and events never hit yours. Market share per unit is still to come.
 
+### 5.4 Priority markets (as built)
+
+Your units sell into ten end markets (`data/markets.ts`, `game/markets.ts`): data centers, aerospace & defense, semiconductors, automotive
+electrification, energy & grid, industrial automation, worker safety, general industrial, consumer & home, construction & roofing.
+
+- **Each has its own growth**: a usual rate, a cycle tied to the economy, noise and the odd shock with a headline. Construction and consumer
+  feel interest rates. Aerospace runs its own seven-year cycle. Chips and data centers boom and swing the most. A unit grows with the markets it
+  sells to, and its mix drifts toward the ones that grow. Rivals sell into the same markets, without bets.
+- **Every first quarter you bet on up to three.** R&D, sales and capex lean toward the units that sell there, you win some share, and the
+  market's ups and downs reach you harder. The rest gets a little less. One bet gets the whole push, two get 75% each, three 60%. The push
+  builds over about a year and fades when you stop.
+- **What you see:** the usual year, last year, the order book now, your sales there and what a bet looks worth. Orders are a real lead on next
+  quarter, not a promise. The CMO drafts the bets, bias included, and the draft runs unless you change it. The briefing shows growth and
+  orders for your bets and your biggest markets.
+- **Balance:** a careful pick is worth about a point a year over no bets. No fixed list beats reading the numbers in most games.
+
 ## 6. Workforce, morale and retention
 
 ### 6.1 One people plan (as built, build 2)
@@ -339,6 +357,9 @@ the business, and is one number on the scoreboard.
   - **Attrition** = the normal rate × morale × pay × equity hold × the job market. Leavers cost recruiting time and money.
   - **Talent** drains when attrition runs above normal, and rises slowly with good pay and culture spend. It drives sales, margin and how well
     programs go, with gains above a normal team halved. Each game starts within 3% of average.
+- **Talent explains itself.** Wherever it appears it shows the last eight quarters, one line on what is moving it (pay against the market,
+  culture and training, good people quitting, businesses you bought) and what one more point is worth in sales and gross margin. The people
+  plan says in one line what morale and talent will be worth in sales, margin and quitting.
 - **Culture is the slow lever.** Lean saves money at once. Morale, talent and the back office then slide, and the cards that come with that
   (cyber, IT outage, weak controls) turn up more. Investing costs 0.85% of revenue a year and pays back over years.
 - **Equity**: grants vest over 3 years, expensed straight-line as SBC (non-cash, inside adjusted EPS) and issued as shares. A grant's hold
@@ -513,10 +534,15 @@ marks autopilot calls with the exec who made them.
 
 ### 9.2 Group presidents (as built, build 3)
 
-One runs each business (`game/presidents.ts`). They have a skill (shown as a range that narrows with time), a style, loyalty and pay.
-They don't speak on cards or forecast, so they add two things to read per unit and no new weekly work.
+One runs each business (`game/presidents.ts`). They have a style, loyalty and pay.
+They have the same four ratings and the traits executives have (§9.4).
 
-- **Skill** moves the unit's growth and gross margin: each 10 points from 60 is worth about 0.15 points of growth a year and 0.1 of margin.
+- **They run the unit.** They draft its posture each year (it runs unless you change it), decide its cards when you leave them alone, and say
+  what they would choose on the card. Each quarter they forecast the unit's sales as a range, and the Team tab keeps the score.
+- **They can be promoted** to any C-suite seat, from the Team tab or the hiring screen. No signing fee, you already know their ratings, and it
+  lifts their loyalty; whoever held the seat leaves, and the deputy takes over the unit.
+- **Retention grants** (a year's pay) lift loyalty by 25 and mostly keep rivals away for two years. Executives' grants do the same.
+- **Competence** moves the unit's growth and gross margin: each 10 points from 60 is worth about 0.15 points of growth a year and 0.1 of margin.
 - **Style** decides which posture gets the best out of them: a **grower** on Invest (+0.3 points of growth), an **operator** on Maintain
   or Harvest (+0.2 of margin), a **fixer** on Fix (+0.35 of margin). The unit review says whether the posture suits them.
 - The effect builds like a posture's. A new president needs two quarters before anything shows.
@@ -525,12 +551,33 @@ They don't speak on cards or forecast, so they add two things to read per unit a
 
 ### 9.3 Poaching, both ways (as built, build 3)
 
-- **They come for yours.** From Y1 Q4, at most once every six quarters, a rival may make an offer to an executive or a group president
-  (`game/raids.ts`). Good and unhappy people draw most of the calls, and a weak stock draws more. You **match it** (1.5 years' pay now and 25% more
+- **They come for yours.** From Y1 Q4, at most once a year, a rival may make an offer to an executive or a group president
+  (`game/raids.ts`). Good and unhappy people draw most of the calls; a weak stock and low morale draw more, and high morale fewer. Rivals also hire away key people below the top more often when morale is low. You **match it** (1.5 years' pay now and 25% more
   for good, and they stay), **make your case** (free; the card shows the odds, which rest on loyalty) or **let them go**. A president's
   deputy steps up; an executive's seat sits empty until you hire. Either way some volume leaves with them. The CHRO is never a target.
 - **You go for theirs.** About half the time an executive opening has a fourth candidate who holds that seat at a rival: better, dearer
   and a year's pay to sign. A rival you take someone from calls your people more often for six quarters.
+
+### 9.4 Ratings, traits and surprises (as built)
+
+**Every rating does a job, and the card says which.** Tap a rating or a trait to read it in full (`game/leaders.ts`).
+
+| Rating | What it does |
+|---|---|
+| Competence | How close forecasts land, whether hidden risks are seen (55 or more), how well they run what you leave to them |
+| Leadership | Their people's morale and quitting, and the odds that programs they run fail at the gate |
+| Integrity | Whether trouble on their watch reaches you early or stays hidden until it hits; how far their traits bend a forecast. Sets up M9 |
+| Street cred | The stock's move when they leave or join, and a little credibility with a hire |
+
+**A biased forecast is flagged by name** when its author's traits bend it enough to matter: "Tomás is a Visionary: this growth number likely
+runs high" (`game/reads.ts`). Strong, honest people lean too little to flag.
+
+**Trouble and luck** (`game/surprises.ts`). About one quarter in six something starts to go wrong in someone's area. An honest leader brings
+it to you two quarters early as a card: fix it, watch it (cheaper, and it hits half as hard) or hope. A less honest one says nothing, and you
+read about it when it lands, with their name on it. The Team tab keeps count. About one quarter in ten something goes right for no reason.
+
+**Outcomes vary** (`game/scatter.ts`). A choice's real effect lands above or below its forecast by hidden luck fixed by the seed. The ranges
+you see include it. Replays are exact.
 
 ## 10. The Street
 
@@ -697,6 +744,7 @@ Channel stuffing, aggressive accounting estimates, deferred maintenance capex, c
 | M8 | Tech, staples and bank sectors | |
 | M9 | Activists, takeovers, gray zone | |
 | **Build 3** | Career, group presidents, poaching | *Built* (§4, §9.2, §9.3) |
+| **Business first 3** | Presidents who lead, end markets, more doubt | *Built* (§5.4, §9.2 to §9.4) |
 | M10 | Persistent skills + Founder mode | |
 | M11 | Balance pass + polish | |
 
@@ -973,6 +1021,13 @@ From the full report (300 games a player, the same seeds):
   and the share of games won (64%) didn't move, so nothing was retuned.
 - **Rivals over ten years.** Some used to go broke or pile up years of cash. A rival whose EBITDA margin falls under 10% now cuts costs, and one
   with spare cash past 0.75 times EBITDA buys back stock.
+
+### Presidents who lead, markets and doubt, build 3 of 5 (Dec 2026)
+
+- Presidents run their units and can be promoted (§9.2), ten end markets to bet on (§5.4), four new programs (§3a), and trouble, luck and wider
+  outcomes (§9.4).
+- **Fixed on the way:** leadership was meant to move morale, but the number was worked out and never used. It counts now.
+- **Balance.** BALANCE_LINE
 
 ## 17. Open questions
 - Working title: *The Street*, *Beat & Raise* or *Consensus*?

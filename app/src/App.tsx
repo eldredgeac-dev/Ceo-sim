@@ -27,6 +27,8 @@ import { CompanyTab, DecisionsTab, StreetTab } from './screens/Tabs';
 import { HirePresident } from './components/Presidents';
 import { Board, CareerEnd, CareerPage } from './screens/Career';
 import { Hire, TeamTab } from './screens/Team';
+import { Markets } from './screens/Markets';
+import { setBets } from '../../game/session';
 import { Start, TenureReview } from './screens/StartEnd';
 
 type View =
@@ -37,7 +39,7 @@ type View =
   | { kind: 'strategy'; from: Tab }
   | { kind: 'plan'; from: Tab }
   | { kind: 'capital'; from: Tab }
-  | { kind: 'hire'; role: Role }
+  | { kind: 'hire'; role: Role; from?: Tab }
   | { kind: 'president'; unitId: string }
   | { kind: 'career'; from: Tab }
   | { kind: 'board' }
@@ -45,6 +47,7 @@ type View =
   | { kind: 'call' }
   | { kind: 'bridges' }
   | { kind: 'units'; from: Tab }
+  | { kind: 'markets'; from: Tab }
   | { kind: 'day'; from: Tab }
   | { kind: 'deal'; from: Tab }
   | { kind: 'launch'; from: Tab }
@@ -157,13 +160,13 @@ export function App() {
           <Hire
             session={s}
             role={view.role}
-            onBack={() => go({ kind: 'main', tab: 'team' })}
+            onBack={() => go({ kind: 'main', tab: view.from ?? 'team' })}
             onPick={(id) => {
               const hire = { ...s.teamOrders.hire };
               if (id) hire[view.role] = id;
               else delete hire[view.role];
               update(setTeamOrders(s, { ...s.teamOrders, hire, fire: s.teamOrders.fire.filter((r) => r !== view.role) }));
-              go({ kind: 'main', tab: 'team' });
+              go({ kind: 'main', tab: view.from ?? 'team' });
             }}
           />
         </div>
@@ -206,6 +209,19 @@ export function App() {
       return (
         <div className="screen">
           <UnitReview session={s} onBack={() => go({ kind: 'main', tab: view.from })} onSet={(id, p) => update(setPosture(s, id, p))} onSession={update} />
+        </div>
+      );
+    case 'markets':
+      return (
+        <div className="screen">
+          <Markets
+            session={s}
+            onBack={() => go({ kind: 'main', tab: view.from })}
+            onSet={(bets) => {
+              update(setBets(s, bets));
+              go({ kind: 'main', tab: view.from });
+            }}
+          />
         </div>
       );
     case 'day':
@@ -360,11 +376,12 @@ export function App() {
       const openUnits = () => go({ kind: 'units', from: view.tab });
       const openDeal = () => go({ kind: 'deal', from: view.tab });
       const openLaunch = () => go({ kind: 'launch', from: view.tab });
+      const openMarkets = () => go({ kind: 'markets', from: view.tab });
       const openDay = () => go({ kind: 'day', from: view.tab });
       return (
         <div className="screen">
-          {view.tab === 'briefing' && <Briefing session={s} onOpenCard={open} onOpenStrategy={openStrategy} onOpenPlan={openPlan} onOpenUnits={openUnits} onOpenDay={openDay} onOpenDeal={openDeal} onOpenLaunch={openLaunch} onOpenCapital={openCapital} onOpenCareer={() => go({ kind: 'career', from: view.tab })} onCheck={check} onClose={closeTheQuarter} />}
-          {view.tab === 'decisions' && <DecisionsTab session={s} onOpenCard={open} onOpenStrategy={openStrategy} onOpenPlan={openPlan} onOpenUnits={openUnits} onOpenDay={openDay} onOpenDeal={openDeal} onOpenLaunch={openLaunch} onOpenCapital={openCapital} onCheck={check} />}
+          {view.tab === 'briefing' && <Briefing session={s} onHire={(role) => go({ kind: 'hire', role, from: 'briefing' })} onOpenCard={open} onOpenStrategy={openStrategy} onOpenPlan={openPlan} onOpenUnits={openUnits} onOpenDay={openDay} onOpenDeal={openDeal} onOpenLaunch={openLaunch} onOpenCapital={openCapital} onOpenMarkets={openMarkets} onOpenCareer={() => go({ kind: 'career', from: view.tab })} onCheck={check} onClose={closeTheQuarter} />}
+          {view.tab === 'decisions' && <DecisionsTab session={s} onOpenCard={open} onOpenStrategy={openStrategy} onOpenPlan={openPlan} onOpenUnits={openUnits} onOpenDay={openDay} onOpenDeal={openDeal} onOpenLaunch={openLaunch} onOpenCapital={openCapital} onOpenMarkets={openMarkets} onCheck={check} />}
           {view.tab === 'company' && <CompanyTab session={s} onOpenUnits={openUnits} onOpenBridges={() => go({ kind: 'bridges' })} />}
           {view.tab === 'street' && <StreetTab session={s} />}
           {view.tab === 'team' && (

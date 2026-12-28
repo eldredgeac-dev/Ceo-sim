@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import type { Session } from '../../../game/session';
-import { lengthOf, isPlanQuarter, planCalls, resolveCards, streetSetup } from '../../../game/session';
+import { emptySeats, lengthOf, isPlanQuarter, planCalls, resolveCards, streetSetup } from '../../../game/session';
 import { planSummary, samePlan } from '../../../game/workforce';
 import { cardView, categoryOf, choiceSummary, isCore } from '../../../game/cards';
 import { CATEGORY_LABEL } from '../../../game/events';
@@ -18,6 +18,9 @@ import { Icon } from '../components/bits';
 import { oddsText } from '../components/Ventures';
 import { DealLink } from '../components/DealLink';
 import { isVenture, readyVenture } from '../../../game/ventures';
+import { ROLE_INFO, candidates, type Role } from '../../../game/execs';
+import { MarketLink, MarketTable } from './Markets';
+import { TalentNote } from '../components/Talent';
 import { CapitalLink } from '../components/Capital';
 import type { CapitalCheck } from '../../../game/allocation';
 import { LaunchLink } from '../components/LaunchLink';
@@ -36,6 +39,8 @@ const TEST_ID: Record<NewsLine['tag'], string> = {
   Deals: 'deal-news',
   Capital: 'capital-news',
   Board: 'board-news',
+  Markets: 'headline',
+  Luck: 'headline',
 };
 
 /** Day one at a company you were hired away to. */
@@ -68,6 +73,8 @@ export function Briefing({
   onOpenDeal,
   onOpenLaunch,
   onOpenCapital,
+  onOpenMarkets,
+  onHire,
   onOpenCareer,
   onCheck,
   onClose,
@@ -81,6 +88,8 @@ export function Briefing({
   onOpenDeal: () => void;
   onOpenLaunch: () => void;
   onOpenCapital: () => void;
+  onOpenMarkets: () => void;
+  onHire: (role: Role) => void;
   onOpenCareer: () => void;
   onCheck: (c: CapitalCheck) => void;
   onClose: () => void;
@@ -149,6 +158,22 @@ export function Briefing({
           <h2>Your decisions</h2>
           <div className="small muted">The rest go to your execs</div>
         </div>
+        {emptySeats(s).map((r) => {
+          const hire = s.teamOrders.hire[r];
+          const name = hire ? candidates(s, r).find((c) => c.id === hire)?.name : undefined;
+          return (
+            <button className={`card-link${name ? ' done' : ''}`} key={r} onClick={() => onHire(r)} data-testid="hire-card">
+              <div>
+                <div className="t">
+                  <span className="tag-cat people">Empty seat</span>
+                  Hire a {ROLE_INFO[r].title}
+                </div>
+                <div className="s">{name ? `${name} joins next quarter` : 'Leave it, and the CHRO picks someone'}</div>
+              </div>
+              {name ? Icon.check : Icon.chevron}
+            </button>
+          );
+        })}
         {dayOpen(s) ? (
           <button className={`card-link${s.dayPicks.length ? ' done' : ''}`} onClick={onOpenDay} data-testid="day-card">
             <div>
@@ -176,6 +201,7 @@ export function Briefing({
             {samePostures(s.postures, posturesOf(s.book)) ? Icon.chevron : Icon.check}
           </button>
         ) : null}
+        <MarketLink session={s} onOpen={onOpenMarkets} />
         <CapitalLink session={s} onOpen={onOpenCapital} onCheck={onCheck} />
         {needs.length ? (
           <button className={`card-link${s.plan !== s.planDefault ? ' done' : ''}`} onClick={onOpenPlan} data-testid="plan-card">
@@ -270,6 +296,11 @@ export function Briefing({
           <div className="stat-value">{Math.round(100 * s.workforce.quality)}</div>
         </div>
       </section>
+      <section className="decisions talent-block" aria-label="Talent">
+        <TalentNote session={s} bare />
+      </section>
+
+      <MarketTable session={s} onOpen={onOpenMarkets} />
 
       <section className="decisions" aria-label="Strategic initiatives">
         <div className="section-head">

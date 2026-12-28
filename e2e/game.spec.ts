@@ -157,7 +157,7 @@ test('a decision card previews its effect and records the choice', async ({ page
   const first = page.getByTestId('decision-card').first();
   const title = (await first.locator('.t').textContent())!;
   await first.click();
-  await expect(page.getByText('Decision 4 of 4')).toBeVisible();
+  await expect(page.getByText('Decision 5 of 5')).toBeVisible();
   await expect(page.getByTestId('impact')).toContainText('EPS, next 4 quarters');
   await expect(page.getByTestId('impact')).not.toContainText('Street reaction');
   await expect(page.getByTestId('tradeoff')).toContainText('3 years');
@@ -442,8 +442,8 @@ test('the strategy slot starts an initiative, the briefing tracks it, and the re
   await start(page, 5);
   await page.getByTestId('strategy-card').click();
   await expect(page.getByRole('heading', { name: 'Strategy' })).toBeVisible();
-  await expect(page.getByTestId('strategy-menu-item')).toHaveCount(12);
-  await expect(page.getByTestId('program-case')).toHaveCount(12);
+  await expect(page.getByTestId('strategy-menu-item')).toHaveCount(16);
+  await expect(page.getByTestId('program-case')).toHaveCount(16);
   await expect(page.getByTestId('program-case').first()).toContainText(/By |Not within your tenure/);
   const pricing = page.getByTestId('strategy-menu-item').filter({ hasText: 'Pricing excellence' });
   await pricing.locator('summary').click();
@@ -472,7 +472,7 @@ test('Investor Day: targets with the CFO’s odds, then tracked on the briefing 
   await expect(page.getByTestId('day-card')).toHaveCount(0);
   await page.getByTestId('strategy-card').click();
   await expect(page.getByTestId('integration-meter')).toContainText('Integration load');
-  await expect(page.getByTestId('freshness')).toHaveCount(12);
+  await expect(page.getByTestId('freshness')).toHaveCount(16);
   await expect(page.getByTestId('freshness').first()).toContainText('100% fresh');
   await page.getByRole('button', { name: 'Back to briefing' }).click();
   for (let q = 0; q < 4; q++) await playQuarter(page);
@@ -592,7 +592,9 @@ test('the Team tab shows six execs; a hire from the market joins the next quarte
   await noSideways(page);
   const cmo = page.locator('[data-testid=exec-card][data-role=cmo]');
   await cmo.getByTestId('replace').click();
-  expect([3, 4]).toContain(await page.getByTestId('candidate').count());
+  // Three from the market, sometimes a rival’s, and your three group presidents.
+  expect([6, 7]).toContain(await page.getByTestId('candidate').count());
+  await expect(page.getByTestId('promote-note')).toHaveCount(3);
   await noSideways(page);
   const name = (await page.getByTestId('candidate').first().locator('.n').textContent())!;
   await page.getByTestId('hire').first().click();
@@ -607,7 +609,7 @@ test('the Team tab shows six execs; a hire from the market joins the next quarte
 });
 
 test('the Team tab shows each exec’s forecast against what happened, and the results name autopilot calls', async ({ page }) => {
-  await start(page, 8); // a world where the COO acts on an undecided card in Q1
+  await start(page, 26); // a world where an exec acts on an undecided card in Q1
 
   await page.getByTestId('close-quarter').click();
   await throughCall(page);
@@ -864,4 +866,39 @@ test('a venture’s trial: test now, keep to the plan or pay for one more quarte
   await expect(page.getByTestId('initiative-progress').filter({ hasText: 'Battery' })).toContainText('of 7 qtrs');
   await playQuarter(page);
   await expect(page.getByTestId('trial-card')).toHaveCount(0);
+});
+
+test('markets: take a bet off, lock it in, and the briefing marks your bets', async ({ page }) => {
+  await start(page);
+  await page.getByTestId('markets-card').click();
+  const on = page.getByTestId('bet').filter({ hasText: 'Betting' });
+  const n = await on.count();
+  expect(n).toBeGreaterThan(0);
+  await on.first().click();
+  await expect(on).toHaveCount(n - 1);
+  await noSideways(page);
+  await page.getByTestId('bets-lock').click();
+  await expect(page.getByTestId('markets-card')).toContainText('Your bets');
+  await playQuarter(page);
+  await expect(page.getByTestId('market-row')).toHaveCount(5);
+  await expect(page.getByTestId('market-table').getByText('Bet', { exact: true })).toHaveCount(n - 1);
+  await expect(page.getByTestId('talent')).toContainText('One more point adds');
+});
+
+test('leaders: tapping a rating or a trait explains it; a president can be promoted and kept', async ({ page }) => {
+  await start(page);
+  await page.getByRole('navigation', { name: 'Sections' }).getByRole('button', { name: 'Team' }).click();
+  const card = page.getByTestId('president-card').first();
+  await expect(card.getByTestId('rating')).toHaveCount(4);
+  await card.locator('[data-rating=integrity]').click();
+  await expect(card.getByTestId('rating-note')).toContainText('two quarters early');
+  await card.getByTestId('trait').first().click();
+  await expect(card.getByTestId('trait-note')).toBeVisible();
+  await card.getByTestId('retain-president').click();
+  await expect(card).toContainText('Retention grant');
+  await card.getByTestId('promote').click();
+  await card.getByRole('button', { name: 'COO' }).click();
+  await expect(card.getByTestId('pending-promotion')).toContainText('becomes your COO');
+  await expect(page.locator('[data-testid=exec-card][data-role=coo]').getByTestId('pending-hire')).toContainText('Promoting');
+  await noSideways(page);
 });

@@ -8,7 +8,9 @@
 import { industrialCompany as COMPANY } from '../data/industrial';
 import { Rng } from '../engine/rng';
 import { clamp, netDebt, ttmEbitda } from '../engine/metrics';
-import { add, price, shock, type Fx, type Pending } from './fx';
+import { add, morale, price, shock, talent, type Fx, type Pending } from './fx';
+import { PROGRAM_ROLE } from './reads';
+import { gateFactor, programLeader } from './leaders';
 import { midSentence, money, quarterTag } from './format';
 import type { Session } from './session';
 import type { Role } from './execs';
@@ -123,6 +125,10 @@ const unitRev = (s: Session, id?: string) => 4 * (s.state.units.find((u) => u.id
 /** A unit program's cost scales with the unit it targets: a small unit is cheaper to change, but not in proportion. */
 export const unitCostScale = (s: Session, id?: string) => (id ? 0.25 + (0.75 * COMPANY.units.length * unitRev(s, id)) / Math.max(1, totalRevenue(s)) : 1);
 const units = (a: Initiative) => (a.unitId ? [a.unitId] : COMPANY.units.map((u) => u.id));
+/** The units a program reaches that you still own. */
+const held = (s: Session, a: Initiative) => (a.unitId ? [a.unitId] : s.state.units.filter((u) => !u.gone).map((u) => u.id));
+/** Integration load the offices of an international expansion add. */
+export const ABROAD_LOAD = 35;
 const pts = (x: number) => `${(x * 100).toFixed(1)} pt`;
 const leverage = (s: Session) => (ttmEbitda(s.state) > 0 ? netDebt(s.state) / ttmEbitda(s.state) : 0);
 
@@ -294,7 +300,7 @@ export const INITIATIVES: InitiativeDef[] = [
     scope: 'company',
     duration: 3,
     upfront: 0,
-    perQuarter: 5,
+    perQuarter: 3,
     risk: 0.1,
     milestones: [
       { at: 0, text: 'Restructuring announced' },
@@ -313,8 +319,8 @@ export const INITIATIVES: InitiativeDef[] = [
   },
   {
     id: 'workingCapital',
-    name: 'Working-capital program',
-    blurb: 'Tighter terms, vendor-managed inventory, fewer stocking points.',
+    name: 'Working capital focus',
+    blurb: 'Collect sooner, pay on time instead of early, and stop storing what doesn’t sell.',
     scope: 'company',
     duration: 4,
     upfront: 4,
@@ -438,6 +444,114 @@ export const INITIATIVES: InitiativeDef[] = [
       }
     },
   },
+  {
+    id: 'salesExecution',
+    name: 'Sales execution',
+    blurb: 'One pipeline, one pay plan and one forecast for every sales team in the company.',
+    scope: 'company',
+    duration: 3,
+    upfront: 6,
+    perQuarter: 9,
+    risk: 0.15,
+    milestones: [
+      { at: 0, text: 'Every deal in one pipeline' },
+      { at: 1, text: 'New pay plan accepted', gate: true },
+      { at: 2, text: 'Win rates up' },
+    ],
+    payoff: (s) => `About +0.7% volume in every unit (${money(0.007 * totalRevenue(s))} a year) and a lasting ${pts(0.0008)} off selling costs. Quick, and it fades from the menu for a while.`,
+    failure: 'Your best reps fight the new pay plan, and some leave.',
+    effects: (fx, a, k, m) => {
+      if (k !== 2) return;
+      for (const u of held(fx.s, a)) {
+        shock(fx, u, 'volume', 0.003 * m);
+        shock(fx, u, 'shareLoss', -0.006 * m);
+        shock(fx, u, 'sgaGain', -0.0008 * m);
+      }
+    },
+    onFail: (fx, a) => {
+      morale(fx, -1);
+      for (const u of held(fx.s, a)) shock(fx, u, 'volume', -0.002);
+    },
+  },
+  {
+    id: 'investPeople',
+    name: 'Invest in employees and growth',
+    blurb: 'Training, career paths and better first-line managers, paid for up front.',
+    scope: 'company',
+    duration: 5,
+    upfront: 4,
+    perQuarter: 9,
+    risk: 0.12,
+    milestones: [
+      { at: 1, text: 'First managers trained' },
+      { at: 2, text: 'Plants sign on', gate: true },
+      { at: 4, text: 'Career paths open to everyone' },
+    ],
+    payoff: () => 'About +4 points of talent and +5 morale by the end, so fewer people quit, plus a little faster growth in every unit.',
+    failure: 'The plants never free people up for it. Everyone remembers the posters.',
+    effects: (fx, a, k, m) => {
+      if (k >= 1) talent(fx, 0.01 * m);
+      if (k === 1 || k === 4) morale(fx, 2.5 * m);
+      if (k === 4) for (const u of held(fx.s, a)) shock(fx, u, 'trend', 0.0025 * m);
+    },
+    onFail: (fx) => morale(fx, -2),
+  },
+  {
+    id: 'productWave',
+    name: 'Company-wide product push',
+    blurb: 'Every unit takes its best idea to market at the same time, with one launch team.',
+    scope: 'company',
+    duration: 7,
+    upfront: 16,
+    perQuarter: 19,
+    risk: 0.32,
+    milestones: [
+      { at: 1, text: 'One idea picked per unit' },
+      { at: 4, text: 'Prototypes pass field trials', gate: true },
+      { at: 6, text: 'Launch in every unit' },
+    ],
+    payoff: (s) => `About +1.7% volume in every unit at launch (${money(0.017 * totalRevenue(s))} a year) and faster growth after.`,
+    failure: 'Too many launches, one launch team. The trials fail and the labs fall behind.',
+    effects: (fx, a, k, m) => {
+      for (const u of held(fx.s, a)) {
+        if (k < 6) shock(fx, u, 'pipeline', 0.02);
+        else {
+          shock(fx, u, 'volume', 0.017 * m);
+          shock(fx, u, 'trend', 0.0028 * m);
+        }
+      }
+    },
+    onFail: (fx, a) => {
+      for (const u of held(fx.s, a)) shock(fx, u, 'pipeline', -0.06);
+    },
+  },
+  {
+    id: 'international',
+    name: 'International expansion',
+    blurb: 'Regional headquarters and local sales teams on three continents, for every unit.',
+    scope: 'company',
+    duration: 8,
+    upfront: 16,
+    perQuarter: 11,
+    capex: { at: 2, amount: 90 },
+    risk: 0.3,
+    milestones: [
+      { at: 1, text: 'Three countries chosen' },
+      { at: 3, text: 'Local leaders hired and first orders in', gate: true },
+      { at: 4, text: 'Regional offices open' },
+      { at: 7, text: 'Every unit selling abroad' },
+    ],
+    payoff: (s) => `About +1.9% volume in every unit (${money(0.019 * totalRevenue(s))} a year) in faster-growing markets. The new offices take about ${ABROAD_LOAD} of integration load, as a small deal does.`,
+    failure: 'The first country never gets past pilot orders. You close the offices.',
+    effects: (fx, a, k, m) => {
+      if (k === 4) fx.deals.push({ quarter: fx.s.quarter, unitId: '', price: 0, revenue: 0, load: ABROAD_LOAD });
+      if (k !== 7) return;
+      for (const u of held(fx.s, a)) {
+        shock(fx, u, 'volume', 0.019 * m);
+        shock(fx, u, 'trend', 0.003 * m);
+      }
+    },
+  },
 ];
 
 export const INITIATIVE_DEFS: Record<string, InitiativeDef> = Object.fromEntries([...INITIATIVES, ...VENTURES].map((d) => [d.id, d]));
@@ -466,9 +580,12 @@ export const initiativeId = (quarter: number, defId: string, unitId?: string) =>
 const boltRevenue = (s: Session, unitId: string, fresh = 1) => Math.round((0.03 * unitRev(s, unitId) * fresh) / 5) * 5;
 export const boltLoad = (s: Session, unitId: string) => dealLoad(s, boltRevenue(s, unitId, freshness(s.initiatives, 'boltOn', unitId, s.quarter).now));
 
+const FIRST_PROGRAMS = 12;
 /** Pre-drawn luck for an initiative started this quarter. */
 function drawLuck(seed: number, quarter: number, defId: string, unitId?: string): { roll: number; luck: number } {
-  const di = isVenture(defId) ? INITIATIVES.length + VENTURES.findIndex((d) => d.id === defId) : INITIATIVES.findIndex((d) => d.id === defId);
+  // Programs added later draw from places of their own, so older ones keep their luck.
+  const place = INITIATIVES.findIndex((d) => d.id === defId);
+  const di = isVenture(defId) ? FIRST_PROGRAMS + VENTURES.findIndex((d) => d.id === defId) : place < FIRST_PROGRAMS ? place : 100 + place;
   const core = COMPANY.units.findIndex((u) => u.id === unitId);
   const ui = !unitId ? 0 : core >= 0 ? core + 1 : 4 + VENTURES.findIndex((d) => d.id === `venture-${unitId}`);
   const rng = new Rng(seed * 31337 + quarter * 1013 + di * 71 + ui * 7 + 3);
@@ -511,6 +628,9 @@ export function withOrders(s: Session): Initiative[] {
 
 /** A program that pays off uses up this much of its freshness: the easy gains are gone. */
 export const FRESH_USED = 0.5;
+/** What its company-wide (or one-unit) twin leaves of it. */
+export const KIN_USED = 0.7;
+export const KIN: Record<string, string> = { sales: 'salesExecution', salesExecution: 'sales', product: 'productWave', productWave: 'product', region: 'international', international: 'region' };
 /** Quarters for a used program to be fully fresh again. */
 export const FRESH_QUARTERS = 10;
 
@@ -520,12 +640,19 @@ export const FRESH_QUARTERS = 10;
  * A program that failed or was killed found nothing, so it uses nothing up.
  */
 export function freshness(list: Initiative[], defId: string, unitId: string | undefined, quarter: number): { now: number; fullAt: number | null } {
-  const last = list.filter((a) => a.status === 'done' && a.defId === defId && a.unitId === unitId).sort((a, b) => b.ended! - a.ended!)[0];
-  if (!last) return { now: 1, fullAt: null };
-  const level = FRESH_USED * (last.fresh ?? 1);
-  const from = last.ended! + 1;
-  const now = Math.min(1, level + ((1 - level) * Math.max(0, quarter - from)) / FRESH_QUARTERS);
-  return { now, fullAt: now < 1 ? from + FRESH_QUARTERS : null };
+  let out: { now: number; fullAt: number | null } = { now: 1, fullAt: null };
+  const latest = (hit: (a: Initiative) => boolean) => list.filter((a) => a.status === 'done' && hit(a)).sort((a, b) => b.ended! - a.ended!)[0];
+  const use = (last: Initiative | undefined, used: number) => {
+    if (!last) return;
+    const level = used * (last.fresh ?? 1);
+    const from = last.ended! + 1;
+    const now = Math.min(1, level + ((1 - level) * Math.max(0, quarter - from)) / FRESH_QUARTERS);
+    if (now < out.now) out = { now, fullAt: from + FRESH_QUARTERS };
+  };
+  use(latest((a) => a.defId === defId && a.unitId === unitId), FRESH_USED);
+  // The company-wide version of a unit program works the same ground, and the other way round.
+  use(latest((a) => a.defId === KIN[defId]), KIN_USED);
+  return out;
 }
 
 export const running = (list: Initiative[]) => list.filter((a) => a.status === 'running');
@@ -546,8 +673,10 @@ export function cannotStart(s: Session, defId: string, unitId?: string): string 
   return def.blocked?.(s, list) ?? null;
 }
 
-/** Odds it fails at its gate: less if scaled up, more when the team is over its integration capacity (`over`). */
-export const effectiveRisk = (def: InitiativeDef, a: Pick<Initiative, 'scale'>, over = 0, s?: Session) => Math.max(0, (s && def.riskNow ? def.riskNow(s) : def.risk) + gateStrain(def.id, over) - (a.scale > 1 ? SCALE_RISK : 0));
+/** What whoever runs a program does to its odds of failing: 1 for an ordinary leader. Ventures go by the CTO's own rules. */
+export const leaderFactor = (s: Session, defId: string, unitId?: string): number => (isVenture(defId) || s.neutralTeam ? 1 : gateFactor(programLeader(s.team, PROGRAM_ROLE[defId] ?? 'coo', unitId).ratings.leadership));
+/** Odds it fails at its gate: less under a good leader or if scaled up, more when the team is over its integration capacity (`over`). */
+export const effectiveRisk = (def: InitiativeDef, a: Pick<Initiative, 'scale' | 'unitId'>, over = 0, s?: Session) => Math.max(0, (s && def.riskNow ? def.riskNow(s) : def.risk) * (s ? leaderFactor(s, def.id, a.unitId) : 1) + gateStrain(def.id, over) - (a.scale > 1 ? SCALE_RISK : 0));
 const gateOf = (def: InitiativeDef) => def.milestones.find((m) => m.gate)?.at ?? -1;
 /** Does it fail at its gate? Decided by the pre-drawn roll. */
 export const failsAtGate = (def: InitiativeDef, a: Initiative, over = 0, s?: Session) => a.roll < effectiveRisk(def, a, over, s);

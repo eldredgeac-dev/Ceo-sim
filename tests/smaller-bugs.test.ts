@@ -81,12 +81,12 @@ describe('4: exec traits don’t contradict each other or the ratings', () => {
 });
 
 describe('5: the decision counter counts what the briefing lists', () => {
-  it('Q1: unit review, capital plan, strategy, one card, and the people plan only if it needs you; Q2: strategy and two cards', () => {
+  it('Q1: unit review, market bets, capital plan, strategy, one card, and the people plan only if it needs you; Q2: strategy and two cards', () => {
     const s = newSession(7);
-    expect(decisionPlace(s, s.cards[0]!.id)).toEqual({ n: 4, of: 4 });
+    expect(decisionPlace(s, s.cards[0]!.id)).toEqual({ n: 5, of: 5 });
     const low = { ...s, workforce: { ...s.workforce, morale: 45 } };
     expect(planCalls(low)[0]).toMatch(/Morale is down to 45/);
-    expect(decisionPlace(low, low.cards[0]!.id)).toEqual({ n: 5, of: 5 });
+    expect(decisionPlace(low, low.cards[0]!.id)).toEqual({ n: 6, of: 6 });
     const q2 = step(s);
     expect(q2.cards.map((c) => decisionPlace(q2, c.id))).toEqual([{ n: 2, of: 3 }, { n: 3, of: 3 }]);
     expect(planCalls(q2)).toEqual([]);

@@ -3282,3 +3282,236 @@ tr.is-init td:first-child {
   gap: 8px;
   margin: 8px 0 0;
 }
+
+/* Ratings and traits you can tap, wherever a leader appears. */
+.ratings {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 16px;
+}
+button.rating {
+  grid-template-columns: 1fr auto;
+  align-content: start;
+  gap: 3px 8px;
+  min-height: 44px;
+  padding: 7px 0;
+  border: 0;
+  border-bottom: 1px solid var(--row);
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+button.rating .rating-num {
+  order: 1;
+}
+button.rating .rating-track {
+  order: 2;
+  grid-column: 1 / -1;
+  height: 6px;
+}
+button.rating[aria-expanded='true'] .rating-lbl {
+  color: var(--ink);
+  font-weight: 700;
+}
+.ratings .tap-note {
+  grid-column: 1 / -1;
+  margin: 8px 0 0;
+}
+.rating-does {
+  order: 3;
+  grid-column: 1 / -1;
+  font-size: 12px;
+  color: var(--muted);
+}
+.rating-does.good {
+  color: var(--gain);
+}
+.rating-does.bad {
+  color: var(--loss);
+}
+.tap-note {
+  margin: 0 0 8px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--row);
+  font-size: 13px;
+  line-height: 1.4;
+}
+.trait-btn {
+  min-height: 44px;
+  padding: 0 4px 0 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  cursor: pointer;
+}
+.trait-btn .trait {
+  display: inline-block;
+}
+.trait-btn[aria-expanded='true'] .trait {
+  outline: 2px solid currentColor;
+}
+.segmented.seats {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin-top: 6px;
+}
+/* A forecast from someone who leans. */
+.bias {
+  display: block;
+  margin-top: 4px;
+  color: var(--amber);
+  font-size: 13px;
+  font-weight: 600;
+}
+.bias-row {
+  margin: 0;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--row);
+}
+.bias-inline {
+  color: var(--amber);
+}
+/* Talent: where it is going and what moves it. */
+.talent {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 0;
+}
+.talent.bare {
+  padding: 0;
+}
+.talent-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 14px;
+}
+.talent-change {
+  display: block;
+  font-size: 13px;
+  font-weight: 700;
+}
+.trendline {
+  flex: none;
+  color: var(--brand);
+}
+.trendline-line {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.trendline-dot {
+  fill: currentColor;
+}
+.trendline-zero {
+  stroke: var(--line);
+  stroke-width: 1;
+}
+.feeds {
+  padding: 10px 0;
+  border-bottom: 1px solid var(--row);
+}
+/* End markets. */
+.mk-table {
+  padding: 4px 14px;
+}
+.mk-row {
+  display: grid;
+  grid-template-columns: 1fr 56px 56px;
+  gap: 8px;
+  align-items: center;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--row);
+  font-size: 14px;
+}
+.mk-row > :not(:first-child) {
+  text-align: right;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.mk-sub {
+  display: block;
+}
+.mk-tag {
+  flex: none;
+  margin-left: 6px;
+  padding: 1px 7px;
+  border-radius: 4px;
+  background: #e1ece7;
+  color: var(--brand);
+  font-size: 11px;
+  font-weight: 700;
+}
+.mk-all {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  min-height: 44px;
+  border: 0;
+  background: none;
+  color: var(--brand);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.mk-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px;
+}
+.mk-card.picked {
+  outline: 2px solid var(--brand);
+}
+.mk-title {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+.mk-title .n {
+  font-size: 16px;
+  font-weight: 800;
+}
+.mk-title .btn.small-btn {
+  flex: none;
+  min-width: 84px;
+}
+.mk-facts {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr) 72px;
+  align-items: end;
+  gap: 8px;
+}
+.mk-num {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.mk-cmo {
+  padding: 12px 14px;
+}
+.mk-foot {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 16px calc(12px + env(safe-area-inset-bottom));
+  border-top: 1px solid var(--line);
+  background: var(--bg);
+}
+.menu-group {
+  margin: 8px 0 0;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--muted);
+}

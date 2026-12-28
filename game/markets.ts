@@ -1,0 +1,297 @@
+/**
+ * End markets and priority bets (design doc §5.4). Every unit sells into a few of ten markets. Each has
+ * a trend, its own answer to the economy and to interest rates, luck of its own and the odd shock, the
+ * same for you and your rivals. Once a year you may bet on up to three: R&D, sales and capex shift
+ * toward them, you win share there, and what the market does reaches you harder, both ways.
+ *
+ * What is already visible when a quarter opens is in everyone's forecasts. The rest is a surprise, to
+ * the CFO and the Street alike. Deterministic: every draw is fixed by the seed.
+ */
+import { MARKETS, MIX, type MarketDef, type MarketId } from '../data/markets';
+import { industrialCompany as COMPANY } from '../data/industrial';
+import { clamp } from '../engine/metrics';
+import type { CompanyState, Decisions, MacroRegime, QuarterShocks } from '../engine/types';
+import { hasTrait, normalOf, seat, uniformOf, type Exec } from './execs';
+import { skillOf } from './reads';
+import type { Policy, Session } from './session';
+
+export { MARKETS, type MarketDef, type MarketId };
+export const MAX_BETS = 3;
+const DEFS = Object.fromEntries(MARKETS.map((m) => [m.id, m])) as Record<MarketId, MarketDef>;
+export const marketDef = (id: MarketId) => DEFS[id];
+
+type Mix = Partial<Record<MarketId, number>>;
+export interface MarketPoint {
+  quarter: number;
+  /** Each market's growth that quarter, a year's rate. */
+  growth: Record<MarketId, number>;
+}
+export interface MarketBook {
+  /** How far each push has got, 0 to 1. */
+  tilt: Mix;
+  /** Where each unit's sales go now. */
+  mix: Record<string, Mix>;
+  past: MarketPoint[];
+}
+
+/** How much of a market's surprise reaches a company that hasn't bet on it. */
+const PULL = 0.6;
+/** What a full push adds: this much more of the market's growth, up or down. */
+const BET = 0.45;
+/** What a full push costs everything else: a year's growth, company-wide, for attention and money moved away. */
+const DRAG = 0.0035;
+/** How far one bet, two or three can each be pushed. */
+const PUSH = [1, 0.75, 0.6];
+const RAMP_UP = 0.17;
+const RAMP_DOWN = 0.1;
+/** How hard the budgets follow the bets. */
+const SHIFT = 0.35;
+/** Memory of a market's own luck from quarter to quarter. */
+const MEMORY = 0.7;
+const SHOCK_ODDS = 0.03;
+const SHOCK_FADE = 0.7;
+const LOOK_BACK = 14;
+
+// ------------------------------------------------------------------ the markets
+
+interface News {
+  noise: number;
+  shock: number;
+}
+interface Tape {
+  phase: number;
+  /** By quarter, from LOOK_BACK quarters before you start. */
+  news: News[];
+}
+const tapes = new Map<number, Record<MarketId, Tape>>();
+/** Every market's own news for a world: its luck each quarter, and now and then a shock. */
+function tapeOf(seed: number, m: MarketDef): Tape {
+  let all = tapes.get(seed);
+  if (!all) {
+    if (tapes.size > 50) tapes.clear();
+    all = Object.fromEntries(MARKETS.map((d) => [d.id, { phase: uniformOf(`${seed}|${d.id}|phase`), news: [] }])) as unknown as Record<MarketId, Tape>;
+    tapes.set(seed, all);
+  }
+  return all[m.id];
+}
+function newsOf(seed: number, m: MarketDef, q: number): News {
+  const { news } = tapeOf(seed, m);
+  while (news.length <= q + LOOK_BACK) {
+    const at = news.length - LOOK_BACK;
+    const key = `${seed}|market|${m.id}|${at}`;
+    const hit = at >= 0 && uniformOf(`${key}|hit`) < SHOCK_ODDS;
+    const size = 0.04 + m.vol * (0.8 + uniformOf(`${key}|size`));
+    news.push({ noise: m.vol * Math.sqrt(1 - MEMORY ** 2) * normalOf(key), shock: hit ? (uniformOf(`${key}|sign`) < 0.5 ? -size : size) : 0 });
+  }
+  return news[q + LOOK_BACK]!;
+}
+
+/** What a market's own luck and shocks do to quarter `q`, going by the news up to `known`. */
+function luckOf(seed: number, m: MarketDef, q: number, known: number): number {
+  let sum = 0;
+  for (let j = q - LOOK_BACK; j <= Math.min(q, known); j++) {
+    const x = newsOf(seed, m, j);
+    sum += MEMORY ** (q - j) * x.noise + SHOCK_FADE ** (q - j) * x.shock;
+  }
+  return sum;
+}
+
+type World = Pick<CompanyState, 'regime' | 'riskFreeRate'>;
+
+/** What interest rates and a market's own long cycle add. */
+function swing(seed: number, m: MarketDef, q: number, w: World): number {
+  const long = m.long ? m.long.height * Math.sin(2 * Math.PI * (q / m.long.quarters + tapeOf(seed, m).phase)) : 0;
+  return long - m.rates * (w.riskFreeRate - 0.04);
+}
+
+/** A market's growth in quarter `q`, a year's rate, as far as the news up to `known` tells. */
+export function growthOf(seed: number, id: MarketId, q: number, w: World, known = q): number {
+  const m = DEFS[id];
+  return clamp(m.trend + m.cycle[w.regime] + swing(seed, m, q, w) + luckOf(seed, m, q, known), -0.45, 0.6);
+}
+
+/** The order books as the briefing shows them: most of what the coming quarter holds, through a fog. */
+export function ordersOf(s: Pick<Session, 'seed' | 'quarter' | 'state'>, id: MarketId): number {
+  const m = DEFS[id];
+  const seen = growthOf(s.seed, id, s.quarter, s.state, s.quarter - 1);
+  const real = growthOf(s.seed, id, s.quarter, s.state);
+  return seen + 0.75 * (real - seen) + 0.3 * m.vol * normalOf(`${s.seed}|orders|${id}|${s.quarter}`);
+}
+
+// ------------------------------------------------------------------ your book
+
+export const newMarkets = (state: CompanyState): MarketBook => ({ tilt: {}, mix: Object.fromEntries(state.config.units.map((u) => [u.id, mixOf(u.id)])), past: [] });
+const mixOf = (unitId: string): Mix => MIX[unitId] ?? { general: 1 };
+const ids = (m: Mix) => Object.keys(m) as MarketId[];
+
+/** The pushes a quarter on, under this year's bets. */
+function pushed(tilt: Mix, bets: MarketId[]): Mix {
+  const goal = PUSH[bets.length - 1] ?? 0;
+  const out: Mix = {};
+  for (const m of MARKETS) {
+    const now = tilt[m.id] ?? 0;
+    const to = bets.includes(m.id) ? goal : 0;
+    const next = now < to ? Math.min(to, now + RAMP_UP) : Math.max(to, now - RAMP_DOWN);
+    if (next > 0) out[m.id] = next;
+  }
+  return out;
+}
+
+export interface MarketStep {
+  book: MarketBook;
+  /** What the markets do to each unit's volume this quarter: the part everyone can see coming, and the surprise. */
+  units: Record<string, { seen: number; surprise: number }>;
+}
+
+/** One quarter of the markets for a set of units. `known`: the last quarter whose news is out. */
+export function stepMarkets(seed: number, state: CompanyState, book: MarketBook, bets: MarketId[], q: number, known = q - 1): MarketStep {
+  const tilt = pushed(book.tilt, bets);
+  const total = ids(tilt).reduce((a, id) => a + tilt[id]!, 0);
+  const at = Object.fromEntries(MARKETS.map((m) => {
+    const seen = growthOf(seed, m.id, q, state, known);
+    return [m.id, { seen, real: growthOf(seed, m.id, q, state), usual: m.trend + m.cycle[state.regime] }];
+  })) as Record<MarketId, { seen: number; real: number; usual: number }>;
+  const units: MarketStep['units'] = {};
+  const mix: MarketBook['mix'] = {};
+  state.units.forEach((u) => {
+    const now = book.mix[u.id] ?? mixOf(u.id);
+    if (u.gone) {
+      mix[u.id] = now;
+      return;
+    }
+    const effect = (k: 'seen' | 'real') =>
+      ids(now).reduce((a, id) => a + now[id]! * (PULL * (at[id][k] - at[id].usual) + (tilt[id] ?? 0) * (BET * at[id][k] + DEFS[id].win)), 0) - DRAG * total;
+    const seen = effect('seen');
+    units[u.id] = { seen: seen / 4, surprise: (effect('real') - seen) / 4 };
+    // The mix moves toward what grows, faster where you push.
+    const grown = Object.fromEntries(ids(now).map((id) => [id, now[id]! * (1 + (at[id].real * (PULL + BET * (tilt[id] ?? 0)) + DEFS[id].win * (tilt[id] ?? 0)) / 4)])) as Mix;
+    const sum = ids(grown).reduce((a, id) => a + grown[id]!, 0);
+    mix[u.id] = Object.fromEntries(ids(grown).map((id) => [id, grown[id]! / sum]));
+  });
+  const point: MarketPoint = { quarter: q, growth: Object.fromEntries(MARKETS.map((m) => [m.id, at[m.id].real])) as Record<MarketId, number> };
+  return { book: { tilt, mix, past: [...book.past, point] }, units };
+}
+
+/** Add the visible part of a step to the quarter's decisions. */
+export function addMarkets(d: Decisions, step: MarketStep): void {
+  const x = ((d.extras ??= {}).units ??= {});
+  for (const [id, u] of Object.entries(step.units)) (x[id] ??= {}).volume = (x[id]!.volume ?? 0) + u.seen;
+}
+
+/** The quarter's luck with the markets' surprises in it. */
+export function withMarkets(shocks: QuarterShocks, state: CompanyState, step: Pick<MarketStep, 'units'>): QuarterShocks {
+  return { ...shocks, unitRevenue: state.config.units.map((u, i) => (shocks.unitRevenue[i] ?? 0) + (step.units[u.id]?.surprise ?? 0) / Math.max(1e-6, u.revenueVol)) };
+}
+
+/** What the markets do to a company that bets on nothing: your rivals. */
+const plainCache = new Map<string, MarketStep['units']>();
+export function plainMarkets(seed: number, state: CompanyState, quarter: number): MarketStep['units'] {
+  const key = `${seed}|${quarter}|${state.regime}|${state.riskFreeRate}|${state.units.map((u) => (u.gone ? '-' : u.id)).join()}`;
+  let x = plainCache.get(key);
+  if (!x) {
+    if (plainCache.size > 4000) plainCache.clear();
+    x = stepMarkets(seed, state, { tilt: {}, mix: {}, past: [] }, [], quarter).units;
+    plainCache.set(key, x);
+  }
+  return x;
+}
+
+const revenueOf = (state: CompanyState, id: string) => 4 * (state.units.find((u) => u.id === id && !u.gone)?.quarterlyRevenue ?? 0);
+
+/** How far each unit's sales are in the markets you push, against the company's average. */
+function focus(state: CompanyState, book: MarketBook, tilt: Mix): Record<string, number> {
+  const f = Object.fromEntries(state.units.filter((u) => !u.gone).map((u) => [u.id, ids(tilt).reduce((a, id) => a + ((book.mix[u.id] ?? mixOf(u.id))[id] ?? 0) * tilt[id]!, 0)]));
+  const total = Object.keys(f).reduce((a, id) => a + revenueOf(state, id), 0);
+  const mean = Object.entries(f).reduce((a, [id, x]) => a + x * revenueOf(state, id), 0) / Math.max(1, total);
+  return Object.fromEntries(Object.entries(f).map(([id, x]) => [id, x - mean]));
+}
+
+/** R&D, sales and capex move toward the units that sell into your bets, for about the same total. */
+export function withBets(policy: Policy, state: CompanyState, book: MarketBook, bets: MarketId[]): Policy {
+  const tilt = pushed(book.tilt, bets);
+  if (!ids(tilt).length) return policy;
+  const f = focus(state, book, tilt);
+  const mul = (m: Record<string, number>) => Object.fromEntries(Object.entries(m).map(([id, x]) => [id, x * (1 + SHIFT * (f[id] ?? 0))]));
+  return { ...policy, rd: mul(policy.rd), capex: mul(policy.capex), sales: mul(policy.sales) };
+}
+
+// ------------------------------------------------------------------ choosing
+
+/** Your sales in a market, $M a year. */
+export const salesIn = (s: Pick<Session, 'state' | 'markets'>, id: MarketId): number => s.state.units.reduce((a, u) => a + (u.gone ? 0 : revenueOf(s.state, u.id) * ((s.markets.mix[u.id] ?? mixOf(u.id))[id] ?? 0)), 0);
+
+/** The units that sell into a market, the most exposed first. */
+export const unitsIn = (s: Pick<Session, 'state' | 'markets'>, id: MarketId): { unitId: string; share: number }[] =>
+  s.state.units.filter((u) => !u.gone).map((u) => ({ unitId: u.id, share: (s.markets.mix[u.id] ?? mixOf(u.id))[id] ?? 0 })).filter((x) => x.share > 0.005).sort((a, b) => b.share * revenueOf(s.state, b.unitId) - a.share * revenueOf(s.state, a.unitId));
+
+export const isBetQuarter = (q: number) => q % 4 === 0;
+
+/** What a push would add to sales in a year at this growth, $M a year, once it is fully under way, as one of `n` bets. */
+export function betWorth(s: Pick<Session, 'state' | 'markets'>, id: MarketId, growth: number, n = MAX_BETS): number {
+  const total = s.state.units.reduce((a, u) => a + (u.gone ? 0 : 4 * u.quarterlyRevenue), 0);
+  return PUSH[n - 1]! * (salesIn(s, id) * (BET * growth + DEFS[id].win) - DRAG * total);
+}
+
+/** What a bet is adding to sales now, $M a year: the push so far, at last quarter's growth. */
+export function betNow(s: Pick<Session, 'state' | 'markets'>, id: MarketId): { push: number; worth: number } {
+  const push = s.markets.tilt[id] ?? 0;
+  const growth = s.markets.past.at(-1)?.growth[id] ?? DEFS[id].trend;
+  return { push, worth: push * betWorth(s, id, growth, 1) };
+}
+
+/** Growth over the last year, or as many quarters as there are. */
+export function lastYear(s: Pick<Session, 'markets'>, id: MarketId): number | null {
+  const xs = s.markets.past.slice(-4).map((p) => p.growth[id]);
+  return xs.length ? xs.reduce((a, x) => a + x, 0) / xs.length : null;
+}
+
+/** What the open numbers say about the year ahead: an ordinary year, pulled toward today's order books. */
+export const outlookOf = (s: Session, id: MarketId): number => 0.4 * DEFS[id].trend + 0.6 * ordersOf(s, id);
+
+/** The best bets on a view of each market. A push already under way is worth keeping. */
+export function bestBets(s: Session, view: (id: MarketId) => number, n = MAX_BETS): MarketId[] {
+  const total = s.state.units.reduce((a, u) => a + (u.gone ? 0 : 4 * u.quarterlyRevenue), 0);
+  return MARKETS.map((m) => ({ id: m.id, v: betWorth(s, m.id, view(m.id)) + 0.0012 * total * (s.markets.tilt[m.id] ?? 0) }))
+    .filter((x) => x.v > 0)
+    .sort((a, b) => b.v - a.v)
+    .slice(0, n)
+    .map((x) => x.id);
+}
+
+const DREAMS: MarketId[] = ['dataCenters', 'semis', 'auto'];
+const SAFE: MarketId[] = ['safety', 'energy', 'consumer'];
+/** The CMO's bets for the year: the open numbers, read as well as they read anything and leaning the way their traits do. */
+export function cmoBets(s: Session): MarketId[] {
+  const e: Exec = seat(s, 'cmo');
+  const err = 0.16 * skillOf(e);
+  return bestBets(s, (id) => outlookOf(s, id) + err * normalOf(`${s.seed}|bets|${s.quarter}|${id}|${e.id}`) + (hasTrait(e, 'visionary') && DREAMS.includes(id) ? 0.03 : 0) + (hasTrait(e, 'riskAverse') ? (SAFE.includes(id) ? 0.02 : -0.01) : 0));
+}
+
+export const betsText = (bets: MarketId[]) => (bets.length ? bets.map((id) => DEFS[id].short).join(', ') : 'none');
+
+/** News from the markets this quarter: shocks that landed in the quarter just played, the biggest for you first. */
+export function marketNews(s: Session): { id: MarketId; text: string; good: boolean; weight: number }[] {
+  const q = s.quarter - 1;
+  if (q < 0) return [];
+  return MARKETS.flatMap((m) => {
+    const x = newsOf(s.seed, m, q).shock;
+    if (!x) return [];
+    const texts = x > 0 ? m.good : m.bad;
+    return [{ id: m.id, text: texts[q % texts.length]!, good: x > 0, weight: salesIn(s, m.id) * Math.abs(x) }];
+  }).sort((a, b) => b.weight - a.weight);
+}
+
+/** Your sales by market, the biggest first, with growth and orders: the briefing's table. */
+export function marketRows(s: Session): { def: MarketDef; sales: number; growth: number | null; orders: number; bet: boolean; push: number }[] {
+  return MARKETS.map((def) => ({ def, sales: salesIn(s, def.id), growth: s.markets.past.at(-1)?.growth[def.id] ?? null, orders: ordersOf(s, def.id), bet: s.bets.includes(def.id), push: s.markets.tilt[def.id] ?? 0 })).sort((a, b) => Number(b.bet) - Number(a.bet) || b.sales - a.sales);
+}
+
+/** What this year's bets move in budgets, $M a year by unit, at full push. */
+export function betShift(s: Session, bets: MarketId[]): { unitId: string; amount: number }[] {
+  if (!bets.length) return [];
+  const f = focus(s.state, s.markets, Object.fromEntries(bets.map((id) => [id, PUSH[bets.length - 1]!])) as Mix);
+  return Object.entries(f).map(([unitId, x]) => {
+    const uc = s.state.config.units.find((u) => u.id === unitId) ?? COMPANY.units[0]!;
+    return { unitId, amount: SHIFT * x * revenueOf(s.state, unitId) * (uc.rdRatio + uc.capexRatio + 0.35 * uc.sgaRatio) };
+  }).sort((a, b) => b.amount - a.amount);
+}

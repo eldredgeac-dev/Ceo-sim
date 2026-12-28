@@ -4,6 +4,8 @@
  * bots can't: does careful play beat the rivals, and does any fixed position or simple rule
  * ("always the first option", "always spin", "always sandbag") play as well as careful play?
  */
+import { MARKETS, bestBets, isBetQuarter, lastYear, outlookOf, salesIn, type MarketId } from '../game/markets';
+import { setBets } from '../game/session';
 import { Rng } from '../engine/rng';
 import { mean, percentile } from '../engine/metrics';
 import { defaultStreetParams } from '../data/industrial';
@@ -55,6 +57,8 @@ export interface Player {
   card(s: Session, cardId: string, options: string[], rng: Rng): string | null;
   /** The annual business-unit review: a posture for each unit (default: keep last year's). */
   postures?(s: Session, rng: Rng): Postures;
+  /** Up to three end markets to bet on, each first quarter (default: the CMO's draft). */
+  bets?(s: Session, rng: Rng): MarketId[];
   /** The strategy slot: programs to start, scale or kill this quarter. */
   orders(s: Session, rng: Rng): Orders;
   /** Guidance and tone, from the options as shown. */
@@ -141,6 +145,7 @@ export function playOne(s: Session, p: Player, rng: Rng, answers: Record<AnswerK
   if (p.capital && isCapitalQuarter(s.quarter)) s = setCapital(s, p.capital(s, rng));
   if (p.check) s = setCheck(s, p.check(s, rng));
   if (p.postures && isReviewQuarter(s.quarter)) for (const [id, x] of Object.entries(p.postures(s, rng))) s = setPosture(s, id, x);
+  if (p.bets && isBetQuarter(s.quarter)) s = setBets(s, p.bets(s, rng));
   s = playPortfolio(s, p);
   s = setOrders(s, p.orders(s, rng));
   s = playDay(s, p);
@@ -386,6 +391,10 @@ export const PROGRAM_PREFERENCE: { defId: string; unitId?: string }[] = [
   { defId: 'sales', unitId: 'industrial' },
   { defId: 'product', unitId: 'electronics' },
   { defId: 'platform', unitId: 'electronics' },
+  { defId: 'salesExecution' },
+  { defId: 'productWave' },
+  { defId: 'international' },
+  { defId: 'investPeople' },
 ];
 
 /** Quarters of payoff a careful player wants before the tenure ends. */
@@ -557,7 +566,7 @@ export const leaveUnit = (unit: (s: Session) => string, route: ExitRoute, cut: b
   return s.quarter === quarter && !gone(s, id) ? { [id]: { route, cut, use: 'buyback' } } : {};
 };
 
-export function deliberate(opts: { day?: Player['day']; name?: string; call?: CallStyle; guide?: GuideId | 'deliberate'; cards?: (s: Session, cardId: string, options: string[], rng: Rng) => string; plan?: PlanRule | null; capital?: CapitalRule | null; check?: ((s: Session) => CapitalCheck) | null; team?: TeamRule; postures?: PostureRule } = {}): Player {
+export function deliberate(opts: { day?: Player['day']; name?: string; call?: CallStyle; guide?: GuideId | 'deliberate'; cards?: (s: Session, cardId: string, options: string[], rng: Rng) => string; plan?: PlanRule | null; capital?: CapitalRule | null; check?: ((s: Session) => CapitalCheck) | null; team?: TeamRule; bets?: BetRule; postures?: PostureRule } = {}): Player {
   const style = opts.call ?? 'deliberate';
   const g = opts.guide ?? 'deliberate';
   return {
@@ -580,8 +589,25 @@ export function deliberate(opts: { day?: Player['day']; name?: string; call?: Ca
     day: opts.day ?? realisticDay,
     team: (s) => (opts.team ?? keepTeam)(s),
     postures: (s) => (opts.postures ?? textbookPostures)(s),
+    bets: (s) => (opts.bets ?? readBets)(s),
   };
 }
+
+// ------------------------------------------------------------------ priority markets
+
+/** A rule for the year's bets on end markets. */
+export type BetRule = (s: Session) => MarketId[];
+/** The careful player's bets: the open numbers (an ordinary year, and today's order books), and the units that sell there. */
+export const readBets: BetRule = (s) => bestBets(s, (id) => outlookOf(s, id));
+/** Fixed bets a player might make every year, whatever the numbers say. */
+export const BET_RULES: Record<string, BetRule> = {
+  'No bets': () => [],
+  'Chase the boom': () => ['dataCenters', 'semis', 'auto'],
+  'Play it safe': () => ['safety', 'energy', 'consumer'],
+  'Where you are biggest': (s) => MARKETS.map((m) => m.id).sort((a, b) => salesIn(s, b) - salesIn(s, a)).slice(0, 3),
+  'Last year’s winners': (s) => MARKETS.map((m) => m.id).sort((a, b) => (lastYear(s, b) ?? 0) - (lastYear(s, a) ?? 0)).slice(0, 3),
+};
+export const betPlayer = (name: string, rule: BetRule): Player => deliberate({ name, bets: rule });
 
 // ------------------------------------------------------------------ business-unit postures
 

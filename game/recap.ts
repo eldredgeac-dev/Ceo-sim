@@ -17,6 +17,7 @@ import { COMPANY, STREET, closeQuarter, dayOne, newSession, startNextQuarter, ty
 import { defaultCall, guideDef, type CallLog } from './call';
 import { ANALYSTS } from './people';
 import { cashMoveText } from './treasury';
+import { betsText } from './markets';
 import { ON_PLAN, capitalSummary, checkText, sameCapital } from './allocation';
 import { isDayQuarter, pickLabel } from './investorday';
 import { planSummary, samePlan } from './workforce';
@@ -46,6 +47,8 @@ export type Mutation =
   | { exitUnit: string; quarter: number }
   /** The Investor Day targets set (or reset) in a quarter. */
   | { dayQuarter: number }
+  /** The year's bets on end markets (back to the CMO's draft). */
+  | { betQuarter: number }
   | { neutralTeam: true }
   /** The whole team: no hires, firings or grants, and an average team at baseline pay. */
   | { teamAll: true }
@@ -107,8 +110,9 @@ export function playLogged(s: Session, log: QuarterLog, m?: Mutation): Session {
   const exits = all ? {} : Object.fromEntries(Object.entries(log.exits ?? {}).filter(([id]) => id !== stays));
   const { dealPick: _pick, cutLeftover: _cut, ...rest } = s;
   const bid = all || (m && 'dealQuarter' in m && m.dealQuarter === s.quarter) || !log.dealPick ? {} : { dealPick: log.dealPick };
+  const bets = all || (m && 'betQuarter' in m && m.betQuarter === s.quarter) ? s.betsDefault : (log.bets ?? s.bets);
   const cut = all || (m && 'cutQuarter' in m && m.cutQuarter === s.quarter) || !log.cutLeftover ? {} : { cutLeftover: true };
-  return closeQuarter({ ...rest, ...bid, ...cut, exits, ...neutral, ...calm, cash, dayPicks, cards, plan, capital, capitalCheck, postures, teamOrders, orders: mutateOrders(log.orders, s.quarter, m) }, mutateCall(log.call, s.quarter, m));
+  return closeQuarter({ ...rest, ...bid, ...cut, exits, bets, ...neutral, ...calm, cash, dayPicks, cards, plan, capital, capitalCheck, postures, teamOrders, orders: mutateOrders(log.orders, s.quarter, m) }, mutateCall(log.call, s.quarter, m));
 }
 
 /**
@@ -160,7 +164,7 @@ export interface RecapItem {
   id: string;
   /** Quarter the choice was made (0-based). */
   quarter: number;
-  kind: 'initiative' | 'card' | 'guidance' | 'call' | 'plan' | 'team' | 'bu' | 'day' | 'deal' | 'exit' | 'capital';
+  kind: 'initiative' | 'card' | 'guidance' | 'call' | 'plan' | 'team' | 'bu' | 'day' | 'deal' | 'exit' | 'capital' | 'bets';
   /** Decided or started by an exec on autopilot (their title), not by you. */
   by?: string;
   title: string;
@@ -229,7 +233,7 @@ export function recapTargets(s: Session): Target[] {
   for (const [id, b] of Object.entries(s.book)) {
     if (b.since < 0 || b.posture === 'maintain' || b.posture === 'exit') continue;
     const unit = unitDef(id)!.short;
-    out.push({ id: `bu-${id}-${b.since}`, quarter: b.since, kind: 'bu', title: `${unit}: ${postureDef(b.posture).label} posture`, unitId: id, m: { buUnit: id, from: b.since } });
+    out.push({ id: `bu-${id}-${b.since}`, quarter: b.since, kind: 'bu', title: `${unit}: ${postureDef(b.posture).label} posture`, unitId: id, m: { buUnit: id, from: b.since }, ...draftedBy(s.history.find((h) => h.quarter === b.since), id) });
   }
   // The team you have now vs an average one at baseline pay: its direct effects and its cost (M4).
   out.push({ id: 'team-effect', quarter: 0, kind: 'team', title: 'Your executive team vs an average one', m: { neutralTeam: true } });
@@ -244,13 +248,19 @@ export function recapTargets(s: Session): Target[] {
   return out;
 }
 
+/** A posture you left as the unit's president drafted it. */
+export const draftedBy = (log: QuarterLog | undefined, unitId: string): { by?: string } => {
+  const d = log?.drafts?.[unitId];
+  return d && d.posture === log!.postures?.[unitId] ? { by: d.name } : {};
+};
+
 /** Every non-default choice made in one quarter, besides initiatives and postures. */
 export function quarterTargets(log: QuarterLog): Target[] {
   const out: Target[] = [];
   for (const c of log.cards) {
     if (!c.choice || c.choice === 'pass') continue;
     const ch = log.choices.find((x) => x.kind === c.kind && x.unitId === c.unitId);
-    const t = { id: c.id, quarter: log.quarter, kind: 'card' as const, title: `${ch?.title ?? c.kind}: ${ch?.label ?? c.choice}`, m: { cardId: c.id }, ...(c.by ? { by: ROLE_INFO[c.by].title } : {}) };
+    const t = { id: c.id, quarter: log.quarter, kind: 'card' as const, title: `${ch?.title ?? c.kind}: ${ch?.label ?? c.choice}`, m: { cardId: c.id }, ...(c.by ? { by: c.byName ?? ROLE_INFO[c.by].title } : {}) };
     out.push(c.unitId ? { ...t, unitId: c.unitId } : t);
   }
   // Team changes: hires, firings, retention grants, settled clashes, measured against keeping things as they were.
@@ -262,6 +272,8 @@ export function quarterTargets(log: QuarterLog): Target[] {
   // The capital plan, if it departs from the CFO's draft, and a quarter you changed its pace.
   if (log.capital && log.capitalDefault && !sameCapital(log.capital, log.capitalDefault)) out.push({ id: `capital-${log.quarter}`, quarter: log.quarter, kind: 'capital', title: `Capital plan: ${capitalSummary(log.capital, log.capitalDefault)}`, m: { capitalQuarter: log.quarter } });
   if (log.check) out.push({ id: `check-${log.quarter}`, quarter: log.quarter, kind: 'capital', title: `Capital check: ${checkText(log.check, log.checkBuyback ?? 0)}`, m: { checkQuarter: log.quarter } });
+  // Bets on end markets, if they aren't the CMO's.
+  if (log.bets && log.betsDefault && [...log.bets].sort().join() !== [...log.betsDefault].sort().join()) out.push({ id: `bets-${log.quarter}`, quarter: log.quarter, kind: 'bets', title: `Priority markets: ${betsText(log.bets)}`, m: { betQuarter: log.quarter } });
   // What the CFO did with spare cash on autopilot.
   if (log.cash) out.push({ id: `cash-${log.quarter}`, quarter: log.quarter, kind: 'card', title: `Spare cash: ${cashMoveText(log.cash)}`, by: ROLE_INFO.cfo.title, m: { cashQuarter: log.quarter } });
   // Investor Day targets, or a reset of them.

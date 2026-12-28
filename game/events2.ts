@@ -757,7 +757,7 @@ export const MORE_EVENTS: Record<string, EventDef> = {
   activist: {
     group: 'event',
     category: 'finance',
-    weight: activistWeight,
+    weight: (s) => activistWeight(s),
     view: (s) =>
       view({
         title: 'An activist buys 4% of you',

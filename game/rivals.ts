@@ -5,6 +5,7 @@
  * courts the player's customers and engineers, and bids for the same deals. Together they are the
  * peer group the player's TSR is measured against.
  */
+import { plainMarkets, withMarkets } from './markets';
 import { industrialCompany, defaultEngineParams, defaultStreetParams } from '../data/industrial';
 import { generateShockPath } from '../engine/macro';
 import { splitPrice } from '../engine/attribution';
@@ -270,7 +271,7 @@ const courted = (rng: Rng) => {
 };
 
 /** Moves a rival starts on its own this quarter (they show up as the player's cards next quarter). */
-export function rivalInitiatives(rivals: RivalState[], regime: MacroRegime, quarter: number, rng: Rng): { rivalId: string; move: RivalMove }[] {
+export function rivalInitiatives(rivals: RivalState[], regime: MacroRegime, quarter: number, rng: Rng, morale = 65): { rivalId: string; move: RivalMove }[] {
   const out: { rivalId: string; move: RivalMove }[] = [];
   for (const r of rivals) {
     const style = rivalSpec(r.id).style;
@@ -281,7 +282,8 @@ export function rivalInitiatives(rivals: RivalState[], regime: MacroRegime, quar
     const cheap = (r.state.units.find((u) => u.id === focus)?.priceIndex ?? 1) < 0.97;
     const cut = cheap ? 0 : style === 'undercutter' ? (hard ? 0.2 : 0.09) : style === 'matcher' ? 0.03 : 0.02;
     const court = style === 'opportunist' ? 0.1 : 0.04;
-    const poach = style === 'opportunist' ? 0.1 : 0.05;
+    // Headhunters go where people are unhappy.
+    const poach = (style === 'opportunist' ? 0.13 : 0.08) * clamp(1 + 0.025 * (65 - morale), 0.6, 1.9);
     if (roll < cut) out.push({ rivalId: r.id, move: { quarter, kind: 'priceCut', unitId: focus, size: -0.03 } });
     else if (roll < cut + court) out.push({ rivalId: r.id, move: { quarter, kind: 'courting', unitId: courted(rng) } });
     else if (roll < cut + court + poach) out.push({ rivalId: r.id, move: { quarter, kind: 'poachTalent', unitId: rng.next() < 0.6 ? 'electronics' : 'industrial' } });
@@ -328,8 +330,10 @@ export function stepRivals(
     // The rivals' managements run improvement programs too: a steady inflow of margin and growth
     // that builds to a plateau (margin drift decays, so it settles near step / (1 - persistence)).
     const shocks: Record<string, UnitShock> = {};
+    // They sell into the same end markets as you, without a bet on any.
+    const markets = plainMarkets(seed, r.state, quarter);
     const repair = repairs(r.state);
-    for (const u of r.state.units) shocks[u.id] = { margin: RIVAL_PROGRESS.margin + repair, trend: RIVAL_PROGRESS.trend };
+    for (const u of r.state.units) shocks[u.id] = { margin: RIVAL_PROGRESS.margin + repair, trend: RIVAL_PROGRESS.trend, volume: markets[u.id]?.seen ?? 0 };
     const acquisitions: { unitId: string; price: number; annualRevenue: number }[] = [];
     let debt = 0;
     for (const e of effects) {
@@ -359,7 +363,7 @@ export function stepRivals(
         sharesIssued: (RIVAL_DILUTION / 4) * r.state.sharesOutstanding,
       },
     };
-    const shock = rivalShocks(seed, i, quarters, playerShocks, quarter);
+    const shock = withMarkets(rivalShocks(seed, i, quarters, playerShocks, quarter), r.state, { units: markets });
     return { d, shock, reported: reportQuarter(r.state, d, shock, defaultEngineParams) };
   });
   return rivals.map((r, i) => {

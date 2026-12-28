@@ -9,12 +9,15 @@ import {
   MARKET_RAISE,
   RAISE_STEPS,
   equityPosition,
+  peopleWorth,
   planCost,
   planOutlook,
   samePlan,
   type AnnualPlan,
 } from '../../../game/workforce';
-import { money, moneyDelta, pct, quarterLabel } from '../../../game/format';
+import { execEffects } from '../../../game/execs';
+import { money, moneyDelta, pct, pctDelta, ptsDelta, quarterLabel } from '../../../game/format';
+import { TalentNote } from '../components/Talent';
 import { Icon, Row, Voice } from '../components/bits';
 
 const pct1 = (x: number) => `${+(x * 100).toFixed(1)}%`;
@@ -67,8 +70,8 @@ export function Plan({ session, onBack, onLock }: { session: Session; onBack: ()
   const set = (p: Partial<AnnualPlan>) => setPlan({ ...plan, ...p });
   const cost = useMemo(() => planCost(s.workforce, s.state, s.quarter, plan), [s, plan]);
   const cost0 = useMemo(() => planCost(s.workforce, s.state, s.quarter, base), [s, base]);
-  const out = useMemo(() => planOutlook(s.workforce, s.state, s.quarter, plan), [s, plan]);
-  const out0 = useMemo(() => planOutlook(s.workforce, s.state, s.quarter, base), [s, base]);
+  const out = useMemo(() => planOutlook(s.workforce, s.state, s.quarter, plan, execEffects(s.team, s.quarter)), [s, plan]);
+  const out0 = useMemo(() => planOutlook(s.workforce, s.state, s.quarter, base, execEffects(s.team, s.quarter)), [s, base]);
   const eq = equityPosition(s.workforce, s.state, s.quarter);
   const revenue = s.state.units.reduce((a, u) => a + u.quarterlyRevenue, 0) * 4;
   const cash = cost.payroll + cost.bonus + cost.culture - (cost0.payroll + cost0.bonus + cost0.culture);
@@ -78,6 +81,7 @@ export function Plan({ session, onBack, onLock }: { session: Session; onBack: ()
   };
   const market = MARKET_RAISE[s.state.regime];
   const isDefault = samePlan(plan, base);
+  const worth = peopleWorth(out.quality, out.morale);
 
   return (
     <>
@@ -93,6 +97,8 @@ export function Plan({ session, onBack, onLock }: { session: Session; onBack: ()
         <section className="voices" style={{ padding: 0 }}>
           <Voice who="chro">{chroBrief(s)}</Voice>
         </section>
+
+        <div className="panel"><TalentNote session={s} /></div>
 
         <h2>Pay</h2>
         <div className="panel">
@@ -171,6 +177,9 @@ export function Plan({ session, onBack, onLock }: { session: Session; onBack: ()
             {pct(out.attrition)}
             {against(Math.round(100 * out.attrition) - Math.round(100 * out0.attrition), false, ' pts')}
           </Row>
+          <div className="feeds small" data-testid="people-feed">
+            Morale {Math.round(out.morale)} and talent {Math.round(100 * out.quality)} would be worth <strong className={worth.sales >= 0 ? 'gain' : 'loss'}>{pctDelta(worth.sales)}</strong> of sales and <strong className={worth.margin >= 0 ? 'gain' : 'loss'}>{ptsDelta(worth.margin)}</strong> of gross margin against an ordinary company, with {pct(out.attrition)} of people quitting a year.
+          </div>
           <Row label="Cash cost vs the CHRO’s plan">
             <span className={cash > 0.5 ? 'loss' : cash < -0.5 ? 'gain' : ''}>{Math.abs(cash) < 0.5 ? 'Same' : `${moneyDelta(cash)} a year`}</span>
           </Row>

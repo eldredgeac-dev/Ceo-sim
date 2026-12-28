@@ -1,3 +1,4 @@
+import { unitDef } from '../../../game/units';
 import { useMemo, useState, type ReactNode } from 'react';
 import { decisionPlace, type Session } from '../../../game/session';
 import { cardView } from '../../../game/cards';
@@ -94,6 +95,7 @@ export function Decision({
           </span>
           <span className={`conf ${lead.confidence}`}>{CONFIDENCE[lead.confidence]}</span>
         </div>
+        {read.bias && !passing && (read.bias.trait !== 'streetDarling' || Math.abs(o.rerating) >= 0.0025) ? <div className="bias bias-row" data-testid="bias">{read.bias.text}</div> : null}
         <div className="tradeoff" data-testid="tradeoff">
           {passing ? 'The yardstick: every other answer’s forecast is the change from this one.' : tradeoff(o, read.baseEps4)}
           {passing ? null : <div className="compared">Compared with {against}</div>}
@@ -200,7 +202,12 @@ export function Decision({
             </div>
           </div>
         ))}
-        <div className="small muted">Leave it undecided and {firstName(lead.exec)} {read.situation ? 'makes the call as it unfolds, and acts only if the case is clear.' : 'makes the call when you report.'}</div>
+        {read.president ? (
+          <div className="small" data-testid="president-pick">
+            <strong>{read.president.exec.name}</strong> runs {unitDef(card.unitId!)!.short} and would choose <strong>{labelOf(read.president.pick)}</strong>.
+          </div>
+        ) : null}
+        <div className="small muted">Leave it undecided and {firstName((read.president ?? lead).exec)} {read.situation ? 'makes the call as it unfolds, and acts only if the case is clear.' : 'makes the call when you report.'}</div>
       </section>
 
       {quotes.others.length ? (

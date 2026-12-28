@@ -14,6 +14,7 @@ import { money } from './format';
 import { rivalSpec } from './rivals';
 import type { Session } from './session';
 import { WRITE_OFF } from './integration';
+import { WATCH, hit, luckOf, troubleOf } from './surprises';
 import { writeDown } from './mna';
 import { normalOf } from './execs';
 
@@ -38,6 +39,18 @@ const note = (text: string, tone: Tone, fired = true) => ({ text, tone, fired })
 const dealName = (s: Session, quarter: number) => s.deals.find((d) => d.whole && d.quarter === quarter)?.whole?.name ?? 'The business you bought';
 
 export const CONSEQUENCES: Record<string, ConsequenceDef> = {
+  /** Trouble nobody told you about, or that you left alone (surprises.ts). Half a step in `data`: you had a team on it. */
+  trouble: {
+    resolve: (_s, p, f) => {
+      const t = troubleOf(p.data);
+      return f ? note(t.hits, 'bad') : note(t.calm, 'good', false);
+    },
+    apply: (fx, n) => {
+      if (n.fired) hit(fx, Math.floor(n.data ?? 0), n.unitId, (n.data ?? 0) % 1 ? 1 - WATCH.eases : 1);
+    },
+  },
+  /** Luck that arrives on its own: always good (surprises.ts). */
+  luck: { resolve: () => null, apply: (fx, n) => luckOf(n.data).apply(fx, n.unitId!) },
   customerVerdict: {
     resolve: (_s, p, f) =>
       f ? note(`The customer you tried to keep with better service left for ${rival(p.rivalId)} anyway.`, 'bad') : note('The customer you fought for with better service stayed.', 'good', false),

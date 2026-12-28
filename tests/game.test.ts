@@ -210,7 +210,8 @@ describe('situational cards', () => {
     for (const { dealt } of games)
       dealt.forEach((kinds, q) => {
         expect(kinds).toHaveLength(q === 0 ? 1 : 2);
-        expect(kinds.filter((k) => isCore(k))).toHaveLength(q === 0 ? 0 : 1);
+        // Someone with bad news gets in ahead of a routine lever.
+        if (!kinds.includes('earlyWarning')) expect(kinds.filter((k) => isCore(k))).toHaveLength(q === 0 ? 0 : 1);
       });
   });
 
@@ -219,7 +220,8 @@ describe('situational cards', () => {
       const last: Record<string, number> = {};
       dealt.forEach((kinds, q) => {
         for (const k of kinds) {
-          if (isCore(k)) continue;
+          // Each early warning is a different trouble.
+          if (isCore(k) || k === 'earlyWarning') continue;
           if (last[k] !== undefined) {
             // A raid is after someone else each time, so it can come round a little sooner.
             if (k === 'raid') expect(q - last[k]!).toBeGreaterThanOrEqual(RAID_GAP);
@@ -233,7 +235,9 @@ describe('situational cards', () => {
 
   it('draw a varied deck over a 20-quarter game', () => {
     for (const { dealt } of games) {
-      const situations = new Set(dealt.flat().filter((k) => !isCore(k)));
+      // Every early warning is about something else.
+      const all = dealt.flat().filter((k) => !isCore(k));
+      const situations = { size: new Set(all.filter((k) => k !== 'earlyWarning')).size + all.filter((k) => k === 'earlyWarning').length };
       expect(situations.size).toBeGreaterThanOrEqual(15);
       const cores = new Set(dealt.flat().filter((k) => isCore(k)));
       expect(cores.size).toBeGreaterThanOrEqual(5);
@@ -245,6 +249,7 @@ describe('situational cards', () => {
     for (const { s, dealt } of games) {
       back += s.notes.length + dealt.flat().filter((k) => k in CONSEQUENCE_CARDS).length;
       for (const n of s.notes) {
+        if (n.kind === 'luck') continue; // nobody caused it
         expect(n.cause.quarter).toBeLessThan(n.quarter);
         // The longest delay in the deck is the tax authority’s, six quarters.
         expect(n.quarter - n.cause.quarter).toBeLessThanOrEqual(6);
