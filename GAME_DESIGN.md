@@ -920,7 +920,9 @@ From the full report (300 games a player, the same seeds):
 - The financial game is now a yearly capital plan with a light quarterly check (§10), and the people side is one plan with four levers (§6).
 - **Program payoffs are about 10% smaller,** and rivals improve a little faster, to bring careful play back into its target.
 - **The CFO sees a little more of the coming quarter,** so guiding on the read stays worth it now that quarters are steadier (§10).
-- **Balance:** @@BAL@@
+- **Balance:** 70 of 71 checks pass. Careful play beats the rivals by 3.96 points a year (was 4.6; target 2 to 4) and wins 64% of games. No capital
+  rule and no people rule dominates. Buying back when the stock is cheap rather than dear is worth about a point a year. **New miss:** guiding on
+  the CFO's read beats always guiding conservatively in 55.7% of games (60.3% before; target 60%). Over 720 games it was 57.8%.
 - Games in progress from before (format 15) don't carry over: the capital and people plans changed. Finished reviews still open.
 
 ## 17. Open questions
