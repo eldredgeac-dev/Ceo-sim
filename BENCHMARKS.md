@@ -165,9 +165,9 @@ programs, how often it buys companies, or how it sets Investor Day targets.
 
 Measured on the same Quick Play games. **Deliberate** play adapts the annual people plan; the fixed workforce
 rules play everything else deliberately and apply one plan rule every year: always max equity (2.5% of revenue
-plus refreshes), never grant equity, always cut (−10% headcount a year, 1% raises, half bonus, lean culture),
-cut IT and G&A (−15% a year), pay top of market (market raise +3%, 150% bonus, invest in culture) and lean and
-mean (support, ops, IT, marketing and G&A at 90%, 75% bonus). The CHRO's default plan is reported alongside.
+plus refreshes), never grant equity, always cut (1% raises, half bonus, no equity, lean culture),
+always invest in people (the draft plus the culture budget), pay top of market (market raise +3%, 150% bonus, invest in
+culture) and lean and mean (75% bonus, lean culture). The CHRO's default plan is reported alongside.
 
 | Metric | Target | Source |
 |---|---|---|
@@ -177,6 +177,18 @@ mean (support, ops, IT, marketing and G&A at 90%, 75% bonus). The CHRO's default
 | Deliberate play: average morale (0–100) | 55–75 | Unsourced: design target (65 = an ordinary company) |
 | A fixed workforce rule dominates (best mean, median and p10 edge, and wins ≥ 60% of same-seed games against every other rule and the CHRO's plan) | none | Unsourced: design target (M3) |
 | Deliberate plan vs each fixed workforce rule: lowest same-seed win rate | ≥ 50% | Unsourced: design target (M3) |
+
+## Capital allocation (build 2)
+
+Same games. The fixed capital rules play everything else deliberately and apply one rule to the CFO's yearly draft: always buy back (all free
+cash), never borrow (free cash repays debt first), max leverage (borrow to the limit and buy back), always raise equity, and always
+raise the dividend. The timing pair follows the CFO's draft and doubles or skips each quarter's buyback on the price against fair
+value, one with it and one against it.
+
+| Metric | Target | Source |
+|---|---|---|
+| A fixed capital rule dominates (best mean, median and p10 edge, and wins ≥ 60% of same-seed games against every other rule and the CFO's draft) | none | Unsourced: design target (GAME_DESIGN.md §10) |
+| Buybacks timed when the stock is cheap vs when it is dear: mean TSR edge gained | ≥ 0 | Unsourced: design target (GAME_DESIGN.md §10) |
 
 The game's market merit raise follows §2: about 3.8–4.0% in an expansion or late cycle, 1.5% in a recession
 (§2: 3.5–3.9% normal, 1.3% recession trough). SBC is inside adjusted EPS, as 95% of S&P 500 industrials report it (§3).
@@ -264,6 +276,10 @@ These are places where a target departs from the research or the research is not
 
 - Quieter luck pass (GAME_DESIGN.md §16): no target changed. The company-specific luck in the stock went from 2.8% to 2.2% a quarter
   (`idioVol`), which brings quarters with a move over 10% under 30%.
+
+- Capital allocation, build 2 of 5 (GAME_DESIGN.md §16): added the capital table; the workforce rules lost their headcount parts. No existing target
+  changed. Program payoffs are about 5% smaller at slightly lower cost, and rivals improve a little faster (`RIVAL_PROGRESS`), to bring careful play back
+  to +2 to +4 points a year.
 
 - Situation cards pass (GAME_DESIGN.md §16): no target changed. Situations hide part of each option's outcome from every exec
   (`TUNE.unknown`), sized to what is at stake on the card.

@@ -15,6 +15,7 @@ import type { PersonId } from './people';
 import { mainRival, moveIn, peerTsr, rivalSpec } from './rivals';
 import type { CardState, Session } from './session';
 import { money } from './format';
+import { strain } from './workforce';
 import { nameIn, possessive } from './execs';
 
 /** Balanced categories for the situational deck (core pass 2). */
@@ -426,8 +427,8 @@ export const EVENT_DEFS: Record<string, EventDef> = {
   cyberAttack: {
     group: 'event',
     category: 'legal',
-    // Run-down IT (a cut IT team, M3) invites attacks.
-    weight: (s) => 0.35 + 6 * Math.max(0, 0.95 - s.workforce.systems),
+    // A lean year or remembered cuts leave the systems thinly guarded.
+    weight: (s) => 0.35 + 0.6 * strain(s.workforce),
     view: (s) =>
       view({
         title: 'Ransomware hits ordering',

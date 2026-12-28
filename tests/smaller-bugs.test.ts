@@ -10,7 +10,6 @@ import { PRODUCT_NAMES, rdProjects } from '../game/kpis';
 import { recapTargets, replay } from '../game/recap';
 import { SAVE_VERSION, closeQuarter, decisionPlace, planCalls, deserialize, newSession, openCall, serialize, setAutoCash, setOrders, startNextQuarter, tenureTsr, type Session } from '../game/session';
 import { CASH_LINE, KEEP_QUARTERS, cashMove, cfoCashCall, spareCashOf } from '../game/treasury';
-import { DIVISIONS, need } from '../game/workforce';
 
 const step = (s: Session) => startNextQuarter(closeQuarter(openCall(s).call!.from));
 function tenure(seed: number, tweak: (s: Session) => Session = (s) => s): { briefings: Session[]; end: Session } {
@@ -82,12 +81,12 @@ describe('4: exec traits don’t contradict each other or the ratings', () => {
 });
 
 describe('5: the decision counter counts what the briefing lists', () => {
-  it('Q1: unit review, strategy, one card, and the people plan only if it needs you; Q2: strategy and two cards', () => {
+  it('Q1: unit review, capital plan, strategy, one card, and the people plan only if it needs you; Q2: strategy and two cards', () => {
     const s = newSession(7);
-    expect(decisionPlace(s, s.cards[0]!.id)).toEqual({ n: 3, of: 3 });
+    expect(decisionPlace(s, s.cards[0]!.id)).toEqual({ n: 4, of: 4 });
     const low = { ...s, workforce: { ...s.workforce, morale: 45 } };
     expect(planCalls(low)[0]).toMatch(/Morale is down to 45/);
-    expect(decisionPlace(low, low.cards[0]!.id)).toEqual({ n: 4, of: 4 });
+    expect(decisionPlace(low, low.cards[0]!.id)).toEqual({ n: 5, of: 5 });
     const q2 = step(s);
     expect(q2.cards.map((c) => decisionPlace(q2, c.id))).toEqual([{ n: 2, of: 3 }, { n: 3, of: 3 }]);
     expect(planCalls(q2)).toEqual([]);
@@ -109,7 +108,7 @@ describe('6: a finished tenure reloads', () => {
 });
 
 describe('7: the CFO acts on spare cash', () => {
-  const rich = (s: Session, extra: number): Session => ({ ...s, cards: s.cards.filter((c) => c.kind !== 'spareCash'), state: { ...s.state, balance: { ...s.state.balance, cash: s.state.balance.cash + extra } } });
+  const rich = (s: Session, extra: number): Session => ({ ...s, capital: { ...s.capital, buyback: 0, debt: 0 }, state: { ...s.state, balance: { ...s.state.balance, cash: s.state.balance.cash + extra } } });
   const mid = { ...TENURES[0]!.briefings[6]! };
   const calm = { ...mid, history: [], state: { ...mid.state, regime: 'expansion' as const } };
 
@@ -129,12 +128,10 @@ describe('7: the CFO acts on spare cash', () => {
     expect(cfoCashCall({ ...s, state: { ...s.state, balance: { ...s.state.balance, debt: s.state.balance.debt + 6000 } } })).toBe('paydown');
   });
 
-  it('your own "keep it" stands for a year', () => {
+  it('leaves alone what the capital plan still has a use for', () => {
     const s = rich(calm, 950);
-    const kept = (ago: number, by?: 'cfo') => ({ ...s, history: [{ quarter: s.quarter - ago, cards: [{ id: 'x', kind: 'spareCash', choice: 'pass', ...(by ? { by } : {}) }] }] }) as unknown as Session;
-    expect(cashMove(kept(KEEP_QUARTERS))).toBeUndefined();
-    expect(cashMove(kept(KEEP_QUARTERS + 1))).toBeDefined();
-    expect(cashMove(kept(1, 'cfo'))).toBeDefined();
+    expect(cashMove({ ...s, capital: { ...s.capital, deals: 1000 } })).toBeUndefined();
+    expect(cashMove({ ...s, capital: { ...s.capital, buyback: 1000 }, capitalUsed: { bought: 0, sold: 0 } })).toBeUndefined();
   });
 
   it('cash no longer piles up on autopilot; the moves are logged, measured and replay exactly', () => {
@@ -179,17 +176,9 @@ describe('8: R&D programs have product names', () => {
   });
 });
 
-describe('9: division talent', () => {
-  it('differs by division, averages 100 over the company, and stays different', () => {
-    for (const seed of [1, 2, 3, 4, 5, 6]) {
-      const s = newSession(seed);
-      const q = DIVISIONS.map((d) => s.workforce.divisions[d.id].quality);
-      expect(new Set(q.map((x) => Math.round(100 * x))).size).toBeGreaterThan(3);
-      const hc = DIVISIONS.map((d) => need(s.state, d.id));
-      expect(q.reduce((a, x, i) => a + x * hc[i]!, 0) / hc.reduce((a, x) => a + x, 0)).toBeCloseTo(1, 9);
-      const late = DIVISIONS.map((d) => TENURES[seed - 1]!.end.workforce.divisions[d.id].quality);
-      expect(Math.max(...late) - Math.min(...late)).toBeGreaterThan(0.03);
-    }
+describe('9: inherited talent', () => {
+  it('differs from game to game', () => {
+    expect(new Set([1, 2, 3, 4, 5, 6].map((seed) => newSession(seed).workforce.quality)).size).toBe(6);
   });
 });
 

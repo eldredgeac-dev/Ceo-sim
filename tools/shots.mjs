@@ -70,8 +70,29 @@ try {
     await snap('start');
     await tap('start');
     await snap('first-briefing');
+    // The year's capital plan: the CFO's draft, a stock sale to fund deals, and a year that goes too far.
+    const more = (id, n, less = false) => (async () => { for (let i = 0; i < n; i++) await page.getByTestId(id).locator('.seg').nth(less ? 0 : 1).click(); })();
+    await tap('capital-card');
+    await snap('capital');
+    await more('cap-deals', 8);
+    await more('cap-equity', 8);
+    await snap('capital-raise');
+    await tap('capital-default');
+    await page.getByTestId('cap-rating').getByRole('button', { name: 'No promise' }).click();
+    await more('cap-debt', 16);
+    await more('cap-buyback', 12);
+    await more('cap-dividend', 1, true);
+    await snap('capital-stretch');
+    await page.getByRole('button', { name: /back/i }).first().click();
     let bought = false;
     for (let q = 0; q < 4; q++) {
+      if (q === 1) {
+        await tap('check-double');
+        await snap('check-briefing');
+        await tap('capital-open');
+        await snap('capital-check');
+        await tap('capital-done');
+      }
       // The first company for sale: the briefing with it, the deal, and the news the quarter after.
       const first = !bought && (await page.getByTestId('deal-card').count()) > 0;
       if (first) {
@@ -89,6 +110,9 @@ try {
     }
     // Year 2, Q1: Investor Day.
     await snap('day-briefing');
+    await page.getByTestId('plan-quiet').or(page.getByTestId('plan-card')).first().click();
+    await snap('people-plan');
+    await page.getByRole('button', { name: /back/i }).first().click();
     await tap('units-card');
     const consumer = page.locator('[data-testid="review-unit"][data-unit="consumer"]');
     await consumer.getByTestId('posture-exit').click();

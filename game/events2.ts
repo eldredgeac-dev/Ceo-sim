@@ -837,8 +837,8 @@ export const MORE_EVENTS: Record<string, EventDef> = {
         body: 'The agency wants a credible plan to get leverage below 2.5x within a year. A downgrade raises borrowing costs and spooks the holders who own you for the dividend.',
         question: 'What to tell them',
         options: [
-          opt('dividend', 'Cut payout', 'Cut the payout to 20% until leverage falls', 'Frees cash fast. Income holders sell.'),
-          opt('plan', 'Commit to a plan', 'Commit to no buybacks or deals for a year', 'Credibility up if you keep it.'),
+          opt('dividend', 'Cut dividend', 'Halve the dividend', 'Frees cash fast. The agency is pleased; holders never forgive a cut.'),
+          opt('plan', 'Commit to a plan', 'Commit to no buybacks for a year', 'Buyback money repays debt until then. Credibility up.'),
         ],
         pass: ['Shrug', 'Rating watch ignored'],
         voices: [
@@ -848,9 +848,8 @@ export const MORE_EVENTS: Record<string, EventDef> = {
       }),
     apply: (fx, _c, choice) => {
       if (choice === 'dividend') {
-        fx.policy.payout = Math.min(fx.policy.payout, 0.2);
-        add(fx, 'sentiment', -0.02);
-        add(fx, 'credibility', 0.02);
+        fx.policy.dividendCut = 0.5;
+        add(fx, 'credibility', 0.03);
       } else if (choice === 'plan') {
         add(fx, 'credibility', 0.03);
         flag(fx, 'deleverUntil', fx.s.quarter + 4);

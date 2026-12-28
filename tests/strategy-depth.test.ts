@@ -76,7 +76,7 @@ describe('integration load', () => {
     expect(writeOffOdds(over)).toBeGreaterThan(writeOffOdds(0));
     expect(a.wf.morale ?? 0).toBe(0);
     expect(b.wf.morale!).toBeLessThan(0);
-    expect(b.wf.quality!.sales!).toBeLessThan(0);
+    expect(b.wf.quality!).toBeLessThan(0);
     expect(meter(busy).tone).toBe('over');
     expect(meter(busy).fitsAt).not.toBeNull();
   });

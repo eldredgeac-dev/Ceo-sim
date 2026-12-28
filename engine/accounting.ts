@@ -29,6 +29,8 @@ export interface OperateResult {
   sharesOutstanding: number;
   buybackExecuted: number;
   sharesRepurchased: number;
+  /** New shares sold for cash (millions). */
+  sharesSold: number;
   /** Net debt / TTM adjusted EBITDA after this quarter. */
   leverage: number;
   ttmEbitda: number;
@@ -121,7 +123,9 @@ export function rollEvents(state: CompanyState, shocks: QuarterShocks, p: Engine
 /** Credit spread over the risk-free rate, rising with leverage. */
 export function creditSpread(leverage: number, p: EngineParams, regime: MacroRegime = 'expansion'): number {
   const tight = regime === 'recession' ? 2 : 1; // credit markets tighten in recessions
-  const spread = p.baseSpread + tight * (0.01 * Math.max(0, leverage - 2) + 0.03 * Math.max(0, leverage - 3.5));
+  // Below investment grade many lenders can't lend at all: the rest charge for it at once.
+  const junk = leverage >= p.junkStart ? p.junkSpread : 0;
+  const spread = p.baseSpread + tight * (junk + 0.01 * Math.max(0, leverage - 2) + 0.03 * Math.max(0, leverage - 3.5));
   return Math.min(spread, 0.15); // distressed-debt ceiling
 }
 
@@ -131,8 +135,8 @@ export const openingLeverageOf = (s: CompanyState) => netDebtToEbitda(s.balance.
 /** What a bank loan costs today. It floats: every quarter it follows the Fed and your leverage. */
 export const loanRate = (s: CompanyState, p: EngineParams) => s.riskFreeRate + creditSpread(openingLeverageOf(s), p, s.regime);
 
-/** What a new 10-year bond costs today, fixed: a loan's rate, a premium for certainty, and more below investment grade. */
-export const bondRate = (s: CompanyState, p: EngineParams) => loanRate(s, p) + p.bondTermPremium + (openingLeverageOf(s) >= p.junkStart ? p.junkSpread : 0);
+/** What a new 10-year bond costs today, fixed: a loan's rate and a premium for certainty. */
+export const bondRate = (s: CompanyState, p: EngineParams) => loanRate(s, p) + p.bondTermPremium;
 
 /** Ten years. */
 export const BOND_QUARTERS = 40;
@@ -141,11 +145,12 @@ export const BOND_QUARTERS = 40;
  * The bonds after a quarter: those that came due are replaced at the rate quoted as it opened, or drop
  * into bank loans. Repayments beyond the loans retire bonds, the next to come due first.
  */
-export function nextBonds(s: CompanyState, debt: number, how: { to: 'bond' | 'loan'; repay?: number }, p: EngineParams): Bond[] {
+export function nextBonds(s: CompanyState, debt: number, how: { to: 'bond' | 'loan'; repay?: number; issue?: number }, p: EngineParams): Bond[] {
   const out = [...s.bonds!].sort((a, b) => a.due - b.due).filter((b) => b.due > s.quarter);
   const due = s.bonds!.filter((b) => b.due <= s.quarter).reduce((a, b) => a + b.amount, 0);
   const roll = Math.max(0, due - (how.repay ?? 0));
   if (how.to === 'bond' && roll > 0) out.push({ amount: roll, rate: bondRate(s, p), due: s.quarter + BOND_QUARTERS });
+  if (how.issue && how.issue > 0) out.push({ amount: how.issue, rate: bondRate(s, p), due: s.quarter + BOND_QUARTERS });
   let over = out.reduce((a, b) => a + b.amount, 0) - debt;
   return out.flatMap((b) => {
     const cut = Math.min(b.amount, Math.max(0, over));
@@ -467,12 +472,15 @@ export function operateQuarter(
   const dividends = -Math.max(0, decisions.dividendPerShare) * state.sharesOutstanding;
   let debtIssued = Math.max(0, decisions.debtChange);
   const debtRepaid = -Math.min(Math.max(0, -decisions.debtChange), bal0.debt);
-  const preBuybackCash = bal0.cash + cashFromOperations + capex - dealPrice + dividends + debtIssued + debtRepaid;
+  const price = state.street.price;
+  const sale = decisions.stockSale;
+  const stockIssued = price > 0 ? Math.max(0, sale?.amount ?? 0) : 0;
+  const sharesSold = stockIssued > 0 ? stockIssued / (price * (1 - clamp(sale!.discount, 0, 0.5))) : 0;
+  const preBuybackCash = bal0.cash + cashFromOperations + capex - dealPrice + dividends + debtIssued + debtRepaid + stockIssued;
   const debtBeforeRevolver = bal0.debt + debtIssued + debtRepaid;
 
-  const price = state.street.price;
   const byCash = Math.max(0, preBuybackCash - minCash);
-  const byCovenant = Math.max(0, p.maxLeverageForBuybacks * ttm - (debtBeforeRevolver - preBuybackCash));
+  const byCovenant = Math.max(0, (decisions.buybackCeiling ?? p.maxLeverageForBuybacks) * ttm - (debtBeforeRevolver - preBuybackCash));
   const buybackExecuted = ttm > 0 ? clamp(decisions.buyback, 0, Math.min(byCash, byCovenant)) : 0;
   const sharesRepurchased = price > 0 ? buybackExecuted / price : 0;
   const buybacks = -buybackExecuted;
@@ -485,10 +493,10 @@ export function operateQuarter(
   }
   const debt = bal0.debt + debtIssued + debtRepaid;
   debtIssued += portfolio.debtIssued;
-  const cashFromFinancing = debtIssued + debtRepaid + buybacks + dividends + portfolio.minorityIssued;
+  const cashFromFinancing = debtIssued + debtRepaid + buybacks + dividends + stockIssued + portfolio.minorityIssued;
   const netChangeInCash = cashFromOperations + cashFromInvesting + cashFromFinancing;
 
-  const sharesIssued = Math.max(0, wf.sharesIssued ?? 0);
+  const sharesIssued = Math.max(0, wf.sharesIssued ?? 0) + sharesSold;
   const sharesOutstanding = state.sharesOutstanding - sharesRepurchased + sharesIssued;
   const avgShares = state.sharesOutstanding - sharesRepurchased / 2 + sharesIssued / 2;
 
@@ -500,7 +508,7 @@ export function operateQuarter(
   const totalLiabilities = payables + restructuringReserve + legalReserve + debt;
   const retainedEarnings = bal0.retainedEarnings + netIncome + dividends;
   const treasuryStock = bal0.treasuryStock + buybacks;
-  const paidInCapital = bal0.paidInCapital + sbc; // shares granted for service
+  const paidInCapital = bal0.paidInCapital + sbc + stockIssued; // shares granted for service, and sold
   const minorityStake = bal0.minority === undefined ? undefined : bal0.minority + minority;
   const totalEquity = paidInCapital + retainedEarnings + treasuryStock + (minorityStake ?? 0);
 
@@ -610,6 +618,7 @@ export function operateQuarter(
     debtRepaid,
     buybacks,
     dividends,
+    ...(stockIssued ? { stockIssued } : {}),
     ...(portfolio.minorityIssued ? { minorityIssued: portfolio.minorityIssued } : {}),
     cashFromFinancing,
     netChangeInCash,
@@ -637,6 +646,7 @@ export function operateQuarter(
     sharesOutstanding,
     buybackExecuted,
     sharesRepurchased,
+    sharesSold,
     leverage: netDebtToEbitda(debt, cash, ttm),
     ttmEbitda: ttm,
     pipelineGrowthSignal: revenue > 0 ? pipelineWeighted / revenue : 0,

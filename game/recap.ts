@@ -17,6 +17,7 @@ import { COMPANY, STREET, closeQuarter, newSession, startNextQuarter, type Quart
 import { defaultCall, guideDef, type CallLog } from './call';
 import { ANALYSTS } from './people';
 import { cashMoveText } from './treasury';
+import { ON_PLAN, capitalSummary, checkText, sameCapital } from './allocation';
 import { isDayQuarter, pickLabel } from './investorday';
 import { planSummary, samePlan } from './workforce';
 import { ROLE_INFO, emptyTeamOrders, hasTeamOrders, type TeamOrders } from './execs';
@@ -34,6 +35,9 @@ export type Mutation =
   | { buUnit: string; from: number; to?: number }
   | { teamQuarter: number }
   | { cashQuarter: number }
+  /** The year's capital plan (back to the CFO's draft), or one quarter's change of pace. */
+  | { capitalQuarter: number }
+  | { checkQuarter: number }
   /** The company bought in a quarter, or the overhead cut in one. */
   | { dealQuarter: number }
   | { cutQuarter: number }
@@ -83,6 +87,8 @@ export function playLogged(s: Session, log: QuarterLog, m?: Mutation): Session {
   else if (m && 'cardId' in m) cards = cards.map((c) => (c.id === m.cardId ? { ...c, choice: 'pass' } : c));
   // The annual plan as logged, or (when it is the choice taken back) the CHRO's default for that briefing.
   const plan = all || (m && 'planQuarter' in m && m.planQuarter === s.quarter) ? s.planDefault : (log.plan ?? s.plan);
+  const capital = all || (m && 'capitalQuarter' in m && m.capitalQuarter === s.quarter) ? s.capitalDefault : (log.capital ?? s.capital);
+  const capitalCheck = all || (m && 'checkQuarter' in m && m.checkQuarter === s.quarter) ? ON_PLAN : (log.check ?? ON_PLAN);
   // The unit postures as reviewed, or (when one is taken back) that unit on Maintain while it was in force.
   let postures = log.postures ?? s.postures;
   if (all) postures = Object.fromEntries(Object.keys(postures).map((id) => [id, 'maintain' as const]));
@@ -99,7 +105,7 @@ export function playLogged(s: Session, log: QuarterLog, m?: Mutation): Session {
   const { dealPick: _pick, cutLeftover: _cut, ...rest } = s;
   const bid = all || (m && 'dealQuarter' in m && m.dealQuarter === s.quarter) || !log.dealPick ? {} : { dealPick: log.dealPick };
   const cut = all || (m && 'cutQuarter' in m && m.cutQuarter === s.quarter) || !log.cutLeftover ? {} : { cutLeftover: true };
-  return closeQuarter({ ...rest, ...bid, ...cut, exits, ...neutral, ...calm, cash, dayPicks, cards, plan, postures, teamOrders, orders: mutateOrders(log.orders, s.quarter, m) }, mutateCall(log.call, s.quarter, m));
+  return closeQuarter({ ...rest, ...bid, ...cut, exits, ...neutral, ...calm, cash, dayPicks, cards, plan, capital, capitalCheck, postures, teamOrders, orders: mutateOrders(log.orders, s.quarter, m) }, mutateCall(log.call, s.quarter, m));
 }
 
 /**
@@ -151,7 +157,7 @@ export interface RecapItem {
   id: string;
   /** Quarter the choice was made (0-based). */
   quarter: number;
-  kind: 'initiative' | 'card' | 'guidance' | 'call' | 'plan' | 'team' | 'bu' | 'day' | 'deal' | 'exit';
+  kind: 'initiative' | 'card' | 'guidance' | 'call' | 'plan' | 'team' | 'bu' | 'day' | 'deal' | 'exit' | 'capital';
   /** Decided or started by an exec on autopilot (their title), not by you. */
   by?: string;
   title: string;
@@ -250,6 +256,9 @@ export function quarterTargets(log: QuarterLog): Target[] {
   if (log.offer && log.dealPick && log.dealOutcome === 'won') out.push({ id: `deal-${log.quarter}`, quarter: log.quarter, kind: 'deal', title: `Bought ${log.offer.name} for ${money(priceOf(log.offer, log.dealPick.bid))}`, unitId: log.offer.unitId, m: { dealQuarter: log.quarter } });
   for (const [id, x] of Object.entries(log.exits ?? {})) out.push({ id: `exit-${id}-${log.quarter}`, quarter: log.quarter, kind: 'exit', title: exitText(unitDef(id)!.short, x), unitId: id, m: { exitUnit: id, quarter: log.quarter } });
   if (log.cutLeftover) out.push({ id: `overhead-${log.quarter}`, quarter: log.quarter, kind: 'exit', title: 'Cut leftover overhead', m: { cutQuarter: log.quarter } });
+  // The capital plan, if it departs from the CFO's draft, and a quarter you changed its pace.
+  if (log.capital && log.capitalDefault && !sameCapital(log.capital, log.capitalDefault)) out.push({ id: `capital-${log.quarter}`, quarter: log.quarter, kind: 'capital', title: `Capital plan: ${capitalSummary(log.capital, log.capitalDefault)}`, m: { capitalQuarter: log.quarter } });
+  if (log.check) out.push({ id: `check-${log.quarter}`, quarter: log.quarter, kind: 'capital', title: `Capital check: ${checkText(log.check, log.checkBuyback ?? 0)}`, m: { checkQuarter: log.quarter } });
   // What the CFO did with spare cash on autopilot.
   if (log.cash) out.push({ id: `cash-${log.quarter}`, quarter: log.quarter, kind: 'card', title: `Spare cash: ${cashMoveText(log.cash)}`, by: ROLE_INFO.cfo.title, m: { cashQuarter: log.quarter } });
   // Investor Day targets, or a reset of them.

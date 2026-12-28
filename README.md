@@ -29,7 +29,9 @@ The detail is on the Company tab: **what drove growth** (`engine/bridge.ts`, `ap
 
 **Rivals** (`game/rivals.ts`): Vantrell (matches price moves), Ostrander (opportunist: picks off customers and engineers), Bramwell (leveraged discounter). Each is a full engine company in the same macro world with its own luck. They answer your price moves (match, hold or undercut), start price cuts, court your customers, poach engineers and bid for the same deals. They are the peer group for TSR, averaged on the chart and one by one on the Street tab. They follow your price raises only by matching them (a visible move), and their managements run improvement programs of their own, so running programs keeps pace and running them well gets ahead. Over 1,000 bot tenures, deliberate play beats the rivals by a median 3.2 pts/yr and in about 61% of games; autopilot and random play lose.
 
-**Workforce** (`game/workforce.ts`, `app/src/screens/Plan.tsx`, M3): seven divisions (sales, customer support, R&D/engineering, manufacturing/ops, IT, marketing, G&A), each with headcount, morale and talent quality. Staffing has diminishing returns both ways; cutting IT or G&A saves money now and slowly runs down systems and controls (slower work everywhere, more cyber and outage cards, leaking costs, worse recruiting). Company morale (0–100) follows pay vs market, bonus, equity, culture spend, layoffs, wins, the stock and workload; low morale raises attrition, which drains talent and costs recruiting time and money. Each Year's Q1 brings the **annual plan** (headcount by division, raise, bonus pool, equity pool and refresh, culture), drafted and run by the CHRO; it comes to you as a decision only when something needs you (low morale, high attrition, pay behind market, stretched IT or controls). Equity grants hold people but add stock-based comp and dilution (the default lands at the industrial ~0.9% of revenue and ~0.8% a year); underwater grants lose their hold until refreshed. People cards (`game/events3.ts`) react to morale, attrition, pay, underwater grants, IT and controls. Morale, attrition, headcount, SBC and dilution are on the scoreboard, and a plan that differs from the CHRO's is measured in "Your decisions at work".
+**Capital allocation** (`game/allocation.ts`, `app/src/screens/Capital.tsx`): each Q1, one screen decides where the year's cash goes (dividend, buybacks, debt, capital spending, deals) and whether to sell stock or bonds, with a sources-and-uses chart; Q2 to Q4 bring a light check on the pace. The CFO drafts and runs it. Your P/E against fair value decides whether buybacks and stock sales read well, a dividend cut or losing investment grade hurts, and a rating agency comments (`game/capital.ts`).
+
+**Workforce** (`game/workforce.ts`, `app/src/screens/Plan.tsx`): one people plan a year (raise, bonus, equity pool, culture), drafted and run by the HR chief; it comes to you only when something needs you. It moves morale, attrition and talent for the whole company. Equity grants hold people but add stock-based comp and dilution, and lose their hold when underwater. People cards (`game/events3.ts`) react to all of it.
 
 **Executive team** (`game/execs.ts`, `game/forecasts.ts`, `app/src/screens/Team.tsx`, M4): six execs (CFO, COO, CTO, CMO, General Counsel, CHRO), inherited at mixed quality, each with ratings (competence, leadership, integrity, Street cred) seen as ranges, two traits, pay and loyalty. Every forecast on a card is a range from the exec whose area it is, with their confidence; weak execs guess wide and lean the way their traits pull, and only a strong enough exec sees the hidden risks. On situations, part of the outcome is hidden from every exec, so ranges are wider and overlap. Each card shows one or two recommendations that can disagree; overruling execs costs loyalty, and rivals poach unhappy high performers. The Team tab hires from a market of three candidates per seat (a hire takes a quarter; firing costs severance and a stock reaction, a CFO's most), grants retention and settles clashes (one at a time; the CHRO splits one you ignore for 2 quarters). Undecided cards go to the lead exec on autopilot, so autopilot is only as good as the team. After each quarter, "Your decisions at work" shows each exec's forecast against what happened.
 
@@ -46,7 +48,7 @@ engine/   pure TypeScript, deterministic (seeded RNG), no UI deps
   attribution.ts  price move split by cause, and as EPS x P/E
 game/     the playable session on top of the engine (no DOM)
   session.ts       new game, autopilot policy, close quarter, previews, save format
-  cards.ts         core levers (pricing, budgets, capital returns) and the dealer
+  cards.ts         core levers (pricing, budgets, bonds coming due) and the dealer
   call.ts          guide options; the analyst Q&A and tone (switched off: CALL_QA)
   guidance.ts      the guidance screen's data: CFO range, beat odds, signals, record
   promises.ts      promises and spin from the call, resolved through the consequence queue
@@ -58,8 +60,9 @@ game/     the playable session on top of the engine (no DOM)
   advice.ts        a line for each choice an adviser could back, argued from their job
   forecasts.ts     exec reads of cards and programs (ranges, bias, hidden risks), delegation, track record (M4)
   treasury.ts      what the CFO does with spare cash on autopilot
-  capital.ts       bonds, what comes due when, and what your credit rating costs (M5)
-  workforce.ts     divisions, morale, attrition, talent, pay, equity grants, SBC and dilution; the annual plan
+  allocation.ts    the yearly capital plan, the quarterly check, stock sales, and how the Street reads them
+  capital.ts       bonds, what comes due when, what your credit rating costs, and the agency's notes
+  workforce.ts     morale, attrition, talent, pay, equity grants, SBC and dilution; the annual people plan
   bu.ts            business units: stats, lifecycle stage, postures and the annual review
   results.ts       the last two results screens: the business, then what each choice did
   stock.ts         what the stock does to the company: morale, grants, hiring, pressure, deal currency
@@ -93,9 +96,9 @@ app/      React + TypeScript + Vite PWA (phone-first)
 data/     industrial company (3 BUs), the new-business ideas (ventures.ts) and all tuning parameters
 bots/     4 engine strategies + 2 lever probes, batch harness, benchmarks check, balance report;
           players.ts: game-level players (deliberate, autopilot, random, fixed positions, simple rules,
-          fixed workforce plans, hiring strategies, unit postures)
+          fixed workforce and capital plans, hiring strategies, unit postures)
 tests/    unit tests: accounting identities, engine levers, attribution, game session, chart, core pass 2, M2 call,
-          the playtest fixes (known-issues.test.ts), M3 workforce (workforce.test.ts; the long bot checks are in *-bots.test.ts),
+          the playtest fixes (known-issues.test.ts), capital plan (allocation.test.ts), M3 workforce (workforce.test.ts; the long bot checks are in *-bots.test.ts),
           M4 executive team (execs.test.ts), business units and bridges (bu.test.ts),
           choices to EPS to the stock (choices.test.ts), the core pass before M5 (core-pass.test.ts),
           R&D into new units (ventures.test.ts), freshness, integration load and Investor Day (strategy-depth.test.ts),

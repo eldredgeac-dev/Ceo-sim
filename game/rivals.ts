@@ -81,7 +81,7 @@ const RIVAL_STREET = { ...defaultStreetParams, honeymoonQuarters: 0 };
  * drift, which decays 10% a quarter) and annual growth (into the trend, which decays 5%). A player who
  * runs no programs of their own falls behind; one who runs them well pulls ahead.
  */
-export const RIVAL_PROGRESS = { margin: 0.00056, trend: 0.00028 };
+export const RIVAL_PROGRESS = { margin: 0.00072, trend: 0.00036 };
 
 export type RivalMoveKind =
   | 'matched' // matched the player's price rise

@@ -56,7 +56,8 @@ describe('reported to adjusted EPS', () => {
 
 describe('only big moves re-rate the P/E', () => {
   it('an ordinary card carries no news', () => {
-    const s = newSession(7);
+    const opening = newSession(7);
+    const s = { ...opening, capital: { ...opening.capital, dividend: 0 } }; // a raise in the CFO's plan is news of its own
     for (const kind of ['pricing', 'activist']) {
       const card = { ...s.cards[0]!, kind } as CardState;
       for (const choice of ['pass', ...cardView(s, card).options.map((o) => o.id)]) expect(closeQuarter({ ...s, cards: [{ ...card, choice }] }).history.at(-1)!.newsOwn, `${kind} ${choice}`).toBeUndefined();

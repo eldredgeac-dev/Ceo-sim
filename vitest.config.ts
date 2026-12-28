@@ -3,7 +3,7 @@ import { BaseSequencer, type TestSpecification } from 'vitest/node';
 
 // The files that take longest, slowest first. A fresh machine has no timings, so vitest would start the
 // biggest files first and could leave a long one to run alone at the end. Out of date, this only costs time.
-const SLOWEST = ['guidance-bots', 'workforce-bots', 'bu', 'core-pass', 'playtest', 'known-issues', 'mna', 'core2', 'guidance', 'choices'];
+const SLOWEST = ['guidance-bots', 'allocation', 'workforce-bots', 'bu', 'core-pass', 'playtest', 'known-issues', 'mna', 'core2', 'guidance', 'choices'];
 const rank = (f: TestSpecification) => {
   const i = SLOWEST.findIndex((name) => f.moduleId.endsWith(`/${name}.test.ts`));
   return i < 0 ? SLOWEST.length : i;

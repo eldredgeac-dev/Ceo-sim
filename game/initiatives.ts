@@ -143,13 +143,13 @@ export const INITIATIVES: InitiativeDef[] = [
       { at: 2, text: 'Price waterfall mapped', gate: true },
       { at: 3, text: 'New price lists live' },
     ],
-    payoff: () => `About +1.3% realized price in the unit and a lasting ${pts(0.003)} of gross margin from less leakage. If it lands badly, customers push back and shop around.`,
+    payoff: () => `About +1.2% realized price in the unit and a lasting ${pts(0.0028)} of gross margin from less leakage. If it lands badly, customers push back and shop around.`,
     failure: 'Sales pushes back and the new lists never stick. The costs are sunk.',
     effects: (fx, a, k, m) => {
       if (k !== 3) return;
       for (const u of units(a)) {
-        price(fx, u, 0.013 * m);
-        shock(fx, u, 'marginGain', 0.003 * m);
+        price(fx, u, 0.012 * m);
+        shock(fx, u, 'marginGain', 0.0028 * m);
         // A clumsy rollout: key accounts take the new lists as a reason to re-bid.
         if (m < 0.6) shock(fx, u, 'shareLoss', 0.06);
       }
@@ -161,7 +161,7 @@ export const INITIATIVES: InitiativeDef[] = [
     blurb: 'Exit the unprofitable tail of products and customers, then re-lay the plants, one unit at a time.',
     scope: 'unit',
     duration: 6,
-    upfront: 10,
+    upfront: 8,
     perQuarter: 5,
     risk: 0.2,
     milestones: [
@@ -169,7 +169,7 @@ export const INITIATIVES: InitiativeDef[] = [
       { at: 3, text: 'Tail products exited', gate: true },
       { at: 5, text: 'Plants re-laid out' },
     ],
-    payoff: () => `Gives up about 3% of the unit’s volume, then adds a lasting ${pts(0.013)} of gross margin and trims SG&A.`,
+    payoff: () => `Gives up about 3% of the unit’s volume, then adds a lasting ${pts(0.0125)} of gross margin and trims SG&A.`,
     failure: 'The tail is cut but the plants never get simpler. You lose the volume without the margin.',
     effects: (fx, a, k, m) => {
       for (const u of units(a)) {
@@ -178,8 +178,8 @@ export const INITIATIVES: InitiativeDef[] = [
           shock(fx, u, 'health', -0.04);
         }
         if (k === 5) {
-          shock(fx, u, 'marginGain', 0.013 * m);
-          shock(fx, u, 'sgaGain', -0.0035 * m);
+          shock(fx, u, 'marginGain', 0.0125 * m);
+          shock(fx, u, 'sgaGain', -0.0032 * m);
         }
       }
     },
@@ -201,14 +201,14 @@ export const INITIATIVES: InitiativeDef[] = [
       { at: 3, text: 'Prototype passes field trials', gate: true },
       { at: 5, text: 'Launch' },
     ],
-    payoff: (s, unitId) => `About +3.1% unit volume at launch (${money(0.031 * unitRev(s, unitId))} a year) and faster growth after.`,
+    payoff: (s, unitId) => `About +3% unit volume at launch (${money(0.0295 * unitRev(s, unitId))} a year) and faster growth after.`,
     failure: 'Field trials fail. Half the team goes back to the core lab.',
     effects: (fx, a, k, m) => {
       const u = a.unitId!;
       if (k < 5) shock(fx, u, 'pipeline', 0.05);
       if (k === 5) {
-        shock(fx, u, 'volume', 0.031 * m);
-        shock(fx, u, 'trend', 0.005 * m);
+        shock(fx, u, 'volume', 0.0295 * m);
+        shock(fx, u, 'trend', 0.0047 * m);
       }
     },
     onFail: (fx, a) => shock(fx, a.unitId!, 'pipeline', -0.1),
@@ -229,12 +229,12 @@ export const INITIATIVES: InitiativeDef[] = [
       { at: 4, text: 'First distributor contracts signed', gate: true },
       { at: 7, text: 'Local plant running' },
     ],
-    payoff: (s, unitId) => `About +3.6% unit volume (${money(0.036 * unitRev(s, unitId))} a year) in a faster-growing market.`,
+    payoff: (s, unitId) => `About +3.4% unit volume (${money(0.034 * unitRev(s, unitId))} a year) in a faster-growing market.`,
     failure: 'Distributors won’t commit. You keep a plant site you can’t use.',
     effects: (fx, a, k, m) => {
       if (k !== 7) return;
-      shock(fx, a.unitId!, 'volume', 0.036 * m);
-      shock(fx, a.unitId!, 'trend', 0.006 * m);
+      shock(fx, a.unitId!, 'volume', 0.034 * m);
+      shock(fx, a.unitId!, 'trend', 0.0057 * m);
     },
   },
   {
@@ -251,12 +251,12 @@ export const INITIATIVES: InitiativeDef[] = [
       { at: 2, text: 'Reps trained and in the field', gate: true },
       { at: 3, text: 'New accounts closing' },
     ],
-    payoff: () => 'Wins about 1.8% share over the following year, plus 0.7% volume at once.',
+    payoff: () => 'Wins about 1.7% share over the following year, plus 0.6% volume at once.',
     failure: 'Attrition among the new reps. The accounts never close.',
     effects: (fx, a, k, m) => {
       if (k !== 3) return;
-      shock(fx, a.unitId!, 'volume', 0.007 * m);
-      shock(fx, a.unitId!, 'shareLoss', -0.018 * m);
+      shock(fx, a.unitId!, 'volume', 0.006 * m);
+      shock(fx, a.unitId!, 'shareLoss', -0.017 * m);
     },
   },
   {
@@ -265,21 +265,21 @@ export const INITIATIVES: InitiativeDef[] = [
     blurb: 'One ERP, one data platform, automated order-to-cash.',
     scope: 'company',
     duration: 8,
-    upfront: 25,
-    perQuarter: 18,
+    upfront: 22,
+    perQuarter: 16,
     risk: 0.3,
     milestones: [
       { at: 2, text: 'Data platform live' },
       { at: 4, text: 'ERP cutover', gate: true },
       { at: 7, text: 'Order-to-cash automated' },
     ],
-    payoff: () => `For good: takes ${pts(0.003)} of revenue out of SG&A, adds ${pts(0.002)} of gross margin, and 3 days of working capital.`,
+    payoff: () => `For good: takes ${pts(0.0027)} of revenue out of SG&A, adds ${pts(0.0018)} of gross margin, and 3 days of working capital.`,
     failure: 'The ERP cutover goes badly: shipments slip for a quarter.',
     effects: (fx, a, k, m) => {
       if (k !== 7) return;
       for (const u of units(a)) {
-        shock(fx, u, 'sgaGain', -0.003 * m);
-        shock(fx, u, 'marginGain', 0.002 * m);
+        shock(fx, u, 'sgaGain', -0.0027 * m);
+        shock(fx, u, 'marginGain', 0.0018 * m);
       }
     },
     ongoing: (fx, _a, m) => add(fx, 'wcDays', 3 * m),
@@ -325,13 +325,13 @@ export const INITIATIVES: InitiativeDef[] = [
       { at: 2, text: 'Customer terms renegotiated', gate: true },
       { at: 3, text: 'Ten days out of working capital' },
     ],
-    payoff: (s) => `Frees about ${money(sized(s, 190))} of cash for good and saves ${pts(0.0015)} of gross margin in storage and write-offs. A few customers resent the new terms.`,
+    payoff: (s) => `Frees about ${money(sized(s, 190))} of cash for good and saves ${pts(0.0014)} of gross margin in storage and write-offs. A few customers resent the new terms.`,
     failure: 'Customers refuse the new terms. Nothing is freed.',
     effects: (fx, a, k, m) => {
       if (k !== 3) return;
       for (const u of units(a)) {
         shock(fx, u, 'volume', -0.003);
-        shock(fx, u, 'marginGain', 0.0015 * m);
+        shock(fx, u, 'marginGain', 0.0014 * m);
       }
     },
     ongoing: (fx, _a, m) => add(fx, 'wcDays', 7 * m),
@@ -379,14 +379,14 @@ export const INITIATIVES: InitiativeDef[] = [
       { at: 5, text: 'Platform proof of concept', gate: true },
       { at: 7, text: 'First platform products ship' },
     ],
-    payoff: (s, unitId) => `+1.3 pts of annual growth in the unit and 2.4% volume at launch (${money(0.024 * unitRev(s, unitId))} a year).`,
+    payoff: (s, unitId) => `+1.2 pts of annual growth in the unit and 2.3% volume at launch (${money(0.023 * unitRev(s, unitId))} a year).`,
     failure: 'The proof of concept fails. The pipeline takes the write-down.',
     effects: (fx, a, k, m) => {
       const u = a.unitId!;
       if (k < 7) shock(fx, u, 'pipeline', 0.04);
       if (k === 7) {
-        shock(fx, u, 'trend', 0.013 * m);
-        shock(fx, u, 'volume', 0.024 * m);
+        shock(fx, u, 'trend', 0.0123 * m);
+        shock(fx, u, 'volume', 0.023 * m);
       }
     },
     onFail: (fx, a) => shock(fx, a.unitId!, 'pipeline', -0.15),
@@ -406,11 +406,11 @@ export const INITIATIVES: InitiativeDef[] = [
       { at: 2, text: 'First line converted', gate: true },
       { at: 4, text: 'All lines converted' },
     ],
-    payoff: () => `A lasting ${pts(0.008)} of unit gross margin. Plant staff worry about their jobs.`,
+    payoff: () => `A lasting ${pts(0.0076)} of unit gross margin. Plant staff worry about their jobs.`,
     failure: 'The first line never hits rate. The equipment is written off as sunk.',
     effects: (fx, a, k, m) => {
       if (k !== 4) return;
-      shock(fx, a.unitId!, 'marginGain', 0.008 * m);
+      shock(fx, a.unitId!, 'marginGain', 0.0076 * m);
       shock(fx, a.unitId!, 'health', -0.02);
     },
   },
@@ -428,12 +428,12 @@ export const INITIATIVES: InitiativeDef[] = [
       { at: 2, text: 'Lead times cut', gate: true },
       { at: 3, text: 'On-time delivery above 95%' },
     ],
-    payoff: () => 'Wins about 1.6% share in the unit over the following year and lifts morale.',
+    payoff: () => 'Wins about 1.5% share in the unit over the following year and lifts morale.',
     failure: 'Lead times don’t move. Customers notice the promise more than the change.',
     effects: (fx, a, k, m) => {
       if (k !== 3) return;
       for (const u of units(a)) {
-        shock(fx, u, 'shareLoss', -0.016 * m);
+        shock(fx, u, 'shareLoss', -0.015 * m);
         shock(fx, u, 'health', 0.02);
       }
     },
@@ -556,14 +556,16 @@ export const failsAtGate = (def: InitiativeDef, a: Initiative, over = 0, s?: Ses
 export const payoffMultiple = (a: Initiative) => a.luck * (a.scale > 1 ? SCALE_PAYOFF : 1) * (a.fresh ?? 1);
 
 /** Unit programs were priced for a unit half the company's size; the average unit is now a third of it. */
-const UNIT_COST = 0.75;
-const programSize = (s: Session, unitId?: string) => (unitId ? UNIT_COST * unitCostScale(s, unitId) : 1);
+const UNIT_COST = 0.7;
+/** New ventures cost what their own numbers say. */
+const VENTURE_COST = 0.75;
+const programSize = (s: Session, defId: string, unitId?: string) => (unitId ? (isVenture(defId) ? VENTURE_COST : UNIT_COST) * unitCostScale(s, unitId) : 1);
 
 /** Cost of one quarter of the program ($M). */
 export function quarterCost(s: Session, a: Initiative, k: number): { opex: number; capex: number } {
   const def = programOf(a);
   const scaled = a.scale > 1 && a.scaledAt !== undefined && s.quarter >= a.scaledAt ? SCALE_COST : 1;
-  const size = programSize(s, a.unitId);
+  const size = programSize(s, a.defId, a.unitId);
   let opex = sized(s, def.perQuarter * size) * scaled;
   // The extra quarter is paid for when you order it: two quarters before the trial it buys.
   if (a.trial === 'late' && k === gateOf(def) - 2) opex *= EXTRA_COST;
@@ -718,7 +720,7 @@ export function initiativeTitle(a: Initiative): string {
 
 /** Plan costs ($M) of a program at today's size: up front, each quarter, any capex, and the running total. */
 export function planCost(s: Session, def: InitiativeDef, unitId?: string): { upfront: number; perQuarter: number; opex: number; capex: number } {
-  const size = programSize(s, unitId);
+  const size = programSize(s, def.id, unitId);
   const upfront = sized(s, def.upfront * size);
   const perQuarter = sized(s, def.perQuarter * size);
   return { upfront, perQuarter, opex: upfront + perQuarter * def.duration, capex: def.capex ? sized(s, def.capex.amount * size) : 0 };

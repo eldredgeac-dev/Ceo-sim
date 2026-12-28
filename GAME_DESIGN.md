@@ -6,7 +6,7 @@
 
 ## 1. Pitch
 
-You build a career as a CEO. At each company you run things quarter by quarter: grow business units, staff divisions, keep employees, hire the C-suite, allocate capital, buy and sell businesses, and manage Wall Street. Each tenure is scored on **total shareholder return (TSR) vs. peers**. Your reputation and skills carry over, so you can stay, jump to a competitor or take over a different company in a new sector.
+You build a career as a CEO. At each company you run things quarter by quarter: grow business units, allocate capital, keep good people, hire the C-suite, buy and sell businesses, and manage Wall Street. Each tenure is scored on **total shareholder return (TSR) vs. peers**. Your reputation and skills carry over, so you can stay, jump to a competitor or take over a different company in a new sector.
 
 ## 2. Design pillars
 
@@ -22,10 +22,10 @@ The risk is building something too deep to actually play. These rules prevent th
 
 | Rule | How it shows up |
 |---|---|
-| **Delegation** | Every system (hiring plan, comp, capex, IR) has an owner exec with an "auto" policy. A strong exec runs it well, a weak one runs it badly. Overriding is optional. |
-| **Cadence** | Quarterly: decision cards, earnings call. **Annual:** headcount plan by division, raise/bonus/equity pool, BU strategy review, board review. Most heavy planning happens 1 out of 4 turns. |
-| **Abstraction** | No individual employees: divisions are headcount + morale + quality. Individuals exist only in the C-suite. |
-| **Card cap** | Three slots a quarter (an Investor Day, §10, comes on top, once every three years): the **strategy slot** (initiatives, §3a), **one core lever** (pricing, budgets, capital returns; guidance moved to the earnings call in M2) and **one situation**. Later milestones may raise this, never above 5. Everything else is "Ops Room" (optional). |
+| **Delegation** | Every system (people, capital, IR) has an owner exec with an "auto" policy. A strong exec runs it well, a weak one runs it badly. Overriding is optional. |
+| **Cadence** | Quarterly: decision cards, earnings call. **Annual:** the capital plan, the people plan (raise, bonus, equity pool, culture), BU strategy review, board review. Most heavy planning happens 1 out of 4 turns. |
+| **Abstraction** | No individual employees and no headcount plan: the company has one morale and one talent level. Individuals exist only in the C-suite. |
+| **Card cap** | Three slots a quarter (an Investor Day, §10, comes on top, once every three years): the **strategy slot** (initiatives, §3a), **one core lever** (pricing, budgets, a bond coming due; capital returns moved to the yearly capital plan in build 2; guidance moved to the earnings call in M2) and **one situation**. Later milestones may raise this, never above 5. Everything else is "Ops Room" (optional). |
 | **Progressive unlock** | Startup/small cap: 1–2 BUs, no bonds, no activists. Mid cap: bond market, tuck-in M&A, credit rating. Large cap: activists, big M&A, spin-offs, the full analyst roster. |
 | **Kill test** | If playtesting shows a system rarely changes decisions, it gets merged or cut. |
 
@@ -97,7 +97,7 @@ cards, same everything else. The results screens (§3b) show what came out.
 ## 3b. Choices → company → EPS → stock (as built)
 
 One chain, every quarter, with the same choices at each step. All of it comes from the **choice ledger**
-(`game/ledger.ts`): the game is replayed without each choice (cards, programs, unit postures, the people plan, the team,
+(`game/ledger.ts`): the game is replayed without each choice (cards, programs, unit postures, the people plan, the capital plan, the team,
 guidance), and the difference is kept for every quarter of the tenure as revenue and the lines of EPS.
 
 **The results are three screens**, business first, because the stock follows the fundamentals (`game/results.ts`, `game/bridges.ts`,
@@ -144,7 +144,7 @@ date. Each choice has its own bar.
 
 **2. "What moved the stock"** is **price = EPS × P/E** (`splitPrice` in `engine/attribution.ts`), on the last four quarters'
 adjusted EPS. The move splits in logs into an EPS part and a P/E part, so the two add up exactly.
-- **Only big moves re-rate the P/E:** buying or selling a business, Investor Day targets, a dividend change, a credit rating change
+- **Only big moves re-rate the P/E:** buying or selling a business, Investor Day targets, a dividend change, a stock sale, a credit rating change
   (`creditMove`), and a big program that works or fails (`programRerating`: it costs over 0.6% of a year's sales). They fade by a tenth a quarter
   (`ratingPersistence`). Ordinary cards move the stock only through the business. A takeover rumor and a missed public promise still count.
 - **Beats, guidance and executive changes still move it, at half (executives a quarter) of what they did.**
@@ -310,65 +310,32 @@ offers three at a time, in its own order. A venture takes a management slot, and
 
 ## 6. Workforce, morale and retention
 
-### 6.1 Divisions
-| Division | Drives |
-|---|---|
-| Sales | Revenue growth, market share |
-| Customer support / success | Retention/churn, pricing power, brand |
-| R&D / engineering | Program hit rate, new BUs, product quality |
-| Manufacturing / operations | Capacity, gross margin, quality incidents |
-| IT | Productivity multiplier, cyber-incident risk |
-| Marketing | Demand, brand (big lever in staples) |
-| G&A (finance, HR, legal) | Control quality, scrutiny risk, recruiting efficiency |
+### 6.1 One people plan (as built, build 2)
 
-Each division has **headcount, morale, and talent quality**. Under- or over-staffing has diminishing returns. IT and G&A are classic "cut them and pay later" traps.
+Alex, after playing: "Headcount for each division isn't really playing very hard." So staffing by division is gone. Headcount follows
+the business, and is one number on the scoreboard.
 
-### 6.2 Morale and retention
-- **Company morale** (0–100) plus division modifiers. Drivers: comp vs. market, layoffs, wins and stock performance, culture investments, CEO leadership skill, exec drama.
-- **Attrition** rises when morale or comp is low. Losing people drops talent quality, and replacements cost recruiting time and money.
-- Morale feeds into productivity, recruiting cost and the odds that execs get poached.
-
-### 6.3 Comp and equity (annual)
-- Set **raise %, bonus pool and equity pool**.
-- **Equity grants** help retention and recruiting a lot, especially in tech. They also create **stock-based compensation expense and share dilution**.
-- You can offset dilution with buybacks, which costs cash. The Street watches "net dilution," and tech investors tolerate more of it than staples investors.
-- **Underwater options:** when the stock falls, existing grants lose retention power, and you may need a refresh grant (more dilution) or you lose people.
-
-This is a strong built-in tension loop: stock falls → grants underwater → attrition → execution slips → stock falls.
-
-### 6.4 As built in M3
-- **Seven divisions** (`game/workforce.ts`), each with headcount, a morale modifier and talent quality (0.6–1.25).
-  Sales and R&D headcount follow their spend; the other five are set in the plan. Output per division is staffing
-  (a curve with diminishing returns both ways: each cut hurts more than the last, each extra hire adds less) ×
-  talent × morale × IT tools, with gains above a normal team halved. Sales, support and marketing move volume;
-  ops moves gross margin; R&D moves program progress.
-- **IT and G&A are slow traps.** Cutting them saves payroll at once. IT systems and finance controls then decay
-  about 10% of the gap a quarter: every team works slower, cyber and IT-outage cards come up more, weak controls
-  leak money (billing errors, procurement) and recruiting gets less efficient. A material-weakness card can follow.
-- **Morale** (0–100, 65 = an ordinary company) moves 35% a quarter toward a target set by pay vs market, bonus,
-  equity hold, culture spend, the stock's year, workload and staffing, layoffs (remembered, fading) and the regime,
-  plus one-off shocks from beats and misses, milestones and card choices. **Attrition** = the division's normal
-  rate × morale × pay × equity hold × the job market. Attrition above normal drains talent; leavers cost recruiting
-  time and money; layoffs cost severance (≈30% of a year's pay) and morale.
-- **On demand (core pass before M5).** The CHRO's plan runs by default. It becomes a decision on the briefing only when
-  something needs you: low morale, high attrition, underwater grants while people are restless, pay behind market, or
-  stretched IT and finance controls (`planNeeds`). Otherwise the briefing has one quiet line to review or change it.
-- **The annual plan** (Q1 each year): headcount by division (70–130% of need), raise, bonus pool, equity pool and an
-  optional refresh grant, culture spend. The CHRO drafts a sensible default (market raise, target bonus, the 0.9%
-  equity norm, refresh only when most grants are underwater), so keeping it takes one tap.
-- **Equity**: grants vest over 3 years, expensed straight-line as SBC (non-cash, credited to equity, inside adjusted
-  EPS as 95% of industrials report it) and issued as shares. The default plan lands at the industrial benchmarks
-  (BENCHMARKS.md: SBC ~0.9% of revenue, gross dilution ~0.8% a year). A grant's hold depends on the price vs its
-  grant price; underwater grants hold much less, and a refresh restores it at the cost of more SBC and dilution.
-- **People cards** (`game/events3.ts`) react to the workforce: an attrition wave, viral bad reviews, a union drive
-  (and a strike), a top-workplace award, underwater grants, a wage war, an IT outage and a controls weakness.
-- On the scoreboard: morale, attrition, headcount, SBC % of revenue and dilution, with flags. In "Your decisions at
-  work" a plan that differs from the CHRO's is measured like any other decision, against the default plan.
-- **Balance** (300 bot tenures per plan, same seeds): no fixed workforce rule dominates. Always max equity
-  (−0.2 pts/yr mean edge; SBC 2.6% of revenue, dilution 2.4% a year) and cutting IT and G&A (−0.3) give back
-  what they save or buy; always cutting collapses morale (35) and attrition (46%) and loses 7 pts a year. Paying
-  top of market keeps morale at 82 and attrition at 7% but costs its edge in a bad draw; never granting equity
-  saves SBC but loses people. The careful plan lands at SBC 1.0%, dilution 0.9%, attrition 12.7%, morale 66.
+- **The yearly plan** (Q1, `game/workforce.ts`) has four levers: **raise** against the market, **bonus**, **equity pool** (with an optional
+  refresh grant) and **culture spend** (lean, standard, invest). The HR chief drafts it (market raise, target bonus, the 0.9% equity norm)
+  and runs it. It comes to you as a decision only when something needs you: low morale, high attrition, pay behind the market, grants
+  under water while people are restless, or stretched back-office systems (`planNeeds`).
+- **What it moves:** three numbers for the whole company.
+  - **Morale** (0–100, 65 = an ordinary company) moves 35% a quarter toward a target set by pay, bonus, equity hold, culture, the stock's
+    year, workload, layoffs (remembered, fading) and the economy, plus shocks from beats, misses, milestones and card choices.
+  - **Attrition** = the normal rate × morale × pay × equity hold × the job market. Leavers cost recruiting time and money.
+  - **Talent** drains when attrition runs above normal, and rises slowly with good pay and culture spend. It drives sales, margin and how well
+    programs go, with gains above a normal team halved. Each game starts within 3% of average.
+- **Culture is the slow lever.** Lean saves money at once. Morale, talent and the back office then slide, and the cards that come with that
+  (cyber, IT outage, weak controls) turn up more. Investing costs 0.85% of revenue a year and pays back over years.
+- **Equity**: grants vest over 3 years, expensed straight-line as SBC (non-cash, inside adjusted EPS) and issued as shares. A grant's hold
+  depends on the price against its grant price. Stock falls → grants under water → attrition → slower business is a loop you can break with
+  a refresh, at the cost of dilution.
+- **People cards** (`game/events3.ts`): an attrition wave, bad reviews, a union drive (and a strike), a top-workplace award, underwater
+  grants, a wage war, an IT outage and a controls weakness.
+- On the scoreboard: morale, attrition, headcount, SBC % of revenue and dilution. A plan that differs from the HR chief's is measured in
+  "Your decisions at work".
+- **Balance:** no fixed rule dominates (BENCHMARKS.md). Always investing in people and the HR chief's draft are the closest to careful play;
+  always cutting collapses morale and loses by far the most.
 
 ## 7. M&A and divestitures
 
@@ -600,18 +567,38 @@ marks autopilot calls with the exec who made them.
   engineered it starts to discount, fully by 75%: 5% growth that is all buybacks and tax costs half a turn. It shows as
   "Low-quality EPS" in "What moved the stock" and on the Street tab, and once half the growth is engineered an analyst asks about it.
 - **Macro cycle and rates:** a hidden expansion → late → recession → recovery cycle, with some soft landings. Most 5-year tenures see a slowdown or a recession. The Fed steps toward a target rate for each phase, up and down. Rates drive borrowing costs, multiples and bank interest income.
-- **Capital structure (as built in M5, `game/capital.ts`, `engine/accounting.ts`):** all of it runs on the cards you already get.
+- **Capital allocation (as built, build 2; `game/allocation.ts`, `app/src/screens/Capital.tsx`):** where the cash goes is one yearly screen, and
+  the center of the financial game.
+  - **The yearly plan (Q1).** Free cash flow in, then the uses: dividend, buybacks, debt paydown (or new bonds), capital spending, and cash kept
+    for deals. A **sources-and-uses chart** redraws as you change it. The CFO drafts a plan and runs it if you leave it.
+  - **The quarterly check (Q2 to Q4)** is one line on the briefing: keep the pace, skip this quarter's buyback or double it, and pause a stock
+    sale. It moves money between quarters and never past the year's plan.
+  - **Buybacks** pay only through the shares they retire, so the price is what matters. The screen shows your P/E against the fair P/E (above).
+    Buying well under it is read as good news, and buying more than 10% over it as bad. The review scores what you paid against today's price.
+  - **The dividend.** A raise helps a little. A cut costs 4% of the price plus a fifth of the size of the cut, and credibility. If cash runs
+    out, the board halves it for you.
+  - **Selling stock,** at the market a bit each quarter (1.5% discount) or in one offering (a bigger one), up to 10% of the company a year.
+    The Street reads the reason and the price: **growth** (a full price, and deals or plants to fund: a small plus), **cheap** (selling under
+    fair value), **repair** (paying debt down), **forced** (debt is already a problem: the worst) or **puzzling** (selling while buying
+    back). Say it's for deals and don't buy anything, and it costs credibility at year-end.
+  - **A target rating** (A, BBB or none) you tell everyone. It caps borrowing, and buybacks turn into debt paydown when the line is close. The
+    screen shows what defending it costs. Harbor Ratings, the agency, writes a short note each quarter with an outlook.
+  - **The maturity ladder** shows each bond, its rate, when it's due, and what refinancing it would cost today.
+  - **Capital spending** above baseline adds a little margin for good, with less for each extra dollar. Below it, plants age.
+  - **Balance:** the bots find no dominant rule among always buy back, never borrow, max leverage, always raise equity and always raise the
+    dividend (BENCHMARKS.md). Max leverage loses badly; never borrowing is the safest and gives up some return.
+- **Capital structure (as built in M5, `game/capital.ts`, `engine/accounting.ts`):** bonds, rates and the rating. What to do with the cash is the capital plan, above.
   - **You inherit three bonds** at fixed rates, $2.1B of your $3B of debt: $800M at 4.25% due Y2 Q2, $700M at 5% due Y3 Q4 and $600M
     at 5.5% due Y5 Q2. The rest is bank loans, whose rate follows the Fed and your debt every quarter.
   - **When a bond comes due,** a card takes the core-lever slot: a new 10-year bond (the default), a bank loan that starts a quarter point
     cheaper but floats, or repayment from spare cash. The rate quoted is the rate you get. The card says where rates usually go from
     this point in the economic cycle: over 100 test games, interest came out lower with the bond 71% of the time in a recovery, and with
     the loan 91% of the time late in an expansion. In an expansion or a recession it is closer (the loan wins about 6 in 10).
-  - **Your credit rating prices it.** Lenders charge more past 2x net debt/EBITDA, twice as much more in a recession, and a new bond
-    costs another point once you lose investment grade at 2.8x (BB). A change of rating shows on "How the business did".
+  - **Your credit rating prices it.** Lenders charge more past 2x net debt/EBITDA, twice as much more in a recession, and all new and floating
+    debt costs another point once you lose investment grade at 2.8x (BB). A change of rating shows on "How the business did".
   - **Repaying debt** goes to the bank loans first, then to the next bond to come due.
-  - **The dividend card is back.** A raise lifts the stock a little. A cut costs three times as much, and 2 points of credibility.
-  - **Buybacks** stay on the spare-cash and borrow-to-buy-back cards, and the CFO still handles spare cash if you don't.
+  - **BBB to BB is a cliff.** Losing investment grade makes new and floating debt a full point dearer and takes about 10% off the P/E, against
+    about 1.5% for A to BBB. Winning it back gives it back.
   - The Company tab's **Debt and dividend** panel shows the rating, how much more you could borrow before a junk rating, today's rate, each
     bond and its due date, and the dividend.
   - Games saved before M5 keep all their debt floating, so they play on as they were.
@@ -663,7 +650,7 @@ Channel stuffing, aggressive accounting estimates, deferred maintenance capex, c
 | Fun pass | Variety and consequences | Situational cards, delayed consequences, three named rivals, quarterly headlines |
 | Core pass 2 | Steer, see, learn (§3a) | Strategic initiatives, operating scoreboard, "Your decisions at work", ~50-card balanced deck |
 | M2 | Earnings call + guidance credibility | Guidance and tone before the call, 2–3 named analysts with results-driven questions, candid/spin/promise answers, visible credibility score, promises in the consequence queue, sandbagging multiple penalty (§10) |
-| **M3** | Workforce: divisions, morale, attrition, comp, equity/dilution | Annual planning screen. *Built* (§6.4) |
+| **M3** | Workforce: morale, attrition, comp, equity/dilution | Annual planning screen. *Built*, simplified in build 2 (§6) |
 | **M4** | Exec team + delegation/auto policies | Forecast ranges by exec, recommendations, hiring market, loyalty and poaching, track record. *Built* (§9.1), after M3 |
 | **Units** | Growth attribution + unit strategy (light §5) | EPS and revenue bridges, 3 BUs with cards, annual postures, sum of the parts, EPS quality. *Built* (§5.1, §5.2) |
 | **Choices → EPS → stock** | One chain from choices to the price (§3b) | EPS by choice, price = EPS × P/E, each choice's mark on the company, fundamentals checks. *Built* |
@@ -760,7 +747,7 @@ conservatively beat careful guiding, the people plan rarely mattered, and a few 
 - **Programs pay back** (§3a). Their gains used to fade 10% a year (margin) and creep back within quarters (SG&A).
 - **Guidance has something to read** (§10): the CFO's early look, analysts who follow a guide down, and little credit
   for lowballing.
-- **The people plan is on demand** (§6.4).
+- **The people plan is on demand** (§6.1).
 - **Cards that moved neither EPS nor the stock are out of the deck:** the dividend lever, pension, refinancing, tax
   audit, patent suit and the chief chemist. The dividend and refinancing cards came back with M5; the pension card is still out.
 - **No more near-zero stocks.** A levered company that still earned over $1 a share could fall to $0.70. Equity now keeps
@@ -927,6 +914,17 @@ From the full report (300 games a player, the same seeds):
 - **Balance:** 67 of 69 checks pass, two new misses. Careful play beats the rivals by 4.6 points a year (target 2 to 4; it wins 64% of games, in
   range), and the CHRO's default people plan now beats every other fixed rule. Left for the build that reworks pay and staffing.
 - Saves from before (format 14) don't carry over mid-game: the accounting and the Street changed. Finished reviews still open.
+
+### Capital allocation, build 2 of 5 (Dec 2026)
+
+- The financial game is now a yearly capital plan with a light quarterly check (§10), and the people side is one plan with four levers (§6).
+- **Program payoffs are about 5% smaller, cost a little less,** and rivals improve a little faster, to bring careful play back into its target.
+- **The CFO sees a little more of the coming quarter,** so guiding on the read stays worth it now that quarters are steadier (§10).
+- **Balance:** 69 of 71 checks pass. Careful play beats the rivals by 3.9 points a year (was 4.6; target 2 to 4) and wins 65% of games. No
+  capital rule and no people rule dominates. Buying back when the stock is cheap rather than dear is worth 0.8 points a year.
+- **Two near misses.** Guiding on the CFO's read beats always guiding conservatively in 59.7% of games (target 60%). New ventures under a
+  weak team, meant to lose a little, gain 0.4 points a year. Venture costs were nudged back up after that report: about +0.3 over 600 games.
+- Games in progress from before (format 15) don't carry over: the capital and people plans changed. Finished reviews still open.
 
 ## 17. Open questions
 - Working title: *The Street*, *Beat & Raise* or *Consensus*?

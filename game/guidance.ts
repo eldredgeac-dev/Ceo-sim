@@ -86,11 +86,11 @@ const RANGE = 1.48;
 /** S.d. of a quarter's EPS surprise in an expansion, as a share of EPS. */
 const LUCK_SD = 0.065;
 /** The part of the surprise even a perfect CFO can't see before the quarter is played, as a share of its s.d. */
-const BLIND = 0.35;
+const BLIND = 0.2;
 /** The CFO's error on the quarter already under way, before skill: smaller than on a cold forecast. */
-const NEAR_ERROR = 0.05;
+const NEAR_ERROR = 0.042;
 /** What no early read covers (your own next decisions, one-off events), as a share of EPS. */
-const REST_SD = 0.046;
+const REST_SD = 0.0331;
 /** How much luck alone moves a quarter's EPS, relative to an expansion, by phase of the cycle. */
 const LUCK: Record<MacroRegime, number> = { expansion: 1, recovery: 1.15, late: 1.2, recession: 1.5 };
 

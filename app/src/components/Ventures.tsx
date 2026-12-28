@@ -52,10 +52,10 @@ function Idea({ s, v, onStart }: { s: Session; v: VentureIdea; onStart: () => vo
           <Row label={`Your CTO, ${firstName(cto)}${cto.interim ? ' (acting)' : ''}`}>
             <span className={tone(odds.cto)}>{points(odds.cto)}</span>
           </Row>
-          <Row label="Size of the R&D team">
+          <Row label="Morale">
             <span className={tone(odds.people)}>{points(odds.people)}</span>
           </Row>
-          <Row label="Skill of the R&D team">
+          <Row label="Talent of your people">
             <span className={tone(odds.skill)}>{points(odds.skill)}</span>
           </Row>
         </div>

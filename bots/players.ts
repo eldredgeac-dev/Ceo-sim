@@ -14,7 +14,8 @@ import { ideasNow, isVenture, readyVenture, trialToSet, type TrialTime } from '.
 import { ctoTrial, oddsShown, trialCase } from '../game/launch';
 import { type LaunchHow, INITIATIVES, cannotStart, freeSlots, freshness, initiativeDef, running, type Orders } from '../game/initiatives';
 import { DAY_LEVELS, DAY_METRICS, MAX_TARGETS, canReset, cfoOdds, dayOpen, pickAt, setDayPicks, worth, type DayLevel, type DayMetric } from '../game/investorday';
-import { DIV_IDS, need, type DivId, MARKET_RAISE, STAFF_MIN, SBC_BENCHMARK, nearest, RAISE_STEPS, type AnnualPlan } from '../game/workforce';
+import { MARKET_RAISE, SBC_BENCHMARK, nearest, RAISE_STEPS, type AnnualPlan } from '../game/workforce';
+import { STEP, isCapitalQuarter, limits, marketCap, stockValue, type CapitalCheck, type CapitalPlan } from '../game/allocation';
 import { guidanceOutlook } from '../game/guidance';
 import { ratePath } from '../game/news';
 import { rivalTsr } from '../game/rivals';
@@ -25,6 +26,8 @@ import {
   TENURE_QUARTERS,
   isPlanQuarter,
   setPlan,
+  setCapital,
+  setCheck,
   setPosture,
   setTeamOrders,
   setAutoStrategy,
@@ -62,6 +65,9 @@ export interface Player {
   prepared?: boolean;
   /** The annual plan, each first quarter (default: the CHRO's plan). */
   plan?(s: Session, rng: Rng): AnnualPlan;
+  /** The capital plan, each first quarter (default: the CFO's draft), and a change of pace any quarter. */
+  capital?(s: Session, rng: Rng): CapitalPlan;
+  check?(s: Session, rng: Rng): CapitalCheck;
   /** Team orders each quarter: hires, firings, retention, clashes (default: none). */
   team?(s: Session, rng: Rng): TeamOrders;
   /** Start with a preset team (bot checks of delegation). */
@@ -137,6 +143,8 @@ export function playGame(seed: number, p: Player): PlayResult {
   while (s.phase !== 'ended') {
     if (p.team) s = setTeamOrders(s, p.team(s, rng));
     if (p.plan && isPlanQuarter(s.quarter)) s = setPlan(s, p.plan(s, rng));
+    if (p.capital && isCapitalQuarter(s.quarter)) s = setCapital(s, p.capital(s, rng));
+    if (p.check) s = setCheck(s, p.check(s, rng));
     if (p.postures && isReviewQuarter(s.quarter)) for (const [id, x] of Object.entries(p.postures(s, rng))) s = setPosture(s, id, x);
     s = playPortfolio(s, p);
     s = setOrders(s, p.orders(s, rng));
@@ -507,7 +515,7 @@ export const leaveUnit = (unit: (s: Session) => string, route: ExitRoute, cut: b
   return s.quarter === quarter && !gone(s, id) ? { [id]: { route, cut, use: 'buyback' } } : {};
 };
 
-export function deliberate(opts: { day?: Player['day']; name?: string; call?: CallStyle; guide?: GuideId | 'deliberate'; cards?: (s: Session, cardId: string, options: string[], rng: Rng) => string; plan?: PlanRule | null; team?: TeamRule; postures?: PostureRule } = {}): Player {
+export function deliberate(opts: { day?: Player['day']; name?: string; call?: CallStyle; guide?: GuideId | 'deliberate'; cards?: (s: Session, cardId: string, options: string[], rng: Rng) => string; plan?: PlanRule | null; capital?: CapitalRule | null; check?: ((s: Session) => CapitalCheck) | null; team?: TeamRule; postures?: PostureRule } = {}): Player {
   const style = opts.call ?? 'deliberate';
   const g = opts.guide ?? 'deliberate';
   return {
@@ -525,6 +533,8 @@ export function deliberate(opts: { day?: Player['day']; name?: string; call?: Ca
     },
     answer: (s, q) => styledAnswer(s, q, style),
     ...(opts.plan !== null ? { plan: (s: Session) => (opts.plan ?? deliberatePlan)(s, s.plan) } : {}),
+    ...(opts.capital !== null ? { capital: (s: Session) => (opts.capital ?? deliberateCapital)(s, s.capital) } : {}),
+    ...(opts.check !== null ? { check: opts.check ?? deliberateCheck } : {}),
     day: opts.day ?? realisticDay,
     team: (s) => (opts.team ?? keepTeam)(s),
     postures: (s) => (opts.postures ?? textbookPostures)(s),
@@ -646,25 +656,14 @@ export function teamPlayer(name: string, rule: TeamRule): Player {
 /** A plan rule: changes to the CHRO's default plan each year. */
 export type PlanRule = (s: Session, plan: AnnualPlan) => AnnualPlan;
 
-const step = (x: number, by: number) => Math.round(Math.min(1.3, Math.max(STAFF_MIN, x + by)) * 100) / 100;
-/** Staffing now: sales and R&D from the plan (the spend orders), the rest from headcount vs need. */
-const staffedNow = (s: Session, p: AnnualPlan, id: DivId) => (id === 'sales' || id === 'rnd' ? p.staffing[id] : s.workforce.divisions[id].headcount / need(s.state, id));
-
 /** Fixed workforce rules a player might adopt, each applied every year. */
 export const PLAN_RULES: Record<string, PlanRule> = {
   'Always max equity': (_s, p) => ({ ...p, equity: 0.025, refresh: true }),
   'Never grant equity': (_s, p) => ({ ...p, equity: 0, refresh: false }),
-  'Always cut': (s, p) => ({
-    staffing: Object.fromEntries(DIV_IDS.map((id) => [id, step(staffedNow(s, p, id), -0.1)])) as AnnualPlan['staffing'],
-    raise: 0.01,
-    bonus: 0.5,
-    equity: 0,
-    refresh: false,
-    culture: -1,
-  }),
-  'Cut IT and G&A': (s, p) => ({ ...p, staffing: { ...p.staffing, it: step(staffedNow(s, p, 'it'), -0.15), ga: step(staffedNow(s, p, 'ga'), -0.15) } }),
+  'Always cut': (_s, p) => ({ ...p, raise: 0.01, bonus: 0.5, equity: 0, refresh: false, culture: -1 }),
+  'Always invest in people': (_s, p) => ({ ...p, culture: 1 }),
   'Pay top of market': (s, p) => ({ ...p, raise: nearest(RAISE_STEPS, MARKET_RAISE[s.state.regime] + 0.03), bonus: 1.5, culture: 1 }),
-  'Lean and mean': (_s, p) => ({ ...p, staffing: Object.fromEntries(DIV_IDS.map((id) => [id, id === 'sales' || id === 'rnd' ? p.staffing[id] : 0.9])) as AnnualPlan['staffing'], bonus: 0.75 }),
+  'Lean and mean': (_s, p) => ({ ...p, bonus: 0.75, culture: -1 }),
 };
 
 /**
@@ -688,6 +687,73 @@ export const deliberatePlan: PlanRule = (s, p) => {
 /** Deliberate play with a workforce rule every year. */
 export function planPlayer(name: string, rule: PlanRule): Player {
   return { ...deliberate({ name, plan: null }), plan: (s) => rule(s, s.plan) };
+}
+
+// ------------------------------------------------------------------ capital strategies
+
+/** A capital rule: changes to the CFO's draft each year. */
+export type CapitalRule = (s: Session, draft: CapitalPlan) => CapitalPlan;
+
+const floorStep = (x: number) => Math.floor(Math.max(0, x) / STEP) * STEP;
+/** What the CFO's draft puts to buybacks or debt: the year's free cash after the dividend. */
+const freeCash = (p: CapitalPlan) => p.buyback + Math.max(0, -p.debt);
+
+/** Fixed capital strategies a player might adopt, each applied every year (Alex's list, playtest 2026-12-28). */
+export const CAPITAL_RULES: Record<string, CapitalRule> = {
+  'Always buy back': (_s, p) => ({ ...p, debt: 0, buyback: freeCash(p) }),
+  'Never borrow': (s, p) => {
+    const repay = Math.min(freeCash(p), limits(s.state, 'A').repay);
+    return { ...p, rating: 'A', debt: -repay, buyback: freeCash(p) - repay };
+  },
+  'Max leverage': (s, p) => {
+    const debt = limits(s.state, 'none').borrow;
+    return { ...p, rating: 'none', debt, buyback: Math.max(0, freeCash(p)) + debt };
+  },
+  'Always raise equity': (s, p) => {
+    const equity = floorStep(0.05 * marketCap(s.state));
+    return { ...p, equity, deals: equity };
+  },
+  'Always raise the dividend': (_s, p) => ({ ...p, dividend: 0.2, buyback: Math.max(0, p.buyback - 100) }),
+};
+
+/**
+ * How a careful player allocates: buys more when the stock is cheap for its growth and less when it is dear,
+ * keeps debt near 1.5x EBITDA, spends more on plants while demand is growing, and never sells stock it
+ * doesn't need to.
+ */
+export const deliberateCapital: CapitalRule = (s, p) => {
+  const free = freeCash(p);
+  const v = stockValue(s);
+  const calm = s.state.regime === 'expansion' || s.state.regime === 'recovery';
+  const plan: CapitalPlan = { ...p, capex: calm ? 1.2 : 1 };
+  const spend = Math.max(0, free - (calm ? 100 : 0));
+  if (v.read === 'dear') return { ...plan, debt: -floorStep(0.5 * spend), buyback: floorStep(0.5 * spend) };
+  // Cheap stock and room under the A line: borrow a little to buy more.
+  const extra = v.read === 'cheap' && calm ? Math.min(400, limits(s.state, 'A').borrow) : 0;
+  return { ...plan, debt: extra, buyback: floorStep(spend) + extra };
+};
+/** The quarterly check: double up when the stock is cheap, wait when it is dear. */
+export const deliberateCheck = (s: Session): CapitalCheck => {
+  const { premium } = stockValue(s);
+  return { buyback: premium < -0.02 ? 'double' : premium > 0.15 ? 'skip' : 'plan' };
+};
+
+/** The CFO's yearly plan, with each quarter's buyback timed on the stock's price against fair value: with it, or against it. */
+export function timingPlayer(name: string, against: boolean): Player {
+  const flip = { plan: 'plan', double: 'skip', skip: 'double' } as const;
+  return deliberate({
+    name,
+    capital: null,
+    check: (s) => {
+      const c = deliberateCheck(s);
+      return against ? { ...c, buyback: flip[c.buyback] } : c;
+    },
+  });
+}
+
+/** Deliberate play with a capital rule every year, at the plan's pace. */
+export function capitalPlayer(name: string, rule: CapitalRule | null): Player {
+  return deliberate({ name, capital: rule, check: null });
 }
 
 // ------------------------------------------------------------------ batches
@@ -785,6 +851,8 @@ export interface PlayerReport {
   opening: { rows: { stats: PlayStats; h2hKeep: number }[]; dominant: string | null };
   /** Workforce plans: the careful plan, the CHRO's default and fixed rules, with any dominant rule. */
   workforce: { rows: { stats: PlayStats; h2h: number; h2hDefault: number }[]; dominant: string | null };
+  /** Capital plans: the careful plan, the CFO's draft, fixed rules and buyback timing, with any dominant rule. */
+  capital: { rows: { stats: PlayStats; h2h: number; h2hDefault: number }[]; dominant: string | null };
   /** The executive team (M4): autopilot by team strength, and hiring strategies with any dominant one. */
   team: { autopilot: PlayStats[]; rows: { stats: PlayStats; h2hKeep: number }[]; dominant: string | null; upgradeWin: number };
   /** Business-unit postures: each fixed pattern and the unit-by-unit review, with any dominant pattern. */
@@ -797,7 +865,7 @@ export interface PlayerReport {
 }
 
 /** The players whose edge over the rivals is judged on its own, not game by game against another player. */
-const autoTeam = (team: 'strong' | 'weak'): Player => ({ ...autopilot, name: `Autopilot, ${team} team`, start: { team } });
+export const autoTeam = (team: 'strong' | 'weak'): Player => ({ ...autopilot, name: `Autopilot, ${team} team`, start: { team } });
 const edgePlayers = (): Player[] => [deliberate(), autopilot, autoTeam('strong'), autoTeam('weak')];
 
 /**
@@ -848,6 +916,10 @@ export function playerReport(games: number, seedBase: number, done: Map<string, 
   const chro = run(deliberate({ name: 'CHRO default plan', plan: null }));
   const planRules = Object.entries(PLAN_RULES).map(([name, rule]) => run(planPlayer(name, rule)));
   const wfSet = [chro, ...planRules];
+  const cfoPlan = run(capitalPlayer('CFO’s capital plan', null));
+  const capitalSet = [cfoPlan, ...Object.entries(CAPITAL_RULES).map(([name, rule]) => run(capitalPlayer(name, rule)))];
+  const buysCheap = run(timingPlayer('CFO’s plan, buying when cheap', false));
+  const buysDear = run(timingPlayer('CFO’s plan, buying when dear', true));
   const postureSet = Object.entries(POSTURE_RULES).map(([name, rule]) => run(deliberate({ name, postures: rule })));
   const maintain = postureSet[0]!.rs;
   const autoTeams = [run(autoTeam('strong')), run(autoTeam('weak'))];
@@ -918,6 +990,8 @@ export function playerReport(games: number, seedBase: number, done: Map<string, 
     openingDominant: dominantOf(openings) ? 1 : 0,
     // Only a fixed rule counts as dominant; the careful plan (which adapts) may be the best way to plan.
     workforceDominant: dominantOf(wfSet) ? 1 : 0,
+    capitalDominant: dominantOf(capitalSet) ? 1 : 0,
+    timingEdge: playStats('', buysCheap.rs).meanEdge - playStats('', buysDear.rs).meanEdge,
     workforceH2hMin: Math.min(...planRules.map((x) => headToHead(ref.rs, x.rs))),
     // Only a fixed pattern counts as dominant; the unit-by-unit review (which adapts) may be the best way to run it.
     postureDominant: dominantOf(postureSet) ? 1 : 0,
@@ -940,6 +1014,10 @@ export function playerReport(games: number, seedBase: number, done: Map<string, 
     workforce: {
       rows: [ref, ...wfSet].map((x) => ({ stats: playStats(x.name, x.rs), h2h: headToHead(ref.rs, x.rs), h2hDefault: headToHead(x.rs, chro.rs) })),
       dominant: dominantOf(wfSet),
+    },
+    capital: {
+      rows: [ref, ...capitalSet, buysCheap, buysDear].map((x) => ({ stats: playStats(x.name, x.rs), h2h: headToHead(ref.rs, x.rs), h2hDefault: headToHead(x.rs, cfoPlan.rs) })),
+      dominant: dominantOf(capitalSet),
     },
     team: {
       autopilot: [playStats('Autopilot, inherited team', baselines[0]!.rs), ...autoTeams.map((x) => playStats(x.name, x.rs))],

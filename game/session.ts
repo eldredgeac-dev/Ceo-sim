@@ -28,7 +28,8 @@ import { ANALYSTS } from './people';
 import { quarterTag as quarterTagOf } from './format';
 import { applyBook, bookNow, isReviewQuarter, newBook, openBook, posturesOf, withPostures, type BuBook, type Postures } from './bu';
 import type { CashMove } from './treasury';
-import { planNeeds, applyPlanPolicy, defaultPlan, newWorkforce, workforceQuarter, type AnnualPlan, type QuarterResult, type Workforce, type WorkforceStats } from './workforce';
+import { NOTHING_USED, ON_PLAN, applyCapital, cfoPlan, fit, isCapitalQuarter, usedAfter, type CapitalCheck, type CapitalPlan, type CapitalUsed, type Flows } from './allocation';
+import { planNeeds, defaultPlan, newWorkforce, workforceQuarter, type AnnualPlan, type QuarterResult, type Workforce, type WorkforceStats } from './workforce';
 import { momentum, stockYear } from './stock';
 import { choiceNews, choiceNewsIsYours, choiceTrust, newsTitle, returnNews, returnNewsIsYours } from './newsnames';
 import { closeTeam, emptyTeamOrders, hasTeamOrders, ordersText, execEffects, inheritedTeam, newsLabel, orderEffects, presetTeam, seatIncoming, stepClash, type Rec, type Role, type Team, type TeamOrders } from './execs';
@@ -36,7 +37,7 @@ import { OPENING_BONDS } from './capital';
 import { delegate, metricValues, quarterForecasts, type QuarterForecast } from './forecasts';
 import { newRivals, peerSurprise, peerTsr, reactToPrices, rivalInitiatives, stepRivals, type RivalMove, type RivalState } from './rivals';
 
-export const SAVE_VERSION = 15;
+export const SAVE_VERSION = 16;
 /** The oldest save format whose tenure review still opens. */
 const OLDEST_REVIEW = 8;
 export { TENURE_QUARTERS };
@@ -50,8 +51,12 @@ export interface Policy {
   rd: Record<string, number>;
   capex: Record<string, number>;
   sales: Record<string, number>;
-  /** Dividend as a share of trailing adjusted EPS, reset each Q1. */
+  /** The share of earnings the CFO walks the dividend toward. */
   payout: number;
+  /** The quarter of the last dividend cut. */
+  cutAt?: number;
+  /** A cut a card orders for this quarter (0.5 = halved). */
+  dividendCut?: number;
   /** Guidance shading: 0.04 = guide 4% below the internal forecast. Set by your last call's guide. */
   sandbag: number;
   /** A tax structure in force: points off the effective rate through a quarter. */
@@ -104,6 +109,12 @@ export interface QuarterLog {
   /** The annual plan committed this quarter (first quarters only), and the CHRO's default it was set against. */
   plan?: AnnualPlan;
   planDefault?: AnnualPlan;
+  /** The capital plan committed this quarter (first quarters only), and the CFO's draft. */
+  capital?: CapitalPlan;
+  capitalDefault?: CapitalPlan;
+  /** A change of pace this quarter, and what was then bought back ($M). */
+  check?: CapitalCheck;
+  checkBuyback?: number;
   /** The postures set at the annual business-unit review (first quarters only). */
   postures?: Postures;
   /** Team orders given this quarter (hires, firings, retention grants, settled clashes). */
@@ -182,12 +193,17 @@ export interface Session {
   recap?: import('./recap').RecapItem[];
   /** During the earnings call: the briefing to re-close from, and the guidance options. */
   call?: CallState;
-  /** Divisions, morale, pay, grants (M3). */
+  /** Morale, pay, talent, grants (M3). */
   workforce: Workforce;
   /** This year's plan as drafted (committed when a first quarter is reported). */
   plan: AnnualPlan;
   /** The CHRO's default for this year's plan. */
   planDefault: AnnualPlan;
+  /** The year's capital plan (allocation.ts), the CFO's draft of it, this quarter's change of pace, and what it has used so far this year. */
+  capital: CapitalPlan;
+  capitalDefault: CapitalPlan;
+  capitalCheck: CapitalCheck;
+  capitalUsed: CapitalUsed;
   /** Workforce snapshot, one per played quarter. */
   people: WorkforceStats[];
   /** Each business unit's posture and what it has done to growth and margin so far (bu.ts). */
@@ -271,6 +287,10 @@ export function newSession(seed: number, forced?: CardState[], opts: SessionOpti
     workforce: newWorkforce(state, seed),
     plan: undefined as unknown as AnnualPlan,
     planDefault: undefined as unknown as AnnualPlan,
+    capital: undefined as unknown as CapitalPlan,
+    capitalDefault: undefined as unknown as CapitalPlan,
+    capitalCheck: ON_PLAN,
+    capitalUsed: NOTHING_USED,
     people: [],
     book: newBook(state),
     postures: posturesOf(newBook(state)),
@@ -278,8 +298,10 @@ export function newSession(seed: number, forced?: CardState[], opts: SessionOpti
     team: opts.team ? presetTeam(seed, opts.team) : inheritedTeam(seed),
     teamOrders: emptyTeamOrders(),
   };
-  s.planDefault = defaultPlan(s.workforce, state, 0, s.policy, s.team.seats.chro.ratings.competence);
+  s.planDefault = defaultPlan(s.workforce, state, 0, s.team.seats.chro.ratings.competence);
   s.plan = s.planDefault;
+  s.capitalDefault = cfoPlan(s);
+  s.capital = s.capitalDefault;
   return deal(s, [], forced);
 }
 
@@ -314,19 +336,6 @@ function deal(s: Session, due: CardState[], forced?: CardState[]): Session {
   return { ...s, cards, dealt };
 }
 
-/** Progressive dividend at the policy payout, reset each Q1; cut when uncovered or stretched. */
-function dividendFor(state: CompanyState, payout: number): number {
-  const eps = restatedEps(state);
-  const ebitda = ttmEbitda(state);
-  const stretched = ebitda <= 0 || (netDebt(state) + state.balance.legalReserve) / ebitda > 3.5;
-  const uncovered = state.dividendPerShare * 4 > eps;
-  const mustCut = stretched || uncovered;
-  if (state.quarter % 4 !== 0 && !mustCut) return state.dividendPerShare;
-  const target = stretched ? 0 : Math.max(0, (payout * eps) / 4);
-  if (mustCut) return Math.min(state.dividendPerShare, target);
-  return state.quarter % 4 === 0 ? target : state.dividendPerShare;
-}
-
 /** What the autopilot does under a policy, before any one-off card choices. */
 export function autopilotDecisions(state: CompanyState, policy: Policy): Decisions {
   const units: Decisions['units'] = {};
@@ -345,7 +354,7 @@ export function autopilotDecisions(state: CompanyState, policy: Policy): Decisio
     costCutProgram: 0,
     buyback: 0,
     debtChange: 0,
-    dividendPerShare: dividendFor(state, policy.payout),
+    dividendPerShare: state.dividendPerShare,
     guidanceSandbag: policy.sandbag,
   };
 }
@@ -359,6 +368,8 @@ export interface Resolved {
   fx: Fx;
   /** The workforce through this quarter, before the engine plays it. */
   people: QuarterResult;
+  /** What the capital plan did this quarter. */
+  flows: Flows;
 }
 
 /** An annual plan is set in each first quarter. */
@@ -372,7 +383,7 @@ function initiativeNews(s: Session): number {
 }
 
 /** Step the workforce for a quarter about to be played and add its effects to the decisions. */
-function applyPeople(s: Session, decisions: Decisions, policy: Policy, fx: Fx, wf: Workforce, quarter: number, ctx: { plan?: AnnualPlan; running: number }): QuarterResult {
+function applyPeople(s: Session, decisions: Decisions, fx: Fx, wf: Workforce, quarter: number, ctx: { plan?: AnnualPlan; running: number }): QuarterResult {
   const ex = decisions.extras;
   const units = ex?.units ? Object.values(ex.units) : [];
   const healthShock = units.length ? units.reduce((a, u) => a + (u.health ?? 0), 0) / s.state.units.length : 0;
@@ -380,7 +391,6 @@ function applyPeople(s: Session, decisions: Decisions, policy: Policy, fx: Fx, w
   const people = workforceQuarter(wf, {
     state: s.state,
     quarter,
-    policy,
     newPlan: ctx.plan,
     fx: fx.wf,
     healthShock,
@@ -421,12 +431,10 @@ function ownNews(news: { name?: string; v: number; yours: boolean }[]): { newsOw
  */
 export function resolveCards(s: Session, cards: CardState[] = s.cards, preview = false): Resolved {
   const policy: Policy = { ...s.policy, rd: { ...s.policy.rd }, capex: { ...s.policy.capex }, sales: { ...s.policy.sales } };
-  // The annual plan sets the sales and R&D teams first; a card this quarter can still change them.
-  if (isPlanQuarter(s.quarter)) applyPlanPolicy(s.state, s.plan, policy);
   for (const c of cards) applyCardPolicy(s, c, policy);
   // Each unit's posture scales the budgets for the year, on top of the standing orders.
   const bus = bookNow(s);
-  const budgets = withPostures(policy, bus);
+  const budgets = withCapex(withPostures(policy, bus), s.capital.capex);
   const decisions = autopilotDecisions(s.state, budgets);
   const book = applyBook(bus, s.state, decisions, s.quarter);
   const fx = newFx(s, decisions, policy, preview);
@@ -474,13 +482,19 @@ export function resolveCards(s: Session, cards: CardState[] = s.cards, preview =
   const n1 = fx.later.length;
   applyExits(fx);
   mark(n1, 'Unit review', 'Exit');
+  const flows = applyCapital(fx);
   if (s.cash?.action === 'buyback') decisions.buyback += s.cash.amount;
   if (s.cash?.action === 'paydown') decisions.debtChange -= s.cash.amount;
-  const people = applyPeople(s, decisions, budgets, fx, s.workforce, s.quarter, {
+  const people = applyPeople(s, decisions, fx, s.workforce, s.quarter, {
     plan: isPlanQuarter(s.quarter) ? s.plan : undefined,
     running: running(withOrders(s)).length,
   });
-  return { decisions, policy, book, fx, people };
+  return { decisions, policy, book, fx, people, flows };
+}
+
+/** The year's capital spending on top of each unit's budget. */
+function withCapex(policy: Policy, x: number): Policy {
+  return x === 1 ? policy : { ...policy, capex: Object.fromEntries(Object.entries(policy.capex).map(([id, v]) => [id, v * x])) };
 }
 
 /** The Street's setup for the coming quarter, as the briefing shows it: guidance from the last call. */
@@ -546,7 +560,7 @@ const playedAtCall = new WeakMap<Session, Played>();
 export function closeQuarter(s: Session, call?: CallLog, played?: Played): Session {
   if (s.phase !== 'briefing') return s;
   const { resolved, revenueEstimate, rivals, sector, shocks, told, reported } = played ?? playedBeforeCall(s);
-  const { book, fx, people } = resolved;
+  const { book, fx, people, flows } = resolved;
   const callLog: CallLog = { ...(call ?? defaultCall(resolved.policy.sandbag)) };
   // Copies: `played` is shared by every guide the call offers.
   const decisions: Decisions = { ...resolved.decisions, call: callInput(callLog) };
@@ -613,6 +627,8 @@ export function closeQuarter(s: Session, call?: CallLog, played?: Played): Sessi
     book: openBook(book, out.state, s.quarter),
     team: closeTeam(s, s.cards),
     teamOrders: emptyTeamOrders(),
+    capitalUsed: usedAfter(s, flows),
+    capitalCheck: ON_PLAN,
     cash: undefined,
     recap: undefined,
     history: [
@@ -632,7 +648,8 @@ export function closeQuarter(s: Session, call?: CallLog, played?: Played): Sessi
         cards: s.cards.map((c) => ({ ...c })),
         orders: s.orders,
         call: callLog,
-        ...(isPlanQuarter(s.quarter) ? { plan: s.plan, planDefault: s.planDefault } : {}),
+        ...(isPlanQuarter(s.quarter) ? { plan: s.plan, planDefault: s.planDefault, capital: s.capital, capitalDefault: s.capitalDefault } : {}),
+        ...(s.capitalCheck.buyback !== 'plan' || s.capitalCheck.pause ? { check: s.capitalCheck, checkBuyback: flows.buyback } : {}),
         ...(isReviewQuarter(s.quarter) ? { postures: s.postures } : {}),
         team: s.teamOrders,
         ...(hasTeamOrders(s.teamOrders) ? { teamText: ordersText(s) } : {}),
@@ -760,8 +777,10 @@ export function startNextQuarter(s: Session, logged?: Pick<QuarterLog, 'cards' |
   const team = stepClash(seatIncoming(s.team, s.quarter), s.quarter);
   const next = { ...s, phase: 'briefing' as const, cards: [], pending, notes: [...s.notes, ...notes].slice(-40), flags, team };
   if (isPlanQuarter(s.quarter)) {
-    next.planDefault = defaultPlan(s.workforce, s.state, s.quarter, s.policy, team.seats.chro.ratings.competence);
+    next.planDefault = defaultPlan(s.workforce, s.state, s.quarter, team.seats.chro.ratings.competence);
     next.plan = next.planDefault;
+    next.capitalDefault = cfoPlan(next);
+    next.capital = next.capitalDefault;
   }
   if (isReviewQuarter(s.quarter)) next.postures = posturesOf(s.book);
   // A replay gets the offer as it was made, whatever the company has become without the choice taken back.
@@ -789,6 +808,17 @@ export function setPlan(s: Session, plan: AnnualPlan): Session {
   return { ...s, plan };
 }
 
+/** Set this year's capital plan (first quarters only, before the quarter is reported). */
+export function setCapital(s: Session, plan: CapitalPlan): Session {
+  if (s.phase !== 'briefing' || !isCapitalQuarter(s.quarter)) return s;
+  return { ...s, capital: fit(s.state, plan) };
+}
+
+/** Change the pace of the plan for this quarter. */
+export function setCheck(s: Session, capitalCheck: CapitalCheck): Session {
+  return s.phase === 'briefing' ? { ...s, capitalCheck } : s;
+}
+
 /** What makes this year's people plan a decision for you (none: the CHRO's plan simply runs). */
 export const planCalls = (s: Session): string[] => (isPlanQuarter(s.quarter) ? planNeeds(s.workforce, s.state, s.quarter, s.people.at(-1)) : []);
 
@@ -806,10 +836,10 @@ export function setTeamOrders(s: Session, teamOrders: TeamOrders): Session {
 
 /**
  * Where a card sits among this quarter's decisions, counted as the briefing lists them: the unit
- * review (in Q1), the people plan if it needs you, the strategy slot, then the cards.
+ * review (in Q1), the capital plan, the people plan if it needs you, the strategy slot, then the cards.
  */
 export function decisionPlace(s: Session, cardId: string): { n: number; of: number } {
-  const before = (isReviewQuarter(s.quarter) ? 1 : 0) + (planCalls(s).length ? 1 : 0) + (dayOpen(s) ? 1 : 0) + (s.offer ? 1 : 0) + (readyVenture(s) || trialToSet(s) ? 1 : 0) + 1;
+  const before = (isReviewQuarter(s.quarter) ? 1 : 0) + (isCapitalQuarter(s.quarter) ? 1 : 0) + (planCalls(s).length ? 1 : 0) + (dayOpen(s) ? 1 : 0) + (s.offer ? 1 : 0) + (readyVenture(s) || trialToSet(s) ? 1 : 0) + 1;
   return { n: before + s.cards.findIndex((c) => c.id === cardId) + 1, of: before + s.cards.length };
 }
 
@@ -864,9 +894,12 @@ export const LONG_QUARTERS = 12;
  * choices: this quarter as chosen, the rest on autopilot under the resulting policy. `programs` also
  * plays those programs through the later quarters (the Investor Day outlook) in a given `world`; `each` sees every quarter.
  */
-export function forecast(s: Session, cards: CardState[], opts: { programs?: Initiative[]; each?: (r: QuarterRecord) => void; world?: (q: number) => QuarterShocks } = {}): Preview {
+export function forecast(s: Session, cards: CardState[], opts: { programs?: Initiative[]; each?: (r: QuarterRecord) => void; world?: (q: number) => QuarterShocks; quarters?: number } = {}): Preview {
   const resolved = resolveCards(s, cards, true);
   let { decisions, people, book } = resolved;
+  const span = opts.quarters ?? LONG_QUARTERS;
+  let capital = s.capital;
+  let used = usedAfter(s, resolved.flows);
   const { policy, fx } = resolved;
   const news = decisions.extras?.sentiment ?? 0;
   const run = running(withOrders(s)).length;
@@ -884,7 +917,7 @@ export function forecast(s: Session, cards: CardState[], opts: { programs?: Init
   let morale4 = 0;
   const leverageNow = ttmEbitda(state) > 0 ? netDebt(state) / ttmEbitda(state) : 0;
   const quiet = zeroShocks(state.units.length);
-  for (let q = 0; q < LONG_QUARTERS; q++) {
+  for (let q = 0; q < span; q++) {
     const out = playQuarter(state, decisions, opts.world?.(q) ?? quiet, ENGINE, STREET);
     opts.each?.(out.record);
     const { adjustedEps, revenue } = out.record.income;
@@ -904,20 +937,23 @@ export function forecast(s: Session, cards: CardState[], opts: { programs?: Init
       leverageAfter = ttmEbitda(state) > 0 ? netDebt(state) / ttmEbitda(state) : 0;
       morale4 = wf.morale;
     }
-    if (q === LONG_QUARTERS - 1) break;
+    if (q === span - 1) break;
     const quarter = s.quarter + q + 1;
     book = bookNow({ book, postures: {}, quarter, state });
-    const budgets = withPostures(policy, book);
+    // This year's capital plan runs on; after it, whatever the CFO would draft.
+    if (isCapitalQuarter(quarter)) capital = cfoPlan({ ...s, state, quarter, policy, book });
+    const budgets = withCapex(withPostures(policy, book), capital.capex);
     decisions = autopilotDecisions(state, budgets);
     book = applyBook(book, state, decisions, quarter);
-    const ahead = { ...s, state, quarter, deals };
+    const ahead = { ...s, state, quarter, deals, capital, capitalUsed: used, capitalCheck: ON_PLAN, exits: {}, records: [] };
     // A team over its capacity keeps paying for it until the deals are integrated.
-    const drag = newFx(ahead, decisions, budgets, true);
+    const drag = newFx(ahead, decisions, policy, true);
+    used = usedAfter(ahead, applyCapital(drag));
     if (opts.programs) applyInitiatives(drag, opts.programs);
     integrationDrag(drag);
     digestDeals(drag);
-    const plan = isPlanQuarter(quarter) ? defaultPlan(wf, state, quarter, policy, s.team.seats.chro.ratings.competence) : undefined;
-    wf = applyPeople({ ...s, state }, decisions, budgets, drag, wf, quarter, { plan, running: run }).wf;
+    const plan = isPlanQuarter(quarter) ? defaultPlan(wf, state, quarter, s.team.seats.chro.ratings.competence) : undefined;
+    wf = applyPeople({ ...s, state }, decisions, drag, wf, quarter, { plan, running: run }).wf;
   }
   return { eps4, revenue4, revenueY3, epsY3, valueY3: value + dividends, leverageNow, leverageAfter, valueAfterQuarter, news, morale4, later: fx.later.map((l) => ({ kind: l.kind, delay: l.fireAt - s.quarter, chance: l.chance })) };
 }
@@ -952,7 +988,7 @@ export function deserialize(json: string): Session | null {
     const s = JSON.parse(json) as Session;
     // A finished game is only read (the tenure review), so an older one still opens.
     const readable = s.version === SAVE_VERSION || (s.phase === 'ended' && s.version >= OLDEST_REVIEW);
-    if (!readable || typeof s.seed !== 'number' || !s.state || !Array.isArray(s.rivals) || !Array.isArray(s.initiatives) || (s.version === SAVE_VERSION && (!Array.isArray(s.deals) || !s.day || !s.exits)) || !s.workforce || !s.plan || !s.team || !s.teamOrders || !s.book || !s.postures || !Array.isArray(s.before)) return null;
+    if (!readable || typeof s.seed !== 'number' || !s.state || !Array.isArray(s.rivals) || !Array.isArray(s.initiatives) || (s.version === SAVE_VERSION && (!Array.isArray(s.deals) || !s.day || !s.exits)) || !s.workforce || !s.plan || (s.version === SAVE_VERSION && (!s.capital || !s.capitalUsed)) || !s.team || !s.teamOrders || !s.book || !s.postures || !Array.isArray(s.before)) return null;
     if (s.phase === 'call' && !s.call) return null;
     return s;
   } catch {

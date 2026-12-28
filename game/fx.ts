@@ -5,7 +5,7 @@
 import type { DealCharges, Decisions, UnitShock } from '../engine/types';
 import type { RivalEffect, RivalMoveKind } from './rivals';
 import type { Policy, Session } from './session';
-import type { DivId, WorkforceFx } from './workforce';
+import type { WorkforceFx } from './workforce';
 import type { Deal } from './integration';
 
 /** A delayed effect of a past choice, waiting to come back. */
@@ -70,19 +70,18 @@ export interface Fx {
 /** An empty set of effects for a quarter. */
 export const newFx = (s: Session, d: Decisions, policy: Policy, preview = false): Fx => ({ s, d, policy, preview, later: [], rivals: [], flags: {}, news: [], trust: [], wf: {}, deals: [], savings: {} });
 
-/** Morale points now, for the company or one division. */
-export function morale(fx: Fx, pts: number, div?: DivId): void {
-  if (!div) fx.wf.morale = (fx.wf.morale ?? 0) + pts;
-  else (fx.wf.div ??= {})[div] = (fx.wf.div[div] ?? 0) + pts;
+/** Company morale points now. */
+export function morale(fx: Fx, pts: number): void {
+  fx.wf.morale = (fx.wf.morale ?? 0) + pts;
 }
 
-/** Talent quality change in a division. */
-export function talent(fx: Fx, div: DivId, x: number): void {
-  (fx.wf.quality ??= {})[div] = (fx.wf.quality[div] ?? 0) + x;
+/** Talent quality change, company-wide (0.01 = 1 point). */
+export function talent(fx: Fx, x: number): void {
+  fx.wf.quality = (fx.wf.quality ?? 0) + x;
 }
 
-/** Workforce levers: pay vs market (0.01 = +1%), an off-cycle grant ($M), systems, controls. */
-export function people(fx: Fx, key: 'pay' | 'grant' | 'systems' | 'controls', v: number): void {
+/** People levers: pay vs market (0.01 = +1%), an off-cycle grant ($M). */
+export function people(fx: Fx, key: 'pay' | 'grant', v: number): void {
   fx.wf[key] = (fx.wf[key] ?? 0) + v;
 }
 

@@ -51,18 +51,19 @@ describe('1: against the rivals', () => {
   });
 
   it('a reaction to you that wears off is yours, not luck, and nothing is lost', () => {
-    const s = games[0]!.at(-1)!;
-    const own = s.history.map((h) => h.newsOwn);
     let seen = 0;
-    for (let q = 1; q < s.records.length; q++) {
-      const r = s.records[q]!;
-      const f = faded(s.records.slice(0, q + 1), own);
-      const m = s.records[q - 1]!.sentimentMove;
-      // Nearly all of a reaction is gone a quarter later.
-      const reaction = m.surprise + (m.guidance ?? 0) + (m.call ?? 0) + (m.exec ?? 0);
-      if (Math.abs(reaction) > 0.03) expect(Math.sign(f.street)).toBe(-Math.sign(reaction)), seen++;
-      const rows = (fade?: typeof f) => peRows(r, 0.05, undefined, undefined, own[q], fade);
-      expect(sum(rows(f).map((x) => x.pts))).toBeCloseTo(sum(rows().map((x) => x.pts)), 9);
+    for (const s of games.map((g) => g.at(-1)!)) {
+      const own = s.history.map((h) => h.newsOwn);
+      for (let q = 1; q < s.records.length; q++) {
+        const r = s.records[q]!;
+        const f = faded(s.records.slice(0, q + 1), own);
+        const m = s.records[q - 1]!.sentimentMove;
+        // Nearly all of a reaction is gone a quarter later.
+        const reaction = m.surprise + (m.guidance ?? 0) + (m.call ?? 0) + (m.exec ?? 0);
+        if (Math.abs(reaction) > 0.03) expect(Math.sign(f.street)).toBe(-Math.sign(reaction)), seen++;
+        const rows = (fade?: typeof f) => peRows(r, 0.05, undefined, undefined, own[q], fade);
+        expect(sum(rows(f).map((x) => x.pts))).toBeCloseTo(sum(rows().map((x) => x.pts)), 9);
+      }
     }
     expect(seen).toBeGreaterThan(3);
   });

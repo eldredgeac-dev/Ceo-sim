@@ -205,7 +205,7 @@ const paths = new WeakMap<object, Map<string, Record<DayMetric, number>[]>>();
  */
 function outlook(s: Session): Record<DayMetric, number>[] {
   const programs = withOrders(s).map((a) => (a.status === 'running' ? { ...a, roll: 1, luck: 0.85 } : a));
-  const key = JSON.stringify([s.orders, s.postures, s.plan]);
+  const key = JSON.stringify([s.orders, s.postures, s.plan, s.capital, s.capitalCheck]);
   let by = paths.get(s.state);
   if (!by) paths.set(s.state, (by = new Map()));
   const hit = by.get(key);

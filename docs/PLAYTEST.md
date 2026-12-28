@@ -3,6 +3,27 @@
 Newest first. Alex's words stay as he said them; the fix list under them is Claude's reading.
 Tick an item when it's merged, with the PR number. Don't delete old entries.
 
+## 2026-12-28: build 2 of 5, capital allocation
+
+> "Build 2 of 5 (notes in docs/PLAYTEST.md): shift the financial game toward capital allocation and simplify the people side (GAME_DESIGN §3,
+> §6, §10). Also fix the two balance misses from build 1 (careful play +4.6 pts/yr vs a 2–4 target; the default people plan dominating).
+> 1. Remove per-division headcount. Keep one people plan: pay vs. market, bonus, equity pool and culture spend, plus morale, attrition and
+> talent quality. Keep the HR chief.
+> 2. An annual capital allocation screen, plus a light quarterly check: free cash flow in, then uses. Dividend policy (payout ratio and growth;
+> a cut is punished hard), buybacks with timing against valuation (use the build-1 fair P/E: buying cheap vs. expensive), debt paydown,
+> acquisitions and capex. Show a sources-and-uses chart.
+> 3. Selling stock to fund priorities: an equity raise or at-the-market program priced off the current P/E, with dilution and the Street's
+> read ("raising at a high multiple to fund growth" vs. "raising because they have to").
+> 4. Bonds and ratings feel real: a maturity ladder, refinancing at current rates, a target rating and what it costs to defend it, a
+> downgrade cliff (BBB → BB), and short rating-agency notes.
+> 5. Rebalance so no capital strategy dominates (always buy back, never borrow, max leverage, always raise equity)."
+
+- [x] One people plan, no headcount by division (PR #42).
+- [x] The yearly capital plan with its sources-and-uses chart, and the quarterly check (PR #42).
+- [x] Selling stock, read by its price and its reason (PR #42).
+- [x] Maturity ladder, target rating, the BBB to BB cliff and agency notes (PR #42).
+- [x] No dominant capital or people strategy, and careful play back in its target (PR #42).
+
 ## 2026-12-28: decisions should show in the business, not the stock
 
 > "Stock price doesn't [track] decisions. There should be less focus on decision means stock do this; it should be about revenue and
@@ -28,8 +49,8 @@ No screenshots. Alex split it into five builds. Build 1 (PR #41):
 - [x] After a deal or an exit: organic growth against acquisitions and divestitures, and a GAAP-to-adjusted EPS bridge of special items.
 
 Later builds (from the notes, grouping is Claude's; don't start them without Alex):
-- [ ] Capital allocation: selling stock to fund priorities, buyback timing, dividends, bonds coming due, credit rating. Less detail on pay,
-      staffing and headcount by division.
+- [x] Capital allocation: selling stock to fund priorities, buyback timing, dividends, bonds coming due, credit rating. Less detail on pay,
+      staffing and headcount by division (build 2, PR #42).
 - [ ] A longer game with the career part folded in, more poaching of leaders and talent, a group president for each business.
 - [ ] New initiatives (sales execution, working capital, employee growth, company-wide new products, international) and priority verticals
       that move with the cycle and luck. More uncertainty in choices.

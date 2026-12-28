@@ -11,7 +11,6 @@ import { Rng } from '../engine/rng';
 import { add } from './fx';
 import type { Initiative, InitiativeDef } from './initiatives';
 import type { Session } from './session';
-import { need } from './workforce';
 
 export const isVenture = (defId: string) => defId.startsWith('venture-');
 export const ideaOf = (defId: string): VentureIdea => ventureIdeas.find((v) => v.id === defId)!;
@@ -33,7 +32,7 @@ export function ideasNow(s: Pick<Session, 'seed' | 'initiatives'>): VentureIdea[
 
 /** What an ordinary CTO rates. */
 const ORDINARY = 60;
-/** Odds gained by 50 more points of CTO rating, by a tenth more R&D people, and by a tenth more skill. */
+/** Odds gained by 50 more points of CTO rating, by 100 more points of morale, and by a tenth more talent. */
 export const CTO_ODDS = 0.65;
 export const ODDS_MIN = 0.1;
 export const ODDS_MAX = 0.85;
@@ -49,13 +48,13 @@ export interface OddsPart {
 /** The odds the trial works if it were held now, and what makes them. */
 export function trialOdds(s: Session, defId: string): { odds: number; parts: OddsPart[] } {
   const v = ideaOf(defId);
-  const rnd = s.workforce.divisions.rnd;
+  const people = s.workforce;
   const cto = s.neutralTeam ? ORDINARY : s.team.seats.cto.ratings.competence;
   const parts: OddsPart[] = [
     { id: 'idea', v: 1 - v.risk },
     { id: 'cto', v: (CTO_ODDS * (cto - ORDINARY)) / 50 },
-    { id: 'people', v: clamp(PEOPLE_ODDS * (rnd.headcount / Math.max(1, need(s.state, 'rnd')) - 1), -0.12, 0.08) },
-    { id: 'skill', v: clamp(SKILL_ODDS * (rnd.quality - 1), -0.12, 0.08) },
+    { id: 'people', v: clamp((PEOPLE_ODDS * (people.morale - 65)) / 100, -0.12, 0.08) },
+    { id: 'skill', v: clamp(SKILL_ODDS * (people.quality - 1), -0.12, 0.08) },
   ];
   return { odds: clamp(parts.reduce((a, x) => a + x.v, 0), ODDS_MIN, ODDS_MAX), parts };
 }
