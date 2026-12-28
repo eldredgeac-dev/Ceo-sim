@@ -71,13 +71,13 @@ describe('bonds', () => {
     expect(left.at(-1)!.amount).toBe(600);
   });
 
-  it('losing investment grade costs a point on new bonds', () => {
+  it('losing investment grade makes all new and floating debt dearer', () => {
     const s = newSession(1).state;
     const at = (debt: number) => ({ ...s, balance: { ...s.balance, debt } });
     const ebitda = s.trailing.slice(-4).reduce((a, t) => a + t.adjEbitda, 0);
     const edge = ENGINE.junkStart * ebitda + s.balance.cash;
-    const premium = (debt: number) => bondRate(at(debt), ENGINE) - loanRate(at(debt), ENGINE);
-    expect(premium(edge + 1) - premium(edge - 1)).toBeCloseTo(ENGINE.junkSpread, 9);
+    // A dollar over the line moves the rate by the junk step (and a hair of the ordinary slope).
+    for (const rate of [bondRate, loanRate]) expect(rate(at(edge + 1), ENGINE) - rate(at(edge - 1), ENGINE)).toBeCloseTo(ENGINE.junkSpread, 4);
     expect(capitalView(at(edge - 1)).rating).toBe('BBB');
     expect(capitalView(at(edge + 1)).rating).toBe('BB');
     expect(capitalView(at(edge + 1)).room).toBe(0);
@@ -96,20 +96,6 @@ describe('bonds', () => {
     }
     expect(better.bond).toBeGreaterThan(5);
     expect(better.loan).toBeGreaterThan(5);
-  });
-});
-
-describe('the dividend', () => {
-  const s = (() => {
-    const x = newSession(4);
-    return { ...x, cards: [{ id: '0-dividend', kind: 'dividend', choice: null }] } as Session;
-  })();
-
-  it('is back in the deck, and the Street likes a raise less than it hates a cut', () => {
-    expect(BENCHED_CORE.has('dividend')).toBe(false);
-    const news = (c: string) => closeQuarter(choose(s, '0-dividend', c)).records[0]!.price / closeQuarter(choose(s, '0-dividend', 'pass')).records[0]!.price - 1;
-    expect(news('d0.6')).toBeGreaterThan(0.002);
-    expect(news('d0.3')).toBeLessThan(-news('d0.6'));
   });
 });
 

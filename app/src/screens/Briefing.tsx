@@ -17,6 +17,8 @@ import { Icon } from '../components/bits';
 import { oddsText } from '../components/Ventures';
 import { DealLink } from '../components/DealLink';
 import { isVenture, readyVenture } from '../../../game/ventures';
+import { CapitalLink } from '../components/Capital';
+import type { CapitalCheck } from '../../../game/allocation';
 import { LaunchLink } from '../components/LaunchLink';
 import { DayTrack } from '../components/DayTrack';
 import { canReset, dayOpen, pickLabel } from '../../../game/investorday';
@@ -31,6 +33,7 @@ const TEST_ID: Record<NewsLine['tag'], string> = {
   'Comes back': 'comes-back',
   'Investor Day': 'day-news',
   Deals: 'deal-news',
+  Capital: 'capital-news',
 };
 
 export function Briefing({
@@ -42,6 +45,8 @@ export function Briefing({
   onOpenDay,
   onOpenDeal,
   onOpenLaunch,
+  onOpenCapital,
+  onCheck,
   onClose,
 }: {
   session: Session;
@@ -52,6 +57,8 @@ export function Briefing({
   onOpenDay: () => void;
   onOpenDeal: () => void;
   onOpenLaunch: () => void;
+  onOpenCapital: () => void;
+  onCheck: (c: CapitalCheck) => void;
   onClose: () => void;
 }) {
   const s = session;
@@ -143,6 +150,7 @@ export function Briefing({
             {samePostures(s.postures, posturesOf(s.book)) ? Icon.chevron : Icon.check}
           </button>
         ) : null}
+        <CapitalLink session={s} onOpen={onOpenCapital} onCheck={onCheck} />
         {needs.length ? (
           <button className={`card-link${s.plan !== s.planDefault ? ' done' : ''}`} onClick={onOpenPlan} data-testid="plan-card">
             <div>
@@ -232,8 +240,8 @@ export function Briefing({
           <div className="stat-value">{Math.round(100 * (s.people.at(-1)?.attrition ?? 0.12))}%</div>
         </div>
         <div>
-          <div className="stat-label">People</div>
-          <div className="stat-value">{(Object.values(s.workforce.divisions).reduce((a, d) => a + d.headcount, 0) / 1000).toFixed(1)}k</div>
+          <div className="stat-label">Talent</div>
+          <div className="stat-value">{Math.round(100 * s.workforce.quality)}</div>
         </div>
       </section>
 
@@ -272,7 +280,7 @@ export function Briefing({
 
       {isPlanQuarter(s.quarter) && !needs.length ? (
         <button className="quiet-link" onClick={onOpenPlan} data-testid="plan-quiet">
-          {samePlan(s.plan, s.planDefault) ? 'People plan: nothing needs you, so the CHRO’s plan runs this year.' : `Your people plan: ${planSummary(s.plan, s.planDefault)}.`} <span className="link">Review</span>
+          {samePlan(s.plan, s.planDefault) ? 'The CHRO’s people plan runs this year unless you change it.' : `Your people plan: ${planSummary(s.plan, s.planDefault)}.`} <span className="link">Review</span>
         </button>
       ) : null}
 

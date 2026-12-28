@@ -3,29 +3,24 @@ import type { Session } from '../../../game/session';
 import {
   BONUS_STEPS,
   CULTURE_LABEL,
+  CULTURE_SPEND,
   CULTURE_STEPS,
-  DIVISIONS,
   EQUITY_STEPS,
   MARKET_RAISE,
   RAISE_STEPS,
-  STAFF_MAX,
-  STAFF_MIN,
-  divisionMorale,
   equityPosition,
-  need,
   planCost,
+  planOutlook,
   samePlan,
   type AnnualPlan,
-  type DivId,
 } from '../../../game/workforce';
 import { money, moneyDelta, pct, quarterLabel } from '../../../game/format';
 import { Icon, Row, Voice } from '../components/bits';
 
 const pct1 = (x: number) => `${+(x * 100).toFixed(1)}%`;
-const k = (n: number) => (n >= 10000 ? `${(n / 1000).toFixed(1)}k` : Math.round(n).toLocaleString('en-US'));
 
 /** A − value + stepper on a 44px grid, like the segmented controls. */
-function Stepper({ label, value, onDown, onUp, canDown, canUp, testId }: { label: string; value: string; onDown: () => void; onUp: () => void; canDown: boolean; canUp: boolean; testId?: string }) {
+export function Stepper({ label, value, onDown, onUp, canDown, canUp, testId }: { label: string; value: string; onDown: () => void; onUp: () => void; canDown: boolean; canUp: boolean; testId?: string }) {
   return (
     <div className="stepper" data-testid={testId}>
       <button className="seg" aria-label={`Less ${label}`} disabled={!canDown} onClick={onDown}>
@@ -39,6 +34,17 @@ function Stepper({ label, value, onDown, onUp, canDown, canUp, testId }: { label
   );
 }
 
+/** A change against the CHRO's plan, when there is one. */
+const against = (d: number, upIsGood: boolean, unit: string) =>
+  d === 0 ? null : (
+    <span className={d > 0 === upIsGood ? 'gain' : 'loss'}>
+      {' '}
+      {d > 0 ? '+' : '−'}
+      {Math.abs(d)}
+      {unit}
+    </span>
+  );
+
 /** What the CHRO says about the year ahead, from the state of the workforce. */
 function chroBrief(s: Session): string {
   const w = s.workforce;
@@ -46,13 +52,11 @@ function chroBrief(s: Session): string {
   const eq = equityPosition(w, s.state, s.quarter);
   const market = MARKET_RAISE[s.state.regime];
   const bits: string[] = [];
-  bits.push(`Morale is ${Math.round(w.morale)}${last ? ` and ${pct(last.attrition)} of people left last year at that rate` : ''}.`);
+  bits.push(`Morale is ${Math.round(w.morale)}${last ? `, and we are losing ${pct(last.attrition)} of our people a year` : ''}.`);
   const gap = w.payIndex - 1;
   bits.push(Math.abs(gap) < 0.005 ? `Pay is at market; the market raise this year is ${pct1(market)}.` : `Pay is ${pct1(Math.abs(gap))} ${gap > 0 ? 'above' : 'below'} market; the market raise this year is ${pct1(market)}.`);
   if (eq.underwater > 0.3) bits.push(`${Math.round(eq.underwater * 100)}% of unvested grants are underwater, so they hold people less than they should.`);
-  if (w.systems < 0.95) bits.push('IT systems are falling behind.');
-  if (w.controls < 0.95) bits.push('Finance controls are stretched.');
-  bits.push('My plan keeps every team at full strength and pay at market.');
+  bits.push('My plan keeps pay near the market and the grants at the usual size.');
   return bits.join(' ');
 }
 
@@ -61,10 +65,10 @@ export function Plan({ session, onBack, onLock }: { session: Session; onBack: ()
   const base = s.planDefault;
   const [plan, setPlan] = useState<AnnualPlan>(s.plan);
   const set = (p: Partial<AnnualPlan>) => setPlan({ ...plan, ...p });
-  const staff = (id: DivId, by: number) =>
-    set({ staffing: { ...plan.staffing, [id]: Math.round(Math.min(STAFF_MAX, Math.max(STAFF_MIN, plan.staffing[id] + by)) * 100) / 100 } });
   const cost = useMemo(() => planCost(s.workforce, s.state, s.quarter, plan), [s, plan]);
   const cost0 = useMemo(() => planCost(s.workforce, s.state, s.quarter, base), [s, base]);
+  const out = useMemo(() => planOutlook(s.workforce, s.state, s.quarter, plan), [s, plan]);
+  const out0 = useMemo(() => planOutlook(s.workforce, s.state, s.quarter, base), [s, base]);
   const eq = equityPosition(s.workforce, s.state, s.quarter);
   const revenue = s.state.units.reduce((a, u) => a + u.quarterlyRevenue, 0) * 4;
   const cash = cost.payroll + cost.bonus + cost.culture - (cost0.payroll + cost0.bonus + cost0.culture);
@@ -90,35 +94,6 @@ export function Plan({ session, onBack, onLock }: { session: Session; onBack: ()
           <Voice who="chro">{chroBrief(s)}</Voice>
         </section>
 
-        <h2>Headcount</h2>
-        <div className="panel" data-testid="plan-headcount">
-          {DIVISIONS.map((d) => {
-            const n = need(s.state, d.id);
-            const x = plan.staffing[d.id];
-            const now = s.workforce.divisions[d.id];
-            return (
-              <div className="plan-row" key={d.id} data-testid="plan-division" data-div={d.id}>
-                <div className="plan-label">
-                  <div className="t">{d.name}</div>
-                  <div className="s">
-                    {k(n * x)} people · morale {Math.round(divisionMorale(s.workforce, d.id))} · {d.drives}
-                  </div>
-                </div>
-                <Stepper
-                  label={`${d.short} headcount`}
-                  value={`${Math.round(x * 100)}%`}
-                  canDown={x > STAFF_MIN + 1e-9}
-                  canUp={x < STAFF_MAX - 1e-9}
-                  onDown={() => staff(d.id, -0.05)}
-                  onUp={() => staff(d.id, 0.05)}
-                />
-                {Math.abs(now.headcount - n) / n > 0.02 ? <div className="plan-note small muted">Now {Math.round((now.headcount / n) * 100)}% staffed.</div> : null}
-              </div>
-            );
-          })}
-          <div className="small muted plan-foot">100% = what the business needs at today’s volume. Under it, people are overworked and output falls off fast; over it, each extra hire adds less. Sales and R&amp;D set those teams’ spend. Cutting IT or G&amp;A saves money now and shows up in a year or two.</div>
-        </div>
-
         <h2>Pay</h2>
         <div className="panel">
           <div className="plan-row">
@@ -137,7 +112,7 @@ export function Plan({ session, onBack, onLock }: { session: Session; onBack: ()
             />
           </div>
           <div className="plan-block">
-            <div className="small muted">Bonus pool, share of target</div>
+            <div className="small muted">Bonus pool, share of target. A bigger pool lifts morale and holds people; a smaller one saves cash.</div>
             <div className="segmented" style={{ gridTemplateColumns: `repeat(${BONUS_STEPS.length}, minmax(0, 1fr))` }} role="group" aria-label="Bonus pool">
               {BONUS_STEPS.map((b) => (
                 <button key={b} className="seg" aria-pressed={plan.bonus === b} onClick={() => set({ bonus: b })}>
@@ -159,7 +134,7 @@ export function Plan({ session, onBack, onLock }: { session: Session; onBack: ()
                 </button>
               ))}
             </div>
-            <div className="small muted">Grants hold people (most in R&amp;D, IT and sales) but cost stock comp and new shares. A grant that goes underwater holds much less.</div>
+            <div className="small muted">Grants hold people but cost stock comp and new shares. A grant that goes underwater holds much less.</div>
           </div>
           {eq.underwater > 0.05 ? (
             <div className="plan-block">
@@ -183,11 +158,19 @@ export function Plan({ session, onBack, onLock }: { session: Session; onBack: ()
                 </button>
               ))}
             </div>
-            <div className="small muted">Training, managers and the things that make people stay. Invest lifts morale and talent; lean saves {money(0.6 * 0.004 * revenue)} a year and wears them down.</div>
+            <div className="small muted">Training, managers and the things that make people stay. Invest lifts morale and talent; lean saves {money(0.5 * CULTURE_SPEND * revenue)} a year and wears them down.</div>
           </div>
         </div>
 
         <section className="impact" aria-label="What the plan costs" data-testid="plan-impact" style={{ margin: '16px 0 0' }}>
+          <Row label="Morale in a year">
+            {Math.round(out.morale)}
+            {against(Math.round(out.morale) - Math.round(out0.morale), true, '')}
+          </Row>
+          <Row label="People leaving a year">
+            {pct(out.attrition)}
+            {against(Math.round(100 * out.attrition) - Math.round(100 * out0.attrition), false, ' pts')}
+          </Row>
           <Row label="Cash cost vs the CHRO’s plan">
             <span className={cash > 0.5 ? 'loss' : cash < -0.5 ? 'gain' : ''}>{Math.abs(cash) < 0.5 ? 'Same' : `${moneyDelta(cash)} a year`}</span>
           </Row>
@@ -195,10 +178,6 @@ export function Plan({ session, onBack, onLock }: { session: Session; onBack: ()
             {money(cost.grants + cost.refresh)} · {pct1((cost.grants + cost.refresh) / revenue)} of revenue
           </Row>
           <Row label="Dilution from new grants">{pct1(cost.dilution)}</Row>
-          {cost.severance > 0.5 ? <Row label="Severance (one-off)">{money(cost.severance)}</Row> : null}
-          <Row label="Headcount">
-            {k(s.workforce ? DIVISIONS.reduce((a, d) => a + s.workforce.divisions[d.id].headcount, 0) : 0)} to {k(cost.headcount)}
-          </Row>
         </section>
       </div>
       <div className="spacer" />

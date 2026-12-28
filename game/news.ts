@@ -2,7 +2,8 @@
 import { initialRegime, nextPolicyRate, START_RATE } from '../engine/macro';
 import { Rng } from '../engine/rng';
 import type { MacroRegime } from '../engine/types';
-import { money, quarterLabel } from './format';
+import { money, quarterLabel, creditRating } from './format';
+import { AGENCY } from './capital';
 import { SYNERGY_QUARTERS, priceOf } from './mna';
 import { exitLines } from './exits';
 import { unitShort } from './events';
@@ -239,7 +240,7 @@ export function headlines(s: Session): Headline[] {
 
 /** One line in the briefing's news box. */
 export interface NewsLine {
-  tag: Headline['tag'] | 'Opening' | 'Strategy' | 'Team' | 'Comes back' | 'Investor Day' | 'Deals';
+  tag: Headline['tag'] | 'Opening' | 'Strategy' | 'Team' | 'Comes back' | 'Investor Day' | 'Deals' | 'Capital';
   text: string;
   tone: Headline['tone'];
   /** The earlier decision it came from. */
@@ -268,6 +269,14 @@ export function briefingNews(s: Session): NewsLine[] {
     else push(0.4, { tag: 'Deals', text: log.dealOutcome === 'lost' ? `${log.offer.name} turned down your ${price} bid${log.offer.size === 'tuckIn' ? ' and went elsewhere' : ''}.` : `Your holders voted down the ${log.offer.name} deal. You still pay the bankers.`, tone: 'bad' });
   }
   for (const e of exitLines(s).filter((x) => x.quarter === s.quarter - 1)) push(0.4, { tag: 'Deals', text: `${e.text}.`, tone: 'neutral' });
+  const [r0, r1] = [s.records.at(-2)?.netDebtToEbitda, s.records.at(-1)?.netDebtToEbitda];
+  if (r1 !== undefined && creditRating(r0 ?? 1) !== creditRating(r1)) {
+    const [was, now] = [creditRating(r0 ?? 1), creditRating(r1)];
+    const lost = now === 'BB' && was === 'BBB';
+    const up = r1 < (r0 ?? 1);
+    push(up ? 1.6 : 0.2, { tag: 'Capital', text: `${AGENCY} ${up ? 'raises' : 'cuts'} you from ${was} to ${now}${lost ? '. You are no longer investment grade, and funds that need it are selling' : up ? ': you owe less for what you earn' : ': you owe more for what you earn'}.`, tone: up ? 'good' : 'bad' });
+  }
+  if (s.policy.cutAt !== undefined && s.policy.cutAt === s.quarter - 1 && (s.history.at(-1)?.capital?.dividend ?? 0) >= 0 && !s.history.at(-1)?.cards.some((c) => c.kind === 'creditWatch' && c.choice === 'dividend')) push(0.25, { tag: 'Capital', text: 'The board halved the dividend: debt and earnings left no choice.', tone: 'bad' });
   const day = s.day.results.at(-1);
   if (day && day.quarter === s.quarter - 1) push(0.5, { tag: 'Investor Day', text: resultText(day), tone: day.targets.every((t) => t.hit) ? 'good' : 'bad' });
   if (dayOpen(s)) push(0.6, { tag: 'Investor Day', text: 'It’s Investor Day. The Street wants to hear where the company will be in three years.', tone: 'neutral' });

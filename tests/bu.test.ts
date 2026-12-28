@@ -13,6 +13,7 @@ import { analystQuestions, defaultCall, lowQuality } from '../game/call';
 import { cardView } from '../game/cards';
 import { peRows } from '../game/explain';
 import { recap, recapTargets, replay } from '../game/recap';
+import { isCapitalQuarter } from '../game/allocation';
 import {
   COMPANY,
   ENGINE,
@@ -28,7 +29,7 @@ import {
   serialize,
   setAutoStrategy,
   setOrders,
-  setPosture,
+  setCapital, setPosture,
   startNextQuarter,
   type Session,
 } from '../game/session';
@@ -36,10 +37,11 @@ import {
 const every = (p: Posture) => Object.fromEntries(COMPANY.units.map((u) => [u.id, p]));
 
 /** Play a tenure with cards on a fixed rule, so buybacks, deals, charges and tax moves all turn up. */
-function play(seed: number, quarters: number, opts: { pick?: number; postures?: (s: Session) => Record<string, Posture>; deal?: boolean } = {}): Session {
+function play(seed: number, quarters: number, opts: { pick?: number; postures?: (s: Session) => Record<string, Posture>; deal?: boolean; keepCash?: boolean } = {}): Session {
   let s = setAutoStrategy(newSession(seed), false);
   if (opts.deal) s = setOrders(s, { start: [{ defId: 'boltOn', unitId: 'consumer' }], scale: [], kill: [] });
   for (;;) {
+    if (opts.keepCash && isCapitalQuarter(s.quarter)) s = setCapital(s, { ...s.capital, buyback: 0, debt: 0 });
     if (isReviewQuarter(s.quarter) && opts.postures) for (const [id, p] of Object.entries(opts.postures(s))) s = setPosture(s, id, p);
     for (const c of s.cards) {
       const v = cardView(s, c).options;
@@ -193,9 +195,10 @@ describe('business units', () => {
 });
 
 describe('unit postures', () => {
+  // Without buybacks: they turn the cash a posture saves into EPS, and this is about the units.
   // 24 games, not 10: which cards come up moves the late quarters of any one game.
   const seeds = Array.from({ length: 24 }, (_, i) => 500 + i);
-  const run = (p: Posture) => seeds.map((seed) => play(seed, 20, { postures: () => every(p) }));
+  const run = (p: Posture) => seeds.map((seed) => play(seed, 20, { postures: () => every(p), keepCash: true }));
   const base = run('maintain');
   const gap = (xs: Session[], q: number, f: (s: Session, q: number) => number) => sum(xs.map((s, i) => Math.log(f(s, q) / f(base[i]!, q)))) / xs.length;
   const eps = (s: Session, q: number) => s.records[q]!.income.adjustedEps;

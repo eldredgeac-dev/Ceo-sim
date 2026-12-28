@@ -34,12 +34,8 @@ const CORE_ROLE: Record<CardKind, Role> = {
   salesForce: 'cmo',
   rdBudget: 'cto',
   rdOpening: 'cto',
-  capexBudget: 'coo',
   restructure: 'coo',
-  spareCash: 'cfo',
-  leveredBuyback: 'cfo',
   refinance: 'cfo',
-  dividend: 'cfo',
 };
 const CATEGORY_ROLE: Record<Category, Role> = {
   customers: 'cmo',
@@ -201,7 +197,7 @@ function truthOf(s: Session, card: CardState, options: string[]): Truth {
     byState = { reads: new Map(), pass: new Map() };
     truthCache.set(s.state, byState);
   }
-  const briefing = `${JSON.stringify(s.orders)}|${JSON.stringify(s.plan)}|${JSON.stringify(s.postures)}|${ROLES.map((r) => s.team.seats[r].id).join(',')}|${JSON.stringify(s.teamOrders)}|${s.cards.map((c) => c.id).join(',')}`;
+  const briefing = `${JSON.stringify(s.orders)}|${JSON.stringify(s.plan)}|${JSON.stringify([s.capital, s.capitalCheck])}|${JSON.stringify(s.postures)}|${ROLES.map((r) => s.team.seats[r].id).join(',')}|${JSON.stringify(s.teamOrders)}|${s.cards.map((c) => c.id).join(',')}`;
   const key = `${card.id}|${briefing}`;
   const hit = byState.reads.get(key);
   if (hit) return hit;
@@ -591,11 +587,8 @@ export function delegate(s: Session): Session {
     const pick = [...market(s, role)].sort((a, b) => shownRating(s, b, 'competence').mid - shownRating(s, a, 'competence').mid)[0];
     if (pick) hire[role] = pick.id;
   }
-  // Spare cash past the line: the CFO acts, on the card if it is on the table, else on their own.
-  const move = cashMove(s);
-  const onCard = cards.find((c) => c.kind === 'spareCash' && c.by);
-  if (onCard && move && onCard.choice === 'pass') onCard.choice = move.action;
-  const cash = onCard ? undefined : move;
+  // Spare cash past the line that the capital plan has no use for: the CFO acts.
+  const cash = cashMove(s);
   // A clash left alone too long gets settled for you.
   const teamOrders = { ...s.teamOrders, hire };
   return { ...cfoPicks(s), ...(cash ? { cash } : {}), cards, orders, teamOrders: { ...teamOrders, settle: settleStale(s.team, s.quarter, teamOrders) } };

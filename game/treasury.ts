@@ -6,7 +6,7 @@ import type { CompanyState } from '../engine/types';
 import { minOperatingCash, netDebt, ttmEbitda } from '../engine/metrics';
 import { hasTrait, seat } from './execs';
 import { money } from './format';
-import type { CardState, Session } from './session';
+import type { Session } from './session';
 import { priceOf } from './mna';
 
 /** Spare cash ($M) the CFO leaves alone. Beyond it, they act. */
@@ -36,19 +36,19 @@ export function cfoCashCall(s: Session): CashMove['action'] | 'hold' {
   return s.state.regime === 'recession' ? 'hold' : 'buyback';
 }
 
-const choseCash = (c: CardState) => c.kind === 'spareCash' && c.choice !== null && !c.by;
-
-/** The CFO's move with spare cash this quarter, or nothing: below the line, holding, or it was your call. */
+/** The CFO's move with cash the capital plan has no use for, or nothing: below the line, holding, or it was your call. */
 export function cashMove(s: Session): CashMove | undefined {
   if (s.autoCash === false) return undefined;
-  // Cash a deal is about to use isn't spare.
-  const spare = spareCashOf(s.state) - (s.offer && s.dealPick ? s.dealPick.cash * priceOf(s.offer, s.dealPick.bid) : 0);
+  // Cash a deal is about to use, kept for one, or still to be spent on this year's buyback isn't spare.
+  const planned = s.capital.deals + Math.max(0, s.capital.buyback - s.capitalUsed.bought) + (s.capital.debt < 0 ? -s.capital.debt / 4 : 0);
+  const spare = spareCashOf(s.state) - planned - (s.offer && s.dealPick ? s.dealPick.cash * priceOf(s.offer, s.dealPick.bid) : 0);
   if (spare < CASH_LINE) return undefined;
-  // Your own calls stand: anything you decided on cash or debt this quarter, and "keep it" for a year.
-  if (s.cards.some((c) => choseCash(c) || ((c.kind === 'leveredBuyback' || c.kind === 'refinance') && c.choice !== null && c.choice !== 'pass'))) return undefined;
-  if (s.history.some((h) => s.quarter - h.quarter <= KEEP_QUARTERS && (h.cards.some((c) => choseCash(c) && c.choice === 'pass') || Object.values(h.exits ?? {}).some((x) => x.route !== 'spin' && x.use === 'keep')))) return undefined;
+  // Your own calls stand: a bond you refinanced your way this quarter, and cash kept from a sale for a year.
+  if (s.cards.some((c) => c.kind === 'refinance' && c.choice !== null && c.choice !== 'pass')) return undefined;
+  if (s.history.some((h) => s.quarter - h.quarter <= KEEP_QUARTERS && Object.values(h.exits ?? {}).some((x) => x.route !== 'spin' && x.use === 'keep'))) return undefined;
   const action = cfoCashCall(s);
   if (action === 'hold') return undefined;
+  if (action === 'buyback' && (s.flags.deleverUntil ?? -1) > s.quarter) return undefined;
   const amount = Math.floor(spare / 50) * 50 - CASH_CUSHION;
   return { action, amount: action === 'paydown' ? Math.min(amount, Math.floor(s.state.balance.debt)) : amount };
 }

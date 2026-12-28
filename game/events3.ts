@@ -1,28 +1,17 @@
 /**
  * People situations that react to the workforce (M3): they are dealt when morale, attrition, pay,
- * underwater grants, IT systems or controls give them a reason, so a run-down organization sees
+ * underwater grants or a lean, cut-back company give them a reason, so a run-down organization sees
  * more of them and a happy one sees the good ones.
  */
 import type { ConsequenceDef } from './consequences';
 import { amt, late, opt, setUnitAndRival, unitName, unitShort, view, type EventDef } from './events';
 import { add, later, morale, people, shock, talent, type Fx } from './fx';
 import { money, pct } from './format';
-import type { CardState, Session } from './session';
-import { DIVISIONS, MARKET_RAISE, divisionMorale, equityPosition, refreshValue, type DivId } from './workforce';
+import type { Session } from './session';
+import { MARKET_RAISE, equityPosition, refreshValue, strain } from './workforce';
 
 const wf = (s: Session) => s.workforce;
 const lastPeople = (s: Session) => s.people.at(-1);
-/** The division with the highest attrition last quarter (sales, R&D, ops or IT: the ones that hurt). */
-function worstDivision(s: Session): DivId {
-  const ids: DivId[] = ['sales', 'rnd', 'ops', 'it', 'support'];
-  return ids.reduce((a, b) => (wf(s).divisions[b].attrition / DIVISIONS.find((d) => d.id === b)!.attrition > wf(s).divisions[a].attrition / DIVISIONS.find((d) => d.id === a)!.attrition ? b : a));
-}
-const divIndex = (id: DivId) => DIVISIONS.findIndex((d) => d.id === id);
-const divAt = (c: CardState) => DIVISIONS[Math.floor(Math.abs(c.data ?? 0)) % DIVISIONS.length]!;
-const divOf = (c: CardState): DivId => divAt(c).id;
-const divName = (c: CardState) => divAt(c).name;
-const divShort = (c: CardState) => divAt(c).short;
-
 export const PEOPLE_EVENTS: Record<string, EventDef> = {
   attritionWave: {
     group: 'event',
@@ -32,40 +21,34 @@ export const PEOPLE_EVENTS: Record<string, EventDef> = {
       if (!p) return 0;
       return Math.max(0, 45 * (p.attrition - 0.17)) + Math.max(0, 0.15 * (50 - p.morale));
     },
-    setup: (s, c) => {
-      c.data = divIndex(worstDivision(s));
-    },
-    view: (s, c) => {
-      const d = wf(s).divisions[divOf(c)];
-      return view({
-        title: `${divShort(c)} resignations double`,
-        subtitle: `${pct(d.attrition)} a year are leaving.`,
-        headline: `People are leaving ${divName(c)} twice as fast as last year`,
-        body: `Exit interviews name pay and workload; the best people go first, because they have offers. Every leaver costs recruiting time and money, and the replacements take a year to get as good. Morale in the division is ${Math.round(divisionMorale(wf(s), divOf(c)))}.`,
+    view: (s) =>
+      view({
+        title: 'Resignations double',
+        subtitle: `${pct(wf(s).attrition)} a year are leaving.`,
+        headline: 'People are leaving twice as fast as last year',
+        body: `Exit interviews name pay and workload; the best people go first, because they have offers. Every leaver costs recruiting time and money, and the replacements take a year to get as good. Morale is ${Math.round(wf(s).morale)} of 100.`,
         question: 'How to respond',
         options: [
-          opt('retention', 'Retention pay', `Pay retention bonuses in ${divShort(c)}`, `${money(amt(s, 20))} now. Stops the bleeding for a year.`),
+          opt('retention', 'Retention pay', 'Pay retention bonuses to key people', `${money(amt(s, 20))} now. Stops the bleeding for a year.`),
           opt('raise', 'Raise pay', 'Raise pay 1% across the company', 'Costs about 1% of payroll every year. Morale and retention up everywhere.'),
         ],
-        pass: ['Ride it out', `${divShort(c)} attrition left to run`],
+        pass: ['Ride it out', 'Attrition left to run'],
         voices: [
           ['chro', 'We are training people for our rivals. The ones leaving are the ones we can least afford to lose.'],
           ['cfo', 'A retention bonus is a one-off. A raise is forever.'],
         ],
-      });
-    },
-    apply: (fx, c, choice) => {
-      const d = divOf(c);
+      }),
+    apply: (fx, _c, choice) => {
       if (choice === 'retention') {
         add(fx, 'opex', amt(fx.s, 20));
-        morale(fx, 10, d);
-        talent(fx, d, 0.01);
+        morale(fx, 4);
+        talent(fx, 0.005);
       } else if (choice === 'raise') {
         people(fx, 'pay', 0.01);
         morale(fx, 2);
       } else {
-        talent(fx, d, -0.03);
-        morale(fx, -4, d);
+        talent(fx, -0.012);
+        morale(fx, -2);
       }
     },
   },
@@ -100,7 +83,7 @@ export const PEOPLE_EVENTS: Record<string, EventDef> = {
         morale(fx, -1);
       } else {
         morale(fx, -3);
-        for (const d of ['sales', 'rnd', 'it'] as DivId[]) talent(fx, d, -0.01);
+        talent(fx, -0.006);
       }
     },
   },
@@ -108,14 +91,14 @@ export const PEOPLE_EVENTS: Record<string, EventDef> = {
   unionDrive: {
     group: 'event',
     category: 'people',
-    weight: (s) => Math.max(0, 0.15 * (48 - divisionMorale(wf(s), 'ops'))),
+    weight: (s) => Math.max(0, 0.15 * (48 - wf(s).morale)),
     setup: (s, c, rng) => setUnitAndRival(s, c, rng),
     view: (s, c) =>
       view({
         title: `Organizers at ${unitShort(c.unitId)}`,
         subtitle: 'A non-union plant is collecting cards.',
         headline: `A union drive starts at a ${unitName(c.unitId)} plant`,
-        body: `Plant morale is ${Math.round(divisionMorale(wf(s), 'ops'))}. Organizers say they have cards from more than half the floor. A union isn’t a disaster, but the first contract sets the cost base for years, and a fight leaves scars either way.`,
+        body: `Morale is ${Math.round(wf(s).morale)}. Organizers say they have cards from more than half the floor. A union isn’t a disaster, but the first contract sets the cost base for years, and a fight leaves scars either way.`,
         question: 'Your stance',
         options: [
           opt('listen', 'Fix it first', 'Raise plant pay and fix the shifts', 'About 0.3% more payroll a year. Takes the air out of the drive.'),
@@ -130,13 +113,13 @@ export const PEOPLE_EVENTS: Record<string, EventDef> = {
     apply: (fx, c, choice) => {
       if (choice === 'listen') {
         people(fx, 'pay', 0.003);
-        morale(fx, 10, 'ops');
+        morale(fx, 5);
       } else if (choice === 'fight') {
         add(fx, 'opex', amt(fx.s, 8));
-        morale(fx, -8, 'ops');
+        morale(fx, -4);
         later(fx, 'strike', 3, 0.15, { unitId: c.unitId, rivalId: c.rivalId });
       } else {
-        morale(fx, 2, 'ops');
+        morale(fx, 1);
         later(fx, 'strike', 3, 0.35, { unitId: c.unitId, rivalId: c.rivalId });
       }
     },
@@ -154,7 +137,7 @@ export const PEOPLE_EVENTS: Record<string, EventDef> = {
         body: `Morale is ${Math.round(wf(s).morale)} of 100. Applications are up and engineers at rivals are returning your recruiters’ calls. A good moment to hire the people you usually can’t get.`,
         question: 'How to use it',
         options: [
-          opt('recruit', 'Recruit', 'Run a hiring push for top engineers and sellers', `${money(amt(s, 10))}. Talent in R&D and sales goes up.`),
+          opt('recruit', 'Recruit', 'Run a hiring push for top engineers and sellers', `${money(amt(s, 10))}. Talent goes up.`),
           opt('celebrate', 'Celebrate', 'Thank everyone with a day off and a party', `${money(amt(s, 4))}. Morale up a little more.`),
         ],
         pass: ['Note it', 'The award noted'],
@@ -166,8 +149,7 @@ export const PEOPLE_EVENTS: Record<string, EventDef> = {
     apply: (fx, _c, choice) => {
       if (choice === 'recruit') {
         add(fx, 'opex', amt(fx.s, 10));
-        talent(fx, 'rnd', 0.03);
-        talent(fx, 'sales', 0.02);
+        talent(fx, 0.01);
       } else if (choice === 'celebrate') {
         add(fx, 'opex', amt(fx.s, 4));
         morale(fx, 3);
@@ -195,7 +177,7 @@ export const PEOPLE_EVENTS: Record<string, EventDef> = {
         question: 'How to respond',
         options: [
           opt('refresh', 'Refresh', 'Make an off-cycle refresh grant', `${money(v)} of grants (${pct(shares / s.state.sharesOutstanding, 1)} dilution), expensed over three years.`),
-          opt('cash', 'Cash', 'Pay cash retention in R&D and IT', `${money(amt(s, 18))} now. No dilution; it holds people for a year.`),
+          opt('cash', 'Cash', 'Pay cash retention to key engineers', `${money(amt(s, 18))} now. No dilution; it holds people for a year.`),
         ],
         pass: ['Wait it out', 'Underwater grants left alone'],
         voices: [
@@ -207,15 +189,14 @@ export const PEOPLE_EVENTS: Record<string, EventDef> = {
     apply: (fx, _c, choice) => {
       if (choice === 'refresh') {
         people(fx, 'grant', refreshValue(fx.s.workforce, fx.s.state, fx.s.quarter));
-        morale(fx, 4, 'rnd');
-        morale(fx, 3, 'it');
+        morale(fx, 2);
       } else if (choice === 'cash') {
         add(fx, 'opex', amt(fx.s, 18));
-        morale(fx, 5, 'rnd');
-        talent(fx, 'rnd', 0.01);
+        morale(fx, 1.5);
+        talent(fx, 0.003);
       } else {
-        morale(fx, -6, 'rnd');
-        talent(fx, 'rnd', -0.02);
+        morale(fx, -2);
+        talent(fx, -0.006);
       }
     },
   },
@@ -244,13 +225,13 @@ export const PEOPLE_EVENTS: Record<string, EventDef> = {
     apply: (fx, _c, choice) => {
       if (choice === 'match') {
         people(fx, 'pay', 0.015);
-        morale(fx, 6, 'ops');
+        morale(fx, 4);
       } else if (choice === 'bonus') {
         add(fx, 'opex', amt(fx.s, 12));
-        morale(fx, 4, 'ops');
+        morale(fx, 2.5);
       } else {
-        morale(fx, -5, 'ops');
-        talent(fx, 'ops', -0.025);
+        morale(fx, -3);
+        talent(fx, -0.013);
       }
     },
   },
@@ -258,22 +239,22 @@ export const PEOPLE_EVENTS: Record<string, EventDef> = {
   itOutage: {
     group: 'event',
     category: 'supply',
-    weight: (s) => Math.max(0, 15 * (0.93 - wf(s).systems)),
+    weight: (s) => 0.8 * Math.max(0, strain(wf(s)) - 0.4),
     view: (s) =>
       view({
         title: 'The ERP system goes down',
         subtitle: 'Orders and shipping are on paper.',
         headline: 'An outage takes down ordering and shipping for a week',
-        body: `The system is ${Math.round((1 - wf(s).systems) * 100)}% past where it should be: patches were skipped and the people who knew it left. Shipments are slipping while the team rebuilds it.`,
+        body: 'Patches were skipped, training was cut, and the people who knew the system left. Shipments are slipping while the team rebuilds it.',
         question: 'What to do',
         options: [
-          opt('contractors', 'Contractors', 'Bring in contractors to fix it properly', `${money(amt(s, 20))}. Restores the systems; shipments slip a little.`),
-          opt('patch', 'Patch it', 'Patch it and keep going', 'Cheap. Shipments slip more, and it will happen again.'),
+          opt('contractors', 'Contractors', 'Bring in contractors to fix it properly', `${money(amt(s, 20))}. A clean fix; shipments slip a little.`),
+          opt('patch', 'Patch it', 'Patch it and keep going', 'Cheap. Shipments slip more.'),
         ],
         pass: ['Let IT handle it', 'IT left to handle the outage'],
         voices: [
           ['coo', 'Every day on paper is a day of late shipments.'],
-          ['cfo', 'This is the IT budget we cut, coming back with interest.'],
+          ['cfo', 'This is what we saved by running lean, coming back with interest.'],
         ],
       }),
     apply: (fx, _c, choice) => {
@@ -282,11 +263,9 @@ export const PEOPLE_EVENTS: Record<string, EventDef> = {
       };
       if (choice === 'contractors') {
         add(fx, 'opex', amt(fx.s, 20));
-        people(fx, 'systems', 0.08);
         all(0.005);
       } else if (choice === 'patch') {
         all(0.012);
-        people(fx, 'systems', 0.02);
       } else all(0.018);
     },
   },
@@ -294,7 +273,7 @@ export const PEOPLE_EVENTS: Record<string, EventDef> = {
   controlWeakness: {
     group: 'event',
     category: 'legal',
-    weight: (s) => Math.max(0, 15 * (0.92 - wf(s).controls)),
+    weight: (s) => 0.8 * Math.max(0, strain(wf(s)) - 0.4),
     view: (s) =>
       view({
         title: 'Auditors flag a weakness',
@@ -315,12 +294,8 @@ export const PEOPLE_EVENTS: Record<string, EventDef> = {
     apply: (fx, _c, choice) => {
       if (choice === 'remediate') {
         add(fx, 'opex', amt(fx.s, 15));
-        people(fx, 'controls', 0.12);
       } else if (choice === 'contest') later(fx, 'materialWeakness', 2, 0.5);
-      else {
-        add(fx, 'credibility', -0.05);
-        people(fx, 'controls', 0.05);
-      }
+      else add(fx, 'credibility', -0.05);
     },
   },
 };
@@ -330,9 +305,7 @@ export const PEOPLE_CONSEQUENCES: Record<string, ConsequenceDef> = {
     resolve: (_s, _p, f) =>
       f ? { text: 'The auditors reported a material weakness after all. The Street wonders what else is wrong.', tone: 'bad', fired: true } : { text: 'The auditors accepted your argument. No weakness reported.', tone: 'good', fired: false },
     apply: (fx: Fx, n) => {
-      if (!n.fired) return;
-      add(fx, 'credibility', -0.08);
-      people(fx, 'controls', 0.05);
+      if (n.fired) add(fx, 'credibility', -0.08);
     },
   },
 };

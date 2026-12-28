@@ -8,7 +8,6 @@ import { RATE_OUTLOOK, maturing } from './capital';
 import { bondRate, loanRate } from '../engine/accounting';
 import { coreUnits } from '../engine/portfolio';
 import { Rng } from '../engine/rng';
-import { minOperatingCash, netDebt, ttmEbitda } from '../engine/metrics';
 import type { CompanyState, Decisions } from '../engine/types';
 import type { CardState, Policy, Session } from './session';
 import { industrialCompany as COMPANY, defaultEngineParams as ENGINE } from '../data/industrial';
@@ -24,12 +23,8 @@ export type CardKind =
   | 'salesForce'
   | 'rdBudget'
   | 'rdOpening'
-  | 'capexBudget'
   | 'restructure'
-  | 'spareCash'
-  | 'leveredBuyback'
-  | 'refinance'
-  | 'dividend';
+  | 'refinance';
 
 export interface CardOption {
   id: string;
@@ -75,10 +70,6 @@ interface CardDef {
   applyQuarter?(c: CardState, choice: string, d: Decisions, state: CompanyState, s: Session): void;
 }
 
-/** The stock's move for a change of 1 in the payout ratio: a raise is welcome, a cut hurts three times as much. */
-const DIVIDEND_RAISE = 0.1;
-const DIVIDEND_CUT = 0.18;
-
 /** Spare cash that can go toward a bond that comes due ($M). */
 export const refinanceCash = (s: Session, due: number) => Math.min(due, spareCashOf(s.state));
 
@@ -87,7 +78,6 @@ const unitShort = (id?: string) => unitDef(id)?.short ?? '';
 
 const sign = (x: number) => (x > 0 ? '+' : '−');
 const pctLabel = (x: number) => `${sign(x)}${Math.round(Math.abs(x) * 100)}%`;
-const leverageOf = (s: CompanyState) => (ttmEbitda(s) > 0 ? netDebt(s) / ttmEbitda(s) : 0);
 
 /** How the rivals in a unit usually answer a price move. */
 function rivalHabits(s: Session, unitId: string, cut: boolean): string {
@@ -362,33 +352,6 @@ export const CARD_DEFS: Record<CardKind, CardDef> = {
     },
   },
 
-  capexBudget: {
-    perUnit: true,
-    priority: (s) => ({ expansion: 1.5, late: 1, recession: 1.5, recovery: 2 })[s.state.regime],
-    view: (s, c) => {
-      const current = s.policy.capex[c.unitId!] ?? 1;
-      return {
-        title: `Set ${unitShort(c.unitId)} capital spending`,
-        subtitle: `Capex is ${levelText(current)}.`,
-        context: 'Standing order: cash now, capacity later',
-        headline: `Set capital spending at ${unitName(c.unitId)}`,
-        body: 'Capex keeps plants current and adds capacity. Cutting it frees cash now, but plants run short when demand picks up.',
-        question: 'Capex vs baseline',
-        options: levelOptions(current, [0.8, 1.2, 1.5], (l) => `${l > current ? 'Raise' : 'Cut'} capex to ${pctLabel(l - 1)}`, (l) =>
-          l < 1 ? 'Frees cash. Capacity gets tight in an upturn.' : 'Adds capacity ahead of demand.',
-        ),
-        passLabel: 'Keep',
-        passSummary: `Capex kept ${levelText(current)}`,
-        voices: [
-          { who: 'coo', text: 'Two lines are running hot. Underinvest now and we pay for it in overtime and missed orders.' },
-          { who: 'cfo', text: 'Capex is cash. I want a payback, not a wish list.' },
-        ],
-      };
-    },
-    applyPolicy: (c, choice, p) => {
-      p.capex[c.unitId!] = levelOf(choice);
-    },
-  },
 
   restructure: {
     priority: (s) => {
@@ -420,75 +383,7 @@ export const CARD_DEFS: Record<CardKind, CardDef> = {
     },
   },
 
-  spareCash: {
-    amount: (s) => spareCashOf(s.state),
-    priority: (s) => {
-      const x = spareCashOf(s.state);
-      if (x < 200) return 0;
-      return 2 + (20 * x) / (s.state.street.price * s.state.sharesOutstanding);
-    },
-    view: (s, c) => {
-      const amt = money(c.amount ?? 0);
-      const lev = leverageOf(s.state);
-      return {
-        title: `${amt} of spare cash`,
-        subtitle: 'Buy back stock, pay down debt or pay it out?',
-        context: 'Cash above what operations need',
-        headline: `Put ${amt} of spare cash to work`,
-        body: 'Idle cash earns little and the Street values it at a discount. Buybacks lift EPS. Paying down debt makes the next downturn easier to ride out.',
-        question: 'How to use it',
-        options: [
-          { id: 'buyback', label: 'Buy back', action: `Buy back ${amt}`, note: `Retires about ${Math.round(((c.amount ?? 0) / (s.state.street.price * s.state.sharesOutstanding)) * 100)}% of shares at today’s price.` },
-          { id: 'paydown', label: 'Repay debt', action: `Repay ${amt} of debt`, note: `Net debt / EBITDA is ${lev.toFixed(1)}x today.` },
-          { id: 'special', label: 'Special div.', action: `Pay a ${amt} special dividend`, note: 'One-off. Doesn’t raise the regular dividend.' },
-        ],
-        passLabel: 'Keep the cash',
-        passSummary: 'Cash kept on hand',
-        voices: [
-          {
-            who: 'cfo',
-            text: lev > 2 ? 'We’re above 2x. I’d take some leverage off before the cycle turns.' : 'The balance sheet is fine. A buyback at this multiple is the cleanest use.',
-          },
-          { who: 'cto', text: 'Or fund the pipeline. Buybacks don’t invent anything.' },
-        ],
-      };
-    },
-    applyQuarter: (c, choice, d, state) => {
-      const a = c.amount ?? 0;
-      if (choice === 'buyback') d.buyback += a;
-      if (choice === 'paydown') d.debtChange -= a;
-      if (choice === 'special') d.dividendPerShare += a / state.sharesOutstanding;
-    },
-  },
 
-  leveredBuyback: {
-    amount: (s) => Math.max(250, Math.round((0.5 * ttmEbitda(s.state)) / 250) * 250),
-    priority: (s) => (leverageOf(s.state) < 1.8 && s.state.regime !== 'recession' ? 1.2 : 0),
-    view: (s, c) => {
-      const base = c.amount ?? 500;
-      const steps = [0.5, 1, 1.5].map((k) => Math.round((base * k) / 50) * 50);
-      return {
-        title: 'Borrow to buy back stock?',
-        subtitle: `Net debt is ${leverageOf(s.state).toFixed(1)}x EBITDA. Bankers are calling.`,
-        context: 'One-off: new debt, retired shares',
-        headline: 'Borrow to buy back stock',
-        body: 'Debt costs less than your earnings yield, so a levered buyback lifts EPS. It also makes the stock fall harder in a downturn. Once net debt passes 1.75x EBITDA, rivals with cash out-invest you, and the Street marks the stock down for years.',
-        question: 'How much to borrow',
-        options: steps.map((a) => ({ id: `b${a}`, label: money(a), action: `Borrow ${money(a)} and buy back`, note: 'Borrowed at your current credit spread.' })),
-        passLabel: 'Pass',
-        passSummary: 'No new debt',
-        voices: [
-          { who: 'cfo', text: 'We can carry another turn of leverage and stay investment grade.' },
-          { who: 'chair', text: 'Don’t put us where a recession forces a dividend cut.' },
-        ],
-      };
-    },
-    applyQuarter: (_c, choice, d) => {
-      const a = Number(choice.slice(1));
-      d.debtChange += a;
-      d.buyback += a;
-    },
-  },
 
   // Dealt by itself, in the quarter a bond comes due (drawCards).
   refinance: {
@@ -530,38 +425,6 @@ export const CARD_DEFS: Record<CardKind, CardDef> = {
     },
   },
 
-  dividend: {
-    priority: (s) => (s.quarter % 4 === 0 ? 3 : 0),
-    view: (s) => {
-      const current = s.policy.payout;
-      return {
-        title: 'Set this year’s dividend',
-        subtitle: `Paying out ${Math.round(current * 100)}% of earnings.`,
-        context: 'Standing order: reset every first quarter',
-        headline: 'Set the dividend for the year',
-        body: 'The dividend resets each first quarter as a share of the last year’s earnings. Holders like a raise a little and hate a cut. Whatever you pay out can’t repay debt, buy back stock or fund a program.',
-        question: 'Share of earnings paid out',
-        options: [0.3, 0.5, 0.6]
-          .filter((x) => Math.abs(x - current) > 0.01)
-          .map((x) => ({ id: `d${x}`, label: `${Math.round(x * 100)}%`, action: `Pay out ${Math.round(x * 100)}%`, note: x > current ? 'More cash to holders, less to reinvest.' : 'Keeps more cash to reinvest or buy back.' })),
-        passLabel: `Keep ${Math.round(current * 100)}%`,
-        passSummary: `Payout kept at ${Math.round(current * 100)}%`,
-        voices: [
-          { who: 'chair', text: 'A dividend is a promise. Set it at a level we can hold through a recession.' },
-          { who: 'cfo', text: 'Income funds own a lot of this stock. They notice the payout more than the buyback.' },
-        ],
-      };
-    },
-    applyPolicy: (_c, choice, p) => {
-      p.payout = Number(choice.slice(1));
-    },
-    applyQuarter: (_c, choice, d, _state, s) => {
-      const change = Number(choice.slice(1)) - s.policy.payout;
-      const e = (d.extras ??= {});
-      e.sentiment = (e.sentiment ?? 0) + (change > 0 ? DIVIDEND_RAISE : DIVIDEND_CUT) * change;
-      if (change < 0) e.credibility = (e.credibility ?? 0) - 0.02;
-    },
-  },
 };
 
 export const isCore = (kind: string): kind is CardKind => kind in CARD_DEFS;
@@ -608,7 +471,7 @@ export function cardView(s: Session, c: CardState): CardView {
   if (def.shuffle) v.options = shuffleOptions(s, c, v.options);
   if (!v.suggested) {
     // Standing orders open on the next step up from today's level, where there is one.
-    const current = c.kind === 'salesForce' ? s.policy.sales[c.unitId!] : c.kind === 'rdBudget' ? s.policy.rd[c.unitId!] : c.kind === 'capexBudget' ? s.policy.capex[c.unitId!] : undefined;
+    const current = c.kind === 'salesForce' ? s.policy.sales[c.unitId!] : c.kind === 'rdBudget' ? s.policy.rd[c.unitId!] : undefined;
     const up = current !== undefined ? v.options.find((o) => o.id.startsWith('x') && Number(o.id.slice(1)) > current) : undefined;
     v.suggested = up?.id ?? v.options[0]?.id;
   }
@@ -681,8 +544,8 @@ const recentlyDealt = (s: Session, kind: string, cooldown: number) => {
 };
 
 /**
- * Deal the coming quarter: one core lever (pricing, budgets, capital returns) and one
- * situation (the third slot is strategy). A consequence card that came due takes the situation slot. Deterministic from the
+ * Deal the coming quarter: one core lever (pricing, budgets, overhead) that hasn't come up lately and one
+ * situation (the third slot is strategy); with no fresh lever, two situations. Money has its own screen (allocation.ts). A consequence card that came due takes the situation slot. Deterministic from the
  * seed, the quarter and the state of the game.
  */
 export function drawCards(s: Session, due: CardState[] = []): CardState[] {
@@ -707,7 +570,7 @@ export function drawCards(s: Session, due: CardState[] = []): CardState[] {
   // Year 1 is spread out: Q1 has the unit review, the annual plan and one situation; Q2 brings the R&D
   // you inherited (in the core-lever slot).
   const opening: CardState = { id: `${OPENING_QUARTER}-rdOpening`, kind: 'rdOpening', choice: null };
-  const cards: CardState[] = s.quarter === 0 ? [] : s.quarter === OPENING_QUARTER ? [opening] : bondsDue > 0 ? [{ id: `${s.quarter}-refinance`, kind: 'refinance', choice: null, amount: bondsDue }] : core.length ? [core[0]!.c] : [];
+  const cards: CardState[] = s.quarter === 0 ? [] : s.quarter === OPENING_QUARTER ? [opening] : bondsDue > 0 ? [{ id: `${s.quarter}-refinance`, kind: 'refinance', choice: null, amount: bondsDue }] : core[0]?.fresh ? [core[0].c] : [];
 
   // The situation: a consequence that came due first, else a weighted draw under the caps.
   const slots = s.quarter === 0 ? 1 : CARDS_PER_QUARTER - cards.length;

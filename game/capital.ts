@@ -60,3 +60,41 @@ export function capitalView(s: CompanyState): CapitalView {
     yield: s.street.price > 0 ? dividend / s.street.price : 0,
   };
 }
+
+/** The rating agency's note, a line or two: the rating, where it is heading, and why. */
+export const AGENCY = 'Harbor Ratings';
+export type Outlook = 'stable' | 'negative' | 'positive';
+export interface AgencyNote {
+  rating: string;
+  outlook: Outlook;
+  text: string;
+}
+
+/** The top of each rating's range of net debt / EBITDA (engine/street.ts creditRating). */
+const LADDER: [string, number][] = [
+  ['AA', 0.5],
+  ['A', 1.5],
+  ['BBB', 2.8],
+  ['BB', 4],
+];
+
+/** `ahead` is net debt / EBITDA at the end of the year on the plan as it stands. */
+export function agencyNote(s: CompanyState, ahead: number): AgencyNote {
+  const now = openingLeverageOf(s);
+  const rating = creditRating(now);
+  const top = LADDER.find(([r]) => r === rating)?.[1] ?? Infinity;
+  const floor = LADDER[LADDER.findIndex(([r]) => r === rating) - 1]?.[1] ?? (rating === 'B' ? 4 : 0);
+  const soon = maturingSoon(s);
+  const x = (n: number) => `${n.toFixed(1)}x`;
+  const at = `Net debt is ${x(now)} EBITDA`;
+  const cliff = rating === 'BBB' ? ' Below BBB, many funds have to sell your bonds and stock.' : '';
+  if (ahead > top) return { rating, outlook: 'negative', text: `${at}, and on your plan it passes the ${x(top)} we allow for ${rating} within the year.${cliff}` };
+  if (now > top - 0.2 && ahead >= now - 0.05) return { rating, outlook: 'negative', text: `${at}, close to the ${x(top)} limit for ${rating}. One weak quarter would cost the rating.${cliff}` };
+  if (rating === 'BBB' && s.regime === 'recession' && now > 2) return { rating, outlook: 'negative', text: `${at} with profits falling. The limit for BBB is ${x(top)}.${cliff}` };
+  if (ahead < floor - 0.1) return { rating, outlook: 'positive', text: `${at} and heading below ${x(floor)}. Keep it there and the rating goes up.` };
+  if (soon > s.balance.cash) return { rating, outlook: 'stable', text: `${at}. ${bonds(soon)} of bonds come due within a year, more than your cash, so you depend on the market being open.` };
+  return { rating, outlook: 'stable', text: `${at}, inside the ${Number.isFinite(top) ? `${x(top)} limit` : 'range'} for ${rating}.` };
+}
+const bonds = (m: number) => (m >= 1000 ? `$${(m / 1000).toFixed(1)}B` : `$${Math.round(m)}M`);
+/** Bonds that come due in the next four quarters ($M). */
+export const maturingSoon = (s: CompanyState) => (s.bonds ?? []).filter((b) => b.due < s.quarter + 4).reduce((a, b) => a + b.amount, 0);

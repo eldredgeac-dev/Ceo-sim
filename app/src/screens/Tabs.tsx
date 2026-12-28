@@ -4,8 +4,10 @@ import { useState } from 'react';
 import type { QuarterRecord } from '../../../engine/types';
 import type { Session } from '../../../game/session';
 import { COMPANY, ENGINE, STREET, TENURE_QUARTERS, isPlanQuarter, planCalls, rivalMoves, tenureTsr } from '../../../game/session';
-import { DIVISIONS, divisionMorale, equityPosition, need, planSummary } from '../../../game/workforce';
-import { capitalView } from '../../../game/capital';
+import { equityPosition, headcountOf, planSummary } from '../../../game/workforce';
+import { agencyNote, capitalView } from '../../../game/capital';
+import { capitalSummary, yearView, type CapitalCheck } from '../../../game/allocation';
+import { Agency, BuybackScore, CapitalLink } from '../components/Capital';
 import { ttmOf } from '../../../game/kpis';
 import { rivalSpec, rivalTsr } from '../../../game/rivals';
 import { moveText } from '../../../game/news';
@@ -45,7 +47,7 @@ function Header({ title, when }: { title: string; when?: string }) {
   );
 }
 
-export function DecisionsTab({ session, onOpenCard, onOpenStrategy, onOpenPlan, onOpenUnits, onOpenDay, onOpenDeal, onOpenLaunch }: { session: Session; onOpenLaunch: () => void; onOpenDeal: () => void; onOpenCard: (id: string) => void; onOpenStrategy: () => void; onOpenPlan: () => void; onOpenUnits: () => void; onOpenDay: () => void }) {
+export function DecisionsTab({ session, onOpenCard, onOpenStrategy, onOpenPlan, onOpenUnits, onOpenDay, onOpenDeal, onOpenLaunch, onOpenCapital, onCheck }: { session: Session; onOpenCapital: () => void; onCheck: (c: CapitalCheck) => void; onOpenLaunch: () => void; onOpenDeal: () => void; onOpenCard: (id: string) => void; onOpenStrategy: () => void; onOpenPlan: () => void; onOpenUnits: () => void; onOpenDay: () => void }) {
   const s = session;
   const p = s.policy;
   const active = running(withOrders(s));
@@ -80,6 +82,7 @@ export function DecisionsTab({ session, onOpenCard, onOpenStrategy, onOpenPlan, 
             {samePostures(s.postures, posturesOf(s.book)) ? Icon.chevron : Icon.check}
           </button>
         ) : null}
+        <CapitalLink session={s} onOpen={onOpenCapital} onCheck={onCheck} />
         {isPlanQuarter(s.quarter) ? (
           <button className="card-link" onClick={onOpenPlan} data-testid="plan-link">
             <div>
@@ -147,12 +150,13 @@ export function DecisionsTab({ session, onOpenCard, onOpenStrategy, onOpenPlan, 
               <div className="unit-head">{u.name}</div>
               <Row label="Posture">{postureDef(s.book[u.id]!.posture).label}</Row>
               <Row label="R&D">{level(p.rd[u.id] ?? 1)}</Row>
-              <Row label="Capex">{level(p.capex[u.id] ?? 1)}</Row>
               <Row label="Sales team">{level(p.sales[u.id] ?? 1)}</Row>
             </div>
           ))}
           <div className="unit-head">Company</div>
-          <Row label="Dividend payout">{pct(p.payout)} of earnings</Row>
+          <Row label="Capital plan">
+            <span style={{ textAlign: 'right' }}>{capitalSummary(s.capital)}</span>
+          </Row>
           <Row label="Spare cash">
             <span style={{ textAlign: 'right' }}>{cashPolicyText(s)}</span>
           </Row>
@@ -217,11 +221,9 @@ function Capital({ session }: { session: Session }) {
     <>
       <h2>Debt and dividend</h2>
       <div className="panel" data-testid="capital">
-        <Row label="Credit rating">
-          {c.rating}, {c.leverage < 1.5 ? 'strong' : c.leverage < ENGINE.junkStart ? 'sound' : 'junk'}
-        </Row>
+        <Agency note={agencyNote(s, yearView(session).leverage)} />
         <Row label="Net debt / EBITDA">{multiple(c.leverage)}</Row>
-        <Row label={c.room > 0 ? 'Room to borrow before a junk rating' : 'Investment grade'}>{c.room > 0 ? money(c.room) : 'Lost: new bonds cost 1 pt more'}</Row>
+        <Row label={c.room > 0 ? 'Room to borrow before a junk rating' : 'Investment grade'}>{c.room > 0 ? money(c.room) : 'Lost: every loan and bond costs far more'}</Row>
         <Row label="A new 10-year bond today">{rate(c.newBond)}</Row>
         {last ? <Row label="Interest last quarter">{money(last.income.interestExpense)}</Row> : null}
         <Row label="Cash">{money(s.balance.cash)}</Row>
@@ -260,11 +262,12 @@ function Capital({ session }: { session: Session }) {
         <Row label="Share of earnings paid out">{pct(c.payout)}</Row>
         <Row label="Shares outstanding">{s.sharesOutstanding.toFixed(0)}M</Row>
       </div>
+      <BuybackScore session={session} />
     </>
   );
 }
 
-/** The workforce by division, pay, equity and the slow-moving systems behind them. */
+/** The workforce: how many, how they feel, how good they are, and what holds them. */
 function People({ session }: { session: Session }) {
   const s = session;
   const w = s.workforce;
@@ -274,50 +277,18 @@ function People({ session }: { session: Session }) {
   const sbc = ttmOf(k, (x) => (x.sbcPct ?? 0) * x.revenue);
   const dil = ttmOf(k, (x) => x.dilution);
   const net = ttmOf(k, (x) => x.netShares);
-  const health = (x: number) => (x >= 0.97 ? 'Sound' : x >= 0.9 ? 'Slipping' : 'Run down');
   return (
     <>
       <h2>People</h2>
       <div className="panel" data-testid="workforce">
-        <table className="table">
-          <thead>
-            <tr>
-              <th>Division</th>
-              <th>Staffed</th>
-              <th>Morale</th>
-              <th>Talent</th>
-              <th>Leaving</th>
-            </tr>
-          </thead>
-          <tbody>
-            {DIVISIONS.map((d) => {
-              const x = w.divisions[d.id];
-              const staffed = x.headcount / need(s.state, d.id);
-              const m = divisionMorale(w, d.id);
-              return (
-                <tr key={d.id}>
-                  <td>
-                    {d.short} <span className="muted small">{(x.headcount / 1000).toFixed(1)}k</span>
-                  </td>
-                  <td className={staffed < 0.93 ? 'loss' : ''}>{Math.round(staffed * 100)}%</td>
-                  <td className={m < 50 ? 'loss' : m > 72 ? 'gain' : ''}>{Math.round(m)}</td>
-                  <td className={x.quality < 0.95 ? 'loss' : x.quality > 1.03 ? 'gain' : ''}>{Math.round(x.quality * 100)}</td>
-                  <td className={x.attrition > 0.16 ? 'loss' : ''}>{pct(x.attrition)}</td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-        <div className="small muted kpi-foot">Staffed vs what the business needs. Talent: 100 = an average industrial team. Leaving: attrition a year.</div>
-      </div>
-      <div className="panel" style={{ marginTop: 8 }}>
+        <Row label="People">{(headcountOf(s.state) / 1000).toFixed(1)}k</Row>
+        <Row label="Leaving a year"><span className={w.attrition > 0.16 ? 'loss' : ''}>{pct(w.attrition)}</span></Row>
+        <Row label="Talent (100 = average for the industry)"><span className={w.quality < 0.95 ? 'loss' : w.quality > 1.03 ? 'gain' : ''}>{Math.round(w.quality * 100)}</span></Row>
         <Row label="Company morale">{Math.round(w.morale)} of 100</Row>
         <Row label="Pay vs market">{Math.abs(w.payIndex - 1) < 0.0005 ? 'At market' : pctDelta(w.payIndex - 1)}</Row>
         <Row label="Unvested equity">{eq.underwater > 0.05 ? <span className={eq.underwater > 0.5 ? 'loss' : ''}>{pct(eq.underwater)} underwater</span> : 'Above water'}</Row>
         <Row label="Stock comp, last 4 qtrs">{k.length ? `${money(sbc)} · ${pct(sbc / rev, 1)} of revenue` : 'After your first quarter'}</Row>
         <Row label="Dilution, last 4 qtrs">{k.length ? `${pct(dil, 1)} gross · ${pctDelta(net)} net of buybacks` : 'After your first quarter'}</Row>
-        <Row label="IT systems">{health(w.systems)}</Row>
-        <Row label="Finance controls">{health(w.controls)}</Row>
       </div>
     </>
   );

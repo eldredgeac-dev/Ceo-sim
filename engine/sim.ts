@@ -556,6 +556,7 @@ export function playQuarter(
     evMultiple: multiple,
     credibility,
     buybackExecuted: r.buybackExecuted,
+    ...(r.sharesSold ? { sharesSold: r.sharesSold } : {}),
     fairValuePerShare: perShare,
     expectedGrowth: expected,
     dividendPerShare: dps,

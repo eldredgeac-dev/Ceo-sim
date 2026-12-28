@@ -300,6 +300,24 @@ if (FUTURE_TARGETS.length) {
   w();
 }
 
+// ---------------------------------------------------------------- Capital allocation (build 2)
+{
+  const e = (x: number) => `${x >= 0 ? '+' : '−'}${Math.abs(x * 100).toFixed(1)}`;
+  w('## Capital plans');
+  w();
+  w('Each player plays everything else deliberately and fixes only the yearly capital plan. **Deliberate** sets it on the stock’s price against fair value and times the quarterly buyback; the **CFO’s capital plan** is the draft the game opens on. A tie counts as a loss, so a rule that is often the CFO’s own draft reads low against it.');
+  w();
+  w('| Plan | Median edge | Mean edge | p10 edge | Beats the rivals | Deliberate wins | Beats the CFO’s plan |');
+  w('|---|---:|---:|---:|---:|---:|---:|');
+  for (const r of players.capital.rows) {
+    const st = r.stats;
+    w(`| ${st.name} | ${e(st.medianEdge)} | ${e(st.meanEdge)} | ${e(st.p10Edge)} | ${pct(st.winShare, 0)} | ${st.name === 'Deliberate' ? '' : pct(r.h2h, 0)} | ${st.name === 'CFO’s capital plan' ? '' : pct(r.h2hDefault, 0)} |`);
+  }
+  w();
+  w(players.capital.dominant ? `**${players.capital.dominant} dominates** (best mean, median and p10, and wins ≥60% head to head against every other rule).` : 'No fixed capital rule dominates.');
+  w();
+}
+
 // ---------------------------------------------------------------- Executive team (M4)
 {
   const e = (x: number) => `${x >= 0 ? '+' : '−'}${Math.abs(x * 100).toFixed(1)}`;

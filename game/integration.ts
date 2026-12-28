@@ -92,7 +92,7 @@ export function integrationDrag(fx: Fx): void {
   const company = s.state.units.reduce((a, u) => a + 4 * u.quarterlyRevenue, 0);
   add(fx, 'opex', 0.002 * company * over);
   morale(fx, -4 * over);
-  for (const div of ['sales', 'ops', 'rnd'] as const) talent(fx, div, -0.012 * over);
+  talent(fx, -0.01 * over);
   const live = new Set([...s.deals, ...fx.deals].filter((d) => s.quarter - d.quarter < LOAD_QUARTERS).map((d) => d.unitId));
   for (const id of live) {
     shock(fx, id, 'marginGain', -0.0025 * over);

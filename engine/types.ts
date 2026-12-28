@@ -489,6 +489,8 @@ export interface CashFlowStatement {
   dividends: number; // negative
   /** Cash from listing part of a unit. */
   minorityIssued?: number;
+  /** New shares sold for cash. */
+  stockIssued?: number;
   cashFromFinancing: number;
   netChangeInCash: number;
   beginningCash: number;
@@ -714,6 +716,8 @@ export interface QuarterRecord {
   netDebtToEbitda: number;
   evMultiple: number;
   credibility: number;
+  /** New shares sold for cash this quarter (millions). */
+  sharesSold?: number;
   /** Buyback actually executed after engine caps. */
   buybackExecuted: number;
   fairValuePerShare: number;
@@ -764,6 +768,10 @@ export interface Decisions {
   costCutProgram: number;
   /** $ of stock to repurchase this quarter (engine caps it). */
   buyback: number;
+  /** New shares sold for cash this quarter ($M raised), at the opening price less `discount` (fees and what buyers want off). */
+  stockSale?: { amount: number; discount: number };
+  /** Net debt / EBITDA above which buybacks stop, in place of the usual covenant: your target rating's line. */
+  buybackCeiling?: number;
   /** $ of new debt (positive) or repayment (negative). */
   debtChange: number;
   /** Quarterly dividend per share. */
@@ -911,7 +919,7 @@ export interface DecisionExtras {
    */
   investment?: number;
   /** What replaces the bonds that come due this quarter: a new bond (default) or a bank loan, less what is repaid ($M, also in debtChange). */
-  refinance?: { to: 'bond' | 'loan'; repay?: number };
+  refinance?: { to: 'bond' | 'loan'; repay?: number; /** New bonds on top ($M, also in debtChange). */ issue?: number };
   /** Change in this quarter's effective tax rate (-0.03 = 3 points lower). */
   taxRate?: number;
   /**

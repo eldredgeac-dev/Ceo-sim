@@ -78,6 +78,9 @@ export const BENCHMARKS: Benchmark[] = [
   { id: 'attrition', label: 'Deliberate play: voluntary attrition a year', min: 0.08, max: 0.16, unit: 'pct', source: '§2: Mercer all-US avg 12.3%, BLS manufacturing quits ~17%' },
   { id: 'morale', label: 'Deliberate play: average morale (0–100)', min: 55, max: 75, unit: 'score', source: 'Unsourced: design target (65 = an ordinary company)' },
   { id: 'workforceDominant', label: 'Workforce plans: fixed rules that dominate (max equity, cut, pay top, ...)', max: 0, unit: 'count', source: 'Unsourced: design target (M3)' },
+  // Capital (build 2): no fixed way of using the cash dominates, and buying the stock back cheap beats buying it dear.
+  { id: 'capitalDominant', label: 'Capital plans: fixed rules that dominate (always buy back, never borrow, max leverage, ...)', max: 0, unit: 'count', source: 'Unsourced: design target (§10)' },
+  { id: 'timingEdge', label: 'Buybacks timed when the stock is cheap vs dear: mean TSR edge gained', min: 0, unit: 'pts', source: 'Unsourced: design target (§10)' },
   // Executive team (M4): autopilot is only as good as the team; no hiring rule dominates; upgrades usually pay.
   { id: 'autopilotStrongEdge', label: 'Autopilot with a strong team: mean TSR edge over the rivals', min: -0.015, max: 0.015, unit: 'pts', source: 'Unsourced: design target (M4, near even)' },
   { id: 'autopilotWeakEdge', label: 'Autopilot with a weak team: mean TSR edge over the rivals', min: -0.07, max: -0.03, unit: 'pts', source: 'Unsourced: design target (M4, near −5 pts/yr)' },

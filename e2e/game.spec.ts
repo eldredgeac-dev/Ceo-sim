@@ -82,7 +82,7 @@ test('briefing shows the price, chart, Street view and the slots: strategy plus 
   // Year 1, Q1 has the unit review too, so it deals one card. The people plan runs quietly: nothing needs you.
   await expect(page.getByTestId('units-card')).toBeVisible();
   await expect(page.getByTestId('plan-card')).toHaveCount(0);
-  await expect(page.getByTestId('plan-quiet')).toContainText('nothing needs you');
+  await expect(page.getByTestId('plan-quiet')).toContainText('runs this year unless you change it');
   await expect(page.getByTestId('decision-card')).toHaveCount(1);
   await expect(page.getByRole('navigation', { name: 'Sections' }).getByRole('button')).toHaveCount(5);
   await noSideways(page);
@@ -157,7 +157,7 @@ test('a decision card previews its effect and records the choice', async ({ page
   const first = page.getByTestId('decision-card').first();
   const title = (await first.locator('.t').textContent())!;
   await first.click();
-  await expect(page.getByText('Decision 3 of 3')).toBeVisible();
+  await expect(page.getByText('Decision 4 of 4')).toBeVisible();
   await expect(page.getByTestId('impact')).toContainText('EPS, next 4 quarters');
   await expect(page.getByTestId('impact')).not.toContainText('Street reaction');
   await expect(page.getByTestId('tradeoff')).toContainText('3 years');
@@ -450,7 +450,7 @@ test('the annual plan defaults to the CHRO’s, takes a change in under a minute
   await expect(page.getByTestId('people-stats')).toBeVisible();
   await page.getByTestId('plan-quiet').click();
   await expect(page.getByRole('heading', { name: 'Year 1 people plan' })).toBeVisible();
-  await expect(page.getByTestId('plan-division')).toHaveCount(7);
+  await expect(page.getByText(/headcount/i)).toHaveCount(0);
   await expect(page.getByTestId('plan-default')).toBeDisabled();
   await expect(page.getByTestId('plan-impact')).toContainText('Same');
   // A bigger raise and the top equity pool: costs more, dilutes more.
@@ -464,6 +464,37 @@ test('the annual plan defaults to the CHRO’s, takes a change in under a minute
   await page.getByTestId('close-quarter').click();
   await throughCall(page);
   await expect(page.getByTestId('recap-item').filter({ hasText: 'Annual plan' })).toBeVisible();
+});
+
+test('the capital plan opens on the CFO’s draft, shows where the cash goes, and a quarter can change its pace', async ({ page }) => {
+  await start(page);
+  await page.getByTestId('capital-card').click();
+  await expect(page.getByTestId('sources-uses')).toContainText('From operations');
+  await expect(page.getByTestId('maturity-ladder')).toContainText('Y2 Q2');
+  await expect(page.getByTestId('capital-default')).toBeDisabled();
+  // Selling stock while buying it back: the Street says so. Then for deals instead.
+  await page.getByTestId('cap-equity').getByRole('button', { name: /More/ }).click();
+  await expect(page.getByTestId('sale-read')).toHaveAttribute('data-id', 'puzzle');
+  await expect(page.getByTestId('flows-in')).toContainText('Stock sold');
+  await page.getByTestId('capital-default').click();
+  await page.getByTestId('cap-dividend').getByRole('button', { name: /Less/ }).click();
+  await page.getByTestId('cap-dividend').getByRole('button', { name: /Less/ }).click();
+  await page.getByTestId('cap-dividend').getByRole('button', { name: /Less/ }).click();
+  await expect(page.getByTestId('cut-warning')).toBeVisible();
+  await page.getByTestId('capital-default').click();
+  await page.getByTestId('cap-buyback').getByRole('button', { name: /Less/ }).click();
+  await noSideways(page);
+  await page.getByTestId('capital-lock').click();
+  await expect(page.getByTestId('capital-card')).toContainText('Your plan');
+  await playQuarter(page);
+  await page.getByTestId('check-skip').click();
+  await expect(page.getByTestId('check-skip')).toHaveAttribute('aria-pressed', 'true');
+  await page.getByTestId('capital-open').click();
+  await expect(page.getByTestId('agency-note')).toContainText('Harbor Ratings');
+  await page.getByTestId('capital-done').click();
+  await page.getByTestId('close-quarter').click();
+  await throughCall(page);
+  await expect(page.getByTestId('recap-item').filter({ hasText: 'skipped the buyback' })).toBeVisible();
 });
 
 test('a decision card shows the exec’s forecast as a range, their confidence and recommendations', async ({ page }) => {
@@ -504,7 +535,7 @@ test('the Team tab shows six execs; a hire from the market joins the next quarte
 });
 
 test('the Team tab shows each exec’s forecast against what happened, and the results name autopilot calls', async ({ page }) => {
-  await start(page, 53); // a world where the COO acts on an undecided card in Q1
+  await start(page, 8); // a world where the COO acts on an undecided card in Q1
 
   await page.getByTestId('close-quarter').click();
   await throughCall(page);
@@ -575,7 +606,9 @@ test('EPS by choice, then the stock as EPS x P/E: everything adds up, and bars o
   expect((await pts('eps-part')) + (await pts('pe-part'))).toBeCloseTo(await pts('big-move'), 6);
   expect(sum(await values(page.getByTestId('move-pe').getByTestId('move-row')))).toBeCloseTo(await pts('pe-part'), 6);
   // This is Year 2 Q1, so Investor Day (left to the CFO) is one cause, and the market is two: shared with the rivals, and only you.
-  await expect(page.getByTestId('move-pe').getByTestId('move-row')).toHaveCount(7);
+  // The dividend raise in the CFO's plan is your own news.
+  await expect(page.getByTestId('move-pe').getByTestId('move-row')).toHaveCount(8);
+  await expect(page.getByTestId('move-pe').locator('[data-testid=move-row][data-id=ownNews]')).toBeVisible();
   await page.locator('[data-testid=move-row][data-id=credibility]').click();
   await expect(page.getByTestId('move-detail')).toContainText('Guidance');
   await noSideways(page);

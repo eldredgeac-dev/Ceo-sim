@@ -328,8 +328,8 @@ export function creditRating(leverage: number): string {
   if (leverage < 4) return 'BB';
   return 'B';
 }
-/** What each rating is worth to the P/E (log). Losing investment grade costs most: many funds have to sell. */
-const RATING_WORTH: Record<string, number> = { AA: 0.01, A: 0, BBB: -0.015, BB: -0.065, B: -0.115 };
+/** What each rating is worth to the P/E (log). Losing investment grade is the cliff: many funds may not own what is left. */
+export const RATING_WORTH: Record<string, number> = { AA: 0.01, A: 0, BBB: -0.015, BB: -0.115, B: -0.185 };
 /** The re-rating when the credit rating changes. */
 export const creditMove = (before: number, after: number) => RATING_WORTH[creditRating(after)]! - RATING_WORTH[creditRating(before)]!;
 

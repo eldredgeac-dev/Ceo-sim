@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { choose, finishCall, newSession, openCall, serialize, deserialize, setAutoCash, setAutoStrategy, setOrders, setPlan, setPosture, setTeamOrders, startNextQuarter, type Session } from '../../game/session';
+import { choose, finishCall, newSession, openCall, serialize, deserialize, setAutoCash, setAutoStrategy, setCapital, setCheck, setOrders, setPlan, setPosture, setTeamOrders, startNextQuarter, type Session } from '../../game/session';
 import type { Role } from '../../game/execs';
 import { withLedger } from '../../game/ledger';
 import { loadGame, saveGame } from './storage';
@@ -19,6 +19,7 @@ import { setLaunch, setTrial } from '../../game/launch';
 import { setDealPick } from '../../game/mna';
 import { setDayPicks } from '../../game/investorday';
 import { Strategy } from './screens/Strategy';
+import { Capital } from './screens/Capital';
 import { Plan } from './screens/Plan';
 import { CompanyTab, DecisionsTab, StreetTab } from './screens/Tabs';
 import { Hire, TeamTab } from './screens/Team';
@@ -31,6 +32,7 @@ type View =
   | { kind: 'decision'; cardId: string; from: Tab }
   | { kind: 'strategy'; from: Tab }
   | { kind: 'plan'; from: Tab }
+  | { kind: 'capital'; from: Tab }
   | { kind: 'hire'; role: Role }
   | { kind: 'call' }
   | { kind: 'bridges' }
@@ -258,6 +260,20 @@ export function App() {
           />
         </div>
       );
+    case 'capital':
+      return (
+        <div className="screen">
+          <Capital
+            session={s}
+            onBack={() => go({ kind: 'main', tab: view.from })}
+            onCheck={(c) => update(setCheck(s, c))}
+            onSet={(p) => {
+              update(setCapital(s, p));
+              go({ kind: 'main', tab: view.from });
+            }}
+          />
+        </div>
+      );
     case 'growth':
       return (
         <div className="screen">
@@ -293,14 +309,16 @@ export function App() {
       const open = (cardId: string) => go({ kind: 'decision', cardId, from: view.tab });
       const openStrategy = () => go({ kind: 'strategy', from: view.tab });
       const openPlan = () => go({ kind: 'plan', from: view.tab });
+      const openCapital = () => go({ kind: 'capital', from: view.tab });
+      const check = (c: Session['capitalCheck']) => update(setCheck(s, c));
       const openUnits = () => go({ kind: 'units', from: view.tab });
       const openDeal = () => go({ kind: 'deal', from: view.tab });
       const openLaunch = () => go({ kind: 'launch', from: view.tab });
       const openDay = () => go({ kind: 'day', from: view.tab });
       return (
         <div className="screen">
-          {view.tab === 'briefing' && <Briefing session={s} onOpenCard={open} onOpenStrategy={openStrategy} onOpenPlan={openPlan} onOpenUnits={openUnits} onOpenDay={openDay} onOpenDeal={openDeal} onOpenLaunch={openLaunch} onClose={closeTheQuarter} />}
-          {view.tab === 'decisions' && <DecisionsTab session={s} onOpenCard={open} onOpenStrategy={openStrategy} onOpenPlan={openPlan} onOpenUnits={openUnits} onOpenDay={openDay} onOpenDeal={openDeal} onOpenLaunch={openLaunch} />}
+          {view.tab === 'briefing' && <Briefing session={s} onOpenCard={open} onOpenStrategy={openStrategy} onOpenPlan={openPlan} onOpenUnits={openUnits} onOpenDay={openDay} onOpenDeal={openDeal} onOpenLaunch={openLaunch} onOpenCapital={openCapital} onCheck={check} onClose={closeTheQuarter} />}
+          {view.tab === 'decisions' && <DecisionsTab session={s} onOpenCard={open} onOpenStrategy={openStrategy} onOpenPlan={openPlan} onOpenUnits={openUnits} onOpenDay={openDay} onOpenDeal={openDeal} onOpenLaunch={openLaunch} onOpenCapital={openCapital} onCheck={check} />}
           {view.tab === 'company' && <CompanyTab session={s} onOpenUnits={openUnits} onOpenBridges={() => go({ kind: 'bridges' })} />}
           {view.tab === 'street' && <StreetTab session={s} />}
           {view.tab === 'team' && (

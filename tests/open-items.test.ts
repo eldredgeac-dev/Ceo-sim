@@ -7,7 +7,7 @@ import { rivalMoveText } from '../game/news';
 import { tradeoff } from '../game/tradeoff';
 import { withLedger } from '../game/ledger';
 import type { OptionRead } from '../game/forecasts';
-import { closeQuarter, finishCall, newSession, openCall, startNextQuarter, type CardState, type Session } from '../game/session';
+import { closeQuarter, finishCall, newSession, setCapital, openCall, startNextQuarter, type CardState, type Session } from '../game/session';
 
 describe('guide names follow the odds', () => {
   it('"Conservative" is never a likely miss, in any quarter of any game', () => {
@@ -33,13 +33,15 @@ describe('guide names follow the odds', () => {
 describe('news your choices made is yours', () => {
   const close = (kind: string, choice: string): Session => {
     const s = newSession(7);
-    return closeQuarter({ ...s, cards: [{ ...s.cards[0]!, kind, choice } as CardState] });
+    // The CFO's plan raises the dividend, which is news of its own.
+    return closeQuarter({ ...s, capital: { ...s.capital, dividend: 0 }, cards: [{ ...s.cards[0]!, kind, choice } as CardState] });
   };
 
   it('a dividend raise re-rates the P/E as your own big move, and fighting the activist doesn’t', () => {
-    const raise = (() => { for (const kind of ['dividend']) for (const o of cardView(newSession(7), { ...newSession(7).cards[0]!, kind } as CardState).options) { const s = close(kind, o.id); if ((s.history.at(-1)!.newsOwn?.v ?? 0) > 0) return s; } return null; })();
-    expect(raise).not.toBeNull();
-    const v = priceView(withLedger(raise!));
+    const s = newSession(7);
+    const raise = closeQuarter(setCapital(s, { ...s.capital, dividend: 0.1 }));
+    expect(raise.history.at(-1)!.newsOwn!.v).toBeGreaterThan(0);
+    const v = priceView(withLedger(raise));
     const bar = v.peRows.find((r) => r.id === 'ownNews')!;
     expect(bar.notYou).toBe(false);
     expect(bar.pts).toBeGreaterThan(0);

@@ -58,7 +58,7 @@ export function kpiSnapshot(prev: Kpi | undefined, r: QuarterRecord, state: Comp
   const backlog0 = prev?.backlog ?? rev;
   const backlog = Math.max(0, 0.75 * backlog0 + 0.25 * rev + (r.bookings - rev));
   const capex = -r.cashFlow.capex;
-  const sharesBefore = r.sharesOutstanding - (people?.sharesIssued ?? 0) + (r.price > 0 ? r.buybackExecuted / r.price : 0);
+  const sharesBefore = r.sharesOutstanding - (people?.sharesIssued ?? 0) - (r.sharesSold ?? 0) + (r.price > 0 ? r.buybackExecuted / r.price : 0);
   const peopleKpis: Partial<Kpi> = people
     ? {
         morale: people.morale,

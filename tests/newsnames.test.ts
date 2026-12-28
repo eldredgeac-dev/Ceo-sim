@@ -7,7 +7,9 @@ import { newFx, type Note } from '../game/fx';
 import { choiceNews, newsTitle, returnNews } from '../game/newsnames';
 import { closeQuarter, forecast, newSession, resolveCards, startNextQuarter, type CardState } from '../game/session';
 
-const s = newSession(7);
+// The dividend held: a raise in the CFO's plan is news of its own.
+const opening = newSession(7);
+const s = { ...opening, capital: { ...opening.capital, dividend: 0 } };
 const fresh = () => newFx(s, resolveCards(s).decisions, { ...s.policy });
 const moved = (fx: ReturnType<typeof fresh>) => (fx.d.extras?.sentiment ?? 0) !== 0;
 /** Reads inside a sentence: starts in lower case, quotes nothing, asks nothing. */

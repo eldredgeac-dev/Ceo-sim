@@ -1,18 +1,17 @@
 /** M3: workforce, morale and retention. */
 import { describe, expect, it } from 'vitest';
 import {
-  DIVISIONS,
   MARKET_RAISE,
-  DIV_IDS,
   DILUTION_BENCHMARK,
   SBC_BENCHMARK,
   defaultPlan,
   equityPosition,
+  headcountOf,
   holdWeight,
   makeGrant,
   newWorkforce,
   planCost,
-  staffCurve,
+  strain,
   workforceQuarter,
   type AnnualPlan,
   type Workforce,
@@ -36,15 +35,13 @@ import { recapTargets, replay } from '../game/recap';
 import { kpiFlags } from '../game/kpis';
 import { mean } from '../engine/metrics';
 
-const policy = (s: Session) => ({ sales: s.policy.sales, rd: s.policy.rd });
-
 /** Step a workforce `n` quarters on a fixed company state with a plan committed in the first. */
 function run(s: Session, plan: AnnualPlan, n: number, extra: Partial<Parameters<typeof workforceQuarter>[1]> = {}): { wf: Workforce; stats: ReturnType<typeof workforceQuarter>['stats'][]; inputs: ReturnType<typeof workforceQuarter>['input'][] } {
   let wf = s.workforce;
   const stats = [];
   const inputs = [];
   for (let q = 0; q < n; q++) {
-    const r = workforceQuarter(wf, { state: s.state, quarter: q, policy: policy(s), newPlan: q % 4 === 0 ? plan : undefined, ...extra });
+    const r = workforceQuarter(wf, { state: s.state, quarter: q, newPlan: q % 4 === 0 ? plan : undefined, ...extra });
     wf = r.wf;
     stats.push(r.stats);
     inputs.push(r.input);
@@ -66,19 +63,16 @@ function play(seed: number, quarters: number, plan?: (s: Session) => AnnualPlan)
 
 describe('the opening workforce', () => {
   const s = newSession(3);
-  it('has seven divisions at full strength, market pay and talent around average', () => {
-    expect(Object.keys(s.workforce.divisions).sort()).toEqual([...DIV_IDS].sort());
-    for (const d of DIVISIONS) {
-      expect(Math.abs(s.workforce.divisions[d.id].quality - 1)).toBeLessThan(0.17); // around average: see smaller-bugs.test.ts
-      expect(s.workforce.divisions[d.id].headcount).toBeGreaterThan(0);
-    }
+  it('has one workforce at market pay with talent around average', () => {
+    expect(Math.abs(s.workforce.quality - 1)).toBeLessThanOrEqual(0.03);
+    expect(headcountOf(s.state)).toBeGreaterThan(15_000);
     expect(s.workforce.morale).toBe(65);
     expect(s.workforce.payIndex).toBe(1);
   });
 
-  it('defaults to a sensible plan: market raise, target bonus, benchmark equity, full staffing', () => {
+  it('defaults to a sensible plan: market raise, target bonus, benchmark equity, standard culture', () => {
     const p = s.planDefault;
-    for (const id of ['support', 'ops', 'it', 'marketing', 'ga'] as const) expect(p.staffing[id]).toBe(1);
+    expect(p.culture).toBe(0);
     expect(Math.abs(p.raise - MARKET_RAISE[s.state.regime])).toBeLessThanOrEqual(0.011);
     expect(p.bonus).toBe(1);
     expect(p.equity).toBe(SBC_BENCHMARK);
@@ -97,47 +91,26 @@ describe('the opening workforce', () => {
   });
 });
 
-describe('staffing', () => {
-  it('has diminishing returns both ways', () => {
-    expect(staffCurve(1)).toBeCloseTo(1, 12);
-    const down = staffCurve(1) - staffCurve(0.85);
-    const down2 = staffCurve(0.85) - staffCurve(0.7);
-    const up = staffCurve(1.15) - staffCurve(1);
-    const up2 = staffCurve(1.3) - staffCurve(1.15);
-    expect(down2).toBeGreaterThan(down); // each cut hurts more than the last
-    expect(up2).toBeLessThan(up); // each extra hire adds less
-    expect(up).toBeLessThan(down); // over-staffing gains less than under-staffing loses
-  });
-
-  it('cutting IT and G&A saves money now but runs systems and controls down later', () => {
+describe('the culture budget and layoffs', () => {
+  it('a lean culture budget saves money now and wears people down later', () => {
     const s = newSession(5);
     const base = run(s, s.planDefault, 12);
-    const cut: AnnualPlan = { ...s.planDefault, staffing: { ...s.planDefault.staffing, it: 0.75, ga: 0.75 } };
-    const lean = run(s, cut, 12);
-    // Cheaper in the first year...
+    const lean = run(s, { ...s.planDefault, culture: -1 }, 12);
     const cost = (r: typeof base, from: number, to: number) => r.stats.slice(from, to).reduce((a, x) => a + x.costDelta, 0);
     expect(cost(lean, 0, 4)).toBeLessThan(cost(base, 0, 4));
-    // ...but systems and controls decay, slowly.
-    expect(lean.stats[1]!.systems).toBeGreaterThan(0.93);
-    expect(lean.wf.systems).toBeLessThan(base.wf.systems - 0.15);
-    expect(lean.wf.controls).toBeLessThan(base.wf.controls - 0.15);
-    // Every other team works slower on worse tools, and weak controls leak money.
-    expect(lean.inputs.at(-1)!.grossMargin!).toBeLessThan(base.inputs.at(-1)!.grossMargin!);
-    expect(lean.inputs.at(-1)!.rdEfficiency!).toBeLessThan(base.inputs.at(-1)!.rdEfficiency!);
-    const saving = cost(base, 0, 4) - cost(lean, 0, 4);
-    const laterSaving = cost(base, 8, 12) - cost(lean, 8, 12);
-    expect(laterSaving).toBeLessThan(saving);
+    expect(lean.wf.quality).toBeLessThan(base.wf.quality - 0.01);
+    expect(lean.wf.morale).toBeLessThan(base.wf.morale - 2);
+    expect(cost(base, 8, 12) - cost(lean, 8, 12)).toBeLessThan(cost(base, 0, 4) - cost(lean, 0, 4));
+    // A thin back office is where outages and weak controls come from.
+    expect(strain(lean.wf)).toBeGreaterThan(strain(base.wf));
   });
 
-  it('lays people off at once with severance and a morale hit', () => {
+  it('an overhead cut costs morale at once, and people remember it', () => {
     const s = newSession(5);
-    const cut: AnnualPlan = { ...s.planDefault, staffing: { ...s.planDefault.staffing, ops: 0.85 } };
-    const r = workforceQuarter(s.workforce, { state: s.state, quarter: 0, policy: policy(s), newPlan: cut });
-    expect(r.stats.layoffs).toBeGreaterThan(1000);
-    expect(r.input.severance!).toBeGreaterThan(0);
-    const base = workforceQuarter(s.workforce, { state: s.state, quarter: 0, policy: policy(s), newPlan: s.planDefault });
-    expect(r.stats.morale).toBeLessThan(base.stats.morale - 3);
-    expect(r.wf.layoffMemory).toBeGreaterThan(4);
+    const cut = workforceQuarter(s.workforce, { state: s.state, quarter: 0, costCut: 0.4 });
+    const base = workforceQuarter(s.workforce, { state: s.state, quarter: 0 });
+    expect(cut.stats.morale).toBeLessThan(base.stats.morale - 3);
+    expect(cut.wf.layoffMemory).toBeGreaterThan(4);
   });
 });
 
@@ -162,16 +135,9 @@ describe('morale, attrition and talent', () => {
   });
 
   it('reacts to wins and stock performance', () => {
-    const up = workforceQuarter(s.workforce, { state: s.state, quarter: 1, policy: policy(s), stockYear: 0.3, lastSurprise: 0.03, initiativeNews: 1 });
-    const down = workforceQuarter(s.workforce, { state: s.state, quarter: 1, policy: policy(s), stockYear: -0.3, lastSurprise: -0.03 });
+    const up = workforceQuarter(s.workforce, { state: s.state, quarter: 1, stockYear: 0.3, lastSurprise: 0.03, initiativeNews: 1 });
+    const down = workforceQuarter(s.workforce, { state: s.state, quarter: 1, stockYear: -0.3, lastSurprise: -0.03 });
     expect(up.stats.morale).toBeGreaterThan(down.stats.morale + 3);
-  });
-
-  it('has division modifiers: understaffed teams are overworked', () => {
-    const thin: AnnualPlan = { ...s.planDefault, staffing: { ...s.planDefault.staffing, support: 0.75 } };
-    const r = run(s, thin, 3);
-    expect(r.wf.divisions.support.mod).toBeLessThan(-5);
-    expect(Math.abs(r.wf.divisions.ga.mod)).toBeLessThan(2);
   });
 });
 
@@ -205,8 +171,8 @@ describe('equity', () => {
     const wf: Workforce = { ...s.workforce, grants: [makeGrant(-2, 300, price * 1.8), makeGrant(-6, 300, price * 1.6)] };
     const before = equityPosition(wf, s.state, 0);
     expect(before.underwater).toBeGreaterThan(0.9);
-    const refreshed = workforceQuarter(wf, { state: s.state, quarter: 0, policy: policy(s), newPlan: { ...s.planDefault, refresh: true } });
-    const plain = workforceQuarter(wf, { state: s.state, quarter: 0, policy: policy(s), newPlan: { ...s.planDefault, refresh: false } });
+    const refreshed = workforceQuarter(wf, { state: s.state, quarter: 0, newPlan: { ...s.planDefault, refresh: true } });
+    const plain = workforceQuarter(wf, { state: s.state, quarter: 0, newPlan: { ...s.planDefault, refresh: false } });
     expect(refreshed.stats.equityHold).toBeGreaterThan(plain.stats.equityHold + 0.2);
     expect(refreshed.wf.grants.some((g) => g.refresh)).toBe(true);
     // The CHRO proposes a refresh when most of the equity is underwater.

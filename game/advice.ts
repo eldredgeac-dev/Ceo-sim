@@ -71,18 +71,6 @@ export const ADVICE: Record<string, Partial<Record<Role, Lines>>> = {
       pass: 'The money is already in our run-rate, so keeping the bet doesn’t surprise anyone. A U-turn in your first year might.',
     },
   },
-  capexBudget: {
-    coo: {
-      up: ['I’m turning away rush orders because the line can’t take them. Give me the machines.', 'New equipment runs with less scrap and fewer stops. I’d take all of it you’ll give me.'],
-      down: ['I have slack on second shift. I can get another year out of what’s on the floor.', 'Trim it. Half of this list is nice to have, and my crews can’t install it all anyway.'],
-      pass: ['The plan covers what’s wearing out. I don’t need more, and I wouldn’t want less.', 'Keep the schedule. My maintenance crews are booked around it already.'],
-    },
-    cfo: {
-      down: ['Free cash flow is the number holders can’t argue with. Trimming here is how I protect it.'],
-      pass: ['Capex matches depreciation about where it is. That’s a comfortable place to be.'],
-      up: ['Rare for me, but spend it. These projects clear our cost of capital with room to spare.', 'We have the cash, and depreciation is easier to explain than lost orders.'],
-    },
-  },
   restructure: {
     coo: {
       'c0.1': 'Ten percent I can find in layers and reports, without touching anyone who runs a line.',
@@ -93,27 +81,6 @@ export const ADVICE: Record<string, Partial<Record<Role, Lines>>> = {
     cfo: {
       any: ['One charge, and the savings are in every quarter after it. That’s arithmetic I like.', 'Overhead has crept up as a share of sales. I’d reset it before the Street asks me why.'],
       pass: 'The charge lands now and the savings lean on people we’d have to hire back. I’d pass.',
-    },
-  },
-  spareCash: {
-    cfo: {
-      buyback: ['Retire shares. It’s the one use of this cash whose return I can work out today.', 'Fewer shares means more EPS for everyone left. I have nothing on my list that beats it.'],
-      paydown: ['Repay debt. It’s dull, it’s certain, and it means nobody at the bank gets a vote in the next downturn.', 'Take the interest line down while we have the cash. I’ll be glad of it when rates move.'],
-      special: 'Send it to holders once and be done. No promise to keep, and no pile for an activist to point at.',
-      pass: 'Keep it. Cash looks lazy right up to the quarter you need it.',
-    },
-    coo: {
-      buyback: ['My plants are funded. If the cash has no job here, buy the stock and don’t invent me a project.', 'I’ve got no line that needs this money. I’d back the shares before I’d build something for the sake of it.'],
-      paydown: ['Less debt means nobody freezes my capex the next time orders drop. That’s worth a lot on the floor.', 'Last downturn we stopped maintenance to pay interest. I’d like to not do that again.'],
-      special: 'Hand it back. Money sitting around here turns into pet projects, some of them mine.',
-      pass: 'Hold on to it. When a line goes down I need parts that week, not a loan committee.',
-    },
-  },
-  leveredBuyback: {
-    cfo: { pass: 'I won’t borrow for this. The EPS lift is small, and the interest is there every quarter.' },
-    coo: {
-      any: 'Orders are steady enough to carry the payments. Just promise me the maintenance budget isn’t the cushion.',
-      pass: 'Borrow for a plant and I can show you what it makes. Borrow for stock and I can’t.',
     },
   },
 
@@ -127,17 +94,6 @@ export const ADVICE: Record<string, Partial<Record<Role, Lines>>> = {
       loan: 'If the loan is cheaper, take it. I can find uses for the difference in every plant.',
       repay: 'Clear it. Every dollar of interest is a dollar my maintenance crews don’t see.',
       pass: 'Fix the rate and leave it alone. I don’t want a Fed meeting deciding my capital budget.',
-    },
-  },
-  dividend: {
-    cfo: {
-      up: 'We cover this with room to spare, and income funds pay up for a payout they can count on.',
-      any: 'I’d set it here. It leaves enough cash for the debt and the programs we’ve already promised.',
-      pass: 'Leave the payout. A dividend only makes news when it surprises people.',
-    },
-    coo: {
-      any: 'Fine by me, as long as the equipment budget is counted before the checks go out.',
-      pass: 'Keep it where it is. I’ve planned my capital projects around that number.',
     },
   },
 

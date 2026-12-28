@@ -32,10 +32,10 @@ describe('new ventures', () => {
     expect(INITIATIVES.some((d) => isVenture(d.id))).toBe(false);
   });
 
-  it('works more often with a better CTO and more R&D people', () => {
+  it('works more often with a better CTO and better people', () => {
     const s = newSession(5);
     const cto = (competence: number): Session => ({ ...s, team: { ...s.team, seats: { ...s.team.seats, cto: { ...s.team.seats.cto, ratings: { ...s.team.seats.cto.ratings, competence } } } } });
-    const people = (k: number): Session => ({ ...s, workforce: { ...s.workforce, divisions: { ...s.workforce.divisions, rnd: { ...s.workforce.divisions.rnd, headcount: s.workforce.divisions.rnd.headcount * k } } } });
+    const people = (quality: number): Session => ({ ...s, workforce: { ...s.workforce, quality } });
     for (const v of ventureIdeas) {
       expect(trialOdds(cto(80), v.id).odds).toBeGreaterThan(trialOdds(cto(40), v.id).odds + 0.2);
       expect(trialOdds(people(1), v.id).odds).toBeGreaterThan(trialOdds(people(0.8), v.id).odds);
