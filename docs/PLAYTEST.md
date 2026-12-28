@@ -3,6 +3,38 @@
 Newest first. Alex's words stay as he said them; the fix list under them is Claude's reading.
 Tick an item when it's merged, with the PR number. Don't delete old entries.
 
+## 2026-12-28: decisions should show in the business, not the stock
+
+> "Stock price doesn't [track] decisions. There should be less focus on decision means stock do this; it should be about revenue and
+> stuff, and some big decisions impact stock by re-rating P/E etc. Stock price matters for morale, momentum, investor pressure. Add more
+> on selling stock to fund priorities vs buyback timing, more on capital allocation without going too far into the weeds; cut back the
+> high detail on compensation and staffing and make this more capital allocation and much more realistic: dividends, bonds coming due,
+> credit rating. Headcount for each division isn't really playing very hard. Make the growth waterfall more prominent; I like that screen
+> better than some of the other stuff. Add something about the P/E ratio, comparing to the industry and other stocks, with a target based
+> on growth potential (P/E for earnings growth). When you divest or acquire, everything should be adjusted EPS and adjusted sales. Game
+> needs to be longer than 5 years and fold in the career part, more poaching of top leadership and talent, and group presidents for each
+> business. Initiatives can also be sales execution, working capital focus, invest in employees' growth, new product push across the whole
+> company, international expansion, and a spot to pick priority verticals to bet on (automotive, electronics, aerospace etc.) that grow
+> with business cycles and randomness. More uncertainty in choices. Display quarterly earnings in a slide format like real company
+> earnings decks (3M as a model), with a logo and theme and notes on what drove volume, and update the overall UI to match."
+
+No screenshots. Alex split it into five builds. Build 1:
+- [ ] Results lead with each choice's effect on sales, gross and operating margin, EPS and cash. No per-decision stock bars. Only big moves
+      re-rate the P/E: an acquisition, a divestiture, Investor Day targets, a dividend change, a credit downgrade, a big program result.
+      The stock section says "EPS did this, the P/E did this, because…"
+- [ ] The stock feeds back: morale, what equity grants are worth, recruiting, investor pressure and activist odds, stock as deal currency.
+- [ ] Valuation panel: your P/E against the rivals and the sector, a fair P/E from expected EPS growth, and why you trade where you do.
+- [ ] The growth waterfall (EPS and sales) is the first results screen, larger, with the clearest notes.
+- [ ] After a deal or an exit: organic growth against acquisitions and divestitures, and a GAAP-to-adjusted EPS bridge of special items.
+
+Later builds (from the notes, grouping is Claude's; don't start them without Alex):
+- [ ] Capital allocation: selling stock to fund priorities, buyback timing, dividends, bonds coming due, credit rating. Less detail on pay,
+      staffing and headcount by division.
+- [ ] A longer game with the career part folded in, more poaching of leaders and talent, a group president for each business.
+- [ ] New initiatives (sales execution, working capital, employee growth, company-wide new products, international) and priority verticals
+      that move with the cycle and luck. More uncertainty in choices.
+- [ ] Quarterly earnings as slides like a real deck (3M as a model), with a logo, a theme and notes on what drove volume. The whole UI to match.
+
 ## 2026-12-26: a venture from the first quarter
 
 > "Playtest a full game where I start a venture in the first quarter, and fix what's confusing or dull"
