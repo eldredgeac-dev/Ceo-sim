@@ -523,7 +523,7 @@ read, biases included, and hold unless it beats passing. The COO starts one prog
 free slot (you can turn that off on the Team tab), and the CHRO fills an empty seat. The exec's quality also moves
 the business a little directly: volume (CMO), gross margin (COO), R&D efficiency (CTO), recruiting and attrition
 (CHRO), morale (average leadership). Tuned with the bots: autopilot with a strong team lands near even with the
-rivals, with the inherited team a few points behind, with a weak team about 5 pts/yr behind.
+rivals, with the inherited team a few points behind, with a weak team about 7 pts/yr behind.
 
 **Track record.** Each quarter every exec forecasts their number (CFO adjusted EPS, CMO revenue, COO gross margin, CTO
 pipeline value, CHRO attrition, GC one-off charges) as a range made before the luck. The Team tab shows
@@ -1057,7 +1057,14 @@ From the full report (300 games a player, the same seeds):
 - **Smaller changes.** Fix costs more, and wins nothing further after two years. Investing in culture costs 1.1% of revenue. On autopilot,
   executives act on any option they think beats passing.
 - **Test players.** The careful player now picks programs from the list, as you would; and "no programs" now stops the COO from running any.
-@@RESULT@@
+- **Result.** Full report: 69 of 71 checks in range, against 63 before; all eight that were out before this pass now pass or sit at their
+  limit. Careful play: +4.0 points a year at the median, winning 61.6% of 1,000 games. Autopilot: −1.3, winning 46.2%. Rivals return 9.2%.
+  Careful play beats always guiding high in 63% of games, always guiding low in 68%, and running no programs in 82%.
+- **Still out, accepted by Alex's rule (4.5 points or less, winning 60 to 70%):** careful play's median is a hair over 4.0.
+- **Still out, new:** among the fixed ways to use cash, **never borrowing** beats all the others, and beats the CFO's own plan in 63% of
+  games (50% before). Thinner margins make debt a worse deal. Careful play still beats it, but in only 57% of games (59% before).
+- **Close to a limit:** a weak team on autopilot (−7.0, limit −7), stock moves over 10% (29.7% of quarters, limit 30%), and unit-by-unit
+  reviews against the best fixed posture (52%, limit 50%).
 
 ## 17. Open questions
 - Working title: *The Street*, *Beat & Raise* or *Consensus*?
