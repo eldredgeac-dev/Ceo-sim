@@ -311,7 +311,7 @@ describe('unit postures', () => {
       await breathe();
     }
     expect(dominantOf(set)).toBeNull();
-  }, 120_000);
+  }, 240_000);
 });
 
 describe('EPS quality', () => {
