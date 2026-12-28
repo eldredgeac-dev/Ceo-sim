@@ -206,19 +206,6 @@ export function withMarkets(shocks: QuarterShocks, state: CompanyState, step: Pi
   return { ...shocks, unitRevenue: state.config.units.map((u, i) => (shocks.unitRevenue[i] ?? 0) + (step.units[u.id]?.surprise ?? 0) / Math.max(1e-6, u.revenueVol)) };
 }
 
-/** What the markets do to a company that bets on nothing: your rivals. */
-const plainCache = new Map<string, MarketStep['units']>();
-export function plainMarkets(seed: number, state: CompanyState, quarter: number): MarketStep['units'] {
-  const key = `${seed}|${quarter}|${state.regime}|${state.riskFreeRate}|${state.units.map((u) => (u.gone ? '-' : u.id)).join()}`;
-  let x = plainCache.get(key);
-  if (!x) {
-    if (plainCache.size > 4000) plainCache.clear();
-    x = stepMarkets(seed, state, { tilt: {}, mix: {}, past: [] }, [], quarter).units;
-    plainCache.set(key, x);
-  }
-  return x;
-}
-
 const revenueOf = (state: CompanyState, id: string) => 4 * (state.units.find((u) => u.id === id && !u.gone)?.quarterlyRevenue ?? 0);
 
 /** How far each unit's sales are in the markets you push, against the company's average. */
@@ -230,7 +217,7 @@ function focus(state: CompanyState, book: MarketBook, tilt: Mix): Record<string,
 }
 
 /** R&D, sales and capex move toward the units that sell into your bets, for about the same total. */
-export function withBets(policy: Policy, state: CompanyState, book: MarketBook, bets: MarketId[]): Policy {
+export function withBets<P extends Pick<Policy, 'rd' | 'capex' | 'sales'>>(policy: P, state: CompanyState, book: MarketBook, bets: MarketId[]): P {
   const tilt = pushed(book.tilt, bets);
   if (!ids(tilt).length) return policy;
   const f = focus(state, book, tilt);
@@ -269,10 +256,10 @@ export function lastYear(s: Pick<Session, 'markets'>, id: MarketId): number | nu
 }
 
 /** What the open numbers say about the year ahead: an ordinary year, pulled toward today's order books. */
-export const outlookOf = (s: Session, id: MarketId): number => 0.4 * DEFS[id].trend + 0.6 * ordersOf(s, id);
+export const outlookOf = (s: Pick<Session, 'seed' | 'quarter' | 'state'>, id: MarketId): number => 0.4 * DEFS[id].trend + 0.6 * ordersOf(s, id);
 
 /** The best bets on a view of each market. A push already under way is worth keeping. */
-export function bestBets(s: Session, view: (id: MarketId) => number, n = MAX_BETS): MarketId[] {
+export function bestBets(s: Pick<Session, 'state' | 'markets'>, view: (id: MarketId) => number, n = MAX_BETS): MarketId[] {
   const total = s.state.units.reduce((a, u) => a + (u.gone ? 0 : 4 * u.quarterlyRevenue), 0);
   return MARKETS.map((m) => ({ id: m.id, v: betWorth(s, m.id, view(m.id)) + 0.0012 * total * (s.markets.tilt[m.id] ?? 0) }))
     .filter((x) => x.v > 0)
@@ -288,6 +275,14 @@ export function cmoBets(s: Session): MarketId[] {
   const e: Exec = seat(s, 'cmo');
   const err = 0.16 * skillOf(e);
   return bestBets(s, (id) => outlookOf(s, id) + err * normalOf(`${s.seed}|bets|${s.quarter}|${id}|${e.id}`) + (hasTrait(e, 'visionary') && DREAMS.includes(id) ? 0.03 : 0) + (hasTrait(e, 'riskAverse') ? (SAFE.includes(id) ? 0.02 : -0.01) : 0));
+}
+
+/** A rival's competence at reading the markets: ordinary, neither a star nor a fool. */
+const RIVAL_READ = 55;
+/** A rival's bets for the year: the same open numbers you see, for its own sales, with ordinary judgment. */
+export function rivalBets(seed: number, id: string, state: CompanyState, markets: MarketBook, quarter: number): MarketId[] {
+  const err = 0.16 * skillOf({ ratings: { competence: RIVAL_READ } as Exec['ratings'] });
+  return bestBets({ state, markets }, (m) => outlookOf({ seed, quarter, state }, m) + err * normalOf(`${seed}|bets|${quarter}|${m}|${id}`));
 }
 
 export const betsText = (bets: MarketId[]) => (bets.length ? bets.map((id) => DEFS[id].short).join(', ') : 'none');

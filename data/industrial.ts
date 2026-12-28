@@ -178,9 +178,9 @@ export const defaultStreetParams: StreetParams = {
   credibilityNear: 0.05,
   credibilityLowball: 0.25,
   // Always guiding the same way tells the Street nothing. Reading the quarter right is what it pays for.
-  credibilityGoodCall: 0.3,
-  credibilityFalseAlarm: 0.25,
-  credibilityMissRate: 1.9, // for a miss that is all yours; the share the rivals had too is taken off
+  credibilityGoodCall: 0.5,
+  credibilityFalseAlarm: 0.3,
+  credibilityMissRate: 2.2, // for a miss that is all yours; the share the rivals had too is taken off
   credibilityMissMax: 0.2,
   credibilityMissFloor: 0.35,
   credibilityHigh: 0.85,
@@ -198,8 +198,8 @@ export const defaultStreetParams: StreetParams = {
   eventOverreaction: 1.0,
   eventBaseHit: { litigation: 0.04, recall: 0.06, programFailure: 0.06 },
   eventCredibilityHit: 0.2,
-  credibilityDiscountStart: 0.75,
-  credibilityDiscountSlope: 4,
+  credibilityDiscountStart: 0.8, // trust is worth real money, so reading the quarter right pays
+  credibilityDiscountSlope: 5,
   // The parts: a unit growing 3 pts faster than the company is worth about a turn more.
   partsGrowthSlope: 20,
   partsMarginSlope: 12,

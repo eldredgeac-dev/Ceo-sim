@@ -20,6 +20,7 @@ import { MARKET_RAISE, SBC_BENCHMARK, nearest, RAISE_STEPS, type AnnualPlan } fr
 import { STEP, isCapitalQuarter, limits, marketCap, stockValue, type CapitalCheck, type CapitalPlan } from '../game/allocation';
 import { guidanceOutlook } from '../game/guidance';
 import { ratePath } from '../game/news';
+import { programCase } from '../game/payback';
 import { rivalTsr } from '../game/rivals';
 import { ROLES, emptyTeamOrders, market, poachChance, shownRating, clashes, payOf, teamCost, type Exec, type Role, type TeamOrders } from '../game/execs';
 import { POSTURES, buAdvice, isReviewQuarter, stageNow, type Postures } from '../game/bu';
@@ -372,7 +373,7 @@ export function readCardExact(s: Session, cardId: string, options: string[]): st
   return best;
 }
 
-/** Programs a careful player prefers, by what each tends to return (cheap, reliable ones first). */
+/** The programs a careful player looks at, each in the units it suits. The rules that run one program at a time take the first eight in this order. */
 export const PROGRAM_PREFERENCE: { defId: string; unitId?: string }[] = [
   { defId: 'pricing', unitId: 'industrial' },
   { defId: 'lean', unitId: 'industrial' },
@@ -400,23 +401,28 @@ export const PROGRAM_PREFERENCE: { defId: string; unitId?: string }[] = [
 /** Quarters of payoff a careful player wants before the tenure ends. */
 export const PAYBACK_ROOM = 5;
 
-/** Keeps the bandwidth busy with programs that suit the cycle; kills one that has failed its gate. */
-export function deliberateOrders(s: Session, preference = PROGRAM_PREFERENCE): Orders {
-  const late = s.state.regime === 'late' || s.state.regime === 'recession';
-  // In a downturn a careful player favors cost and cash programs over growth bets.
-  const cost = new Set(['lean', 'costReset', 'workingCapital', 'pricing', 'automation']);
-  const ranked = late ? [...preference.filter((m) => cost.has(m.defId)), ...preference.filter((m) => !cost.has(m.defId))] : preference;
-  // Nothing that won't finish before the tenure ends, and nothing the program's owner reads as a dud this time.
-  const left = lengthOf(s) - s.quarter;
-  return fill(
-    s,
-    ranked.filter((m) => {
-      // It needs about a year of payoff to earn its cost back, and a stale program finds only part of it.
-      if (initiativeDef(m.defId).duration + PAYBACK_ROOM > left) return false;
-      const r = programRead(s, m.defId, m.unitId);
-      return r.payoff.mid * freshness(s.initiatives, m.defId, m.unitId, s.quarter).now >= 0.8 && (!r.risk || r.risk.mid <= 1.6 * initiativeDef(m.defId).risk);
-    }),
-  );
+/**
+ * What a program is worth on the numbers its row in the list shows: the payoff by the end of the tenure at the odds its
+ * owner gives it (or the usual odds, if they can't judge), for each quarter it holds a slot. Zero if it won't pay back in time.
+ */
+export function programWorth(s: Session, defId: string, unitId?: string): number {
+  const r = programRead(s, defId, unitId);
+  const c = programCase(s, defId, unitId, r.payoff.mid);
+  const def = initiativeDef(defId);
+  return c.payback === null ? 0 : (c.total * (1 - (r.risk?.mid ?? def.risk))) / def.duration;
+}
+
+/** Keeps the slots busy with the programs the list says are worth most, and leaves out any that won't pay back in time. */
+export function deliberateOrders(s: Session, programs = PROGRAM_PREFERENCE): Orders {
+  if (freeSlots(s) <= 0) return none();
+  // It needs about a year of payoff before the tenure ends.
+  const left = lengthOf(s) - s.quarter - PAYBACK_ROOM;
+  const ranked = programs
+    .filter((m) => initiativeDef(m.defId).duration <= left && cannotStart(s, m.defId, m.unitId) === null)
+    .map((m) => ({ m, worth: programWorth(s, m.defId, m.unitId) }))
+    .filter((x) => x.worth > 0)
+    .sort((a, b) => b.worth - a.worth);
+  return fill(s, ranked.map((x) => x.m));
 }
 
 /** Guide by the CFO's read: the usual cushion, more when it probably won't hold, none when a beat looks safe anyway. */
@@ -1013,7 +1019,8 @@ export function playerReport(games: number, seedBase: number, done: Map<string, 
   // Timing the trial: the same ventures, always tested early, always as planned, always a quarter late.
   const trialSet = [{ name: 'Trial as planned', rs: ventureSet[2]!.rs }, ...(['early', 'late'] as const).map((trial) => run(venturePlayer(trial === 'early' ? 'Trial always early' : 'Trial always a quarter late', { trial })))];
   const ventureEdge = (set: { rs: PlayResult[] }[]) => playStats('', set[1]!.rs).meanEdge - playStats('', set[0]!.rs).meanEdge;
-  const noPrograms = run({ ...deliberate({ name: 'No programs' }), orders: () => ({ start: [], scale: [], kill: [] }) });
+  // None at all: the COO doesn't fill the slots either.
+  const noPrograms = run({ ...deliberate({ name: 'No programs' }), autoStrategy: false, orders: none });
   const keep = openings[0]!.rs;
   const cons = rules.find((x) => x.name === 'Always conservative')!.rs;
   const share = (rs: PlayResult[], f: (r: PlayResult) => boolean) => rs.filter(f).length / rs.length;

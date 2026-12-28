@@ -72,7 +72,7 @@ export const POSTURES: PostureDef[] = [
     capex: 1,
     marketing: 1,
     trend: flat(-0.006),
-    margin: flat(0.006),
+    margin: flat(0.003),
   },
   { id: 'exit', label: 'Exit', blurb: 'Sell it, spin it off to your holders, or list part of it.', rd: 1, capex: 1, marketing: 1, trend: flat(0), margin: flat(0) },
 ];
@@ -94,8 +94,8 @@ export function postureFit(id: Posture, stage: Stage, won = 0): { good: boolean;
 }
 
 /** Fix: the charge up front and the program cost each quarter of its first year, as shares of unit revenue. */
-export const FIX_CHARGE = 0.02;
-export const FIX_COST = 0.012;
+export const FIX_CHARGE = 0.028;
+export const FIX_COST = 0.016;
 /** Fix closes this share of the gap between the unit's EBITDA margin and a good segment's. */
 export const FIX_GAP_SHARE = 0.3;
 export const FIX_TARGET_MARGIN = 0.23;
@@ -310,7 +310,9 @@ export function applyBook(book: BuBook, state: CompanyState, d: Decisions, quart
     // A fix aims at what is still left to fix, so it never gives back what it has won.
     // Nor does running a declining unit for cash: nobody rebuilds the costs a fix took out.
     const keeps = b.posture === 'fix' || (b.posture === 'harvest' && b.stage === 'declining');
-    const target = keeps ? Math.max(b.margin, goal) : goal;
+    // Nor does a fix go on winning margin once it has run its course: what slips after that is a new problem.
+    const spent = b.posture === 'fix' && b.since >= 0 && quarter - b.since >= FIX_QUARTERS;
+    const target = spent ? b.margin : keeps ? Math.max(b.margin, goal) : goal;
     const margin = b.margin + (target > b.margin || target < 0 ? MARGIN_SPEED : MARGIN_FADE) * (target - b.margin);
     next[u.id] = { ...b, budget: budgetStep(b), trend, margin };
     const age = quarter - b.since;

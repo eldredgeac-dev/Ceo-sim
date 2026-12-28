@@ -25,7 +25,7 @@ import {
 } from '../../../game/initiatives';
 import { epsDelta, midSentence, money, pct, quarterTag } from '../../../game/format';
 import { programRead } from '../../../game/forecasts';
-import { programCase, programToDate } from '../../../game/payback';
+import { programCase, programToDate, type ProgramCase } from '../../../game/payback';
 import { ROLE_INFO, firstName } from '../../../game/execs';
 import { Icon } from '../components/bits';
 import { meter } from '../../../game/integration';
@@ -83,13 +83,25 @@ function ToDate({ s, id, over }: { s: Session; id: string; over: boolean }) {
 }
 
 /** When a program should pay back, on its owner's read. */
-function Case({ s, defId, unitId, payoff, who }: { s: Session; defId: string; unitId?: string; payoff: number; who: string }) {
-  const c = useMemo(() => programCase(s, defId, unitId, payoff), [s, defId, unitId, payoff]);
+function Case({ c, who }: { c: ProgramCase; who: string }) {
   return (
     <div className="kv" data-testid="program-case">
       <span>Payback</span>
       <span>
         <strong>{c.payback !== null ? `By ${quarterTag(c.payback)}` : 'Not within your tenure'}</strong>, with {epsDelta(c.total)} EPS in all by the end of your tenure. That is {who}’s expected case, if it clears its gate.
+      </span>
+    </div>
+  );
+}
+
+/** The first line under a program's name in the menu: what it should earn, and when it has paid for itself. */
+function Payoff({ c }: { c: ProgramCase }) {
+  const tone = c.total > 0.005 ? 'gain' : c.total < -0.005 ? 'loss' : 'muted';
+  return (
+    <div className="payoff" data-testid="program-payoff">
+      <strong className={tone}>{epsDelta(c.total)} EPS</strong>
+      <span>
+        {' '}if it works, {c.payback !== null ? `paid back by ${quarterTag(c.payback)}` : 'not paid back in time'}
       </span>
     </div>
   );
@@ -104,6 +116,12 @@ export function Strategy({ session, onBack, onOrders }: { session: Session; onBa
   const free = freeSlots(s);
   const held = ownedUnits(s.state);
   const [units, setUnits] = useState<Record<string, string>>({});
+  const unitFor = (d: (typeof INITIATIVES)[number]) => (d.scope === 'unit' ? (held.find((u) => u.id === units[d.id]) ?? held[0]!).id : undefined);
+  // What each program should earn, on its owner's read.
+  const cases = useMemo(
+    () => Object.fromEntries(INITIATIVES.map((d) => [d.id, programCase(s, d.id, unitFor(d), programRead(s, d.id, unitFor(d)).payoff.mid)])),
+    [s, units],
+  );
 
   const toggle = (key: 'scale' | 'kill', id: string) =>
     onOrders({ ...o, [key]: o[key].includes(id) ? o[key].filter((x) => x !== id) : [...o[key], id] });
@@ -205,12 +223,12 @@ export function Strategy({ session, onBack, onOrders }: { session: Session; onBa
         <Ventures session={s} onStart={start} />
 
         <h2>The menu</h2>
-        <p className="small muted">Start any of these at the start of a quarter. Costs scale with the size of the unit, or of the company. A program that pays off uses up half its freshness there: run it again too soon and it finds less.</p>
+        <p className="small muted">The green figure is all the EPS a program should add by the end of your tenure, costs taken off, if it passes its big test. “Risk unknown” means whoever would run it can’t judge the odds: a stronger leader could. A program that pays off uses up half its freshness there: run it again too soon and it finds less.</p>
         {(['unit', 'company'] as const).map((scope) => (
           <Fragment key={scope}>
             <h3 className="menu-group">{scope === 'unit' ? 'In one business' : 'Across the company'}</h3>
         {INITIATIVES.filter((d) => d.scope === scope).map((d) => {
-          const unitId = d.scope === 'unit' ? (held.find((u) => u.id === units[d.id]) ?? held[0]!).id : undefined;
+          const unitId = unitFor(d);
           const why = cannotStart(s, d.id, unitId);
           const cost = planCost(s, d, unitId);
           const read = programRead(s, d.id, unitId);
@@ -223,11 +241,12 @@ export function Strategy({ session, onBack, onOrders }: { session: Session; onBa
             <details className="menu-item" key={d.id} data-testid="strategy-menu-item">
               <summary>
                 <div>
-                  <div className="t">{d.name}</div>
+                  <div className="t">{d.name}{unitId ? `: ${shortOf(unitId)}` : ''}</div>
+                  <Payoff c={cases[d.id]!} />
                   <div className="s">
                     {d.duration} qtrs · {money(cost.opex)}
-                    {cost.capex ? ` + ${money(cost.capex)} capex` : ''} · {riskRange ? `${riskRange} risk` : 'risk unknown'}
-                    {stale.length ? '' : <span data-testid="freshness"> · 100% fresh</span>}
+                    {cost.capex ? ` + ${money(cost.capex)} capex` : ''} total · {riskRange ? `${riskRange} risk` : 'risk unknown'}
+                    {stale.length ? '' : <> · <span className="nowrap" data-testid="freshness">100% fresh</span></>}
                   </div>
                   {stale.map((x) => (
                     <div className="s stale" key={x.name} data-testid="freshness">
@@ -240,7 +259,7 @@ export function Strategy({ session, onBack, onOrders }: { session: Session; onBa
               </summary>
               <div className="menu-body">
                 <p>{d.blurb}</p>
-                <Case s={s} defId={d.id} unitId={unitId} payoff={read.payoff.mid} who={who} />
+                <Case c={cases[d.id]!} who={who} />
                 <div className="kv" data-testid="freshness-detail">
                   <span>Freshness</span>
                   <span>

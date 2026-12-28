@@ -14,8 +14,8 @@ export function skillOf(e: Pick<Exec, 'ratings'>): number {
 export const TUNE = {
   /** Forecast error of a weak exec: s.d. ≈ 0.06 + skill × (1 − competence)^1.6, as a share of the effect. */
   skill: 1.0,
-  /** On autopilot, an exec acts only if their read beats passing by this much more than you would need. */
-  delegateBar: 0.05,
+  /** On autopilot, how much more than you an exec needs to see before acting. None: they act on their read as you would. */
+  delegateBar: 0,
   /** Slots the COO leaves open on autopilot (with 2–3 slots, the COO runs one program at a time). */
   cooSpare: 2,
   /** How much a weak exec pushes their own silo when picking (0 = not at all). */

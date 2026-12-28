@@ -149,13 +149,13 @@ export const INITIATIVES: InitiativeDef[] = [
       { at: 2, text: 'Price waterfall mapped', gate: true },
       { at: 3, text: 'New price lists live' },
     ],
-    payoff: () => `About +1.2% realized price in the unit and a lasting ${pts(0.0028)} of gross margin from less leakage. If it lands badly, customers push back and shop around.`,
+    payoff: () => `About +0.8% realized price in the unit and a lasting ${pts(0.0018)} of gross margin from less leakage. If it lands badly, customers push back and shop around.`,
     failure: 'Sales pushes back and the new lists never stick. The costs are sunk.',
     effects: (fx, a, k, m) => {
       if (k !== 3) return;
       for (const u of units(a)) {
-        price(fx, u, 0.012 * m);
-        shock(fx, u, 'marginGain', 0.0028 * m);
+        price(fx, u, 0.008 * m);
+        shock(fx, u, 'marginGain', 0.0018 * m);
         // A clumsy rollout: key accounts take the new lists as a reason to re-bid.
         if (m < 0.6) shock(fx, u, 'shareLoss', 0.06);
       }
@@ -175,7 +175,7 @@ export const INITIATIVES: InitiativeDef[] = [
       { at: 3, text: 'Tail products exited', gate: true },
       { at: 5, text: 'Plants re-laid out' },
     ],
-    payoff: () => `Gives up about 3% of the unit’s volume, then adds a lasting ${pts(0.0125)} of gross margin and trims SG&A.`,
+    payoff: () => `Gives up about 3% of the unit’s volume, then adds a lasting ${pts(0.0105)} of gross margin and trims SG&A.`,
     failure: 'The tail is cut but the plants never get simpler. You lose the volume without the margin.',
     effects: (fx, a, k, m) => {
       for (const u of units(a)) {
@@ -184,8 +184,8 @@ export const INITIATIVES: InitiativeDef[] = [
           shock(fx, u, 'health', -0.04);
         }
         if (k === 5) {
-          shock(fx, u, 'marginGain', 0.0125 * m);
-          shock(fx, u, 'sgaGain', -0.0032 * m);
+          shock(fx, u, 'marginGain', 0.0105 * m);
+          shock(fx, u, 'sgaGain', -0.0027 * m);
         }
       }
     },
@@ -307,10 +307,10 @@ export const INITIATIVES: InitiativeDef[] = [
       { at: 1, text: 'Spans and layers done' },
       { at: 2, text: 'Savings banked', gate: true },
     ],
-    payoff: () => 'Cuts a quarter of the overhead above the lean floor, after a restructuring charge the Street looks through. Morale takes a hit.',
+    payoff: () => 'Cuts about an eighth of the overhead above the lean floor, after a restructuring charge the Street looks through. Morale takes a hit.',
     failure: 'Savings leak back as managers rehire around the freeze.',
     effects: (fx, a, k) => {
-      if (k === 0) fx.d.costCutProgram = Math.max(fx.d.costCutProgram, 0.25 * (a.fresh ?? 1));
+      if (k === 0) fx.d.costCutProgram = Math.max(fx.d.costCutProgram, 0.12 * (a.fresh ?? 1));
     },
     onFail: (fx, a) => {
       for (const u of units(a)) shock(fx, u, 'sga', 0.005);
@@ -367,7 +367,7 @@ export const INITIATIVES: InitiativeDef[] = [
         const rev = boltRevenue(fx.s, u, a.fresh);
         buy(fx, u, 2 * rev, rev, 0.12);
       }
-      if (k === 7) shock(fx, u, 'marginGain', 0.006 * m * (1 - synergyShortfall(overload(fx.s))));
+      if (k === 7) shock(fx, u, 'marginGain', 0.003 * m * (1 - synergyShortfall(overload(fx.s))));
     },
     blocked: (s) => (leverage(s) > 3 ? 'Leverage is above 3x. The board won’t fund deals.' : null),
   },
@@ -412,11 +412,11 @@ export const INITIATIVES: InitiativeDef[] = [
       { at: 2, text: 'First line converted', gate: true },
       { at: 4, text: 'All lines converted' },
     ],
-    payoff: () => `A lasting ${pts(0.0076)} of unit gross margin. Plant staff worry about their jobs.`,
+    payoff: () => `A lasting ${pts(0.0053)} of unit gross margin. Plant staff worry about their jobs.`,
     failure: 'The first line never hits rate. The equipment is written off as sunk.',
     effects: (fx, a, k, m) => {
       if (k !== 4) return;
-      shock(fx, a.unitId!, 'marginGain', 0.0076 * m);
+      shock(fx, a.unitId!, 'marginGain', 0.0053 * m);
       shock(fx, a.unitId!, 'health', -0.02);
     },
   },

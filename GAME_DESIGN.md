@@ -48,8 +48,9 @@ Every later system plugs into them.
 - Each has an **upfront and a per-quarter cost**, a **duration of 2–8 quarters**, **milestones**, one **gate**
   where it can fail (its failure risk), and an **expected payoff** that lands through the same engine levers as
   everything else (price, volume, share, margin, SG&A, working capital, pipeline, growth). The realized payoff
-  varies around plan, so a completed program usually pays, but not always. The rivals run programs of their
-  own (§16), so running programs keeps pace with the peer group; choosing and running them well gets ahead.
+  varies around plan, so a completed program usually pays, but not always. Each row of the menu leads with that payoff in EPS. The rivals run programs of their
+  own (§16), so running programs keeps pace with the peer group; choosing and running them well gets ahead. As they improve, customers
+  expect more from you too: each unit you own loses 0.16 pt of gross margin a quarter, leveling off near 1.6 pts (`RIVAL_PRESSURE`).
 - **Gains last (core pass before M5).** A program's margin and SG&A gains stay in the cost structure instead of
   fading, so most programs earn their cost back within two to three years. The menu shows when each should pay
   back and what it adds to EPS by the end of your tenure, on its owner's read (`game/payback.ts`); running and
@@ -251,7 +252,7 @@ Still to come: market share per unit.
   | Invest | +25% / +20% / +10% | +2.7 pts emerging, +2.0 growth, +0.4 mature, +0.1 declining | none while it grows, −0.6 pt mature, −1.0 declining (spare capacity) | Costs EPS for years |
   | Maintain | as ordered | none | none | |
   | Harvest | −28% / −24% / −12% | −6.0 pts emerging, −5.0 growth, −3.0 mature, −0.4 declining | +0.6 pt declining, none mature, −0.8 growth, −1.0 emerging | Small morale and quality cost |
-  | Fix | as ordered | −0.6 pts | +0.6 pt, more the weaker the margin | 2% of sales charged up front, 1.2% of sales in program costs for a year |
+  | Fix | as ordered | −0.6 pts | +0.3 pt, more the weaker the margin; no further gain after two years | 2.8% of sales charged up front, 1.6% of sales in program costs for a year |
   | Exit | as ordered | none | none | Sell, spin off or list part (§7.4). Until you pick one, it runs as on Maintain |
 
 - **Sum of the parts.** The Street gives each unit its own multiple: 0.3 turns per point of growth above the company's, and
@@ -274,7 +275,7 @@ quarter, the same quarter last year, or tenure to date (the quarter before you t
   earn at the unit's own margins, and the other bars leave that out. The bars add up
   exactly, and the cents on screen are rounded so they add up too. Order matters in any bridge: volume is
   valued at the old gross margin, price drops straight through, and the gross-margin bar is what is left (input costs,
-  productivity, unit mix, plant depreciation). Tax, then shares, then one-timers come after operations.
+  pressure from rivals, productivity, unit mix, plant depreciation). Tax, then shares, then one-timers come after operations.
 - **Labels:** volume, price, gross margin and SG&A are *quality*. Tax, share count and one-off costs are *financial
   engineering*. R&D, interest and acquisitions are neither.
 - **Revenue bridge:** one waterfall by unit, one by driver (volume, price, acquisitions), and a table of both.
@@ -331,7 +332,8 @@ electrification, energy & grid, industrial automation, worker safety, general in
 
 - **Each has its own growth**: a usual rate, a cycle tied to the economy, noise and the odd shock with a headline. Construction and consumer
   feel interest rates. Aerospace runs its own seven-year cycle. Chips and data centers boom and swing the most. A unit grows with the markets it
-  sells to, and its mix drifts toward the ones that grow. Rivals sell into the same markets, without bets.
+  sells to, and its mix drifts toward the ones that grow. Rivals sell into the same markets and bet on them under the same rules, once a
+  year, reading the same open numbers with ordinary judgment (`rivalBets`).
 - **Every first quarter you bet on up to three.** R&D, sales and capex lean toward the units that sell there, you win some share, and the
   market's ups and downs reach you harder. The rest gets a little less. One bet gets the whole push, two get 75% each, three 60%. The push
   builds over about a year and fades when you stop.
@@ -361,7 +363,7 @@ the business, and is one number on the scoreboard.
   culture and training, good people quitting, businesses you bought) and what one more point is worth in sales and gross margin. The people
   plan says in one line what morale and talent will be worth in sales, margin and quitting.
 - **Culture is the slow lever.** Lean saves money at once. Morale, talent and the back office then slide, and the cards that come with that
-  (cyber, IT outage, weak controls) turn up more. Investing costs 0.85% of revenue a year and pays back over years.
+  (cyber, IT outage, weak controls) turn up more. Investing costs 1.1% of revenue a year and pays back over years.
 - **Equity**: grants vest over 3 years, expensed straight-line as SBC (non-cash, inside adjusted EPS) and issued as shares. A grant's hold
   depends on the price against its grant price. Stock falls → grants under water → attrition → slower business is a loop you can break with
   a refresh, at the cost of dilution.
@@ -517,7 +519,7 @@ job: every adviser has a written line for every choice they could back (`game/ad
 deck. The core levers, which come round often, rotate through a few.
 
 **Delegation.** Cards you leave undecided go to the lead exec when you report the quarter. They act on their own
-read, biases included, and hold unless their read clearly beats passing. The COO starts one program at a time in a
+read, biases included, and hold unless it beats passing. The COO starts one program at a time in a
 free slot (you can turn that off on the Team tab), and the CHRO fills an empty seat. The exec's quality also moves
 the business a little directly: volume (CMO), gross margin (COO), R&D efficiency (CTO), recruiting and attrition
 (CHRO), morale (average leadership). Tuned with the bots: autopilot with a strong team lands near even with the
@@ -602,8 +604,8 @@ you see include it. Replays are exact.
     (under 20%), Stretch, Coin flip (40 to 59%), Conservative (60% up) or Very safe (85% up). In a weak quarter the usual
     cushion can be a Stretch.
   - **A guide that says something true earns trust.** Raise above your habit and deliver, or cut and see the quarter come in
-    under what the Street expected, and you win 30% of the credibility you're missing. Cut before a quarter that was
-    fine and the false alarm costs a quarter of what you have. The same guide every quarter tells the Street nothing and
+    under what the Street expected, and you win half of the credibility you're missing. Cut before a quarter that was
+    fine and the false alarm costs 30% of what you have. The same guide every quarter tells the Street nothing and
     earns neither, so the CFO's read is worth using. Each option shows what it puts at stake, and the next results say how
     it turned out.
   - **A miss costs what was yours** (`missShare` in `engine/street.ts`). The penalty scales with your surprise less the rivals' average that

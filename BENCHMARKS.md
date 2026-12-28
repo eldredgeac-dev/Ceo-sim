@@ -109,7 +109,8 @@ Checked with game-level bots (`bots/players.ts`) that play full 5-year Quick Pla
 session API against the three rivals: 300 games per player, the same seeds for every player. Deliberate play and autopilot play
 1,000 games for their own edges and win shares over the rivals, because one game's edge swings by about 11 pts a year. The **edge** is the
 player's annualized TSR minus the rivals' average, in pts a year. **Deliberate** play reads each card the way the
-decision screen shows it and takes the best option, keeps the strategy slots busy, guides with the usual cushion
+decision screen shows it and takes the best option, starts the programs whose rows in the list show the best payoff for their odds and
+length (none that won't pay back in time), guides with the usual cushion
 unless the CFO's read says it won't hold (more cushion) or isn't needed (none), and mixes its answers on the call. The balance report describes each player.
 
 | Metric | Target | Source |
@@ -121,7 +122,7 @@ unless the CFO's read says it won't hold (more cushion) or isn't needed (none), 
 | Deliberate play beats every fixed position (first, second, last option everywhere) and simple rule (always sandbag, always stretch, always candid, always spin, always promise): lowest same-seed win rate | ≥ 60% | Unsourced: playtest finding (§16) |
 | Call styles: "always candid", "always spin" or "always promise" dominates (best mean, median and p10 edge, and wins ≥ 60% of same-seed games against every other call style, the deliberate mix included) | none | Unsourced: design target |
 | Guiding on the CFO's read vs always conservative (same-seed win rate) | ≥ 60% | Unsourced: design target (the read clearly beats a fixed cushion) |
-| Deliberate play vs the same play with no strategic programs (same-seed win rate) | ≥ 60% | Unsourced: core pass target (programs pay) |
+| Deliberate play vs the same play with no strategic programs, the COO's included (same-seed win rate) | ≥ 60% | Unsourced: core pass target (programs pay) |
 | Opening R&D card: an answer that dominates the others (same test) | none | Unsourced: design target (§16) |
 
 Checked by hand with `playGame({ length: 40 })` and `playCareer` when the career changes, not in the report: careful play at one company for ten
@@ -271,6 +272,10 @@ These are places where a target departs from the research or the research is not
   back faster (`credibilityMissFloor`, `credibilityLowStart`, `credibilityLowBoost`), so a miss costs a little more (`credibilityMissRate`)
   and rivals improve more slowly (`RIVAL_PROGRESS`). New bot check in tests/feel-pass.test.ts, outside the balance report: the biggest bar
   the stock headline names is the market or economy in under 35% of quarters.
+
+- Balance pass (GAME_DESIGN.md §16): no target changed, two players did. Deliberate play picks programs by the payoff the list now shows
+  first, not from a fixed order. "No programs" now runs none: before, the COO went on starting some, so the check compared your programs with
+  the COO's.
 
 - Unit review pass 2 (GAME_DESIGN.md §16): no target changed. The unit-by-unit player follows the game's new advice: a weak-margin
   declining unit is fixed for two years, then harvested, and Harvest there keeps the margin the fix won.

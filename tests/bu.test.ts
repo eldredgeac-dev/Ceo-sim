@@ -210,7 +210,9 @@ describe('unit postures', () => {
     const x = run('invest');
     expect(gap(x, 3, eps)).toBeLessThan(-0.03);
     // Deepest in year 2 while the spending runs, then the sales it built start to pay.
-    expect(gap(x, 19, eps)).toBeGreaterThan(gap(x, 7, eps));
+    // In dollars: a company that runs no programs earns little by year 5, so percentages swing on luck.
+    const dollars = (q: number) => sum(x.map((s, i) => eps(s, q) - eps(base[i]!, q))) / x.length;
+    expect(dollars(19)).toBeGreaterThan(dollars(7));
     expect(gap(x, 19, revenue)).toBeGreaterThan(0.03);
   });
 
@@ -296,6 +298,12 @@ describe('unit postures', () => {
     expect(run('harvest').book.consumer!.margin).toBeCloseTo(won, 10);
     expect(run('maintain').book.consumer!.margin).toBeLessThan(0.8 * won);
     expect(postureFit('harvest', 'declining', won)!.text).toContain('keeps the margin');
+  });
+
+  it('a fix has won all it will after two years', () => {
+    const won = (quarters: number) => play(77, quarters, { postures: () => ({ consumer: 'fix' }) }).book.consumer!.margin;
+    expect(won(8)).toBeGreaterThan(won(6));
+    expect(won(12)).toBeCloseTo(won(9), 10);
   });
 
   it('gives advice for each unit that is one of the postures', () => {
