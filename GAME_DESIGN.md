@@ -924,6 +924,8 @@ From the full report (300 games a player, the same seeds):
 
 - From Alex's notes (docs/PLAYTEST.md): three results screens led by the growth waterfall, each choice measured on the business, only big
   moves re-rate the P/E (§3b), adjusted numbers for deals (§7.3), and the valuation panel and stock feedback (§10).
+- **Balance:** 67 of 69 checks pass, two new misses. Careful play beats the rivals by 4.6 points a year (target 2 to 4; it wins 64% of games, in
+  range), and the CHRO's default people plan now beats every other fixed rule. Left for the build that reworks pay and staffing.
 - Saves from before (format 14) don't carry over mid-game: the accounting and the Street changed. Finished reviews still open.
 
 ## 17. Open questions
