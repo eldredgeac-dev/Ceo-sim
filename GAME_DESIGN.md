@@ -918,7 +918,7 @@ From the full report (300 games a player, the same seeds):
 ### Capital allocation, build 2 of 5 (Dec 2026)
 
 - The financial game is now a yearly capital plan with a light quarterly check (§10), and the people side is one plan with four levers (§6).
-- **Program payoffs are about 10% smaller,** and rivals improve a little faster, to bring careful play back into its target.
+- **Program payoffs are about 5% smaller, cost a little less,** and rivals improve a little faster, to bring careful play back into its target.
 - **The CFO sees a little more of the coming quarter,** so guiding on the read stays worth it now that quarters are steadier (§10).
 - **Balance:** 70 of 71 checks pass. Careful play beats the rivals by 3.96 points a year (was 4.6; target 2 to 4) and wins 64% of games. No capital
   rule and no people rule dominates. Buying back when the stock is cheap rather than dear is worth about a point a year. **New miss:** guiding on

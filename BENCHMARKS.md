@@ -278,7 +278,7 @@ These are places where a target departs from the research or the research is not
   (`idioVol`), which brings quarters with a move over 10% under 30%.
 
 - Capital allocation, build 2 of 5 (GAME_DESIGN.md §16): added the capital table; the workforce rules lost their headcount parts. No existing target
-  changed. Program payoffs are about 10% smaller and rivals improve a little faster (`RIVAL_PROGRESS`), to bring careful play back
+  changed. Program payoffs are about 5% smaller at slightly lower cost, and rivals improve a little faster (`RIVAL_PROGRESS`), to bring careful play back
   to +2 to +4 points a year.
 
 - Situation cards pass (GAME_DESIGN.md §16): no target changed. Situations hide part of each option's outcome from every exec

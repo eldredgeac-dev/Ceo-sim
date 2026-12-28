@@ -175,7 +175,7 @@ export function quarterFlows(state: CompanyState, plan: CapitalPlan, used: Capit
 }
 
 /** What extra capital spending earns: a little margin for good, less per dollar the more you spend ($106M a year at 1.2x). */
-const MODERN_MARGIN = 0.00032;
+const MODERN_MARGIN = 0.00025;
 export const modernGain = (capex: number) => (capex > 1 ? MODERN_MARGIN * Math.pow((capex - 1) / 0.2, 0.75) : 0);
 
 // ------------------------------------------------------------------ what the Street makes of it
