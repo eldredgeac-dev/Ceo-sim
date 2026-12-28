@@ -18,7 +18,8 @@ import { agencyNote } from '../game/capital';
 import { closeQuarter, deserialize, newSession, serialize, setCapital, setCheck, startNextQuarter, type Session } from '../game/session';
 import { recap, recapTargets, replay } from '../game/recap';
 import { creditMove } from '../engine/street';
-import { CAPITAL_RULES, capitalPlayer, dominantOf, runPlayer, timingPlayer } from '../bots/players';
+import { CAPITAL_RULES, capitalPlayer, dominantOf, timingPlayer } from '../bots/players';
+import { playAll } from './play';
 import { mean } from '../engine/metrics';
 import { breathe } from './breathe';
 
@@ -154,7 +155,7 @@ describe('no capital strategy dominates (bots)', () => {
     const seeds = Array.from({ length: 40 }, (_, i) => 500 + i);
     const set: Parameters<typeof dominantOf>[0] = [];
     for (const p of [capitalPlayer('The CFO’s plan', null), ...Object.entries(CAPITAL_RULES).map(([n, r]) => capitalPlayer(n, r))]) {
-      set.push({ name: p.name, rs: runPlayer(p, seeds) });
+      set.push({ name: p.name, rs: await playAll(p, seeds) });
       await breathe();
     }
     expect(dominantOf(set)).toBeNull();
@@ -164,8 +165,8 @@ describe('no capital strategy dominates (bots)', () => {
     const [cheap, dear] = [0, 0].map(() => [] as number[]);
     for (let i = 0; i < 100; i += 25) {
       const some = Array.from({ length: 25 }, (_, k) => 700 + i + k);
-      cheap!.push(...runPlayer(timingPlayer('Buys cheap', false), some).map((r) => r.edge));
-      dear!.push(...runPlayer(timingPlayer('Buys dear', true), some).map((r) => r.edge));
+      cheap!.push(...(await playAll(timingPlayer('Buys cheap', false), some)).map((r) => r.edge));
+      dear!.push(...(await playAll(timingPlayer('Buys dear', true), some)).map((r) => r.edge));
       await breathe();
     }
     expect(mean(cheap!)).toBeGreaterThan(mean(dear!));

@@ -5,22 +5,24 @@ import { guidanceOutlook, guideVerdict, missCost, phi, reachChance } from '../ga
 import { epsSurprise, guideCall, guideCallCredibility, versus } from '../engine/street';
 import { dollars } from '../game/format';
 import { defaultStreetParams as SP } from '../data/industrial';
+import { breathe } from './breathe';
 
 const seeds = Array.from({ length: 30 }, (_, i) => 1 + i);
-const played = new Map<GuideId, ReturnType<typeof playAll>>();
+const played = new Map<GuideId, ReturnType<typeof playGuide>>();
 /** Two tests read the same tenures: play them once. */
 function play(guide: GuideId) {
-  if (!played.has(guide)) played.set(guide, playAll(guide));
+  if (!played.has(guide)) played.set(guide, playGuide(guide));
   return played.get(guide)!;
 }
 
 /** Play tenures guiding one way every quarter; collect how the guides read and how often they were beaten. */
-function playAll(guide: GuideId) {
+async function playGuide(guide: GuideId) {
   const reads = { raise: 0, hold: 0, cut: 0 };
   let predicted = 0;
   let beaten = 0;
   let checked = 0;
   for (const seed of seeds) {
+    await breathe();
     let s = newSession(seed);
     let pending: { p: number; guide: number } | null = null;
     for (let q = 0; q < TENURE_QUARTERS; q++) {
@@ -73,15 +75,15 @@ describe('guidance (the call is guidance only)', () => {
     }
   });
 
-  it('the shown odds of beating a guide match how often it is beaten', () => {
+  it('the shown odds of beating a guide match how often it is beaten', async () => {
     for (const g of ['conservative', 'plan'] as GuideId[]) {
-      const x = play(g);
+      const x = await play(g);
       expect(Math.abs(x.predicted - x.beaten)).toBeLessThan(0.08);
     }
   }, 180_000);
 
-  it('guiding at your usual cushion mostly reads as a hold, not a free raise every quarter', () => {
-    const { reads } = play('conservative');
+  it('guiding at your usual cushion mostly reads as a hold, not a free raise every quarter', async () => {
+    const { reads } = await play('conservative');
     const n = reads.raise + reads.hold + reads.cut;
     expect(reads.hold / n).toBeGreaterThan(0.5);
     expect(reads.raise / n).toBeLessThan(0.4);

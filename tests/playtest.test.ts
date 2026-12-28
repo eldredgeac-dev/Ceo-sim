@@ -7,7 +7,8 @@ import { addCredibility, guideRead, nextCushion, updateCredibility } from '../en
 import { percentile } from '../engine/metrics';
 import { Rng } from '../engine/rng';
 import type { MacroRegime, QuarterRecord } from '../engine/types';
-import { autopilot, deliberate, runPlayer } from '../bots/players';
+import { autopilot, deliberate } from '../bots/players';
+import { playAll } from './play';
 import { adviceFor } from '../game/advice';
 import { CARD_DEFS, cardView } from '../game/cards';
 import { SITUATION_DEFS } from '../game/consequences';
@@ -54,8 +55,8 @@ describe('(1) guidance: the Street anchors on your habit', () => {
     expect(c).toBeLessThan(0.01);
   });
 
-  it('bot check: "always conservative" never reads as a raise and gains nothing from guidance over a tenure', () => {
-    const rs = runPlayer(deliberate({ guide: 'conservative' }), SEEDS);
+  it('bot check: "always conservative" never reads as a raise and gains nothing from guidance over a tenure', async () => {
+    const rs = await playAll(deliberate({ guide: 'conservative' }), SEEDS);
     expect(rs.reduce((a, r) => a + r.raises, 0)).toBe(0);
     for (const r of rs) expect(r.guidance).toBeLessThanOrEqual(0.012); // the most a string of small holds can add
     expect(rs.reduce((a, r) => a + r.guidance, 0) / rs.length).toBeLessThanOrEqual(0);
@@ -110,8 +111,8 @@ describe('(2) macro: a real cycle', () => {
     }
   });
 
-  it('the rivals’ median TSR is in the 7–10% range', () => {
-    const rs = runPlayer(autopilot, Array.from({ length: 150 }, (_, i) => 1 + i));
+  it('the rivals’ median TSR is in the 7–10% range', async () => {
+    const rs = await playAll(autopilot, Array.from({ length: 150 }, (_, i) => 1 + i));
     const median = percentile(rs.flatMap((r) => r.rivalTsrs), 0.5);
     expect(median).toBeGreaterThan(0.07);
     // The target is 10%; 150 games can land half a point off by luck. The balance report holds it to the target.

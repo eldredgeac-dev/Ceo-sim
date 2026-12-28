@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { splitPrice } from '../engine/attribution';
-import { deliberate, runPlayer, upgradeTeam, autopilot } from '../bots/players';
+import { deliberate, upgradeTeam, autopilot } from '../bots/players';
 import { runBatch, sentimentShare, varianceShares } from '../bots/harness';
 import { ALL_STRATEGIES, passive } from '../bots/strategies';
 import { PERIODS } from '../game/bridges';
@@ -9,7 +9,7 @@ import { priceView } from '../game/explain';
 import { epsOf, withLedger, type LedgerItem } from '../game/ledger';
 import { replay } from '../game/recap';
 import { COMPANY, ENGINE, STREET, TENURE_QUARTERS, closeQuarter, deserialize, newSession, serialize, setOrders, setPosture, startNextQuarter, type Session } from '../game/session';
-import { playTo } from './play';
+import { playAll, playTo } from './play';
 
 const sum = (xs: number[]) => xs.reduce((a, x) => a + x, 0);
 
@@ -173,8 +173,8 @@ describe('fundamentals drive the stock (BENCHMARKS.md, small sample)', () => {
     expect(v.eps).toBeGreaterThanOrEqual(0.55);
     expect(sentimentShare(v)).toBeLessThanOrEqual(0.3);
   });
-  it('also in Quick Play', () => {
-    const v = varianceShares(runPlayer(deliberate(), Array.from({ length: 40 }, (_, i) => i + 1)).map((r) => r.splits));
+  it('also in Quick Play', async () => {
+    const v = varianceShares((await playAll(deliberate(), Array.from({ length: 40 }, (_, i) => i + 1))).map((r) => r.splits));
     expect(v.eps).toBeGreaterThanOrEqual(0.5);
     expect(sentimentShare(v)).toBeLessThanOrEqual(0.3);
     expect(TENURE_QUARTERS).toBe(20);
