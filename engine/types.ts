@@ -235,6 +235,8 @@ export interface StreetParams {
   distressFloor: number;
   credibilityDiscountStart: number;
   credibilityDiscountSlope: number; // multiple turns per unit of credibility below the start
+  /** Share of the gap between the trust you have and the trust in the price that closes each quarter. */
+  credibilityNotice: number;
   /** Sum of the parts: multiple turns per 1.00 of a unit's expected growth above the company's. */
   partsGrowthSlope: number;
   /** Sum of the parts: multiple turns per 1.00 of a unit's EBITDA margin above `partsReferenceMargin`. */
@@ -880,6 +882,8 @@ export interface ExitOrder {
 }
 
 export interface DecisionExtras {
+  /** Gross margin each unit is known to lose every quarter (already in `units`), so next quarter's plan allows for it. */
+  pressure?: Record<string, number>;
   /** One-off operating cost this quarter, inside adjusted EPS ($M; negative = one-off income). */
   opex?: number;
   /** One-off charge excluded from adjusted EPS, accrued and paid out like a legal reserve ($M). */

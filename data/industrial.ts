@@ -161,7 +161,7 @@ export const defaultStreetParams: StreetParams = {
   missMultiplier: 2.2, // misses cost more than beats earn
   surpriseClip: 0.1,
   guidanceSensitivity: 0.28, // halved with it: the guide still weighs 2–3x the EPS surprise (research §7)
-  guidanceCutMultiplier: 1.6,
+  guidanceCutMultiplier: 1.3,
   callSensitivity: 0.5,
   execSensitivity: 0.25,
   guidanceClip: 0.1,
@@ -179,7 +179,7 @@ export const defaultStreetParams: StreetParams = {
   credibilityLowball: 0.25,
   // Always guiding the same way tells the Street nothing. Reading the quarter right is what it pays for.
   credibilityGoodCall: 0.5,
-  credibilityFalseAlarm: 0.3,
+  credibilityFalseAlarm: 0.35,
   credibilityMissRate: 2.2, // for a miss that is all yours; the share the rivals had too is taken off
   credibilityMissMax: 0.2,
   credibilityMissFloor: 0.35,
@@ -200,6 +200,7 @@ export const defaultStreetParams: StreetParams = {
   eventCredibilityHit: 0.2,
   credibilityDiscountStart: 0.8, // trust is worth real money, so reading the quarter right pays
   credibilityDiscountSlope: 5,
+  credibilityNotice: 0.5, // trust sinks into the P/E over a few quarters, so one bad quarter isn't priced as if it were a habit
   // The parts: a unit growing 3 pts faster than the company is worth about a turn more.
   partsGrowthSlope: 20,
   partsMarginSlope: 12,

@@ -22,7 +22,7 @@ import { LOAD_QUARTERS, capacity, loadAt, overBy, synergyShortfall, troubleOdds,
 import { lengthOf } from './length';
 import { ENGINE, STREET, TENURE_QUARTERS, forecast, resolveCards, type Session } from './session';
 import { unitShort } from './events';
-import { mainRival } from './rivals';
+import { PRESSURE_SETTLED, mainRival } from './rivals';
 
 export type DealSize = 'tuckIn' | 'midSize' | 'transform';
 export const SIZE_LABEL: Record<DealSize, string> = { tuckIn: 'Tuck-in', midSize: 'Mid-size', transform: 'Transformational' };
@@ -143,6 +143,8 @@ export const marketCap = (s: Session) => s.state.street.price * s.state.sharesOu
 
 /** A business trades at this share of what the Street would pay for it inside your company: it is smaller, and harder to sell. */
 const ALONE = 0.82;
+/** What a business goes on earning once rivals have pressed on its margins, as they do on yours. Buyers and sellers both price it in. */
+const lasting = (revenue: number, margin: number) => revenue * (margin - PRESSURE_SETTLED);
 
 /** The company for sale this quarter, if there is one. */
 export function offerFor(s: Session): Offer | undefined {
@@ -167,7 +169,7 @@ export function offerFor(s: Session): Offer | undefined {
   const step = size === 'tuckIn' ? 5 : 50;
   const revenue = Math.max(20, round(ebitda / margin, step));
   const earns = revenue * margin;
-  const ask = Math.max(step, round(ALONE * turns * earns * (1 + premium), step));
+  const ask = Math.max(step, round(ALONE * turns * lasting(revenue, margin) * (1 + premium), step));
   // Costs that go away together: purchasing, plants, head office. As a share of its sales.
   const synergy = revenue * clamp(0.045 + 0.02 * rng.normal(), 0.005, 0.1);
   const gap = earns * clamp(-0.05 + 0.09 * rng.normal(), -0.3, 0.15);
@@ -228,7 +230,7 @@ export function diligence(s: Session, o: Offer): Diligence {
     const lo = Math.max(0, round(c - half, tick));
     return [lo, Math.max(lo + tick, round(c + half, tick))];
   };
-  const alone = range(turns * (o.revenue * o.margin + o.truth.gap) * (1 + lean), 0.02 + 0.2 * k, z('alone', cfo.id), step);
+  const alone = range(turns * (lasting(o.revenue, o.margin) + o.truth.gap) * (1 + lean), 0.02 + 0.2 * k, z('alone', cfo.id), step);
   const savings = range(o.truth.synergy, 0.08 + 0.75 * k, z('savings', cfo.id), o.size === 'tuckIn' ? 1 : 5);
   const savingsWorth: Span = [round(savings[0] * (turns - 1), step), round(savings[1] * (turns - 1), step)];
   const g = skillOf(gc);

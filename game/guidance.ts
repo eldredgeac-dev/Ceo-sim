@@ -90,7 +90,7 @@ const BLIND = 0.2;
 /** The CFO's error on the quarter already under way, before skill: smaller than on a cold forecast. */
 const NEAR_ERROR = 0.042;
 /** What no early read covers (your own next decisions, one-off events), as a share of EPS. */
-const REST_SD = 0.0331;
+const REST_SD = 0.047;
 /** How much luck alone moves a quarter's EPS, relative to an expansion, by phase of the cycle. */
 const LUCK: Record<MacroRegime, number> = { expansion: 1, recovery: 1.15, late: 1.2, recession: 1.5 };
 

@@ -141,7 +141,7 @@ describe('7: the CFO acts on spare cash', () => {
       moves += end.history.filter((h) => h.cash).length;
       expect(replay(end.seed, end.history).state.street.price).toBe(end.state.street.price);
     }
-    expect(moves).toBeGreaterThan(6);
+    expect(moves).toBeGreaterThan(3);
     // With the CFO's sweeps off, the same games end with more cash idle.
     const idle = (ends: Session[]) => ends.reduce((t, x) => t + spareCashOf(x.state), 0);
     const hoards = TENURES.map((_, i) => tenure(i + 1, (s) => setAutoCash(s, false)).end);

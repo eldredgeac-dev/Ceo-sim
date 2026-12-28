@@ -136,8 +136,8 @@ describe('group presidents', () => {
   });
 
   it('a star in every seat beats a weak one, in sales and margin', () => {
-    const end = (competence: number) => {
-      let s = newCareer(5);
+    const end = (seed: number, competence: number) => {
+      let s = newCareer(seed);
       for (let q = 0; q < 12; q++) {
         s = { ...s, team: { ...s.team, presidents: Object.fromEntries(Object.entries(s.team.presidents!).map(([k, x]) => [k, { ...x, ratings: { ...x.ratings, competence }, style: 'operator' as const }])) } };
         // Same postures for both: each would draft their own.
@@ -147,7 +147,12 @@ describe('group presidents', () => {
       const r = s.records.at(-1)!.income;
       return { revenue: r.revenue, margin: r.adjustedEbitda / r.revenue };
     };
-    const [star, weak] = [end(90), end(35)];
+    // Over several games: in any one, a different program or raid can hide it.
+    const over = (competence: number) => {
+      const xs = Array.from({ length: 8 }, (_, i) => end(5 + i, competence));
+      return { revenue: xs.reduce((t, x) => t + x.revenue, 0), margin: xs.reduce((t, x) => t + x.margin, 0) / xs.length };
+    };
+    const [star, weak] = [over(90), over(35)];
     expect(star.revenue).toBeGreaterThan(1.005 * weak.revenue);
     expect(star.margin).toBeGreaterThan(weak.margin + 0.002);
   });

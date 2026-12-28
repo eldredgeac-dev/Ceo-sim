@@ -105,11 +105,18 @@ export const RIVAL_PROGRESS = { margin: 0.0002, trend: 0.0001 };
  * Standing still loses ground; good programs and good calls more than make it up.
  */
 export const RIVAL_PRESSURE = 0.0016;
+/** Where that settles: the gross margin a business has lost for good once it has been yours for a few years. */
+export const PRESSURE_SETTLED = 10 * RIVAL_PRESSURE;
 
-/** Add that pressure to your quarter. */
+/** Add that pressure to your quarter. Everyone sees it coming, so next quarter's plan carries it too. */
 export function addPressure(d: Decisions, state: CompanyState): void {
   const x = ((d.extras ??= {}).units ??= {});
-  for (const u of state.units) if (!u.gone) (x[u.id] ??= {}).margin = (x[u.id]!.margin ?? 0) - RIVAL_PRESSURE;
+  d.extras.pressure = {};
+  for (const u of state.units) {
+    if (u.gone) continue;
+    (x[u.id] ??= {}).margin = (x[u.id]!.margin ?? 0) - RIVAL_PRESSURE;
+    d.extras.pressure[u.id] = RIVAL_PRESSURE;
+  }
 }
 
 export type RivalMoveKind =

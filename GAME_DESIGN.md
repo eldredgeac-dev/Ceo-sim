@@ -584,6 +584,9 @@ you see include it. Replays are exact.
 ## 10. The Street
 
 - **Consensus and guidance:** consensus anchors on your guidance, adjusted for your credibility. A guide below the analysts' own model is followed at least 70% of the way down, whoever gives it. Sandbagging makes beats easier but lowers your valuation multiple over time.
+- **Trust is part of the P/E, and sinks in slowly.** Each 10 points of credibility below 80 takes about half a turn off EV/EBITDA. Half of
+  any change reaches the price in the quarter it happens, half of the rest in the next (`credibilityNotice`), so a habit of calling it right
+  is worth far more than one good or bad quarter.
 - **Guidance (Dec 2026 playtest change):** the analyst Q&A and the tone choice are **switched off** (`CALL_QA = false` in
   `game/call.ts`). In play, the answers moved the stock more than the quarter's real decisions did, so results felt random.
   Each quarter now ends on a **guidance screen** (`game/guidance.ts`) that gives you the data to guide from:
@@ -605,7 +608,7 @@ you see include it. Replays are exact.
     cushion can be a Stretch.
   - **A guide that says something true earns trust.** Raise above your habit and deliver, or cut and see the quarter come in
     under what the Street expected, and you win half of the credibility you're missing. Cut before a quarter that was
-    fine and the false alarm costs 30% of what you have. The same guide every quarter tells the Street nothing and
+    fine and the false alarm costs 35% of what you have. The same guide every quarter tells the Street nothing and
     earns neither, so the CFO's read is worth using. Each option shows what it puts at stake, and the next results say how
     it turned out.
   - **A miss costs what was yours** (`missShare` in `engine/street.ts`). The penalty scales with your surprise less the rivals' average that
@@ -1034,6 +1037,21 @@ From the full report (300 games a player, the same seeds):
   beats the closest fixed rule in 53.7% of games and no programs in 58.3% (both should be 60%), the closest fixed people plan in 49%
   (should be 50%), and rivals return 10.0% a year at the median (just over the top of 7–10%). Still out: careful play's median edge, +5.4
   points a year (target 2 to 4), and the CFO's read against always guiding low (53.7%).
+
+### Balance pass (Dec 2026)
+
+- **Rivals bet on end markets too** (§5.4), with ordinary judgment. Measured alone over the same 1,000 games, before anything else changed:
+  careful play's median edge fell from 5.4 to 4.4 points a year, so the bets explain about 70% of the 1.4 points it was over its target.
+  Autopilot went from +0.2 to −0.7.
+- **Rivals press on your margins** (§3a). Their own improvement was cut to make room, so their returns stay in range.
+- **Programs.** The strongest ones were trimmed: pricing, lean, automation, the cost reset and bolt-ons. Each row of the list leads with its
+  payoff in EPS, so the gap between a good and a poor pick is there to be read.
+- **The CFO's read.** Trust is worth more in the P/E but sinks in over a few quarters (§10). A warning that comes true wins back half the
+  credibility you're missing, and a guide cut costs the stock a little less, so calling it right pays.
+- **Smaller changes.** Fix costs more, and wins nothing further after two years. Investing in culture costs 1.1% of revenue. Whole companies
+  ask a slightly lower premium and bring slightly more savings, to make up for the pressure on margins.
+- **Test players.** The careful player now picks programs from the list, as you would; and "no programs" now stops the COO from running any.
+@@RESULT@@
 
 ## 17. Open questions
 - Working title: *The Street*, *Beat & Raise* or *Consensus*?
