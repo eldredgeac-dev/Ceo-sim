@@ -1,8 +1,9 @@
 /**
  * You against your rivals (design doc §3b): the same quarter's growth, margin and EPS for you and for the
- * three rivals' average. A recession cuts everyone's EPS; the gap is what says how you ran the company.
+ * three rivals' average. Growth is organic, so nobody buys their way ahead. A recession cuts everyone's EPS; the gap is what says how you ran the company.
  */
 import type { PeriodPoint } from '../engine/types';
+import { organicGrowth } from '../engine/bridge';
 import { mean } from '../engine/metrics';
 import { operatingProfit } from './ledger';
 import { pctDelta, points, ptsDelta } from './format';
@@ -45,11 +46,11 @@ export function peerView(s: Session): PeerView | null {
     return now && ago ? [{ now, ago }] : [];
   });
   if (!mine.ago || !theirs.length) return null;
-  const growth = (p: { now: PeriodPoint; ago: PeriodPoint }) => p.now.revenue / p.ago.revenue - 1;
+  const growth = (p: { now: PeriodPoint; ago: PeriodPoint }) => organicGrowth(p.ago, p.now).organic;
   const margin = (p: PeriodPoint) => operatingProfit(p) / p.revenue;
   const change = (p: { now: PeriodPoint; ago: PeriodPoint }) => margin(p.now) - margin(p.ago);
   const rows = [
-    row('sales', 'Sales growth', growth(mine), mean(theirs.map(growth)), pctDelta),
+    row('sales', 'Organic growth', growth(mine), mean(theirs.map(growth)), pctDelta),
     row('margin', 'Margin change', change(mine), mean(theirs.map(change)), ptsDelta),
   ];
   // The rivals' average EPS, then and now: one rival near zero can't swamp the average.

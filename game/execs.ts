@@ -10,6 +10,7 @@
  * poaching, clashes, direct effects on the business) and workforce.ts (the effects land there).
  * Deterministic: every draw comes from the seed.
  */
+import { momentum, stockCandidates, stockPoaching } from './stock';
 import { Rng } from '../engine/rng';
 import { clamp } from '../engine/metrics';
 import { PEOPLE } from './people';
@@ -332,13 +333,15 @@ export function market(s: Session, role: Role): Exec[] {
   rng.next();
   const taken = new Set([...ROLES.map((r) => s.team.seats[r].name), ...s.team.alumni.map((a) => a.exec.name)]);
   const assess = assessWidth(seat(s, 'chro').ratings.competence);
+  // Good people join companies whose stock is going somewhere.
+  const pull = stockCandidates(momentum(s));
   const out: Exec[] = [];
   for (let i = 0; i < ARCHETYPES.length; i++) {
     const a = ARCHETYPES[i]!;
     let name = '';
     for (let k = 0; k < 20 && (!name || taken.has(name)); k++) name = `${FIRST[Math.floor(rng.next() * FIRST.length)]} ${LAST[Math.floor(rng.next() * LAST.length)]}`;
     taken.add(name);
-    const ratings = { competence: rating(rng, a.competence, a.sd), leadership: rating(rng, 60, 15), integrity: rating(rng, 64, 15), street: rating(rng, a.competence - 6, 14) };
+    const ratings = { competence: rating(rng, a.competence + pull, a.sd), leadership: rating(rng, 60, 15), integrity: rating(rng, 64, 15), street: rating(rng, a.competence - 6, 14) };
     out.push(
       makeExec({
         id: `${s.quarter}-${role}-${i}`,
@@ -463,11 +466,12 @@ export function feuds(t: Team, quarter: number): Clash[] {
 export const CLASH_MORALE = 3;
 
 /** The odds a rival hires this exec away this quarter: unhappy high performers go. */
-export function poachChance(e: Exec): number {
+/** Odds a rival hires them away this quarter; `pull` is how the stock changes it (stock.ts). */
+export function poachChance(e: Exec, pull = 1): number {
   if (e.interim || e.ratings.competence < 60 || e.loyalty >= 50) return 0;
   const base = 0.05 + 0.008 * (50 - e.loyalty);
   const trait = hasTrait(e, 'poachable') ? 2 : hasTrait(e, 'loyal') ? 0.25 : 1;
-  return clamp(base * trait * (e.ratings.competence >= 80 ? 1.4 : 1), 0, 0.6);
+  return clamp(pull * base * trait * (e.ratings.competence >= 80 ? 1.4 : 1), 0, 0.6);
 }
 
 /** Loyalty below this and the exec's name is on rival shortlists (shown on the Team tab). */
@@ -671,7 +675,7 @@ export function closeTeam(s: Session, cards: { recs?: Rec[]; choice: string | nu
   for (const role of ROLES) {
     const e = seats[role];
     if (e.interim || o.fire.includes(role) || o.hire[role] || e.since >= q) continue;
-    const p = poachChance(e);
+    const p = poachChance(e, stockPoaching(momentum(s)));
     if (p <= 0 || uniformOf(`${s.seed}|poach|${q}|${role}|${e.id}`) >= p) continue;
     const rival = RIVAL_POACHERS[Math.floor(uniformOf(`${s.seed}|poacher|${q}|${role}`) * RIVAL_POACHERS.length)]!;
     t.news.push({ quarter: q + 1, role, kind: 'poached', text: `${e.name}, your ${ROLE_INFO[role].title}, left for a rival`, move: departureMove(e, false), credibility: role === 'cfo' ? -0.03 : 0 });

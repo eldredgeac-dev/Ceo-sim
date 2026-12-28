@@ -98,7 +98,6 @@ export const PEOPLE_EVENTS: Record<string, EventDef> = {
       } else if (choice === 'pr') {
         add(fx, 'opex', amt(fx.s, 4));
         morale(fx, -1);
-        add(fx, 'sentiment', 0.003);
       } else {
         morale(fx, -3);
         for (const d of ['sales', 'rnd', 'it'] as DivId[]) talent(fx, d, -0.01);
@@ -320,7 +319,6 @@ export const PEOPLE_EVENTS: Record<string, EventDef> = {
       } else if (choice === 'contest') later(fx, 'materialWeakness', 2, 0.5);
       else {
         add(fx, 'credibility', -0.05);
-        add(fx, 'sentiment', -0.02);
         people(fx, 'controls', 0.05);
       }
     },
@@ -334,7 +332,6 @@ export const PEOPLE_CONSEQUENCES: Record<string, ConsequenceDef> = {
     apply: (fx: Fx, n) => {
       if (!n.fired) return;
       add(fx, 'credibility', -0.08);
-      add(fx, 'sentiment', -0.035);
       people(fx, 'controls', 0.05);
     },
   },

@@ -3,10 +3,10 @@
  * The maths is engine/bridge.ts. Here the bars are rounded so that what you read also adds up.
  */
 import { unitDef } from './units';
-import { epsBridge, revenueBridge, type EpsBarId, type SourceKind } from '../engine/bridge';
+import { epsBridge, grossProfit, revenueBridge, specialItems, type EpsBarId, type RevenueBridge, type SourceKind, type SpecialId } from '../engine/bridge';
 import type { PeriodPoint } from '../engine/types';
 import { COMPANY, type Session } from './session';
-import { quarterTag } from './format';
+import { money, moneyDelta, pct, pctDelta, quarterTag } from './format';
 
 export type BridgePeriod = 'quarter' | 'year' | 'tenure';
 export const PERIODS: { id: BridgePeriod; label: string }[] = [
@@ -54,6 +54,8 @@ export interface BridgeRow {
   label: string;
   value: number;
   kind?: SourceKind;
+  /** What was behind the bar, in a line. */
+  note?: string;
 }
 
 export interface Bridge {
@@ -66,7 +68,7 @@ export interface Bridge {
 
 const EPS_LABEL: Record<EpsBarId, string> = {
   volume: 'Volume',
-  acquisitions: 'Acquisitions',
+  acquisitions: 'Deals and exits',
   price: 'Price',
   grossMargin: 'Gross margin',
   sga: 'SG&A',
@@ -74,7 +76,7 @@ const EPS_LABEL: Record<EpsBarId, string> = {
   interest: 'Interest',
   tax: 'Tax rate',
   shares: 'Share count',
-  oneTime: 'One-time items',
+  oneTime: 'One-off costs',
 };
 
 export interface EpsView extends Bridge {
@@ -84,8 +86,6 @@ export interface EpsView extends Bridge {
   other: number;
   buybacks: number;
   dilution: number;
-  /** Adjusted EPS at the end, for the note on what reported EPS includes. */
-  adjusted: number;
   /** One sentence on where the change came from. */
   story: string;
 }
@@ -93,15 +93,52 @@ export interface EpsView extends Bridge {
 const cents = (x: number) => Math.round(x * 100) / 100;
 const usd = (x: number) => `$${Math.abs(x).toFixed(2)}`;
 
+const listUnits = (rows: { label: string; x: number }[], fmt: (x: number) => string) => rows.map((r) => `${r.label} ${fmt(r.x)}`).join(', ');
+
+/** What drove each bar, from the two quarters themselves. */
+function epsNotes(e: BridgeEnds, rev: RevenueBridge): Record<EpsBarId, string> {
+  const { from: a, to: b } = e;
+  const unit = (id: string, p: PeriodPoint) => p.units.find((u) => u.id === id);
+  // The units that moved most, in the direction of the whole and against it.
+  const movers = (of: (u: RevenueBridge['units'][number]) => number) =>
+    rev.units
+      .filter((u) => u.from > 0 && u.to > 0)
+      .map((u) => ({ label: unitShort(u.id), x: of(u) / u.from }))
+      .filter((r) => Math.abs(r.x) >= 0.0005)
+      .sort((x, y) => Math.abs(y.x) - Math.abs(x.x))
+      .slice(0, 3);
+  const opened = b.units.filter((u) => u.revenue > 0 && !(unit(u.id, a)?.revenue ?? 0)).map((u) => unitShort(u.id));
+  const [v, p] = [movers((u) => u.volume), movers((u) => u.price)];
+  const bought = rev.units.filter((u) => u.acquisitions > 0.5);
+  const left = rev.units.filter((u) => u.acquisitions < -0.5);
+  const gm = (x: PeriodPoint) => pct(grossProfit(x) / x.revenue, 1);
+  const spend = (x: number, y: number) => `${money(y)}, ${Math.round(x) === Math.round(y) ? 'about the same' : `${y > x ? 'up' : 'down'} from ${money(x)}`}`;
+  const shares = b.shares / a.shares - 1;
+  const withDeals = bought.length ? ' That includes the businesses you bought, which the Deals bar counts.' : '';
+  return {
+    volume: `Units sold${v.length ? `: ${listUnits(v, (x) => pctDelta(x))}` : ' held level'}.${opened.length ? ` ${opened.join(' and ')} opened.` : ''}`,
+    price: p.length ? `${listUnits(p, (x) => pctDelta(x))}.` : 'Prices held.',
+    acquisitions: [...bought.map((u) => `${unitShort(u.id)} bought ${moneyDelta(u.acquisitions).slice(1)} of sales`), ...left.map((u) => `${unitShort(u.id)} took ${money(-u.acquisitions)} of sales with it`)].join('. ') + (bought.length + left.length ? '. This is what those sales earn, before interest.' : ''),
+    grossMargin: `Input costs, plant efficiency and mix. Gross margin went from ${gm(a)} to ${gm(b)}, price included.`,
+    sga: `Selling and overhead: ${spend(a.sga, b.sga)}.${withDeals}`,
+    rd: `${spend(a.rd, b.rd)}.${withDeals}${b.rd > a.rd && !withDeals ? ' It cuts EPS now and pays off later.' : ''}`,
+    interest: `Net interest: ${spend(a.interest, b.interest)}.${b.interest > a.interest && bought.length ? ' Some of it pays for the businesses you bought.' : ''}`,
+    tax: pct(a.taxRate, 1) === pct(b.taxRate, 1) ? `Still ${pct(b.taxRate, 1)}.` : `From ${pct(a.taxRate, 1)} to ${pct(b.taxRate, 1)}.`,
+    shares: `${Math.abs(shares) < 0.0005 ? 'No change' : `${pctDelta(Math.abs(shares)).slice(1)} ${shares < 0 ? 'fewer' : 'more'} shares`}`,
+    oneTime: 'Costs of this quarter’s choices that shouldn’t repeat.',
+  };
+}
+
 export function epsView(s: Session, period: BridgePeriod): EpsView {
   const e = bridgeEnds(s, period);
-  const b = epsBridge(e.from, e.to);
+  const b = epsBridge(e.from, e.to, 'adjusted');
+  const notes = epsNotes(e, revenueBridge(e.from, e.to));
   const from = cents(b.from);
   const to = cents(b.to);
   const shown = roundToSum(b.bars.map((x) => x.value), to - from, 0.01);
   const rows: BridgeRow[] = b.bars
-    .map((x, i) => ({ id: x.id, label: EPS_LABEL[x.id], value: shown[i]!, kind: x.kind }))
-    .filter((r) => r.id !== 'acquisitions' || r.value !== 0);
+    .map((x, i) => ({ id: x.id, label: EPS_LABEL[x.id], value: shown[i]!, kind: x.kind, note: notes[x.id] }))
+    .filter((r) => (r.id !== 'acquisitions' && r.id !== 'oneTime') || r.value !== 0);
   const total = (k: SourceKind) => cents(rows.filter((r) => r.kind === k).reduce((a, r) => a + r.value, 0));
   const quality = total('quality');
   const engineering = total('engineering');
@@ -118,7 +155,6 @@ export function epsView(s: Session, period: BridgePeriod): EpsView {
     // The two parts add up to the bar as shown.
     buybacks: cents((rows.find((r) => r.id === 'shares')?.value ?? 0) - cents(b.dilution)),
     dilution: cents(b.dilution),
-    adjusted: e.to.adjustedEps,
     story: epsStory(cents(to - from), quality, engineering, rows),
   };
 }
@@ -126,7 +162,7 @@ export function epsView(s: Session, period: BridgePeriod): EpsView {
 /** Bars in words, as what pulled EPS down and what lifted it. */
 const EPS_WORDS: Record<EpsBarId, [down: string, up: string]> = {
   volume: ['lower volume', 'higher volume'],
-  acquisitions: ['acquisitions', 'acquisitions'],
+  acquisitions: ['the businesses you bought or left', 'the businesses you bought or left'],
   price: ['lower prices', 'higher prices'],
   grossMargin: ['gross margin', 'gross margin'],
   sga: ['SG&A', 'lower SG&A'],
@@ -134,7 +170,7 @@ const EPS_WORDS: Record<EpsBarId, [down: string, up: string]> = {
   interest: ['interest', 'lower interest'],
   tax: ['a higher tax rate', 'a lower tax rate'],
   shares: ['a higher share count', 'a lower share count'],
-  oneTime: ['one-time items', 'one-time items'],
+  oneTime: ['one-off costs', 'fewer one-off costs'],
 };
 
 /** The largest bars in one direction, with their size as shown: one, or two if the second is at least half the first. */
@@ -165,6 +201,42 @@ export interface RevenueView {
   byDriver: Bridge;
   /** Each unit's change by driver ($M). Rows and columns add up. */
   table: { id: string; label: string; volume: number; price: number; acquisitions: number; total: number }[];
+  /** Growth in %, the way 3M reports it: organic (volume and price), then deals and exits, then the total. The last row is the company. */
+  growth: GrowthRow[];
+  /** Whether a business was bought or left in between. */
+  deals: boolean;
+  story: string;
+}
+
+export interface GrowthRow {
+  id: string;
+  label: string;
+  volume: number;
+  price: number;
+  organic: number;
+  deals: number;
+  total: number;
+  /** Opened or left in between: a growth rate says nothing. */
+  note?: 'New' | 'Left';
+}
+
+/** A row's rates in % to a tenth, so that volume + price = organic, and organic + deals = total, as shown. */
+function growthRow(id: string, label: string, from: number, to: number, volume: number, price: number, deals: number): GrowthRow {
+  if (from <= 0) return { id, label, volume: 0, price: 0, organic: 0, deals: 0, total: 0, note: 'New' };
+  const [v, p, d] = roundToSum([volume / from, price / from, deals / from], (to - from) / from, 0.001) as [number, number, number];
+  return { id, label, volume: v, price: p, organic: v + p, deals: d, total: v + p + d, ...(to <= 0 ? { note: 'Left' as const } : {}) };
+}
+
+function salesStory(all: GrowthRow, rows: GrowthRow[], deals: boolean): string {
+  const live = rows.filter((r) => !r.note).sort((a, b) => b.organic - a.organic);
+  const [top, last] = [live[0], live.at(-1)];
+  const flat = Math.abs(all.organic) < 0.0005;
+  const verb = (x: number) => (x > 0 ? 'grew' : 'shrank');
+  const head = deals
+    ? `Sales ${Math.abs(all.total) < 0.0005 ? 'were flat' : `${verb(all.total)} ${pctDelta(Math.abs(all.total)).slice(1)}`}. Without the businesses you bought or left, they ${flat ? 'were flat' : `${verb(all.organic)} ${pctDelta(Math.abs(all.organic)).slice(1)}`}: that is organic growth.`
+    : `Sales ${flat ? 'were flat' : `${verb(all.organic)} ${pctDelta(Math.abs(all.organic)).slice(1)}`}, all of it organic: ${pctDelta(all.volume)} from volume and ${pctDelta(all.price)} from price.`;
+  if (!top || !last || top === last) return head;
+  return `${head} ${top.label} did best (${pctDelta(top.organic)}), ${last.label} worst (${pctDelta(last.organic)}).`;
 }
 
 /** Revenue from one quarter to another: by business unit, by driver, and both at once ($M). */
@@ -180,6 +252,9 @@ export function revenueView(s: Session, period: BridgePeriod): RevenueView {
   });
   const sum = (k: 'volume' | 'price' | 'acquisitions') => table.reduce((a, r) => a + r[k], 0);
   const ends = { from, to, fromLabel: e.fromLabel, toLabel: e.toLabel };
+  const growth = b.units.filter((u) => u.from > 0 || u.to > 0).map((u) => growthRow(u.id, unitShort(u.id), u.from, u.to, u.volume, u.price, u.acquisitions));
+  const all = growthRow('all', 'Company', b.from, b.to, b.volume, b.price, b.acquisitions);
+  const deals = b.units.some((u) => Math.abs(u.acquisitions) > 0.5);
   return {
     byUnit: { ...ends, rows: table.map((r) => ({ id: r.id, label: r.label, value: r.total })) },
     byDriver: {
@@ -187,9 +262,39 @@ export function revenueView(s: Session, period: BridgePeriod): RevenueView {
       rows: [
         { id: 'volume', label: 'Volume', value: sum('volume') },
         { id: 'price', label: 'Price', value: sum('price') },
-        { id: 'acquisitions', label: 'Acquisitions', value: sum('acquisitions') },
+        ...(deals ? [{ id: 'acquisitions', label: 'Deals and exits', value: sum('acquisitions') }] : []),
       ],
     },
     table,
+    growth: [...growth, all],
+    deals,
+    story: salesStory(all, growth, deals),
   };
+}
+
+const SPECIAL: Record<SpecialId, [label: string, note: string]> = {
+  deal: ['Deal costs', 'Bankers, lawyers and claims that came with a business.'],
+  integration: ['Integration costs', 'Folding in the businesses you bought.'],
+  exit: ['Exit costs', 'Splitting off a business and cutting what it leaves behind.'],
+  amortization: ['Amortization', 'Bought customer lists, patents and brands, written down over 10 years. No cash goes out.'],
+  gain: ['Gain on a sale', 'What a business sold for above its value on the books. Taken out: it won’t repeat.'],
+  restructuring: ['Restructuring', 'Severance and closing costs.'],
+  legal: ['Legal and other charges', 'Settlements, recalls and other one-time charges.'],
+  impairment: ['Goodwill write-off', 'A deal that isn’t worth what you paid. No cash goes out.'],
+};
+
+export interface GaapView extends Bridge {
+  /** The same two numbers a year ago, when there are records of it. */
+  ago?: { gaap: number; adjusted: number };
+}
+
+/** The latest quarter's EPS as reported under GAAP, and each special item on the way to adjusted EPS. */
+export function gaapView(s: Session): GaapView {
+  const r = s.records.at(-1)!;
+  const [from, to] = [cents(r.point.eps), cents(r.point.adjustedEps)];
+  const items = specialItems(r.income, r.point);
+  const shown = roundToSum(items.map((x) => x.perShare), to - from, 0.01);
+  const rows = items.map((x, i) => ({ id: x.id, label: SPECIAL[x.id][0], value: shown[i]!, note: SPECIAL[x.id][1] })).filter((x) => x.value !== 0);
+  const then = s.records.at(-5);
+  return { from, to, fromLabel: 'Reported (GAAP)', toLabel: 'Adjusted', rows, ...(then ? { ago: { gaap: cents(then.point.eps), adjusted: cents(then.point.adjustedEps) } } : {}) };
 }

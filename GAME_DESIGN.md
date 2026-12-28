@@ -12,7 +12,7 @@ You build a career as a CEO. At each company you run things quarter by quarter: 
 
 1. **Quick by default, deep on demand.** A quarter takes about 1–2 minutes and asks for at most 3–5 decisions. Every system has a sensible default run by your executive, and you step in only where you want to.
 2. **Every decision is a trade-off.** Good decisions never feel free: beat now vs. invest for later, buyback vs. M&A, retention grants vs. dilution, cost cuts vs. morale.
-3. **Cause and effect are always explained.** After every quarter, two results screens (§3b) say how the business did, whether your decisions are paying off, and what the stock did about it. This prevents a pile of numbers with no story.
+3. **Cause and effect are always explained.** After every quarter, three results screens (§3b) say what drove growth, how the business did, and what your decisions did to it. The stock comes last. This prevents a pile of numbers with no story.
 4. **Complexity unlocks with scale.** A small company has few systems turned on. More appear as you grow (see §3).
 5. **Readable on a phone.** Lesson from the WWI playtest: big cards, one decision per screen, no fiddly controls.
 
@@ -100,18 +100,23 @@ One chain, every quarter, with the same choices at each step. All of it comes fr
 (`game/ledger.ts`): the game is replayed without each choice (cards, programs, unit postures, the people plan, the team,
 guidance), and the difference is kept for every quarter of the tenure as revenue and the lines of EPS.
 
-**The results are two screens**, business first, because the stock follows the fundamentals (`game/results.ts`,
-`app/src/screens/Results.tsx`). They replaced five.
-- **How the business did:** sales (from volume, price and deals), margins and EPS, then what comes next: orders, the sales and R&D
+**The results are three screens**, business first, because the stock follows the fundamentals (`game/results.ts`, `game/bridges.ts`,
+`app/src/screens/Results.tsx`, `Bridges.tsx`).
+- **What drove growth** opens the results: large waterfalls for adjusted EPS and for sales, against last year, last quarter or your tenure,
+  with a note on what was behind each bar. Growth by unit is split into **organic** (volume and price) and **deals and exits**, and the
+  screen ends with the special items between reported (GAAP) and adjusted EPS (§7.3).
+- **How the business did:** sales (from volume, price and deals), margins, EPS and free cash flow, then what comes next: orders, the sales and R&D
   pipelines, and morale. Each has two comparisons: **last year**, and **your effect**, which is today's number less the same game
   with no choices made. Then each unit, and up to two warnings from the scoreboard, plus any unit whose margin fell 3 points in a
   year. The stock isn't mentioned.
-- **Against your rivals** (`game/peers.ts`), on both screens: your sales growth, change in operating margin and EPS growth against the
+- **Against your rivals** (`game/peers.ts`), on both screens: your organic growth, change in operating margin and EPS growth against the
   three rivals' average, and the gap in points, taken from the figures shown. A recession cuts everyone; the gap is how you ran the
   company. The stock panel adds the stock's own move. EPS growth is left out when last year's EPS was under $0.10.
 - **Are your decisions paying off?** EPS with no choices, your choices, and EPS as reported. Then every choice, sorted by what was
   measured: **paying off** (EPS so far is up), **not paid back yet** (down so far, but still being built or now adding), **costing
-  you**, or **little effect**. Each shows its EPS so far and this quarter, and the other numbers it moves most. A program also
+  you**, or **little effect**. Each shows what it did to **sales, gross margin,
+  operating margin, EPS and cash**, this quarter and so far, never to the stock. Guidance, the call and Investor Day aren't listed: they move
+  the P/E, not the business. Up to two older choices stay while they still move EPS by 1.5 cents a quarter. A program also
   shows its **plan** (below). A choice that moved **credibility** by 3 points or more says why (`credibilityWhy` in `game/recap.ts`): the
   quarter that did it, and what would have happened without the choice.
   Under the list, **How that adds up** splits this quarter's total into the choices on the screen, **older choices** (a year or more
@@ -120,8 +125,8 @@ guidance), and the difference is kept for every quarter of the tenure as revenue
   pay back.
 - **Every change in credibility is named with its cause** (`game/credibility.ts`), in points that add up to the change: "Litigation reserve
   −10". It shows on the guidance screen and in the stock panel.
-- **The stock comes last,** in one panel: the move, and how much came from EPS and from the P/E. Every cause (2 below), and what your
-  guidance and Investor Day targets did, are one tap away.
+- **The stock comes last,** in one panel: EPS did this, the P/E did this, and why (`priceStory` in `game/explain.ts`), then your P/E against
+  the rivals'. The P/E by cause, the rivals and credibility are one tap away.
 - The execs' forecasts against what happened are on the Team tab.
 
 **1. "How your choices built EPS"** (`game/choices.ts`, `app/src/screens/Choices.tsx`), on the Company tab under "Where growth came from".
@@ -139,21 +144,17 @@ date. Each choice has its own bar.
 
 **2. "What moved the stock"** is **price = EPS × P/E** (`splitPrice` in `engine/attribution.ts`), on the last four quarters'
 adjusted EPS. The move splits in logs into an EPS part and a P/E part, so the two add up exactly.
-- The **headline** in the stock panel sets your stock against the rivals' average, then says what made the gap (`moveStory` in
-  `game/explain.ts`): the biggest cause on the gap's side, then the biggest the other way. The causes are your choices in EPS (together,
-  naming the biggest), each P/E bar about you, **the rivals' own moves** (what their stocks did beyond the market you share), the market only
-  you felt, and luck (together). They add up exactly to the gap, in a table under "Every cause, bar by bar".
-  **When luck or the market is biggest** but something you or the rivals did is at least two-thirds as big, that leads ("luck aside"), and the
-  bigger one follows with its number. Otherwise luck leads, because it's true. Bot check: luck leads in under 20% of deliberate quarters (15% when
-  built, over 480; it was about 40%), the market in under 10%.
+- **Only big moves re-rate the P/E:** buying or selling a business, Investor Day targets, a dividend change, a credit rating change
+  (`creditMove`), and a big program that works or fails (`programRerating`: it costs over 0.6% of a year's sales). They fade by a tenth a quarter
+  (`ratingPersistence`). Ordinary cards move the stock only through the business. A takeover rumor and a missed public promise still count.
+- **Beats, guidance and executive changes still move it, at half (executives a quarter) of what they did.**
 - **A reaction to you that wears off is yours.** Nearly all of a quarter's sentiment fades in the next one. The part that began with your
-  results, guidance, team or news now fades inside those bars (`faded`), not in sentiment and luck. The balance report's split is unchanged.
-- **The market comes in two bars,** in EPS and in the P/E: what moved the rivals' stocks too, and what only you felt. The shared bar is never
-  in the headline, because it says nothing about you. The rivals' own luck stays out of your bars.
+  results, guidance, team or big moves fades inside those bars (`faded`), not in sentiment and luck. The balance report's split is unchanged.
+- **The market comes in two bars** in the P/E: what moved the rivals' stocks too, and what only you felt. They read "Sector" and
+  "only you".
 - The **EPS part** uses the bars above: trailing EPS changes by this quarter less the same quarter last year.
-- **News from your choices** gets its own P/E bar in the quarters that have some: how you answered an activist, a recall, a promise that
-  came due. A takeover rumor you left alone, and its fading, stay in sentiment and luck. The balance report still counts all news there.
-- The **P/E part** has six causes: growth outlook; credibility and guidance; Investor Day (§10); EPS quality; market and rates (not you);
+- **Your big moves** get their own P/E bar in the quarters that have some. A takeover rumor you left alone stays in sentiment and luck.
+- The **P/E part** has these causes: growth outlook; your big moves; a deal and how you paid; your credit rating; credibility and guidance; Investor Day (§10); EPS quality; market and rates (not you);
   sentiment and luck (not you). Tap one for what is inside.
 
 **3. The mark of each choice** (Company tab): per unit and company-wide, what each choice has added since you made it to
@@ -249,15 +250,16 @@ Still to come: market share per unit.
 
 ### 5.2 Growth attribution (as built)
 
-The Company tab opens **Where growth came from**, with a toggle: against last
+The first results screen and the Company tab show **What drove growth**, with a toggle: against last
 quarter, the same quarter last year, or tenure to date (the quarter before you took over).
 
-- **EPS bridge** (`engine/bridge.ts`): a waterfall in reported EPS with bars for volume, acquisitions, price, gross margin, SG&A,
-  R&D, interest, tax rate, share count (buybacks net of stock-comp dilution, both shown) and one-time items. The bars add up
+- **EPS bridge** (`engine/bridge.ts`): a waterfall in adjusted EPS with bars for volume, deals and exits, price, gross margin, SG&A,
+  R&D, interest, tax rate, share count (buybacks net of stock-comp dilution, both shown) and one-off costs. The deals bar is what bought (or sold) sales
+  earn at the unit's own margins, and the other bars leave that out. The bars add up
   exactly, and the cents on screen are rounded so they add up too. Order matters in any bridge: volume is
   valued at the old gross margin, price drops straight through, and the gross-margin bar is what is left (input costs,
   productivity, unit mix, plant depreciation). Tax, then shares, then one-timers come after operations.
-- **Labels:** volume, price, gross margin and SG&A are *quality*. Tax, share count and one-time items are *financial
+- **Labels:** volume, price, gross margin and SG&A are *quality*. Tax, share count and one-off costs are *financial
   engineering*. R&D, interest and acquisitions are neither.
 - **Revenue bridge:** one waterfall by unit, one by driver (volume, price, acquisitions), and a table of both.
 - **Tax** now varies a little each quarter, and a finance card offers a patent structure that cuts the rate by about 3 points,
@@ -402,6 +404,10 @@ The Street reacts to the deal and the financing separately ("good asset, bad pri
   higher odds of a goodwill write-off five quarters after it closes. A write-off is a one-time charge, outside adjusted EPS.
 - The **meter** is on the Strategy screen and on deal cards, where it shows the load with this deal and what going over costs.
 - One deal a year fits an ordinary team. Three in a year usually hurt.
+
+**Adjusted numbers (`specialItems` in `engine/bridge.ts`, `gaapView` in `game/bridges.ts`), the way 3M reports:** adjusted EPS leaves out deal
+costs, integration costs, exit costs, amortization of what a deal bought (35% of goodwill, written down over 40 quarters),
+gains on sales, restructuring, legal charges and write-offs. The bridge from GAAP adds up to the cent.
 
 **As built (M7, `game/mna.ts`, screen `Deal.tsx`):**
 - **Offers** come in Q2 to Q4, never in a review quarter, from Year 1 Q3 to two quarters before your last: 1 to 3 tuck-ins a
@@ -565,7 +571,7 @@ marks autopilot calls with the exec who made them.
   - The question bank stays in the code for a later redesign of the call.
 - **Earnings call as built in M2 (switched off for now):**
   - **Prepared remarks:** the quarter's numbers against the Street, then next quarter's guide (*stretch* 3% over plan, *to plan*, *conservative* with the usual ~3.6% cushion, or *sandbag* 9% under) and a tone (*confident*, *balanced*, *cautious*). Each guide option shows how the Street will read it (raise, hold or cut) before you commit.
-  - **How the Street reads the guide:** analysts anchor on your habit: they expect your plan less the cushion you usually keep, learned over your last few calls. The usual cushion is a hold, whatever its size. More than 2% above that is a raise and more than 2% below is a cut. The reaction is about 2–3× the weight of the EPS surprise, scaled by credibility; cuts hit harder than raises help, and misses harder than beats. Calibrated to an EPS beat ≈ +1%, beat-and-raise ≈ +4%, miss-and-cut −5% to −10%, ~76% beat rate (BENCHMARKS.md).
+  - **How the Street reads the guide:** analysts anchor on your habit: they expect your plan less the cushion you usually keep, learned over your last few calls. The usual cushion is a hold, whatever its size. More than 2% above that is a raise and more than 2% below is a cut. The reaction is about 2–3× the weight of the EPS surprise, scaled by credibility; cuts hit harder than raises help, and misses harder than beats. Calibrated to an EPS beat ≈ +0.5%, beat-and-raise ≈ +2%, miss-and-cut −2.5% to −5%, half the research values since the December 2026 rework, ~76% beat rate (BENCHMARKS.md).
   - **Q&A:** 2–3 named analysts, each a personality: Priya Shah (the skeptic: rewards candor, punishes spin), Tom Becker (the perma-bull: runs with a good story) and Elena Ruiz (the sector specialist: knows your plants, prices and rivals). Questions are chosen by what actually happened: a miss, a guide cut or raise, revenue or margin slips, a rival's price cut or win, leverage, a running initiative, a consequence that just came back, demand, the macro, the peer group, plus everyday questions. None repeats within 4 quarters, and the sandbagging question needs 3 quarters of big beats first. Each has 2–3 answers: **candid** (credibility up, the stock may dip), **spin** (lifts the stock today; costs credibility if the Street catches it next quarter) and **promise a target** (pops the stock; the promise goes into the consequence queue and comes due on a named quarter's results: kept raises credibility, broken drops it hard).
   - **Credibility** is a visible 0–100 score with a letter grade. It moves on beats and misses against your own guide (a beat of more than 5% earns only a quarter as much: the guide was a lowball), the call's tone and answers, and promises kept or broken. It scales how much the Street believes your guide. A first-quarter miss costs a new CEO half. Above 85, gains count for about a third and a tenth of the excess fades each quarter, so a top score needs upkeep.
   - **Sandbagging habit:** the Street tracks your average beat over your own guidance. A habit above the usual cushion lowers your valuation multiple (shown on the Street tab as the sandbagging discount).
@@ -584,6 +590,12 @@ marks autopilot calls with the exec who made them.
   - The second Investor Day of a five-year tenure falls in its last year, so you are judged on the first year of the plan
     at a third of the stakes. Leave the day blank and your CFO sets one safe target.
   - It has its own bar in "What moved the stock". It replaced the old one-year margin-promise card.
+- **Valuation (`game/valuation.ts`, top of the Street tab):** your P/E, the rivals' average and the sector, and a **fair P/E**: the rivals' P/E moved by what
+  the Street now pays for each point of expected EPS growth (PEG-style). A line and a table say why you trade above or below the rivals: growth, margin,
+  mix and targets, credibility, debt, everything else. They add up to the gap.
+- **What the stock does to the company (`game/stock.ts`, Street tab):** a falling stock costs morale (up to 8 points; a rise adds up to 6) and puts
+  grants under water. A good year against the rivals makes hiring faster, brings better candidates and keeps headhunters away. Lagging them raises
+  investor pressure, and with it the odds of an activist. New shares sell at a smaller discount when the stock is strong, so deals in stock cost less.
 - **EPS quality:** the Street splits each year's adjusted EPS growth into operations and financial engineering (§5.2). From 40%
   engineered it starts to discount, fully by 75%: 5% growth that is all buybacks and tax costs half a turn. It shows as
   "Low-quality EPS" in "What moved the stock" and on the Street tab, and once half the growth is engineered an analyst asks about it.
@@ -899,7 +911,7 @@ From the full report (300 games a player, the same seeds):
 
 ### Feel pass before M6 (Dec 2026)
 
-- You against the rivals on both results screens and in the headline (§3b), fairer credibility (§10), every credibility change named, a
+- You against the rivals on the results screens (§3b), fairer credibility (§10), every credibility change named, a
   tenure review that explains the job (§3c), clashes settled after 2 quarters (§9.1).
 - Doing nothing is an answer in the row with the rest on every decision card, with one confirm button. The guidance button names your
   guide and stays in reach.
@@ -907,6 +919,14 @@ From the full report (300 games a player, the same seeds):
   (`RIVAL_PROGRESS`).
 - **Known limits:** guiding on the CFO's read is worth less than before, because a miss the rivals share costs less: about 0.9 points a year
   over always guiding conservatively (was 1.3, over 240 games). Luck was still the biggest bar the headline named in about 4 quarters of 10 (fixed since: §3b).
+
+### Business first, build 1 of 5 (Dec 2026)
+
+- From Alex's notes (docs/PLAYTEST.md): three results screens led by the growth waterfall, each choice measured on the business, only big
+  moves re-rate the P/E (§3b), adjusted numbers for deals (§7.3), and the valuation panel and stock feedback (§10).
+- **Balance:** 67 of 69 checks pass, two new misses. Careful play beats the rivals by 4.6 points a year (target 2 to 4; it wins 64% of games, in
+  range), and the CHRO's default people plan now beats every other fixed rule. Left for the build that reworks pay and staffing.
+- Saves from before (format 14) don't carry over mid-game: the accounting and the Street changed. Finished reviews still open.
 
 ## 17. Open questions
 - Working title: *The Street*, *Beat & Raise* or *Consensus*?

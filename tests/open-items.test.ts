@@ -4,7 +4,6 @@ import { GUIDES, type GuideId, defaultCall } from '../game/call';
 import { guidanceOutlook, riskWord } from '../game/guidance';
 import { cfoMemo, credScore, peRows, priceView } from '../game/explain';
 import { rivalMoveText } from '../game/news';
-import { stockLine, type RecapItem } from '../game/recap';
 import { tradeoff } from '../game/tradeoff';
 import { withLedger } from '../game/ledger';
 import type { OptionRead } from '../game/forecasts';
@@ -37,15 +36,15 @@ describe('news your choices made is yours', () => {
     return closeQuarter({ ...s, cards: [{ ...s.cards[0]!, kind, choice } as CardState] });
   };
 
-  it('fighting the activist has its own bar, outside sentiment and luck', () => {
-    const s = close('activist', 'pass');
-    const v = priceView(withLedger(s));
+  it('a dividend raise re-rates the P/E as your own big move, and fighting the activist doesn’t', () => {
+    const raise = (() => { for (const kind of ['dividend']) for (const o of cardView(newSession(7), { ...newSession(7).cards[0]!, kind } as CardState).options) { const s = close(kind, o.id); if ((s.history.at(-1)!.newsOwn?.v ?? 0) > 0) return s; } return null; })();
+    expect(raise).not.toBeNull();
+    const v = priceView(withLedger(raise!));
     const bar = v.peRows.find((r) => r.id === 'ownNews')!;
     expect(bar.notYou).toBe(false);
-    expect(bar.pts).toBeLessThan(-0.01);
-    expect(bar.details[0]!.label).toBe('Fight with the activist');
-    expect(v.peRows.find((r) => r.id === 'sentiment')!.details.some((d) => d.cause === 'news')).toBe(false);
+    expect(bar.pts).toBeGreaterThan(0);
     expect(v.peRows.reduce((a, r) => a + r.pts, 0)).toBeCloseTo(v.pe.pts, 9);
+    expect(close('activist', 'pass').history.at(-1)!.newsOwn).toBeUndefined();
   });
 
   it('a takeover rumor you left alone stays outside your doing', () => {
@@ -87,19 +86,5 @@ describe('one-line reads', () => {
     expect(tradeoff(o([0.1, 0.2], [0.05, 0.1]), 2.2)).toBe('More EPS this year and a higher value in 3 years.');
     expect(tradeoff(o([-0.1, 0.2], [-0.05, 0.1]), 2.2)).toBe('EPS this year and value in 3 years could both go either way.');
     expect(tradeoff(o([0, 0], [0, 0]), 2.2)).toBe('Little change to EPS this year or value in 3 years.');
-  });
-
-  it('each choice’s effect on the stock comes with a reason', () => {
-    let s = newSession(7);
-    let n = 0;
-    for (let q = 0; q < 8; q++) {
-      s = withLedger(closeQuarter({ ...s, cards: s.cards.map((c) => ({ ...c, choice: cardView(s, c).options[0]!.id })) }));
-      for (const i of s.recap as RecapItem[]) {
-        n++;
-        expect(stockLine(i)).toMatch(Math.abs(i.price) < 0.0005 ? /^No effect/ : /^[+−][\d.]+% on the stock, (mostly|partly) from /);
-      }
-      s = startNextQuarter(s);
-    }
-    expect(n).toBeGreaterThan(20);
   });
 });

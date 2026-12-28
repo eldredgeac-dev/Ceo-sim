@@ -1055,7 +1055,12 @@ p {
 }
 
 .nowrap {
+  flex: none;
+  min-width: auto;
   white-space: nowrap;
+}
+.impact-row > strong:has(> .nowrap) {
+  flex: none;
 }
 
 /* ---------- Core pass 2: strategy, scoreboard, recap ---------- */
@@ -2790,4 +2795,184 @@ tr.is-init td:first-child {
 }
 .scale-note {
   margin: 8px 0 0;
+}
+
+/* ---------- What drove growth: the first results screen ---------- */
+.growth-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+}
+.growth .growth-head h2 {
+  margin: 0;
+  font-size: 17px;
+}
+.growth-big {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.growth-big strong {
+  font-size: 26px;
+  font-weight: 800;
+  margin-right: 8px;
+}
+.growth-big span {
+  font-size: 15px;
+  font-weight: 700;
+}
+.growth-sub {
+  margin: 14px 0 0;
+  font-size: 14px;
+  font-weight: 800;
+}
+.fall.big .bar-row {
+  height: 38px;
+  font-size: 15px;
+}
+.fall.big .fall-bar {
+  top: 9px;
+  height: 20px;
+}
+.fall.big .fall-mark {
+  top: 8px;
+  height: 22px;
+}
+.fall.big .fall-link.through {
+  height: 38px;
+}
+.fall.big .fall-note {
+  margin: -5px 0 7px;
+}
+.table.organic {
+  margin-top: 12px;
+  font-size: 13px;
+}
+.table.organic .sum td {
+  font-weight: 700;
+  border-top: 2px solid var(--row);
+}
+
+/* ---------- Each choice's marks ---------- */
+.mark-grid {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  margin-top: 6px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.mark-grid th {
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--muted);
+}
+.mark-grid th,
+.mark-grid td {
+  padding: 2px 0;
+  text-align: right;
+  white-space: nowrap;
+}
+.mark-grid td {
+  font-weight: 700;
+}
+.mark-grid th:first-child,
+.mark-grid td:first-child {
+  text-align: left;
+  font-weight: 400;
+  color: var(--muted);
+}
+
+/* ---------- Valuation ---------- */
+.val-heads {
+  display: grid;
+  grid-template-columns: repeat(3, auto);
+  justify-content: space-between;
+  gap: 12px;
+}
+.val-heads strong {
+  display: block;
+  font-size: 24px;
+  font-weight: 800;
+}
+.val-row {
+  display: grid;
+  grid-template-columns: 84px 1fr 44px 48px;
+  align-items: center;
+  gap: 8px;
+  height: 28px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.val-row > :nth-child(n + 3) {
+  text-align: right;
+}
+.val-axis {
+  height: auto;
+  min-height: 20px;
+  font-size: 11px;
+  line-height: 1.1;
+  color: var(--muted);
+}
+.val-name {
+  white-space: nowrap;
+}
+.val-row.you .val-name {
+  font-weight: 700;
+}
+.val-track {
+  position: relative;
+  height: 100%;
+}
+.val-bar {
+  position: absolute;
+  top: 7px;
+  height: 14px;
+  left: 0;
+  border-radius: 0 3px 3px 0;
+  background: var(--axis);
+}
+.val-row.you .val-bar {
+  background: var(--brand);
+}
+.val-fair {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: var(--ink);
+}
+.fall.big .fall-note,
+.fall .fall-note {
+  position: relative;
+  z-index: 1;
+  background: var(--card);
+}
+.growth > p.small,
+.valuation > p.small,
+.stock-line ~ p.small {
+  margin: 8px 0 0;
+}
+.growth > h2 {
+  font-size: 17px;
+}
+.growth .src-split {
+  margin-top: 10px;
+}
+.mark-grid th:first-child {
+  width: 15%;
+}
+.mark-grid th:nth-child(2),
+.mark-grid th:last-child {
+  width: 21%;
+}
+.mark-grid th:nth-child(4) {
+  width: 12.5%;
+}
+.val-bars {
+  margin-top: 12px;
+}
+.panel[data-testid='stock-effects'] > p {
+  margin: 0;
+  padding: 10px 0;
 }

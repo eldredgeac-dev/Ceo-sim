@@ -1,4 +1,4 @@
-import type { EpsQuality, PeriodPoint, StreetParams } from './types';
+import type { EpsQuality, IncomeStatement, PeriodPoint, StreetParams } from './types';
 import { clamp } from './metrics';
 
 /**
@@ -25,6 +25,42 @@ export const EPS_BAR_KIND: Record<EpsBarId, SourceKind> = {
   oneTime: 'engineering',
 };
 
+export const grossProfit = (p: PeriodPoint) => p.revenue - p.cogs;
+/** Profit from running the business: before special items, interest and tax. */
+export const operatingProfit = (p: PeriodPoint) => grossProfit(p) - p.depreciation - p.rd - p.sga - p.oneOffOpex;
+
+/** Growth without businesses bought or left: volume and price. New units you opened yourself count. */
+export function organicGrowth(a: PeriodPoint, b: PeriodPoint): { organic: number; deals: number; total: number } {
+  const r = revenueBridge(a, b);
+  const of = (x: number) => (r.from > 0 ? x / r.from : 0);
+  return { organic: of(r.volume + r.price), deals: of(r.acquisitions), total: of(r.to - r.from) };
+}
+
+export type SpecialId = 'restructuring' | 'deal' | 'integration' | 'exit' | 'legal' | 'impairment' | 'amortization' | 'gain';
+/**
+ * From EPS as reported under GAAP to adjusted EPS: what each special item cost a share, after tax, added
+ * back (a gain is taken out). They add up exactly to the difference.
+ */
+export function specialItems(i: IncomeStatement, p: PeriodPoint): { id: SpecialId; perShare: number }[] {
+  const d = i.dealCharges ?? {};
+  const [deal, integration, exit] = [d.deal ?? 0, d.integration ?? 0, d.exit ?? 0];
+  const afterTax = (x: number) => (x * (1 - p.taxRate)) / p.shares;
+  const items: [SpecialId, number][] = [
+    ['deal', afterTax(deal)],
+    ['integration', afterTax(integration)],
+    ['exit', afterTax(exit)],
+    ['amortization', afterTax(i.amortization ?? 0)],
+    ['gain', -(p.gain ?? 0) / p.shares],
+    ['restructuring', afterTax(i.restructuring)],
+    ['legal', afterTax(i.specialCharges - deal - integration - exit)],
+    ['impairment', i.impairment / p.shares],
+  ];
+  return items.filter(([, x]) => Math.abs(x) > 1e-9).map(([id, perShare]) => ({ id, perShare }));
+}
+
+/** Adjusted EPS, the number the Street quotes, or EPS as reported under GAAP. */
+export type EpsBasis = 'adjusted' | 'reported';
+
 export interface EpsBar {
   id: EpsBarId;
   kind: SourceKind;
@@ -33,7 +69,7 @@ export interface EpsBar {
 }
 
 export interface EpsBridge {
-  /** Reported EPS at each end. */
+  /** EPS at each end: adjusted, or as reported. */
   from: number;
   to: number;
   bars: EpsBar[];
@@ -45,8 +81,9 @@ export interface EpsBridge {
   engineering: number;
 }
 
-/** After-tax cost per share of everything one-off: charges, impairments and one-off operating items. */
-const oneTimePerShare = (p: PeriodPoint) => ((p.charges + p.oneOffOpex) * (1 - p.taxRate) + p.impairment - (p.gain ?? 0)) / p.shares;
+/** After-tax cost per share of one-off items. Adjusted EPS has only the small operating ones in it; reported EPS has the special items too. */
+const oneTimePerShare = (p: PeriodPoint, basis: EpsBasis) =>
+  (basis === 'adjusted' ? p.oneOffOpex * (1 - p.taxRate) : (p.charges + p.oneOffOpex + (p.amortization ?? 0)) * (1 - p.taxRate) + p.impairment - (p.gain ?? 0)) / p.shares;
 /** Interest, and a listed unit's profit that goes to the public: both are paid out before you. */
 const interestOf = (p: PeriodPoint) => p.interest + (p.minority ?? 0);
 /** Pre-tax income without one-off items. */
@@ -91,12 +128,13 @@ export function revenueBridge(a: PeriodPoint, b: PeriodPoint): RevenueBridge {
 }
 
 /**
- * Reported EPS from `a` to `b`. Operating bars are pre-tax dollars at the old tax rate and share count;
+ * EPS from `a` to `b`. Operating bars are pre-tax dollars at the old tax rate and share count;
  * volume earns the old gross margin and price drops straight through, so the gross-margin bar is what is
- * left (input costs, productivity, unit mix and plant depreciation). Then the tax rate, the share count
- * and one-off items.
+ * left (input costs, productivity, unit mix and plant depreciation). A business bought or left comes with
+ * its own selling costs and R&D, so its bar is what it earns, and the other bars are the rest of the company.
+ * Then the tax rate, the share count and one-off items.
  */
-export function epsBridge(a: PeriodPoint, b: PeriodPoint): EpsBridge {
+export function epsBridge(a: PeriodPoint, b: PeriodPoint, basis: EpsBasis = 'reported'): EpsBridge {
   const rev = revenueBridge(a, b);
   const grossA = a.revenue - a.cogs - a.depreciation;
   const grossB = b.revenue - b.cogs - b.depreciation;
@@ -105,7 +143,18 @@ export function epsBridge(a: PeriodPoint, b: PeriodPoint): EpsBridge {
   const coreB = corePretax(b);
   const netB = coreB * (1 - b.taxRate);
   const volume = rev.volume * gm;
-  const acquisitions = rev.acquisitions * gm;
+  // What the bought and sold sales earned, at their unit's own margins.
+  const deals = { gross: 0, sga: 0, rd: 0 };
+  for (const x of rev.units) {
+    if (!x.acquisitions) continue;
+    const old = a.units.find((u) => u.id === x.id);
+    const u = old && old.revenue > 0 ? old : b.units.find((y) => y.id === x.id)!;
+    const share = u.gross === undefined || u.revenue <= 0 ? { gross: gm, rd: a.rd / a.revenue, ebitda: gm - (a.rd + a.sga) / a.revenue } : { gross: u.gross / u.revenue, rd: u.rd! / u.revenue, ebitda: u.ebitda / u.revenue };
+    deals.gross += x.acquisitions * share.gross;
+    deals.rd += x.acquisitions * share.rd;
+    deals.sga += x.acquisitions * (share.gross - share.rd - share.ebitda);
+  }
+  const acquisitions = deals.gross - deals.rd - deals.sga;
   const price = rev.price;
   const perShare = netB / (a.shares * b.shares);
   const buybacks = perShare * (b.bought - a.bought);
@@ -114,17 +163,17 @@ export function epsBridge(a: PeriodPoint, b: PeriodPoint): EpsBridge {
     ['volume', volume * k],
     ['acquisitions', acquisitions * k],
     ['price', price * k],
-    ['grossMargin', (grossB - grossA - volume - acquisitions - price) * k],
-    ['sga', (a.sga - b.sga) * k],
-    ['rd', (a.rd - b.rd) * k],
+    ['grossMargin', (grossB - grossA - volume - deals.gross - price) * k],
+    ['sga', (a.sga - b.sga + deals.sga) * k],
+    ['rd', (a.rd - b.rd + deals.rd) * k],
     ['interest', (interestOf(a) - interestOf(b)) * k],
     ['tax', ((a.taxRate - b.taxRate) * coreB) / a.shares],
     ['shares', netB / b.shares - netB / a.shares],
-    ['oneTime', oneTimePerShare(a) - oneTimePerShare(b)],
+    ['oneTime', oneTimePerShare(a, basis) - oneTimePerShare(b, basis)],
   ];
   const bars = values.map(([id, value]) => ({ id, value, kind: EPS_BAR_KIND[id] }));
   const total = (kind: SourceKind) => bars.filter((x) => x.kind === kind).reduce((s, x) => s + x.value, 0);
-  return { from: a.eps, to: b.eps, bars, buybacks, dilution, quality: total('quality'), engineering: total('engineering') };
+  return { from: basis === 'adjusted' ? a.adjustedEps : a.eps, to: basis === 'adjusted' ? b.adjustedEps : b.eps, bars, buybacks, dilution, quality: total('quality'), engineering: total('engineering') };
 }
 
 /**
@@ -150,7 +199,7 @@ export function epsQuality(yearAgo: PeriodPoint, now: PeriodPoint, sp: StreetPar
 export function scalePoint(p: PeriodPoint, factors: number[]): PeriodPoint {
   const units = p.units.map((u, i) => {
     const f = factors[i] ?? 1;
-    return { ...u, revenue: u.revenue * f, volume: u.volume * f, ebitda: u.ebitda * f, ebit: u.ebit * f };
+    return { ...u, revenue: u.revenue * f, volume: u.volume * f, ebitda: u.ebitda * f, ebit: u.ebit * f, ...(u.gross === undefined ? {} : { gross: u.gross * f, rd: u.rd! * f }) };
   });
   const revenue = units.reduce((s, u) => s + u.revenue, 0);
   const f = revenue / p.revenue;

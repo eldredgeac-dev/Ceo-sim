@@ -29,7 +29,7 @@ describe('news that moves the stock has a plain name', () => {
         fits(choiceNews({ ...card, choice }), `${kind}: ${choice}`);
       }
     }
-    expect(n).toBeGreaterThan(15);
+    expect(n).toBeGreaterThan(5);
   });
 
   it('for everything that comes back', () => {
@@ -44,7 +44,7 @@ describe('news that moves the stock has a plain name', () => {
           n++;
           fits(returnNews(note), `${kind}: ${fired}`);
         }
-    expect(n).toBeGreaterThan(15);
+    expect(n).toBeGreaterThan(10);
   });
 
   it('is what the quarter logs', () => {

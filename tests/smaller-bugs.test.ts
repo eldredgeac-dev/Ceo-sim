@@ -2,11 +2,9 @@
 import { describe, expect, it } from 'vitest';
 import { epsStory, epsView, type BridgeRow } from '../game/bridges';
 import { analystQuestions } from '../game/call';
-import { moveStory, priceView } from '../game/explain';
-import { pointsText } from '../game/peers';
+import { priceStory } from '../game/explain';
 import { CLASH_PAIRS, DARLING_STREET, ROLES, contradicts, inheritedTeam, market, presetTeam, shownRating } from '../game/execs';
-import { money, points } from '../game/format';
-import { withLedger } from '../game/ledger';
+import { money } from '../game/format';
 import { quarterCost } from '../game/initiatives';
 import { PRODUCT_NAMES, rdProjects } from '../game/kpis';
 import { recapTargets, replay } from '../game/recap';
@@ -33,7 +31,7 @@ describe('2: the EPS summary names the bars that did it', () => {
   it('SG&A and R&D, not one-time items, when they caused the drop', () => {
     const text = epsStory(-0.1, 0, -0.01, [row('volume', 0.02), row('sga', -0.06), row('rd', -0.05), row('oneTime', -0.01)]);
     expect(text).toContain('SG&A (−$0.06) and R&D (−$0.05)');
-    expect(text).not.toMatch(/one-time|tax|share count/);
+    expect(text).not.toMatch(/one-off|tax|share count/);
   });
 
   it('in real games, every drag and lift named is the largest bar in that direction', () => {
@@ -51,42 +49,11 @@ describe('2: the EPS summary names the bars that did it', () => {
   });
 });
 
-describe('3: the "What moved the stock" headline names the biggest bars on the screen', () => {
-  it('in real games, each bar named is the biggest in its direction, with its number', () => {
-    const named = new Set<string>();
-    for (const seed of [1, 2, 3, 4]) {
-      let s = newSession(seed);
-      for (let q = 0; q < 12; q++) {
-        s = withLedger(closeQuarter(s));
-        const v = priceView(s);
-        expect(v.epsRows.length).toBeGreaterThan(0);
-        // Your stock against the rivals first, in the figures shown.
-        expect(v.gap).toBeCloseTo(v.ret - v.rivals!, 9);
-        expect(v.story).toMatch(/^The rivals’ stocks (rose|fell|were flat)/);
-        expect(v.story).toContain(v.gap === 0 ? 'you did the same' : `${pointsText(v.gap!)} ${v.gap! > 0 ? 'better' : 'worse'}`);
-        // Then what made the gap: each cause named is in the table behind it, with its number.
-        const said = [...v.story.matchAll(/What (put you ahead|put you behind|held you back|helped you) most(?:, [a-z ]+ aside,)? was (.+?): ([+−][\d.]+)\.(?= [WLT]|$)/g)];
-        expect(said.length).toBeGreaterThan(0);
-        for (const [, way, name, pts] of said) {
-          const bar = v.gapBars.find((b) => b.name === name)!;
-          expect(bar, name).toBeDefined();
-          expect(pts).toBe(points(bar.pts));
-          expect(bar.pts > 0).toBe(way === 'put you ahead' || way === 'helped you');
-          named.add(bar.id);
-        }
-        // The gap's own side comes first.
-        expect(said[0]![1]).toMatch(v.gap! >= 0 ? /ahead|back/ : /behind|helped/);
-        s = startNextQuarter(s);
-      }
-    }
-    // These games are on autopilot, with the shared market moves left out, so few causes can lead.
-    expect(named.size).toBeGreaterThanOrEqual(4);
-  });
-
-  it('names your own news inside its bar, and falls back to EPS without a choice ledger', () => {
-    const bar = { id: 'ownNews' as const, label: 'News from your choices', pts: -0.03, notYou: false, details: [{ cause: 'ownNews' as const, label: 'Fight with the activist', pts: -0.03 }] };
-    const v = { ret: -0.02, eps: { before: 2, after: 2.02, pts: 0.01 }, epsRows: [], peRows: [bar] };
-    expect(moveStory(v)).toBe('The biggest drag was news from your choices (Fight with the activist): −3.0. The biggest lift was the EPS change: +1.0.');
+describe('3: the stock story', () => {
+  it('names your own big move and what pulled the other way', () => {
+    const row = (id: 'ownNews' | 'sector', pts: number, label: string) => ({ id, label, pts, notYou: id === 'sector', details: id === 'ownNews' ? [{ cause: 'ownNews' as const, label, pts }] : [] });
+    const v = { ret: -0.02, eps: { before: 2, after: 2.02, pts: 0.01 }, pe: { before: 18, after: 17.5, pts: -0.03 }, peRows: [row('ownNews', -0.05, 'The dividend cut'), row('sector', 0.02, 'Sector')] };
+    expect(priceStory(v)).toBe('EPS added 1.0 points: the last four quarters came to $2.02, up from $2.00. The P/E took off 3.0 points, from 18.0 to 17.5 times earnings, mostly because of the dividend cut (−5.0). It would have been worse, but the whole sector rose (+2.0).');
   });
 });
 

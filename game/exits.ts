@@ -9,7 +9,7 @@ import { youngValue, conglomerateDiscount } from '../engine/street';
 import { heldUnits, unitBook } from '../engine/portfolio';
 import type { ExitOrder } from '../engine/types';
 import { COMPANY, ENGINE, STREET, forecast, resolveCards, type Session } from './session';
-import { add, flag, later, morale, shock, type Fx } from './fx';
+import { dealCharge, flag, later, morale, shock, type Fx } from './fx';
 import { hasTrait, normalOf, seat, uniformOf } from './execs';
 import { skillOf } from './forecasts';
 import { isReviewQuarter } from './bu';
@@ -183,13 +183,13 @@ export function applyExits(fx: Fx): void {
     };
     (e.exits ??= []).push(order);
     if (leaves && x.cut) {
-      add(fx, 'charge', t.cutCost);
+      dealCharge(fx, 'exit', t.cutCost);
       morale(fx, -3);
       for (const u of s.state.units) if (u.id !== id) shock(fx, u.id, 'health', -0.02);
     }
     if (leaves) morale(fx, x.route === 'sell' ? -2 : -1);
     if (x.route === 'spin') {
-      add(fx, 'charge', t.splitCost);
+      dealCharge(fx, 'exit', t.splitCost);
       later(fx, 'spinVerdict', 4, 1, { unitId: id });
     }
     const gain = x.route === 'sell' ? order.proceeds - COMPANY.taxRate * (order.proceeds - unitBook(s.state, id).net) : order.proceeds;
@@ -201,7 +201,7 @@ export function applyExits(fx: Fx): void {
   }
   if (s.cutLeftover && leftover(s) > 0 && isReviewQuarter(s.quarter)) {
     e.strandedCut = CUT_SHARE * leftover(s);
-    add(fx, 'charge', leftoverCost(s));
+    dealCharge(fx, 'exit', leftoverCost(s));
     morale(fx, -3);
   }
 }

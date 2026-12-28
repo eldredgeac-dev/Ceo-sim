@@ -77,6 +77,8 @@ export const industrialCompany: CompanyConfig = {
 
 export const defaultEngineParams: EngineParams = {
   quarterlyDepreciationRate: 0.025,
+  intangibleShare: 0.35,
+  intangibleQuarters: 40,
   arDays: 60,
   inventoryDays: 75,
   apDays: 45,
@@ -155,11 +157,13 @@ export const defaultStreetParams: StreetParams = {
   minMultiple: 6,
   maxMultiple: 20,
   pipelineCreditWeight: 0.5,
-  surpriseSensitivity: 0.2, // M2: a typical beat moves the stock about +1% (research §7)
+  surpriseSensitivity: 0.1, // half the M2 research figure: decisions should show in the business first (Alex, Dec 2026)
   missMultiplier: 2.2, // misses cost more than beats earn
   surpriseClip: 0.1,
-  guidanceSensitivity: 0.56, // M2: the guide weighs 2–3x the EPS surprise (research §7)
-  guidanceCutMultiplier: 1.6, // miss and cut: −5% to −10%
+  guidanceSensitivity: 0.28, // halved with it: the guide still weighs 2–3x the EPS surprise (research §7)
+  guidanceCutMultiplier: 1.6,
+  callSensitivity: 0.5,
+  execSensitivity: 0.25,
   guidanceClip: 0.1,
   guidanceHoldBand: 0.02,
   guidanceSlack: 0.03, // analysts' models are noisy: a small shortfall is not a cut
@@ -182,6 +186,7 @@ export const defaultStreetParams: StreetParams = {
   credibilityHigh: 0.85,
   credibilityHighGain: 0.35,
   credibilityUpkeep: 0.1,
+  ratingPersistence: 0.9,
   sentimentPersistence: 0.05,
   idioVol: 0.022, // luck alone: about 2% a quarter, so a move over 10% usually has a reason
   marketVol: 0.013,

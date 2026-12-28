@@ -135,12 +135,12 @@ describe('"What moved the stock": price = EPS x P/E', () => {
         const v = priceView(s);
         expect(v.ret).toBeCloseTo(s.records.at(-1)!.priceReturn, 2);
         expect(v.eps.pts + v.pe.pts).toBeCloseTo(v.ret, 9);
-        expect(sum(v.epsRows.map((r) => r.value))).toBeCloseTo(v.eps.pts, 9);
         expect(sum(v.peRows.map((r) => r.pts))).toBeCloseTo(v.pe.pts, 9);
         for (const r of v.peRows.filter((x) => !x.note)) expect(sum(r.details.map((d) => d.pts))).toBeCloseTo(r.pts, 9);
         expect(v.peRows.filter((r) => r.notYou).map((r) => r.id)).toEqual(['sector', 'market', 'sentiment']);
         // What the market did to the rivals too is one bar, what only you felt is the other: same way, or none.
-        for (const [a, b] of [[v.peRows.find((r) => r.id === 'sector')!.pts, v.peRows.find((r) => r.id === 'market')!.pts], [v.epsRows.find((r) => r.id === 'sector')!.value, v.epsRows.find((r) => r.id === 'market')!.value]]) expect(a! * b!).toBeGreaterThanOrEqual(0);
+        const [a, b] = ['sector', 'market'].map((id) => v.peRows.find((r) => r.id === id)!.pts);
+        expect(a! * b!).toBeGreaterThanOrEqual(0);
         expect(v.story).not.toMatch(/undefined|NaN/);
       }
   });
@@ -169,7 +169,7 @@ describe('fundamentals drive the stock (BENCHMARKS.md, small sample)', () => {
   const opts = { games: 60, seedBase: 1, quarters: 40, config: COMPANY, engine: ENGINE, street: STREET, successor: passive.decide };
   it('over 4-quarter windows, EPS explains most of it and sentiment little', () => {
     const v = varianceShares([...runBatch(ALL_STRATEGIES, opts).values()].flat().map((g) => g.splits));
-    expect(v.eps + v.growth + v.credibility + v.quality + v.market + v.sentiment).toBeCloseTo(1, 9);
+    expect(v.eps + v.growth + v.credibility + v.credit + v.quality + v.market + v.sentiment).toBeCloseTo(1, 9);
     expect(v.eps).toBeGreaterThanOrEqual(0.55);
     expect(sentimentShare(v)).toBeLessThanOrEqual(0.3);
   });

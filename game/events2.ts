@@ -28,13 +28,9 @@ import {
 } from './events';
 import type { ConsequenceDef } from './consequences';
 import type { Note } from './fx';
+import { activistWeight } from './stock';
 
 const share = (fx: Fx, unitId: string, revenue: number) => revenue / Math.max(1, ua(fx.s, unitId));
-const tsrGap = (s: Session) => {
-  if (s.quarter < 4) return 0;
-  const player = (s.state.tsrUnits * s.state.street.price) / s.state.initialPrice;
-  return player - peerTsr(s.rivals, s.quarter);
-};
 
 export const MORE_EVENTS: Record<string, EventDef> = {
   // -------------------------------------------------------- customers
@@ -400,7 +396,6 @@ export const MORE_EVENTS: Record<string, EventDef> = {
         later(fx, 'greenDemand', 3, 0.55, { unitId: u });
       } else if (choice === 'pilot') {
         add(fx, 'opex', amt(fx.s, 8));
-        add(fx, 'sentiment', 0.01);
       }
     },
   },
@@ -762,7 +757,7 @@ export const MORE_EVENTS: Record<string, EventDef> = {
   activist: {
     group: 'event',
     category: 'finance',
-    weight: (s) => (s.quarter >= 4 ? 0.2 + (tsrGap(s) < -0.08 ? 2.5 : tsrGap(s) < 0 ? 0.6 : 0) + (s.flags.activistUntil ? 1.5 : 0) : 0),
+    weight: activistWeight,
     view: (s) =>
       view({
         title: 'An activist buys 4% of you',
@@ -784,16 +779,13 @@ export const MORE_EVENTS: Record<string, EventDef> = {
       if (choice === 'engage') {
         add(fx, 'opex', amt(fx.s, 5));
         add(fx, 'credibility', 0.02);
-        add(fx, 'sentiment', 0.02);
         later(fx, 'activistReturns', 3, 0.4);
       } else if (choice === 'buyback') {
         const a = amt(fx.s, 400);
         fx.d.debtChange += a;
         fx.d.buyback += a;
-        add(fx, 'sentiment', 0.03);
       } else {
         add(fx, 'opex', amt(fx.s, 25));
-        add(fx, 'sentiment', -0.02);
         for (const u of fx.s.state.units) shock(fx, u.id, 'health', -0.01);
       }
     },
@@ -827,10 +819,8 @@ export const MORE_EVENTS: Record<string, EventDef> = {
       } else if (choice === 'sue') {
         add(fx, 'opex', amt(fx.s, 18));
         add(fx, 'credibility', -0.01);
-        add(fx, 'sentiment', 0.01);
       } else {
         add(fx, 'credibility', -0.02);
-        add(fx, 'sentiment', -0.03);
       }
     },
   },
@@ -866,7 +856,6 @@ export const MORE_EVENTS: Record<string, EventDef> = {
         flag(fx, 'deleverUntil', fx.s.quarter + 4);
       } else {
         add(fx, 'credibility', -0.04);
-        add(fx, 'sentiment', -0.025);
       }
     },
   },
@@ -1078,7 +1067,6 @@ export const MORE_CONSEQUENCES: Record<string, ConsequenceDef> = {
       if (!n.fired) return;
       add(fx, 'charge', amt(fx.s, 25));
       shock(fx, n.unitId!, 'tempVolume', 0.01);
-      add(fx, 'sentiment', -0.015);
     },
   },
   greenDemand: {
@@ -1086,7 +1074,6 @@ export const MORE_CONSEQUENCES: Record<string, ConsequenceDef> = {
     apply: (fx, n) => {
       if (n.fired) {
         shock(fx, n.unitId!, 'volume', 0.025);
-        add(fx, 'sentiment', 0.01);
       }
     },
   },
@@ -1126,7 +1113,6 @@ export const MORE_CONSEQUENCES: Record<string, ConsequenceDef> = {
     apply: (fx, n) => {
       if (n.fired) {
         add(fx, 'charge', amt(fx.s, 90));
-        add(fx, 'sentiment', -0.01);
       }
     },
   },
@@ -1134,7 +1120,6 @@ export const MORE_CONSEQUENCES: Record<string, ConsequenceDef> = {
     resolve: (_s, _p, f) => (f ? note('Corrigan Partners is back, demanding a sale of a unit.', 'bad') : note('Corrigan Partners is satisfied and has gone quiet.', 'good', false)),
     apply: (fx, n) => {
       if (n.fired) {
-        add(fx, 'sentiment', 0.02);
         add(fx, 'credibility', -0.03);
         add(fx, 'opex', amt(fx.s, 10));
       }

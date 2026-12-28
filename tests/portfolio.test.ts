@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { industrialCompany, defaultEngineParams as P, defaultStreetParams as SP } from '../data/industrial';
 import { ventureIdeas } from '../data/ventures';
 import { explainMove, splitPrice } from '../engine/attribution';
-import { epsBridge } from '../engine/bridge';
+import { epsBridge, specialItems } from '../engine/bridge';
 import { zeroShocks } from '../engine/macro';
 import { baselineDecisions, createCompany, playQuarter } from '../engine/sim';
 import type { CompanyState, DealOrder, DecisionExtras, ExitOrder, QuarterRecord } from '../engine/types';
@@ -62,14 +62,19 @@ describe('deals and exits on the books', () => {
       expect(f.beginningCash).toBeCloseTo(prior.cash, 6);
       expect(f.endingCash).toBeCloseTo(b.cash, 6);
       expect(f.beginningCash + f.netChangeInCash).toBeCloseTo(b.cash, 6);
-      const cfo = f.netIncome + f.depreciation + f.impairment + (f.sbc ?? 0) + f.changeReceivables + f.changeInventory + f.changePayables + f.changeRestructuringReserve + f.changeLegalReserve + (f.gainOnSale ?? 0) + (f.minorityShare ?? 0);
+      const cfo = f.netIncome + f.depreciation + f.impairment + (f.amortization ?? 0) + (f.sbc ?? 0) + f.changeReceivables + f.changeInventory + f.changePayables + f.changeRestructuringReserve + f.changeLegalReserve + (f.gainOnSale ?? 0) + (f.minorityShare ?? 0);
       expect(cfo).toBeCloseTo(f.cashFromOperations, 6);
       expect(f.capex + f.acquisitions + (f.divestitures ?? 0)).toBeCloseTo(f.cashFromInvesting, 6);
       expect(f.debtIssued + f.debtRepaid + f.buybacks + f.dividends + (f.minorityIssued ?? 0)).toBeCloseTo(f.cashFromFinancing, 6);
+      // Reported EPS plus the special items is adjusted EPS, exactly.
+      expect(r.point.eps + specialItems(r.income, r.point).reduce((a, x) => a + x.perShare, 0)).toBeCloseTo(r.point.adjustedEps, 9);
       const x = splitPrice(r, SP);
       expect(x.eps + Object.values(x.causes).reduce((a, v) => a + v, 0)).toBeCloseTo(Math.log(1 + r.priceReturn), 9);
       expect(explainMove(r, SP).reduce((a, m) => a + m.pct, 0)).toBeCloseTo(r.priceReturn, 9);
       if (i) {
+        const adj = epsBridge(records[i - 1]!.point, r.point, 'adjusted');
+        expect(adj.bars.reduce((a, v) => a + v.value, 0)).toBeCloseTo(adj.to - adj.from, 9);
+        expect(adj.to).toBeCloseTo(r.point.adjustedEps, 9);
         const e = epsBridge(records[i - 1]!.point, r.point);
         expect(e.bars.reduce((a, v) => a + v.value, 0)).toBeCloseTo(e.to - e.from, 9);
         expect(e.from).toBeCloseTo(records[i - 1]!.income.eps, 9);

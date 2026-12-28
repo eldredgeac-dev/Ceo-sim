@@ -9,7 +9,7 @@ import { MORE_CONSEQUENCES, MORE_EVENTS } from './events2';
 import { CALL_CONSEQUENCES } from './promises';
 import { PEOPLE_CONSEQUENCES, PEOPLE_EVENTS } from './events3';
 import { EVENT_DEFS, ebitdaMargin, unitName, unitShort, type EventDef } from './events';
-import { add, shock, toRival, type Fx, type Note, type Pending } from './fx';
+import { add, dealCharge, shock, toRival, type Fx, type Note, type Pending } from './fx';
 import { money } from './format';
 import { rivalSpec } from './rivals';
 import type { Session } from './session';
@@ -68,7 +68,6 @@ export const CONSEQUENCES: Record<string, ConsequenceDef> = {
       add(fx, 'charge', 0.03 * ua(fx.s, n.unitId));
       shock(fx, n.unitId!, 'tempVolume', 0.06);
       shock(fx, n.unitId!, 'health', -0.03);
-      add(fx, 'sentiment', -0.05);
       add(fx, 'credibility', -0.08);
     },
   },
@@ -145,7 +144,6 @@ export const CONSEQUENCES: Record<string, ConsequenceDef> = {
     resolve: () => note('Holders backed your climate plan at the annual meeting.', 'good'),
     apply: (fx) => {
       add(fx, 'credibility', 0.04);
-      add(fx, 'sentiment', 0.02);
     },
   },
   contractVerdict: {
@@ -216,7 +214,7 @@ export const CONSEQUENCES: Record<string, ConsequenceDef> = {
   // Whole companies bought on the deal screen (mna.ts).
   hiddenCost: {
     resolve: (s, p) => note(`${dealName(s, p.cause.quarter)} came with ${money(p.data ?? 0)} of old claims nobody had mentioned. You pay.`, 'bad'),
-    apply: (fx, n) => add(fx, 'charge', n.data ?? 0),
+    apply: (fx, n) => dealCharge(fx, 'deal', n.data ?? 0),
   },
   earnoutDue: {
     resolve: (s, p) => {
@@ -374,10 +372,8 @@ export const CONSEQUENCE_CARDS: Record<string, EventDef> = {
         add(fx, 'credibility', -0.02);
       } else if (choice === 'own') {
         add(fx, 'credibility', -0.05);
-        add(fx, 'sentiment', -0.02);
       } else {
         add(fx, 'credibility', -0.12);
-        add(fx, 'sentiment', -0.05);
       }
     },
   },

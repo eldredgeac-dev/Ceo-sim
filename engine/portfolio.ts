@@ -82,6 +82,12 @@ export function unitBook(s: CompanyState, unitId: string): { ppe: number; receiv
   return { ...out, net: out.ppe + out.receivables + out.inventory + out.goodwill - out.payables };
 }
 
+/** What a unit's bought intangibles come to with another purchase in it: a set share of the price above plant and working capital. */
+export function addIntangibles(was: BusinessUnitState['intangibles'], goodwill: number, p: EngineParams): NonNullable<BusinessUnitState['intangibles']> {
+  const x = p.intangibleShare * Math.max(0, goodwill);
+  return { left: (was?.left ?? 0) + x, perQuarter: (was?.perQuarter ?? 0) + x / p.intangibleQuarters };
+}
+
 const sameState = (s: CompanyState): Portfolio => ({ state: s, acquisitions: 0, divestitures: 0, debtIssued: 0, minorityIssued: 0, gain: 0, gainTax: 0, spinValue: 0 });
 
 /** Restate a past quarter: `eps` is the change in its adjusted EPS, kept apart from what was reported. */
@@ -163,7 +169,7 @@ function close(s: CompanyState, d: DealOrder, p: EngineParams): CompanyState {
   const ebitda = rev * d.margin;
   const next: CompanyState = {
     ...s,
-    units: s.units.map((x, k) => (k === i ? { ...u, goodwill: (u0.goodwill ?? 0) + goodwill } : x)),
+    units: s.units.map((x, k) => (k === i ? { ...u, goodwill: (u0.goodwill ?? 0) + goodwill, intangibles: addIntangibles(u0.intangibles, goodwill, p) } : x)),
     balance,
     sharesOutstanding: shares,
     sharesIssued: (s.sharesIssued ?? 0) + d.shares,
@@ -181,7 +187,7 @@ function close(s: CompanyState, d: DealOrder, p: EngineParams): CompanyState {
 
 /** Take a unit out: its lines go to zero and its place stays, so that every list keeps its order. */
 function without(u: BusinessUnitState, route: ExitOrder['route']): BusinessUnitState {
-  return { ...u, gone: route === 'sell' ? 'sold' : 'spun', acquired: (u.acquired ?? 0) - u.volume, volume: 0, quarterlyRevenue: 0, goodwill: 0, fixedSga: 0, pipeline: 0, pendingShareShift: 0, recallRecovery: 0 };
+  return { ...u, gone: route === 'sell' ? 'sold' : 'spun', acquired: (u.acquired ?? 0) - u.volume, volume: 0, quarterlyRevenue: 0, goodwill: 0, intangibles: undefined, fixedSga: 0, pipeline: 0, pendingShareShift: 0, recallRecovery: 0 };
 }
 
 function leave(s: CompanyState, x: ExitOrder, p: EngineParams): Portfolio {

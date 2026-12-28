@@ -15,7 +15,7 @@ const only = arg('only', '').split(',').filter(Boolean);
 const seed = arg('seed', '7');
 const PORT = 4174;
 const SIZES = { folded: { width: 390, height: 844 }, unfolded: { width: 760, height: 844 } };
-const RESULT_NAMES = { business: 'results-business' };
+const RESULT_NAMES = { growth: 'results-growth', business: 'results-business' };
 mkdirSync(out, { recursive: true });
 
 if (spawnSync('npx', ['vite', 'build'], { stdio: ['ignore', 'ignore', 'inherit'] }).status !== 0) process.exit(1);

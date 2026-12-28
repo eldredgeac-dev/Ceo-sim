@@ -228,7 +228,9 @@ export interface OptionRead {
   revenueY3: Range;
   epsY3: Range;
   valueY3: Range;
-  /** The likely Street reaction this quarter (0.01 = +1%). */
+  /** What a big move does to the P/E itself, beyond the business (0.01 = +1%). Zero for ordinary choices. */
+  rerating: number;
+  /** The likely Street reaction this quarter, the business included (0.01 = +1%): what executives weigh. */
   reaction: Range;
   /** Morale in a year, vs passing (points). */
   morale: Range;
@@ -386,6 +388,7 @@ function readOption(s: Session, card: CardState, choice: string, t: Truth, e: Ex
     revenueY3: est('revenueY3'),
     epsY3: est('epsY3'),
     valueY3: est('valueY3'),
+    rerating: Math.exp(w.news - o.news) - 1,
     reaction: est('reaction'),
     morale: est('morale'),
     leverage: { lo: o.leverageAfter + lev.lo, mid: o.leverageAfter + lev.mid, hi: o.leverageAfter + lev.hi },

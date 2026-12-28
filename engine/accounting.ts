@@ -14,7 +14,7 @@ import type {
 } from './types';
 import { REGIME_DEMAND, nextPolicyRate, nextRegime } from './macro';
 import { clamp, netDebtToEbitda, ttmEbitda } from './metrics';
-import { coreUnits, quarterInterest, transact, type Portfolio } from './portfolio';
+import { addIntangibles, coreUnits, quarterInterest, transact, type Portfolio } from './portfolio';
 
 const DAYS_PER_QUARTER = 91.25;
 
@@ -211,16 +211,24 @@ export function operateQuarter(
   const deals = extras.acquisitions ?? [];
   const specialCharges = events.reduce((s, e) => s + e.charge, 0) + (extras.charge ?? 0);
   const impairment = Math.min(Math.max(0, state.balance.goodwill), events.reduce((s, e) => s + e.impairment, 0) + Math.max(0, extras.impairment ?? 0));
+  // Customer lists, patents and brands bought with businesses wear off in a straight line.
+  let amortizable = Math.max(0, state.balance.goodwill - impairment);
+  const amortized = state.units.map((u) => {
+    const x = u.gone || !u.intangibles ? 0 : Math.min(u.intangibles.left, u.intangibles.perQuarter, amortizable);
+    amortizable -= x;
+    return x;
+  });
+  const amortization = amortized.reduce((a, x) => a + x, 0);
   let pipelineWeighted = 0;
   let excessRd = 0;
-  const unitResults: { id: string; revenue: number; preDaEbit: number; plant: number }[] = [];
+  const unitResults: { id: string; revenue: number; preDaEbit: number; plant: number; gross: number; rd: number }[] = [];
 
   const units: BusinessUnitState[] = state.units.map((u0, i) => {
     const uc = cfg.units[i]!;
     const d = decisions.units[uc.id] ?? { rdMultiplier: 1, capexMultiplier: 1 };
     const u: BusinessUnitState = { ...u0 };
     if (u.gone) {
-      unitResults.push({ id: uc.id, revenue: 0, preDaEbit: 0, plant: 0 });
+      unitResults.push({ id: uc.id, revenue: 0, preDaEbit: 0, plant: 0, gross: 0, rd: 0 });
       return u;
     }
 
@@ -369,7 +377,7 @@ export function operateQuarter(
     sga += unitSga;
     capexTotal += unitCapex;
     pipelineWeighted += rdGrowthBoost(u.capability, uc.rdRatio, p) * rev;
-    unitResults.push({ id: uc.id, revenue: rev, preDaEbit: rev - unitCogs - unitRd - unitSga, plant: uc.capitalIntensity * rev });
+    unitResults.push({ id: uc.id, revenue: rev, preDaEbit: rev - unitCogs - unitRd - unitSga, plant: uc.capitalIntensity * rev, gross: rev - unitCogs, rd: unitRd });
     return u;
   });
 
@@ -395,7 +403,7 @@ export function operateQuarter(
   }
   const depreciation = bal0.ppe * p.quarterlyDepreciationRate;
   const grossProfit = revenue - cogs;
-  const ebit = grossProfit - rd - sga - restructuring - specialCharges - impairment - depreciation;
+  const ebit = grossProfit - rd - sga - restructuring - specialCharges - impairment - amortization - depreciation;
 
   // Interest on opening balances (avoids circularity with this quarter's financing).
   const owed = quarterInterest({ ...state, regime, riskFreeRate }, p);
@@ -418,7 +426,7 @@ export function operateQuarter(
   const minorityPretax = state.minority ? state.minority.share * (byUnit.find((r) => r.id === state.minority!.unitId)?.ebit ?? 0) : 0;
   const minority = minorityPretax * (1 - taxRate);
   const netIncome = pretaxIncome - tax - minority;
-  const adjustedEbitda = ebit + restructuring + specialCharges + impairment + depreciation;
+  const adjustedEbitda = ebit + restructuring + specialCharges + impairment + amortization + depreciation;
 
   // Working capital and restructuring reserve.
   const wcCut = clamp(extras.wcDays ?? 0, 0, 40) / 2;
@@ -437,6 +445,7 @@ export function operateQuarter(
     netIncome +
     depreciation +
     impairment +
+    amortization +
     sbc +
     changeReceivables +
     changeInventory +
@@ -484,7 +493,7 @@ export function operateQuarter(
   const avgShares = state.sharesOutstanding - sharesRepurchased / 2 + sharesIssued / 2;
 
   const ppe = bal0.ppe + capexTotal - depreciation + dealPpe;
-  const goodwill = bal0.goodwill - impairment + (dealPrice - dealPpe);
+  const goodwill = bal0.goodwill - impairment - amortization + (dealPrice - dealPpe);
   // A write-off takes the same share of every unit's bought goodwill.
   const kept = impairment > 0 ? 1 - impairment / bal0.goodwill : 1;
   const totalAssets = cash + receivables + inventory + ppe + goodwill;
@@ -524,6 +533,8 @@ export function operateQuarter(
     specialCharges,
     impairment,
     depreciation,
+    ...(amortization ? { amortization } : {}),
+    ...(extras.dealCharges ? { dealCharges: extras.dealCharges } : {}),
     sbc,
     oneOffOpex: extras.opex ?? 0,
     taxRate,
@@ -537,7 +548,7 @@ export function operateQuarter(
     ...(state.minority ? { minority } : {}),
     avgShares,
     eps: netIncome / avgShares,
-    adjustedEps: (netIncome - gain + gainTax + (restructuring + specialCharges) * (1 - taxRate) + impairment) / avgShares,
+    adjustedEps: (netIncome - gain + gainTax + (restructuring + specialCharges + amortization) * (1 - taxRate) + impairment) / avgShares,
     adjustedEbitda,
     byUnit,
   };
@@ -556,6 +567,7 @@ export function operateQuarter(
     oneOffOpex: income.oneOffOpex,
     charges: restructuring + specialCharges,
     impairment,
+    ...(amortization ? { amortization } : {}),
     shares: avgShares,
     bought: bought0 + sharesRepurchased / 2,
     issued: issued0 + sharesIssued / 2,
@@ -570,6 +582,8 @@ export function operateQuarter(
       price: u.priceIndex,
       acquired: u.acquired ?? 0,
       ebitda: byUnit[i]!.ebitda,
+      gross: unitResults[i]!.gross,
+      rd: unitResults[i]!.rd,
       ebit: byUnit[i]!.ebit,
     })),
   };
@@ -578,6 +592,7 @@ export function operateQuarter(
     netIncome,
     depreciation,
     impairment,
+    ...(amortization ? { amortization } : {}),
     sbc,
     changeReceivables,
     changeInventory,
@@ -605,7 +620,16 @@ export function operateQuarter(
   return {
     regime,
     riskFreeRate,
-    units: units.map((u) => (u.goodwill || dealGoodwill[u.id] ? { ...u, goodwill: (u.goodwill ?? 0) * kept + (dealGoodwill[u.id] ?? 0) } : u)),
+    units: units.map((u, i) => {
+      const bought = dealGoodwill[u.id] ?? 0;
+      if (!u.goodwill && !bought) return u;
+      const x = u.intangibles;
+      return {
+        ...u,
+        goodwill: Math.max(0, (u.goodwill ?? 0) * kept - amortized[i]!) + bought,
+        ...(x || bought ? { intangibles: addIntangibles(x && { ...x, left: x.left - amortized[i]! }, bought, p) } : {}),
+      };
+    }),
     income,
     cashFlow,
     balance,

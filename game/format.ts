@@ -69,13 +69,7 @@ export function grade(c: number): string {
 }
 
 /** Rough credit rating from net debt / EBITDA (industrial bands, research §4). */
-export function creditRating(leverage: number): string {
-  if (leverage < 0.5) return 'AA';
-  if (leverage < 1.5) return 'A';
-  if (leverage < 2.8) return 'BBB';
-  if (leverage < 4) return 'BB';
-  return 'B';
-}
+export { creditRating } from '../engine/street';
 
 export function capitalize(s: string): string {
   return s.charAt(0).toUpperCase() + s.slice(1);

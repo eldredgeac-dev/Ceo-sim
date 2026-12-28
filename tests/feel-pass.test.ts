@@ -4,7 +4,7 @@ import { deliberate, upgradeTeam } from '../bots/players';
 import { defaultStreetParams as SP } from '../data/industrial';
 import { missShare, updateCredibility } from '../engine/street';
 import { credibilityChange } from '../game/credibility';
-import { CLOSE_TO_LUCK, faded, peRows, priceView } from '../game/explain';
+import { faded, peRows, priceView } from '../game/explain';
 import { points } from '../game/format';
 import { epsOf, withLedger } from '../game/ledger';
 import { peerView, stockAgainst } from '../game/peers';
@@ -34,38 +34,20 @@ describe('1: against the rivals', () => {
     }
   });
 
-  const lead = (s: Session) => {
-    const v = priceView(s);
-    const said = v.story.match(/What put you (?:ahead|behind) most(?:, [a-z ]+ aside,)? was (.+?): [+−][\d.]+\./)?.[1];
-    return { v, bar: v.gapBars.find((b) => b.name === said)! };
-  };
-
-  it('bot check: the headline leads with luck in under 20% of quarters, and with the market in under 10%', () => {
-    const all = games.flat().map((s) => lead(s).bar);
-    expect(all.length).toBe(80);
-    expect(all.every(Boolean)).toBe(true);
-    const share = (who: string) => all.filter((b) => b.who === who).length / all.length;
-    expect(share('luck')).toBeLessThan(0.2);
-    expect(share('market')).toBeLessThan(0.1);
-    expect(share('you')).toBeGreaterThan(share('rivals'));
-  });
-
-  it('what made the gap adds up to it, and luck that was bigger is always said', () => {
-    let close = 0;
+  it('the stock story says what EPS did, what the P/E did, and names only causes on the screen', () => {
+    let why = 0;
     for (const s of games.flat()) {
-      const { v, bar } = lead(s);
-      expect(sum(v.gapBars.map((b) => b.pts))).toBeCloseTo(v.gap!, 9);
-      const side = v.gap! >= 0 ? 1 : -1;
-      const top = [...v.gapBars].sort((a, b) => side * (b.pts - a.pts))[0]!;
-      if (Math.abs(top.pts - bar.pts) < 1e-9) continue;
-      close++;
-      expect(['luck', 'market']).toContain(top.who);
-      expect(['you', 'rivals']).toContain(bar.who);
-      expect(bar.pts / top.pts).toBeGreaterThanOrEqual(CLOSE_TO_LUCK);
-      expect(v.story).toMatch(/most, [a-z ]+ aside, was/);
-      expect(v.story).toMatch(new RegExp(`(Luck|The market) (helped|hurt) more: ${points(top.pts).replace('+', '\\+')}\\.`));
+      const v = priceView(s);
+      expect(v.story).toMatch(/^EPS (did nothing|(added|took off) [\d.]+ points): /);
+      expect(v.story).toContain('The P/E ');
+      expect(v.story).not.toMatch(/undefined|NaN/);
+      const shown = v.peRows.map((r) => points(r.pts));
+      for (const [, pts] of v.story.slice(v.story.indexOf('The P/E')).matchAll(/ \(([+−][\d.]+)\)/g)) {
+        why++;
+        expect(shown).toContain(pts);
+      }
     }
-    expect(close).toBeGreaterThan(0);
+    expect(why).toBeGreaterThan(40);
   });
 
   it('a reaction to you that wears off is yours, not luck, and nothing is lost', () => {
