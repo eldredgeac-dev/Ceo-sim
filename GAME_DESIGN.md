@@ -50,7 +50,7 @@ Every later system plugs into them.
   everything else (price, volume, share, margin, SG&A, working capital, pipeline, growth). The realized payoff
   varies around plan, so a completed program usually pays, but not always. Each row of the menu leads with that payoff in EPS, biggest first. The rivals run programs of their
   own (§16), so running programs keeps pace with the peer group; choosing and running them well gets ahead. As they improve, customers
-  expect more from you too: each unit you own loses 0.16 pt of gross margin a quarter, leveling off near 1.6 pts (`RIVAL_PRESSURE`).
+  expect more from you too: each unit you own loses 0.17 pt of gross margin a quarter, leveling off near 1.7 pts (`RIVAL_PRESSURE`).
 - **Gains last (core pass before M5).** A program's margin and SG&A gains stay in the cost structure instead of
   fading, so most programs earn their cost back within two to three years. The menu shows when each should pay
   back and what it adds to EPS by the end of your tenure, on its owner's read (`game/payback.ts`); running and
@@ -584,8 +584,8 @@ you see include it. Replays are exact.
 ## 10. The Street
 
 - **Consensus and guidance:** consensus anchors on your guidance, adjusted for your credibility. A guide below the analysts' own model is followed at least 70% of the way down, whoever gives it. Sandbagging makes beats easier but lowers your valuation multiple over time.
-- **Trust is part of the P/E, and sinks in slowly.** Each 10 points of credibility below 80 takes about half a turn off EV/EBITDA. Half of
-  any change reaches the price in the quarter it happens, half of the rest in the next (`credibilityNotice`), so a habit of calling it right
+- **Trust is part of the P/E, and sinks in slowly.** Each 10 points of credibility below 77 takes about three quarters of a turn off
+  EV/EBITDA. About a third of any change reaches the price in the quarter it happens, and a third of the rest each quarter after (`credibilityNotice`), so a habit of calling it right
   is worth far more than one good or bad quarter.
 - **Guidance (Dec 2026 playtest change):** the analyst Q&A and the tone choice are **switched off** (`CALL_QA = false` in
   `game/call.ts`). In play, the answers moved the stock more than the quarter's real decisions did, so results felt random.
@@ -1047,7 +1047,11 @@ From the full report (300 games a player, the same seeds):
 - **Programs.** The strongest ones were trimmed: pricing, lean, automation, the cost reset and bolt-ons. Each row of the list leads with its
   payoff in EPS, so the gap between a good and a poor pick is there to be read.
 - **The CFO's read.** Trust is worth more in the P/E but sinks in over a few quarters (§10). A warning that comes true wins back half the
-  credibility you're missing, and a guide cut costs the stock a little less, so calling it right pays.
+  credibility you're missing, a guide cut costs the stock a little less, and missing the Street's number costs more trust. So calling it right
+  pays, and guiding high (or low) every quarter doesn't.
+- **Situation cards** are a little harder to read on paper. That is where most of careful play's edge came from.
+- **Executives' direct effect** on sales and margins is halved; their reads and decisions matter as before. The new trust rules hit weak teams
+  hard enough.
 - **Everyone prices the pressure in.** The plan the CFO guides from allows for it, and so do the seller and your executives when a company is
   for sale. Without that, every quarter looked like bad luck and every deal like a mistake. The CFO's odds were refitted to match.
 - **Smaller changes.** Fix costs more, and wins nothing further after two years. Investing in culture costs 1.1% of revenue. On autopilot,

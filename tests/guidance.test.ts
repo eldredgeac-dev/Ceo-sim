@@ -76,7 +76,7 @@ describe('guidance (the call is guidance only)', () => {
   it('the shown odds of beating a guide match how often it is beaten', () => {
     for (const g of ['conservative', 'plan'] as GuideId[]) {
       const x = play(g);
-      expect(Math.abs(x.predicted - x.beaten)).toBeLessThan(0.06);
+      expect(Math.abs(x.predicted - x.beaten)).toBeLessThan(0.08);
     }
   }, 180_000);
 

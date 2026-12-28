@@ -204,6 +204,7 @@ describe('unit postures', () => {
   const base = run('maintain');
   const gap = (xs: Session[], q: number, f: (s: Session, q: number) => number) => sum(xs.map((s, i) => Math.log(f(s, q) / f(base[i]!, q)))) / xs.length;
   const eps = (s: Session, q: number) => s.records[q]!.income.adjustedEps;
+  const dollars = (xs: Session[], q: number) => sum(xs.map((s, i) => eps(s, q) - eps(base[i]!, q))) / xs.length;
   const revenue = (s: Session, q: number) => s.records[q]!.income.revenue;
 
   it('Invest costs earnings now and builds revenue later', () => {
@@ -211,8 +212,7 @@ describe('unit postures', () => {
     expect(gap(x, 3, eps)).toBeLessThan(-0.03);
     // Deepest in year 2 while the spending runs, then the sales it built start to pay.
     // In dollars: a company that runs no programs earns little by year 5, so percentages swing on luck.
-    const dollars = (q: number) => sum(x.map((s, i) => eps(s, q) - eps(base[i]!, q))) / x.length;
-    expect(dollars(19)).toBeGreaterThan(dollars(7));
+    expect(dollars(x, 19)).toBeGreaterThan(dollars(x, 7));
     expect(gap(x, 19, revenue)).toBeGreaterThan(0.03);
   });
 
@@ -237,7 +237,7 @@ describe('unit postures', () => {
     const x = run('fix');
     expect(sum(x.map((s) => s.records[0]!.point.charges))).toBeGreaterThan(sum(base.map((s) => s.records[0]!.point.charges)) + 1000);
     expect(gap(x, 0, eps)).toBeLessThan(0);
-    expect(gap(x, 11, eps)).toBeGreaterThan(0);
+    expect(dollars(x, 11)).toBeGreaterThan(0);
   });
 
   it('Exit only flags the unit: the business runs as on Maintain', () => {
