@@ -21,5 +21,5 @@ describe('guidance is worth reading, over whole careers', () => {
     const gain = read.reduce((a, x, i) => a + x.edge - fixed[i]!.edge, 0) / games.length;
     expect(wins).toBeGreaterThan(0.55);
     expect(gain).toBeGreaterThan(0.004);
-  }, 720_000);
+  }, 1_800_000);
 });

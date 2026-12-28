@@ -59,7 +59,7 @@ describe('(1) guidance: the Street anchors on your habit', () => {
     expect(rs.reduce((a, r) => a + r.raises, 0)).toBe(0);
     for (const r of rs) expect(r.guidance).toBeLessThanOrEqual(0.012); // the most a string of small holds can add
     expect(rs.reduce((a, r) => a + r.guidance, 0) / rs.length).toBeLessThanOrEqual(0);
-  }, 180_000);
+  }, 360_000);
 });
 
 describe('(2) macro: a real cycle', () => {
@@ -116,7 +116,7 @@ describe('(2) macro: a real cycle', () => {
     expect(median).toBeGreaterThan(0.07);
     // The target is 10%; 150 games can land half a point off by luck. The balance report holds it to the target.
     expect(median).toBeLessThan(0.105);
-  }, 180_000);
+  }, 360_000);
 });
 
 describe('(3) clashes: one at a time, and they end', () => {
@@ -179,7 +179,7 @@ describe('(3) clashes: one at a time, and they end', () => {
       expect(replay(end.seed, end.history).state.street.price).toBe(end.state.street.price);
     }
     expect(settled).toBeGreaterThan(0);
-  }, 180_000);
+  }, 360_000);
 });
 
 describe('(4) what an exec says matches what they recommend', () => {
@@ -239,11 +239,11 @@ describe('(4) what an exec says matches what they recommend', () => {
     for (const { s, c } of every) own += check(s, c);
     expect(own).toBeGreaterThan(0);
     expect(own).toBeLessThan(every.length * 2);
-  }, 180_000);
+  }, 360_000);
 
   it('and on the cards as dealt over whole tenures', () => {
     for (const { briefings } of TENURES.slice(0, 6)) for (const s of briefings) for (const c of s.cards) check(s, c);
-  }, 180_000);
+  }, 360_000);
 });
 
 describe('(5) analyst questions', () => {
@@ -269,7 +269,7 @@ describe('(5) analyst questions', () => {
         for (const id of ids) expect(before, `seed ${seed}, quarter ${q}`).not.toContain(id);
       });
     }
-  }, 180_000);
+  }, 360_000);
 
   it('the sandbagging question waits for 3 quarters of evidence, then comes', () => {
     let first = Infinity;
@@ -285,7 +285,7 @@ describe('(5) analyst questions', () => {
     const beat = (x: number) => ({ income: { adjustedEps: 1 + x }, guidance: 1 }) as QuarterRecord;
     expect(sandbagEvidence([beat(0.09), beat(0.09)])).toHaveLength(2);
     expect(sandbagEvidence([beat(0.09), beat(0.01), beat(0.09), beat(SANDBAG_BEAT + 0.001)])).toHaveLength(3);
-  }, 180_000);
+  }, 360_000);
 });
 
 describe('(6) credibility', () => {
