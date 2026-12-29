@@ -402,9 +402,8 @@ function execRead(s: Session, card: CardState, options: string[], t: Truth, e: E
   const situation = !isCore(card.kind);
   const reads = readAll(situation ? stakesOf(t, options) : null);
   const { pick, score } = pickOf(e, reads, t.pass.eps4);
-  // Left to them, an exec settles a situation as it unfolds, with the unknowns in view: only their own error remains.
-  const live = situation ? pickOf(e, readAll(null), t.pass.eps4) : { pick, score };
-  return { exec: e, confidence: situation ? oneNotchDown(confidenceOf(e)) : confidenceOf(e), options: reads, pick, autoPick: live.score >= PICK_BAR + TUNE.delegateBar ? live.pick : 'pass' };
+  // Left to them, an exec acts on the same numbers you see, with their own agenda. Nobody gets to look ahead.
+  return { exec: e, confidence: situation ? oneNotchDown(confidenceOf(e)) : confidenceOf(e), options: reads, pick, autoPick: score >= PICK_BAR + TUNE.delegateBar ? pick : 'pass' };
 }
 
 /** A president weighs their unit's cards the way the executive most like them would. */
@@ -572,11 +571,17 @@ export function delegate(s: Session): Session {
   const cards = s.cards.map((c) => {
     const r = cardRead(s, c.id);
     const p = r.president;
-    const read = { recs: recsOf(r), ...(p ? { gpRec: { id: p.exec.id, choice: p.pick } } : {}) };
+    const team = (p ?? r.lead).autoPick;
+    const read = { team, recs: recsOf(r), ...(p ? { gpRec: { id: p.exec.id, choice: p.pick } } : {}) };
     if (c.choice !== null) return { ...c, ...read };
     // A unit's own cards go to the president who runs it, the rest to the executive whose area it is.
-    return { ...c, ...read, choice: (p ?? r.lead).autoPick, by: r.lead.exec.role, ...(p ? { byName: p.exec.name } : {}) };
+    return { ...c, ...read, choice: team, by: r.lead.exec.role, ...(p ? { byName: p.exec.name } : {}) };
   });
+  return { ...delegateRest(s), cards };
+}
+
+/** Everything but the cards: the COO's programs, empty seats, spare cash, old clashes and the CFO's Investor Day. */
+export function delegateRest(s: Session): Session {
   const orders = delegateLaunch(s, s.autoStrategy === false ? s.orders : autoOrders(s));
   // The CHRO fills a vacant seat you haven't filled with the candidate they rate best.
   const hire = fillSeats(s, s.teamOrders);
@@ -584,7 +589,7 @@ export function delegate(s: Session): Session {
   const cash = cashMove(s);
   // A clash left alone too long gets settled for you.
   const teamOrders = { ...s.teamOrders, hire };
-  return { ...cfoPicks(s), ...(cash ? { cash } : {}), cards, orders, teamOrders: { ...teamOrders, settle: settleStale(s.team, s.quarter, teamOrders) } };
+  return { ...cfoPicks(s), ...(cash ? { cash } : {}), orders, teamOrders: { ...teamOrders, settle: settleStale(s.team, s.quarter, teamOrders) } };
 }
 
 // ------------------------------------------------------------------ the quarter's forecasts (track record)

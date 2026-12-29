@@ -15,7 +15,7 @@ import { Rng } from '../engine/rng';
 import type { CompanyState } from '../engine/types';
 import { buAdvice, type Lift, type Posture } from './bu';
 import { isHidden, readBy } from './unitread';
-import { RETENTION_YEARS, ROLES, SEVERANCE_YEARS, TRAIT_IDS, ageFor, assessWidth, contradicts, firstLook, freshName, hasTrait, hashOf, honestyTrait, inTeam, marketPay, normalOf, potentialFor, shownCraft, starPremium, type Exec, type Role, type Team, type Trait } from './execs';
+import { RETENTION_YEARS, ROLES, SEVERANCE_YEARS, TRAIT_IDS, ageFor, assessWidth, contradicts, firstLook, freshName, hasTrait, hashOf, honestyTrait, inTeam, marketPay, normalOf, usedNames, potentialFor, shownCraft, starPremium, type Exec, type Role, type Team, type Trait } from './execs';
 import { BENCH_ID, LOYAL_ASK, benchPresidents } from './bench';
 import { LEAD_MARGIN, PAR, type Leader } from './leaders';
 import { MATCH_RAISE, raidOutcome } from './raids';
@@ -64,7 +64,6 @@ const r1 = (x: number) => Math.round(10 * x) / 10;
 
 function make(rng: Rng, o: { id: string; unitId: string; skill: number; assess: number; since: number; taken: Set<string>; from?: string; ask?: number; age?: number }): President {
   const { name, initials, color } = freshName(rng, o.taken);
-  o.taken.add(name.split(' ')[0]!);
   const skill = Math.round(clamp(o.skill, 20, 96));
   const style = STYLES[Math.floor(rng.next() * STYLES.length)]!;
   const more = new Rng(hashOf(`${name}|${o.id}|${skill}`));
@@ -120,7 +119,7 @@ function traitsFor(style: Style, rng: Rng): Trait[] {
 }
 
 /** Names already in use, first names too: screens call presidents by their first name. */
-export const namesOf = (t: Pick<Team, 'seats' | 'alumni' | 'presidents' | 'bench'>) => new Set([...inTeam(t), ...Object.values(t.presidents ?? {}).map((p) => p.name), ...(t.bench ?? []).map((b) => b.name)].flatMap((n) => [n, n.split(' ')[0]!]));
+export const namesOf = (t: Pick<Team, 'seats' | 'alumni' | 'presidents' | 'bench'>) => usedNames([...inTeam(t), ...Object.values(t.presidents ?? {}).map((p) => p.name), ...(t.bench ?? []).map((b) => b.name)]);
 
 /** The presidents you inherit: a mixed lot that averages out to about par. */
 export function inheritedPresidents(seed: number, unitIds: string[], team: Team): Presidents {
@@ -148,7 +147,7 @@ export function presidentMarket(s: Session, unitId: string): President[] {
   const rng = new Rng(hashOf(`${s.seed}|gpmarket|${s.quarter}|${unitId}`));
   rng.next();
   const deputy = deputyOf(s, unitId, s.quarter + 1);
-  const taken = new Set([...namesOf(s.team), deputy.name, deputy.name.split(' ')[0]!]);
+  const taken = new Set([...namesOf(s.team), ...usedNames([deputy.name])]);
   const assess = assessWidth(craft(s.team.seats.chro));
   const at = { unitId, assess, since: s.quarter + 1, taken };
   const out = [deputy, make(rng, { ...at, id: `gp-${unitId}-${s.quarter}-o`, skill: 66 + 10 * rng.normal(), age: 50 })];

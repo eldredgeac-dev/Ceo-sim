@@ -27,6 +27,8 @@ export interface Goal {
   ask: Ask;
   /** What the board hired you for: it counts for more this year. */
   focus?: true;
+  /** Higher than it would be, because last year went well. */
+  raised?: true;
 }
 
 export type Stage = 'fine' | 'warned' | 'probation' | 'fired';
@@ -83,13 +85,23 @@ export const CLEAR_BAR = 45;
 const KEPT_LEVEL = 38;
 export const PROBATION_QUARTERS = 2;
 /** A new year: the old one counts for this much less. */
-const FRESH = 0.05;
+const FRESH = 0.2;
 const STOCK_QUARTERS = 8;
 /** In your first year you are still running someone else's plan: everything counts for half. */
 export const HONEYMOON = { quarters: 4, share: 0.5 };
 const FRESH_LEVEL = 55;
 /** Cutting your full-year guide breaks a promise once. Cutting it again that year costs less, so owning up never costs more than a miss (yearguide.ts). */
 export const CUT_POINTS = { first: 2, again: 1 };
+
+/**
+ * What your choices added (added.ts), over your last four quarters, against leaving the company to your team. The board pays a
+ * CEO to add at least this much of its value a year; each point more or less moves confidence a point a quarter, within limits.
+ */
+export const ADDED = { due: 0.02, points: 100, low: -4, high: 2.5 };
+/** Your stock against the rivals: it counts, but much of it is the company you were dealt and luck. */
+const STOCK = { points: 12, low: -2.5, high: 2 };
+/** A board that has come to trust you asks for more: how much each goal rises, once confidence is this high at the start of a year, up to its full size at 100. */
+export const RAISED = { from: 60, sales: 0.01, margin: 0.006, eps: 0.08, debt: 0.2, cash: 0.1 };
 
 export const newBoard = (): BoardState => ({ confidence: START_CONFIDENCE, stage: 'fine', goals: [], log: [] });
 
@@ -187,10 +199,14 @@ export function goalDraft(s: Session, asks: Partial<Record<GoalId, Ask>> = s.goa
     debt: Math.max(0.3, half(end.debt, Math.min(opening, 2.5))),
     cash: Math.max(50, half(end.cash, 0.85 * Math.max(0.2, last.eps) * s.state.sharesOutstanding)),
   };
+  // A good year raises the bar for the next one.
+  const lift = s.quarter ? clamp(((s.board?.confidence ?? 0) - RAISED.from) / (100 - RAISED.from), 0, 1) : 0;
+  const up: Read = { sales: RAISED.sales * lift, margin: RAISED.margin * lift, eps: RAISED.eps * lift * base.eps, debt: -RAISED.debt * lift, cash: RAISED.cash * lift * base.cash };
   const focus = hiredFor(s);
   return (['sales', 'margin', 'eps', moneyGoal(s)] as GoalId[]).map((id) => {
     const ask = asks[id] ?? 'agree';
-    const agreed = tidy(id, base[id]);
+    const usual = tidy(id, base[id]);
+    const agreed = tidy(id, Math.max(id === 'debt' ? 0.3 : -Infinity, base[id] + up[id]));
     const aim = tidy(id, agreed + ASK[ask].step * step(id, agreed));
     // The way there follows the shape of the plan.
     const pace = at.map((x, i) => {
@@ -200,7 +216,7 @@ export function goalDraft(s: Session, asks: Partial<Record<GoalId, Ask>> = s.goa
       if (id === 'debt') return x.debt + (aim - end.debt) * n;
       return x[id] + (aim - end[id]);
     });
-    return { id, aim, pace, ask, ...(id === focus ? { focus: true as const } : {}) };
+    return { id, aim, pace, ask, ...(Math.abs(agreed - usual) > 1e-9 ? { raised: true as const } : {}), ...(id === focus ? { focus: true as const } : {}) };
   });
 }
 export function setAsk(s: Session, id: GoalId, ask: Ask): Session {
@@ -347,9 +363,20 @@ function linesOf(s: Session, goals: Goal[], opening: number, guide: GuideResult 
     const so = n === 4 ? 'for the year' : r.goal.id === 'debt' ? 'now' : 'so far';
     out.push({ label: GOAL_LABEL[r.goal.id], text: `${goalText(r.goal.id, r.now)} ${so}, against ${goalText(r.goal.id, r.bar)}${r.eased ? ` (${r.eased})` : n < 4 && r.goal.id !== 'debt' ? ' by now' : ''}`, points: r.points });
   }
+  if (s.added?.length) {
+    const recent = s.added.slice(-4);
+    const sum = recent.reduce((a, x) => a + x, 0);
+    const year = recent.length === 4 ? 'over the last year' : recent.length === 1 ? 'this quarter' : 'so far';
+    const size = Math.abs(100 * sum).toFixed(Math.abs(sum) < 0.0995 ? 1 : 0);
+    out.push({
+      label: 'What your choices added',
+      text: Math.abs(sum) < 0.0005 ? `nothing your team wouldn’t have done without you ${year}` : `${size}% ${sum > 0 ? 'more' : 'less'} value in three years than your team’s own plan, from your choices ${year}`,
+      points: clamp(ADDED.points * (sum - (ADDED.due * recent.length) / 4), ADDED.low, ADDED.high),
+    });
+  }
   const st = stockGap(s);
   // One quarter's stock says little about a CEO.
-  out.push({ label: 'Your stock', text: `${signedPts(st.gap + st.allowed)} ${st.quarters > 4 ? `a year, over ${st.quarters === 8 ? 'two years' : `${st.quarters} quarters`}` : `over ${st.quarters === 4 ? 'a year' : st.quarters === 1 ? 'the quarter' : `${st.quarters} quarters`}`}${Math.round(100 * st.allowed) ? `. They expected ${Math.abs(Math.round(100 * st.allowed))} point${Math.abs(Math.round(100 * st.allowed)) === 1 ? '' : 's'} ${st.allowed > 0 ? 'better' : 'worse'} from this company` : ''}`, points: clamp(25 * st.gap, -5, 4) * Math.min(1, (st.quarters + 1) / 8) });
+  out.push({ label: 'Your stock', text: `${signedPts(st.gap + st.allowed)} ${st.quarters > 4 ? `a year, over ${st.quarters === 8 ? 'two years' : `${st.quarters} quarters`}` : `over ${st.quarters === 4 ? 'a year' : st.quarters === 1 ? 'the quarter' : `${st.quarters} quarters`}`}${Math.round(100 * st.allowed) ? `. They expected ${Math.abs(Math.round(100 * st.allowed))} point${Math.abs(Math.round(100 * st.allowed)) === 1 ? '' : 's'} ${st.allowed > 0 ? 'better' : 'worse'} from this company` : ''}`, points: clamp(STOCK.points * st.gap, STOCK.low, STOCK.high) * Math.min(1, (st.quarters + 1) / 8) });
   const r = s.records.at(-1)!;
   if (r.surprise < -0.01) {
     const misses = s.records.slice(-4).filter((x) => x.surprise < -0.01).length;
@@ -456,6 +483,7 @@ const BLAME: Partial<Record<string, string>> = {
   [GOAL_LABEL.eps]: 'earnings are behind the goal',
   [GOAL_LABEL.debt]: 'debt is over the limit we agreed',
   [GOAL_LABEL.cash]: 'cash is short of the goal',
+  'What your choices added': 'your own choices add too little',
   'Your stock': 'the stock trails your rivals’',
   'Missed the Street again': 'you keep missing the Street',
   'Missed your full-year guide': 'you missed your full-year guide',

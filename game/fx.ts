@@ -91,7 +91,7 @@ export function unit(fx: Fx, id: string): UnitShock {
   return (u[id] ??= {});
 }
 
-export function shock(fx: Fx, id: string, key: keyof UnitShock, v: number): void {
+export function shock(fx: Fx, id: string, key: Exclude<keyof UnitShock, 'marginBy'>, v: number): void {
   const u = unit(fx, id);
   u[key] = (u[key] ?? 0) + v;
 }

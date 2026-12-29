@@ -3,6 +3,7 @@ import { yearChanges } from './bench';
 import { ovr } from './skills';
 import { RENEW_BAR, boardView } from './career';
 import { MOOD, moodOf, probationText } from './board';
+import { openingLeverageOf } from '../engine/accounting';
 import { initialRegime, nextPolicyRate, START_RATE } from '../engine/macro';
 import { Rng } from '../engine/rng';
 import type { MacroRegime } from '../engine/types';
@@ -12,7 +13,7 @@ import { SYNERGY_QUARTERS, priceOf } from './mna';
 import { exitLines } from './exits';
 import { unitShort } from './events';
 import { rivalSpec, type RivalMove, type RivalState } from './rivals';
-import { COMPANY, currentNotes, type Session } from './session';
+import { COMPANY, currentNotes, dayOne, type Session } from './session';
 import { openingBrief } from './cards';
 import { ROLES, ROLE_INFO, UNHAPPY, clashNews } from './execs';
 import { initiativeDef, initiativeTitle } from './initiatives';
@@ -279,11 +280,13 @@ export function briefingNews(s: Session): NewsLine[] {
     else push(0.4, { tag: 'Deals', text: log.dealOutcome === 'lost' ? `${log.offer.name} turned down your ${price} bid${log.offer.size === 'tuckIn' ? ' and went elsewhere' : ''}.` : `Your holders voted down the ${log.offer.name} deal. You still pay the bankers.`, tone: 'bad' });
   }
   for (const e of exitLines(s).filter((x) => x.quarter === s.quarter - 1)) push(0.4, { tag: 'Deals', text: `${e.text}.`, tone: 'neutral' });
-  const [r0, r1] = [s.records.at(-2)?.netDebtToEbitda, s.records.at(-1)?.netDebtToEbitda];
-  if (r1 !== undefined && creditRating(r0 ?? 1) !== creditRating(r1)) {
-    const [was, now] = [creditRating(r0 ?? 1), creditRating(r1)];
+  // Before the first report, the debt you took over with.
+  const r0 = s.records.at(-2)?.netDebtToEbitda ?? (s.history.length ? openingLeverageOf((s.start ?? dayOne(s)).state) : 0);
+  const r1 = s.records.at(-1)?.netDebtToEbitda;
+  if (r1 !== undefined && creditRating(r0) !== creditRating(r1)) {
+    const [was, now] = [creditRating(r0), creditRating(r1)];
     const lost = now === 'BB' && was === 'BBB';
-    const up = r1 < (r0 ?? 1);
+    const up = r1 < r0;
     push(up ? 1.6 : 0.2, { tag: 'Capital', text: `${AGENCY} ${up ? 'raises' : 'cuts'} you from ${was} to ${now}${lost ? '. You are no longer investment grade, and funds that need it are selling' : up ? ': you owe less for what you earn' : ': you owe more for what you earn'}.`, tone: up ? 'good' : 'bad' });
   }
   if (s.policy.cutAt !== undefined && s.policy.cutAt === s.quarter - 1 && (s.history.at(-1)?.capital?.dividend ?? 0) >= 0 && !s.history.at(-1)?.cards.some((c) => c.kind === 'creditWatch' && c.choice === 'dividend')) push(0.25, { tag: 'Capital', text: 'The board halved the dividend: debt and earnings left no choice.', tone: 'bad' });

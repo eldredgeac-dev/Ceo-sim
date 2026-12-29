@@ -33,6 +33,9 @@ export function unitTruth(uc: BusinessUnitConfig, quarter: number): UnitRead {
 /** How often someone misreads a unit: about 1 time in 10 for the best, 4 in 10 for the weakest. */
 export const wrongOdds = (skill: number): number => clamp(0.65 - skill / 145, 0.06, 0.42);
 
+/** What Harvest costs in growth, against the textbook: little where growth is going anyway or was never there, more where it would have lasted. */
+export const growthAtStake = (growth: UnitRead['growth'], now: number): number => (growth === 'fading' ? 0.3 : growth === 'rising' || now > 0.035 ? 1.3 : 0.5);
+
 type Judge = Parameters<typeof craft>[0] & { id: string };
 
 /** One leader's view of a unit. They keep it until the facts change: asking twice gets the same answer. */
@@ -59,7 +62,7 @@ export function believed(state: CompanyState, read: (uc: BusinessUnitConfig) => 
         const r = read(uc);
         const now = lifecycleGrowth(uc, state.quarter);
         const { turns: _turns, appetite: _appetite, ...rest } = uc;
-        return { ...rest, matureGrowth: now, lifecycleGrowthPremium: 0, lifecycleDecayQuarters: 1, fixable: r.fixable ? 0.5 : 0.05 };
+        return { ...rest, atStake: growthAtStake(r.growth, now), matureGrowth: now, lifecycleGrowthPremium: 0, lifecycleDecayQuarters: 1, fixable: r.fixable ? 0.5 : 0.05 };
       }),
     },
   };

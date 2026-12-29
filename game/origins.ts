@@ -26,7 +26,7 @@ import { inheritedPresidents } from './presidents';
 import { HOMES, newRivals, performanceOf } from './rivals';
 import { forecast, newSession, setPosture, type Session, type StartState } from './session';
 import { ovr, shift } from './skills';
-import { unitTruth } from './unitread';
+import { growthAtStake, unitTruth } from './unitread';
 
 /** What the game remembers about where you started. */
 export interface Origin {
@@ -76,14 +76,14 @@ function group(rng: Rng, base: BusinessUnitConfig, role: GroupRole, story: Story
 
   // A weak margin comes from running costs, which can be fixed, or from prices, which mostly can't. The accounts show which, most of the time.
   const weak = role === 'turnaround';
-  const fixable = rng.next() < (weak ? story.fixable : 0.2) ? 0.42 + 0.16 * rng.next() : 0.02 + 0.08 * rng.next();
+  const fixable = rng.next() < (weak ? story.fixable : 0.2) ? 0.55 + 0.2 * rng.next() : 0.02 + 0.08 * rng.next();
   const bloated = rng.next() < 0.85 ? fixable > 0.3 : weak && fixable <= 0.3;
   const lean = base.sgaRatio + 0.02 * (rng.next() - 0.5);
   const sgaRatio = r3(lean + (bloated ? (weak ? 0.05 : 0.03) + 0.025 * rng.next() : 0));
 
   const premium = engine ? (fades ? growth - 0.004 - 0.008 * rng.next() : 0.45 * growth) : 0;
   const decay = engine ? (fades ? 5 + Math.round(4 * rng.next()) : 36) : 1;
-  return {
+  const unit: BusinessUnitConfig = {
     ...base,
     annualRevenue: revenue,
     matureGrowth: growth - premium,
@@ -101,6 +101,7 @@ function group(rng: Rng, base: BusinessUnitConfig, role: GroupRole, story: Story
     openingHealth: r3(between(rng, story.health)),
     openingPipeline: r3(pipeline),
   };
+  return { ...unit, atStake: growthAtStake(unitTruth(unit, 0).growth, growth) };
 }
 
 function companyOf(rng: Rng, story: Story, home: (typeof HOMES)[number]): { config: CompanyConfig; roles: GroupRole[] } {

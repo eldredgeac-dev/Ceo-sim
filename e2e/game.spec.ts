@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 
 /** Games on autopilot that end with a renewal every time, and with the sack. */
 const KEPT_SEED = 9;
-const FIRED_SEED = 22;
+const FIRED_SEED = 6;
 
 const start = async (page: Page, seed = 7) => {
   await page.goto(`/?seed=${seed}`);

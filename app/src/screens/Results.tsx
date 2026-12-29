@@ -140,8 +140,8 @@ export function BusinessResults({ session, onNext }: { session: Session; onNext:
         </div>
         {v.watch.length + flags.length ? (
           <div className="panel flags" aria-label="Watch list">
-            {v.watch.map((text) => (
-              <div className="flag amber" key={text} data-testid="unit-watch">
+            {v.watch.map(({ text, good }) => (
+              <div className={`flag ${good ? 'green' : 'amber'}`} key={text} data-testid="unit-watch">
                 <span className="flag-dot" aria-hidden="true" />
                 <span>{text}</span>
               </div>

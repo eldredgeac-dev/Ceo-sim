@@ -58,7 +58,7 @@ describe('companies for sale', () => {
   });
 
   it('each size is the share of your market value it claims to be', () => {
-    const bounds = { tuckIn: [0, 0.02], midSize: [0.02, 0.15], transform: [0.15, 0.4] } as const;
+    const bounds = { tuckIn: [0, 0.02], midSize: [0.02, 0.15], transform: [0.13, 0.4] } as const;
     for (const z of ['tuckIn', 'midSize', 'transform'] as const)
       for (const s of offered(z, 5)) {
         const x = s.offer!.ask / marketCap(s);

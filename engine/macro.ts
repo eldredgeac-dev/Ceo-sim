@@ -17,10 +17,10 @@ export const SOFT_LANDING = 0.25;
 
 /** Annualized demand growth added to each BU, scaled by its macro beta. */
 export const REGIME_DEMAND: Record<MacroRegime, number> = {
-  expansion: 0.011,
+  expansion: 0.005,
   late: 0.0,
-  recession: -0.115,
-  recovery: 0.075,
+  recession: -0.045,
+  recovery: 0.03,
 };
 
 /** Where the Fed wants the policy rate in each regime. It gets there in steps (nextPolicyRate). */

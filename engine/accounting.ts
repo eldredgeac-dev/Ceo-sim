@@ -226,7 +226,7 @@ export function operateQuarter(
   const amortization = amortized.reduce((a, x) => a + x, 0);
   let pipelineWeighted = 0;
   let excessRd = 0;
-  const unitResults: { id: string; revenue: number; preDaEbit: number; plant: number; gross: number; rd: number }[] = [];
+  const unitResults: { id: string; revenue: number; preDaEbit: number; plant: number; gross: number; rd: number; parts?: Record<string, number> }[] = [];
 
   const units: BusinessUnitState[] = state.units.map((u0, i) => {
     const uc = cfg.units[i]!;
@@ -241,6 +241,11 @@ export function operateQuarter(
       u.pipelineLuck = Math.max(0, 1 + p.rdPipelineVol * (shocks.pipelineLuck[i] ?? 0));
       u.trendDrift = clamp(p.trendPersistence * u.trendDrift + p.trendVol * (shocks.unitTrend[i] ?? 0), -p.trendLimit, p.trendLimit);
       u.marginDrift = clamp(p.marginPersistence * u.marginDrift + p.marginVol * (shocks.unitMargin[i] ?? 0), -p.marginLimit, p.marginLimit);
+      if (u.marginBy) {
+        const by: NonNullable<BusinessUnitState['marginBy']> = {};
+        for (const k in u.marginBy) by[k] = [p.marginPersistence * u.marginBy[k]![0], u.marginBy[k]![1]];
+        u.marginBy = by;
+      }
     }
 
     // Situational decisions (game event cards) land at the start of the quarter.
@@ -248,6 +253,10 @@ export function operateQuarter(
     if (x) {
       if (x.margin) u.marginDrift += x.margin;
       if (x.marginGain) u.marginGain = (u.marginGain ?? 0) + x.marginGain;
+      if (x.marginBy) {
+        u.marginBy = { ...u.marginBy };
+        for (const [k, [drift, gain]] of Object.entries(x.marginBy)) u.marginBy[k] = [(u.marginBy[k]?.[0] ?? 0) + drift, (u.marginBy[k]?.[1] ?? 0) + gain];
+      }
       if (x.trend) u.trendDrift = clamp(u.trendDrift + x.trend, -p.trendLimit, p.trendLimit);
       if (x.health) u.health = clamp(u.health + x.health, 0, 1);
       if (x.pipeline) u.pipeline = Math.max(0, u.pipeline * (1 + x.pipeline));
@@ -354,6 +363,26 @@ export function operateQuarter(
     const unitSga = u.sgaRatio * (1 - p.sgaFixedShare) * rev + u.fixedSga + extraSales;
 
     const gm = uc.grossMargin + u.marginDrift + (u.marginGain ?? 0) - p.healthMarginPenalty * (1 - u.health) - capacityPenalty + (wf.grossMargin ?? 0);
+    // The same margin, cause by cause: they add up to it (depreciation comes later). Adding 0 keeps minus zeros out: a save would turn them into plain ones.
+    const marginParts = (): Record<string, number> => {
+      const parts: Record<string, number> = {
+        base: uc.grossMargin,
+        price: (1 - 1 / u.priceIndex) * (1 - uc.grossMargin),
+        materials: 0,
+        health: (-p.healthMarginPenalty * (1 - u.health)) / u.priceIndex + 0,
+        capacity: -capacityPenalty / u.priceIndex + 0,
+        people: (wf.grossMargin ?? 0) / u.priceIndex + 0,
+        rd: -rdIntensity + 0,
+        overhead: -u.sgaRatio,
+        scale: u.sgaRatio * p.sgaFixedShare - u.fixedSga / rev,
+        salesForce: -extraSales / rev + 0,
+        plant: 0,
+      };
+      let known = 0;
+      for (const k in u.marginBy) known += parts[`by:${k}`] = (u.marginBy[k]![0] + u.marginBy[k]![1]) / u.priceIndex + 0;
+      parts.materials = (u.marginDrift + (u.marginGain ?? 0)) / u.priceIndex - known + 0;
+      return parts;
+    };
     const unitCogs = u.volume * (1 - gm); // costs follow volume, so price moves flow to margin
     const rdIntensity = uc.rdRatio * Math.max(0, d.rdMultiplier);
     const unitRd = rdIntensity * rev;
@@ -382,7 +411,7 @@ export function operateQuarter(
     sga += unitSga;
     capexTotal += unitCapex;
     pipelineWeighted += rdGrowthBoost(u.capability, uc.rdRatio, p) * rev;
-    unitResults.push({ id: uc.id, revenue: rev, preDaEbit: rev - unitCogs - unitRd - unitSga, plant: uc.capitalIntensity * rev, gross: rev - unitCogs, rd: unitRd });
+    unitResults.push({ id: uc.id, revenue: rev, preDaEbit: rev - unitCogs - unitRd - unitSga, plant: uc.capitalIntensity * rev, gross: rev - unitCogs, rd: unitRd, parts: marginParts() });
     return u;
   });
 
@@ -561,6 +590,10 @@ export function operateQuarter(
     byUnit,
   };
 
+  unitResults.forEach((r, i) => {
+    if (r.parts) r.parts.plant = (byUnit[i]!.ebit - byUnit[i]!.ebitda) / r.revenue + 0;
+  });
+
   // Cumulative share effects, on the average-share basis EPS uses: this quarter's flows count half now, half next quarter.
   const bought0 = state.sharesBought ?? 0;
   const issued0 = state.sharesIssued ?? 0;
@@ -593,6 +626,7 @@ export function operateQuarter(
       gross: unitResults[i]!.gross,
       rd: unitResults[i]!.rd,
       ebit: byUnit[i]!.ebit,
+      ...(unitResults[i]!.parts ? { parts: unitResults[i]!.parts } : {}),
     })),
   };
 

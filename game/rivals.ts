@@ -123,7 +123,7 @@ export const RIVAL_PROGRESS = { margin: 0.0002, trend: 0.0001 };
  * loses this much gross margin a quarter (into margin drift, so it levels off at about ten times this).
  * Standing still loses ground; good programs and good calls more than make it up.
  */
-export const RIVAL_PRESSURE = 0.0017;
+export const RIVAL_PRESSURE = 0.0027;
 /** Where that settles: the gross margin a business has lost for good once it has been yours for a few years. */
 export const PRESSURE_SETTLED = 10 * RIVAL_PRESSURE;
 

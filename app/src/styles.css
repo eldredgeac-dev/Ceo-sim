@@ -3407,6 +3407,23 @@ button.rating[aria-expanded='true'] .rating-lbl {
   color: var(--brand);
   font-weight: 700;
 }
+/* Warnings and notes in a list are sentences, not tags. */
+.flags .flag {
+  align-self: stretch;
+  padding: 0;
+  line-height: 1.35;
+  border-radius: 0;
+  background: none;
+  color: inherit;
+  font-weight: 400;
+}
+.flags .flag.red {
+  color: var(--loss);
+  font-weight: 600;
+}
+.flags .flag + .flag {
+  margin-top: 10px;
+}
 .flag.loss {
   background: #f6e3e1;
   color: var(--loss);

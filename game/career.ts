@@ -309,7 +309,7 @@ export function handOver(state: CompanyState): CompanyState {
     sharesBought: 0,
     sharesIssued: 0,
     // What the last management won or lost in margin is simply how the company runs now.
-    units: state.units.map((u) => ({ ...u, marginDrift: 0 })),
+    units: state.units.map(({ marginBy: _by, ...u }) => ({ ...u, marginDrift: 0 })),
     config: {
       ...state.config,
       units: state.config.units.map((u, i) => ({ ...u, ...(u.turns ? { turns: u.turns.map((t) => ({ ...t, at: t.at - q })) } : {}), grossMargin: u.grossMargin + state.units[i]!.marginDrift, ...(u.launched !== undefined ? { launched: u.launched - q } : { lifecycleGrowthPremium: u.lifecycleGrowthPremium * Math.exp(-q / u.lifecycleDecayQuarters) }) })),

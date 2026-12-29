@@ -114,8 +114,10 @@ describe('the board', () => {
   });
 
   it('fired mid-contract, you can join a rival from the new year, and the career still lasts ten', () => {
-    let s = newCareer(22);
-    while (!careerMoment(s)?.board.fired) s = report(s.phase === 'results' ? (careerMoment(s) ? stay(s) : startNextQuarter(s)) : s);
+    // Left to the team, this one is let go in year 3. If that changes, find another: the loop must not run on for ever.
+    let s = newCareer(6);
+    while (!careerMoment(s)?.board.fired && s.quarter < 15) s = report(s.phase === 'results' ? (careerMoment(s) ? stay(s) : startNextQuarter(s)) : s);
+    expect(careerMoment(s)?.board.fired).toBe(true);
     expect(s.quarter).toBeLessThan(s.career!.contract.until);
     const m = careerMoment(s)!;
     expect(stay(s)).toBe(s);

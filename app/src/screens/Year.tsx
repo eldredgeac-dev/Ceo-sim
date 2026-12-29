@@ -31,8 +31,13 @@ export function Year({ session: s, onAsk, onGuide, onBack }: { session: Session;
       <div className="page board">
         <h1>What will you promise this year?</h1>
         <p>
-          The board checks these goals every quarter, and its confidence in you moves with them. If the whole industry has a bad year, it lowers the bar.
+          The board checks these goals every quarter, along with what your own choices added. If the whole industry has a bad year, it lowers the bar.
         </p>
+        {goals.some((g) => g.raised) ? (
+          <p data-testid="goals-raised">
+            <strong>You have done well, so the board has raised this year’s goals.</strong>
+          </p>
+        ) : null}
         <h2>Goals with your board</h2>
         {goals.map((g) => (
           <div className="panel goal" key={g.id} data-testid="goal" data-id={g.id}>

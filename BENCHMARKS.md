@@ -121,7 +121,7 @@ once a year on the CFO's odds and changes the guide only when they move. The bal
 | Random play: median edge, and share of games that beat the rivals | below 0; at most 50% | Unsourced: random play should lose |
 | Deliberate play beats every fixed position (first, second, last option everywhere) and simple rule (always sandbag, always stretch, always candid, always spin, always promise): lowest same-seed win rate | ≥ 60% | Unsourced: playtest finding (§16) |
 | Guidance rule: how much always guiding cautiously, to plan or ambitiously changes the median edge | ≤ 1 pt/yr | Unsourced: design target (guidance is a small thing) |
-| Careful play fired within a 4-year contract | ≤ 12% | Unsourced: Alex's playtest ("rarely") |
+| Careful play fired within a 4-year contract | ≤ 10% | Unsourced: Alex, Dec 2026 |
 | Autopilot fired within a 4-year contract | 10–35% | Unsourced: Alex's playtest ("sometimes") |
 | Poor play (random choices, weak team) fired within a 4-year contract | ≥ 50% | Unsourced: Alex's playtest ("usually") |
 | Deliberate play vs the same play with no strategic programs, the COO's included (same-seed win rate) | ≥ 60% | Unsourced: core pass target (programs pay) |

@@ -166,6 +166,11 @@ try {
     await page.getByTestId('day-roic-stretch').click();
     await snap('investor-day');
     await tap('day-done');
+    if (await page.getByTestId('year-card').count()) {
+      await tap('year-card');
+      await snap('year2');
+      await tap('year-done');
+    }
     await results(false); // Year 2, Q2: a game with some history
     await snap('briefing');
     await tap('markets-open');
@@ -271,11 +276,11 @@ try {
         await tab('Briefing');
       }
       await snap('career-end');
-      // Game 22 on autopilot: a warning, probation, and the sack, with each briefing after it.
-      await open(22);
+      // Game 6 on autopilot: a warning, probation, and the sack, with each briefing after it.
+      await open(6);
       const met = new Set();
       while (!met.has('fired')) {
-        if (await page.getByTestId('career-score').count()) throw new Error('Game 22 no longer gets fired: pick another seed.');
+        if (await page.getByTestId('career-score').count()) throw new Error('Game 6 no longer gets fired: pick another seed.');
         await tap('close-quarter');
         for (const n of ['growth', 'business', 'decisions']) await tap(`${n}-next`);
         const head = await page.getByTestId('board-head').textContent();
