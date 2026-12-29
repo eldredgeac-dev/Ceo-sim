@@ -1,9 +1,61 @@
 import { createContext, useContext, type ReactNode } from 'react';
+import { brandOf, Mark, type Brand } from '../brand';
 import { PEOPLE, type PersonId } from '../../../game/people';
 import { ROLES, ROLE_INFO, type Exec, type Role, type Team } from '../../../game/execs';
 
 /** The team in the seats now: voices on cards and memos speak as whoever holds the role. */
 export const TeamContext = createContext<Team | null>(null);
+
+/** The company whose colors the screen wears. */
+export const BrandContext = createContext<Brand>(brandOf({ name: '', ticker: '' }));
+
+/** The bar at the top of a main screen, in the company's colors with its mark. */
+export function Header({ title, when, testid }: { title: ReactNode; when?: ReactNode; testid?: string }) {
+  const brand = useContext(BrandContext);
+  return (
+    <header className="topbar">
+      <div className="name">
+        <Mark brand={brand} size={22} on="dark" />
+        {title}
+      </div>
+      {when ? (
+        <div className="when" data-testid={testid}>
+          {when}
+        </div>
+      ) : null}
+    </header>
+  );
+}
+
+/** Details on tap: a title, the one number worth seeing without opening it, and the rest inside. */
+export function Fold({ title, note, value, tone, children, testid, open }: { title: ReactNode; note?: ReactNode; value?: ReactNode; tone?: string; children: ReactNode; testid?: string; open?: boolean }) {
+  return (
+    <details className="fold" data-testid={testid} open={open}>
+      <summary>
+        <span className="fold-title">
+          {title}
+          {note ? <small>{note}</small> : null}
+        </span>
+        {value !== undefined ? <strong className={tone ?? ''}>{value}</strong> : null}
+        {Icon.chevron}
+      </summary>
+      <div className="fold-body">{children}</div>
+    </details>
+  );
+}
+
+/** A row that opens another screen. */
+export function LinkRow({ title, note, onClick, testid }: { title: ReactNode; note?: ReactNode; onClick: () => void; testid?: string }) {
+  return (
+    <button className="card-link" onClick={onClick} data-testid={testid}>
+      <div>
+        <div className="t">{title}</div>
+        {note ? <div className="s">{note}</div> : null}
+      </div>
+      {Icon.chevron}
+    </button>
+  );
+}
 
 const isRole = (who: string): who is Role => (ROLES as string[]).includes(who);
 

@@ -4,7 +4,8 @@ import { revenueBridge } from '../engine/bridge';
 import { Rng } from '../engine/rng';
 import { bridgeEnds, revenueView } from '../game/bridges';
 import { newCareer } from '../game/career';
-import { coverSlide, highlightsSlide, unitSlide } from '../game/deck';
+import { buildDeck, cashSlide, coverSlide, earningsSlide, highlightsSlide, salesSlide, unitSlide, withDeck } from '../game/deck';
+import { withLedger } from '../game/ledger';
 import { ownedUnits } from '../game/units';
 import { deserialize, serialize, startNextQuarter, type Session } from '../game/session';
 import { volumeParts } from '../game/volume';
@@ -68,5 +69,30 @@ describe('earnings slides', () => {
     for (const c of slides.flatMap((u) => [...u.causes, ...u.rest])) expect(c.label).not.toMatch(/good luck|other|mix|undefined|:\w/i);
     const again = deserialize(serialize(s))!;
     expect(ownedUnits(again.state).map((u) => unitSlide(again, u.id))).toEqual(slides);
+  });
+
+  it('adds up the sales, earnings and cash slides, and keeps every deck', () => {
+    let s = newCareer(20);
+    const [p, rng] = [deliberate(), new Rng(5)];
+    for (let q = 0; q < 6; q++) {
+      s = withDeck(withLedger(playOne(s, p, rng)));
+      const sales = salesSlide(s);
+      expect(sales.from.value + sum(sales.bars.map((b) => b.value))).toBe(sales.to.value);
+      const e = earningsSlide(s)!;
+      expect(e.eps[0] + sum(e.rows.map((r) => r.eps))).toBeCloseTo(e.eps[1], 6);
+      expect(e.margin[0] + sum(e.rows.map((r) => r.margin))).toBeCloseTo(e.margin[1], 6);
+      // Unrounded, the parts' margin points make the whole change without a remainder to hide.
+      for (const r of e.rows) if (r.inside) {
+        expect(sum(r.inside.map((x) => x.eps))).toBeCloseTo(r.eps, 6);
+        expect(sum(r.inside.map((x) => x.margin))).toBeCloseTo(r.margin, 6);
+      }
+      const cash = cashSlide(s);
+      expect(sum(cash.sources.map((x) => x.value))).toBe(sum(cash.uses.map((x) => x.value)));
+      expect(JSON.stringify(buildDeck(s))).not.toMatch(/undefined|NaN/);
+      if (q < 5) s = startNextQuarter(s);
+    }
+    expect(s.decks!.map((d) => d.quarter)).toEqual([0, 1, 2, 3, 4, 5]);
+    expect(s.decks!.at(-1)).toEqual(JSON.parse(JSON.stringify(buildDeck(s))));
+    expect(JSON.stringify(s.decks!.at(-1)).length).toBeLessThan(20000);
   });
 });

@@ -27,7 +27,7 @@ import { epsDelta, midSentence, money, pct, quarterTag } from '../../../game/for
 import { programRead } from '../../../game/forecasts';
 import { programCase, programToDate, type ProgramCase } from '../../../game/payback';
 import { ROLE_INFO, firstName } from '../../../game/execs';
-import { Icon } from '../components/bits';
+import { Fold, Icon } from '../components/bits';
 import { meter } from '../../../game/integration';
 import { IntegrationMeter } from '../components/Integration';
 import { Ventures, oddsText } from '../components/Ventures';
@@ -101,11 +101,14 @@ function Payoff({ c }: { c: ProgramCase }) {
     <div className="payoff" data-testid="program-payoff">
       <strong className={tone}>{epsDelta(c.total)} EPS</strong>
       <span>
-        {' '}if it works, {c.payback !== null ? `paid back by ${quarterTag(c.payback)}` : 'not paid back in time'}
+        {' '}if it works{c.payback === null ? ', not paid back in time' : ''}
       </span>
     </div>
   );
 }
+
+/** How many programs of each kind show before the rest, a tap away. */
+const MENU_TOP = 3;
 
 export function Strategy({ session, onBack, onOrders }: { session: Session; onBack: () => void; onOrders: (o: Orders) => void }) {
   const s = session;
@@ -130,114 +133,14 @@ export function Strategy({ session, onBack, onOrders }: { session: Session; onBa
   const start = (defId: string, unitId?: string) => onOrders({ ...o, start: [...o.start, unitId ? { defId, unitId } : { defId }] });
   const unstart = (a: Initiative) => onOrders({ ...o, start: o.start.filter((x) => !(x.defId === a.defId && x.unitId === a.unitId)) });
 
-  return (
-    <>
-      <header className="backbar">
-        <button className="iconbtn" aria-label="Back to briefing" onClick={onBack}>
-          {Icon.back}
-        </button>
-        <div className="small muted">Strategy slot</div>
-      </header>
-      <div className="page">
-        <h1>Strategy</h1>
-        <div className="bandwidth" data-testid="bandwidth">
-          <div className="pips" aria-hidden="true">
-            {Array.from({ length: bandwidth(s) }, (_, i) => (
-              <span key={i} className={`pip${i < active.length ? ' on' : ''}`} />
-            ))}
-          </div>
-          <div className="small">
-            <strong>
-              {active.length} of {bandwidth(s)}
-            </strong>{' '}
-            management slots in use. {bandwidth(s) < 3 ? 'A third opens in Year 2.' : ''} Choosing what not to do matters.
-          </div>
-        </div>
-
-        <IntegrationMeter session={s} />
-
-        <h2>Running</h2>
-        {active.length === 0 ? <p className="small muted">Nothing running. Pick from the menu below.</p> : null}
-        {active.map((a) => {
-          const isNew = a.start === s.quarter;
-          const cost = quarterCost(s, a, s.quarter - a.start);
-          const trialAhead = isVenture(a.defId) && programOf(a).milestones.some((m) => m.gate && a.start + m.at >= s.quarter);
-          const scaling = o.scale.includes(a.id);
-          return (
-            <div className="panel init-panel" key={a.id} data-testid="initiative-running">
-              <InitiativeProgress session={s} a={a} />
-              <div className="small muted">
-                {money(cost.opex)} this quarter{cost.capex ? ` plus ${money(cost.capex)} of capex` : ''}
-                {a.scale > 1 ? '. Scaled up.' : '.'}
-                {a.fresh !== undefined ? ` Started at ${pct(a.fresh)} freshness, so it finds that share of its plan.` : ''}
-              </div>
-              <div className="init-actions">
-                {isNew ? (
-                  <button className="seg" onClick={() => unstart(a)}>
-                    Undo start
-                  </button>
-                ) : (
-                  <>
-                    {a.scale === 1 || scaling ? (
-                      <button className="seg" aria-pressed={scaling} onClick={() => toggle('scale', a.id)} data-testid="scale">
-                        {scaling ? 'Scaling up' : 'Scale up'}
-                      </button>
-                    ) : null}
-                    <button className="seg" onClick={() => toggle('kill', a.id)} data-testid="kill">
-                      Kill
-                    </button>
-                  </>
-                )}
-              </div>
-              {(!isNew && a.scale === 1) || scaling ? (
-                <p className="small muted scale-note" data-testid="scale-note">
-                  {trialAhead ? `${oddsText(s, a)} odds it works. ` : ''}Scaling up costs {scaling ? `${Math.round(100 * (SCALE_COST - 1))}% more` : `${money(cost.opex * (SCALE_COST - 1))} more`} a quarter from now on, for {isVenture(a.defId) ? `a market ${Math.round(100 * (SCALE_PAYOFF - 1))}% bigger` : `a payoff ${Math.round(100 * (SCALE_PAYOFF - 1))}% bigger`}
-                  {programOf(a).milestones.some((m) => m.gate && a.start + m.at >= s.quarter) ? ` and ${Math.round(100 * SCALE_RISK)} points less risk` : ''}. Killing it stops the costs and earns nothing back.
-                </p>
-              ) : null}
-            </div>
-          );
-        })}
-        {past.length > 0 ? (
-          <>
-            <h2>Finished</h2>
-            <div className="panel">
-              {past.map((a) => (
-                <div className="init-past" key={a.id}>
-                  <div className="init-head">
-                    <span className="init-name">{initiativeTitle(a)}</span>
-                    {o.kill.includes(a.id) ? (
-                      <button className="seg small-seg" onClick={() => toggle('kill', a.id)}>
-                        Undo kill
-                      </button>
-                    ) : (
-                      <span className={`chip ${a.status}`}>{statusLabel(a)}</span>
-                    )}
-                  </div>
-                  <div className="small muted">{o.kill.includes(a.id) ? 'Killed this quarter. Costs stop.' : a.log.at(-1)?.text}</div>
-                  <ToDate s={s} id={a.id} over={a.status === 'failed'} />
-                </div>
-              ))}
-            </div>
-          </>
-        ) : null}
-
-        <Ventures session={s} onStart={start} />
-
-        <h2>The menu</h2>
-        <p className="small muted">Biggest payoff first. The green figure is all the EPS a program should add by the end of your tenure, costs taken off, if it passes its big test. “Risk unknown” means whoever would run it can’t judge the odds: a stronger leader could. A program that pays off uses up half its freshness there: run it again too soon and it finds less.</p>
-        {(['unit', 'company'] as const).map((scope) => (
-          <Fragment key={scope}>
-            <h3 className="menu-group">{scope === 'unit' ? 'In one business' : 'Across the company'}</h3>
-        {menu.filter((d) => d.scope === scope).map((d) => {
+  const row = (d: (typeof INITIATIVES)[number]) => {
           const unitId = unitFor(d);
           const why = cannotStart(s, d.id, unitId);
           const cost = planCost(s, d, unitId);
           const read = programRead(s, d.id, unitId);
           const who = firstName(read.exec);
           const fresh = freshness(s.initiatives, d.id, unitId, s.quarter);
-          // Units where this program is not fully fresh (company-wide programs: just the one).
-          const stale = (d.scope === 'unit' ? held.map((u) => ({ name: u.short, f: freshness(s.initiatives, d.id, u.id, s.quarter) })) : [{ name: '', f: fresh }]).filter((x) => x.f.now < 1);
+          const staleHere = fresh.now < 1;
           const riskRange = read.risk ? `${Math.round(100 * read.risk.lo)}–${Math.round(100 * read.risk.hi)}%` : null;
           return (
             <details className="menu-item" key={d.id} data-testid="strategy-menu-item">
@@ -246,16 +149,14 @@ export function Strategy({ session, onBack, onOrders }: { session: Session; onBa
                   <div className="t">{d.name}{unitId ? `: ${shortOf(unitId)}` : ''}</div>
                   <Payoff c={cases[d.id]!} />
                   <div className="s">
-                    {d.duration} qtrs · {money(cost.opex)}
-                    {cost.capex ? ` + ${money(cost.capex)} capex` : ''} total · {riskRange ? `${riskRange} risk` : 'risk unknown'}
-                    {stale.length ? '' : <> · <span className="nowrap" data-testid="freshness">100% fresh</span></>}
+                    {money(cost.opex + cost.capex)} over {d.duration} qtrs · {riskRange ? `${riskRange} risk` : 'risk unknown'}
+                    {staleHere ? (
+                      <>
+                        {' '}
+                        · <span className="stale nowrap" data-testid="freshness">{pct(fresh.now)} fresh</span>
+                      </>
+                    ) : null}
                   </div>
-                  {stale.map((x) => (
-                    <div className="s stale" key={x.name} data-testid="freshness">
-                      {x.name ? `${x.name}: ` : ''}
-                      {pct(x.f.now)} fresh, fully back {quarterTag(x.f.fullAt!)}
-                    </div>
-                  ))}
                 </div>
                 {Icon.chevron}
               </summary>
@@ -327,9 +228,122 @@ export function Strategy({ session, onBack, onOrders }: { session: Session; onBa
               </div>
             </details>
           );
+  };
+
+  return (
+    <>
+      <header className="backbar">
+        <button className="iconbtn" aria-label="Back to briefing" onClick={onBack}>
+          {Icon.back}
+        </button>
+        <div className="small muted">Strategy slot</div>
+      </header>
+      <div className="page folds">
+        <h1>Strategy</h1>
+        <div className="bandwidth" data-testid="bandwidth">
+          <div className="pips" aria-hidden="true">
+            {Array.from({ length: bandwidth(s) }, (_, i) => (
+              <span key={i} className={`pip${i < active.length ? ' on' : ''}`} />
+            ))}
+          </div>
+          <div className="small">
+            <strong>
+              {active.length} of {bandwidth(s)}
+            </strong>{' '}
+            management slots in use. {bandwidth(s) < 3 ? 'A third opens in Year 2.' : ''} Choosing what not to do matters.
+          </div>
+        </div>
+
+        <IntegrationMeter session={s} />
+
+        <h2>Running</h2>
+        {active.length === 0 ? <p className="small muted">Nothing running. Pick from the menu below.</p> : null}
+        {active.map((a) => {
+          const isNew = a.start === s.quarter;
+          const cost = quarterCost(s, a, s.quarter - a.start);
+          const trialAhead = isVenture(a.defId) && programOf(a).milestones.some((m) => m.gate && a.start + m.at >= s.quarter);
+          const scaling = o.scale.includes(a.id);
+          return (
+            <div className="panel init-panel" key={a.id} data-testid="initiative-running">
+              <InitiativeProgress session={s} a={a} />
+              <div className="small muted">
+                {money(cost.opex)} this quarter{cost.capex ? ` plus ${money(cost.capex)} of capex` : ''}
+                {a.scale > 1 ? '. Scaled up.' : '.'}
+                {a.fresh !== undefined ? ` Started at ${pct(a.fresh)} freshness, so it finds that share of its plan.` : ''}
+              </div>
+              <div className="init-actions">
+                {isNew ? (
+                  <button className="seg" onClick={() => unstart(a)}>
+                    Undo start
+                  </button>
+                ) : (
+                  <>
+                    {a.scale === 1 || scaling ? (
+                      <button className="seg" aria-pressed={scaling} onClick={() => toggle('scale', a.id)} data-testid="scale">
+                        {scaling ? 'Scaling up' : 'Scale up'}
+                      </button>
+                    ) : null}
+                    <button className="seg" onClick={() => toggle('kill', a.id)} data-testid="kill">
+                      Kill
+                    </button>
+                  </>
+                )}
+              </div>
+              {(!isNew && a.scale === 1) || scaling ? (
+                <p className="small muted scale-note" data-testid="scale-note">
+                  {trialAhead ? `${oddsText(s, a)} odds it works. ` : ''}Scaling up costs {scaling ? `${Math.round(100 * (SCALE_COST - 1))}% more` : `${money(cost.opex * (SCALE_COST - 1))} more`} a quarter from now on, for {isVenture(a.defId) ? `a market ${Math.round(100 * (SCALE_PAYOFF - 1))}% bigger` : `a payoff ${Math.round(100 * (SCALE_PAYOFF - 1))}% bigger`}
+                  {programOf(a).milestones.some((m) => m.gate && a.start + m.at >= s.quarter) ? ` and ${Math.round(100 * SCALE_RISK)} points less risk` : ''}. Killing it stops the costs and earns nothing back.
+                </p>
+              ) : null}
+            </div>
+          );
         })}
-          </Fragment>
-        ))}
+        {past.length > 0 ? (
+            <Fold title="Finished" note={past.length === 1 ? initiativeTitle(past[0]!) : `${past.length} programs`} testid="finished" open={o.kill.length > 0}>
+              {past.map((a) => (
+                <div className="init-past" key={a.id}>
+                  <div className="init-head">
+                    <span className="init-name">{initiativeTitle(a)}</span>
+                    {o.kill.includes(a.id) ? (
+                      <button className="seg small-seg" onClick={() => toggle('kill', a.id)}>
+                        Undo kill
+                      </button>
+                    ) : (
+                      <span className={`chip ${a.status}`}>{statusLabel(a)}</span>
+                    )}
+                  </div>
+                  <div className="small muted">{o.kill.includes(a.id) ? 'Killed this quarter. Costs stop.' : a.log.at(-1)?.text}</div>
+                  <ToDate s={s} id={a.id} over={a.status === 'failed'} />
+                </div>
+              ))}
+            </Fold>
+        ) : null}
+
+        {free > 0 ? null : (
+          <p className="slots-full" data-testid="slots-full">
+            All {bandwidth(s)} slots are full. Finish or kill something to start another.
+          </p>
+        )}
+        <Ventures session={s} onStart={start} />
+
+        <h2>Programs you could start</h2>
+        {(['unit', 'company'] as const).map((scope) => {
+          const all = menu.filter((d) => d.scope === scope);
+          return (
+            <Fragment key={scope}>
+              <h3 className="menu-group">{scope === 'unit' ? 'In one business' : 'Across the company'}</h3>
+              {all.slice(0, MENU_TOP).map(row)}
+              {all.length > MENU_TOP ? (
+                <Fold title={`${all.length - MENU_TOP} more with a smaller payoff`} testid="menu-more">
+                  {all.slice(MENU_TOP).map(row)}
+                </Fold>
+              ) : null}
+            </Fragment>
+          );
+        })}
+        <Fold title="How to read these">
+          <p className="small muted">Biggest payoff first. The green figure is all the EPS a program should add by the end of your tenure, costs taken off, if it passes its big test. “Risk unknown” means whoever would run it can’t judge the odds: a stronger leader could. A program that pays off uses up half its freshness there: run it again too soon and it finds less.</p>
+        </Fold>
         <p className="small muted">
           {free > 0 ? `${free} slot${free > 1 ? 's' : ''} free this quarter.` : 'All slots in use.'} Orders take effect when you report the quarter.
         </p>

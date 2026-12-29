@@ -358,6 +358,7 @@ export function takeJob(s: Session, rivalId: string): Session {
     ...next,
     ...(s.autoStrategy !== undefined ? { autoStrategy: s.autoStrategy } : {}),
     ...(s.autoCash !== undefined ? { autoCash: s.autoCash } : {}),
+    ...(s.decks ? { decks: s.decks } : {}),
     career: {
       before: c.before + nextStart(s),
       companyId: rivalId,

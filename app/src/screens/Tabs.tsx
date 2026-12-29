@@ -1,133 +1,49 @@
 import { Analysts } from '../components/Analysts';
-import { YearLink } from './Year';
-import type { YearPick } from '../../../game/yearguide';
 import { StockFeedback, Valuation } from '../components/Valuation';
 import { ownedUnits } from '../../../game/units';
-import { useState } from 'react';
 import type { QuarterRecord } from '../../../engine/types';
 import type { Session } from '../../../game/session';
-import { ENGINE, STREET, lengthOf, isPlanQuarter, planCalls, rivalMoves, tenureTsr } from '../../../game/session';
+import { STREET, lengthOf, isPlanQuarter, planCalls, rivalMoves, tenureTsr } from '../../../game/session';
 import { equityPosition, headcountOf, planSummary } from '../../../game/workforce';
 import { agencyNote, capitalView } from '../../../game/capital';
-import { capitalSummary, yearView, type CapitalCheck } from '../../../game/allocation';
-import { MarketLink } from './Markets';
+import { capitalSummary, yearView } from '../../../game/allocation';
 import { TalentNote } from '../components/Talent';
-import { Agency, BuybackScore, CapitalLink } from '../components/Capital';
+import { Agency, BuybackScore } from '../components/Capital';
 import { ttmOf } from '../../../game/kpis';
 import { rivalSpec, rivalTsr } from '../../../game/rivals';
 import { moveText } from '../../../game/news';
-import { cardView, choiceSummary } from '../../../game/cards';
-import { initiativeTitle, running, withOrders } from '../../../game/initiatives';
-import { ANALYSTS, PEOPLE } from '../../../game/people';
-import { capitalize, dollars, grade, money, multiple, pct, pctDelta, quarterLabel, quarterTag } from '../../../game/format';
+import { ANALYSTS } from '../../../game/people';
+import { dollars, grade, money, multiple, pct, pctDelta, quarterLabel, quarterTag } from '../../../game/format';
 import { openCommitments } from '../../../game/promises';
 import { cashPolicyText } from '../../../game/treasury';
 import { CALL_QA } from '../../../game/call';
 import { credScore } from '../../../game/explain';
-import { Icon, Row } from '../components/bits';
-import { isReviewQuarter, postureDef, postureSummary, posturesOf, samePostures } from '../../../game/bu';
+import { coverageView } from '../../../game/analysts';
+import { Fold, Header, Icon, LinkRow, Row } from '../components/bits';
+import { DecisionList, type Openers } from '../components/DecisionList';
+import { Logo, Mark, brandOf } from '../brand';
+import { postureDef } from '../../../game/bu';
 import { ChoiceScoreboard } from './Choices';
 import { UnitCards } from './Units';
 import { Scoreboard } from '../components/Scoreboard';
 import { DayPanel } from '../components/DayTrack';
-import { DealLink } from '../components/DealLink';
-import { LaunchLink } from '../components/LaunchLink';
-import { heldUnits } from '../../../engine/portfolio';
-import { dayOpen, pickLabel } from '../../../game/investorday';
 
 const lastN = (s: Session, n: number) => s.records.slice(-n);
 const sum = (rs: QuarterRecord[], f: (r: QuarterRecord) => number) => rs.reduce((a, r) => a + f(r), 0);
 const turns = (x: number) => `${x < 0 ? '−' : '+'}${Math.abs(x).toFixed(1)}x multiple`;
 const level = (x: number) => (Math.abs(x - 1) < 0.01 ? 'Baseline' : pctDelta(x - 1, 0));
 
-function Header({ title, when }: { title: string; when?: string }) {
-  return (
-    <header className="topbar">
-      <div className="name">{title}</div>
-      {when ? <div className="when">{when}</div> : null}
-    </header>
-  );
-}
-
-export function DecisionsTab({ session, onOpenCard, onOpenStrategy, onOpenPlan, onOpenUnits, onOpenDay, onOpenDeal, onOpenLaunch, onOpenCapital, onOpenMarkets, onCheck, onOpenYear, onGuide }: { session: Session; onOpenYear: () => void; onGuide: (p: YearPick) => void; onOpenMarkets: () => void; onOpenCapital: () => void; onCheck: (c: CapitalCheck) => void; onOpenLaunch: () => void; onOpenDeal: () => void; onOpenCard: (id: string) => void; onOpenStrategy: () => void; onOpenPlan: () => void; onOpenUnits: () => void; onOpenDay: () => void }) {
+export function DecisionsTab({ session, on }: { session: Session; on: Openers }) {
   const s = session;
   const p = s.policy;
-  const active = running(withOrders(s));
   return (
     <>
       <Header title="Decisions" when={quarterLabel(s.quarter)} />
-      <div className="page">
-        <h1>This quarter’s decisions</h1>
-        {dayOpen(s) ? (
-          <button className={`card-link${s.dayPicks.length ? ' done' : ''}`} onClick={onOpenDay}>
-            <div>
-              <div className="t">
-                <span className="tag-cat strategy">Investor Day</span>
-                Set your three-year targets
-              </div>
-              <div className="s">{s.dayPicks.length ? pickLabel(s.dayPicks) : 'Leave it, and the CFO gives the Street one safe target'}</div>
-            </div>
-            {s.dayPicks.length ? Icon.check : Icon.chevron}
-          </button>
-        ) : null}
-        <YearLink session={s} onOpen={onOpenYear} onGuide={onGuide} />
-        <LaunchLink session={s} onOpen={onOpenLaunch} />
-        <DealLink session={s} onOpen={onOpenDeal} />
-        {isReviewQuarter(s.quarter) ? (
-          <button className={`card-link${samePostures(s.postures, posturesOf(s.book)) ? '' : ' done'}`} onClick={onOpenUnits}>
-            <div>
-              <div className="t">
-                <span className="tag-cat strategy">Unit review</span>
-                Invest, maintain, harvest, fix or exit
-              </div>
-              <div className="s">{postureSummary(s.postures, heldUnits(s.state).map((u) => u.id))}</div>
-            </div>
-            {samePostures(s.postures, posturesOf(s.book)) ? Icon.chevron : Icon.check}
-          </button>
-        ) : null}
-        <MarketLink session={s} onOpen={onOpenMarkets} />
-        <CapitalLink session={s} onOpen={onOpenCapital} onCheck={onCheck} />
-        {isPlanQuarter(s.quarter) ? (
-          <button className="card-link" onClick={onOpenPlan} data-testid="plan-link">
-            <div>
-              <div className="t">
-                <span className="tag-cat people">People plan</span>
-                {planCalls(s)[0] ?? 'The CHRO runs it'}
-              </div>
-              <div className="s">{planSummary(s.plan, s.planDefault)}</div>
-            </div>
-            {Icon.chevron}
-          </button>
-        ) : null}
-        <button className="card-link" onClick={onOpenStrategy}>
-          <div>
-            <div className="t">
-              <span className="tag-cat strategy">Strategy</span>
-              Initiatives
-            </div>
-            <div className="s">{active.length ? active.map(initiativeTitle).join(', ') : 'None running'}</div>
-          </div>
-          {Icon.chevron}
-        </button>
-        {s.cards.map((c) => {
-          const v = cardView(s, c);
-          return (
-            <button key={c.id} className={`card-link${c.choice ? ' done' : ''}`} onClick={() => onOpenCard(c.id)}>
-              <div>
-                <div className="t">
-                  {c.cause ? <span className="tag-back">Comes back</span> : null}
-                  {v.title}
-                </div>
-                <div className="s">{c.choice ? choiceSummary(s, c) : v.subtitle}</div>
-              </div>
-              {c.choice ? Icon.check : Icon.chevron}
-            </button>
-          );
-        })}
+      <DecisionList session={s} on={on} />
+      <div className="page folds">
         {s.pending.length > 0 ? (
-          <>
-            <h2>Could come back</h2>
-            <div className="panel" data-testid="pending">
+          <Fold title="Could come back" value={s.pending.length}>
+            <div data-testid="pending">
               {s.pending.map((p, i) => (
                 <Row
                   key={i}
@@ -145,10 +61,11 @@ export function DecisionsTab({ session, onOpenCard, onOpenStrategy, onOpenPlan, 
               ))}
             </div>
             <p className="small muted">Earlier choices with effects still to play out. Some may never come back.</p>
-          </>
+          </Fold>
         ) : null}
-        <h2>Standing orders on autopilot</h2>
-        <div className="panel">
+        {isPlanQuarter(s.quarter) && !planCalls(s).length ? <LinkRow title="People plan" note={planSummary(s.plan, s.planDefault)} onClick={on.onOpenPlan} testid="plan-link" /> : null}
+        <Fold title="Standing orders on autopilot" testid="standing-orders">
+        <div>
           {ownedUnits(s.state).map((u) => (
             <div key={u.id}>
               <div className="unit-head">{u.name}</div>
@@ -170,12 +87,13 @@ export function DecisionsTab({ session, onOpenCard, onOpenStrategy, onOpenPlan, 
           <Row label="Full-year guidance">{s.guide ? `${dollars(s.guide.eps)}, given in ${quarterTag(s.guide.moves.at(-1)?.quarter ?? s.guide.from)}` : 'Set in the first quarter'}</Row>
         </div>
         <p className="small muted">Decision cards change these, and each unit’s posture scales them up or down. Everything else runs on the default plan.</p>
+        </Fold>
       </div>
     </>
   );
 }
 
-export function CompanyTab({ session, onOpenUnits, onOpenBridges }: { session: Session; onOpenUnits: () => void; onOpenBridges: () => void }) {
+export function CompanyTab({ session, onOpenUnits, onOpenBridges, onOpenChoices, onOpenNumbers, onOpenDeck }: { session: Session; onOpenUnits: () => void; onOpenBridges: () => void; onOpenChoices: () => void; onOpenNumbers: () => void; onOpenDeck: (i: number) => void }) {
   const s = session;
   const ttm = lastN(s, 4);
   const ebitdaTtm = s.state.trailing.slice(-4).reduce((a, t) => a + t.adjEbitda, 0);
@@ -185,33 +103,64 @@ export function CompanyTab({ session, onOpenUnits, onOpenBridges }: { session: S
   return (
     <>
       <Header title="Company" when={quarterLabel(s.quarter)} />
-      <div className="page">
-        <h1>{s.state.config.name}</h1>
-        {s.records.length ? (
-          <button className="card-link" onClick={onOpenBridges} data-testid="bridges-link">
-            <div>
-              <div className="t">Where growth came from</div>
-              <div className="s">EPS by choice and by source, sales by unit</div>
-            </div>
-            {Icon.chevron}
-          </button>
-        ) : null}
+      <div className="page folds">
+        <h1 className="company-name">
+          <Logo brand={brandOf(s.state.config)} size={44} />
+        </h1>
         <UnitCards session={s} onReview={onOpenUnits} />
-        <DayPanel session={s} />
-        <ChoiceScoreboard session={s} />
-        <h2>Operating scoreboard</h2>
-        <Scoreboard session={s} />
-        <People session={s} />
-        <h2>Last four quarters</h2>
-        <div className="panel">
+        {s.records.length ? (
+          <>
+            <h2>Last quarter</h2>
+            <LinkRow title="Are your decisions paying off?" note="What each choice has earned so far" onClick={onOpenChoices} testid="choices-link" />
+            <LinkRow title="Where growth came from" note="EPS by choice and by source, sales by unit" onClick={onOpenBridges} testid="bridges-link" />
+            <LinkRow title="The numbers, and your effect on them" note="Against last year, and what comes next" onClick={onOpenNumbers} testid="numbers-link" />
+            <PastDecks session={s} onOpen={onOpenDeck} />
+          </>
+        ) : null}
+        <h2>The company in detail</h2>
+        <Fold title="Investor Day targets" value={s.day.now ? s.day.now.targets.length : 'None'}>
+          <DayPanel session={s} />
+        </Fold>
+        <Fold title="Your choices’ mark on the company">
+          <ChoiceScoreboard session={s} />
+        </Fold>
+        <Fold title="Operating scoreboard" testid="scoreboard-fold">
+          <Scoreboard session={s} />
+        </Fold>
+        <Fold title="People" value={`${(headcountOf(s.state) / 1000).toFixed(1)}k`}>
+          <People session={s} />
+        </Fold>
+        <Fold title="Last four quarters" value={money(revTtm)}>
           <Row label="Revenue">{money(revTtm)}</Row>
           <Row label="Adjusted EBITDA margin">{pct(ebitdaTtm / revTtm, 1)}</Row>
           <Row label="Adjusted EPS">{dollars(epsTtm)}</Row>
           <Row label="Free cash flow">{ttm.length ? money(fcf) : 'After your first quarter'}</Row>
-        </div>
-        <Capital session={s} />
+        </Fold>
+        <Fold title="Debt and dividend" value={multiple(capitalView(s.state).leverage)} testid="capital-detail">
+          <Capital session={s} />
+        </Fold>
       </div>
     </>
+  );
+}
+
+/** Every quarter's slides so far, newest first, past jobs under their own marks. */
+function PastDecks({ session: s, onOpen }: { session: Session; onOpen: (i: number) => void }) {
+  const decks = (s.decks ?? []).map((d, i) => ({ d, i })).reverse();
+  if (!decks.length) return null;
+  return (
+    <Fold title="Past earnings slides" value={decks.length} testid="past-decks">
+      {decks.map(({ d, i }) => (
+        <button className="past-deck" key={`${d.company.ticker}-${d.quarter}`} onClick={() => onOpen(i)} data-testid="past-deck">
+          <Mark brand={brandOf(d.company)} size={26} />
+          <span>
+            <strong>{quarterLabel(d.quarter)}</strong>
+            <small>{d.cover.headline}</small>
+          </span>
+          {Icon.chevron}
+        </button>
+      ))}
+    </Fold>
   );
 }
 
@@ -223,7 +172,6 @@ function Capital({ session }: { session: Session }) {
   const rate = (x: number) => pct(x, 1);
   return (
     <>
-      <h2>Debt and dividend</h2>
       <div className="panel" data-testid="capital">
         <Agency note={agencyNote(s, yearView(session).leverage)} />
         <Row label="Net debt / EBITDA">{multiple(c.leverage)}</Row>
@@ -283,7 +231,6 @@ function People({ session }: { session: Session }) {
   const net = ttmOf(k, (x) => x.netShares);
   return (
     <>
-      <h2>People</h2>
       <div className="panel" data-testid="workforce">
         <Row label="People">{(headcountOf(s.state) / 1000).toFixed(1)}k</Row>
         <Row label="Leaving a year"><span className={w.attrition > 0.16 ? 'loss' : ''}>{pct(w.attrition)}</span></Row>
@@ -302,17 +249,23 @@ export function StreetTab({ session }: { session: Session }) {
   const s = session;
   const t = tenureTsr(s);
   const recent = lastN(s, 6).reverse();
+  const coverage = coverageView(s);
   return (
     <>
       <Header title="The Street" when={quarterLabel(s.quarter)} />
       <div className="page">
         <h1>
           {s.state.config.ticker} at {dollars(s.state.street.price)}
+          {s.quarter ? <span className="h1-note">{t.annualized ? `${pctDelta(t.player)} a year with you, rivals ${pctDelta(t.peers)}` : `${pctDelta(t.player)} with you, rivals ${pctDelta(t.peers)}`}</span> : null}
         </h1>
         <Valuation session={s} />
-        <Analysts session={s} />
-        <h2>How the Street sees you</h2>
-        <div className="panel">
+        {coverage ? (
+          <Fold title="What analysts say" note={`${coverage.counts.Buy} Buy, ${coverage.counts.Hold} Hold, ${coverage.counts.Sell} Sell`} value={`$${Math.round(coverage.target)}`} testid="analysts-fold">
+            <Analysts session={s} />
+          </Fold>
+        ) : null}
+        <Fold title="How the Street sees you" note="Credibility, business mix and return" value={`${credScore(s.state.street.credibility)} (${grade(s.state.street.credibility)})`} testid="sees-fold">
+        <div>
           <Row label="EV / EBITDA">{multiple(s.state.street.evMultiple || s.state.street.valuation.baseMultiple)}</Row>
           <Row label="Business mix, in the multiple">{turns(s.state.street.valuation.mix)}</Row>
           <Row label="Low-quality EPS growth">
@@ -326,9 +279,13 @@ export function StreetTab({ session }: { session: Session }) {
           <Row label={t.annualized ? 'Your TSR, per year' : 'Your TSR so far'}>{s.quarter ? pctDelta(t.player) : '—'}</Row>
           <Row label={t.annualized ? 'Peers, per year' : 'Peers so far'}>{s.quarter ? pctDelta(t.peers) : '—'}</Row>
         </div>
-        <StockFeedback session={s} />
-        <h2>Peer group</h2>
-        <div className="panel" data-testid="peers">
+        <p className="small muted">Street multiples range {STREET.regimeMultiple.recession}x to {STREET.regimeMultiple.expansion}x EBITDA over the cycle, before growth, leverage and credibility.</p>
+        </Fold>
+        <Fold title="What your stock does to the company" note="Morale, hiring, grants and deals" testid="effects-fold">
+          <StockFeedback session={s} />
+        </Fold>
+        <Fold title="Your rivals" note={s.rivals.map((r) => rivalSpec(r.id).short).join(', ')} testid="rivals-fold">
+        <div data-testid="peers">
           <table className="table">
             <thead>
               <tr>
@@ -366,12 +323,10 @@ export function StreetTab({ session }: { session: Session }) {
             </tbody>
           </table>
         </div>
-        <div className="panel">
+        <div>
           {s.rivals.map((r) => (
             <div className="person" key={r.id}>
-              <div className="avatar" style={{ background: 'var(--night-line)', color: rivalSpec(r.id).color }} aria-hidden="true">
-                {rivalSpec(r.id).ticker.slice(0, 2)}
-              </div>
+              <Mark brand={brandOf(rivalSpec(r.id))} size={32} />
               <div>
                 <div className="n">{rivalSpec(r.id).name}</div>
                 <div className="small muted">{rivalSpec(r.id).blurb}</div>
@@ -381,8 +336,8 @@ export function StreetTab({ session }: { session: Session }) {
         </div>
         {rivalMoves(s).length > 0 ? (
           <>
-            <h2>Rival moves</h2>
-            <div className="panel">
+            <h3 className="growth-sub">What they did lately</h3>
+            <div>
               {rivalMoves(s)
                 .slice(0, 6)
                 .map(({ rival, move }, i) => (
@@ -393,6 +348,7 @@ export function StreetTab({ session }: { session: Session }) {
             </div>
           </>
         ) : null}
+        </Fold>
         {CALL_QA ? (
           <>
         <h2>On the record</h2>
@@ -419,11 +375,11 @@ export function StreetTab({ session }: { session: Session }) {
         )}
           </>
         ) : null}
-        <h2>Earnings record</h2>
+        <Fold title="Earnings record" note="Each quarter against the Street’s estimate" testid="record-fold">
         {recent.length === 0 ? (
           <p className="small muted">Your first report is at the end of this quarter.</p>
         ) : (
-          <div className="panel">
+          <div>
             <table className="table">
               <thead>
                 <tr>
@@ -446,6 +402,7 @@ export function StreetTab({ session }: { session: Session }) {
             </table>
           </div>
         )}
+        </Fold>
         {CALL_QA ? (
           <>
         <h2>Analysts</h2>
@@ -466,7 +423,6 @@ export function StreetTab({ session }: { session: Session }) {
         </div>
           </>
         ) : null}
-        <p className="small muted">Street multiples range {STREET.regimeMultiple.recession}x to {STREET.regimeMultiple.expansion}x EBITDA over the cycle, before growth, leverage and credibility.</p>
       </div>
     </>
   );

@@ -12,7 +12,7 @@ You build a career as a CEO. At each company you run things quarter by quarter: 
 
 1. **Quick by default, deep on demand.** A quarter takes about 1–2 minutes and asks for at most 3–5 decisions. Every system has a sensible default run by your executive, and you step in only where you want to.
 2. **Every decision is a trade-off.** Good decisions never feel free: beat now vs. invest for later, buyback vs. M&A, retention grants vs. dilution, cost cuts vs. morale.
-3. **Cause and effect are always explained.** After every quarter, three results screens (§3b) say what drove growth, how the business did, and what your decisions did to it. The stock comes last. This prevents a pile of numbers with no story.
+3. **Cause and effect are always explained.** After every quarter, the results slides (§3b) say what drove growth, how the business did, and what your decisions did to it. The stock comes last. This prevents a pile of numbers with no story.
 4. **Complexity unlocks with scale.** A small company has few systems turned on. More appear as you grow (see §3).
 5. **Readable on a phone.** Lesson from the WWI playtest: big cards, one decision per screen, no fiddly controls.
 
@@ -26,6 +26,8 @@ The risk is building something too deep to actually play. These rules prevent th
 | **Cadence** | Quarterly: decision cards, the results, a word from the board. **Annual:** goals with the board and guidance for the year (§4, §10), the capital plan, the people plan (raise, bonus, equity pool, culture), BU strategy review, bets on end markets (§5.4), board review. Most heavy planning happens 1 out of 4 turns. |
 | **Abstraction** | No individual employees and no headcount plan: the company has one morale and one talent level. Individuals exist only in the C-suite, as one president per business and as a bench of four (§9.4). |
 | **Card cap** | Three slots a quarter (an Investor Day, §10, comes on top, once every three years): the **strategy slot** (initiatives, §3a), **one core lever** (pricing, budgets, a bond coming due; capital returns moved to the yearly capital plan in build 2; guidance and the board's goals are one yearly screen) and **one situation**. The yearly bets are drafted for you and run unless you change them. An early warning (§9.4) takes the situation slot. Later milestones may raise this, never above 5. Everything else is "Ops Room" (optional). |
+| **What matters first** | The briefing puts the two or three decisions with the most at stake first (`game/priorities.ts`). The rest wait under "Your team can handle these", each showing what your team will do if you leave it. This only sets the order: no choice is removed or changed. |
+| **One point a screen** | Each screen leads with one thing, and details open on a tap. The company you work for sets the logo and colors everywhere. At 760 px wide, screens use two columns. |
 | **Progressive unlock** | Startup/small cap: 1–2 BUs, no bonds, no activists. Mid cap: bond market, tuck-in M&A, credit rating. Large cap: activists, big M&A, spin-offs, the full analyst roster. |
 | **Kill test** | If playtesting shows a system rarely changes decisions, it gets merged or cut. |
 
@@ -103,21 +105,36 @@ One chain, every quarter, with the same choices at each step. All of it comes fr
 (`game/ledger.ts`): the game is replayed without each choice (cards, programs, unit postures, the people plan, the capital plan, the team,
 guidance), and the difference is kept for every quarter of the tenure as revenue and the lines of EPS.
 
-**The results are three screens, then the board's (§4)**, business first, because the stock follows the fundamentals (`game/results.ts`, `game/bridges.ts`,
-`app/src/screens/Results.tsx`, `Bridges.tsx`).
-- **What drove growth** opens the results: large waterfalls for adjusted EPS and for sales, against last year, last quarter or your tenure,
+**The results are earnings slides, then one page on how they were taken** (`game/deck.ts`, `app/src/screens/Deck.tsx`, `Reaction.tsx`).
+You swipe or tap through them, or tap "Skip to summary".
+- **Cover:** one headline, on the company's own logo and colors (`app/src/brand.tsx`).
+- **Highlights:** sales, organic growth, adjusted margin, adjusted EPS and free cash flow, against last year and the year's guide.
+- **Sales:** last year to now through volume, price and deals, with the named causes under each bar, and growth by group. Currency isn't
+  simulated, so it isn't on the slide.
+- **Margin and EPS:** last year to now, by your biggest choices, the smaller ones in one bar that opens, and what wasn't you.
+- **One slide per group:** sales, growth, margin, and what drove volume (`game/volume.ts`). Then a slide for news from a venture, if there is any.
+- **Cash:** where it came from and where it went.
+- **The year:** each board goal against where it should be by now, and the full-year guide. A near miss the board lets go still reads "Just short".
+- **Notes name the real cause** (an end market, a program, a rival, a leader). Causes too small to list are counted in one line, so every slide adds up.
+- **How they took it:** the stock and why, your P/E against the rivals', analysts who changed their rating, and the board. The board leads when it
+  warns you. If you skipped the slides, the quarter's main numbers come first.
+- Every deck is kept in the save as it was shown (`decks`), and reopens from the Company tab. Decks go with you to a new job. Saves from before
+  this build only have slides from here on.
+
+**The detail is on the Company tab** (`game/results.ts`, `game/bridges.ts`, `app/src/screens/Results.tsx`, `Bridges.tsx`):
+- **Where growth came from:** large waterfalls for adjusted EPS and for sales, against last year, last quarter or your tenure,
   with a note on what was behind each bar. Growth by unit is split into **organic** (volume and price) and **deals and exits**, and the
   screen ends with the special items between reported (GAAP) and adjusted EPS (§7.3).
-- **How the business did:** sales (from volume, price and deals), margins, EPS and free cash flow, then what comes next: orders, the sales and R&D
+- **The numbers, and your effect on them:** sales (from volume, price and deals), margins, EPS and free cash flow, then what comes next: orders, the sales and R&D
   pipelines, and morale. Each has two comparisons: **last year**, and **your effect**, which is today's number less the same game
   with no choices made. Then each unit, and up to two warnings from the scoreboard, plus any unit whose margin moved 2 points or more in a
   year, up or down, with **what really did it, in dollars** (`game/margins.ts`): a program or card by name, prices, R&D, overhead, sales force,
   raw materials, rivals, plants, morale. Every change in a margin is booked under its cause as it happens, and the causes add up to the change.
   The stock isn't mentioned.
-- **Against your rivals** (`game/peers.ts`), on both screens: your organic growth, change in operating margin and EPS growth against the
+- **Against your rivals** (`game/peers.ts`), on the reaction page: your organic growth, change in operating margin and EPS growth against the
   three rivals' average, and the gap in points, taken from the figures shown. A recession cuts everyone; the gap is how you ran the
   company. The stock panel adds the stock's own move. EPS growth is left out when last year's EPS was under $0.10.
-- **Are your decisions paying off?** EPS with no choices, your choices, and EPS as reported. Then every choice, sorted by what was
+- **Are your decisions paying off?** (a tap from the reaction page or the Company tab) One EPS number per choice, details on tap. EPS with no choices, your choices, and EPS as reported. Then every choice, sorted by what was
   measured: **paying off** (EPS so far is up), **not paid back yet** (down so far, but still being built or now adding), **costing
   you**, or **little effect**. Each shows what it did to **sales, gross margin,
   operating margin, EPS and cash**, this quarter and so far, never to the stock. Guidance, the call and Investor Day aren't listed: they move
@@ -130,7 +147,7 @@ guidance), and the difference is kept for every quarter of the tenure as revenue
   pay back.
 - **Every change in credibility is named with its cause** (`game/credibility.ts`), in points that add up to the change: "Litigation reserve
   −10". It shows in the stock panel.
-- **The stock comes last,** in one panel: EPS did this, the P/E did this, and why (`priceStory` in `game/explain.ts`), then your P/E against
+- **On the reaction page the stock comes first:** EPS did this, the P/E did this, and why (`priceStory` in `game/explain.ts`), then your P/E against
   the rivals'. The P/E by cause, the rivals and credibility are one tap away.
 - The execs' forecasts against what happened are on the Team tab.
 
@@ -195,7 +212,7 @@ Every game is a ten-year career (`game/career.ts`, `app/src/screens/Career.tsx`)
 
 - **Contracts.** The first runs 4 years, the next 3, and the last to the end of year 10. Each pays cash every year and a stock grant
   that is yours only when the contract ends, even if the board lets you go. A bigger company and a better name pay more.
-- **The board (`game/board.ts`, `app/src/screens/Year.tsx`, `BoardResults.tsx`)** can fire you in any quarter, whatever your contract says.
+- **The board (`game/board.ts`, `app/src/screens/Year.tsx`, `Reaction.tsx`)** can fire you in any quarter, whatever your contract says.
   - **Goals.** Each Q1 it asks for four: sales growth, operating margin, EPS, and debt or free cash flow. They start from your own forecast. You can
     ask for less on any of them, which costs confidence, or offer more, which earns it. Leave the page and you agree to all four.
   - **Raised after good years.** When confidence is over 60 at the start of a year, the board asks for more, up to +1 point of sales growth, +0.6 of
@@ -306,7 +323,7 @@ Still to come: market share per unit.
 
 ### 5.2 Growth attribution (as built)
 
-The first results screen and the Company tab show **What drove growth**, with a toggle: against last
+The Company tab shows **Where growth came from**, with a toggle: against last
 quarter, the same quarter last year, or tenure to date (the quarter before you took over).
 
 - **EPS bridge** (`engine/bridge.ts`): a waterfall in adjusted EPS with bars for volume, deals and exits, price, gross margin, SG&A,
@@ -1176,6 +1193,14 @@ weighs what your choices added and raises goals after good years (§4). First co
 - **Careful play is almost never fired now** (2%), below the 5% floor meant to stop any story being a free win.
 - **The stock is much calmer** than real ones: 7% volatility a year, from 16%. Nineteen checks in the balance report miss their targets, mostly for that reason (BENCHMARKS.md).
 - **Small edges win more reliably** without the noise: buying back stock with debt, selling Consumer early at the standard company, and Harvest everywhere (best in 27% of starts, from 12%).
+
+### Earnings slides and a new look (Dec 2026)
+
+- **What changed:** results are slides and one reaction page (§3b), each company has its own look, and the briefing sorts decisions by what is at stake (§3).
+  The Street, Company and Strategy screens open with the main point and keep the rest a tap away. Rules and balance are the same: three
+  simulated careers end on the same share price and sales as before.
+- **Left:** a deck is 8 or 9 slides with three groups, one more when a venture has news. On a short phone the earnings slide can scroll.
+- **Left:** a first-year board goal can sit a hair under today's figure on the job offer, which reads oddly beside "Show us it can make money".
 
 ## 17. Open questions
 - Working title: *The Street*, *Beat & Raise* or *Consensus*?

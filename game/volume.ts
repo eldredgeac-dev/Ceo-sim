@@ -96,13 +96,16 @@ export function leadCause(causes: VolumeCause[], dir: 1 | -1): VolumeCause | und
   return top && Math.abs(top.value) >= 0.6 * Math.abs(did[0]!.value) ? top : undefined;
 }
 
-/** The one cause that did most to volume in a direction, across all groups. */
-export function topVolumeCause(s: Session, from: PeriodPoint, to: PeriodPoint, dir: 1 | -1): VolumeCause | undefined {
+/** What moved volume across all groups that were open both quarters, biggest first. */
+export function companyVolumeCauses(s: Session, from: PeriodPoint, to: PeriodPoint): VolumeCause[] {
   const sums = new Map<string, VolumeCause>();
   for (const u of to.units) {
     const a = from.units.find((x) => x.id === u.id);
     if (!a || a.revenue <= 0 || u.revenue <= 0) continue;
     for (const c of volumeCauses(s, a, u)) sums.set(c.id, { ...c, value: c.value + (sums.get(c.id)?.value ?? 0) });
   }
-  return leadCause([...sums.values()].map((c) => ({ ...c, ...named(s, '', c.id, c.value > 0) })), dir);
+  return [...sums.values()].map((c) => ({ ...c, ...named(s, '', c.id, c.value > 0) })).sort((a, b) => Math.abs(b.value) - Math.abs(a.value));
 }
+
+/** The one cause that did most to volume in a direction, across all groups. */
+export const topVolumeCause = (s: Session, from: PeriodPoint, to: PeriodPoint, dir: 1 | -1): VolumeCause | undefined => leadCause(companyVolumeCauses(s, from, to), dir);

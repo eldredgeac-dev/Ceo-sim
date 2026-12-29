@@ -1,6 +1,6 @@
 // Takes phone screenshots of every main screen, folded and unfolded, for a person or a reviewer to look at.
 //   npm run shots                          all screens into shots/
-//   npm run shots -- --only briefing,results-business
+//   npm run shots -- --only briefing,reaction
 //   npm run shots -- --out shots/before    keep a set to compare with
 import { chromium } from '@playwright/test';
 import { spawn, spawnSync } from 'node:child_process';
@@ -16,7 +16,6 @@ const seed = arg('seed', '7');
 const PORT = 4174;
 const SIZES = { folded: { width: 390, height: 844 }, unfolded: { width: 760, height: 844 } };
 const HEADS = { warned: 'The board warns you', probation: 'You are on probation', fired: 'The board fires you' };
-const RESULT_NAMES = { growth: 'results-growth', business: 'results-business', decisions: 'results-decisions' };
 mkdirSync(out, { recursive: true });
 
 if (spawnSync('npx', ['vite', 'build'], { stdio: ['ignore', 'ignore', 'inherit'] }).status !== 0) process.exit(1);
@@ -35,33 +34,39 @@ const errors = [];
 const seen = new Set();
 let taken = 0;
 try {
-  for (const [size, viewport] of Object.entries(SIZES)) {
+  // Both sizes at once: they are separate pages on the same preview.
+  await Promise.all(Object.entries(SIZES).map(async ([size, viewport]) => {
     let page = await browser.newPage({ viewport, deviceScaleFactor: 2, hasTouch: true });
     page.setDefaultTimeout(10_000);
     page.on('pageerror', (e) => errors.push(`${size}: ${e.message}`));
     const tap = (id) => page.getByTestId(id).first().click();
     const tab = (name) => page.getByRole('navigation', { name: 'Sections' }).getByRole('button', { name }).click();
-    const snap = async (name) => {
+    const snap = async (name, fullPage = true) => {
       seen.add(name);
       if (only.length && !only.includes(name)) return;
       await page.waitForTimeout(350);
-      await page.screenshot({ path: `${out}/${name}-${size}.png`, fullPage: true });
+      await page.screenshot({ path: `${out}/${name}-${size}.png`, fullPage });
       taken++;
     };
+    const unfold = async (id) => {
+      const f = page.getByTestId(id);
+      if ((await f.count()) && (await f.getAttribute('open')) === null) await f.locator('> summary').click();
+    };
     const results = async (take, prefix = '') => {
-      const s = take ? (n) => snap(prefix + n) : async () => {};
+      const s = take ? (n, full) => snap(prefix + n, full) : async () => {};
       await tap('close-quarter');
-      // The results screens each end in a "<name>-next" button, so a new screen is picked up by itself.
-      for (let i = 0; ; i++) {
-        const button = page.locator('[data-testid$="-next"], [data-testid="next-quarter"]').first();
-        const id = await button.getAttribute('data-testid');
-        if (id === 'next-quarter') break;
-        if (i > 12) throw new Error('The results never reached "next-quarter".');
-        const name = id.replace(/-next$/, '');
-        await s(RESULT_NAMES[name] ?? name);
-        await button.click();
-      }
-      await s('results-board');
+      if (take) {
+        const slides = page.getByTestId('slide');
+        for (let i = 0; i < (await slides.count()); i++) {
+          await page.waitForTimeout(500);
+          await s(`slide-${await slides.nth(i).getAttribute('data-id')}`, false);
+          await tap('slide-next');
+        }
+        await tap('open-choices');
+        await s('choices');
+        await page.getByRole('button', { name: /back/i }).first().click();
+      } else await tap('deck-skip');
+      await s('reaction');
       await tap('next-quarter');
     };
 
@@ -113,6 +118,7 @@ try {
     let bought = false;
     for (let q = 0; q < 4; q++) {
       if (q === 1) {
+        await unfold('capital-fold');
         await tap('check-double');
         await snap('check-briefing');
         await tap('capital-open');
@@ -173,6 +179,7 @@ try {
     }
     await results(false); // Year 2, Q2: a game with some history
     await snap('briefing');
+    await unfold('markets-fold');
     await tap('markets-open');
     await snap('markets-year2');
     await page.getByRole('button', { name: /back/i }).first().click();
@@ -282,7 +289,7 @@ try {
       while (!met.has('fired')) {
         if (await page.getByTestId('career-score').count()) throw new Error('Game 6 no longer gets fired: pick another seed.');
         await tap('close-quarter');
-        for (const n of ['growth', 'business', 'decisions']) await tap(`${n}-next`);
+        await tap('deck-skip');
         const head = await page.getByTestId('board-head').textContent();
         const now = Object.keys(HEADS).find((k) => head === HEADS[k] && !met.has(k));
         if (now) await snap(`board-${now}`);
@@ -301,7 +308,14 @@ try {
       await snap('biased-decision');
       await page.getByRole('button', { name: /back/i }).first().click();
       await results(false);
-      await page.getByTestId('decision-card').filter({ hasText: 'told you before it was too late' }).click();
+      // Its row may show the team's pick instead of the warning, so open the cards until one is it.
+      const cards = page.getByTestId('decision-card');
+      for (let i = 0; i < (await cards.count()); i++) {
+        await cards.nth(i).click();
+        if (await page.getByText('asked for ten minutes').count()) break;
+        await page.getByRole('button', { name: /back/i }).first().click();
+      }
+      if (!(await page.getByText('asked for ten minutes').count())) throw new Error('Game 1 no longer brings an early warning in Q3: pick another seed.');
       await snap('early-warning');
     } else seen.add('biased-decision').add('early-warning');
     if (!only.length || only.some((n) => n.startsWith('venture'))) {
@@ -347,7 +361,7 @@ try {
       await snap('venture-failed-briefing');
     } else seen.add('venture-ideas');
     await page.close();
-  }
+  }));
 } finally {
   await browser.close();
   server.kill();

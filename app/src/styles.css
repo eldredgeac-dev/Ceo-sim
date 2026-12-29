@@ -1,24 +1,27 @@
 /* Tokens taken from the target screens in /design. */
 :root {
-  --bg: #eef2ec;
-  --ink: #13231c;
-  --muted: #55645b;
-  --line: #c9d3cb;
-  --row: #e3e9e4;
+  /* The company's colors (brand.tsx sets the --b- ones on the page); the game's own green when there is no company. */
+  --bg: var(--b-page, #eef2ec);
+  --ink: #1b1d26;
+  --muted: #565a68;
+  --line: var(--b-line, #c9d3cb);
+  --row: color-mix(in srgb, var(--line) 60%, #ffffff);
   --card: #ffffff;
-  --brand: #0e5a43;
+  --brand: var(--b-brand, #0e5a43);
+  --accent: var(--b-accent, #e8b04b);
+  --tint: color-mix(in srgb, var(--brand) 13%, #ffffff);
   --gain: #137a3f;
   --loss: #b3261e;
   --amber: #9a5b00;
-  --axis: #8a988f;
-  /* Dark surfaces: chart panel and earnings call */
-  --night: #13231c;
-  --night-line: #2e4237;
-  --night-ink: #eef2ec;
-  --night-muted: #b9c7be;
-  --night-dim: #8fa398;
-  --night-card: #1d3229;
-  --night-border: #3b5446;
+  --axis: #8b8f9c;
+  /* Dark surfaces: headers and the chart panel */
+  --night: var(--b-deep, #13231c);
+  --night-line: color-mix(in srgb, var(--night) 78%, #ffffff);
+  --night-ink: #f3f4f7;
+  --night-muted: color-mix(in srgb, var(--night) 28%, #ffffff);
+  --night-dim: color-mix(in srgb, var(--night) 42%, #ffffff);
+  --night-card: var(--b-deep2, #1d3229);
+  --night-border: color-mix(in srgb, var(--night) 70%, #ffffff);
   --up: #3fc07a;
   --down: #f0594f;
   --gold: #e8b04b;
@@ -33,7 +36,7 @@
 html,
 body {
   margin: 0;
-  background: #dfe6e0;
+  background: color-mix(in srgb, var(--bg) 93%, #000000);
   color: var(--ink);
   font-family: var(--sans);
   -webkit-font-smoothing: antialiased;
@@ -1177,7 +1180,7 @@ p {
   color: var(--loss);
 }
 .chip.running {
-  background: #e1ece7;
+  background: var(--tint);
   color: var(--brand);
 }
 .bandwidth {
@@ -1650,7 +1653,7 @@ tr.is-init td:first-child {
   font-weight: 700;
   padding: 3px 8px;
   border-radius: 999px;
-  background: #e1ece7;
+  background: var(--tint);
   color: var(--brand);
 }
 .trait.poachable,
@@ -2667,7 +2670,7 @@ tr.is-init td:first-child {
 /* ---------- Deals and exits (M7) ---------- */
 .deal-size {
   align-self: flex-start;
-  background: #dcefe3;
+  background: var(--tint);
   color: var(--brand);
 }
 .deal .bu-stats.deal-facts {
@@ -2704,7 +2707,7 @@ tr.is-init td:first-child {
   top: 0;
   bottom: 0;
   border-radius: 7px;
-  background: linear-gradient(90deg, #a8cdbb, var(--brand) 50%, #a8cdbb);
+  background: linear-gradient(90deg, color-mix(in srgb, var(--brand) 40%, #ffffff), var(--brand) 50%, color-mix(in srgb, var(--brand) 40%, #ffffff));
 }
 .worth-mark {
   position: absolute;
@@ -3005,7 +3008,7 @@ tr.is-init td:first-child {
 
 /* ---------- Capital plan ---------- */
 .tag-cat.money {
-  background: #dcebe3;
+  background: var(--tint);
   color: var(--brand);
 }
 .flows-panel {
@@ -3093,7 +3096,7 @@ tr.is-init td:first-child {
   border-radius: 8px;
   font-size: 19px;
   font-weight: 800;
-  background: #dcebe3;
+  background: var(--tint);
   color: var(--brand);
 }
 .agency-grade.negative {
@@ -3403,7 +3406,7 @@ button.rating[aria-expanded='true'] .rating-lbl {
   padding: 1px 8px;
   line-height: 1.2;
   border-radius: 999px;
-  background: #e1ece7;
+  background: var(--tint);
   color: var(--brand);
   font-weight: 700;
 }
@@ -3645,7 +3648,7 @@ button.rating.idle {
   margin-left: 6px;
   padding: 1px 7px;
   border-radius: 4px;
-  background: #e1ece7;
+  background: var(--tint);
   color: var(--brand);
   font-size: 11px;
   font-weight: 700;
@@ -4042,4 +4045,471 @@ button.rating.idle {
   padding: 12px 20px calc(14px + env(safe-area-inset-bottom));
   background: var(--bg);
   border-top: 1px solid var(--line);
+}
+
+/* ---------- The look: one company, one set of colors ---------- */
+.topbar {
+  background: var(--night);
+  color: var(--night-ink);
+  border-bottom: 3px solid var(--accent);
+  align-items: center;
+  padding: calc(13px + env(safe-area-inset-top)) 20px 11px;
+}
+.topbar .name {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 16px;
+}
+.topbar .when {
+  color: var(--night-muted);
+  white-space: nowrap;
+}
+.page h1,
+.headline,
+.welcome h1 {
+  font-size: 28px;
+  line-height: 1.12;
+  font-weight: 750;
+  font-stretch: 88%;
+  letter-spacing: -0.3px;
+  text-wrap: balance;
+}
+[data-type='serif'] :is(.page h1, .headline, .welcome h1) {
+  font-family: var(--serif);
+  font-weight: 650;
+  letter-spacing: 0;
+}
+.h1-note {
+  display: block;
+  margin-top: 6px;
+  font: 400 14px/1.4 var(--sans);
+  letter-spacing: 0;
+  color: var(--muted);
+}
+.section-head h2,
+.page h2 {
+  font-size: 17px;
+  font-weight: 750;
+}
+.btn-primary {
+  background: var(--brand);
+  color: #fff;
+}
+.btn-outline {
+  border-color: var(--brand);
+  color: var(--brand);
+}
+.logo {
+  --b-brand: var(--brand);
+}
+.company-name .logo b,
+.company-name .logo i {
+  font-size: 1em;
+}
+.company-name .logo i {
+  font-size: 0.72em;
+  color: var(--muted);
+}
+
+/* Details on tap */
+.fold {
+  background: var(--card);
+  border-radius: 10px;
+}
+.fold > summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 52px;
+  padding: 8px 12px 8px 14px;
+  box-sizing: border-box;
+  cursor: pointer;
+  list-style: none;
+}
+.fold > summary::-webkit-details-marker,
+.team-fold > summary::-webkit-details-marker {
+  display: none;
+}
+.fold-title {
+  flex: 1;
+  font-size: 15px;
+  font-weight: 650;
+  line-height: 1.25;
+}
+.fold-title small,
+.team-fold small {
+  display: block;
+  margin-top: 1px;
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--muted);
+}
+.fold > summary > strong {
+  font-size: 16px;
+  white-space: nowrap;
+}
+.fold > summary > svg,
+.team-fold > summary > svg {
+  flex: none;
+  color: var(--muted);
+  rotate: 90deg;
+}
+.fold[open] > summary > svg,
+.team-fold[open] > summary > svg {
+  rotate: -90deg;
+}
+.fold-body {
+  padding: 2px 14px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.fold-body > h2:first-child {
+  display: none;
+}
+.fold-body .panel,
+.fold-body .moved {
+  padding-inline: 0;
+  margin: 0;
+  border-radius: 0;
+}
+.fold-body .stats,
+.fold-body .decisions,
+.fold-body > section {
+  margin: 0;
+  padding-inline: 0;
+}
+.folds {
+  gap: 8px;
+}
+.fold .fold {
+  border-top: 1px solid var(--row);
+  border-radius: 0;
+}
+.valuation .fold > summary,
+.valuation .fold-body,
+.react-part .fold > summary,
+.react-part .fold-body {
+  padding-inline: 0;
+}
+.valuation .fold,
+.react-part .fold {
+  border-top: 1px solid var(--row);
+  border-radius: 0;
+  background: none;
+}
+.valuation .fold {
+  margin-top: 10px;
+}
+.past-deck {
+  all: unset;
+  box-sizing: border-box;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 52px;
+  padding: 6px 0;
+  border-top: 1px solid var(--row);
+}
+.past-deck span {
+  flex: 1;
+  font-size: 14px;
+}
+.past-deck small {
+  display: block;
+  font-size: 13px;
+  color: var(--muted);
+}
+.past-deck > svg {
+  flex: none;
+}
+.past-deck:focus-visible {
+  outline: 3px solid var(--gold);
+}
+
+/* The list of decisions: the few that matter, then the team's */
+.first-calls .card-link {
+  padding: 13px 14px;
+  border-left: 4px solid var(--brand);
+}
+.first-calls .card-link .t {
+  font-size: 16px;
+}
+.team-calls > p {
+  margin-top: -4px;
+}
+.team-list {
+  background: var(--card);
+  border-radius: 10px;
+  overflow: hidden;
+}
+.team-list > * + * {
+  border-top: 1px solid var(--row);
+}
+.team-list .card-link {
+  width: 100%;
+  border-radius: 0;
+}
+.team-list .tag-cat {
+  display: none;
+}
+.team-list .card-link .t {
+  font-size: 15px;
+  font-weight: 600;
+}
+.team-fold > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 52px;
+  padding: 8px 14px;
+  box-sizing: border-box;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+  list-style: none;
+}
+.team-fold > .panel {
+  padding-top: 0;
+}
+.team-fold > .panel > .t {
+  display: none;
+}
+
+/* How they took it: the one page after the slides */
+.reaction {
+  gap: 0;
+}
+.react-part {
+  padding: 16px 0;
+  border-bottom: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.react-part:first-child {
+  padding-top: 0;
+}
+.react-part:last-child {
+  border-bottom: 0;
+}
+.react-part.stock-part h1 {
+  font-size: 32px;
+}
+.react-part .price-split {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  padding: 0;
+  margin: 0;
+  border: 0;
+}
+.react-part .price-split > div > * {
+  display: block;
+}
+.react-part .price-split span,
+.react-part .price-split small {
+  font-size: 13px;
+  color: var(--muted);
+}
+.react-part .price-split strong {
+  font-size: 24px;
+  font-weight: 750;
+  font-stretch: 84%;
+  line-height: 1.25;
+}
+.react-part .val-bars {
+  margin-top: 0;
+}
+.call-line {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 14px;
+  padding: 6px 0;
+  border-top: 1px solid var(--row);
+}
+.call-line small {
+  display: block;
+  font-size: 13px;
+  color: var(--muted);
+}
+.call-line b {
+  flex: none;
+  white-space: nowrap;
+}
+.number-strip {
+  display: grid;
+  grid-template-columns: repeat(4, auto);
+  justify-content: space-between;
+  gap: 10px;
+  margin: 0;
+}
+.number-strip dt {
+  font-size: 13px;
+  color: var(--muted);
+}
+.number-strip dd {
+  margin: 0;
+}
+.number-strip dd > * {
+  display: block;
+  font-size: 13px;
+  font-weight: 650;
+}
+.number-strip dd strong {
+  font-size: 20px;
+  font-weight: 750;
+  font-stretch: 84%;
+}
+.text-link {
+  all: unset;
+  box-sizing: border-box;
+  cursor: pointer;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 15px;
+  font-weight: 650;
+  color: var(--brand);
+}
+.text-link:focus-visible {
+  outline: 3px solid var(--gold);
+}
+.pay-row {
+  border-radius: 0;
+  border-top: 1px solid var(--row);
+}
+.pay-row:first-child {
+  border-top: 0;
+}
+.pay-row > summary,
+.pay-row > .fold-body {
+  padding-inline: 0;
+}
+
+/* Unfolded: the main screens use the room */
+@media (min-width: 700px) {
+  .screen {
+    max-width: 728px;
+  }
+}
+
+/* The job on offer opens with the company's own front page */
+.offer-brand {
+  background: var(--night);
+  border-bottom: 3px solid var(--accent);
+  padding: 26px 20px 24px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+.offer-brand > span:last-child {
+  color: var(--night-muted);
+  font-size: 14px;
+}
+.home-board .board-strip {
+  margin-bottom: 0;
+}
+.guide-option .small {
+  text-wrap: balance;
+}
+.menu-item summary .stale {
+  color: var(--amber);
+  font-weight: 600;
+}
+.fold-body .menu-item {
+  border-top: 1px solid var(--row);
+  border-radius: 0;
+}
+.fold-body .menu-item summary {
+  padding-inline: 0;
+}
+.fold-body .menu-body {
+  padding-inline: 0;
+}
+@media (min-width: 700px) {
+  .home-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+    column-gap: 20px;
+    padding: 0 20px;
+  }
+  .home-decisions {
+    grid-column: 1;
+    grid-row: 1 / span 2;
+  }
+  .home-board {
+    grid-column: 2;
+    grid-row: 1;
+    padding-top: 14px;
+  }
+  .home-rest {
+    grid-column: 2;
+    grid-row: 2;
+  }
+  .home-grid > div > * {
+    margin-inline: 0;
+    padding-inline: 0;
+  }
+  .home-grid .board-strip {
+    width: 100%;
+    margin: 0;
+    padding-inline: 14px;
+  }
+  .home-grid .home-rest > .stats {
+    padding-inline: 14px;
+  }
+  .home-grid .quiet-link {
+    padding-inline: 0;
+  }
+  .close-quarter {
+    width: 100%;
+    max-width: 440px;
+    box-sizing: border-box;
+    margin-inline: auto;
+  }
+  .reaction,
+  .folds.page {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 28px;
+    align-items: start;
+  }
+  .folds.page {
+    gap: 10px 16px;
+  }
+  .folds.page > :is(h1, h2, h3, p, section, details[open]) {
+    grid-column: 1 / -1;
+  }
+  .react-part:nth-child(2) {
+    padding-top: 0;
+  }
+  .react-part.numbers {
+    grid-column: 1 / -1;
+  }
+  .react-part:nth-last-child(2):not(:nth-child(2)) {
+    border-bottom: 0;
+  }
+}
+.welcome h1 {
+  font-size: 22px;
+}
+.card-link > svg,
+.menu-item summary > svg {
+  flex: none;
+}
+.slots-full {
+  margin: 6px 0 0;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: var(--tint);
+  font-size: 14px;
+  font-weight: 600;
 }

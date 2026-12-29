@@ -272,6 +272,8 @@ export interface Session {
   calm?: boolean;
   /** What every choice has done to each quarter so far (ledger.ts), once measured. */
   ledger?: import('./ledger').Ledger;
+  /** The slides of every quarter reported so far, past jobs included (deck.ts). */
+  decks?: import('./deck').DeckData[];
   /** What every choice did to the whole tenure (review.ts), measured once with the last quarter's results. */
   review?: import('./review').TenureEffect[];
   /** This year's guide to the Street, what you say about it this quarter, and how past years ended (yearguide.ts). */

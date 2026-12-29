@@ -11,18 +11,33 @@ const start = async (page: Page, seed = 7) => {
   await expect(page.getByTestId('quarter-label')).toBeVisible();
 };
 
-/** Through what drove growth and how the business did, to the decisions. */
+/** Past the slides, straight to how the stock, the analysts and the board took the quarter. */
 const throughCall = async (page: Page) => {
-  await expect(page.getByTestId('eps-bridge')).toBeVisible();
-  await page.getByTestId('growth-next').click();
-  await expect(page.getByTestId('business-story')).toBeVisible();
-  await page.getByTestId('business-next').click();
+  await page.getByTestId('deck-skip').click();
+  await expect(page.getByTestId('price-split')).toBeVisible();
 };
 
-/** From the decisions, past the board's page, to whatever is next. */
+/** From there to whatever is next. */
 const toNext = async (page: Page) => {
-  await page.getByTestId('decisions-next').click();
   await page.getByTestId('next-quarter').click();
+};
+
+/** Open everything that waits behind a tap, so a test can read all of a screen. */
+const openAll = async (page: Page) => {
+  const folds = page.locator('details:not([open]) > summary:visible');
+  while (await folds.count()) await folds.first().click();
+};
+
+/** The strategy menu shows the three best of each kind; the rest are a tap away. */
+const openPrograms = async (page: Page) => {
+  for (const m of await page.getByTestId('menu-more').all()) await m.locator('> summary').click();
+};
+
+/** From the reaction page to what each choice did. */
+const toChoices = async (page: Page) => {
+  await page.getByTestId('open-choices').click();
+  await expect(page.getByTestId('recap-item').first()).toBeVisible();
+  await openAll(page);
 };
 
 /** Close the quarter on autopilot and go through the results. */
@@ -79,7 +94,7 @@ const points = async (page: Page) => (await page.getByTestId('price-chart').loca
 
 test('briefing shows the price, chart, Street view and the slots: strategy plus 1 decision card in Q1, 2 after', async ({ page }) => {
   await start(page);
-  await expect(page.getByText('Lakemont Products')).toBeVisible();
+  await expect(page.getByRole('img', { name: 'Lakemont Products' })).toBeVisible();
   await expect(page.getByTestId('quarter-label')).toHaveText('Year 1, Q1');
   await expect(page.getByTestId('share-price')).toHaveText(/^\$\d+\.\d{2}$/);
   const chart = page.getByTestId('price-chart');
@@ -148,6 +163,7 @@ test('the Y1 Q2 briefing opens on the R&D you inherited, and the scoreboard name
   await allNews(page);
   await expect(page.getByTestId('opening-brief')).toHaveCount(0);
   await page.getByRole('navigation', { name: 'Sections' }).getByRole('button', { name: 'Company' }).click();
+  await openAll(page);
   await expect(page.getByTestId('kpi-flag').filter({ hasText: 'R&D' })).toContainText('Your call in Y1 Q2');
 });
 
@@ -201,6 +217,7 @@ test('the year ahead: goals with the board and one guide, then keep, raise or cu
   await expect(page.getByTestId('year-card')).toContainText(`Guide ${said}`);
   await playQuarter(page);
   // No guidance screen again: a small panel that keeps the guide unless you touch it.
+  await openAll(page);
   await expect(page.getByTestId('guide-check')).toContainText(`You told the Street ${said} for the year`);
   await expect(page.getByTestId('guide-keep')).toHaveAttribute('aria-pressed', 'true');
   await page.getByTestId('guide-cut').click();
@@ -216,7 +233,6 @@ test('the board warns you, puts you on probation with a number to hit, then fire
   for (let q = 0; q < 16 && !seen.includes('The board fires you'); q++) {
     await page.getByTestId('close-quarter').click();
     await throughCall(page);
-    await page.getByTestId('decisions-next').click();
     const head = (await page.getByTestId('board-head').textContent())!;
     if (await page.getByTestId('board-note').count()) seen.push(head);
     // The reasons add up to the move, every quarter.
@@ -239,31 +255,66 @@ test('the board warns you, puts you on probation with a number to hit, then fire
   await expect(page.getByTestId('quarter-label')).toHaveText('Year 1, Q1');
 });
 
-test('the quarter plays through to "What moved the stock" and the board', async ({ page }) => {
+test('the results are slides you can swipe or skip, then one page on how it was taken', async ({ page }) => {
   await start(page);
   await page.getByTestId('close-quarter').click();
-  // Three results screens: what drove growth, then the business, with no word on the stock, then the decisions.
-  await expect(page.getByText('What drove growth')).toBeVisible();
-  for (const id of ['eps-bridge', 'driver-bridge', 'unit-bridge', 'organic-table', 'gaap']) await expect(page.getByTestId(id)).toBeVisible();
-  await noSideways(page);
-  await page.getByTestId('growth-next').click();
-  await expect(page.getByText('How the business did')).toBeVisible();
-  for (const id of ['total', 'volume', 'price', 'gross', 'operating', 'eps', 'cash', 'orders', 'salesPipeline', 'rdPipeline', 'morale']) await expect(page.locator(`[data-testid=business-row][data-id=${id}]`)).toBeVisible();
-  await expect(page.getByTestId('business-unit')).toHaveCount(3);
-  await expect(page.locator('.page')).not.toContainText(/stock|shares/i);
-  await noSideways(page);
-  await page.getByTestId('business-next').click();
-  await expect(page.getByTestId('choices-you')).toHaveText(/\$\d\.\d{2}/);
+  // Cover, highlights, sales, earnings, one per group, cash, the year.
+  const slides = page.getByTestId('slide');
+  const ids = await slides.evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset.id));
+  expect(ids).toEqual(['cover', 'highlights', 'sales', 'earnings', 'industrial', 'electronics', 'consumer', 'cash', 'outlook']);
+  const cents = (s: string | null) => Math.round(100 * Number(s!.replace(/[$+]/g, '').replace('−', '-')));
+  for (const id of ids) {
+    const slide = page.locator(`[data-testid=slide][data-id=${id}]`);
+    await expect(slide).toBeInViewport({ ratio: 0.9 });
+    expect(await slide.evaluate((e) => (e.firstElementChild?.scrollWidth ?? 0) - e.clientWidth)).toBeLessThanOrEqual(id === 'cover' ? 400 : 0);
+    if (id === 'earnings') {
+      // The bars on screen add up to the change in EPS.
+      const ends = await slide.locator('.earn-end strong:first-of-type').allTextContents();
+      const rows = await page.getByTestId('earn-row').evaluateAll((els) => els.map((e) => Math.round(100 * Number((e as HTMLElement).dataset.eps))));
+      expect(rows.reduce((a, x) => a + x, 0)).toBe(cents(ends[1]!) - cents(ends[0]!));
+    }
+    await page.getByTestId('slide-next').click();
+  }
   await expect(page.getByTestId('big-move')).toBeVisible();
+  await expect(page.getByTestId('move-story')).toContainText('The P/E');
+  await expect(page.getByTestId('pe-against')).toBeVisible();
+  await expect(page.getByTestId('analyst-story')).toContainText('Average target');
+  await expect(page.getByTestId('board-story')).toContainText('Confidence');
+  await expect(page.getByTestId('summary-numbers')).toContainText('Sales');
+  await openAll(page);
+  await expect(page.getByTestId('goal-row')).toHaveCount(4);
+  await noSideways(page);
   // Each choice in sales, margins, EPS and cash; the guide moves the P/E, so it isn't among them.
+  await toChoices(page);
+  await expect(page.getByTestId('choices-you')).toHaveText(/\$\d\.\d{2}/);
   await expect(page.getByTestId('marks').first()).toContainText(/Sales.*Gross m\..*Op\. m\..*EPS.*Cash/);
   await expect(page.getByTestId('recap-item').filter({ hasText: 'Guidance' })).toHaveCount(0);
-  await expect(page.getByTestId('move-story')).toContainText('The P/E');
-  await expect(page.getByTestId('analyst-story')).toContainText('average target');
   await noSideways(page);
-  await page.getByTestId('decisions-next').click();
-  await expect(page.getByTestId('goal-row')).toHaveCount(4);
-  await expect(page.getByTestId('board-story')).toContainText('Confidence');
+  await page.getByRole('button', { name: /back/i }).first().click();
+  // The slides are a tap away again, and stay on the Company tab.
+  await page.getByTestId('open-slides').click();
+  await page.getByTestId('deck-skip').click();
+  await toNext(page);
+  await page.getByRole('navigation', { name: 'Sections' }).getByRole('button', { name: 'Company' }).click();
+  await page.getByTestId('past-decks').locator('> summary').click();
+  await page.getByTestId('past-deck').first().click();
+  await expect(slides).toHaveCount(9);
+  await page.getByTestId('deck-skip').click();
+  await expect(page.getByTestId('past-decks')).toBeVisible();
+  // And the numbers with your own effect on them.
+  await page.getByTestId('numbers-link').click();
+  for (const id of ['total', 'volume', 'price', 'gross', 'operating', 'eps', 'cash', 'orders']) await expect(page.locator(`[data-testid=business-row][data-id=${id}]`)).toBeVisible();
+  await noSideways(page);
+});
+
+test('Year 2 opens with three decisions, and the rest already have your team’s pick', async ({ page }) => {
+  await start(page);
+  for (let q = 0; q < 4; q++) await playQuarter(page);
+  const first = page.getByTestId('first-decisions').locator('.card-link, .guide-option:first-child');
+  expect(await first.count()).toBeLessThanOrEqual(3);
+  const team = page.getByTestId('team-decisions');
+  expect(await team.locator('.card-link').count()).toBeGreaterThanOrEqual(3);
+  await expect(team).toContainText('pick:');
   await noSideways(page);
 });
 
@@ -286,9 +337,7 @@ test('a reload on the results picks up there', async ({ page }) => {
   await expect.poll(() => savedPhase(page)).toBe('results');
   await page.reload();
   await page.getByTestId('continue').click();
-  await page.getByTestId('growth-next').click();
-  await page.getByTestId('business-next').click();
-  await expect(page.getByTestId('price-split')).toBeVisible();
+  await throughCall(page);
   await toNext(page);
   await expect(page.getByTestId('quarter-label')).toHaveText('Year 1, Q2');
 });
@@ -400,7 +449,7 @@ test('a rival hires you away: two taps, their company, and the one you left as a
     await page.getByTestId('stay').click();
     await toTheBoard(page);
   }
-  const name = (await page.getByTestId('job-offer').first().locator('h3').textContent())!;
+  const name = (await page.getByTestId('job-offer').first().getAttribute('aria-label'))!;
   await page.getByTestId('take-job').first().click();
   await expect(page.getByTestId('take-job').first()).toContainText('Tap again');
   await noSideways(page);
@@ -453,6 +502,7 @@ test('the Street tab shows the peer group and what the rivals did', async ({ pag
   await playQuarter(page);
   await playQuarter(page);
   await page.getByRole('navigation', { name: 'Sections' }).getByRole('button', { name: 'Street' }).click();
+  await openAll(page);
   const peers = page.getByTestId('peers');
   await expect(peers.locator('tbody tr')).toHaveCount(4);
   await expect(peers).toContainText('LKMP');
@@ -490,9 +540,10 @@ test('the strategy slot starts an initiative, the briefing tracks it, and the re
   await expect(page.getByTestId('strategy-menu-item')).toHaveCount(16);
   // Each row leads with what the program should earn.
   await expect(page.getByTestId('program-payoff')).toHaveCount(16);
-  await expect(page.getByTestId('program-payoff').first()).toHaveText(/^[+−]?\$\d+\.\d\d EPS if it works, (paid back by |not paid back)/);
+  await expect(page.getByTestId('program-payoff').first()).toHaveText(/^[+−]?\$\d+\.\d\d EPS if it works/);
   await expect(page.getByTestId('program-case')).toHaveCount(16);
   await expect(page.getByTestId('program-case').first()).toContainText(/By |Not within your tenure/);
+  await openPrograms(page);
   const pricing = page.getByTestId('strategy-menu-item').filter({ hasText: 'Pricing excellence' });
   await pricing.locator('summary').click();
   await pricing.getByTestId('start-initiative').click();
@@ -506,10 +557,12 @@ test('the strategy slot starts an initiative, the briefing tracks it, and the re
   await expect(bar).toContainText('Next: Deal desk set up');
   await page.getByTestId('close-quarter').click();
   await throughCall(page);
+  await toChoices(page);
   const item = page.getByTestId('recap-item').filter({ hasText: 'Pricing excellence' });
   await expect(item).toContainText(/Plan: .* by now, payback due Y\d Q\d/);
   await expect(item).toContainText('Running');
   await noSideways(page);
+  await page.getByRole('button', { name: /back/i }).first().click();
   await toNext(page);
   await expect(page.getByTestId('initiative-progress')).toContainText('1 of 4 qtrs');
 });
@@ -520,8 +573,8 @@ test('Investor Day: targets with the CFO’s odds, then tracked on the briefing 
   await expect(page.getByTestId('day-card')).toHaveCount(0);
   await page.getByTestId('strategy-card').click();
   await expect(page.getByTestId('integration-meter')).toContainText('Integration load');
-  await expect(page.getByTestId('freshness')).toHaveCount(16);
-  await expect(page.getByTestId('freshness').first()).toContainText('100% fresh');
+  await expect(page.getByTestId('freshness-detail')).toHaveCount(16);
+  await expect(page.getByTestId('freshness-detail').first()).toContainText('100%');
   await page.getByRole('button', { name: 'Back to briefing' }).click();
   for (let q = 0; q < 4; q++) await playQuarter(page);
   await page.getByTestId('day-card').click();
@@ -538,12 +591,13 @@ test('Investor Day: targets with the CFO’s odds, then tracked on the briefing 
   await page.getByTestId('day-done').click();
   await page.getByTestId('close-quarter').click();
   await throughCall(page);
-  await page.getByTestId('stock-more').locator('summary').click();
+  await page.getByTestId('stock-more').locator('> summary').click();
   await expect(page.locator('[data-testid=move-row][data-id=investorDay]')).toBeVisible();
   await noSideways(page);
   await toNext(page);
   await expect(page.getByTestId('day-row')).toHaveCount(3);
   await page.getByRole('navigation', { name: 'Sections' }).getByRole('button', { name: 'Company' }).click();
+  await openAll(page);
   await expect(page.getByTestId('day-track')).toContainText('CFO’s odds');
   await noSideways(page);
 });
@@ -554,6 +608,7 @@ test('the Company tab is an operating scoreboard with trends and flags', async (
   await keepTheBet(page);
   for (let q = 1; q < 3; q++) await playQuarter(page);
   await page.getByRole('navigation', { name: 'Sections' }).getByRole('button', { name: 'Company' }).click();
+  await openAll(page);
   await expect(page.getByTestId('kpi')).toHaveCount(15);
   await expect(page.locator('[data-metric=rdPct]')).toContainText('R&D % of revenue');
   for (const m of ['morale', 'attrition', 'headcount', 'sbc', 'dilution']) await expect(page.locator(`[data-metric=${m}]`)).toBeVisible();
@@ -567,6 +622,7 @@ test('the Company tab is an operating scoreboard with trends and flags', async (
 
 test('the annual plan defaults to the CHRO’s, takes a change in under a minute, and the recap measures it', async ({ page }) => {
   await start(page);
+  await openAll(page);
   await expect(page.getByTestId('people-stats')).toBeVisible();
   await page.getByTestId('plan-quiet').click();
   await expect(page.getByRole('heading', { name: 'Year 1 people plan' })).toBeVisible();
@@ -583,6 +639,7 @@ test('the annual plan defaults to the CHRO’s, takes a change in under a minute
   await expect(page.getByTestId('plan-quiet')).toContainText('Your people plan');
   await page.getByTestId('close-quarter').click();
   await throughCall(page);
+  await toChoices(page);
   await expect(page.getByTestId('recap-item').filter({ hasText: 'Annual plan' })).toBeVisible();
 });
 
@@ -607,6 +664,7 @@ test('the capital plan opens on the CFO’s draft, shows where the cash goes, an
   await page.getByTestId('capital-lock').click();
   await expect(page.getByTestId('capital-card')).toContainText('Your plan');
   await playQuarter(page);
+  await openAll(page);
   await page.getByTestId('check-skip').click();
   await expect(page.getByTestId('check-skip')).toHaveAttribute('aria-pressed', 'true');
   await page.getByTestId('capital-open').click();
@@ -614,6 +672,7 @@ test('the capital plan opens on the CFO’s draft, shows where the cash goes, an
   await page.getByTestId('capital-done').click();
   await page.getByTestId('close-quarter').click();
   await throughCall(page);
+  await toChoices(page);
   await expect(page.getByTestId('recap-item').filter({ hasText: 'skipped the buyback' })).toBeVisible();
 });
 
@@ -662,7 +721,9 @@ test('the Team tab shows each exec’s forecast against what happened, and the r
 
   await page.getByTestId('close-quarter').click();
   await throughCall(page);
+  await toChoices(page);
   await expect(page.getByTestId('recap-item').filter({ hasText: 'on autopilot' }).first()).toBeVisible();
+  await page.getByRole('button', { name: /back/i }).first().click();
   await toNext(page);
   await page.getByRole('navigation', { name: 'Sections' }).getByRole('button', { name: 'Team' }).click();
   await expect(page.getByTestId('forecast-row')).toHaveCount(6);
@@ -694,6 +755,7 @@ test('the growth bridges add up on screen, over all three periods', async ({ pag
 test('EPS by choice, then the stock as EPS x P/E: everything adds up, and bars open', async ({ page }) => {
   await start(page, 6);
   await page.getByTestId('strategy-card').click();
+  await openPrograms(page);
   const pricing = page.getByTestId('strategy-menu-item').filter({ hasText: 'Pricing excellence' });
   await pricing.locator('summary').click();
   await pricing.getByTestId('start-initiative').click();
@@ -724,7 +786,7 @@ test('EPS by choice, then the stock as EPS x P/E: everything adds up, and bars o
   await page.getByRole('navigation', { name: 'Sections' }).getByRole('button', { name: 'Briefing' }).click();
   await page.getByTestId('close-quarter').click();
   await throughCall(page);
-  await page.getByTestId('stock-more').locator('summary').click();
+  await page.getByTestId('stock-more').locator('> summary').click();
   const pts = async (id: string) => Number(await page.getByTestId(id).getAttribute('data-pts'));
   expect((await pts('eps-part')) + (await pts('pe-part'))).toBeCloseTo(await pts('big-move'), 6);
   expect(sum(await values(page.getByTestId('move-pe').getByTestId('move-row')))).toBeCloseTo(await pts('pe-part'), 6);
@@ -739,6 +801,7 @@ test('EPS by choice, then the stock as EPS x P/E: everything adds up, and bars o
 
   // The Company tab: the same choice, to date.
   await page.getByRole('navigation', { name: 'Sections' }).getByRole('button', { name: 'Company' }).click();
+  await openAll(page);
   await expect(page.getByTestId('score-total')).toBeVisible();
   for (const b of await page.getByRole('button', { name: /^Show all/ }).all()) await b.click();
   await expect(page.locator('[data-testid=score-line][data-id="0-pricing-industrial"]')).toContainText(/\$[\d.,]+[MB].*pt.*pt.*\$\d\.\d{2}/);
@@ -820,6 +883,7 @@ test('a bond comes due in Year 2, Q2: the card quotes the rate, and the Company 
   await start(page, 5);
   const company = () => page.getByRole('navigation', { name: 'Sections' }).getByRole('button', { name: 'Company' }).click();
   await company();
+  await openAll(page);
   await expect(page.getByTestId('debt-stack')).toContainText('$545M bond');
   await expect(page.getByTestId('debt-stack')).toContainText('Y2 Q2');
   await noSideways(page);
@@ -831,6 +895,7 @@ test('a bond comes due in Year 2, Q2: the card quotes the rate, and the Company 
   await answer(page, /New bond at/);
   await playQuarter(page);
   await company();
+  await openAll(page);
   await expect(page.getByTestId('debt-stack')).toContainText('After your term');
 });
 
@@ -848,11 +913,9 @@ test('doing nothing is an answer with the rest, and the results compare you with
   await page.getByRole('button', { name: 'Back to briefing' }).click();
 
   await page.getByTestId('close-quarter').click();
-  await page.getByTestId('growth-next').click();
-  await expect(page.getByTestId('peers').getByTestId('peer-row')).toHaveCount(3);
-  await page.getByTestId('business-next').click();
-  await page.getByTestId('stock-more').locator('summary').click();
-  await expect(page.getByTestId('peer-row')).toHaveCount(4);
+  await throughCall(page);
+  await openAll(page);
+  await expect(page.getByTestId('peers').getByTestId('peer-row')).toHaveCount(4);
   await expect(page.getByTestId('trust-change')).toBeVisible();
   await noSideways(page);
 });
@@ -923,6 +986,7 @@ test('markets: take a bet off, lock it in, and the briefing marks your bets', as
   await page.getByTestId('bets-lock').click();
   await expect(page.getByTestId('markets-card')).toContainText('Your bets');
   await playQuarter(page);
+  await openAll(page);
   await expect(page.getByTestId('market-row')).toHaveCount(5);
   await expect(page.getByTestId('market-table').getByText('Bet', { exact: true })).toHaveCount(n - 1);
   await expect(page.getByTestId('talent')).toContainText('One more point adds');

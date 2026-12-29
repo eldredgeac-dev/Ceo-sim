@@ -8,6 +8,7 @@ import { POSITION, overheadOf, pipelineNow } from '../../../game/unitread';
 import { ttmAdjustedEps, ttmEbitda } from '../../../engine/metrics';
 import { defaultEngineParams as ENGINE } from '../../../data/industrial';
 import type { MacroRegime } from '../../../engine/types';
+import { Logo, brandOf } from '../brand';
 import { Icon, TeamContext, Voice } from '../components/bits';
 
 /** Sales everywhere move with the economy, so a year's growth needs its weather. */
@@ -52,10 +53,12 @@ export function Offer({ session: s, onAccept, onAnother, onBack }: { session: Se
         <button className="iconbtn" aria-label="Back to the start" onClick={onBack}>
           {Icon.back}
         </button>
-        <div className="small muted">
-          The job on offer · {s.state.config.name}, {s.state.config.ticker}
-        </div>
+        <div className="small muted">The job on offer</div>
       </header>
+      <div className="offer-brand">
+        <Logo brand={brandOf(s.state.config)} size={56} on="dark" />
+        <span>{s.state.config.ticker}</span>
+      </div>
       <div className="page offer" data-testid="offer" data-story={origin.story}>
         <h1>{story.name}</h1>
         <p className="offer-tale">{story.tale(cast)}</p>
