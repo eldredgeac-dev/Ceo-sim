@@ -294,7 +294,7 @@ const SAY_PTS = 0.005;
 export function priceStory(v: Pick<PriceView, 'ret' | 'eps' | 'pe' | 'peRows'>): string {
   const cents = (x: number) => dollars(x);
   const same = cents(v.eps.before) === cents(v.eps.after);
-  const did = (x: number) => (Math.abs(x) < SAY_PTS / 10 ? 'did nothing' : `${x > 0 ? 'added' : 'took off'} ${points(Math.abs(x)).slice(1)} points`);
+  const did = (x: number) => (Math.abs(x) < SAY_PTS / 10 ? 'did nothing to the stock' : x > 0 ? `added ${points(x).slice(1)} points to the stock` : `took ${points(x).slice(1)} points off the stock`);
   const eps = `EPS ${did(v.eps.pts)}: the last four quarters came to ${cents(v.eps.after)}${same ? ', about the same as before' : `, ${v.eps.after > v.eps.before ? 'up' : 'down'} from ${cents(v.eps.before)}`}.`;
   const why = (r: PeRow) => {
     const own = r.id === 'ownNews' && r.details[0]?.cause === 'ownNews' ? `of ${midSentence(r.details[0].label)}` : r.id === 'market' && r.note === undefined ? `the market ${r.pts > 0 ? 'rose' : 'fell'}` : PE_WHY[r.id][r.pts > 0 ? 0 : 1];
@@ -307,7 +307,7 @@ export function priceStory(v: Pick<PriceView, 'ret' | 'eps' | 'pe' | 'peRows'>):
   const range = `from ${v.pe.before.toFixed(1)} to ${v.pe.after.toFixed(1)} times earnings`;
   if (Math.abs(v.pe.pts) < SAY_PTS) return `${eps} The P/E barely moved, at ${v.pe.after.toFixed(1)} times earnings.`;
   const main = a ? `, mostly because ${why(a)}${b && Math.abs(b.pts) >= Math.abs(a.pts) / 2 ? ` and ${why(b)}` : ''}` : '';
-  return `${eps} The P/E ${did(v.pe.pts)}, ${range}${main}.${back && Math.abs(back.pts) >= 0.01 ? ` It would have been ${dir > 0 ? 'more' : 'worse'}, but ${why(back).replace(/^of /, 'for ')}.` : ''}`;
+  return `${eps} The P/E ${did(v.pe.pts)}, going ${range}${main}.${back && Math.abs(back.pts) >= 0.01 ? ` It would have been ${dir > 0 ? 'more' : 'worse'}, but ${why(back).replace(/^of /, 'for ')}.` : ''}`;
 }
 
 // ------------------------------------------------------------------ earnings call

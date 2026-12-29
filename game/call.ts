@@ -14,7 +14,7 @@ import { epsBridge } from '../engine/bridge';
 import { Rng } from '../engine/rng';
 import { industrialCompany as COMPANY } from '../data/industrial';
 import { ANALYSTS, type AnalystId } from './people';
-import { dollars, money, pct, quarterTag } from './format';
+import { dollars, midSentence, money, pct, quarterTag } from './format';
 import { initiativeTitle, programOf, quarterCost, type Initiative } from './initiatives';
 import { rivalSpec } from './rivals';
 import { unitRevenue, type PromiseKind, type SpinKind } from './promises';
@@ -543,7 +543,7 @@ const QUESTIONS: QuestionDef[] = [
       // This program's own running cost, not every program's together (nor its upfront cost).
       const cost = quarterCost({ ...c.s, quarter: c.q }, prog, Math.max(1, c.q - prog.start)).opex;
       return {
-        text: `“You’re spending ${money(cost)} a quarter on ${initiativeTitle(prog).toLowerCase()}. When do we see a return?”`,
+        text: `“You’re spending ${money(cost)} a quarter on ${midSentence(initiativeTitle(prog))}. When do we see a return?”`,
         answers: [
           candid(c, a, `It costs EPS until ${quarterTag(end)}, then it pays`, -0.005, 0.04),
           spin(c, a, 'The payback is already showing', { kind: 'spinProgram', k: Math.max(1, end - c.q), data: i }),

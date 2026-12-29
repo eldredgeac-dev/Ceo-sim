@@ -4,7 +4,7 @@ import { epsStory, epsView, type BridgeRow } from '../game/bridges';
 import { analystQuestions } from '../game/call';
 import { priceStory } from '../game/explain';
 import { CLASH_PAIRS, DARLING_FAME, ROLES, contradicts, inheritedTeam, market, fame, presetTeam } from '../game/execs';
-import { money } from '../game/format';
+import { money, pct, span } from '../game/format';
 import { quarterCost } from '../game/initiatives';
 import { PRODUCT_NAMES, rdProjects } from '../game/kpis';
 import { recapTargets, replay } from '../game/recap';
@@ -53,7 +53,7 @@ describe('3: the stock story', () => {
   it('names your own big move and what pulled the other way', () => {
     const row = (id: 'ownNews' | 'sector', pts: number, label: string) => ({ id, label, pts, notYou: id === 'sector', details: id === 'ownNews' ? [{ cause: 'ownNews' as const, label, pts }] : [] });
     const v = { ret: -0.02, eps: { before: 2, after: 2.02, pts: 0.01 }, pe: { before: 18, after: 17.5, pts: -0.03 }, peRows: [row('ownNews', -0.05, 'The dividend cut'), row('sector', 0.02, 'Sector')] };
-    expect(priceStory(v)).toBe('EPS added 1.0 points: the last four quarters came to $2.02, up from $2.00. The P/E took off 3.0 points, from 18.0 to 17.5 times earnings, mostly because of the dividend cut (−5.0). It would have been worse, but the whole sector rose (+2.0).');
+    expect(priceStory(v)).toBe('EPS added 1.0 points to the stock: the last four quarters came to $2.02, up from $2.00. The P/E took 3.0 points off the stock, going from 18.0 to 17.5 times earnings, mostly because of the dividend cut (−5.0). It would have been worse, but the whole sector rose (+2.0).');
   });
 });
 
@@ -211,5 +211,16 @@ describe('10: the analyst question bank', () => {
       expect(q.text).toContain(`${money(cost)} a quarter`);
     }
     expect(asked).toBeGreaterThan(0);
+  });
+});
+
+describe('Numbers in words', () => {
+  it('never shows a minus zero, and counts one quarter as one', () => {
+    expect(pct(-0.0002, 1)).toBe('0.0%');
+    expect(pct(-0.012, 1)).toBe('−1.2%');
+    expect(money(-0.3)).toBe('$0M');
+    expect(money(-12)).toBe('−$12M');
+    expect(money(999.7)).toBe('$1B');
+    expect([1, 3, 4, 8].map(span)).toEqual(['1 quarter', '3 quarters', '1 year', '2 years']);
   });
 });

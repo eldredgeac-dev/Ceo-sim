@@ -1233,7 +1233,7 @@ A slump hits companies with debt harder. The board raises yearly goals when the 
   The Street, Company and Strategy screens open with the main point and keep the rest a tap away. Rules and balance are the same: three
   simulated careers end on the same share price and sales as before.
 - **Left:** a deck is 8 or 9 slides with three groups, one more when a venture has news. On a short phone the earnings slide can scroll.
-- **Left:** a first-year board goal can sit a hair under today's figure on the job offer, which reads oddly beside "Show us it can make money".
+- ~~A first-year board goal can sit a hair under today's figure on the job offer.~~ The offer now says so, and why.
 
 ## 17. Open questions
 - Working title: *The Street*, *Beat & Raise* or *Consensus*?
