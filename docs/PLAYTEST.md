@@ -3,6 +3,24 @@
 Newest first. Alex's words stay as he said them; the fix list under them is Claude's reading.
 Tick an item when it's merged, with the PR number. Don't delete old entries.
 
+## 2026-12-29: a different company every game
+
+> The company always starts the same, so I always make the same choices: maintain or fix Industrial, harvest Consumer, invest in
+> Transportation. The starting company should be different every game, including where the growth is and which part is strong.
+
+What he asked for:
+- [ ] Shuffle the roles: any group can be the growth engine, the cash cow, the turnaround or the steady core, and two can share one.
+      Size, growth, margin, R&D pipeline and market position vary within believable ranges.
+- [ ] Vary debt, cash, valuation, morale and the leaders he inherits.
+- [ ] About eight stories (fallen star, too much debt after a big deal, sleepy cash machine, growth with weak margins…). The board's
+      first goals fit the story.
+- [ ] Don't give the answer: show the numbers and the team's read, which can be wrong. Some growth is fading, some weak groups can be
+      fixed, and strengths shift during a career.
+- [ ] A short opening screen: the story, the three groups, the biggest problem. Re-roll before accepting the job.
+- [ ] Fair: judged on what that company could reasonably do. The same seed always gives the same company.
+- [ ] Test: no single set of maintain, fix, harvest and invest best in more than about a third of starts. Report careful play by story.
+- Keep the three group names for now. No new sectors.
+
 ## 2026-12-29: the board, guidance and analysts
 
 > "The game plays really well and I like the group presidents. I don't like integrity and competence. You shouldn't be able to move people
