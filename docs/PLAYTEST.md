@@ -21,9 +21,17 @@ Session 1 (Alex's brief: the board, guidance and analysts), done in PR #48:
       the average target against your price; upgrades and downgrades after results. They barely move the stock.
 - [x] Balance: careful play rarely fired, autopilot sometimes, poor play usually within a contract. Rates reported.
 
-Session 2, next (Alex: "Leaders come next"; don't start without him):
-- [ ] Integrity and competence go. Leaders grow and have potential, like Madden players.
-- [ ] Nobody moves into a job that needs different skills: no kicker at quarterback.
+Session 2 (Alex's brief, 2026-12-29: "rebuild executives and group presidents like Madden players"):
+- [ ] One overall rating (OVR) for the job they're in, built from skills: finance, operations, technology, commercial, people, legal and
+      deals, and leadership. Competence and integrity are gone as ratings. OVR first, skills on tap.
+- [ ] Position fit: the same person has a different OVR in each job. Presidents fit COO best, sometimes CMO. CFO, CTO, General Counsel and
+      HR chief need that background: poor fits are blocked, and it says why.
+- [ ] Growth and potential: an age and a potential grade that starts uncertain and gets clearer. Young leaders improve with results, coaching
+      and stretch jobs; older ones level off or decline. Changes shown each year.
+- [ ] Bench: a few up-and-comers under the top jobs to develop, promote or lose to rivals.
+- [ ] Honesty is a trait, such as Straight Shooter or Spins Bad News, instead of a rating.
+- [ ] Group presidents, poaching and forecast ranges stay, driven by the right skill for the job. Developing people should pay, but always
+      hiring stars or always promoting shouldn't dominate.
 
 ## 2026-12-28: balance pass
 
