@@ -1174,7 +1174,8 @@ weighs what your choices added and raises goals after good years (§4). First co
   between good and bad choices than "careful +2 to 4, autopilot slightly losing" allows, or companies that are more alike.
 - **Year 1 is still bad** on cut to the bone, the fallen star and the big deal (−12 to −28 points), then turns. On fresh companies the rest run from −10 to +7.
 - **Careful play is almost never fired now** (2%), below the 5% floor meant to stop any story being a free win.
-- **The stock is much calmer** than real ones: see BENCHMARKS.md. Buying back stock with debt is no better than it was, but it now pays off more reliably.
+- **The stock is much calmer** than real ones: 7% volatility a year, from 16%. Nineteen checks in the balance report miss their targets, mostly for that reason (BENCHMARKS.md).
+- **Small edges win more reliably** without the noise: buying back stock with debt, selling Consumer early at the standard company, and Harvest everywhere (best in 27% of starts, from 12%).
 
 ## 17. Open questions
 - Working title: *The Street*, *Beat & Raise* or *Consensus*?

@@ -18,14 +18,14 @@ Tick an item when it's merged, with the PR number. Don't delete old entries.
 >    in game/news.ts assumes opening debt of 1.0x instead of the real figure.
 > No new features. Two rounds of tuning at most, then report what's left.
 
-- [ ] The cause of the swings by company, and of careful play's bad first year.
-- [ ] Correlation of careful play and autopilot returns: 0.6 or less (was 0.88).
-- [ ] Careful play beats the rivals by 2 to 4 points a year; autopilot slightly loses.
-- [ ] The board weighs what your choices added. Careful play fired 10% or less, autopilot at least twice as often.
-- [ ] Goals rise after good years; confidence above 95 is rare.
-- [ ] A margin move of 2 points or more names its real cause in dollars.
-- [ ] First names don't repeat on the starting team, and shared last names are limited.
-- [ ] The rating news uses the company's real opening debt.
+- [x] The cause of the swings by company, and of careful play's bad first year (GAME_DESIGN.md §16).
+- [ ] Correlation of careful play and autopilot returns: 0.6 or less. **Missed after two rounds: 0.73 to 0.78** (0.92 measured the same way before; 0.88 in the brief).
+- [x] Careful play beats the rivals by 2 to 4 points a year (2.4 to 2.9); autopilot loses, by 2.8 to 3.7, more than "slightly".
+- [x] The board weighs what your choices added. Careful play fired 2 to 3%, autopilot 10 to 18%.
+- [ ] Goals rise after good years: done. Confidence above 95 is rare: for autopilot (3 to 5%), **not for careful play (22 to 26% in Year 4)**.
+- [x] A margin move of 2 points or more names its real cause in dollars.
+- [x] First names don't repeat on the starting team, and neither do last names.
+- [x] The rating news uses the company's real opening debt.
 
 ## 2026-12-29: careful play and firings
 
