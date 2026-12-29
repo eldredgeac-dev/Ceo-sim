@@ -90,7 +90,7 @@ export function yearOf(e: Pick<Leader, 'skills' | 'age' | 'potential'>, job: Job
   if (up >= 0.5 && g.stretch) why.push('a job that stretches them');
   if (up >= 0.5 && g.mentor !== undefined && g.mentor >= 70) why.push('a boss who teaches');
   if (up >= 0.5 && g.results > 0.25) why.push('results ahead of the rivals');
-  if (up >= 0.5 && !why.length) why.push(gap >= 20 ? 'young, with a long way to go' : 'another year of experience');
+  if (up >= 0.5 && !why.length) why.push(gap >= 20 ? 'still far from their potential' : 'another year of experience');
   if (up >= 0.5 && g.results < -0.25) why.push(SLOWED);
   // Coaching keeps the old hands sharp, a little.
   const down = fade * (g.coached ? 1 - 0.1 * g.coached : 1);

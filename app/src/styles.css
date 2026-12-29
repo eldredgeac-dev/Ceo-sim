@@ -3399,8 +3399,9 @@ button.rating[aria-expanded='true'] .rating-lbl {
   text-align: left;
 }
 .flag {
-  margin-left: 4px;
-  padding: 0 8px;
+  align-self: center;
+  padding: 1px 8px;
+  line-height: 1.2;
   border-radius: 999px;
   background: #e1ece7;
   color: var(--brand);
@@ -3411,6 +3412,7 @@ button.rating[aria-expanded='true'] .rating-lbl {
   color: var(--loss);
 }
 .exec-card .traits {
+  row-gap: 0;
   margin: -4px 0;
 }
 .year-people,
