@@ -1,5 +1,6 @@
 import type { CompanyState, MacroRegime, PartValue, StreetParams, StreetState, TrailingPoint, ValuationInputs } from './types';
 import { clamp } from './metrics';
+import { standingTotal } from './standing';
 
 /** How far analysts follow a guide that is below their own model, even from a CEO they doubt. */
 export const GUIDE_DOWN_WEIGHT = 0.7;
@@ -216,6 +217,8 @@ export function evMultiple(v: ValuationInputs, sp: StreetParams): number {
   m -= sp.qualitySlope * v.lowQuality;
   // Investor Day: what the Street believes of your three-year targets, and how the last ones ended.
   m += v.investorDay ?? 0;
+  // Growth, margin and returns against the rivals: what the Street pays most for.
+  m += standingTotal(v.standing, sp);
   // A simpler company loses less to the conglomerate discount.
   return clamp(m, sp.minMultiple, sp.maxMultiple) * (1 + (v.focus ?? 0)) * Math.exp(v.marketFactor);
 }

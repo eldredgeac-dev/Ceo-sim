@@ -242,11 +242,11 @@ if (FUTURE_TARGETS.length) {
   const statRow = (st: PlayStats, h2h: string) => `| ${st.name} | ${e(st.medianEdge)} | ${e(st.meanEdge)} | ${e(st.p10Edge)} | ${pct(st.winShare, 0)} | ${h2h} |`;
   w('## Quick Play players (game layer)');
   w();
-  w(`Bots play full 5-year Quick Play tenures through the game's own session API (cards, the strategy slot, the earnings call) against the three rivals: ${players.games} games each, the same seeds for every player. The edge is the player's annualized TSR minus the rivals' average, in pts a year. "Deliberate wins" is the share of same-seed games where deliberate play ends with the higher TSR.`);
+  w(`Bots play full 5-year Quick Play tenures through the game's own session API (cards, the strategy slot, the year's guide) against the three rivals: ${players.games} games each, the same seeds for every player. The edge is the player's annualized TSR minus the rivals' average, in pts a year. "Deliberate wins" is the share of same-seed games where deliberate play ends with the higher TSR.`);
   w();
   w('- **Deliberate:** reads every card the way the decision screen shows it (EPS and revenue over the next 4 quarters, value in 3 years, leverage, the likely Street reaction, each option against passing) and takes the best, passing unless an option clearly helps. Starts the programs whose rows in the list show the best payoff for their odds and length, and none that won\'t pay back in time. Guides with the usual cushion (more when credibility is weak), goes cautious after a miss or a cut, answers candidly on bad news and promises only targets inside the plan.');
-  w('- **Autopilot:** passes on every card, starts nothing, sticks to the prepared remarks. **Random:** any option or pass, programs half the time, any guide, tone and answer.');
-  w('- **Fixed positions** take the option at that place on every card, the program at that place on the menu, and that guide, tone and answer. Situation options are shuffled per card, so a position is not a strategy there; core levers keep their scales in order. **Always sandbag / stretch / conservative** and the call styles play the cards deliberately and fix only the guide or the answers.');
+  w('- **Autopilot:** passes on every card, starts nothing, keeps the CFO’s cautious guide. **Random:** any option or pass, programs half the time, any guide.');
+  w('- **Fixed positions** take the option at that place on every card, the program at that place on the menu, and that guide. Situation options are shuffled per card, so a position is not a strategy there; core levers keep their scales in order.');
   w();
   w('| Player | Median edge | Mean edge | p10 edge | Beats the rivals | Deliberate wins |');
   w('|---|---:|---:|---:|---:|---:|');
@@ -260,18 +260,11 @@ if (FUTURE_TARGETS.length) {
     for (const st of players.edges) w(statRow(st, ''));
     w();
   }
-  const callVerdict =
-    players.call.dominant === 'Deliberate mix'
-      ? 'no "always" style dominates; the deliberate mix beats each of them.'
-      : players.call.dominant
-        ? `**${players.call.dominant} dominates.**`
-        : 'no style dominates.';
-  if (players.call.rows.length > 1) w(`**Call styles** (cards played deliberately): ${callVerdict}`);
-  else w('**Call styles:** the analyst Q&A is switched off; the call is guidance only.');
+  w('**The board.** Share of games in which the board fires the player within one four-year contract, and ever in the game (it plays on, so the edges stay comparable). Poor play is random play, the last option everywhere, and random play with a weak team.');
   w();
-  w('| Call style | Median edge | Mean edge | p10 edge | Beats the rivals | Deliberate mix wins |');
-  w('|---|---:|---:|---:|---:|---:|');
-  for (const r of players.call.rows) w(statRow(r.stats, r.stats.name === 'Deliberate mix' ? '' : pct(r.h2h, 0)));
+  w('| Player | Fired within a contract | Fired ever | Warned | On probation | Confidence at the end | Mean edge |');
+  w('|---|---:|---:|---:|---:|---:|---:|');
+  for (const b of players.board.rows) w(`| ${b.name} | ${pct(b.firedContract, 0)} | ${pct(b.firedEver, 0)} | ${pct(b.warnedEver, 0)} | ${pct(b.probationEver, 0)} | ${b.confidence.toFixed(0)} | ${e(b.meanEdge)} |`);
   w();
   w(`**Opening R&D card** (Y1 Q2), answered one way every game, the rest played deliberately: ${players.opening.dominant ? `${players.opening.dominant} dominates.` : 'no answer dominates.'}`);
   w();

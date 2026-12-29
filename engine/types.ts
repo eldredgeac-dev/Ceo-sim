@@ -142,6 +142,8 @@ export interface EngineParams {
 export interface StreetParams {
   /** EV / NTM EBITDA multiple by regime. */
   regimeMultiple: Record<MacroRegime, number>;
+  /** Extra turns every stock opens with. They fade as the market settles, so returns come from the business, not a cheap start. */
+  openingPremium: number;
   /** Weight of the latest quarter (annualized) in run-rate EBITDA; the trailing year has the rest. */
   latestQuarterWeight: number;
   /** How fast the Street's growth views follow the trailing year (share of the gap closed a quarter). */
@@ -233,6 +235,12 @@ export interface StreetParams {
   credibilityMissFloor: number;
   /** The least a share of the business is worth to equity, however much debt sits above it, as a share of EV. */
   distressFloor: number;
+  /** Turns of multiple per 1.00 of growth, margin or return on capital above the rivals, the most they add up to, and how fast a change is priced. */
+  standingGrowthSlope: number;
+  standingMarginSlope: number;
+  standingReturnSlope: number;
+  standingMax: number;
+  standingNotice: number;
   credibilityDiscountStart: number;
   credibilityDiscountSlope: number; // multiple turns per unit of credibility below the start
   /** Share of the gap between the trust you have and the trust in the price that closes each quarter. */
@@ -527,6 +535,8 @@ export interface ValuationInputs {
   investorDay?: number;
   /** The part of the conglomerate discount won back by being simpler (0.03 = a 3% higher multiple). */
   focus?: number;
+  /** Turns for growing faster and earning more than the rivals, or taken off for falling behind them (standing.ts). */
+  standing?: { growth: number; margin: number; returns: number };
   /** EBITDA a year from deal savings still to come that the Street already pays for ($M). */
   promised?: number;
   /** A listed unit's EBITDA that belongs to the public ($M a year), and that unit's turns against the company's. */

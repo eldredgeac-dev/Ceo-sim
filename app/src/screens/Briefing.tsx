@@ -8,8 +8,11 @@ import { bandwidth, initiativeTitle, initiativeDef, programOf, running, withOrde
 import { cameAlong, contractLine } from './Career';
 import { InitiativeProgress } from './Strategy';
 import { NEWS_LINES, briefingNews, type NewsLine } from '../../../game/news';
-import { dollars, grade, midSentence, money, pct, pctDelta, quarterLabel, quarterShort } from '../../../game/format';
-import { credScore } from '../../../game/explain';
+import { dollars, midSentence, money, pct, pctDelta, quarterLabel, quarterShort } from '../../../game/format';
+import { averageTarget } from '../../../game/analysts';
+import { guideNow, type YearPick } from '../../../game/yearguide';
+import { BoardStrip } from '../components/BoardBits';
+import { YearLink } from './Year';
 import { buStats, isReviewQuarter, postureSummary, posturesOf, samePostures } from '../../../game/bu';
 import { rivalSpec } from '../../../game/rivals';
 import { heldUnits } from '../../../engine/portfolio';
@@ -77,6 +80,8 @@ export function Briefing({
   onHire,
   onOpenCareer,
   onCheck,
+  onOpenYear,
+  onGuide,
   onClose,
 }: {
   session: Session;
@@ -92,6 +97,8 @@ export function Briefing({
   onHire: (role: Role) => void;
   onOpenCareer: () => void;
   onCheck: (c: CapitalCheck) => void;
+  onOpenYear: () => void;
+  onGuide: (p: YearPick) => void;
   onClose: () => void;
 }) {
   const s = session;
@@ -131,7 +138,7 @@ export function Briefing({
             You inherit three problems: Consumer has stopped growing, R&amp;D costs more than the industry norm, and no program is running to fix either.
           </p>
           <p>
-            <strong>To win:</strong> earn shareholders more than {names.slice(0, -1).join(', ')} and {names.at(-1)} do, in share price and dividends. {s.career ? `Your first contract is ${s.career.contract.until / 4} years of a ten-year career. The board decides if you get another.` : `You have ${lengthOf(s) / 4} years.`}
+            <strong>To win:</strong> earn shareholders more than {names.slice(0, -1).join(', ')} and {names.at(-1)} do, in share price and dividends. {s.career ? `Your first contract is ${s.career.contract.until / 4} years of a ten-year career. The board sets goals each year, and can fire you if you fall short.` : `You have ${lengthOf(s) / 4} years.`}
           </p>
         </section>
       ) : null}
@@ -152,6 +159,8 @@ export function Briefing({
           </button>
         ) : null}
       </section>
+
+      {s.career && s.board ? <BoardStrip session={s} onOpen={onOpenCareer} /> : null}
 
       <section className="decisions">
         <div className="section-head">
@@ -186,12 +195,12 @@ export function Briefing({
             {s.dayPicks.length ? Icon.check : Icon.chevron}
           </button>
         ) : null}
+        <YearLink session={s} onOpen={onOpenYear} onGuide={onGuide} />
         <LaunchLink session={s} onOpen={onOpenLaunch} />
         <DealLink session={s} onOpen={onOpenDeal} />
         {isReviewQuarter(s.quarter) ? (
           <button className={`card-link${samePostures(s.postures, posturesOf(s.book)) ? '' : ' done'}`} onClick={onOpenUnits} data-testid="units-card">
             <div>
-              {s.quarter === 0 && samePostures(s.postures, posturesOf(s.book)) ? <div className="start-here">Start here</div> : null}
               <div className="t">
                 <span className="tag-cat strategy">Unit review</span>
                 {s.quarter === 0 ? 'Set a direction for each unit' : 'Invest, maintain, harvest, fix or exit'}
@@ -267,15 +276,15 @@ export function Briefing({
           </div>
         </div>
         <div>
-          <div className="stat-label">Your guide</div>
+          <div className="stat-label">Year guide</div>
           <div className="stat-value" data-testid="your-guide">
-            {dollars(setup.guidance)}
+            {dollars(guideNow(s).eps)}
           </div>
         </div>
         <div>
-          <div className="stat-label">Credibility</div>
-          <div className="stat-value" data-testid="briefing-cred">
-            {credScore(s.state.street.credibility)} <span className="small muted">{grade(s.state.street.credibility)}</span>
+          <div className="stat-label">Avg target</div>
+          <div className="stat-value" data-testid="briefing-target">
+            {s.analysts ? `$${Math.round(averageTarget(s.analysts))}` : '—'}
           </div>
         </div>
       </section>
@@ -329,7 +338,7 @@ export function Briefing({
           <DayTrack session={s} brief />
           {canReset(s) ? (
           <button className={s.dayPicks.length ? 'card-link done' : 'quiet-link day-reset'} onClick={onOpenDay} data-testid="day-reset">
-            {s.dayPicks.length ? `Resetting your targets: ${pickLabel(s.dayPicks)}` : 'Not going to make it? You can reset your targets once, at a cost in credibility.'} {s.dayPicks.length ? '' : <span className="link">Review</span>}
+            {s.dayPicks.length ? `Resetting your targets: ${pickLabel(s.dayPicks)}` : 'You can reset these targets once, at a cost in credibility.'} {s.dayPicks.length ? '' : <span className="link">Review</span>}
           </button>
         ) : null}
         </section>

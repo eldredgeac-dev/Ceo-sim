@@ -1,34 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { cardView } from '../game/cards';
-import { GUIDES, type GuideId, defaultCall } from '../game/call';
-import { guidanceOutlook, riskWord } from '../game/guidance';
 import { cfoMemo, credScore, peRows, priceView } from '../game/explain';
 import { rivalMoveText } from '../game/news';
 import { tradeoff } from '../game/tradeoff';
 import { withLedger } from '../game/ledger';
 import type { OptionRead } from '../game/forecasts';
 import { closeQuarter, finishCall, newSession, setCapital, openCall, startNextQuarter, type CardState, type Session } from '../game/session';
-
-describe('guide names follow the odds', () => {
-  it('"Conservative" is never a likely miss, in any quarter of any game', () => {
-    const words = new Set<string>();
-    for (let seed = 1; seed <= 12; seed++) {
-      let s = newSession(seed);
-      for (let q = 0; q < 12; q++) {
-        s = openCall(s);
-        for (const r of guidanceOutlook(s)!.rows) {
-          const w = riskWord(r.streetChance);
-          words.add(w);
-          if (w === 'Conservative' || w === 'Very safe') expect(r.streetChance).toBeGreaterThan(0.59);
-          if (w === 'Stretch' || w === 'Long shot') expect(r.streetChance).toBeLessThan(0.41);
-        }
-        s = startNextQuarter(finishCall(s, { ...defaultCall(0.036), guide: (['stretch', 'plan', 'conservative', 'sandbag'] as GuideId[])[q % 4]! }));
-      }
-    }
-    expect([...words].sort()).toEqual(['Coin flip', 'Conservative', 'Long shot', 'Stretch', 'Very safe']);
-    for (const g of GUIDES) expect(g.label).toMatch(/plan$/);
-  }, 90_000);
-});
 
 describe('news your choices made is yours', () => {
   const close = (kind: string, choice: string): Session => {

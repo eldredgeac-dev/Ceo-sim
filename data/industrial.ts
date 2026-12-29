@@ -138,7 +138,8 @@ export const defaultEngineParams: EngineParams = {
 };
 
 export const defaultStreetParams: StreetParams = {
-  regimeMultiple: { expansion: 11.5, late: 11.1, recession: 10.5, recovery: 11.3 },
+  regimeMultiple: { expansion: 10.5, late: 10.1, recession: 9.5, recovery: 10.3 },
+  openingPremium: 0.6,
   latestQuarterWeight: 0,
   growthSmoothing: 0.12,
   multipleGrowthSlope: 7.2,
@@ -172,14 +173,14 @@ export const defaultStreetParams: StreetParams = {
   honeymoonMissShare: 0.5,
   distressFloor: 0.2, // a levered company that still earns trades at a low P/E, not at zero
   // EPS swings by several percent a quarter, so an ordinary miss must not wreck a reputation.
-  credibilityBeat: 0.12,
+  credibilityBeat: 0.16,
   credibilityLowStart: 0.5, // under 50, a beat earns more: at 30 it earns 60% more
   credibilityLowBoost: 1.5,
   credibilityNear: 0.05,
   credibilityLowball: 0.25,
-  // Always guiding the same way tells the Street nothing. Reading the quarter right is what it pays for.
-  credibilityGoodCall: 0.5,
-  credibilityFalseAlarm: 0.35,
+  // Quarterly guides are routine now (the full-year one is yours), so how they turn out says next to nothing.
+  credibilityGoodCall: 0.03,
+  credibilityFalseAlarm: 0.03,
   credibilityMissRate: 3.3, // for a miss that is all yours; the share the rivals had too is taken off
   credibilityMissMax: 0.2,
   credibilityMissFloor: 0.35,
@@ -192,14 +193,20 @@ export const defaultStreetParams: StreetParams = {
   marketVol: 0.013,
   marketPersistence: 0.97,
   sandbagTolerance: 0.036,
-  sandbagPenalty: 25,
+  sandbagPenalty: 5,
   maxLogDrop: 0.5,
   maxLogGain: 0.35,
   eventOverreaction: 1.0,
   eventBaseHit: { litigation: 0.04, recall: 0.06, programFailure: 0.06 },
   eventCredibilityHit: 0.2,
-  credibilityDiscountStart: 0.77, // trust is worth real money, so reading the quarter right pays
-  credibilityDiscountSlope: 7.4,
+  // What rivals can't copy is what the P/E pays for: 3 points more growth and margin than theirs is about 0.7 of a turn.
+  standingGrowthSlope: 12,
+  standingMarginSlope: 24,
+  standingReturnSlope: 12,
+  standingMax: 2.4,
+  standingNotice: 0.3,
+  credibilityDiscountStart: 0.77, // a small part of the P/E: from an average score to a top one is a quarter of a turn (Alex, Dec 2026)
+  credibilityDiscountSlope: 1.5,
   credibilityNotice: 0.37, // trust sinks into the P/E over a few quarters, so one bad quarter isn't priced as if it were a habit
   // The parts: a unit growing 3 pts faster than the company is worth about a turn more.
   partsGrowthSlope: 20,

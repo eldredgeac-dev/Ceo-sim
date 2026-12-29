@@ -11,14 +11,13 @@ import { mean, percentile } from '../engine/metrics';
 import { defaultStreetParams } from '../data/industrial';
 import { sentimentShare, splitPoint, varianceShares, type SplitPoint, type VarianceShares } from './harness';
 import { cardView } from '../game/cards';
-import { CALL_QA, GUIDES, TONES, callQuestions, guideFor, logAnswer, toneEffect, type AnswerKind, type CallLog, type GuideId, type Question, type ToneId } from '../game/call';
+import { guideChoices, setGuide, type YearPick } from '../game/yearguide';
 import { ideasNow, isVenture, readyVenture, trialToSet, type TrialTime } from '../game/ventures';
 import { ctoTrial, oddsShown, trialCase } from '../game/launch';
 import { type LaunchHow, INITIATIVES, cannotStart, freeSlots, freshness, initiativeDef, running, type Orders } from '../game/initiatives';
 import { DAY_LEVELS, DAY_METRICS, MAX_TARGETS, canReset, cfoOdds, dayOpen, pickAt, setDayPicks, worth, type DayLevel, type DayMetric } from '../game/investorday';
 import { MARKET_RAISE, SBC_BENCHMARK, nearest, RAISE_STEPS, type AnnualPlan } from '../game/workforce';
 import { STEP, isCapitalQuarter, limits, marketCap, stockValue, type CapitalCheck, type CapitalPlan } from '../game/allocation';
-import { guidanceOutlook } from '../game/guidance';
 import { ratePath } from '../game/news';
 import { programCase } from '../game/payback';
 import { rivalTsr } from '../game/rivals';
@@ -36,9 +35,8 @@ import {
   setAutoStrategy,
   type SessionOptions,
   choose,
-  finishCall,
+  report,
   newSession,
-  openCall,
   previewOption,
   setOrders,
   startNextQuarter,
@@ -62,13 +60,8 @@ export interface Player {
   bets?(s: Session, rng: Rng): MarketId[];
   /** The strategy slot: programs to start, scale or kill this quarter. */
   orders(s: Session, rng: Rng): Orders;
-  /** Guidance and tone, from the options as shown. */
-  guide(s: Session, rng: Rng): GuideId;
-  tone(s: Session, guide: GuideId, rng: Rng): ToneId;
-  /** Index of the answer to give, from the answers as shown. */
-  answer(s: Session, q: Question, rng: Rng): number;
-  /** Sticks to the prepared remarks: answers no questions. */
-  prepared?: boolean;
+  /** The full-year guide: a level in the first quarter, then keep, raise or cut (default: the CFO's cautious one, kept). */
+  guide?(s: Session, rng: Rng): YearPick;
   /** The annual plan, each first quarter (default: the CHRO's plan). */
   plan?(s: Session, rng: Rng): AnnualPlan;
   /** The capital plan, each first quarter (default: the CFO's draft), and a change of pace any quarter. */
@@ -100,7 +93,6 @@ export interface PlayResult {
   /** Player minus peers, pts a year. */
   edge: number;
   credibility: number;
-  answers: Record<AnswerKind, number>;
   /** Workforce over the tenure: average morale and attrition, SBC as a share of revenue, gross dilution a year. */
   morale: number;
   attrition: number;
@@ -113,9 +105,14 @@ export interface PlayResult {
   hires: number;
   poached: number;
   delegated: number;
-  /** Everything guidance did to the stock over the tenure (sum of log moves), and how often a guide read as a raise. */
-  guidance: number;
-  raises: number;
+  /** Quarters served when the board let you go (null: it never did), and warnings and probations on the way. The game plays on, so edges stay comparable. */
+  firedAt: number | null;
+  warned: number;
+  probations: number;
+  /** Where the board's confidence ended, and years guided and hit. */
+  confidence: number;
+  guides: number;
+  guidesHit: number;
   /** The world: each rival's annualized TSR, a slowdown or recession at some point, Fed hikes and cuts. */
   rivalTsrs: number[];
   slowdown: boolean;
@@ -140,7 +137,7 @@ export function playPortfolio(s: Session, p: Player): Session {
 }
 
 /** One quarter of a bot's play, from the briefing to the results. */
-export function playOne(s: Session, p: Player, rng: Rng, answers: Record<AnswerKind, number> = { candid: 0, spin: 0, promise: 0 }): Session {
+export function playOne(s: Session, p: Player, rng: Rng): Session {
   if (p.team) s = setTeamOrders(s, p.team(s, rng));
   if (p.plan && isPlanQuarter(s.quarter)) s = setPlan(s, p.plan(s, rng));
   if (p.capital && isCapitalQuarter(s.quarter)) s = setCapital(s, p.capital(s, rng));
@@ -155,8 +152,8 @@ export function playOne(s: Session, p: Player, rng: Rng, answers: Record<AnswerK
     const pick = p.card(s, c.id, v.options.map((o) => o.id), rng);
     if (pick !== null) s = choose(s, c.id, pick);
   }
-  s = openCall(s);
-  return finishCall(s, playCall(s, p, rng, answers));
+  if (p.guide) s = setGuide(s, p.guide(s, rng));
+  return report(s);
 }
 
 /** Whether a career bot takes a job when one is offered (it always does when it has been let go). */
@@ -199,12 +196,18 @@ export function playGame(seed: number, p: Player): PlayResult {
   const rng = new Rng(seed * 7919 + 101);
   let s = newSession(seed, undefined, p.start);
   if (p.autoStrategy !== undefined) s = setAutoStrategy(s, p.autoStrategy);
-  const answers: Record<AnswerKind, number> = { candid: 0, spin: 0, promise: 0 };
+  let warned = 0;
+  let probations = 0;
   let pay = 0;
   let delegated = 0;
   while (s.phase !== 'ended') {
     pay += teamCost(s.team);
-    s = playOne(s, p, rng, answers);
+    s = playOne(s, p, rng);
+    const met = s.board!.log.at(-1)!;
+    if (met.quarter === s.quarter - 1 && met.stage !== met.was) {
+      if (met.stage === 'warned') warned++;
+      if (met.stage === 'probation') probations++;
+    }
     delegated += s.history.at(-1)!.cards.filter((c) => c.by).length;
     s = startNextQuarter(s);
   }
@@ -221,7 +224,6 @@ export function playGame(seed: number, p: Player): PlayResult {
     peers: t.peers,
     edge: t.player - t.peers,
     credibility: s.state.street.credibility,
-    answers,
     morale: avg((x) => x.morale ?? 0),
     attrition: avg((x) => x.attrition ?? 0),
     sbcPct: k.reduce((a, x) => a + (x.sbcPct ?? 0) * x.revenue, 0) / revenue,
@@ -231,8 +233,12 @@ export function playGame(seed: number, p: Player): PlayResult {
     hires: s.history.reduce((a, h) => a + Object.keys(h.team?.hire ?? {}).length, 0),
     poached: s.team.alumni.filter((x) => x.why === 'poached').length,
     delegated,
-    guidance: s.records.reduce((a, r) => a + (r.sentimentMove.guidance ?? 0), 0),
-    raises: s.history.filter((h) => h.call?.read === 'raise').length,
+    firedAt: s.board!.firedAt === undefined ? null : s.board!.firedAt + 1,
+    warned,
+    probations,
+    confidence: s.board!.confidence,
+    guides: s.guideResults.length,
+    guidesHit: s.guideResults.filter((g) => g.hit >= 0).length,
     rivalTsrs: s.rivals.map((r) => Math.pow(rivalTsr(r, s.quarter), 4 / s.quarter) - 1),
     slowdown: s.records.some((r) => r.regime === 'late' || r.regime === 'recession'),
     hikes: moves.filter((x) => x > 0).length,
@@ -241,23 +247,9 @@ export function playGame(seed: number, p: Player): PlayResult {
   };
 }
 
-function playCall(s: Session, p: Player, rng: Rng, tally: Record<AnswerKind, number>): CallLog {
-  const guide = p.guide(s, rng);
-  const tone = p.tone(s, guide, rng);
-  const opt = s.call!.options.find((o) => o.id === guide)!;
-  const fx = toneEffect(tone, s.records.at(-1)!, opt.read);
-  const answers = (p.prepared ? [] : callQuestions(s, guide)).map((q) => {
-    const a = q.answers[p.answer(s, q, rng)]!;
-    tally[a.kind]++;
-    return logAnswer(q, a);
-  });
-  return { guide, tone, toneSentiment: fx.sentiment, toneCredibility: fx.credibility, answers };
-}
-
 // ------------------------------------------------------------------ simple players
 
 const none = (): Orders => ({ start: [], scale: [], kill: [] });
-const balanced = (): ToneId => 'balanced';
 
 /** Every program on the menu, as the strategy screen lists it (unit programs once per unit). */
 function menu(): { defId: string; unitId?: string }[] {
@@ -278,19 +270,15 @@ function fill(s: Session, ranked: { defId: string; unitId?: string }[]): Orders 
 
 /**
  * Full autopilot: decides nothing. Every card goes to the exec whose area it is, the COO fills the
- * strategy slots, the CHRO's plan runs, and the call sticks to the prepared remarks (M4).
+ * strategy slots, the CHRO's plan runs, and the CFO's cautious full-year guide stands (M4).
  */
 export const autopilot: Player = {
   name: 'Autopilot',
   card: () => null,
   orders: none,
-  guide: (s) => guideFor(s.policy.sandbag),
-  tone: balanced,
-  answer: () => 0,
-  prepared: true,
 };
 
-/** Picks at random everywhere: any option or pass, any program, any guide, tone and answer. */
+/** Picks at random everywhere: any option or pass, any program, any guide. */
 export const random: Player = {
   name: 'Random',
   card: (_s, _id, options, rng) => {
@@ -298,9 +286,10 @@ export const random: Player = {
     return all[Math.floor(rng.next() * all.length)]!;
   },
   orders: (s, rng) => (rng.next() < 0.5 ? fill(s, shuffled(menu(), rng)) : none()),
-  guide: (_s, rng) => GUIDES[Math.floor(rng.next() * GUIDES.length)]!.id,
-  tone: (_s, _g, rng) => TONES[Math.floor(rng.next() * TONES.length)]!.id,
-  answer: (_s, q, rng) => Math.floor(rng.next() * q.answers.length),
+  guide: (s, rng) => {
+    const all = guideChoices(s);
+    return all[Math.floor(rng.next() * all.length)]!.id;
+  },
   postures: (_s, rng) => Object.fromEntries(COMPANY.units.map((u) => [u.id, POSTURES[Math.floor(rng.next() * POSTURES.length)]!.id])),
 };
 
@@ -320,10 +309,8 @@ export function positional(pos: number, name: string): Player {
     name,
     card: (_s, _id, options) => at(options),
     orders: (s) => fill(s, pos >= 0 ? menu() : [...menu()].reverse()),
-    guide: () => at(GUIDES).id,
-    tone: () => at(TONES).id,
+    guide: (s) => at(guideChoices(s)).id,
     postures: () => Object.fromEntries(COMPANY.units.map((u) => [u.id, at(POSTURES).id])),
-    answer: (_s, q) => (pos >= 0 ? Math.min(pos, q.answers.length - 1) : Math.max(0, q.answers.length + pos)),
   };
 }
 
@@ -425,39 +412,16 @@ export function deliberateOrders(s: Session, programs = PROGRAM_PREFERENCE): Ord
   return fill(s, ranked.map((x) => x.m));
 }
 
-/** Guide by the CFO's read: the usual cushion, more when it probably won't hold, none when a beat looks safe anyway. */
-export function readGuide(s: Session): GuideId {
-  const o = guidanceOutlook(s);
-  if (!o) return 'conservative';
-  const odds = (id: GuideId) => o.rows.find((r) => r.id === id)?.beatChance ?? 0.5;
-  if (odds('conservative') < 0.45) return 'sandbag';
-  return odds('plan') > 0.85 ? 'plan' : 'conservative';
+/** Guide by the CFO's odds: the highest level that is still likely in the first quarter; later, cut only a guide that is probably lost and raise one that is safe. */
+export function readGuide(s: Session): YearPick {
+  const all = guideChoices(s);
+  const odds = (id: YearPick) => all.find((x) => x.id === id)?.odds ?? 0;
+  if (all[0]!.id === 'cautious') return odds('ambitious') > 0.65 ? 'ambitious' : odds('plan') > 0.65 ? 'plan' : 'cautious';
+  if (odds('keep') < 0.3) return 'cut';
+  return odds('raise') > 0.85 ? 'raise' : 'keep';
 }
-
-/** Call styles: the deliberate mix, or one answer kind every time. */
-export type CallStyle = 'deliberate' | AnswerKind;
-
-/** Credibility above which a careful CFO will spend a little on spin after a good quarter: near the top, where gains count for less. */
-export const SPARE_CREDIBILITY = 0.84;
-
-/** Answer a question in a style. Deliberate: candid on bad news, a promise only on one it can keep. */
-export function styledAnswer(s: Session, q: Question, style: CallStyle): number {
-  const pick = (k: AnswerKind) => q.answers.findIndex((a) => a.kind === k);
-  if (style !== 'deliberate') {
-    const i = pick(style);
-    return i >= 0 ? i : pick('candid') >= 0 ? pick('candid') : 0;
-  }
-  const r = s.records.at(-1)!;
-  const bad = r.surprise < 0 || (r.guideChange ?? 0) < -0.02;
-  const promise = q.answers.find((a) => a.kind === 'promise');
-  // Promise only on targets inside the plan: beating a cushioned guide, or a program on track.
-  const keepable = promise?.later && (promise.later.kind === 'promiseBeat' || promise.later.kind === 'promiseProgram') && !bad && r.credibility > 0.45;
-  if (keepable) return pick('promise');
-  if (bad || r.credibility < 0.5) return pick('candid') >= 0 ? pick('candid') : 0;
-  // A good quarter and credibility to spare: a little spin, which only costs if the Street catches it.
-  if (r.credibility > SPARE_CREDIBILITY && pick('spin') >= 0) return pick('spin');
-  return pick('candid') >= 0 ? pick('candid') : 0;
-}
+/** One level every first quarter, never moved. */
+export const fixedGuide = (level: YearPick) => (s: Session): YearPick => (isPlanQuarter(s.quarter) ? level : 'keep');
 
 // ------------------------------------------------------------------ strategy depth: Investor Day, repeats, deals
 
@@ -572,23 +536,12 @@ export const leaveUnit = (unit: (s: Session) => string, route: ExitRoute, cut: b
   return s.quarter === quarter && !gone(s, id) ? { [id]: { route, cut, use: 'buyback' } } : {};
 };
 
-export function deliberate(opts: { day?: Player['day']; name?: string; call?: CallStyle; guide?: GuideId | 'deliberate'; cards?: (s: Session, cardId: string, options: string[], rng: Rng) => string; plan?: PlanRule | null; capital?: CapitalRule | null; check?: ((s: Session) => CapitalCheck) | null; team?: TeamRule; bets?: BetRule; postures?: PostureRule } = {}): Player {
-  const style = opts.call ?? 'deliberate';
-  const g = opts.guide ?? 'deliberate';
+export function deliberate(opts: { day?: Player['day']; name?: string; guide?: Player['guide']; cards?: (s: Session, cardId: string, options: string[], rng: Rng) => string; plan?: PlanRule | null; capital?: CapitalRule | null; check?: ((s: Session) => CapitalCheck) | null; team?: TeamRule; bets?: BetRule; postures?: PostureRule } = {}): Player {
   return {
     name: opts.name ?? 'Deliberate',
     card: opts.cards ?? ((s, id, options) => readCard(s, id, options)),
     orders: (s) => deliberateOrders(s),
-    guide: (s) => {
-      if (g !== 'deliberate') return g;
-      return readGuide(s);
-    },
-    tone: (s, guide) => {
-      const r = s.records.at(-1)!;
-      const read = s.call!.options.find((o) => o.id === guide)!.read;
-      return r.surprise < 0 || read === 'cut' ? 'cautious' : 'balanced';
-    },
-    answer: (s, q) => styledAnswer(s, q, style),
+    guide: opts.guide ?? readGuide,
     ...(opts.plan !== null ? { plan: (s: Session) => (opts.plan ?? deliberatePlan)(s, s.plan) } : {}),
     ...(opts.capital !== null ? { capital: (s: Session) => (opts.capital ?? deliberateCapital)(s, s.capital) } : {}),
     ...(opts.check !== null ? { check: opts.check ?? deliberateCheck } : {}),
@@ -845,7 +798,12 @@ export interface PlayStats {
   beat2Share: number;
   meanTsr: number;
   credibility: number;
-  answers: Record<AnswerKind, number>;
+  /** Share let go by the board within one four-year contract, and within the whole game; share ever warned or on probation. */
+  firedContract: number;
+  firedEver: number;
+  warnedEver: number;
+  probationEver: number;
+  confidence: number;
   morale: number;
   attrition: number;
   sbcPct: number;
@@ -856,14 +814,16 @@ export interface PlayStats {
   poached: number;
 }
 
+/** Fired rates count over one four-year contract. */
+export const CONTRACT_QUARTERS = 16;
+
 export function runPlayer(p: Player, seeds: number[]): PlayResult[] {
   return seeds.map((seed) => playGame(seed, p));
 }
 
 export function playStats(name: string, rs: PlayResult[]): PlayStats {
   const e = rs.map((r) => r.edge);
-  const answers: Record<AnswerKind, number> = { candid: 0, spin: 0, promise: 0 };
-  for (const r of rs) for (const k of Object.keys(answers) as AnswerKind[]) answers[k] += r.answers[k];
+  const share = (f: (r: PlayResult) => boolean) => rs.filter(f).length / rs.length;
   return {
     name,
     games: rs.length,
@@ -875,7 +835,11 @@ export function playStats(name: string, rs: PlayResult[]): PlayStats {
     beat2Share: e.filter((x) => x >= 0.02).length / e.length,
     meanTsr: mean(rs.map((r) => r.player)),
     credibility: mean(rs.map((r) => r.credibility)),
-    answers,
+    firedContract: share((r) => r.firedAt !== null && r.firedAt <= CONTRACT_QUARTERS),
+    firedEver: share((r) => r.firedAt !== null),
+    warnedEver: share((r) => r.warned > 0),
+    probationEver: share((r) => r.probations > 0),
+    confidence: mean(rs.map((r) => r.confidence)),
     morale: mean(rs.map((r) => r.morale)),
     attrition: mean(rs.map((r) => r.attrition)),
     sbcPct: mean(rs.map((r) => r.sbcPct)),
@@ -918,9 +882,9 @@ export interface PlayerReport {
   games: number;
   /** Careful play and autopilot over every game played, for their edges over the rivals. */
   edges: PlayStats[];
-  rows: { stats: PlayStats; h2h: number; group: 'reference' | 'baseline' | 'rule' | 'call' }[];
-  /** The pure call styles and the deliberate mix, with any dominant one. */
-  call: { rows: { stats: PlayStats; h2h: number }[]; dominant: string | null };
+  rows: { stats: PlayStats; h2h: number; group: 'reference' | 'baseline' | 'rule' }[];
+  /** What the board makes of each kind of play. */
+  board: { rows: PlayStats[] };
   /** The opening R&D card answered one fixed way, with any dominant answer. */
   opening: { rows: { stats: PlayStats; h2hKeep: number }[]; dominant: string | null };
   /** Workforce plans: the careful plan, the CHRO's default and fixed rules, with any dominant rule. */
@@ -958,6 +922,11 @@ const weakVenturePlayers = (): Player[] => [
 /** More games for the weak-team venture checks, which sit too close to their targets for a quick run's few games. */
 export const weakVentureRuns = (seeds: number[]): Map<string, PlayResult[]> => new Map(weakVenturePlayers().map((p) => [p.name, runPlayer(p, seeds)]));
 
+/** Poor play, besides random play and always the last option: no thought and nobody good to fall back on. */
+export const POOR: Player[] = [
+  { ...random, name: 'Random, with a weak team', start: { team: 'weak' } },
+];
+
 /**
  * Every player over the same seeds: the numbers behind the Quick Play checks in BENCHMARKS.md. `done` holds games already played (by player
  * name, in seed order) and collects the rest, so a run can be split across processes. `more` adds games for the edges over the rivals and the weak-team ventures.
@@ -975,12 +944,12 @@ export function playerReport(games: number, seedBase: number, done: Map<string, 
     run(positional(0, 'First option everywhere')),
     run(positional(1, 'Second option everywhere')),
     run(positional(-1, 'Last option everywhere')),
-    run(deliberate({ guide: 'sandbag', name: 'Always sandbag' })),
-    run(deliberate({ guide: 'stretch', name: 'Always stretch' })),
-    run(deliberate({ guide: 'conservative', name: 'Always conservative' })),
   ];
-  // The analyst Q&A is switched off (CALL_QA in game/call.ts), so call styles play identically.
-  const calls = CALL_QA ? [run(deliberate({ call: 'candid', name: 'Always candid' })), run(deliberate({ call: 'spin', name: 'Always spin' })), run(deliberate({ call: 'promise', name: 'Always promise' }))] : [];
+  const guides = [
+    run(deliberate({ guide: fixedGuide('cautious'), name: 'Always guide cautiously' })),
+    run(deliberate({ guide: fixedGuide('plan'), name: 'Always guide on plan' })),
+    run(deliberate({ guide: fixedGuide('ambitious'), name: 'Always guide ambitiously' })),
+  ];
   const openings = [
     run(openingPlayer('pass', 'Keep the bet')),
     run(openingPlayer('trim', 'Trim')),
@@ -1001,9 +970,8 @@ export function playerReport(games: number, seedBase: number, done: Map<string, 
   const hiring = Object.entries(TEAM_RULES).map(([name, rule]) => run(teamPlayer(name, rule)));
   const teamSet = [{ name: 'Keep the team', rs: ref.rs }, upgrade, ...hiring];
   const row = (x: { name: string; rs: PlayResult[] }, group: PlayerReport['rows'][number]['group']) => ({ stats: playStats(x.name, x.rs), h2h: headToHead(ref.rs, x.rs), group });
-  const rows = [row(ref, 'reference'), ...baselines.map((x) => row(x, 'baseline')), ...rules.map((x) => row(x, 'rule')), ...calls.map((x) => row(x, 'call'))];
+  const rows = [row(ref, 'reference'), ...baselines.map((x) => row(x, 'baseline')), ...rules.map((x) => row(x, 'rule'))];
   const stat = (name: string) => rows.find((r) => r.stats.name === name)!.stats;
-  const callSet = [{ name: 'Deliberate mix', rs: ref.rs }, ...calls];
   const dayRules = [run(deliberate({ name: 'Investor Day: always stretch', day: fixedDay('stretch') })), run(deliberate({ name: 'Investor Day: always conservative', day: fixedDay('conservative') }))];
   const daySet = [{ name: 'Investor Day: realistic', rs: ref.rs }, ...dayRules];
   const repeat = run(onePlayer('Same program again and again', false));
@@ -1022,16 +990,19 @@ export function playerReport(games: number, seedBase: number, done: Map<string, 
   // None at all: the COO doesn't fill the slots either.
   const noPrograms = run({ ...deliberate({ name: 'No programs' }), autoStrategy: false, orders: none });
   const keep = openings[0]!.rs;
-  const cons = rules.find((x) => x.name === 'Always conservative')!.rs;
   const share = (rs: PlayResult[], f: (r: PlayResult) => boolean) => rs.filter(f).length / rs.length;
   const drivers = varianceShares(ref.rs.map((r) => r.splits));
   const edges = edgePlayers().map((p) => playStats(p.name, [...done.get(p.name)!, ...(more.get(p.name) ?? [])]));
   const edge = (name: string) => edges.find((x) => x.name === name)!;
+  // Poor play: no thought at all, or a policy that runs the company down.
+  const poor = [stat('Random'), stat('Last option everywhere'), ...POOR.map((p) => playStats(p.name, run(p).rs))];
   const values = {
     playEpsVarShare: drivers.eps,
     playSentimentVarShare: sentimentShare(drivers),
-    conservativeGuidance: mean(cons.map((r) => r.guidance)),
-    conservativeRaises: cons.reduce((a, r) => a + r.raises, 0),
+    guideRuleGap: Math.max(...guides.map((x) => Math.abs(playStats('', x.rs).meanEdge - playStats('', ref.rs).meanEdge))),
+    firedCareful: edge('Deliberate').firedContract,
+    firedAutopilot: edge('Autopilot').firedContract,
+    firedPoor: mean(poor.map((x) => x.firedContract)),
     slowdownShare: share(ref.rs, (r) => r.slowdown),
     fedBothWays: share(ref.rs, (r) => r.hikes > 0 && r.cuts > 0),
     rivalTsr: percentile(ref.rs.flatMap((r) => r.rivalTsrs), 0.5),
@@ -1041,12 +1012,8 @@ export function playerReport(games: number, seedBase: number, done: Map<string, 
     autopilotWin: edge('Autopilot').winShare,
     randomEdge: stat('Random').medianEdge,
     randomWin: stat('Random').winShare,
-    // Guiding conservatively is what deliberate play mostly does: compare it only with the other rules.
-    ruleH2hMin: Math.min(...rows.filter((r) => r.stats.name !== 'Always conservative').filter((r) => r.group === 'rule' || r.group === 'call').map((r) => r.h2h)),
-    readGuideWin: headToHead(ref.rs, cons),
+    ruleH2hMin: Math.min(...rows.filter((r) => r.group === 'rule').map((r) => r.h2h)),
     programsWin: headToHead(ref.rs, noPrograms.rs),
-    // Only an "always X" style counts: the deliberate mix may be the best way to run a call.
-    callDominant: ((d) => (d && d !== 'Deliberate mix' ? 1 : 0))(dominantOf(callSet)),
     rotateWin: headToHead(rotate.rs, repeat.rs),
     steadyDealsEdge: playStats('', deals[1]!.rs).meanEdge - playStats('', deals[0]!.rs).meanEdge,
     stackDealsWin: headToHead(deals[2]!.rs, deals[1]!.rs),
@@ -1084,7 +1051,7 @@ export function playerReport(games: number, seedBase: number, done: Map<string, 
     games,
     edges,
     rows,
-    call: { rows: callSet.map((x) => ({ stats: playStats(x.name, x.rs), h2h: headToHead(ref.rs, x.rs) })), dominant: dominantOf(callSet) },
+    board: { rows: [edge('Deliberate'), edge('Autopilot, strong team'), edge('Autopilot'), edge('Autopilot, weak team'), ...poor.filter((x) => x.name !== 'Autopilot, weak team')] },
     opening: { rows: openings.map((x) => ({ stats: playStats(x.name, x.rs), h2hKeep: headToHead(x.rs, keep) })), dominant: dominantOf(openings) },
     workforce: {
       rows: [ref, ...wfSet].map((x) => ({ stats: playStats(x.name, x.rs), h2h: headToHead(ref.rs, x.rs), h2hDefault: headToHead(x.rs, chro.rs) })),

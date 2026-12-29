@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { splitPrice } from '../engine/attribution';
-import { deliberate, upgradeTeam, autopilot } from '../bots/players';
+import { deliberate, fixedGuide, upgradeTeam, autopilot } from '../bots/players';
 import { runBatch, sentimentShare, varianceShares } from '../bots/harness';
 import { ALL_STRATEGIES, passive } from '../bots/strategies';
 import { PERIODS } from '../game/bridges';
@@ -18,7 +18,7 @@ const GAMES: Session[][] = [];
 beforeAll(() => {
   for (const seed of [2, 5, 11]) GAMES.push(playTo(seed, deliberate({ team: upgradeTeam }), withLedger));
   GAMES.push(playTo(8, autopilot, withLedger));
-  GAMES.push(playTo(3, deliberate({ guide: 'stretch' }), withLedger, 8));
+  GAMES.push(playTo(3, deliberate({ guide: fixedGuide('ambitious') }), withLedger, 8));
 }, 180_000);
 
 describe('the choice ledger', () => {

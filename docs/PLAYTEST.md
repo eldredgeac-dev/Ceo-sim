@@ -3,6 +3,28 @@
 Newest first. Alex's words stay as he said them; the fix list under them is Claude's reading.
 Tick an item when it's merged, with the PR number. Don't delete old entries.
 
+## 2026-12-29: the board, guidance and analysts
+
+> "The game plays really well and I like the group presidents. I don't like integrity and competence. You shouldn't be able to move people
+> between jobs that need different skills; it should be like Madden, where players grow and have potential, and you can't put a kicker at
+> QB. Less focus on guiding each quarter and getting street cred and a higher P/E for hitting it. If you do badly you should be accountable
+> to the board, and it should fire you. Right now I can't get fired. Add analyst ratings and price targets."
+
+Session 1 (Alex's brief: the board, guidance and analysts), done in PR #48:
+- [x] The board can fire you any year. 3 to 4 goals agreed each Q1 (sales growth, margin, EPS, cash or debt), a confidence meter that moves
+      every quarter on those goals and the rivals, with recessions and shared shocks forgiven. Low confidence: a warning, then probation
+      with a clear target, then fired mid-contract. Always say why.
+- [x] Guidance once a year: full-year guidance in Q1; the other quarters default to "keep it", with an optional raise or cut.
+- [x] Street credibility shrinks to a small effect on the P/E. Growth, margin and returns against the rivals drive it instead. Repeated
+      misses mainly cost board confidence.
+- [x] Analysts on the Street tab: 6 to 8 fictional firms with Buy, Hold or Sell, a price target and a one-line reason from your real numbers;
+      the average target against your price; upgrades and downgrades after results. They barely move the stock.
+- [x] Balance: careful play rarely fired, autopilot sometimes, poor play usually within a contract. Rates reported.
+
+Session 2, next (Alex: "Leaders come next"; don't start without him):
+- [ ] Integrity and competence go. Leaders grow and have potential, like Madden players.
+- [ ] Nobody moves into a job that needs different skills: no kicker at quarterback.
+
 ## 2026-12-28: balance pass
 
 > "Balance pass: make autopilot lose slightly, bring careful play's edge down to 2–4 points a year while it still wins 60–70%, and show each

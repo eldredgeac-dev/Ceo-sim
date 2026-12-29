@@ -61,6 +61,8 @@ function label(cause: Detail, pts: number, r: QuarterRecord, news?: string, exec
       return up ? 'Cash earnings and debt better than EPS' : 'EPS ran ahead of cash earnings and debt';
     case 'cap':
       return up ? 'Part of the fall still to come' : 'Part of the rise still to come';
+    case 'standing':
+      return up ? 'Growth, margin and returns gaining on rivals' : 'Growth, margin and returns losing to rivals';
     case 'credibility':
       return credibilityLabel(r, up);
     case 'investorDay':
@@ -72,7 +74,7 @@ function label(cause: Detail, pts: number, r: QuarterRecord, news?: string, exec
       return read === 'raise' ? 'Guidance raise' : read === 'cut' ? 'Guidance cut' : 'Guidance held';
     }
     case 'call':
-      return 'Your answers on the call';
+      return 'Your full-year guidance';
     case 'events':
       return r.events[0] ? EVENT_NAME[r.events[0].kind] : 'Adverse event';
     case 'ownNews':
@@ -106,7 +108,8 @@ export const PE_LABEL: Record<PeBar, string> = {
   financing: 'How you paid',
   credit: 'Credit rating',
   growth: 'Growth outlook',
-  credibility: 'Credibility and guidance',
+  standing: 'Results against rivals',
+  credibility: 'Beats, misses and guidance',
   investorDay: 'Investor Day',
   ownNews: 'Your big moves',
   quality: 'EPS quality',
@@ -275,7 +278,8 @@ const PE_WHY: Record<PeBar, [up: string, down: string]> = {
   financing: ['it liked how you paid for the deal', 'it didn’t like how you paid for the deal'],
   credit: ['your credit rating went up', 'your credit rating was cut'],
   growth: ['the Street expects more growth', 'the Street expects less growth'],
-  credibility: ['the Street trusts your numbers and guidance more', 'the Street trusts your numbers and guidance less'],
+  standing: ['you are growing or earning more than your rivals', 'you are falling behind your rivals on growth, margin or returns'],
+  credibility: ['it liked your results and guidance more than last quarter’s', 'it liked your results and guidance less than last quarter’s'],
   investorDay: ['it believes your Investor Day targets', 'your Investor Day targets look out of reach'],
   ownNews: ['your big moves paid', 'your big moves cost you'],
   quality: ['cash earnings and debt did better than EPS', 'EPS did better than cash earnings and debt'],

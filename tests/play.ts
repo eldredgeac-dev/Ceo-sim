@@ -1,8 +1,8 @@
 import { playDay, playPortfolio, runPlayer, type Player } from '../bots/players';
 import { cardView } from '../game/cards';
-import { defaultCall } from '../game/call';
 import { isReviewQuarter } from '../game/bu';
-import { TENURE_QUARTERS, choose, finishCall, isPlanQuarter, newSession, openCall, setOrders, setPlan, setPosture, setTeamOrders, startNextQuarter, type Session } from '../game/session';
+import { TENURE_QUARTERS, choose, isPlanQuarter, newSession, report, setOrders, setPlan, setPosture, setTeamOrders, startNextQuarter, type Session } from '../game/session';
+import { setGuide } from '../game/yearguide';
 import { Rng } from '../engine/rng';
 import { breathe } from './breathe';
 
@@ -22,8 +22,8 @@ export function playTo(seed: number, p: Player, measure: (s: Session) => Session
       const pick = p.card(s, c.id, cardView(s, c).options.map((o) => o.id), rng);
       if (pick !== null) s = choose(s, c.id, pick);
     }
-    s = openCall(s);
-    s = measure(finishCall(s, { ...defaultCall(0), guide: p.guide(s, rng) }));
+    if (p.guide) s = setGuide(s, p.guide(s, rng));
+    s = measure(report(s));
     out.push(s);
     if (s.quarter >= quarters) return out;
     s = startNextQuarter(s);

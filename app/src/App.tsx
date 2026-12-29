@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { choose, finishCall, openCall, serialize, deserialize, setAutoCash, setAutoStrategy, setCapital, setCheck, setOrders, setPlan, setPosture, setTeamOrders, startNextQuarter, type Session } from '../../game/session';
+import { choose, report, serialize, deserialize, setAutoCash, setAutoStrategy, setCapital, setCheck, setOrders, setPlan, setPosture, setTeamOrders, startNextQuarter, type Session } from '../../game/session';
 import type { Role } from '../../game/execs';
 import { careerMoment, finishCareer, newCareer, retire, stay, takeJob } from '../../game/career';
 import { lengthOf } from '../../game/length';
@@ -9,7 +9,10 @@ import { Nav, TeamContext, type Tab } from './components/bits';
 import { Briefing } from './screens/Briefing';
 import { Decision } from './screens/Decision';
 import { BusinessResults, DecisionResults } from './screens/Results';
-import { EarningsCall } from './screens/Call';
+import { BoardResults } from './screens/BoardResults';
+import { Year } from './screens/Year';
+import { setAsk } from '../../game/board';
+import { setGuide } from '../../game/yearguide';
 import { BridgeScreen, GrowthResults } from './screens/Bridges';
 import { UnitReview } from './screens/Units';
 import { InvestorDay } from './screens/InvestorDay';
@@ -44,7 +47,8 @@ type View =
   | { kind: 'career'; from: Tab }
   | { kind: 'board' }
   | { kind: 'review'; from: 'board' | 'end' }
-  | { kind: 'call' }
+  | { kind: 'year'; from: Tab }
+  | { kind: 'judged' }
   | { kind: 'bridges' }
   | { kind: 'units'; from: Tab }
   | { kind: 'markets'; from: Tab }
@@ -72,7 +76,6 @@ function freshSeed(): number {
 function resumeView(s: Session): View {
   if (s.phase === 'ended') return { kind: 'end' };
   if (s.phase === 'results') return { kind: 'growth' };
-  if (s.phase === 'call') return { kind: 'call' };
   return { kind: 'main', tab: 'briefing' };
 }
 
@@ -146,8 +149,8 @@ export function App() {
     go(next.phase === 'ended' ? { kind: 'end' } : { kind: 'main', tab: 'briefing' });
   };
   const closeTheQuarter = () => {
-    update(openCall(s));
-    go({ kind: 'call' });
+    update(withLedger(report(s)));
+    go({ kind: 'growth' });
   };
 
   return <TeamContext.Provider value={s.team}>{screen()}</TeamContext.Provider>;
@@ -186,17 +189,10 @@ export function App() {
           />
         </div>
       );
-    case 'call':
+    case 'year':
       return (
-        <div className="screen dark guide-screen">
-          <EarningsCall
-            key={s.quarter}
-            session={s}
-            onFinish={(call) => {
-              update(withLedger(finishCall(s, call)));
-              go({ kind: 'growth' });
-            }}
-          />
+        <div className="screen">
+          <Year session={s} onBack={() => go({ kind: 'main', tab: view.from })} onAsk={(id, a) => update(setAsk(s, id, a))} onGuide={(p) => update(setGuide(s, p))} />
         </div>
       );
     case 'bridges':
@@ -318,12 +314,18 @@ export function App() {
     case 'decisions':
       return (
         <div className="screen">
-          <DecisionResults
+          <DecisionResults session={s} onNext={() => go({ kind: 'judged' })} />
+        </div>
+      );
+    case 'judged':
+      return (
+        <div className="screen">
+          <BoardResults
             session={s}
             onNext={() => {
+              if (s.career && s.quarter >= lengthOf(s)) return begin(finishCareer(s));
               if (careerMoment(s)) return go({ kind: 'board' });
-              const next = s.career && s.quarter >= lengthOf(s) ? finishCareer(s) : startNextQuarter(s);
-              begin(next);
+              begin(startNextQuarter(s));
             }}
           />
         </div>
@@ -377,11 +379,13 @@ export function App() {
       const openDeal = () => go({ kind: 'deal', from: view.tab });
       const openLaunch = () => go({ kind: 'launch', from: view.tab });
       const openMarkets = () => go({ kind: 'markets', from: view.tab });
+      const openYear = () => go({ kind: 'year', from: view.tab });
+      const guide = (p: Parameters<typeof setGuide>[1]) => update(setGuide(s, p));
       const openDay = () => go({ kind: 'day', from: view.tab });
       return (
         <div className="screen">
-          {view.tab === 'briefing' && <Briefing session={s} onHire={(role) => go({ kind: 'hire', role, from: 'briefing' })} onOpenCard={open} onOpenStrategy={openStrategy} onOpenPlan={openPlan} onOpenUnits={openUnits} onOpenDay={openDay} onOpenDeal={openDeal} onOpenLaunch={openLaunch} onOpenCapital={openCapital} onOpenMarkets={openMarkets} onOpenCareer={() => go({ kind: 'career', from: view.tab })} onCheck={check} onClose={closeTheQuarter} />}
-          {view.tab === 'decisions' && <DecisionsTab session={s} onOpenCard={open} onOpenStrategy={openStrategy} onOpenPlan={openPlan} onOpenUnits={openUnits} onOpenDay={openDay} onOpenDeal={openDeal} onOpenLaunch={openLaunch} onOpenCapital={openCapital} onOpenMarkets={openMarkets} onCheck={check} />}
+          {view.tab === 'briefing' && <Briefing session={s} onHire={(role) => go({ kind: 'hire', role, from: 'briefing' })} onOpenCard={open} onOpenStrategy={openStrategy} onOpenPlan={openPlan} onOpenUnits={openUnits} onOpenDay={openDay} onOpenDeal={openDeal} onOpenLaunch={openLaunch} onOpenCapital={openCapital} onOpenMarkets={openMarkets} onOpenCareer={() => go({ kind: 'career', from: view.tab })} onCheck={check} onOpenYear={openYear} onGuide={guide} onClose={closeTheQuarter} />}
+          {view.tab === 'decisions' && <DecisionsTab session={s} onOpenCard={open} onOpenStrategy={openStrategy} onOpenPlan={openPlan} onOpenUnits={openUnits} onOpenDay={openDay} onOpenDeal={openDeal} onOpenLaunch={openLaunch} onOpenCapital={openCapital} onOpenMarkets={openMarkets} onCheck={check} onOpenYear={openYear} onGuide={guide} />}
           {view.tab === 'company' && <CompanyTab session={s} onOpenUnits={openUnits} onOpenBridges={() => go({ kind: 'bridges' })} />}
           {view.tab === 'street' && <StreetTab session={s} />}
           {view.tab === 'team' && (

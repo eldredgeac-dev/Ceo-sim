@@ -17,6 +17,7 @@ export type MoveCause =
   | 'mix' // sum of the parts: which units earn the EBITDA
   | 'quality' // EPS growth from buybacks, tax or one-timers
   | 'balanceSheet' // cash, debt, reserves, share count
+  | 'standing' // growth, margin and returns against the rivals
   | 'credibility' // credibility and sandbagging discount
   | 'investorDay' // three-year targets: set, tracked, hit or missed
   | 'surprise' // EPS beat or miss
@@ -45,6 +46,7 @@ const GROUPS: [MoveCause, (keyof ValuationInputs)[]][] = [
   ['ventures', ['ventures']],
   ['mix', ['mix', 'focus']],
   ['quality', ['lowQuality']],
+  ['standing', ['standing']],
   ['credibility', ['credibility', 'avgSurprise']],
   ['investorDay', ['investorDay']],
   ['balanceSheet', ['debt', 'cash', 'minCash', 'otherLiabilities', 'shares', 'leverage', 'minorityEbitda', 'minoritySpread']],
@@ -99,8 +101,8 @@ export function explainMove(r: QuarterRecord, sp: StreetParams): MoveContributio
 export const PE_FLOOR = 0.25;
 
 /** What a change in the P/E is made of. */
-export type PeCause = 'deal' | 'financing' | 'credit' | 'growth' | 'credibility' | 'investorDay' | 'quality' | 'market' | 'sentiment';
-export const PE_CAUSES: PeCause[] = ['deal', 'financing', 'credit', 'growth', 'credibility', 'investorDay', 'quality', 'market', 'sentiment'];
+export type PeCause = 'deal' | 'financing' | 'credit' | 'growth' | 'standing' | 'credibility' | 'investorDay' | 'quality' | 'market' | 'sentiment';
+export const PE_CAUSES: PeCause[] = ['deal', 'financing', 'credit', 'growth', 'standing', 'credibility', 'investorDay', 'quality', 'market', 'sentiment'];
 
 /** The finer causes inside each P/E part, for the detail behind a bar. */
 export type PeDetail =
@@ -158,6 +160,7 @@ export function splitPrice(r: QuarterRecord, sp: StreetParams): PriceSplit {
   const ventures = swap({ ventures: b.ventures });
   const mix = swap({ mix: b.mix, focus: b.focus });
   const quality = swap({ lowQuality: b.lowQuality });
+  const standing = swap({ standing: b.standing });
   const credibility = swap({ credibility: b.credibility, avgSurprise: b.avgSurprise });
   const investorDay = swap({ investorDay: b.investorDay });
   const balanceSheet = swap({ debt: b.debt, cash: b.cash, minCash: b.minCash, otherLiabilities: b.otherLiabilities, shares: b.shares, leverage: b.leverage, minorityEbitda: b.minorityEbitda, minoritySpread: b.minoritySpread });
@@ -174,6 +177,7 @@ export function splitPrice(r: QuarterRecord, sp: StreetParams): PriceSplit {
     financing: [['financing', step.financing + (m.financing ?? 0)]],
     credit: [['credit', m.credit ?? 0]],
     growth: [['growth', growth], ['ventures', ventures], ['mix', mix], ['momentum', momentum], ['research', research]],
+    standing: [['standing', standing]],
     credibility: [['surprise', m.surprise], ['guidance', m.guidance ?? 0], ['credibility', credibility], ['call', m.call ?? 0], ['exec', m.exec ?? 0]],
     investorDay: [['investorDay', investorDay]],
     quality: [['quality', quality], ['cashEarnings', cash + balanceSheet - like]],

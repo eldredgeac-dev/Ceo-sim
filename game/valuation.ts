@@ -34,7 +34,7 @@ export interface ValuationRow {
   you?: boolean;
 }
 
-export type GapId = 'growth' | 'margin' | 'mix' | 'credibility' | 'leverage' | 'other';
+export type GapId = 'growth' | 'margin' | 'returns' | 'mix' | 'credibility' | 'leverage' | 'other';
 export interface GapPart {
   id: GapId;
   label: string;
@@ -59,7 +59,7 @@ export interface ValuationView {
   verdict: string;
 }
 
-const LABEL: Record<GapId, string> = { growth: 'Growth', margin: 'Profit margin', mix: 'Business mix and targets', credibility: 'Credibility', leverage: 'Debt', other: 'Everything else' };
+const LABEL: Record<GapId, string> = { growth: 'Growth', margin: 'Profit margin', returns: 'Return on capital', mix: 'Business mix and targets', credibility: 'Credibility', leverage: 'Debt', other: 'Everything else' };
 const tenth = (x: number) => Math.round(x * 10) / 10 + 0;
 const equity = (v: ValuationInputs) => fairValuePerShare(v, STREET).perShare * v.shares;
 
@@ -88,13 +88,17 @@ function against(you: CompanyState, them: CompanyState): Record<GapId, number> {
     prev = now;
     return d;
   };
-  const growth = swap({ expectedGrowth: b.expectedGrowth, promised: b.promised, ventures: b.ventures });
-  const margin = swap({ mix: v.mix + marginTurns(you) - marginTurns(them) });
+  const none = { growth: 0, margin: 0, returns: 0 };
+  const lead = b.standing ?? none;
+  const stand = (x: Partial<typeof none>) => ({ ...none, ...v.standing, ...x });
+  const growth = swap({ expectedGrowth: b.expectedGrowth, promised: b.promised, ventures: b.ventures, standing: stand({ growth: lead.growth }) });
+  const margin = swap({ mix: v.mix + marginTurns(you) - marginTurns(them), standing: stand({ margin: lead.margin }) });
+  const returns = swap({ standing: lead });
   const mix = swap({ mix: b.mix, focus: b.focus, investorDay: b.investorDay });
   const credibility = swap({ credibility: b.credibility, avgSurprise: b.avgSurprise, lowQuality: b.lowQuality });
   const leverage = swap({ leverage: b.leverage });
   const total = Math.log(peOf(you)! / peOf(them)!);
-  return { growth, margin, mix, credibility, leverage, other: total - growth - margin - mix - credibility - leverage };
+  return { growth, margin, returns, mix, credibility, leverage, other: total - growth - margin - returns - mix - credibility - leverage };
 }
 
 export function valuationView(s: Session): ValuationView | null {
@@ -128,8 +132,9 @@ export function valuationView(s: Session): ValuationView | null {
 
 const turns = (x: number) => Math.abs(x).toFixed(1);
 const WHY: Record<GapId, [up: string, down: string]> = {
-  growth: ['the Street expects more growth from you', 'the Street expects less growth from you'],
+  growth: ['you are growing faster, and the Street expects more of it', 'you are growing more slowly, and the Street expects less'],
   margin: ['your profit margins are better', 'your profit margins are thinner'],
+  returns: ['you earn more on the money in the business', 'you earn less on the money in the business'],
   mix: ['the Street likes your mix of businesses and your targets', 'the Street likes your mix of businesses and your targets less'],
   credibility: ['the Street trusts your numbers more', 'the Street trusts your numbers less'],
   leverage: ['you carry less debt', 'you carry more debt'],
@@ -154,7 +159,7 @@ function gapStory(gap: number, parts: GapPart[]): string {
 }
 
 function verdict(pe: number, fair: number, top: GapPart): string {
-  const paying = top.turns < 0.25 ? 'something else' : { growth: 'something else', margin: 'your margins', mix: 'your mix of businesses and your targets', credibility: 'trust', leverage: 'a safe balance sheet', other: 'the mood on the stock' }[top.id];
+  const paying = top.turns < 0.25 ? 'something else' : { growth: 'something else', margin: 'your margins', returns: 'your returns', mix: 'your mix of businesses and your targets', credibility: 'trust', leverage: 'a safe balance sheet', other: 'the mood on the stock' }[top.id];
   const off = pe / fair - 1;
   return Math.abs(off) < 0.06 ? 'You trade about where your growth says you should.' : off > 0 ? `You trade above what your growth alone would earn. Holders are paying for ${paying}, and that can go.` : 'You trade below what your growth would earn. Win back what holds you down and the stock has room to rise.';
 }

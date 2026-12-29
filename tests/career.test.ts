@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { deliberate, playCareer } from '../bots/players';
 import { ttmEbitda } from '../engine/metrics';
-import { CAREER_QUARTERS, RENEW_BAR, boardView, careerMoment, careerView, finishCareer, newCareer, retire, stay, takeJob } from '../game/career';
+import { CAREER_QUARTERS, RENEW_BAR, careerMoment, careerView, finishCareer, newCareer, retire, stay, takeJob } from '../game/career';
 import { cardView } from '../game/cards';
 import { ROLES, emptyTeamOrders, execSigning, market } from '../game/execs';
 import { withLedger } from '../game/ledger';
@@ -57,19 +57,17 @@ describe('a ten-year career', () => {
 
   it('the board renews at the bar and lets you go below it, and then someone always calls', () => {
     const s = find((x) => careerMoment(x)!.due);
-    // Holders did far worse than the rivals': out, with a job to go to.
-    const bad = { ...s, records: s.records.map((r) => ({ ...r, totalReturn: r.totalReturn - 0.05 })) };
+    const at = (confidence: number, stage: 'fine' | 'probation' = 'fine') => ({ ...s, board: { ...s.board!, confidence, stage } });
+    const bad = at(RENEW_BAR - 1);
     const m = careerMoment(bad)!;
-    expect(m.board.score).toBeLessThan(RENEW_BAR);
     expect(m.board.renews).toBe(false);
     expect(m.offers.length).toBeGreaterThan(0);
     expect(stay(bad)).toBe(bad);
     expect(retire(bad).career!.end).toBe('fired');
-    const good = { ...s, records: s.records.map((r) => ({ ...r, totalReturn: r.totalReturn + 0.05 })) };
+    expect(careerMoment(at(80, 'probation'))!.board.renews).toBe(false);
+    const good = at(RENEW_BAR);
     expect(careerMoment(good)!.board.renews).toBe(true);
     expect(retire(good).career!.end).toBe('retired');
-    // The points shown add up to the score.
-    expect(50 + boardView(good)!.lines.reduce((a, l) => a + l.points, 0)).toBeGreaterThanOrEqual(boardView(good)!.score);
   });
 
   it('taking a rival’s job hands you their company as it stands and makes yours a rival', () => {

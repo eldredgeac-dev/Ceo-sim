@@ -1,3 +1,6 @@
+import { Analysts } from '../components/Analysts';
+import { YearLink } from './Year';
+import type { YearPick } from '../../../game/yearguide';
 import { StockFeedback, Valuation } from '../components/Valuation';
 import { ownedUnits } from '../../../game/units';
 import { useState } from 'react';
@@ -19,9 +22,8 @@ import { ANALYSTS, PEOPLE } from '../../../game/people';
 import { capitalize, dollars, grade, money, multiple, pct, pctDelta, quarterLabel, quarterTag } from '../../../game/format';
 import { openCommitments } from '../../../game/promises';
 import { cashPolicyText } from '../../../game/treasury';
-import { guideDef, CALL_QA } from '../../../game/call';
+import { CALL_QA } from '../../../game/call';
 import { credScore } from '../../../game/explain';
-import { DEFAULT_CUSHION, guideRead } from '../../../engine/street';
 import { Icon, Row } from '../components/bits';
 import { isReviewQuarter, postureDef, postureSummary, posturesOf, samePostures } from '../../../game/bu';
 import { ChoiceScoreboard } from './Choices';
@@ -35,8 +37,6 @@ import { dayOpen, pickLabel } from '../../../game/investorday';
 
 const lastN = (s: Session, n: number) => s.records.slice(-n);
 const sum = (rs: QuarterRecord[], f: (r: QuarterRecord) => number) => rs.reduce((a, r) => a + f(r), 0);
-/** Multiple turns the Street takes off for a habit of beating by too much (design doc §10). */
-const sandbagTurns = (s: Session) => STREET.sandbagPenalty * Math.max(0, s.state.street.avgSurprise - STREET.sandbagTolerance);
 const turns = (x: number) => `${x < 0 ? '−' : '+'}${Math.abs(x).toFixed(1)}x multiple`;
 const level = (x: number) => (Math.abs(x - 1) < 0.01 ? 'Baseline' : pctDelta(x - 1, 0));
 
@@ -49,7 +49,7 @@ function Header({ title, when }: { title: string; when?: string }) {
   );
 }
 
-export function DecisionsTab({ session, onOpenCard, onOpenStrategy, onOpenPlan, onOpenUnits, onOpenDay, onOpenDeal, onOpenLaunch, onOpenCapital, onOpenMarkets, onCheck }: { session: Session; onOpenMarkets: () => void; onOpenCapital: () => void; onCheck: (c: CapitalCheck) => void; onOpenLaunch: () => void; onOpenDeal: () => void; onOpenCard: (id: string) => void; onOpenStrategy: () => void; onOpenPlan: () => void; onOpenUnits: () => void; onOpenDay: () => void }) {
+export function DecisionsTab({ session, onOpenCard, onOpenStrategy, onOpenPlan, onOpenUnits, onOpenDay, onOpenDeal, onOpenLaunch, onOpenCapital, onOpenMarkets, onCheck, onOpenYear, onGuide }: { session: Session; onOpenYear: () => void; onGuide: (p: YearPick) => void; onOpenMarkets: () => void; onOpenCapital: () => void; onCheck: (c: CapitalCheck) => void; onOpenLaunch: () => void; onOpenDeal: () => void; onOpenCard: (id: string) => void; onOpenStrategy: () => void; onOpenPlan: () => void; onOpenUnits: () => void; onOpenDay: () => void }) {
   const s = session;
   const p = s.policy;
   const active = running(withOrders(s));
@@ -70,6 +70,7 @@ export function DecisionsTab({ session, onOpenCard, onOpenStrategy, onOpenPlan, 
             {s.dayPicks.length ? Icon.check : Icon.chevron}
           </button>
         ) : null}
+        <YearLink session={s} onOpen={onOpenYear} onGuide={onGuide} />
         <LaunchLink session={s} onOpen={onOpenLaunch} />
         <DealLink session={s} onOpen={onOpenDeal} />
         {isReviewQuarter(s.quarter) ? (
@@ -166,7 +167,7 @@ export function DecisionsTab({ session, onOpenCard, onOpenStrategy, onOpenPlan, 
           <Row label="People plan">
             <span style={{ textAlign: 'right' }}>{planSummary(s.workforce.plan)}</span>
           </Row>
-          <Row label="Guidance">{s.history.at(-1)?.call ? `${capitalize(guideDef(s.history.at(-1)!.call!.guide).label)}, set with each quarter’s results` : 'Set each quarter with your results'}</Row>
+          <Row label="Full-year guidance">{s.guide ? `${dollars(s.guide.eps)}, given in ${quarterTag(s.guide.moves.at(-1)?.quarter ?? s.guide.from)}` : 'Set in the first quarter'}</Row>
         </div>
         <p className="small muted">Decision cards change these, and each unit’s posture scales them up or down. Everything else runs on the default plan.</p>
       </div>
@@ -309,6 +310,7 @@ export function StreetTab({ session }: { session: Session }) {
           {s.state.config.ticker} at {dollars(s.state.street.price)}
         </h1>
         <Valuation session={s} />
+        <Analysts session={s} />
         <h2>How the Street sees you</h2>
         <div className="panel">
           <Row label="EV / EBITDA">{multiple(s.state.street.evMultiple || s.state.street.valuation.baseMultiple)}</Row>
@@ -320,13 +322,6 @@ export function StreetTab({ session }: { session: Session }) {
             <span data-testid="street-cred">
               {credScore(s.state.street.credibility)} of 100 ({grade(s.state.street.credibility)})
             </span>
-          </Row>
-          <Row label="Your usual guidance cushion">
-            <span data-testid="street-cushion">{pct(Math.abs(s.state.street.cushion ?? DEFAULT_CUSHION), 1)} {(s.state.street.cushion ?? DEFAULT_CUSHION) < 0 ? 'over' : 'under'} plan</span>
-          </Row>
-          <Row label="Your usual beat over guidance">{pctDelta(s.state.street.guideBeat ?? 0.03)}</Row>
-          <Row label="Sandbagging discount">
-            {sandbagTurns(s) > 0.005 ? <span className="loss">−{sandbagTurns(s).toFixed(1)}x multiple</span> : 'None'}
           </Row>
           <Row label={t.annualized ? 'Your TSR, per year' : 'Your TSR so far'}>{s.quarter ? pctDelta(t.player) : '—'}</Row>
           <Row label={t.annualized ? 'Peers, per year' : 'Peers so far'}>{s.quarter ? pctDelta(t.peers) : '—'}</Row>
@@ -435,7 +430,6 @@ export function StreetTab({ session }: { session: Session }) {
                   <th>Quarter</th>
                   <th>EPS</th>
                   <th>Street</th>
-                  <th>Guide</th>
                   <th>Stock</th>
                 </tr>
               </thead>
@@ -445,7 +439,6 @@ export function StreetTab({ session }: { session: Session }) {
                     <td>{quarterLabel(r.quarter - 1)}</td>
                     <td className={r.surprise > 0 ? 'gain' : r.surprise < 0 ? 'loss' : ''}>{dollars(r.income.adjustedEps)}</td>
                     <td>{dollars(r.consensus)}</td>
-                    <td className={guideRead(r.guideChange, STREET) === 'raise' ? 'gain' : guideRead(r.guideChange, STREET) === 'cut' ? 'loss' : ''}>{guideRead(r.guideChange, STREET)}</td>
                     <td className={r.priceReturn >= 0 ? 'gain' : 'loss'}>{pctDelta(r.priceReturn)}</td>
                   </tr>
                 ))}

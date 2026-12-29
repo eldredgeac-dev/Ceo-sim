@@ -12,7 +12,7 @@ import { zeroShocks } from '../engine/macro';
 import { firstName, hasTrait, normalOf, uniformOf, seat, type Role } from './execs';
 import { leanOf, skillOf } from './forecasts';
 import { dollars, multiple, pct } from './format';
-import { phi } from './guidance';
+import { phi } from './odds';
 import { withOrders } from './initiatives';
 import { lengthOf } from './length';
 import { COMPANY, forecast, type Session } from './session';

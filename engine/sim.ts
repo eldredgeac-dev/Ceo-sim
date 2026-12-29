@@ -1,3 +1,4 @@
+import { nextStanding, type Performance } from './standing';
 import type {
   BusinessUnitState,
   CallInput,
@@ -142,7 +143,7 @@ export function createCompany(
       price: 1,
       sentiment: 0,
       marketFactor: 0,
-      baseMultiple: sp.regimeMultiple[startRegime],
+      baseMultiple: sp.regimeMultiple[startRegime] + sp.openingPremium,
       credibility: 0.6,
       avgSurprise: 0,
       expectedGrowth: startGrowth,
@@ -188,7 +189,7 @@ export function createCompany(
   state.street.parts = sotp.parts;
   const valuation0: ValuationInputs = {
       regime: startRegime,
-      baseMultiple: sp.regimeMultiple[startRegime],
+      baseMultiple: sp.regimeMultiple[startRegime] + sp.openingPremium,
       ttmEbitda: ttm,
       lastQuarterEbitda: state.trailing[3]!.adjEbitda,
       debt: config.debt,
@@ -328,6 +329,7 @@ export function reportQuarter(state: CompanyState, decisions: Decisions, shocks:
  * the quarter happens, results are reported, management guides the next quarter on the call
  * and the stock reacts to all of it. `peers.surprise` is the rivals' average EPS surprise this quarter: a
  * miss they shared costs less credibility. `peers.reported` is this quarter's reportQuarter, if already run.
+ * `peers.standing` is what your growth, margin and returns against theirs are worth in turns (standing.ts).
  */
 export function playQuarter(
   opening: CompanyState,
@@ -335,7 +337,7 @@ export function playQuarter(
   shocks: QuarterShocks,
   p: EngineParams,
   sp: StreetParams,
-  peers: { surprise?: number; reported?: Reported } = {},
+  peers: { surprise?: number; reported?: Reported; standing?: Performance } = {},
 ): { state: CompanyState; record: QuarterRecord } {
   const { investment, guidance, consensus, result: r, surprise } = peers.reported ?? reportQuarter(opening, decisions, shocks, p);
   // From here on, the company as the quarter's deals and exits left it. The stock still starts from its old price.
@@ -418,6 +420,7 @@ export function playQuarter(
       lowQuality: quality.discounted,
       investorDay: extras.investorDay ?? state.street.valuation.investorDay ?? 0,
       focus: focusGain(state, baseMultiple, sp),
+      standing: nextStanding(state.street.valuation.standing, peers.standing, sp),
       promised: promisedInput(extras.promised, credibility, sp),
       ...minorityInputs({ ...state, trailing }, parts),
       ventures: credibility * (extras.ventures ?? 0) + Object.values(youngValue({ ...state, trailing }, credibility, baseMultiple, sp)).reduce((a, x) => a + x, 0),

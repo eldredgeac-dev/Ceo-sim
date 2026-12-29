@@ -23,9 +23,9 @@ The risk is building something too deep to actually play. These rules prevent th
 | Rule | How it shows up |
 |---|---|
 | **Delegation** | Every system (people, capital, IR) has an owner exec with an "auto" policy. A strong exec runs it well, a weak one runs it badly. Overriding is optional. |
-| **Cadence** | Quarterly: decision cards, earnings call. **Annual:** the capital plan, the people plan (raise, bonus, equity pool, culture), BU strategy review, bets on end markets (§5.4), board review. Most heavy planning happens 1 out of 4 turns. |
+| **Cadence** | Quarterly: decision cards, the results, a word from the board. **Annual:** goals with the board and guidance for the year (§4, §10), the capital plan, the people plan (raise, bonus, equity pool, culture), BU strategy review, bets on end markets (§5.4), board review. Most heavy planning happens 1 out of 4 turns. |
 | **Abstraction** | No individual employees and no headcount plan: the company has one morale and one talent level. Individuals exist only in the C-suite and as one president per business. |
-| **Card cap** | Three slots a quarter (an Investor Day, §10, comes on top, once every three years): the **strategy slot** (initiatives, §3a), **one core lever** (pricing, budgets, a bond coming due; capital returns moved to the yearly capital plan in build 2; guidance moved to the earnings call in M2) and **one situation**. The yearly bets are drafted for you and run unless you change them. An early warning (§9.4) takes the situation slot. Later milestones may raise this, never above 5. Everything else is "Ops Room" (optional). |
+| **Card cap** | Three slots a quarter (an Investor Day, §10, comes on top, once every three years): the **strategy slot** (initiatives, §3a), **one core lever** (pricing, budgets, a bond coming due; capital returns moved to the yearly capital plan in build 2; guidance and the board's goals are one yearly screen) and **one situation**. The yearly bets are drafted for you and run unless you change them. An early warning (§9.4) takes the situation slot. Later milestones may raise this, never above 5. Everything else is "Ops Room" (optional). |
 | **Progressive unlock** | Startup/small cap: 1–2 BUs, no bonds, no activists. Mid cap: bond market, tuck-in M&A, credit rating. Large cap: activists, big M&A, spin-offs, the full analyst roster. |
 | **Kill test** | If playtesting shows a system rarely changes decisions, it gets merged or cut. |
 
@@ -103,7 +103,7 @@ One chain, every quarter, with the same choices at each step. All of it comes fr
 (`game/ledger.ts`): the game is replayed without each choice (cards, programs, unit postures, the people plan, the capital plan, the team,
 guidance), and the difference is kept for every quarter of the tenure as revenue and the lines of EPS.
 
-**The results are three screens**, business first, because the stock follows the fundamentals (`game/results.ts`, `game/bridges.ts`,
+**The results are three screens, then the board's (§4)**, business first, because the stock follows the fundamentals (`game/results.ts`, `game/bridges.ts`,
 `app/src/screens/Results.tsx`, `Bridges.tsx`).
 - **What drove growth** opens the results: large waterfalls for adjusted EPS and for sales, against last year, last quarter or your tenure,
   with a note on what was behind each bar. Growth by unit is split into **organic** (volume and price) and **deals and exits**, and the
@@ -127,7 +127,7 @@ guidance), and the difference is kept for every quarter of the tenure as revenue
   A program's plan is what its owner's forecast, on the day it started, said it would have added by now, and when it should
   pay back.
 - **Every change in credibility is named with its cause** (`game/credibility.ts`), in points that add up to the change: "Litigation reserve
-  −10". It shows on the guidance screen and in the stock panel.
+  −10". It shows in the stock panel.
 - **The stock comes last,** in one panel: EPS did this, the P/E did this, and why (`priceStory` in `game/explain.ts`), then your P/E against
   the rivals'. The P/E by cause, the rivals and credibility are one tap away.
 - The execs' forecasts against what happened are on the Team tab.
@@ -193,12 +193,21 @@ Every game is a ten-year career (`game/career.ts`, `app/src/screens/Career.tsx`)
 
 - **Contracts.** The first runs 4 years, the next 3, and the last to the end of year 10. Each pays cash every year and a stock grant
   that is yours only when the contract ends, even if the board lets you go. A bigger company and a better name pay more.
-- **The board.** When a contract is up, the board scores you out of 100: 50 to start, your holders' return against the rivals over the
-  contract (1.6 points for each point a year, up to +35 or −45; less in its first two years), the Street's trust (up to ±10) and
-  Investor Day promises (±4 each, up to ±10). 30 keeps the job, so trailing a little is forgiven and trailing badly is not. The page
-  shows every line. A year before the end the news says where you stand, and the briefing links to the contract any quarter.
+- **The board (`game/board.ts`, `app/src/screens/Year.tsx`, `BoardResults.tsx`)** can fire you in any quarter, whatever your contract says.
+  - **Goals.** Each Q1 it asks for four: sales growth, operating margin, EPS, and debt or free cash flow. They start from your own forecast. You can
+    ask for less on any of them, which costs confidence, or offer more, which earns it. Leave the page and you agree to all four.
+  - **Confidence** runs from 0 to 100 and starts at 60. After every report it moves on the year so far against each goal, your stock against the
+    rivals over two years, and misses against the Street or your own guide. The page lists each reason in points, and they add up to the move.
+    Your first four quarters count half.
+  - **Bad times are forgiven.** What the rivals lost against last year comes off your goals, and off a probation target. The page says "eased".
+  - **Warning, probation, fired.** Below 35 you get a warning. If you are still there next quarter, you are on probation: one number to hit over
+    two quarters. Hit it and you are safe again. Miss it with confidence still under 35 and you are fired. Miss it with confidence back over 35 and you get more time. A second probation asks for more. There is one warning per job.
+  - **Contracts.** When one is up, 40 or more renews it.
+  - **Fired mid-contract**, you keep the share of your stock you had served for, lose 10 career points, and can join the weakest rival from
+    the new year.
+  - The board only watches. It never changes how the business or the stock plays.
 - **Offers.** From year 2, a rival may call at a year-end, likelier when your contract is up, when they are doing worst, or when your
-  name is good. The company doing best only calls a CEO with a strong name. If the board lets you go, the weakest rival always calls.
+  name is good. The company doing best only calls a CEO with a strong name. If you are fired or not renewed, the weakest rival always calls.
 - **Taking a job.** You run that rival exactly as it stands: units, margins, debt, share price. The company you left becomes a rival
   with everything you did to it still in place, and can hire you back. Leaving mid-contract forfeits the stock (the new company makes
   up half) and costs a little career score. Your most loyal executive (loyalty 72 or more) comes along. The clock restarts at Year 1.
@@ -583,53 +592,19 @@ you see include it. Replays are exact.
 
 ## 10. The Street
 
-- **Consensus and guidance:** consensus anchors on your guidance, adjusted for your credibility. A guide below the analysts' own model is followed at least 70% of the way down, whoever gives it. Sandbagging makes beats easier but lowers your valuation multiple over time.
-- **Trust is part of the P/E, and sinks in slowly.** Each 10 points of credibility below 77 takes about three quarters of a turn off
-  EV/EBITDA. About a third of any change reaches the price in the quarter it happens, and a third of the rest each quarter after (`credibilityNotice`), so a habit of calling it right
-  is worth far more than one good or bad quarter.
-- **Guidance (Dec 2026 playtest change):** the analyst Q&A and the tone choice are **switched off** (`CALL_QA = false` in
-  `game/call.ts`). In play, the answers moved the stock more than the quarter's real decisions did, so results felt random.
-  Each quarter now ends on a **guidance screen** (`game/guidance.ts`) that gives you the data to guide from:
-  - **Your CFO's read** of next quarter's adjusted EPS: a range and a most-likely number. A strong CFO gives a tight,
-    centered range; a weak or interim one a wide range that leans the way their traits pull. Eight quarters in ten land inside it.
-    **Your plan** (the forecast with no surprises) sits beside it in dollars.
-  - **The odds allow for wild quarters.** About one quarter in seven swings 2.5 times as far as usual (`spreadBelow`), so nothing is
-    shown as nearly certain or nearly hopeless unless it is.
-  - **An early look at the quarter (core pass before M5).** The CFO sees part of how next quarter is really shaping up,
-    through their own error, so "likely $0.02 under plan" is news you can act on: cut now and take a small hit, or hold and risk
-    a miss that costs trust. The better the CFO, the better the look; it is never certain.
-  - **The Street's number is the one that counts.** The stock and ordinary credibility move on EPS against the Street. Your guide pulls
-    the Street's number most of the way to it, so each guide shows where that number lands and the odds of meeting it, to the cent, on
-    the CFO's read (luck widens in late cycle and recession). Your own guide only decides whether a raise was delivered.
-    Tests compare the odds with what happens (tests/core-pass.test.ts).
-  - **Every guide says what a miss costs** in credibility: the average over the misses the CFO's read allows (`missCost`).
-  - **The words follow the odds, not the plan.** Each guide shows how far it sits from plan and a word for the odds shown: Long shot
-    (under 20%), Stretch, Coin flip (40 to 59%), Conservative (60% up) or Very safe (85% up). In a weak quarter the usual
-    cushion can be a Stretch.
-  - **A guide that says something true earns trust.** Raise above your habit and deliver, or cut and see the quarter come in
-    under what the Street expected, and you win half of the credibility you're missing. Cut before a quarter that was
-    fine and the false alarm costs 35% of what you have. The same guide every quarter tells the Street nothing and
-    earns neither, so the CFO's read is worth using. Each option shows what it puts at stake, and the next results say how
-    it turned out.
-  - **A miss costs what was yours** (`missShare` in `engine/street.ts`). The penalty scales with your surprise less the rivals' average that
-    quarter, down to a floor of 35%. If the rivals did fine, you pay in full. The rivals are judged the same way against each other.
-  - **Low credibility comes back faster.** Below 50, a beat earns more of what is left to win: up to 2.5 times as much near zero.
-  - **A new CEO gets half blame** in the first quarter, for a miss and for a company event (a litigation reserve, a recall, a failed
-    program). The results say so.
-  - **Judged to the cent.** EPS beats, misses or lands in line with the Street and your guide on the cents everyone sees.
-    The same number to the cent is in line: no surprise, no move, no credibility lost. A raise you hit to the cent counts as delivered.
-  - **What the Street expects** before your guide, and the **signals** behind next quarter: orders (book-to-bill), the
-    economy, running programs and your sandbagging habit. Folded, only the CFO's early read and bad signals sit above the choices; the
-    rest, with your record, opens on a tap.
-  - **Your record:** the last four quarters' guide, Street and actual.
-  - The question bank stays in the code for a later redesign of the call.
-- **Earnings call as built in M2 (switched off for now):**
-  - **Prepared remarks:** the quarter's numbers against the Street, then next quarter's guide (*stretch* 3% over plan, *to plan*, *conservative* with the usual ~3.6% cushion, or *sandbag* 9% under) and a tone (*confident*, *balanced*, *cautious*). Each guide option shows how the Street will read it (raise, hold or cut) before you commit.
-  - **How the Street reads the guide:** analysts anchor on your habit: they expect your plan less the cushion you usually keep, learned over your last few calls. The usual cushion is a hold, whatever its size. More than 2% above that is a raise and more than 2% below is a cut. The reaction is about 2–3× the weight of the EPS surprise, scaled by credibility; cuts hit harder than raises help, and misses harder than beats. Calibrated to an EPS beat ≈ +0.5%, beat-and-raise ≈ +2%, miss-and-cut −2.5% to −5%, half the research values since the December 2026 rework, ~76% beat rate (BENCHMARKS.md).
-  - **Q&A:** 2–3 named analysts, each a personality: Priya Shah (the skeptic: rewards candor, punishes spin), Tom Becker (the perma-bull: runs with a good story) and Elena Ruiz (the sector specialist: knows your plants, prices and rivals). Questions are chosen by what actually happened: a miss, a guide cut or raise, revenue or margin slips, a rival's price cut or win, leverage, a running initiative, a consequence that just came back, demand, the macro, the peer group, plus everyday questions. None repeats within 4 quarters, and the sandbagging question needs 3 quarters of big beats first. Each has 2–3 answers: **candid** (credibility up, the stock may dip), **spin** (lifts the stock today; costs credibility if the Street catches it next quarter) and **promise a target** (pops the stock; the promise goes into the consequence queue and comes due on a named quarter's results: kept raises credibility, broken drops it hard).
-  - **Credibility** is a visible 0–100 score with a letter grade. It moves on beats and misses against your own guide (a beat of more than 5% earns only a quarter as much: the guide was a lowball), the call's tone and answers, and promises kept or broken. It scales how much the Street believes your guide. A first-quarter miss costs a new CEO half. Above 85, gains count for about a third and a tenth of the excess fades each quarter, so a top score needs upkeep.
-  - **Sandbagging habit:** the Street tracks your average beat over your own guidance. A habit above the usual cushion lowers your valuation multiple (shown on the Street tab as the sandbagging discount).
-  - Guidance and credibility always get their own rows in "What moved the stock", and the guide and the call each get a line in "Your decisions at work" (measured by replaying the quarter with the usual cushion, or with prepared remarks only).
+- **Guidance is once a year (`game/yearguide.ts`).** In Q1 you guide full-year EPS: *cautious*, *to plan* or *ambitious*, each with your CFO's odds.
+  Leave it and the CFO guides cautiously. In the other quarters a small panel on the briefing shows what is in so far and what the CFO now expects.
+  "Keep it" is already chosen; raise or cut if you want to.
+  - The year's guide sets a guide for each quarter, and the Street's number follows it. A better CFO gives truer odds. Results are judged to the cent.
+  - Making your guide earns board confidence (§4), more for a bolder one. Missing it costs 4 to 8 points, less if the rivals had a bad year too. Guiding well or badly is worth under a point a year in the stock.
+- **What drives the P/E is how you compare (`engine/standing.ts`).** Your growth, operating margin and return on capital against the rivals'
+  average add to or take from the multiple. The Street notices about a third of any change each quarter.
+- **Credibility is small.** It is still a 0–100 score and still moves on hits and misses (§3b names each cause), but ten points is worth only
+  a sliver of P/E. A habit of beating by a lot costs a little, less than half of what it did. A miss the rivals share costs less.
+- **Analysts (`game/analysts.ts`, Street tab):** eight fictional firms, each with its own way of looking at a company: growth, margins, debt,
+  cash, price and so on. Each gives Buy, Hold or Sell, a price target and one line built from your real numbers. The tab shows the average target
+  against your price. After results, the stock screen lists who upgraded or downgraded you. They react to the business and have no effect on the stock.
+- **The earnings call is gone.** The analyst Q&A stays switched off (`CALL_QA = false` in `game/call.ts`); the questions are kept for a later redesign.
 - **Investor Day (as built in the strategy-depth pass, `game/investorday.ts`):** at Year 2 Q1, and every three years after.
   - Pick **one to three targets** out of revenue growth, operating margin, adjusted EPS, net debt/EBITDA, cash conversion
     and ROIC, each at **Conservative, Base or Stretch**. Every level shows its number and your CFO's odds of hitting it,
@@ -1065,6 +1040,17 @@ From the full report (300 games a player, the same seeds):
   games (50% before). Thinner margins make debt a worse deal. Careful play still beats it, but in only 57% of games (59% before).
 - **Close to a limit:** a weak team on autopilot (−7.0, limit −7), stock moves over 10% (29.7% of quarters, limit 30%), and unit-by-unit
   reviews against the best fixed posture (52%, limit 50%).
+
+### The board, yearly guidance and analysts (Dec 2026)
+
+- Alex's playtest: "If you do badly you should be accountable to the board, and it should fire you." The board now sets goals each year, warns,
+  puts you on probation and fires you mid-contract (§4). It replaces the score out of 100 at the end of a contract.
+- Guidance went from every quarter to once a year, with an optional raise or cut (§10). The guidance screen is gone.
+- Credibility shrank. Growth, margin and returns against the rivals drive the P/E. Eight analysts rate you from your real numbers.
+- **Fired within a four-year contract:** careful play 10.7%, autopilot 12.9%, poor play 51.1% (full report).
+- **Result:** 70 of 72 checks in range. Two are out and left for the next balance work: careful play's median edge is +6.4 points a year
+  (target +2 to +4) though it wins a normal 66.1% of games, and the stock swings 15.6% a year (target 18 to 30%).
+- **Saves:** games in progress from before this can't be continued.
 
 ## 17. Open questions
 - Working title: *The Street*, *Beat & Raise* or *Consensus*?

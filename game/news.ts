@@ -1,5 +1,6 @@
 /** Three headlines at the top of each briefing (the economy, a rival, the sector), from the game state. */
-import { MOOD, boardView } from './career';
+import { RENEW_BAR, boardView } from './career';
+import { MOOD, moodOf, probationText } from './board';
 import { initialRegime, nextPolicyRate, START_RATE } from '../engine/macro';
 import { Rng } from '../engine/rng';
 import type { MacroRegime } from '../engine/types';
@@ -288,8 +289,11 @@ export function briefingNews(s: Session): NewsLine[] {
   const c = s.career?.contract;
   if (c && c.until - s.quarter === 4) {
     const b = boardView(s)!;
-    push(0.7, { tag: 'Board', text: `Your contract is up in a year. ${MOOD[b.mood]}${b.renews ? '' : ' and will let you go unless things change'}.`, tone: b.mood === 'uneasy' || b.mood === 'done' ? 'bad' : 'neutral' });
+    push(0.7, { tag: 'Board', text: `Your contract is up in a year. ${b.renews ? `${MOOD[moodOf(b.confidence)]}.` : `At ${b.confidence}, the board won’t renew it: it takes ${RENEW_BAR}.`}`, tone: b.renews ? 'neutral' : 'bad' });
   }
+  const met = s.board?.log.at(-1);
+  if (s.board && met && met.quarter === s.quarter - 1 && met.note) push(-1, { tag: 'Board', text: s.board.probation ? `You are on probation. ${probationText(s.board.probation)}, or the board fires you.` : met.stage === 'warned' ? 'The board has warned you: another quarter like this and you are on probation.' : met.note, tone: met.stage === 'fine' ? 'good' : 'bad' });
+  else if (s.board?.probation) push(-1, { tag: 'Board', text: `Last quarter to save your job. ${probationText(s.board.probation)}.`, tone: 'bad' });
   if (dayOpen(s)) push(0.6, { tag: 'Investor Day', text: 'It’s Investor Day. The Street wants to hear where the company will be in three years.', tone: 'neutral' });
   const opening = openingBrief(s);
   if (opening) push(3, { tag: 'Opening', text: opening, tone: 'neutral' });
