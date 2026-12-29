@@ -3,6 +3,30 @@
 Newest first. Alex's words stay as he said them; the fix list under them is Claude's reading.
 Tick an item when it's merged, with the PR number. Don't delete old entries.
 
+## 2026-12-29: my decisions should matter more than the company I'm dealt
+
+> Make my decisions matter more than the company I'm dealt. In 100 same-seed careers on Version 50, careful play and autopilot returns had a
+> 0.88 correlation. They were fired 16 and 17 times, and by Year 4, 49 and 45 were at 95+ board confidence.
+> 1. Find the cause first: why results swing so much by company, and why careful play trails rivals by about 11 points in Year 1.
+> 2. Less luck, more skill: narrow the swings that come from the starting company and economy, and make good and bad choices count for more.
+>    Aim for a correlation of 0.6 or less, with careful play beating rivals by 2–4 points a year and autopilot slightly losing.
+> 3. A board that judges me: weigh what my choices added, not just the stock. Autopilot should be fired at least twice as often as careful
+>    play, with careful at 10% or less. Raise the goals after good years, so confidence above 95 is rare.
+> 4. Explain big moves: when a group's margin moves 2 points or more, name the real cause in dollars. Don't use a catch-all like "input
+>    costs, mix and rivals."
+> 5. Fix two bugs: freshName in game/execs.ts lets first names repeat on the starting team, so also limit shared last names. The rating news
+>    in game/news.ts assumes opening debt of 1.0x instead of the real figure.
+> No new features. Two rounds of tuning at most, then report what's left.
+
+- [ ] The cause of the swings by company, and of careful play's bad first year.
+- [ ] Correlation of careful play and autopilot returns: 0.6 or less (was 0.88).
+- [ ] Careful play beats the rivals by 2 to 4 points a year; autopilot slightly loses.
+- [ ] The board weighs what your choices added. Careful play fired 10% or less, autopilot at least twice as often.
+- [ ] Goals rise after good years; confidence above 95 is rare.
+- [ ] A margin move of 2 points or more names its real cause in dollars.
+- [ ] First names don't repeat on the starting team, and shared last names are limited.
+- [ ] The rating news uses the company's real opening debt.
+
 ## 2026-12-29: careful play and firings
 
 > Make careful play safer than autopilot in the first contract, and bring firings on the big-debt story down to about 15%, without making any story a free win.
