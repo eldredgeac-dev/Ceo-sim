@@ -106,13 +106,14 @@ describe('what you are told', () => {
 });
 
 describe('judging you against the company', () => {
-  it('asks first for what the story is about, in the first year only', () => {
+  it('asks first for what the story is about, in the first year only (debt takes two)', () => {
     for (const x of seeds(30)) {
       const s = newCareer(x);
       const story = storyOf(s.start!.origin!.story);
       const goals = goalDraft(s);
       expect(goals.filter((g) => g.focus).map((g) => g.id)).toEqual([story.focus]);
-      expect(hiredFor({ ...s, quarter: 4 })).toBeNull();
+      expect(hiredFor({ ...s, quarter: 4 })).toBe(story.focus === 'debt' ? 'debt' : null);
+      expect(hiredFor({ ...s, quarter: 8 })).toBeNull();
     }
     expect(goalDraft(newSession(1)).some((g) => g.focus)).toBe(false);
   });

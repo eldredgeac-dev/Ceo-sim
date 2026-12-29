@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import type { Session } from '../../../game/session';
-import { ASK, GOAL_LABEL, goalAbout, goalDraft, goalText, type Ask, type GoalId } from '../../../game/board';
+import { CUT_POINTS, ASK, GOAL_LABEL, goalAbout, goalDraft, goalText, type Ask, type GoalId } from '../../../game/board';
 import { MISS_POINTS, fullYear, guideChoices, guideNow, type YearPick } from '../../../game/yearguide';
 import { dollars, pct, quarterShort } from '../../../game/format';
 import { Icon } from '../components/bits';
@@ -120,7 +120,7 @@ export function YearLink({ session: s, onOpen, onGuide }: { session: Session; on
         {y.done ? `${dollars(y.done)} is in after ${quarterShort(s.quarter - 1)}. ` : ''}The CFO now expects about {dollars(y.mid)}.
       </p>
       <GuideOptions choices={guideChoices(s)} pick={now.pick} onGuide={onGuide} />
-      {now.pick === 'cut' ? <p className="small muted">A cut costs 3 points of board confidence and a little of the stock. A miss at year-end can cost {MISS_POINTS.far}.</p> : null}
+      {now.pick === 'cut' ? <p className="small muted">A cut costs {s.guide!.moves.some((m) => m.pick === 'cut') ? CUT_POINTS.again : CUT_POINTS.first} {s.guide!.moves.some((m) => m.pick === 'cut') ? 'more point' : 'points'} of board confidence and a little of the stock. A miss at year-end can cost {MISS_POINTS.far}.</p> : null}
     </div>
   );
 }

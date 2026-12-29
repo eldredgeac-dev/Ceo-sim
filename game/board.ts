@@ -88,6 +88,8 @@ const STOCK_QUARTERS = 8;
 /** In your first year you are still running someone else's plan: everything counts for half. */
 export const HONEYMOON = { quarters: 4, share: 0.5 };
 const FRESH_LEVEL = 55;
+/** Cutting your full-year guide breaks a promise once. Cutting it again that year costs less, so owning up never costs more than a miss (yearguide.ts). */
+export const CUT_POINTS = { first: 2, again: 1 };
 
 export const newBoard = (): BoardState => ({ confidence: START_CONFIDENCE, stage: 'fine', goals: [], log: [] });
 
@@ -154,8 +156,14 @@ const tidy = (id: GoalId, x: number) => Math.round(x / ROUND[id]) * ROUND[id];
 /** Whether the board asks about debt or about cash this year. */
 const moneyGoal = (s: Session): GoalId => (hiredFor(s) ? storyOf(s.start!.origin!.story).money : (s.records.at(-1)?.netDebtToEbitda ?? s.state.street.valuation.leverage) > 1.3 ? 'debt' : 'cash');
 
-/** The goal the board hired you for: the first year at the company your career starts at. */
-export const hiredFor = (s: Session): GoalId | null => (s.start?.origin && s.quarter < 4 ? storyOf(s.start.origin.story).focus : null);
+/** How long the board puts what it hired you for first, in quarters. Debt takes longer to repay than one year. */
+const HIRED_FOR = { debt: 8, other: 4 };
+/** The goal the board hired you for, at the company your career starts at. */
+export const hiredFor = (s: Session): GoalId | null => {
+  if (!s.start?.origin) return null;
+  const { focus } = storyOf(s.start.origin.story);
+  return s.quarter < (focus === 'debt' ? HIRED_FOR.debt : HIRED_FOR.other) ? focus : null;
+};
 
 /** The goals on the table this year, with each one's ask. Half your own plan, half what a good year looks like. */
 export function goalDraft(s: Session, asks: Partial<Record<GoalId, Ask>> = s.goalAsks ?? {}): Goal[] {
@@ -237,7 +245,7 @@ const SCALE: Record<GoalId, (bar: number) => number> = {
   cash: (b) => Math.max(80, 0.4 * Math.abs(b)),
 };
 const WEIGHT: Record<GoalId, number> = { sales: 2.5, margin: 2.5, eps: 5, debt: 2, cash: 2 };
-/** What they hired you for counts for this much more in your first year. */
+/** What they hired you for counts for this much more, while it comes first. */
 const FOCUS = 1.6;
 
 const rowOf = (g: Goal, bar0: number, now: number, x: Shortfall): GoalRow => {
@@ -350,7 +358,10 @@ function linesOf(s: Session, goals: Goal[], opening: number, guide: GuideResult 
   }
   if (guide) out.push(guide.hit >= 0 ? { label: 'Your full-year guide', text: `${dollars(guide.actual)} against ${dollars(guide.guide)}${guide.cut ? ', after a cut' : ''}`, points: guide.points } : { label: 'Missed your full-year guide', text: `${dollars(guide.actual)} against ${dollars(guide.guide)}`, points: guide.points });
   const said = s.guide?.moves.at(-1);
-  if (said?.quarter === s.quarter - 1 && said.pick === 'cut') out.push({ label: 'You cut your guide', text: `To ${dollars(said.eps)}: better than a miss, but a promise broken`, points: -3 });
+  if (said?.quarter === s.quarter - 1 && said.pick === 'cut') {
+    const again = s.guide!.moves.filter((m) => m.pick === 'cut').length > 1;
+    out.push({ label: 'You cut your guide', text: `To ${dollars(said.eps)}: ${again ? 'the promise was already broken, and an update beats a surprise' : 'better than a miss, but a promise broken'}`, points: -(again ? CUT_POINTS.again : CUT_POINTS.first) });
+  }
   const day = s.day.results.at(-1);
   if (day && day.quarter === s.quarter - 1) {
     const hits = day.targets.filter((t) => t.hit).length;

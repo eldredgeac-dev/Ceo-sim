@@ -199,6 +199,7 @@ Every game is a ten-year career (`game/career.ts`, `app/src/screens/Career.tsx`)
   - **Confidence** runs from 0 to 100 and starts at 60. After every report it moves on the year so far against each goal, your stock against the
     rivals over two years, and misses against the Street or your own guide. The page lists each reason in points, and they add up to the move.
     Your first four quarters count half.
+  - **Cutting your guide** costs 2 points the first time in a year and 1 after that, so owning up never costs more than a miss (4 to 8).
   - **Bad times are forgiven.** What the rivals lost against last year comes off your goals, and off a probation target. The page says "eased".
   - **Warning, probation, fired.** Below 35 you get a warning. If you are still there next quarter, you are on probation: one number to hit over
     two quarters. Hit it and you are safe again. Miss it with confidence still under 35 and you are fired. Miss it with confidence back over 35 and you get more time. A second probation asks for more. There is one warning per job.
@@ -236,7 +237,7 @@ Alex: "The company always starts the same, so I always make the same choices." E
 - **Fair judging.** Before you start, the game plays your company and the standard one through the same four economies, both run
   sensibly, and the gap in stock return a year is the company's **allowance**. The board takes it off your stock against the rivals, the career
   score takes it off your return, and the offer tells you roughly what it is. It covers the first four years.
-- **First-year goals fit the story.** The goal the board cares most about (debt after the big deal, margin for thin profits, and so on) counts 1.6 times.
+- **First-year goals fit the story.** The goal the board cares most about (debt after the big deal, margin for thin profits, and so on) counts 1.6 times. Debt keeps that weight for two years, because it takes longer to repay.
 - Rivals keep the old company's shape, so a move to one lands you in a more familiar mix. `newSession(seed)` without a start still
   gives the old company: the tests and the balance report use it as a fixed yardstick. `npm run starts` measures the new ones.
 
@@ -1128,6 +1129,17 @@ Every career starts at a new company, with its own story, hidden prospects and a
   bad patch can turn the debt into a spiral. Autopilot is fired about as often as careful play (12%), so care earns more but doesn't make the job safer.
   Thin margins and two companies in one are easier than their allowance says.
 - Company-wide forecasts still know the hidden numbers. Only the unit review and the advice rest on the team's read.
+
+### Careful play is safer than autopilot (Dec 2026)
+
+- **Fired in the first contract:** careful play 9.4%, autopilot 11.6% (1,600 contracts each). On the big-debt story careful play is at 12%, from 22%.
+- **Why it wasn't safer.** Careful play spends in year one and earns it back from year two, so it was as exposed as autopilot when a bad patch came early.
+  Each cut to the guide cost 3 points, so three honest cuts cost more than the worst miss. And the careful test player ignored the board: it bought back
+  stock with debt at 2.5 times EBITDA, and on probation it kept starting programs.
+- **Rules changed:** cheaper guide cuts, and debt comes first for two years when that is what you were hired for (§4, §4.1).
+- **The test player changed more than the rules did.** Most of the gain comes from repaying debt and answering a warning, which the game already allowed.
+- **No free win:** careful play still loses the job in 7% to 13% of contracts on every story, and its return is unchanged (about 3.5 points a year).
+- **Left:** the founder story is no safer with care (13% against 12%), nor is priced for perfection (8% against 6%); both gaps are within luck.
 
 ## 17. Open questions
 - Working title: *The Street*, *Beat & Raise* or *Consensus*?

@@ -18,6 +18,9 @@ import { type LaunchHow, INITIATIVES, cannotStart, freeSlots, freshness, initiat
 import { DAY_LEVELS, DAY_METRICS, MAX_TARGETS, canReset, cfoOdds, dayOpen, pickAt, setDayPicks, worth, type DayLevel, type DayMetric } from '../game/investorday';
 import { MARKET_RAISE, SBC_BENCHMARK, nearest, RAISE_STEPS, type AnnualPlan } from '../game/workforce';
 import { STEP, isCapitalQuarter, limits, marketCap, stockValue, type CapitalCheck, type CapitalPlan } from '../game/allocation';
+import { START_CONFIDENCE, setAsk, type Ask, type GoalId } from '../game/board';
+import { openingLeverageOf } from '../engine/accounting';
+import { DEBT_FIRST } from '../game/treasury';
 import { ratePath } from '../game/news';
 import { programCase } from '../game/payback';
 import { rivalTsr } from '../game/rivals';
@@ -25,7 +28,7 @@ import { ROLES, candidates, emptyTeamOrders, fame, market, poachChance, shownOvr
 import { COACH_SLOTS } from '../game/growth';
 import { presidentMarket, type President } from '../game/presidents';
 import { POSTURES, buAdvice, isReviewQuarter, stageNow, type Postures } from '../game/bu';
-import { cardRead, programRead, scoreOption, LONG_WEIGHT, PICK_BAR } from '../game/forecasts';
+import { cardRead, programRead, scoreOption, LONG_WEIGHT, NEUTRAL_AGENDA, PICK_BAR } from '../game/forecasts';
 import {
   lengthOf,
   isPlanQuarter,
@@ -64,6 +67,8 @@ export interface Player {
   orders(s: Session, rng: Rng): Orders;
   /** The full-year guide: a level in the first quarter, then keep, raise or cut (default: the CFO's cautious one, kept). */
   guide?(s: Session, rng: Rng): YearPick;
+  /** Goals to ask the board to ease or raise, each first quarter (default: agree to all four). */
+  asks?(s: Session): Partial<Record<GoalId, Ask>>;
   /** The annual plan, each first quarter (default: the CHRO's plan). */
   plan?(s: Session, rng: Rng): AnnualPlan;
   /** The capital plan, each first quarter (default: the CFO's draft), and a change of pace any quarter. */
@@ -85,6 +90,8 @@ export interface Player {
   onEnd?(s: Session): void;
   /** Whether the COO fills free strategy slots (default: on, as in the app). */
   autoStrategy?: boolean;
+  /** Quarters in which the player stops the COO from filling them. */
+  holdPrograms?(s: Session): boolean;
 }
 
 export interface PlayResult {
@@ -147,6 +154,7 @@ export function playOne(s: Session, p: Player, rng: Rng): Session {
   if (p.postures && isReviewQuarter(s.quarter)) for (const [id, x] of Object.entries(p.postures(s, rng))) s = setPosture(s, id, x);
   if (p.bets && isBetQuarter(s.quarter)) s = setBets(s, p.bets(s, rng));
   s = playPortfolio(s, p);
+  if (p.holdPrograms && p.autoStrategy !== false) s = setAutoStrategy(s, !p.holdPrograms(s));
   s = setOrders(s, p.orders(s, rng));
   s = playDay(s, p);
   for (const c of s.cards) {
@@ -155,6 +163,7 @@ export function playOne(s: Session, p: Player, rng: Rng): Session {
     if (pick !== null) s = choose(s, c.id, pick);
   }
   if (p.guide) s = setGuide(s, p.guide(s, rng));
+  if (p.asks && isPlanQuarter(s.quarter)) for (const [id, x] of Object.entries(p.asks(s))) s = setAsk(s, id as GoalId, x);
   return report(s);
 }
 
@@ -330,7 +339,7 @@ export function readCard(s: Session, cardId: string, options: string[]): string 
   let best = 'pass';
   let bestScore = PICK_BAR;
   for (const id of options) {
-    const score = scoreOption(r.lead.options[id]!, r.baseEps4);
+    const score = scoreOption(r.lead.options[id]!, r.baseEps4, pressedAgenda(s));
     if (score > bestScore) {
       best = id;
       bestScore = score;
@@ -338,6 +347,14 @@ export function readCard(s: Session, cardId: string, options: string[]): string 
   }
   return best;
 }
+
+/** Warned or on probation: the next few quarters decide whether there is a long run to plan for. */
+const underPressure = (s: Session): boolean => s.board?.stage === 'warned' || s.board?.stage === 'probation';
+/** Under pressure, a careful player leans toward the number the board is watching: sales if that is the test, otherwise profit. */
+const pressedAgenda = (s: Session): typeof NEUTRAL_AGENDA => {
+  if (!underPressure(s)) return NEUTRAL_AGENDA;
+  return s.board!.probation?.id === 'sales' ? { ...NEUTRAL_AGENDA, revenue: 3, long: 0.5 } : { ...NEUTRAL_AGENDA, eps: 3, long: 0.5 };
+};
 
 /** The old reader with perfect information (the true no-surprise forecast), for comparison. */
 export function readCardExact(s: Session, cardId: string, options: string[]): string {
@@ -538,15 +555,21 @@ export const leaveUnit = (unit: (s: Session) => string, route: ExitRoute, cut: b
   return s.quarter === quarter && !gone(s, id) ? { [id]: { route, cut, use: 'buyback' } } : {};
 };
 
+/** With the board already uneasy, a careful player asks for an easier profit goal: it costs 2 points now and is easier to live with all year. */
+export const easeWhenShaky = (s: Session): Partial<Record<GoalId, Ask>> => ((s.board?.confidence ?? START_CONFIDENCE) < 50 ? { eps: 'less' } : {});
+
 export function deliberate(opts: { day?: Player['day']; name?: string; guide?: Player['guide']; cards?: (s: Session, cardId: string, options: string[], rng: Rng) => string; plan?: PlanRule | null; capital?: CapitalRule | null; check?: ((s: Session) => CapitalCheck) | null; team?: TeamRule; bets?: BetRule; postures?: PostureRule } = {}): Player {
   return {
     name: opts.name ?? 'Deliberate',
     card: opts.cards ?? ((s, id, options) => readCard(s, id, options)),
-    orders: (s) => deliberateOrders(s),
+    // New programs cost profit now and pay later, so none start while the board is counting quarters.
+    orders: (s) => (underPressure(s) ? none() : deliberateOrders(s)),
+    holdPrograms: underPressure,
     guide: opts.guide ?? readGuide,
     ...(opts.plan !== null ? { plan: (s: Session) => (opts.plan ?? deliberatePlan)(s, s.plan) } : {}),
     ...(opts.capital !== null ? { capital: (s: Session) => (opts.capital ?? deliberateCapital)(s, s.capital) } : {}),
     ...(opts.check !== null ? { check: opts.check ?? deliberateCheck } : {}),
+    asks: easeWhenShaky,
     day: opts.day ?? realisticDay,
     team: (s) => (opts.team ?? keepTeam)(s),
     postures: (s) => (opts.postures ?? textbookPostures)(s),
@@ -792,7 +815,7 @@ export const CAPITAL_RULES: Record<string, CapitalRule> = {
 
 /**
  * How a careful player allocates: buys more when the stock is cheap for its growth and less when it is dear,
- * keeps debt near 1.5x EBITDA, spends more on plants while demand is growing, and never sells stock it
+ * keeps debt near 1.5x EBITDA (above 2x all spare cash repays it), spends more on plants while demand is growing, and never sells stock it
  * doesn't need to.
  */
 export const deliberateCapital: CapitalRule = (s, p) => {
@@ -801,6 +824,8 @@ export const deliberateCapital: CapitalRule = (s, p) => {
   const calm = s.state.regime === 'expansion' || s.state.regime === 'recovery';
   const plan: CapitalPlan = { ...p, capex: calm ? 1.2 : 1 };
   const spend = Math.max(0, free - (calm ? 100 : 0));
+  // Well over the target, lenders come first, as the CFO's draft and the board both say.
+  if (openingLeverageOf(s.state) > DEBT_FIRST) return { ...plan, debt: -floorStep(spend), buyback: 0 };
   if (v.read === 'dear') return { ...plan, debt: -floorStep(0.5 * spend), buyback: floorStep(0.5 * spend) };
   // Cheap stock and room under the A line: borrow a little to buy more.
   const extra = v.read === 'cheap' && calm ? Math.min(400, limits(s.state, 'A').borrow) : 0;

@@ -139,20 +139,25 @@ stock return a year. The **judged edge** is the edge over the rivals less the co
 | Metric | Target | Measured |
 |---|---|---|
 | How often one set of postures is the best (160 starts, 64 sets, 4 years) | ≤ 33% | 12% |
-| Careful play fired within the first contract, all stories | ≤ 12% | 13% |
+| Careful play fired within the first contract, all stories | ≤ 12%, and below autopilot | 9.4%, against 11.6% |
+| Careful play fired on the story with the big debt | about 15% | 12% (15% and 9% in two sets of 100) |
+| Careful play fired on any story | ≥ 5%: no free win | 7% to 13% |
 | Points a year: right set each time / team's advice / best single plan | advice beats the single plan | 6.8 / 6.0 / 5.6 |
 
 | Story | Careful: edge over rivals | Of that, the company | Careful: judged edge | Fired | Autopilot: judged edge | Fired |
 |---|---|---|---|---|---|---|
-| A fallen star | 7.9 | 6.0 | 1.9 | 15% | -1.4 | 13% |
-| The deal that went too far | 3.0 | 2.3 | 0.6 | 23% | -5.0 | 18% |
-| A sleepy cash machine | 2.8 | -0.8 | 3.5 | 18% | -1.3 | 13% |
-| All growth, little profit | 10.8 | 2.5 | 8.3 | 15% | 4.0 | 8% |
-| Two companies in one | 9.4 | 1.5 | 7.9 | 13% | 2.0 | 10% |
-| The founder has left the building | -2.1 | -2.3 | 0.2 | 10% | -2.2 | 15% |
-| Cut to the bone | -1.7 | -2.9 | 1.2 | 10% | -5.3 | 15% |
-| Priced for perfection | 2.7 | -2.8 | 5.5 | 5% | -1.4 | 5% |
-| All | 4.1 | 0.5 | 3.7 | 13% | -1.3 | 12% |
+| A fallen star | 11.3 | 6.2 | 5.1 | 8% | -0.5 | 12% |
+| The deal that went too far | 4.9 | 2.3 | 2.6 | 12% | -3.8 | 14% |
+| A sleepy cash machine | 0.6 | -0.8 | 1.4 | 10% | -2.9 | 12% |
+| All growth, little profit | 7.9 | 2.4 | 5.5 | 7% | 0.6 | 10% |
+| Two companies in one | 6.7 | 2.2 | 4.4 | 8% | -1.5 | 13% |
+| The founder has left the building | -1.4 | -2.3 | 0.9 | 13% | -3.3 | 12% |
+| Cut to the bone | -0.6 | -2.8 | 2.2 | 10% | -4.4 | 14% |
+| Priced for perfection | 2.2 | -3.2 | 5.4 | 8% | -1.7 | 6% |
+| All | 3.9 | 0.5 | 3.5 | 9% | -2.2 | 12% |
+
+This table is 200 contracts a story and player (half of them on companies the tuning never saw), five times what `npm run starts` plays, because 40 a story
+can't tell 12% from 20%. A story's fired share is still only good to about ±2.5 points; the gap between careful play and autopilot, 2.2, to about ±0.7.
 
 ## M&A and spin-offs
 
@@ -278,6 +283,11 @@ These are places where a target departs from the research or the research is not
    (65%) and doesn't chase boom-period rates (82–85%).
 
 ## Change log
+
+- Safer careful play (GAME_DESIGN.md §16): the starting-company targets now ask for careful play to be fired less than autopilot, about 15% on the big-debt
+  story, and at least 5% on every story. The careful test player changed too: above 2x debt it repays instead of buying back stock, asks for an easier profit
+  goal when the board is uneasy, and under a warning or probation starts no programs and leans its choices toward the number the board watches. Rates from
+  before this aren't like for like: the old careful player is fired 11.8% of the time under the new rules, the new one 9.5% (same 800 companies).
 
 - Leaders like players (GAME_DESIGN.md §9.4): four hiring strategies that build a team over the years, and three checks: developing people pays, and neither
   always hiring stars nor always promoting clearly beats a mix. The ± 0.3 points allow for luck. No existing target changed.

@@ -3,6 +3,14 @@
 Newest first. Alex's words stay as he said them; the fix list under them is Claude's reading.
 Tick an item when it's merged, with the PR number. Don't delete old entries.
 
+## 2026-12-29: careful play and firings
+
+> Make careful play safer than autopilot in the first contract, and bring firings on the big-debt story down to about 15%, without making any story a free win.
+
+- [x] Careful play is fired less than autopilot: 9.4% against 11.6% of first contracts.
+- [x] The big-debt story: 12% (was 22%).
+- [x] No free win: every story still fires careful play 7% to 13% of the time, and returns are no higher.
+
 ## 2026-12-29: a different company every game
 
 > The company always starts the same, so I always make the same choices: maintain or fix Industrial, harvest Consumer, invest in
