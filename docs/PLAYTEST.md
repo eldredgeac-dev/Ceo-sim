@@ -8,10 +8,14 @@ Tick an item when it's merged, with the PR number. Don't delete old entries.
 > Bring back exciting stock swings that hit me and my rivals alike, and stop debt-funded buybacks, selling Consumer early and Harvest
 > everywhere from winning too reliably.
 
-- [ ] The stock swings again, and the swings hit you and your rivals alike.
-- [ ] Buying back stock with debt doesn't win too reliably (83% of games for the next CEO; target 45 to 60%).
-- [ ] Selling Consumer early isn't the best answer every time.
-- [ ] Harvest everywhere isn't the best plan in 27% of starts (it was 12%).
+- [x] The stock swings again, and the swings hit you and your rivals alike.
+      Done: a typical quarter now moves it 7.3% (3.1% before), and the market's part is the same for everyone.
+- [x] Buying back stock with debt doesn't win too reliably (83% of games for the next CEO; target 45 to 60%).
+      Done, at the top of the range: 60% in a 400-game probe.
+- [x] Selling Consumer early isn't the best answer every time.
+      Done: selling in Year 2 wins half the time, spinning it off 48%.
+- [x] Harvest everywhere isn't the best plan in 27% of starts (it was 12%).
+      Done: best in 13%.
 
 ## 2026-12-29: my decisions should matter more than the company I'm dealt
 

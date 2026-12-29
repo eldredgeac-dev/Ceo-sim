@@ -1199,8 +1199,33 @@ weighs what your choices added and raises goals after good years (§4). First co
   between good and bad choices than "careful +2 to 4, autopilot slightly losing" allows, or companies that are more alike.
 - **Year 1 is still bad** on cut to the bone, the fallen star and the big deal (−12 to −28 points), then turns. On fresh companies the rest run from −10 to +7.
 - **Careful play is almost never fired now** (2%), below the 5% floor meant to stop any story being a free win.
-- **The stock is much calmer** than real ones: 7% volatility a year, from 16%. Nineteen checks in the balance report miss their targets, mostly for that reason (BENCHMARKS.md).
-- **Small edges win more reliably** without the noise: buying back stock with debt, selling Consumer early at the standard company, and Harvest everywhere (best in 27% of starts, from 12%).
+- ~~The stock is much calmer than real ones.~~ Fixed by the next pass.
+- ~~Small edges win more reliably without the noise.~~ Fixed by the next pass.
+
+### Swings everyone shares (Dec 2026)
+
+**What changed.** The market now has moods again, and you and your rivals get the same one (§10). Stocks move first and orders follow, so a slump also costs sales.
+A slump hits companies with debt harder. The board raises yearly goals when the rivals have a good year too, or a boom would make every goal easy.
+
+| | Target | Before | Now |
+|---|---|---|---|
+| Typical quarterly move of the stock | 8–12% | 3.1% | 7.3%, a little under |
+| Quarters that move more than 10% | | 1–2% | 21% |
+| Debt-funded buybacks beat doing nothing | 45–60% of games | 83% | 60% |
+| Selling Consumer in Year 2 beats keeping it | about half | 64–69% | 50% |
+| Spinning Consumer off beats keeping it | about half | 84% | 48% |
+| Harvest everywhere is the best plan | at most 33% of starts | 27% | 13% |
+
+**How the three easy wins went.**
+- **Debt-funded buybacks:** debt slows growth from 1.25 times EBITDA, and a slump takes more off the P/E of a company that owes a lot.
+- **Selling Consumer early:** bids now run from poor to good, spun-off stock is sold at first, separating costs twice as much, and being a conglomerate costs 4% instead of 7%.
+- **Harvest everywhere:** a group you harvest shrinks faster, and a mature one gains no extra margin.
+
+**Left.**
+- **Your company still matters a lot:** careful play's and autopilot's edges over the rivals correlate at 0.76, against a target of 0.6. (This is measured on the edge now;
+  returns themselves correlate at 0.92, because everyone shares the market.)
+- **Debt-funded buybacks** sit at the top of their range.
+- **The founder story** still trails its rivals under careful play.
 
 ### Earnings slides and a new look (Dec 2026)
 
