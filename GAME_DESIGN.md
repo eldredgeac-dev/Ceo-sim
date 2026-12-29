@@ -1088,8 +1088,11 @@ a bench of four, coaching and an honesty trait (§9.4).
 
 - **Tuned in two rounds.** First, always hiring stars beat a mix of developing and hiring by 1.2 points a year and coaching gained nothing. Star
   hires now cost a premium, coaching works up to 2.5 times as fast as growing alone, and passing over your own people costs their loyalty.
-  Over about 50 games a rule: against leaving the team alone, coaching gains 0.7 points a year, developing and hiring 1.5, always hiring stars 1.2
-  and always promoting 1.7.
+  In the full report, developing and hiring gains 2.0 points a year over leaving the team alone. Always hiring stars ends 0.1 behind it and always
+  promoting 0.3 behind.
+- **Left after two rounds.** Autopilot now beats the rivals by a median 1.1 points a year and in 53% of games (it should lose slightly). The likely
+  cause, not measured by itself: people now get better on their own, even if you never look at them. Poor play is fired in 49.4% of games (target 50%).
+  Careful play's median edge is +7.1 (it was +6.4 before this, target 2 to 4), though it still wins 67% of games. Volatility is unchanged at 15.6% (target 18 to 30%).
 - Executives can't move sideways between top seats. Presidents and the bench move up; that's all.
 - Nobody retires. Leaders past 57 only slip.
 
