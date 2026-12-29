@@ -188,7 +188,7 @@ function close(s: CompanyState, d: DealOrder, p: EngineParams): CompanyState {
 
 /** Take a unit out: its lines go to zero and its place stays, so that every list keeps its order. */
 function without(u: BusinessUnitState, route: ExitOrder['route']): BusinessUnitState {
-  return { ...u, gone: route === 'sell' ? 'sold' : 'spun', acquired: (u.acquired ?? 0) - u.volume, volume: 0, quarterlyRevenue: 0, goodwill: 0, intangibles: undefined, fixedSga: 0, pipeline: 0, pendingShareShift: 0, recallRecovery: 0 };
+  return { ...u, gone: route === 'sell' ? 'sold' : 'spun', acquired: (u.acquired ?? 0) - u.volume, volume: 0, quarterlyRevenue: 0, goodwill: 0, intangibles: undefined, fixedSga: 0, pipeline: 0, pendingShareShift: 0, recallRecovery: 0, volumeBy: undefined, trendBy: undefined, shareBy: undefined, returnBy: undefined };
 }
 
 function leave(s: CompanyState, x: ExitOrder, p: EngineParams): Portfolio {

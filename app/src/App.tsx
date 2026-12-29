@@ -14,6 +14,7 @@ import { Year } from './screens/Year';
 import { setAsk } from '../../game/board';
 import { setGuide } from '../../game/yearguide';
 import { BridgeScreen, GrowthResults } from './screens/Bridges';
+import { Deck } from './screens/Deck';
 import { UnitReview } from './screens/Units';
 import { InvestorDay } from './screens/InvestorDay';
 import { Deal } from './screens/Deal';
@@ -58,6 +59,7 @@ type View =
   | { kind: 'day'; from: Tab }
   | { kind: 'deal'; from: Tab }
   | { kind: 'launch'; from: Tab }
+  | { kind: 'deck' }
   | { kind: 'growth' }
   | { kind: 'business' }
   | { kind: 'decisions' }
@@ -75,10 +77,13 @@ function freshSeed(): number {
   return 1 + Math.floor(Math.random() * 2 ** 30);
 }
 
+/** The earnings slides are waiting for Alex's OK: until then they only show with ?deck in the address. */
+const firstResults = (): View => ({ kind: new URLSearchParams(location.search).has('deck') ? 'deck' : 'growth' });
+
 /** Where a saved game picks up. */
 function resumeView(s: Session): View {
   if (s.phase === 'ended') return { kind: 'end' };
-  if (s.phase === 'results') return { kind: 'growth' };
+  if (s.phase === 'results') return firstResults();
   return { kind: 'main', tab: 'briefing' };
 }
 
@@ -174,7 +179,7 @@ export function App() {
   };
   const closeTheQuarter = () => {
     update(withLedger(report(s)));
-    go({ kind: 'growth' });
+    go(firstResults());
   };
 
   return <TeamContext.Provider value={s.team}>{screen()}</TeamContext.Provider>;
@@ -323,6 +328,8 @@ export function App() {
           />
         </div>
       );
+    case 'deck':
+      return <Deck session={s} onDone={() => go({ kind: 'growth' })} />;
     case 'growth':
       return (
         <div className="screen">

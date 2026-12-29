@@ -43,7 +43,7 @@ import { scatter } from './scatter';
 import { presidentForecasts, type UnitForecast } from './unitplan';
 import type { Career } from './career';
 import { turnNews, type Origin } from './origins';
-import { choiceNews, choiceNewsIsYours, choiceTrust, newsTitle, returnNews, returnNewsIsYours } from './newsnames';
+import { happened, choiceNews, choiceNewsIsYours, choiceTrust, newsTitle, returnNews, returnNewsIsYours } from './newsnames';
 import { ROLES, closeTeam, emptyTeamOrders, hasTeamOrders, ordersText, execEffects, inheritedTeam, newsLabel, orderEffects, presetTeam, seatIncoming, stepClash, type Rec, type Role, type Team, type TeamOrders } from './execs';
 import { OPENING_BONDS } from './capital';
 import { averageOf, performance, pointsOf, standingParts } from '../engine/standing';
@@ -512,6 +512,7 @@ function applyPeople(s: Session, decisions: Decisions, fx: Fx, wf: Workforce, qu
   for (const [id, sh] of Object.entries(people.units)) {
     const u = (ux[id] ??= {});
     u.volume = (u.volume ?? 0) + (sh.volume ?? 0);
+    if (sh.volume) u.volumeBy = { ...u.volumeBy, people: { volume: sh.volume } };
   }
   return people;
 }
@@ -552,7 +553,7 @@ export function resolveCards(s: Session, cards: CardState[] = s.cards, preview =
     if (n.quarter !== s.quarter) continue;
     const s0 = sentiment();
     const t0 = trust();
-    booked(decisions, n.cause.title, () => CONSEQUENCES[n.kind]?.apply?.(fx, n));
+    booked(decisions, happened(n), () => CONSEQUENCES[n.kind]?.apply?.(fx, n));
     if (trust() !== t0) fx.trust.push({ name: newsTitle(returnNews(n) ?? n.cause.title), v: trust() - t0 });
     if (sentiment() !== s0) fx.news.push({ name: returnNews(n), v: sentiment() - s0, yours: returnNewsIsYours(n) });
   }
@@ -648,6 +649,7 @@ function playedBeforeCall(s: Session) {
     const ex = (decisions.extras ??= {});
     const u = ((ex.units ??= {})[unitId] ??= {});
     u.shareLoss = (u.shareLoss ?? 0) + x;
+    if (x) u.volumeBy = { ...u.volumeBy, answers: { shareLoss: x } };
   }
   const initiatives = rivalInitiatives(s.rivals, s.state.regime, s.quarter, rng, s.workforce.morale);
   const rivalPrices = reaction.rivalPrice;

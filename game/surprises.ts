@@ -56,17 +56,19 @@ export const TROUBLES: Trouble[] = [
 ];
 
 interface Luck {
+  /** What to call it when it explains a number. */
+  name: string;
   text: (unit: string, rival: string) => string;
   apply(fx: Fx, unitId: string): void;
 }
 export const LUCKS: Luck[] = [
-  { text: (u, r) => `A fire shut one of ${r}’s plants. Its ${u} customers are calling you.`, apply: (fx, u) => shock(fx, u, 'volume', 0.014) },
-  { text: (u) => `A ${u} customer landed a huge order of its own and doubled what it buys from you.`, apply: (fx, u) => shock(fx, u, 'volume', 0.013) },
-  { text: (u) => `Raw material prices fell. ${u} keeps the difference for now.`, apply: (fx, u) => shock(fx, u, 'margin', 0.006) },
-  { text: (u) => `A lab accident turned into a discovery. The ${u} pipeline has a new star.`, apply: (fx, u) => { shock(fx, u, 'pipeline', 0.13); shock(fx, u, 'trend', 0.003); } },
-  { text: () => 'An old insurance claim finally paid out.', apply: (fx) => add(fx, 'opex', -28 * company(fx)) },
-  { text: (u) => `A video of a ${u} product went viral, and stores can’t keep it in stock.`, apply: (fx, u) => { shock(fx, u, 'volume', 0.009); shock(fx, u, 'tempVolume', -0.01); } },
-  { text: () => 'You made a national list of the best places to work. Applications doubled.', apply: (fx) => { morale(fx, 4); fx.wf.quality = (fx.wf.quality ?? 0) + 0.005; } },
+  { name: 'a fire at a rival’s plant', text: (u, r) => `A fire shut one of ${r}’s plants. Its ${u} customers are calling you.`, apply: (fx, u) => shock(fx, u, 'volume', 0.014) },
+  { name: 'a customer’s huge order', text: (u) => `A ${u} customer landed a huge order of its own and doubled what it buys from you.`, apply: (fx, u) => shock(fx, u, 'volume', 0.013) },
+  { name: 'cheaper raw materials', text: (u) => `Raw material prices fell. ${u} keeps the difference for now.`, apply: (fx, u) => shock(fx, u, 'margin', 0.006) },
+  { name: 'a lab discovery', text: (u) => `A lab accident turned into a discovery. The ${u} pipeline has a new star.`, apply: (fx, u) => { shock(fx, u, 'pipeline', 0.13); shock(fx, u, 'trend', 0.003); } },
+  { name: 'an old insurance claim', text: () => 'An old insurance claim finally paid out.', apply: (fx) => add(fx, 'opex', -28 * company(fx)) },
+  { name: 'a product video that went viral', text: (u) => `A video of a ${u} product went viral, and stores can’t keep it in stock.`, apply: (fx, u) => { shock(fx, u, 'volume', 0.009); shock(fx, u, 'tempVolume', -0.01); } },
+  { name: 'a best-places-to-work award', text: () => 'You made a national list of the best places to work. Applications doubled.', apply: (fx) => { morale(fx, 4); fx.wf.quality = (fx.wf.quality ?? 0) + 0.005; } },
 ];
 
 // ------------------------------------------------------------------ what is brewing

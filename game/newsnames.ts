@@ -5,7 +5,9 @@
  */
 import { unitShort } from './events';
 import type { Note } from './fx';
+import { rivalSpec } from './rivals';
 import type { CardState } from './session';
+import { luckOf } from './surprises';
 
 type Name = string | ((unit: string) => string);
 
@@ -69,3 +71,38 @@ export const returnNewsIsYours = (n: Pick<Note, 'kind'>) => n.kind !== 'rumorFad
 
 /** The same name as a label in a list: "Takeover rumor". */
 export const newsTitle = (name: string) => name.replace(/^the /, '').replace(/^./, (c) => c.toUpperCase());
+
+/**
+ * What came back and moved sales or margins, by name. These start small, so they fit inside a sentence; a card's title,
+ * the fallback, starts with a capital (volume.ts tells them apart that way).
+ */
+const HAPPENED: Record<string, (rival: string, fired: boolean) => string> = {
+  customerVerdict: (r) => `a customer lost to ${r}`,
+  forcedRecall: () => 'a forced product recall',
+  launchSlips: () => 'a product launch that slipped a year',
+  launchResult: (_r, f) => (f ? 'a new product line that sells' : 'a new product line that flopped'),
+  cyberRepeat: () => 'a second ransomware attack',
+  directPays: () => 'selling direct to customers',
+  lineOnline: () => 'the new production line',
+  contractVerdict: () => 'the big contract you won',
+  stimulusOrders: () => 'orders from the infrastructure bill',
+  rivalsPassThrough: (r) => `price cuts at ${r}`,
+  bankruptcyLoss: () => 'a bankrupt customer',
+  cobrandVerdict: () => 'the co-branded line at a distributor',
+  auditFollowup: (r) => `orders an audited customer moved to ${r}`,
+  supplierFails: () => 'a supplier that went under',
+  safetyRegulator: () => 'changes ordered by safety regulators',
+  greenDemand: () => 'demand for the bio-based line',
+  serviceRevenue: () => 'reorders from the monitoring service',
+  catchUp: () => 'customers won back by your fast-follow product',
+  localPlant: () => 'the new in-country plant',
+  jvPays: () => 'the joint venture in Asia',
+  dualSourcePays: () => 'the second supplier',
+  costsEase: () => 'input costs easing',
+  upgradePays: () => 'the upgraded lines',
+  reshoreOnline: () => 'supply brought back onshore',
+};
+export function happened(n: Pick<Note, 'kind' | 'fired' | 'rivalId' | 'data' | 'cause'>): string {
+  if (n.kind === 'luck') return luckOf(n.data).name;
+  return HAPPENED[n.kind]?.(n.rivalId ? rivalSpec(n.rivalId).short : 'a rival', n.fired) ?? n.cause.title;
+}

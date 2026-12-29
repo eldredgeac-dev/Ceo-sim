@@ -341,6 +341,12 @@ export interface BusinessUnitState {
   marginGain?: number;
   /** Where the drift and the lasting gains came from, by cause: what is left of each. The rest of the drift is the cost of materials. */
   marginBy?: Record<string, [drift: number, gain: number]>;
+  /** What moved its volume so far, by cause, in volume (cumulative). With `acquired` it adds up to the change in `volume`. Only for explaining (game/volume.ts). */
+  volumeBy?: Record<string, number>;
+  /** The named causes inside what still works on volume: the growth drift, share still to move, and volume still to come back. */
+  trendBy?: Record<string, number>;
+  shareBy?: Record<string, number>;
+  returnBy?: Record<string, number>;
   /** Lasting change in the SG&A ratio from finished programs: costs creep back to this level, not the old one. */
   sgaGain?: number;
   /** Quarterly volume bought through acquisitions so far (cumulative, at starting prices). */
@@ -361,6 +367,8 @@ export interface UnitPoint {
   price: number;
   /** Cumulative acquired quarterly volume (see BusinessUnitState.acquired). */
   acquired: number;
+  /** Cumulative volume by cause (see BusinessUnitState.volumeBy). Missing in older saves and before your first quarter. */
+  volumeBy?: Record<string, number>;
   /** Before D&A and corporate costs. */
   ebitda: number;
   /** Gross profit before depreciation, and R&D (missing in older saves). */
@@ -851,6 +859,9 @@ export interface CallInput {
   credibility?: number;
 }
 
+/** The shocks that move volume, now or later. */
+export type VolumeKey = 'volume' | 'tempVolume' | 'shareLoss' | 'trend';
+
 /** Changes to one business unit at the start of the quarter. */
 export interface UnitShock {
   /** Permanent volume change now (0.03 = +3%). */
@@ -865,6 +876,8 @@ export interface UnitShock {
   marginGain?: number;
   /** The causes of `margin` and `marginGain`, by name: they add up to them. Only for explaining, never for the numbers. */
   marginBy?: Record<string, [drift: number, gain: number]>;
+  /** The causes of `volume`, `tempVolume`, `shareLoss` and `trend`, by name. Only for explaining, never for the numbers. */
+  volumeBy?: Record<string, Partial<Record<VolumeKey, number>>>;
   /** Lasting SG&A ratio change (-0.004 = 0.4 pt of revenue saved for good). */
   sgaGain?: number;
   /** Organizational health change. */
@@ -970,6 +983,8 @@ export interface DecisionExtras {
 export interface QuarterShocks {
   regimeDraw: number; // uniform
   unitRevenue: number[]; // standard normals, one per BU
+  /** The part of `unitRevenue` that came from named causes, as shares of volume, one per BU. Only for explaining. */
+  unitRevenueBy?: Record<string, number>[];
   pipelineLuck: number[]; // standard normals, used in Q1 of each year
   unitTrend: number[]; // standard normals, used in Q1 of each year
   unitMargin: number[]; // standard normals, used in Q1 of each year
