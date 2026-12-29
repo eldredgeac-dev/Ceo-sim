@@ -80,12 +80,12 @@ describe('a ten-year career', () => {
     expect(n.state.config.name).toBe(theirs.config.name);
     expect(n.state.street.price).toBe(theirs.street.price);
     expect(n.state.units.map((u) => u.quarterlyRevenue)).toEqual(theirs.units.map((u) => u.quarterlyRevenue));
-    const old = n.rivals.find((r) => r.id === 'mcax')!;
+    const old = n.rivals.find((r) => r.id === s.career!.companyId)!;
     expect(old.state.street.price).toBe(s.state.street.price);
     expect(old.state.units.map((u) => u.quarterlyRevenue)).toEqual(s.state.units.map((u) => u.quarterlyRevenue));
     expect(n.rivals).toHaveLength(s.rivals.length);
     // A mid-contract move forfeits the stock; the résumé keeps the job.
-    expect(n.career!.jobs).toMatchObject([{ ticker: 'MCAX', quarters: s.quarter, end: careerMoment(s)!.due ? 'moved' : 'quit' }]);
+    expect(n.career!.jobs).toMatchObject([{ ticker: s.state.config.ticker, quarters: s.quarter, end: careerMoment(s)!.due ? 'moved' : 'quit' }]);
     // The new job plays, saves, and replays exactly, with its decisions measured.
     let x = n;
     for (let q = 0; q < 4; q++) x = q < 3 ? startNextQuarter(report(x)) : withLedger(report(x));
@@ -95,7 +95,9 @@ describe('a ten-year career', () => {
   });
 
   it('the return follows you from job to job into one score', () => {
-    const r = [2, 12].map((seed) => playCareer(seed, deliberate(), 'move'));
+    // Let go in mid-year, you wait for the next one, so only careers without that add up to forty quarters.
+    const r = [12, 13, 23].map((seed) => playCareer(seed, deliberate(), 'move')).filter((c) => !c.fired);
+    expect(r.length).toBeGreaterThan(0);
     for (const c of r) {
       expect(c.view.jobs.reduce((a, j) => a + j.quarters, 0)).toBe(CAREER_QUARTERS);
       expect(c.view.you).toBeCloseTo(100 * c.view.jobs.reduce((a, j) => a * j.you, 1), 6);

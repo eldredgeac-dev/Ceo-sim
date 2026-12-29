@@ -271,10 +271,10 @@ export function samePlan(a: AnnualPlan, b: AnnualPlan): boolean {
 export const TALENT_SPREAD = 0.03;
 
 /** The opening workforce: at market pay, with three years of standard grants outstanding. */
-export function newWorkforce(state: CompanyState, seed?: number): Workforce {
+export function newWorkforce(state: CompanyState, seed?: number, found?: { morale: number; talent: number }): Workforce {
   const rng = new Rng((seed ?? 0) * 3571 + 17);
   rng.next();
-  const base = seed === undefined ? 1 : 1 + TALENT_SPREAD * (2 * rng.next() - 1);
+  const base = found ? found.talent : seed === undefined ? 1 : 1 + TALENT_SPREAD * (2 * rng.next() - 1);
   const annual = SBC_BENCHMARK * revenueOf(state) * 4;
   const price = state.street.price;
   // Granted at the start of each of the last three years, as the stock rose to today's price.
@@ -283,7 +283,7 @@ export function newWorkforce(state: CompanyState, seed?: number): Workforce {
     quality: base,
     base,
     attrition: NORMAL_ATTRITION,
-    morale: 65,
+    morale: found?.morale ?? 65,
     payIndex: 1,
     layoffMemory: 0,
     plan: undefined as unknown as AnnualPlan,

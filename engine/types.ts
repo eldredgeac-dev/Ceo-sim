@@ -35,6 +35,17 @@ export interface BusinessUnitConfig {
   revenueVol: number;
   /** A unit grown from your own R&D: the quarter it opened. Its growth fades from then on, not from the start of the game. */
   launched?: number;
+  /** A change of strength still to come (or past): from quarter `at`, growth moves by `by` a year over the next six quarters. */
+  turns?: { at: number; by: number }[];
+  /** How much of a weak margin a turnaround can win back (missing: an ordinary share). */
+  fixable?: number;
+  /** How much of Invest's growth this unit can use (missing: all of it). Above 1, a market with room to run. */
+  appetite?: number;
+  /** Where it stands in its market: a leader gives up less margin to rivals as they improve, a follower more. */
+  position?: 'leader' | 'contender' | 'follower';
+  /** The state its organization is in on day one (missing: 1, healthy), and its R&D programs in progress against an ordinary book. */
+  openingHealth?: number;
+  openingPipeline?: number;
 }
 
 /** A new unit opened this quarter, out of the company's own R&D. */

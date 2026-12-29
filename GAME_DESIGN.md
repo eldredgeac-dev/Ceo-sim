@@ -189,7 +189,7 @@ The decisions are measured once, with the last quarter, and kept in the save. A 
 
 ## 4. The career (as built, build 3)
 
-Every game is a ten-year career (`game/career.ts`, `app/src/screens/Career.tsx`). You start at the opening company.
+Every game is a ten-year career (`game/career.ts`, `app/src/screens/Career.tsx`). You start at a different company every time (§4.1).
 
 - **Contracts.** The first runs 4 years, the next 3, and the last to the end of year 10. Each pays cash every year and a stock grant
   that is yours only when the contract ends, even if the board lets you go. A bigger company and a better name pay more.
@@ -217,6 +217,29 @@ Every game is a ten-year career (`game/career.ts`, `app/src/screens/Career.tsx`)
 - **How it is built.** Each job is a game of its own that starts from a real company instead of the opening one, so replays and the
   measured effect of each choice work in every job.
 
+### 4.1 The company you start at (as built)
+
+Alex: "The company always starts the same, so I always make the same choices." Each career now deals a company from its seed
+(`game/origins.ts`, `data/stories.ts`). The same seed always deals the same one.
+
+- **Eight stories:** a fallen star, the deal that went too far, a sleepy cash machine, all growth and little profit, two companies in one,
+  the founder has left, cut to the bone, and priced for perfection. A story sets ranges for debt, cash, valuation, morale, talent, leaders and
+  the R&D pipeline, and which roles are in play.
+- **Roles.** Growth engine, cash cow, turnaround and steady core go to the three groups at random; two groups can share one. Size,
+  growth, margin, R&D and market position vary inside each role. The group names stay.
+- **What nobody can look up.** Each group has hidden numbers: whether its growth lasts or fades, how much of a weak margin can be won
+  back, and a possible turn later in the career, which arrives as market news. The screens show the numbers of today and what your team thinks. An executive and the
+  group's president each judge by their own skill, and are wrong about 1 time in 10 at best and 4 in 10 at worst (`game/unitread.ts`).
+  The unit review no longer says "Fits here" or "Poor fit" for these groups, and its EPS line rests on the team's read.
+- **The job on offer** (`app/src/screens/Offer.tsx`): the story, the biggest problem, what the board wants and the three groups. "Show me another"
+  deals the next company, never the same story twice running. Nothing is saved until you take the job.
+- **Fair judging.** Before you start, the game plays your company and the standard one through the same four economies, both run
+  sensibly, and the gap in stock return a year is the company's **allowance**. The board takes it off your stock against the rivals, the career
+  score takes it off your return, and the offer tells you roughly what it is. It covers the first four years.
+- **First-year goals fit the story.** The goal the board cares most about (debt after the big deal, margin for thin profits, and so on) counts 1.6 times.
+- Rivals keep the old company's shape, so a move to one lands you in a more familiar mix. `newSession(seed)` without a start still
+  gives the old company: the tests and the balance report use it as a fixed yardstick. `npm run starts` measures the new ones.
+
 Not built: skills that carry over (§8), other sectors, startups and private equity, negotiating pay.
 
 ## 5. Company structure: business units
@@ -239,7 +262,7 @@ Each year in the **BU strategy review** you set each BU's posture:
 Pulled forward from M6. Selling, spinning off or listing a unit came with M7 (§7.4). R&D into new units came with M6 (§5.3).
 Still to come: market share per unit.
 
-- **Three units** at Minnesota Coatings & Adhesives (`data/industrial.ts`):
+- **Three units.** These are the standard company's numbers (`data/industrial.ts`), used by tests and the balance report. A career deals its own (§4.1):
 
   | Unit | Sales | Underlying growth | EBITDA margin | R&D | Plant per $1 of sales | Starts as |
   |---|---:|---:|---:|---:|---:|---|
@@ -271,7 +294,7 @@ Still to come: market share per unit.
   three years, then harvest the last two" beat every other pattern in the bot checks.
 - **The right posture depends on the unit** (unit review pass). Invest pays where there is growth to win, and Harvest where growth
   has gone. A weak-margin unit in decline (Consumer) wants both in turn: Fix for two years, then Harvest. Harvest in a declining unit
-  keeps the margin a fix won; Maintain lets it fade. The review says for each unit whether a posture fits and what it costs if it doesn't (`postureFit`).
+  keeps the margin a fix won; Maintain lets it fade. The review says for each unit whether a posture fits and what it costs if it doesn't (`postureFit`). At the companies careers start at, it only says when a posture pays, and your team argues the rest (§4.1).
 - Each posture gets a line in "Your decisions at work", measured by replaying the game with that unit on Maintain.
 
 ### 5.2 Growth attribution (as built)
@@ -1095,6 +1118,16 @@ a bench of four, coaching and an honesty trait (§9.4).
   Careful play's median edge is +7.1 (it was +6.4 before this, target 2 to 4), though it still wins 67% of games. Volatility is unchanged at 15.6% (target 18 to 30%).
 - Executives can't move sideways between top seats. Presidents and the bench move up; that's all.
 - Nobody retires. Leaders past 57 only slip.
+
+### A different company every game (Dec 2026)
+
+Every career starts at a new company, with its own story, hidden prospects and allowance (§4.1). Numbers in BENCHMARKS.md, "Starting companies".
+
+- **No set of postures wins.** The best single one is best in 12% of 160 starts (limit: a third): all three on Harvest.
+- **Left after two rounds of tuning.** Careful play is fired in 13% of first contracts (target 12%), and in 23% after the big deal, where a
+  bad patch can turn the debt into a spiral. Autopilot is fired about as often as careful play (12%), so care earns more but doesn't make the job safer.
+  Thin margins and two companies in one are easier than their allowance says.
+- Company-wide forecasts still know the hidden numbers. Only the unit review and the advice rest on the team's read.
 
 ## 17. Open questions
 - Working title: *The Street*, *Beat & Raise* or *Consensus*?

@@ -5,6 +5,7 @@ import { planSummary, samePlan } from '../../../game/workforce';
 import { cardView, categoryOf, choiceSummary, isCore } from '../../../game/cards';
 import { CATEGORY_LABEL } from '../../../game/events';
 import { bandwidth, initiativeTitle, initiativeDef, programOf, running, withOrders } from '../../../game/initiatives';
+import { castOf, storyOf } from '../../../game/origins';
 import { cameAlong, contractLine } from './Career';
 import { InitiativeProgress } from './Strategy';
 import { NEWS_LINES, briefingNews, type NewsLine } from '../../../game/news';
@@ -47,6 +48,20 @@ const TEST_ID: Record<NewsLine['tag'], string> = {
 };
 
 /** Day one at a company you were hired away to. */
+/** Day one at the company your career starts at. */
+function FirstJob({ session: s, rivals }: { session: Session; rivals: string[] }) {
+  const story = storyOf(s.start!.origin!.story);
+  return (
+    <section className="welcome" aria-label="Your new job" data-testid="welcome">
+      <h1>It’s your first day as CEO</h1>
+      <p>{story.problem(castOf(s))} The board: “{story.board}”</p>
+      <p>
+        <strong>To win:</strong> earn shareholders more than {rivals.slice(0, -1).join(', ')} and {rivals.at(-1)} do, in share price and dividends. {s.career ? `Your first contract is ${s.career.contract.until / 4} years of a ten-year career. The board sets goals each year, and can fire you if you fall short.` : ''}
+      </p>
+    </section>
+  );
+}
+
 function NewJob({ session: s, rivals }: { session: Session; rivals: string[] }) {
   const old = s.career?.jobs.at(-1)?.ticker;
   const units = buStats(s.state);
@@ -129,7 +144,9 @@ export function Briefing({
         </div>
       </header>
 
-      {s.quarter === 0 && s.start ? (
+      {s.quarter === 0 && s.start?.origin ? (
+        <FirstJob session={s} rivals={names} />
+      ) : s.quarter === 0 && s.start ? (
         <NewJob session={s} rivals={names} />
       ) : s.quarter === 0 ? (
         <section className="welcome" aria-label="Your new job" data-testid="welcome">

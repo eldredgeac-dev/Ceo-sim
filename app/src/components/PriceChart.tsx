@@ -90,7 +90,7 @@ export function PriceChart({ session, ticker }: { session: Session; ticker: stri
     range !== 'Tenure'
       ? `${SPAN[range]}: ${ticker} ${change((p) => p.price)}, rivals ${change((p) => p.rivals)}`
       : session.quarter === 0
-        ? session.start ? 'Your job here starts now' : 'Tenure starts now'
+        ? session.start && !session.start.origin ? 'Your job here starts now' : 'Tenure starts now'
         : `Tenure return${tsr.annualized ? ' a year' : ''}: ${ticker} ${pctDelta(tsr.player)}, rivals ${pctDelta(tsr.peers)}`;
 
   return (

@@ -3984,3 +3984,45 @@ button.rating.idle {
   padding: 10px 0 12px;
   border-top: 1px solid var(--row);
 }
+
+/* The job on offer: the company a career starts at. */
+.offer h1 {
+  font-size: 30px;
+  line-height: 1.05;
+}
+.offer-tale {
+  font-family: var(--serif);
+  font-size: 17px;
+  line-height: 1.45;
+}
+.offer-problem {
+  border-left: 4px solid var(--amber);
+  padding: 2px 0 2px 12px;
+}
+.offer-problem p {
+  margin: 2px 0 0;
+  line-height: 1.4;
+}
+.panel.offer-facts {
+  padding: 12px 14px;
+}
+.offer-units {
+  display: grid;
+  gap: 10px;
+}
+.bu-card .clues {
+  margin: 0 0 8px;
+}
+.offer-units .voice {
+  margin-top: 8px;
+}
+.offer-actions {
+  position: sticky;
+  bottom: 0;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  padding: 12px 20px calc(14px + env(safe-area-inset-bottom));
+  background: var(--bg);
+  border-top: 1px solid var(--line);
+}
