@@ -462,7 +462,7 @@ function Outlook({ v }: { v: OutlookSlide }) {
                     <small>
                       <b className={READ[g.read][1]}>{v.done ? DONE[g.read] : READ[g.read][0]}</b>
                       {v.done ? '' : `. ${g.aim}${g.id === 'debt' ? ' or less' : ''} by year-end`}
-                      {g.eased ? '. Eased: your rivals had a bad year too' : ''}
+                      {g.eased ? '. Eased: your rivals had a bad year too' : g.boosted ? '. Raised: your rivals had a boom too' : ''}
                     </small>
                   </td>
                   <td className={READ[g.read][1] === 'muted' ? '' : READ[g.read][1]}>

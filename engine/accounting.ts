@@ -168,6 +168,13 @@ export function debtGrowthDrag(leverage: number, regime: MacroRegime, p: EngineP
   return -p.debtDrag * clamp(leverage - p.debtDragStart, 0, 1.5);
 }
 
+/**
+ * A boom or a slump in the whole economy, as a share of a quarter's volume for a unit with a macro beta of 1. You and your
+ * rivals get the same one. Some of it comes at once, with the market's move this quarter (`z`); the rest follows the mood the
+ * market was already in, because stocks move first and orders come after.
+ */
+export const economySwing = (z: number, mood: number, p: EngineParams): number => p.economyVol * z + p.economyTrend * mood;
+
 /** Annual growth boost from R&D capability relative to the unit's baseline. */
 export function rdGrowthBoost(capability: number, baselineRd: number, p: EngineParams): number {
   return p.rdGrowthElasticity * Math.log(clamp(capability / baselineRd, 0.3, 3));
@@ -195,6 +202,7 @@ export function operateQuarter(
   const bal0 = state.balance;
   const openingLeverage = netDebtToEbitda(bal0.debt, bal0.cash, ttmEbitda(state));
   const debtDrag = debtGrowthDrag(openingLeverage, regime, p);
+  const economy = economySwing(shocks.market, state.street.marketFactor, p);
 
   // Company-level capacity: PP&E on hand vs what current revenue needs.
   const requiredPpe = state.units.reduce((s, u, i) => s + cfg.units[i]!.capitalIntensity * u.quarterlyRevenue * 4, 0);
@@ -299,13 +307,13 @@ export function operateQuarter(
     let rdBoost = rdGrowthBoost(u.capability, uc.rdRatio, p);
     if (rdBoost > 0) rdBoost *= u.pipelineLuck;
     const healthDrag = -p.healthGrowthPenalty * (1 - u.health);
-    const annualGrowth = lifecycle + u.trendDrift + uc.macroBeta * REGIME_DEMAND[regime] + rdBoost + healthDrag + debtDrag;
+    const annualGrowth = lifecycle + u.trendDrift + uc.macroBeta * (REGIME_DEMAND[regime] + 4 * economy) + rdBoost + healthDrag + debtDrag;
     u.volume = u0.volume * Math.max(0.5, 1 + annualGrowth / 4 + uc.revenueVol * (shocks.unitRevenue[i] ?? 0));
 
     split(u.volume - u0.volume, u0.volume, [
       ...Object.entries(trendBy).map(([k, v]): [string, number] => [k, v / 4]),
       ...Object.entries(shocks.unitRevenueBy?.[i] ?? {}),
-      ['economy', (uc.macroBeta * REGIME_DEMAND[regime]) / 4],
+      ['economy', uc.macroBeta * (REGIME_DEMAND[regime] / 4 + economy)],
       ['products', rdBoost / 4],
       ['health', healthDrag / 4],
       ['debt', debtDrag / 4],

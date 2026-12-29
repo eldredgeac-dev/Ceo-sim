@@ -3,6 +3,16 @@
 Newest first. Alex's words stay as he said them; the fix list under them is Claude's reading.
 Tick an item when it's merged, with the PR number. Don't delete old entries.
 
+## 2026-12-29: exciting stock swings, and three plans that win too reliably
+
+> Bring back exciting stock swings that hit me and my rivals alike, and stop debt-funded buybacks, selling Consumer early and Harvest
+> everywhere from winning too reliably.
+
+- [ ] The stock swings again, and the swings hit you and your rivals alike.
+- [ ] Buying back stock with debt doesn't win too reliably (83% of games for the next CEO; target 45 to 60%).
+- [ ] Selling Consumer early isn't the best answer every time.
+- [ ] Harvest everywhere isn't the best plan in 27% of starts (it was 12%).
+
 ## 2026-12-29: my decisions should matter more than the company I'm dealt
 
 > Make my decisions matter more than the company I'm dealt. In 100 same-seed careers on Version 50, careful play and autopilot returns had a

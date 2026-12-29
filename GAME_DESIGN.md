@@ -307,7 +307,7 @@ Still to come: market share per unit.
   |---|---|---|---|---|
   | Invest | +25% / +20% / +10% | +4.0 pts emerging, +3.2 growth, +0.2 mature, −0.4 declining | none while it grows, −0.6 pt mature, −1.0 declining (spare capacity) | Costs EPS for years |
   | Maintain | as ordered | none | none | |
-  | Harvest | −28% / −24% / −12% | −6.0 pts emerging, −5.0 growth, −3.0 mature, −0.4 declining | +1.0 pt declining, +0.2 mature, −0.8 growth, −1.0 emerging | Small morale and quality cost |
+  | Harvest | −28% / −24% / −12% | −6.0 pts emerging, −5.0 growth, −3.0 mature, −1.2 declining | +0.5 pt declining, none mature, −0.8 growth, −1.0 emerging | Small morale and quality cost |
   | Fix | as ordered | −0.6 pts | +0.3 pt, more the weaker the margin; no further gain after two years | 2.8% of sales charged up front, 1.6% of sales in program costs for a year |
   | Exit | as ordered | none | none | Sell, spin off or list part (§7.4). Until you pick one, it runs as on Maintain |
 
@@ -501,7 +501,10 @@ Stranded costs remain after a divestiture unless you cut G&A to match.
   goes to the public for cash; you keep control, and can sell or spin off the rest later.
 - **Stranded overhead** is 2.5% of the unit's sales a year. Cutting 90% of it costs 1.25 years of it, and morale. What you
   leave can be cut at a later review.
-- **Conglomerate discount:** 7% in good times, much smaller in a recession. Fewer units win part of it back.
+- **Prices are a gamble.** A buyer pays from 8% under the Street's value to 22% over it in ordinary times, less in a recession, and the
+  CFO's range shows which. New stock from a spin-off opens about 20% under what the unit is worth, give or take 10%, because holders who
+  never chose it sell, and splitting costs 4% of the unit's sales.
+- **Conglomerate discount:** 4% in good times, much smaller in a recession. Fewer units win part of it back.
 - The last unit can't leave, and only one can be part-listed at a time. A unit that left takes its people and programs along.
 
 ## 8. CEO skills (carry across your career)
@@ -741,8 +744,9 @@ you see include it. Replays are exact.
     bond and its due date, and the dividend.
   - Games saved before M5 keep all their debt floating, so they play on as they were.
 - **Heavy debt (as built, `nextPricedLeverage` in `engine/street.ts`, `debtGrowthDrag` in `engine/accounting.ts`):** past 1.75x net
-  debt/EBITDA the multiple falls, and rivals with cash out-invest you: 2.5% less growth a year for each turn above, in expansions and
-  recoveries. The Street is slow to notice new debt (2% of the gap a quarter) and slow to forgive it, so much of the bill lands on the
+  debt/EBITDA the multiple falls. Past 1.25x, rivals with cash out-invest you: 2.1% less growth a year for each turn above, in expansions and
+  recoveries. **In a market slump investors run from debt first** (`slumpFear`): past 1x, each turn costs 0.8 of a turn of EV/EBITDA when the
+  market is 10% under its usual level, and it comes back with the market. The Street is slow to notice new debt (2% of the gap a quarter) and slow to forgive it, so much of the bill lands on the
   next CEO. Anything past 3.5x is priced at once. Lenders block buybacks above 2.4x.
 - **Activists:** appear when the stock lags and cash sits idle. They push for spin-offs, buybacks or board seats. Proxy fights are a mini-game.
 - **Inbound takeover bids:** accept, reject or find a white knight.

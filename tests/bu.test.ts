@@ -219,8 +219,10 @@ describe('unit postures', () => {
 
   it('Harvest does the reverse', () => {
     const x = run('harvest');
-    expect(gap(x, 3, eps)).toBeGreaterThan(0.03);
-    expect(gap(x, 19, eps)).toBeLessThan(gap(x, 3, eps));
+    // Of the games' EPS together: a slump can leave one of them with a loss, which has no percentage.
+    const share = (q: number) => dollars(x, q) / (sum(base.map((s) => eps(s, q))) / base.length);
+    expect(share(3)).toBeGreaterThan(0.03);
+    expect(share(19)).toBeLessThan(share(3));
     expect(gap(x, 19, revenue)).toBeLessThan(-0.05);
   });
 

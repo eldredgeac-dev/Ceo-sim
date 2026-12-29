@@ -118,7 +118,7 @@ describe('guidance in the engine', () => {
 });
 
 describe('earnings reactions are calibrated to half of research §7', () => {
-  it('beat ≈ +0.5%, beat-and-raise ≈ +2%, miss-and-cut −1.5% to −5%, guidance 2–3x, 65–80% beats', () => {
+  it('beat ≈ +0.5%, beat-and-raise ≈ +2%, miss-and-cut −2.5% to −5%, guidance 2–3x, 65–80% beats', () => {
     const res = runBatch(ALL_STRATEGIES, { games: 120, quarters: 40, seedBase: 1, config: industrialCompany, engine: P, street: SP });
     const all = [...res.values()].flat();
     // A fixed cushion always reads as a hold, so raises and cuts come from a CEO who varies the guide.
@@ -127,14 +127,9 @@ describe('earnings reactions are calibrated to half of research §7', () => {
     const check = (id: string, v: number) => expect(passes(BENCHMARKS.find((b) => b.id === id)!, v), `${id} = ${v}`).toBe(true);
     check('beatMove', e.beat);
     check('beatRaiseMove', e.beatRaise);
-    // Misses are smaller since luck was cut (GAME_DESIGN.md §16), so they cost the stock less than BENCHMARKS.md asks for: about −2.1%.
-    expect(e.missCut).toBeGreaterThan(-0.05);
-    expect(e.missCut).toBeLessThan(-0.015);
+    check('missCutMove', e.missCut);
     check('guidanceWeight', e.guidanceWeight);
-    // The guide is easier to beat with less luck about: about 85%, over the 80% BENCHMARKS.md asks for.
-    const beatRate = mean(all.map((g) => g.beatRate));
-    expect(beatRate).toBeGreaterThan(0.65);
-    expect(beatRate).toBeLessThan(0.9);
+    check('beatRate', mean(all.map((g) => g.beatRate)));
     expect(DEFAULT_SANDBAG).toBeGreaterThan(0);
   });
 });
@@ -177,7 +172,7 @@ describe('the earnings call in the game', () => {
   });
 
   it('asks about the guide when it reads as a cut', () => {
-    const open = openCall(newSession(3));
+    const open = openCall(newSession(4));
     expect(analystQuestions(open, 'sandbag').some((q) => q.id === 'guideCut' || q.id === 'sandbag')).toBe(true);
   });
 

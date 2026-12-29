@@ -146,6 +146,9 @@ export interface EngineParams {
   junkStart: number;
   junkSpread: number;
   /** Net debt / EBITDA above which rivals with cash out-invest a company in the calm years. */
+  /** Shared booms and slumps in demand (`economySwing`): the size of a quarter's surprise, and how strongly orders follow the market's mood. */
+  economyVol: number;
+  economyTrend: number;
   debtDragStart: number;
   debtDrag: number; // annual volume growth lost per turn of leverage above the start
   maxLeverageForBuybacks: number; // net debt / EBITDA covenant on buybacks
@@ -216,6 +219,9 @@ export interface StreetParams {
   /** Share of a re-rating by a big move (a dividend change, a rating change) still there a quarter later. */
   ratingPersistence: number;
   idioVol: number; // quarterly idiosyncratic sentiment s.d.
+  /** In a market slump: turns of EV/EBITDA lost for each turn of debt above `slumpFearStart`, per 100% the market is under its usual level. */
+  slumpFear: number;
+  slumpFearStart: number;
   marketVol: number; // quarterly market-wide multiple s.d. (log)
   marketPersistence: number;
   sandbagTolerance: number; // average beat above which the Street discounts the multiple

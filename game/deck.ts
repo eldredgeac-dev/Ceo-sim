@@ -444,7 +444,7 @@ export function cashSlide(s: Session): CashSlide {
 export interface OutlookSlide {
   title: string;
   guide: GuideTrack | null;
-  goals: { id: string; label: string; now: string; bar: string; aim: string; read: 'ahead' | 'on' | 'short' | 'behind'; focus: boolean; eased: boolean }[];
+  goals: { id: string; label: string; now: string; bar: string; aim: string; read: 'ahead' | 'on' | 'short' | 'behind'; focus: boolean; eased: boolean; boosted: boolean }[];
   /** The year is over, so `now` is the whole of it. */
   done: boolean;
 }
@@ -456,7 +456,7 @@ export function outlookSlide(s: Session): OutlookSlide {
     const [now, bar] = [goalText(r.goal.id, r.now), goalText(r.goal.id, r.bar)];
     // The board lets a near miss go. The slide still says it is one.
     const read: 'ahead' | 'on' | 'short' | 'behind' = r.read === 'on' && r.gap < 0 && now !== bar ? 'short' : r.read;
-    return { id: r.goal.id, label: GOAL_LABEL[r.goal.id], now, bar, aim: goalText(r.goal.id, r.goal.aim), read, focus: !!r.goal.focus, eased: !!r.eased };
+    return { id: r.goal.id, label: GOAL_LABEL[r.goal.id], now, bar, aim: goalText(r.goal.id, r.goal.aim), read, focus: !!r.goal.focus, eased: !!r.eased, boosted: !!r.boosted };
   });
   const close = goals.some((g) => g.read === 'short');
   const behind = goals.filter((g) => g.read === 'behind');

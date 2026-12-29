@@ -10,7 +10,7 @@ import { clamp, mean } from '../engine/metrics';
 import type { PeriodPoint, QuarterRecord } from '../engine/types';
 import { dollars, money, pct, pctDelta, quarterShort } from './format';
 import { storyOf, parLeft } from './origins';
-import { epsOf, growthOf, marginOf, shortfall, type Shortfall } from './industry';
+import { epsOf, growthOf, industryYear, marginOf, shortfall, type Shortfall } from './industry';
 import { rivalTsr, type RivalState } from './rivals';
 import { forecast, startNextQuarter, type Session } from './session';
 import { restOfYear, type GuideResult } from './yearguide';
@@ -224,7 +224,7 @@ export function setAsk(s: Session, id: GoalId, ask: Ask): Session {
   return { ...s, goalAsks: { ...s.goalAsks, [id]: ask } };
 }
 
-/** A goal after what the industry lost comes off it. */
+/** A goal after what the industry lost comes off it, or what it gained goes on. */
 export function forgiven(id: GoalId, bar: number, x: Shortfall): number {
   switch (id) {
     case 'sales':
@@ -247,6 +247,8 @@ export interface GoalRow {
   bar: number;
   /** What was taken off for the industry's bad year, in words. */
   eased?: string;
+  /** What was added for the industry's boom, in words. */
+  boosted?: string;
   read: 'ahead' | 'on' | 'behind';
   /** How far ahead (+) or behind (−), from −1 to 1. */
   gap: number;
@@ -268,7 +270,7 @@ const rowOf = (g: Goal, bar0: number, now: number, x: Shortfall): GoalRow => {
   const bar = forgiven(g.id, bar0, x);
   const gap = clamp((LOWER(g.id) ? bar - now : now - bar) / SCALE[g.id](bar), -1, 1);
   const moved = Math.abs(bar - bar0) > (g.id === 'cash' ? 5 : g.id === 'debt' ? 0.05 : g.id === 'eps' ? 0.01 : 0.002);
-  return { goal: g, now, bar, gap, points: (g.focus ? FOCUS : 1) * WEIGHT[g.id] * gap, read: gap > 0.15 ? 'ahead' : gap < -0.15 ? 'behind' : 'on', ...(moved ? { eased: `eased from ${goalText(g.id, bar0)}` } : {}) };
+  return { goal: g, now, bar, gap, points: (g.focus ? FOCUS : 1) * WEIGHT[g.id] * gap, read: gap > 0.15 ? 'ahead' : gap < -0.15 ? 'behind' : 'on', ...(!moved ? {} : LOWER(g.id) === bar > bar0 ? { eased: `eased from ${goalText(g.id, bar0)}` } : { boosted: `raised from ${goalText(g.id, bar0)}: a boom for everyone` }) };
 };
 
 /** This year's goals against the year so far. Call with the quarter closed. */
@@ -276,7 +278,7 @@ export function goalRows(s: Session, goals = s.board?.goals ?? []): GoalRow[] {
   const n = ((s.quarter - 1) % 4) + 1;
   if (!goals.length || s.records.length < n) return [];
   const mine = yours(s, n);
-  const x = shortfall(s.rivals, n);
+  const x = industryYear(s.rivals, n);
   return goals.map((g) => rowOf(g, g.pace[n - 1]!, mine[g.id], x));
 }
 
@@ -361,7 +363,7 @@ function linesOf(s: Session, goals: Goal[], opening: number, guide: GuideResult 
   }
   for (const r of goalRows(s, goals)) {
     const so = n === 4 ? 'for the year' : r.goal.id === 'debt' ? 'now' : 'so far';
-    out.push({ label: GOAL_LABEL[r.goal.id], text: `${goalText(r.goal.id, r.now)} ${so}, against ${goalText(r.goal.id, r.bar)}${r.eased ? ` (${r.eased})` : n < 4 && r.goal.id !== 'debt' ? ' by now' : ''}`, points: r.points });
+    out.push({ label: GOAL_LABEL[r.goal.id], text: `${goalText(r.goal.id, r.now)} ${so}, against ${goalText(r.goal.id, r.bar)}${r.eased ?? r.boosted ? ` (${r.eased ?? r.boosted})` : n < 4 && r.goal.id !== 'debt' ? ' by now' : ''}`, points: r.points });
   }
   if (s.added?.length) {
     const recent = s.added.slice(-4);
