@@ -8,11 +8,12 @@ import { unitGoodwill } from '../engine/portfolio';
 import { youngValue } from '../engine/street';
 import { industrialCompany as COMPANY, defaultEngineParams as ENGINE, defaultStreetParams as STREET } from '../data/industrial';
 import { rdGrowthBoost } from '../engine/accounting';
-import { clamp } from '../engine/metrics';
+import { clamp, lifecycleGrowth } from '../engine/metrics';
 import type { CompanyState, Decisions, UnitPoint } from '../engine/types';
 import type { Role } from './execs';
 import { shortOf } from './units';
 import type { Policy, Session } from './session';
+import { believed, isHidden, readBy, type UnitRead } from './unitread';
 
 export type Stage = 'emerging' | 'growth' | 'mature' | 'declining';
 export type Posture = 'invest' | 'maintain' | 'harvest' | 'fix' | 'exit';
@@ -78,8 +79,15 @@ export const POSTURES: PostureDef[] = [
 ];
 export const postureDef = (id: Posture) => POSTURES.find((p) => p.id === id)!;
 
+const UNKNOWN_FIT: Partial<Record<Posture, string>> = {
+  invest: 'Pays if its market has years of growth left. If growth is about to fade, the money goes with it.',
+  harvest: 'Pays if growth is going anyway. If it isn’t, you give up sales you won’t get back.',
+  fix: 'Pays if the thin margin comes from high costs you can cut. If customers simply won’t pay more, you pay the charge for little.',
+};
 /** What Invest or Harvest does in a unit at this stage: the same posture pays in one unit and costs in another. `won` is the margin earlier postures added. */
-export function postureFit(id: Posture, stage: Stage, won = 0): { good: boolean; text: string } | null {
+export function postureFit(id: Posture, stage: Stage, won = 0, known = true): { good?: boolean; text: string } | null {
+  // Nobody knows how a unit you have only just met will take it: say what the posture does, not whether it is right.
+  if (!known) return UNKNOWN_FIT[id] ? { text: UNKNOWN_FIT[id] } : null;
   if (id !== 'invest' && id !== 'harvest') return null;
   const def = postureDef(id);
   const pt = (x: number) => { const n = Number(Math.abs(x * 100).toFixed(1)); return `${n} ${n === 1 ? 'pt' : 'pts'}`; };
@@ -144,7 +152,7 @@ export function underlyingGrowth(state: CompanyState, id: string): number {
   const i = state.config.units.findIndex((u) => u.id === id);
   const uc = state.config.units[i]!;
   const u = state.units[i]!;
-  const lifecycle = uc.matureGrowth + uc.lifecycleGrowthPremium * Math.exp(-(state.quarter - (uc.launched ?? 0)) / uc.lifecycleDecayQuarters);
+  const lifecycle = lifecycleGrowth(uc, state.quarter);
   // One good or bad year doesn't make a stage: only half of the current drift counts.
   return lifecycle + 0.5 * u.trendDrift + rdGrowthBoost(u.capability, uc.rdRatio, ENGINE) - ENGINE.healthGrowthPenalty * (1 - u.health);
 }
@@ -284,7 +292,7 @@ export function marginGoal(state: CompanyState, id: string, posture: Posture, st
   const def = postureDef(posture);
   if (posture !== 'fix') return def.margin[stage];
   const margin = ttmUnit(state, id, 'ebitda') / Math.max(1e-9, ttmUnit(state, id, 'revenue'));
-  return def.margin[stage] + FIX_GAP_SHARE * clamp(FIX_TARGET_MARGIN - margin, 0, 0.1);
+  return def.margin[stage] + (state.config.units.find((u) => u.id === id)?.fixable ?? FIX_GAP_SHARE) * clamp(FIX_TARGET_MARGIN - margin, 0, 0.1);
 }
 
 /**
@@ -304,7 +312,8 @@ export function applyBook(book: BuBook, state: CompanyState, d: Decisions, quart
     }
     const def = postureDef(b.posture);
     const lift = lifts[u.id] ?? { trend: 0, margin: 0 };
-    const trendGoal = def.trend[b.stage] + lift.trend;
+    const uses = b.posture === 'invest' ? (state.config.units.find((x) => x.id === u.id)?.appetite ?? 1) : 1;
+    const trendGoal = uses * def.trend[b.stage] + lift.trend;
     const trend = b.trend + TREND_SPEED * (trendGoal - b.trend);
     const goal = marginGoal(state, u.id, b.posture, b.stage) + lift.margin;
     // A fix aims at what is still left to fix, so it never gives back what it has won.
@@ -349,8 +358,43 @@ export function budgetShift(state: CompanyState, policy: Policy, id: string, pos
   };
 }
 
-/** What the textbook says about a unit, and which exec says it. A starting point, not the answer. */
-export function buAdvice(s: Session, id: string): { who: Role; posture: Posture; text: string } {
+/** What the COO and the CTO make of a unit's margin and growth, right or wrong. */
+export const teamRead = (s: Session, id: string): UnitRead => readBy(s.seed, s.state, s.state.config.units.find((u) => u.id === id)!, { growth: s.team.seats.cto, margin: s.team.seats.coo });
+/** The session with the company as your team sees it, for forecasts that shouldn't give away what nobody knows. */
+export const asRead = (s: Session): Session => ({ ...s, state: believed(s.state, (uc) => teamRead(s, uc.id)) });
+
+const READS: Record<'badlyRun' | 'lasting' | 'fat' | 'fading' | 'rising' | 'stuck' | 'noGrowth' | 'steady', [string, string, string]> = {
+  badlyRun: ['The margin is thin because we run it badly. That we can repair.', 'Too many layers, too many small plants. The thin margin is our own doing, so we can undo it.', 'It spends like a business twice its size. Clean that up and it earns a normal margin.'],
+  lasting: ['This growth has years left in it. I’d put money behind it.', 'Customers keep coming back with bigger problems for us to solve. There’s a long road here.', 'We’ve barely started in this market. The growth will last.'],
+  fat: ['The margin looks fine, but there is fat in the costs. I’d go after it.', 'It could earn more than it does. Nobody has looked hard at its costs in years.', 'Good business, sloppy spending. There’s money lying on the floor.'],
+  fading: ['Enjoy the growth while it’s here. I don’t see what replaces it.', 'The easy customers are taken. I expect growth to slow, whatever we spend.', 'This is the top. The lab has nothing that keeps the growth going.'],
+  rising: ['It looks tired, but something is moving here. Don’t starve it now.', 'The numbers look dull. The order talks don’t. Give it time.', 'I hear new interest from customers. I’d keep the lights on and see.'],
+  stuck: ['Customers won’t pay more, and the costs are already lean. I can’t fix that.', 'I’ve been through the costs. There’s nothing left to cut, only low prices.', 'It’s a tough market with cheap rivals. A turnaround would cost a lot and change little.'],
+  noGrowth: ['I don’t see growth coming back here. It earns good money, so I’d take it.', 'It’s a cash business now. More spending won’t make it anything else.', 'The market is full. Every dollar we put in comes back smaller.'],
+  steady: ['It earns its keep and holds its place. I’d leave the budgets alone.', 'Nothing broken, nothing booming. Let it do its job.', 'Solid. I’d watch the margin and otherwise leave it be.'],
+};
+/** What someone who reads a unit this way would do with it, and why. */
+function readAdvice(s: Session, id: string, r: UnitRead): { who: Role; posture: Posture; text: string } {
+  const b = buStats(s.state).find((x) => x.id === id)!;
+  const stage = stageNow(s, id);
+  const thin = b.ebitdaMargin < STREET.partsReferenceMargin - 0.03;
+  const growing = stage === 'growth' || stage === 'emerging';
+  // Three ways to say each thing, so two groups never get the same line, and two companies rarely do.
+  const nth = (s.state.config.units.findIndex((u) => u.id === id) + s.state.config.name.length) % 3;
+  const say = (who: Role, posture: Posture, lines: [string, string, string]) => ({ who, posture, text: lines[nth]! });
+  const fat = r.fixable && s.book[id]!.margin <= 0.01;
+  if (fat && thin) return say('coo', 'fix', READS.badlyRun);
+  if (growing && r.growth !== 'fading') return say('cto', 'invest', READS.lasting);
+  if (fat) return say('coo', 'fix', READS.fat);
+  if (growing) return say('cto', 'harvest', READS.fading);
+  if (r.growth === 'rising') return say('cto', 'maintain', READS.rising);
+  if (thin) return say('coo', 'harvest', READS.stuck);
+  if (stage === 'declining' || r.growth === 'fading') return say('cfo', 'harvest', READS.noGrowth);
+  return say('coo', 'maintain', READS.steady);
+}
+
+/** What the textbook says about a unit, and which exec says it. A starting point, not the answer. `read` gives someone else's view of it. */
+export function buAdvice(s: Session, id: string, read?: UnitRead): { who: Role; posture: Posture; text: string } {
   const b = buStats(s.state).find((x) => x.id === id)!;
   const book = s.book[id]!;
   const stage = stageNow(s, id);
@@ -361,6 +405,7 @@ export function buAdvice(s: Session, id: string): { who: Role; posture: Posture;
   const launched = s.state.config.units.find((u) => u.id === id)?.launched;
   if (launched !== undefined && s.quarter - launched < 12)
     return { who: 'cto', posture: 'invest', text: 'It loses money because it’s young, not because it’s broken. This is when a push counts most.' };
+  if (isHidden(s.state.config.units.find((u) => u.id === id))) return readAdvice(s, id, read ?? teamRead(s, id));
   const fixed = book.margin > 0.01;
   if (b.ebitdaMargin < STREET.partsReferenceMargin - 0.03 && !fixed)
     return {

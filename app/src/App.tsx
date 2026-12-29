@@ -33,10 +33,13 @@ import { Hire, TeamTab } from './screens/Team';
 import { Markets } from './screens/Markets';
 import { setBets } from '../../game/session';
 import { Start, TenureReview } from './screens/StartEnd';
+import { Offer } from './screens/Offer';
+import { nextOffer } from '../../game/origins';
 
 type View =
   | { kind: 'loading' }
   | { kind: 'start' }
+  | { kind: 'offer' }
   | { kind: 'main'; tab: Tab }
   | { kind: 'decision'; cardId: string; from: Tab }
   | { kind: 'strategy'; from: Tab }
@@ -84,6 +87,8 @@ export function App() {
   const [saved, setSaved] = useState<Session | null>(null);
   const [view, setView] = useState<View>({ kind: 'loading' });
   const latest = useRef<Session | null>(null);
+  /** The job on offer: nothing is saved until you take it. */
+  const [offer, setOffer] = useState<Session | null>(null);
 
   useEffect(() => {
     hot()?.snapshot?.(() => ({ save: latest.current ? serialize(latest.current) : undefined }));
@@ -113,6 +118,26 @@ export function App() {
 
   if (view.kind === 'loading') return <div className="screen" aria-busy="true" />;
 
+  if (view.kind === 'offer' && offer) {
+    return (
+      <div className="screen">
+        <Offer
+          session={offer}
+          onBack={() => go({ kind: 'start' })}
+          onAnother={() => {
+            setOffer(newCareer(nextOffer(offer.seed)));
+            window.scrollTo(0, 0);
+          }}
+          onAccept={() => {
+            update(offer);
+            setOffer(null);
+            go({ kind: 'main', tab: 'briefing' });
+          }}
+        />
+      </div>
+    );
+  }
+
   if (view.kind === 'start' || !session) {
     return (
       <div className="screen">
@@ -124,9 +149,8 @@ export function App() {
             go(resumeView(saved));
           }}
           onNew={() => {
-            const s = newCareer(freshSeed());
-            update(s);
-            go({ kind: 'main', tab: 'briefing' });
+            setOffer(newCareer(freshSeed()));
+            go({ kind: 'offer' });
           }}
         />
       </div>

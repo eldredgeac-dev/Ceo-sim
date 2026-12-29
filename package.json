@@ -12,6 +12,7 @@
     "e2e": "playwright test --trace off",
     "typecheck": "tsc --noEmit && tsc --noEmit -p app/tsconfig.json",
     "balance": "tsx bots/run.ts",
+    "starts": "tsx bots/starts-run.ts",
     "balance:quick": "node tools/balance-quick.mjs",
     "check": "node tools/check.mjs",
     "shots": "node tools/shots.mjs"

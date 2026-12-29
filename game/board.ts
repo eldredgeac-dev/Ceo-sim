@@ -9,6 +9,7 @@
 import { clamp, mean } from '../engine/metrics';
 import type { PeriodPoint, QuarterRecord } from '../engine/types';
 import { dollars, money, pct, pctDelta, quarterShort } from './format';
+import { storyOf, parLeft } from './origins';
 import { epsOf, growthOf, marginOf, shortfall, type Shortfall } from './industry';
 import { rivalTsr, type RivalState } from './rivals';
 import { forecast, startNextQuarter, type Session } from './session';
@@ -24,6 +25,8 @@ export interface Goal {
   /** Where the year to date should stand after each quarter on the way there. */
   pace: number[];
   ask: Ask;
+  /** What the board hired you for: it counts for more this year. */
+  focus?: true;
 }
 
 export type Stage = 'fine' | 'warned' | 'probation' | 'fired';
@@ -149,7 +152,10 @@ const ROUND: Record<GoalId, number> = { sales: 0.005, margin: 0.001, eps: 0.01, 
 const tidy = (id: GoalId, x: number) => Math.round(x / ROUND[id]) * ROUND[id];
 
 /** Whether the board asks about debt or about cash this year. */
-const moneyGoal = (s: Session): GoalId => ((s.records.at(-1)?.netDebtToEbitda ?? s.state.street.valuation.leverage) > 1.3 ? 'debt' : 'cash');
+const moneyGoal = (s: Session): GoalId => (hiredFor(s) ? storyOf(s.start!.origin!.story).money : (s.records.at(-1)?.netDebtToEbitda ?? s.state.street.valuation.leverage) > 1.3 ? 'debt' : 'cash');
+
+/** The goal the board hired you for: the first year at the company your career starts at. */
+export const hiredFor = (s: Session): GoalId | null => (s.start?.origin && s.quarter < 4 ? storyOf(s.start.origin.story).focus : null);
 
 /** The goals on the table this year, with each one's ask. Half your own plan, half what a good year looks like. */
 export function goalDraft(s: Session, asks: Partial<Record<GoalId, Ask>> = s.goalAsks ?? {}): Goal[] {
@@ -167,12 +173,13 @@ export function goalDraft(s: Session, asks: Partial<Record<GoalId, Ask>> = s.goa
   const best = { margin: Math.max(...years.map(marginOf)), eps: Math.max(...years.map(epsOf)) };
   const last = { margin: 0.5 * (marginOf(ago) + best.margin), eps: 0.5 * (epsOf(ago) + best.eps) };
   const base: Read = {
-    sales: clamp(half(end.sales, BAR.sales), -0.06, 0.09),
+    sales: clamp(half(end.sales, BAR.sales + (s.start?.origin?.growth ?? 0)), -0.06, 0.09),
     margin: half(end.margin, last.margin + BAR.margin),
     eps: Math.max(0.2, half(end.eps, BAR.eps * last.eps)),
     debt: Math.max(0.3, half(end.debt, Math.min(opening, 2.5))),
     cash: Math.max(50, half(end.cash, 0.85 * Math.max(0.2, last.eps) * s.state.sharesOutstanding)),
   };
+  const focus = hiredFor(s);
   return (['sales', 'margin', 'eps', moneyGoal(s)] as GoalId[]).map((id) => {
     const ask = asks[id] ?? 'agree';
     const agreed = tidy(id, base[id]);
@@ -185,7 +192,7 @@ export function goalDraft(s: Session, asks: Partial<Record<GoalId, Ask>> = s.goa
       if (id === 'debt') return x.debt + (aim - end.debt) * n;
       return x[id] + (aim - end[id]);
     });
-    return { id, aim, pace, ask };
+    return { id, aim, pace, ask, ...(id === focus ? { focus: true as const } : {}) };
   });
 }
 export function setAsk(s: Session, id: GoalId, ask: Ask): Session {
@@ -230,12 +237,14 @@ const SCALE: Record<GoalId, (bar: number) => number> = {
   cash: (b) => Math.max(80, 0.4 * Math.abs(b)),
 };
 const WEIGHT: Record<GoalId, number> = { sales: 2.5, margin: 2.5, eps: 5, debt: 2, cash: 2 };
+/** What they hired you for counts for this much more in your first year. */
+const FOCUS = 1.6;
 
 const rowOf = (g: Goal, bar0: number, now: number, x: Shortfall): GoalRow => {
   const bar = forgiven(g.id, bar0, x);
   const gap = clamp((LOWER(g.id) ? bar - now : now - bar) / SCALE[g.id](bar), -1, 1);
   const moved = Math.abs(bar - bar0) > (g.id === 'cash' ? 5 : g.id === 'debt' ? 0.05 : g.id === 'eps' ? 0.01 : 0.002);
-  return { goal: g, now, bar, gap, points: WEIGHT[g.id] * gap, read: gap > 0.15 ? 'ahead' : gap < -0.15 ? 'behind' : 'on', ...(moved ? { eased: `eased from ${goalText(g.id, bar0)}` } : {}) };
+  return { goal: g, now, bar, gap, points: (g.focus ? FOCUS : 1) * WEIGHT[g.id] * gap, read: gap > 0.15 ? 'ahead' : gap < -0.15 ? 'behind' : 'on', ...(moved ? { eased: `eased from ${goalText(g.id, bar0)}` } : {}) };
 };
 
 /** This year's goals against the year so far. Call with the quarter closed. */
@@ -303,12 +312,13 @@ export function probationRow(s: Session, p = s.board?.probation): { now: number 
 // ------------------------------------------------------------------ the quarter in the boardroom
 
 /** Your stock's last two years (or since you joined) against the rivals' average, dividends included, in points a year. One year is mostly luck. */
-function stockGap(s: Session): { gap: number; quarters: number } {
+function stockGap(s: Session): { gap: number; quarters: number; allowed: number } {
   const n = Math.min(STOCK_QUARTERS, s.quarter);
   const you = s.records.slice(-n).reduce((a, r) => a * (1 + r.totalReturn), 1);
   const them = mean(s.rivals.map((r: RivalState) => rivalTsr(r, r.prices.length - 1) / rivalTsr(r, r.prices.length - 1 - n)));
   const yearly = (x: number) => (n > 4 ? Math.pow(x, 4 / n) : x);
-  return { gap: s.rivals.length ? yearly(you) - yearly(them) : 0, quarters: n };
+  const allowed = parLeft(s.start?.origin, s.quarter - n, s.quarter);
+  return { gap: s.rivals.length ? yearly(you) - yearly(them) - allowed : 0, quarters: n, allowed };
 }
 
 function signedPts(x: number): string {
@@ -331,7 +341,7 @@ function linesOf(s: Session, goals: Goal[], opening: number, guide: GuideResult 
   }
   const st = stockGap(s);
   // One quarter's stock says little about a CEO.
-  out.push({ label: 'Your stock', text: `${signedPts(st.gap)} ${st.quarters > 4 ? `a year, over ${st.quarters === 8 ? 'two years' : `${st.quarters} quarters`}` : `over ${st.quarters === 4 ? 'a year' : st.quarters === 1 ? 'the quarter' : `${st.quarters} quarters`}`}`, points: clamp(25 * st.gap, -5, 4) * Math.min(1, (st.quarters + 1) / 8) });
+  out.push({ label: 'Your stock', text: `${signedPts(st.gap + st.allowed)} ${st.quarters > 4 ? `a year, over ${st.quarters === 8 ? 'two years' : `${st.quarters} quarters`}` : `over ${st.quarters === 4 ? 'a year' : st.quarters === 1 ? 'the quarter' : `${st.quarters} quarters`}`}${Math.round(100 * st.allowed) ? `. They expected ${Math.abs(Math.round(100 * st.allowed))} point${Math.abs(Math.round(100 * st.allowed)) === 1 ? '' : 's'} ${st.allowed > 0 ? 'better' : 'worse'} from this company` : ''}`, points: clamp(25 * st.gap, -5, 4) * Math.min(1, (st.quarters + 1) / 8) });
   const r = s.records.at(-1)!;
   if (r.surprise < -0.01) {
     const misses = s.records.slice(-4).filter((x) => x.surprise < -0.01).length;

@@ -131,6 +131,29 @@ Checked by hand with `playGame({ length: 40 })` and `playCareer` when the career
 years, median edge +2 to +4 pts/yr (measured +3.2, 180 games); staying put or taking every offer never beats the other clearly on
 career score (53 against 49, 90 games each); autopilot careers end behind the rivals.
 
+## Starting companies
+
+What `npm run starts` measures for the companies careers start at (GAME_DESIGN.md §4.1): 40 first contracts a story and player, 2 minutes. Points are
+stock return a year. The **judged edge** is the edge over the rivals less the company's allowance. Each story's edge is good to about ±2 to 4 points.
+
+| Metric | Target | Measured |
+|---|---|---|
+| How often one set of postures is the best (160 starts, 64 sets, 4 years) | ≤ 33% | 12% |
+| Careful play fired within the first contract, all stories | ≤ 12% | 13% |
+| Points a year: right set each time / team's advice / best single plan | advice beats the single plan | 6.8 / 6.0 / 5.6 |
+
+| Story | Careful: edge over rivals | Of that, the company | Careful: judged edge | Fired | Autopilot: judged edge | Fired |
+|---|---|---|---|---|---|---|
+| A fallen star | 7.9 | 6.0 | 1.9 | 15% | -1.4 | 13% |
+| The deal that went too far | 3.0 | 2.3 | 0.6 | 23% | -5.0 | 18% |
+| A sleepy cash machine | 2.8 | -0.8 | 3.5 | 18% | -1.3 | 13% |
+| All growth, little profit | 10.8 | 2.5 | 8.3 | 15% | 4.0 | 8% |
+| Two companies in one | 9.4 | 1.5 | 7.9 | 13% | 2.0 | 10% |
+| The founder has left the building | -2.1 | -2.3 | 0.2 | 10% | -2.2 | 15% |
+| Cut to the bone | -1.7 | -2.9 | 1.2 | 10% | -5.3 | 15% |
+| Priced for perfection | 2.7 | -2.8 | 5.5 | 5% | -1.4 | 5% |
+| All | 4.1 | 0.5 | 3.7 | 13% | -1.3 | 12% |
+
 ## M&A and spin-offs
 
 What the deal and exit rules in `game/mna.ts`, `game/exits.ts` and `data/industrial.ts` are set from. `tests/mna.test.ts`

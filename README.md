@@ -34,7 +34,7 @@ The detail is on the Company tab: **what drove growth** (`engine/bridge.ts`, `ap
 
 **Workforce** (`game/workforce.ts`, `app/src/screens/Plan.tsx`): one people plan a year (raise, bonus, equity pool, culture), drafted and run by the HR chief; it comes to you only when something needs you. It moves morale, attrition and talent for the whole company. Equity grants hold people but add stock-based comp and dilution, and lose their hold when underwater. People cards (`game/events3.ts`) react to all of it.
 
-**Career** (`game/career.ts`, `app/src/screens/Career.tsx`): ten years over several contracts. The board can fire you in any quarter or renew you, rivals offer you their top job, and it all ends in one score and a résumé. Each job is a session of its own that can start from a rival's company (`SessionOptions.start`).
+**Career** (`game/career.ts`, `app/src/screens/Career.tsx`): ten years over several contracts. Each career starts at a different company with a story of its own (`game/origins.ts`, `app/src/screens/Offer.tsx`), and you are judged on what that company could do. The board can fire you in any quarter or renew you, rivals offer you their top job, and it all ends in one score and a résumé. Each job is a session of its own that can start from a rival's company (`SessionOptions.start`).
 
 **Executive team** (`game/execs.ts`, `game/forecasts.ts`, `app/src/screens/Team.tsx`, M4): six execs (CFO, COO, CTO, CMO, General Counsel, CHRO), inherited at mixed quality, each with one overall rating (OVR) for the job, built from seven skills (`game/skills.ts`) and seen as a range, an age and a potential (`game/growth.ts`), traits, pay and loyalty. Four up-and-comers sit on the bench (`game/bench.ts`). Every forecast on a card is a range from the exec whose area it is, with their confidence; weak execs guess wide and lean the way their traits pull, and only a strong enough exec sees the hidden risks. On situations, part of the outcome is hidden from every exec, so ranges are wider and overlap. Each card shows one or two recommendations that can disagree; overruling execs costs loyalty, and rivals make offers to your best and unhappiest people (`game/raids.ts`). A group president runs each business (`game/presidents.ts`). The Team tab hires from a market of three candidates per seat, sometimes with a fourth from a rival (a hire takes a quarter; firing costs severance and a stock reaction, a CFO's most), grants retention and settles clashes (one at a time; the CHRO splits one you ignore for 2 quarters). Undecided cards go to the lead exec on autopilot, so autopilot is only as good as the team. After each quarter, "Your decisions at work" shows each exec's forecast against what happened.
 
@@ -83,6 +83,8 @@ game/     the playable session on top of the engine (no DOM)
   markets.ts       ten end markets, their orders, and your yearly bets (numbers in data/markets.ts)
   raids.ts         rivals' offers to your leaders, and how they end
   career.ts        contracts, job offers, being fired, taking over a rival, the career score
+  origins.ts       the company a career starts at, dealt from the seed, and what is fair to expect of it
+  unitread.ts      what your leaders make of a unit's prospects, right or wrong
   length.ts        how many quarters a job runs
   bu.ts            business units: stats, lifecycle stage, postures and the annual review
   results.ts       the last two results screens: the business, then what each choice did
@@ -114,8 +116,9 @@ game/     the playable session on top of the engine (no DOM)
   chart.ts         daily price path that lands on each quarter-end price
   explain.ts       earnings-call numbers, move labels and the one-line story
 app/      React + TypeScript + Vite PWA (phone-first)
-data/     industrial company (3 BUs), the new-business ideas (ventures.ts) and all tuning parameters
+data/     industrial company (3 BUs), the eight starting stories (stories.ts), the new-business ideas (ventures.ts) and all tuning parameters
 bots/     4 engine strategies + 2 lever probes, batch harness, benchmarks check, balance report;
+          starts.ts, starts-run.ts: how the starting companies play out, story by story (npm run starts);
           players.ts: game-level players (deliberate, autopilot, random, fixed positions, simple rules,
           fixed workforce and capital plans, hiring strategies, unit postures)
 tests/    unit tests: accounting identities, engine levers, attribution, game session, chart, core pass 2, M2 call,
@@ -140,6 +143,7 @@ npm run build        # static build in dist/ (relative paths: any static host wo
 npm test             # unit tests
 npm run e2e          # Playwright phone tests (builds and serves the app)
 npm run typecheck
+npm run starts       # how careful play and autopilot do at each kind of starting company, 2 min
 npm run balance      # 1,000 ten-year games per strategy -> reports/m0-balance-report.md
 ```
 

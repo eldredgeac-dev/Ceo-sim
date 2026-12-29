@@ -15,6 +15,7 @@ import { hashOf, inheritedTeam, ROLES, type Exec, type Role, type Team } from '.
 import { money, pct, pctDelta } from './format';
 import type { Stage } from './board';
 import { lengthOf } from './length';
+import { originFor, parLeft, type Origin } from './origins';
 import { inheritedPresidents } from './presidents';
 import { rivalTsr, type RivalState } from './rivals';
 import { newSession, startNextQuarter, type Session, type StartState } from './session';
@@ -46,6 +47,8 @@ export interface Job {
   /** What $1 with you became, and with the rivals. */
   you: number;
   peers: number;
+  /** Points a year the company itself was expected to add (the first job only). */
+  par?: number;
   end: JobEnd;
   /** Your best and worst decision there. */
   best?: { title: string; value: number };
@@ -103,12 +106,15 @@ const edgeOf = (you: number, peers: number, quarters: number) => {
 };
 
 /** The whole career as one investment: $1 that followed you from job to job, and $1 in the rivals. */
-export function careerReturn(s: Session): { you: number; peers: number; edge: number; quarters: number } {
+export function careerReturn(s: Session): { you: number; peers: number; edge: number; quarters: number; allowed: number } {
   const jobs = s.career?.jobs ?? [];
   const you = jobs.reduce((a, j) => a * j.you, 1) * yours(s, 0);
   const peers = jobs.reduce((a, j) => a * j.peers, 1) * theirs(s, 0);
   const quarters = (s.career?.before ?? 0) + s.quarter;
-  return { you, peers, edge: edgeOf(you, peers, quarters), quarters };
+  // The head start or handicap of the company you began at comes off, spread over the whole career.
+  const here = 100 * parLeft(s.start?.origin, 0, s.quarter);
+  const allowed = (jobs.reduce((a, j) => a + (j.par ?? 0) * j.quarters, 0) + here * Math.max(4, s.quarter)) / Math.max(4, quarters);
+  return { you, peers, edge: edgeOf(you, peers, quarters) - allowed, quarters, allowed };
 }
 
 /** What other boards think of you, 0 to 100. */
@@ -244,10 +250,10 @@ export function paidOut(s: Session, vests: boolean): number {
 /** What the stock you'd forfeit by leaving today is worth ($M). */
 export const unvested = (s: Session): number => grantValue(s.career!.contract) * yours(s, s.career!.contract.from);
 
-/** Start a career: ten years, beginning at the opening company. */
-export function newCareer(seed: number): Session {
-  const s = newSession(seed, undefined, { length: CAREER_QUARTERS });
-  return { ...s, career: { before: 0, companyId: 'mcax', contract: package_(s.state, 0, FIRST_CONTRACT, 40), jobs: [], earned: 0, renewed: 0, fired: 0, quit: 0, hits: 0, misses: 0 } };
+/** Start a career: ten years, beginning at the company this seed deals you (origins.ts). */
+export function newCareer(seed: number, start: StartState & { origin: Origin } = originFor(seed)): Session {
+  const s = newSession(seed, undefined, { length: CAREER_QUARTERS, start });
+  return { ...s, career: { before: 0, companyId: start.origin.home, contract: package_(s.state, 0, FIRST_CONTRACT, 40), jobs: [], earned: 0, renewed: 0, fired: 0, quit: 0, hits: 0, misses: 0 } };
 }
 
 /** Stay: sign the new contract if the old one is up, and get on with the job. */
@@ -270,6 +276,7 @@ function jobOf(s: Session, end: JobEnd): Job {
     quarters: s.quarter,
     you: yours(s, 0),
     peers: theirs(s, 0),
+    ...(s.start?.origin ? { par: 100 * parLeft(s.start.origin, 0, s.quarter) } : {}),
     end,
     ...(best && best.value > 0.005 ? { best: { title: best.title, value: best.value } } : {}),
     ...(worst && worst.value < -0.005 ? { worst: { title: worst.title, value: worst.value } } : {}),
@@ -305,7 +312,7 @@ export function handOver(state: CompanyState): CompanyState {
     units: state.units.map((u) => ({ ...u, marginDrift: 0 })),
     config: {
       ...state.config,
-      units: state.config.units.map((u, i) => ({ ...u, grossMargin: u.grossMargin + state.units[i]!.marginDrift, ...(u.launched !== undefined ? { launched: u.launched - q } : { lifecycleGrowthPremium: u.lifecycleGrowthPremium * Math.exp(-q / u.lifecycleDecayQuarters) }) })),
+      units: state.config.units.map((u, i) => ({ ...u, ...(u.turns ? { turns: u.turns.map((t) => ({ ...t, at: t.at - q })) } : {}), grossMargin: u.grossMargin + state.units[i]!.marginDrift, ...(u.launched !== undefined ? { launched: u.launched - q } : { lifecycleGrowthPremium: u.lifecycleGrowthPremium * Math.exp(-q / u.lifecycleDecayQuarters) }) })),
     },
   };
 }
@@ -393,6 +400,7 @@ export interface CareerView {
   earned: number;
 }
 
+const signedTenths = (x: number) => `${x >= 0 ? '+' : '−'}${Math.abs(x).toFixed(1)}`;
 const times = (n: number) => (n === 1 ? 'once' : n === 2 ? 'twice' : `${n} times`);
 
 const TITLES: [number, string][] = [
@@ -414,7 +422,7 @@ export function careerView(s: Session): CareerView {
   const trust = Math.round(100 * s.state.street.credibility);
   const pts = (x: number, lo: number, hi: number) => Math.round(clamp(x, lo, hi));
   const lines: BoardLine[] = [
-    { label: 'Return against your rivals', text: `${r.edge >= 0 ? '+' : '−'}${Math.abs(r.edge).toFixed(1)} points a year`, points: pts(2.5 * r.edge, -40, 36) },
+    { label: 'Return against your rivals', text: `${signedTenths(r.edge)} points a year${Math.abs(r.allowed) >= 0.05 ? `, after taking off ${signedTenths(r.allowed)} for the company you started at` : ''}`, points: pts(2.5 * r.edge, -40, 36) },
     { label: 'Contracts', text: [c.renewed || !(c.fired || c.quit) ? `${c.renewed} renewed` : '', c.fired ? `let go ${times(c.fired)}` : '', c.quit ? `walked out ${times(c.quit)}` : ''].filter(Boolean).join(', '), points: pts(4 * c.renewed - 10 * c.fired - 3 * c.quit, -20, 8) },
     { label: 'Promises to investors', text: hits + misses ? `${hits} of ${hits + misses} kept` : 'None judged', points: pts(2 * (hits - misses), -6, 6) },
     { label: 'The Street’s trust', text: `Credibility ${trust} of 100`, points: pts(0.2 * (trust - 60), -8, 8) },
@@ -424,7 +432,8 @@ export function careerView(s: Session): CareerView {
   const years = r.quarters / 4;
   const companies = new Set(jobs.map((j) => j.ticker)).size;
   const where = companies === 1 ? `at ${jobs[0]!.ticker}` : `across ${companies} companies`;
-  const how = r.edge >= 0.05 ? `Your holders earned ${r.edge.toFixed(1)} points a year more than your rivals’` : r.edge <= -0.05 ? `Your holders earned ${(-r.edge).toFixed(1)} points a year less than your rivals’` : 'Your holders earned what your rivals’ did';
+  const raw = r.edge + r.allowed;
+  const how = raw >= 0.05 ? `Your holders earned ${raw.toFixed(1)} points a year more than your rivals’` : raw <= -0.05 ? `Your holders earned ${(-raw).toFixed(1)} points a year less than your rivals’` : 'Your holders earned what your rivals’ did';
   return { score, title: TITLES.find(([bar]) => score >= bar)![1], verdict: `${how} over ${years} years ${where}.`, lines, jobs, you: 100 * r.you, peers: 100 * r.peers, years, earned: c.earned };
 }
 

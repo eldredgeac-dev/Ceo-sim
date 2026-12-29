@@ -16,13 +16,13 @@ export function Start({ saved, onNew, onContinue }: { saved: Session | null; onN
       <section className="title-block">
         <div className="game-title">The Street</div>
         <p className="lede">
-          Ten years as a CEO, one contract at a time. You start at {COMPANY.name}. Beat your rivals,{' '}
+          Ten years as a CEO, one contract at a time. Every career starts at a different company. Beat your rivals,{' '}
           {RIVAL_SPECS.map((r) => r.short).join(', ').replace(/, ([^,]*)$/, ' and $1')}, on total shareholder return. Fall far behind and the board lets you go. Do well and one of them may hire you away.
         </p>
       </section>
       <div className="page">
         <div className="panel">
-          <Row label="Company">{COMPANY.ticker}, {COUNT[COMPANY.units.length]} business units</Row>
+          <Row label="Company">New every time, with {COUNT[COMPANY.units.length]} business units</Row>
           <Row label="Each quarter">Strategy, one core lever and one situation</Row>
           <Row label="Your choices">Some come back later</Row>
           <Row label="First contract">{FIRST_CONTRACT / 4} years</Row>
@@ -36,7 +36,7 @@ export function Start({ saved, onNew, onContinue }: { saved: Session | null; onN
           </button>
         ) : null}
         <button className={`btn ${saved && saved.phase !== 'ended' ? 'btn-outline' : 'btn-primary'}`} onClick={onNew} data-testid="start">
-          {saved && saved.phase !== 'ended' ? 'Start over' : 'Start as CEO'}
+          {saved && saved.phase !== 'ended' ? 'Start a new career' : 'See the job on offer'}
         </button>
         {saved?.phase === 'ended' ? (
           <button className="btn btn-outline" onClick={onContinue} data-testid="last-review">

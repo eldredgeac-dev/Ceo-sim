@@ -67,7 +67,7 @@ export const ADVICE: Record<string, Partial<Record<Role, Lines>>> = {
   rdOpening: {
     cto: { trim: 'It hurts to say, but some of these programs are there because nobody dared stop them. I’d trim.' },
     cfo: {
-      double: 'If we believe in Electronics, half a bet is the worst size. I’ll find the EPS elsewhere.',
+      double: 'If we believe in it, half a bet is the worst size. I’ll find the EPS elsewhere.',
       pass: 'The money is already in our run-rate, so keeping the bet doesn’t surprise anyone. A U-turn in your first year might.',
     },
   },

@@ -1,13 +1,16 @@
 import { useMemo } from 'react';
 import { shortOf } from '../../../game/units';
 import { forecast, type Session } from '../../../game/session';
-import { POSTURES, STAGE_LABEL, buAdvice, buStats, budgetShift, isReviewQuarter, postureDef, postureFit, stageNow, type BuStats, type Posture } from '../../../game/bu';
+import { POSTURES, STAGE_LABEL, asRead, buAdvice, buStats, budgetShift, isReviewQuarter, postureDef, postureFit, stageNow, type BuStats, type Posture } from '../../../game/bu';
 import { money, moneyDelta, multiple, pct, pctDelta, quarterLabel, quarterTag } from '../../../game/format';
 import { exitLines, leftover, leftoverCost, setExit, type ExitPlan } from '../../../game/exits';
 import { heldUnits } from '../../../engine/portfolio';
 import { RunBy } from '../components/Presidents';
+import { presidentAdvice } from '../../../game/presidents';
+import { isHidden } from '../../../game/unitread';
+import { UnitClues } from './Offer';
 import { ExitPanel } from '../components/ExitPanel';
-import { Icon, Voice } from '../components/bits';
+import { ExecAvatar, Icon, Voice } from '../components/bits';
 
 function Stats({ b }: { b: BuStats }) {
   // A young unit is priced mostly on its sales, so its profits' multiple says little.
@@ -108,11 +111,13 @@ export function UnitReview({ session, onBack, onSet, onSession }: { session: Ses
   const s = session;
   const stats = useMemo(() => buStats(s.state), [s.state]);
   // A year of EPS with the postures as set, against every unit on Maintain.
+  // Read the way the team reads the units, so the number gives away nothing they don't know.
   const eps = useMemo(() => {
+    const s = asRead(session);
     const flat = Object.fromEntries(s.state.units.map((u) => [u.id, 'maintain' as const]));
     const base = forecast({ ...s, postures: flat, exits: {}, cutLeftover: undefined }, s.cards).eps4;
     return forecast(s, s.cards).eps4 / base - 1;
-  }, [s]);
+  }, [session]);
   return (
     <>
       <header className="backbar">
@@ -124,14 +129,17 @@ export function UnitReview({ session, onBack, onSet, onSession }: { session: Ses
       <div className="page">
         <h1>Which units get the money?</h1>
         <p className="small muted">
-          Set once a year. The same posture pays in one unit and costs in another, so go by each unit’s stage. Budgets move over about a year, growth and margin over two. The Street values the company as the sum of its units, so a mix that grows faster and earns more is worth a higher multiple.
+          Set once a year. The same posture pays in one unit and costs in another. Go by the numbers and by what your team tells you, and remember they can be wrong. Budgets move over about a year, growth and margin over two. The Street values the company as the sum of its units, so a mix that grows faster and earns more is worth a higher multiple.
         </p>
         {stats.map((b) => {
           const posture = s.postures[b.id]!;
           const def = postureDef(posture);
           const x = budgetShift(s.state, s.policy, b.id, posture);
           const advice = buAdvice(s, b.id);
-          const fit = postureFit(posture, stageNow(s, b.id), s.book[b.id]!.margin);
+          const hidden = isHidden(s.state.config.units.find((u) => u.id === b.id));
+          const other = presidentAdvice(s, b.id);
+          const boss = s.team.presidents?.[b.id];
+          const fit = postureFit(posture, stageNow(s, b.id), s.book[b.id]!.margin, !hidden);
           return (
             <section className="panel bu-card" key={b.id} aria-label={b.name} data-testid="review-unit" data-unit={b.id}>
               <div className="bu-head">
@@ -139,9 +147,19 @@ export function UnitReview({ session, onBack, onSet, onSession }: { session: Ses
                 <span className={`chip stage-${stageNow(s, b.id)}`}>{STAGE_LABEL[stageNow(s, b.id)]}</span>
               </div>
               <Stats b={b} />
+              <UnitClues session={s} id={b.id} />
               <Voice who={advice.who}>
                 {postureDef(advice.posture).label}. {advice.text}
               </Voice>
+              {other && boss && other.posture !== advice.posture ? (
+                <div className="voice" data-testid="disagrees">
+                  <ExecAvatar e={boss} size={36} />
+                  <div className="quote">
+                    <span className="who">{boss.name}, runs it, and disagrees</span>
+                    {postureDef(other.posture).label}. {other.text}
+                  </div>
+                </div>
+              ) : null}
               <div className="segmented postures" role="group" aria-label={`Posture for ${b.name}`}>
                 {POSTURES.map((p) => (
                   <button key={p.id} className="seg" aria-pressed={posture === p.id} onClick={() => onSet(b.id, p.id)} data-testid={`posture-${p.id}`}>
@@ -153,7 +171,7 @@ export function UnitReview({ session, onBack, onSet, onSession }: { session: Ses
               {posture === 'exit' ? null : <RunBy session={s} unitId={b.id} posture={posture} />}
               {posture === 'exit' ? <ExitPanel session={s} unitId={b.id} name={b.name} onExit={(x: ExitPlan | undefined) => onSession(setExit(s, b.id, x))} /> : null}
               {fit && posture !== 'exit' ? (
-                <p className={`small ${fit.good ? 'gain' : 'loss'}`} data-testid="posture-fit">
+                <p className={`small ${fit.good === undefined ? 'muted' : fit.good ? 'gain' : 'loss'}`} data-testid="posture-fit">
                   {fit.text}
                 </p>
               ) : null}

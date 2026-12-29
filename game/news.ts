@@ -267,7 +267,8 @@ export function briefingNews(s: Session): NewsLine[] {
   const turned = s.quarter > 0 && before !== undefined && before !== s.state.regime;
   headlines(s).forEach((h, i) => push(h.tag === 'Economy' && turned ? 2 : 4 + 0.1 * i, h));
   for (const n of currentNotes(s).filter((x) => x.kind === 'luck')) push(1.2, { tag: 'Luck', text: n.text, tone: n.tone });
-  for (const n of currentNotes(s).filter((x) => x.kind !== 'luck')) push(0, { tag: 'Comes back', text: n.text, tone: n.tone, cause: `From ${quarterLabel(n.cause.quarter)}: ${n.cause.choice}` });
+  for (const n of currentNotes(s).filter((x) => x.kind === 'turn')) push(0.8, { tag: 'Markets', text: n.text, tone: n.tone });
+  for (const n of currentNotes(s).filter((x) => x.kind !== 'luck' && x.kind !== 'turn')) push(0, { tag: 'Comes back', text: n.text, tone: n.tone, cause: `From ${quarterLabel(n.cause.quarter)}: ${n.cause.choice}` });
   // A shock in a market that matters to you: one you bet on, or a big slice of your sales.
   const shock = marketNews(s).find((m) => s.bets.includes(m.id) || salesIn(s, m.id) >= 0.05 * s.state.units.reduce((a, u) => a + 4 * u.quarterlyRevenue, 0));
   if (shock) push(1.4, { tag: 'Markets', text: shock.text, tone: shock.good ? 'good' : 'bad' });

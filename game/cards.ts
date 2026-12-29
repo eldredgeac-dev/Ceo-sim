@@ -3,13 +3,13 @@
  * lever. Standing orders change the autopilot's policy; one-offs change only this quarter.
  */
 import { earlyWarning } from './surprises';
-import { unitDef } from './units';
+import { ownedUnits, unitDef } from './units';
 import { spareCashOf } from './treasury';
 import { RATE_OUTLOOK, maturing } from './capital';
 import { bondRate, loanRate } from '../engine/accounting';
 import { coreUnits } from '../engine/portfolio';
 import { Rng } from '../engine/rng';
-import type { CompanyState, Decisions } from '../engine/types';
+import type { BusinessUnitConfig, CompanyState, Decisions } from '../engine/types';
 import type { CardState, Policy, Session } from './session';
 import { industrialCompany as COMPANY, defaultEngineParams as ENGINE } from '../data/industrial';
 import { money, quarterLabel } from './format';
@@ -141,19 +141,26 @@ export const RD_TRIM_LOSS = 0.02;
 const pctText = (x: number) => `${(x * 100).toFixed(1)}%`;
 
 /** R&D as a share of revenue at the start, by unit and for the company. */
-export function openingRd(s: Session): { industrial: number; electronics: number; total: number; electronicsCost: number } {
-  const rev = (id: string) => s.state.units.find((u) => u.id === id)?.quarterlyRevenue ?? 0;
-  const ratio = (id: string) => unitDef(id)?.rdRatio ?? 0;
-  const cost = (id: string) => rev(id) * ratio(id) * (s.policy.rd[id] ?? 1);
-  const total = COMPANY.units.reduce((a, u) => a + rev(u.id), 0);
-  const spend = COMPANY.units.reduce((a, u) => a + cost(u.id), 0);
-  return {
-    industrial: ratio('industrial') * (s.policy.rd.industrial ?? 1),
-    electronics: ratio('electronics') * (s.policy.rd.electronics ?? 1),
-    total: total > 0 ? spend / total : 0,
-    electronicsCost: total > 0 ? cost('electronics') / total : 0,
-  };
+export function openingRd(s: Session): { bet: BusinessUnitConfig; funder: BusinessUnitConfig; betRatio: number; funderRatio: number; total: number; betCost: number } {
+  const units = ownedUnits(s.state);
+  const rev = (u: BusinessUnitConfig) => s.state.units.find((x) => x.id === u.id)?.quarterlyRevenue ?? 0;
+  const ratio = (u: BusinessUnitConfig) => u.rdRatio * (s.policy.rd[u.id] ?? 1);
+  const { bet, funder } = rdBet(s.state);
+  const total = Math.max(1e-9, units.reduce((a, u) => a + rev(u), 0));
+  const cost = (u: BusinessUnitConfig) => (rev(u) * ratio(u)) / total;
+  return { bet, funder, betRatio: ratio(bet), funderRatio: ratio(funder), total: units.reduce((a, u) => a + cost(u), 0), betCost: cost(bet) };
 }
+
+/** The bet is the unit that spends most of its sales on R&D; the biggest other one could pay for it. */
+function rdBet(state: CompanyState): { bet: BusinessUnitConfig; funder: BusinessUnitConfig } {
+  const units = state.config.units;
+  const rev = (u: BusinessUnitConfig) => state.units.find((x) => x.id === u.id)?.quarterlyRevenue ?? 0;
+  const bet = units.filter((u) => u.launched === undefined).reduce((a, u) => (u.rdRatio > a.rdRatio ? u : a));
+  return { bet, funder: units.filter((u) => u !== bet).reduce((a, u) => (rev(u) > rev(a) ? u : a)) };
+}
+
+/** Whether you inherit an R&D bet to decide on: always at the standard company, and at another when its R&D runs above the range. */
+const inheritsBet = (s: Session): boolean => !s.start || (!!s.start.origin && openingRd(s).total > RD_RANGE[1]);
 
 /** The opening decision comes in your second quarter: the first already has the unit review and the annual plan. */
 export const OPENING_QUARTER = 1;
@@ -170,10 +177,10 @@ export function rdFlagContext(s: Session): string | null {
   const fed = COMPANY.units.filter((u) => s.book[u.id]?.posture === 'invest').map((u) => u.short);
   if (fed.length) return `Your Invest posture at ${fed.join(' and ')} adds to it.`;
   const first = s.history[OPENING_QUARTER]?.cards.find((c) => c.kind === 'rdOpening');
-  if (!first) return !s.start && s.quarter <= OPENING_QUARTER ? 'Your predecessor’s bet. You decide what to do with it in Y1 Q2.' : null;
+  if (!first) return inheritsBet(s) && s.quarter <= OPENING_QUARTER ? 'Your predecessor’s bet. You decide what to do with it in Y1 Q2.' : null;
   const choice = first.choice ?? 'pass';
-  if (choice === 'pass') return 'Your call in Y1 Q2: you kept the inherited bet on Electronics.';
-  if (choice === 'double') return 'Your call in Y1 Q2: you doubled down on Electronics.';
+  if (choice === 'pass') return `Your call in Y1 Q2: you kept the inherited bet on ${openingRd(s).bet.short}.`;
+  if (choice === 'double') return `Your call in Y1 Q2: you doubled down on ${openingRd(s).bet.short}.`;
   return null;
 }
 
@@ -303,57 +310,58 @@ export const CARD_DEFS: Record<CardKind, CardDef> = {
     priority: () => 0,
     view: (s) => {
       const share = openingRd(s);
+      const { bet, funder } = share;
       return {
         title: 'The R&D you inherited',
         subtitle: `R&D runs at ${pctText(share.total)} of revenue, above the ${pctText(RD_RANGE[0])}–${pctText(RD_RANGE[1])} industrial range.`,
         context: 'Opening decision: standing order for the R&D budgets',
         headline: 'Decide on the R&D bet you inherited',
         body:
-          `Your predecessor bet on Transportation & Electronics: it spends ${pctText(share.electronics)} of its sales on R&D, against ${pctText(share.industrial)} at Safety & Industrial. ` +
+          `Your predecessor bet on ${bet.name}: it spends ${pctText(share.betRatio)} of its sales on R&D, against ${pctText(share.funderRatio)} at ${funder.name}. ` +
           `That puts the company at ${pctText(share.total)}, above the industrial range, and the scoreboard will flag it until you act or own it. ` +
-          'Trimming lifts EPS within the year but slows Electronics growth in a year or two. Backing the bet costs EPS now; it pays off only if the pipeline delivers, and the Street gives it credit only while it trusts you.',
+          `Trimming lifts EPS within the year but slows ${bet.short} growth in a year or two. Backing the bet costs EPS now; it pays off only if the pipeline delivers, and the Street gives it credit only while it trusts you.`,
         question: 'What to do with it',
         options: [
           {
             id: 'trim',
             label: 'Trim',
-            action: 'Trim Electronics R&D into the range',
-            note: `Electronics R&D to ${pctText(share.electronics * RD_TRIM)} of sales; the company lands near ${pctText(share.total - share.electronicsCost * (1 - RD_TRIM))}. EPS up within the year, growth slower later. About ${pctText(RD_TRIM_LOSS)} of Electronics volume leaves with the cancelled programs.`,
+            action: `Trim ${bet.short} R&D into the range`,
+            note: `${bet.short} R&D to ${pctText(share.betRatio * RD_TRIM)} of sales; the company lands near ${pctText(share.total - share.betCost * (1 - RD_TRIM))}. EPS up within the year, growth slower later. About ${pctText(RD_TRIM_LOSS)} of ${bet.short} volume leaves with the cancelled programs.`,
           },
           {
             id: 'refocus',
             label: 'Refocus',
-            action: 'Fund Electronics by cutting Industrial R&D',
-            note: `Keeps the Electronics bet and pays for it by cutting Industrial R&D to ${pctText(share.industrial * RD_REFOCUS)} of sales. Inside the range; Industrial growth slips over time.`,
+            action: `Fund ${bet.short} by cutting ${funder.short} R&D`,
+            note: `Keeps the ${bet.short} bet and pays for it by cutting ${funder.short} R&D to ${pctText(share.funderRatio * RD_REFOCUS)} of sales. ${funder.short} growth slips over time.`,
           },
           {
             id: 'double',
             label: 'Double down',
-            action: 'Raise Electronics R&D another 30%',
+            action: `Raise ${bet.short} R&D another 30%`,
             note: 'A bigger bet: more launches if it works, lower EPS for a year or more, and a flag that stays on.',
           },
         ],
         passLabel: 'Keep the bet',
         passSummary: `Kept the inherited R&D bet (${pctText(share.total)} of revenue)`,
         voices: [
-          { who: 'cto', text: 'Electronics has two programs that could become real businesses. Cut now and we hand them to Ostrander.' },
+          { who: 'cto', text: `${bet.short} has two programs that could become real businesses. Cut now and we hand them to ${rivalSpec(s.rivals[0]?.id ?? 'ostrander').short}.` },
           { who: 'cfo', text: 'We spend more on R&D than anyone we compare with. Either the Street sees the pipeline, or it sees the margin gap.' },
         ],
       };
     },
-    applyPolicy: (_c, choice, p) => {
-      if (choice === 'trim') p.rd.electronics = RD_TRIM;
-      else if (choice === 'refocus') p.rd.industrial = RD_REFOCUS;
-      else if (choice === 'double') p.rd.electronics = 1.3;
+    applyPolicy: (_c, choice, p, state) => {
+      const { bet, funder } = rdBet(state);
+      if (choice === 'trim') p.rd[bet.id] = RD_TRIM;
+      else if (choice === 'refocus') p.rd[funder.id] = RD_REFOCUS;
+      else if (choice === 'double') p.rd[bet.id] = 1.3;
     },
-    applyQuarter: (_c, choice, d) => {
+    applyQuarter: (_c, choice, d, state) => {
       if (choice !== 'trim') return;
       const units = ((d.extras ??= {}).units ??= {});
-      const u = (units.electronics ??= {});
+      const u = (units[rdBet(state).bet.id] ??= {});
       u.volume = (u.volume ?? 0) - RD_TRIM_LOSS;
     },
   },
-
 
   restructure: {
     priority: (s) => {
@@ -572,7 +580,7 @@ export function drawCards(s: Session, due: CardState[] = []): CardState[] {
   // Year 1 is spread out: Q1 has the unit review, the annual plan and one situation; Q2 brings the R&D
   // you inherited (in the core-lever slot).
   const opening: CardState = { id: `${OPENING_QUARTER}-rdOpening`, kind: 'rdOpening', choice: null };
-  const cards: CardState[] = s.quarter === 0 ? [] : s.quarter === OPENING_QUARTER && !s.start ? [opening] : bondsDue > 0 ? [{ id: `${s.quarter}-refinance`, kind: 'refinance', choice: null, amount: bondsDue }] : core[0]?.fresh ? [core[0].c] : [];
+  const cards: CardState[] = s.quarter === 0 ? [] : s.quarter === OPENING_QUARTER && inheritsBet(s) ? [opening] : bondsDue > 0 ? [{ id: `${s.quarter}-refinance`, kind: 'refinance', choice: null, amount: bondsDue }] : core[0]?.fresh ? [core[0].c] : [];
 
   // The situation: a consequence that came due first, then a rival after one of your leaders, else a weighted draw under the caps.
   const slots0 = s.quarter === 0 ? 1 : CARDS_PER_QUARTER - cards.length;

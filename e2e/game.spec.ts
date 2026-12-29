@@ -7,6 +7,7 @@ const FIRED_SEED = 22;
 const start = async (page: Page, seed = 7) => {
   await page.goto(`/?seed=${seed}`);
   await page.getByTestId('start').click();
+  await page.getByTestId('accept-job').click();
   await expect(page.getByTestId('quarter-label')).toBeVisible();
 };
 
@@ -78,7 +79,7 @@ const points = async (page: Page) => (await page.getByTestId('price-chart').loca
 
 test('briefing shows the price, chart, Street view and the slots: strategy plus 1 decision card in Q1, 2 after', async ({ page }) => {
   await start(page);
-  await expect(page.getByText('Minnesota Coatings & Adhesives')).toBeVisible();
+  await expect(page.getByText('Lakemont Products')).toBeVisible();
   await expect(page.getByTestId('quarter-label')).toHaveText('Year 1, Q1');
   await expect(page.getByTestId('share-price')).toHaveText(/^\$\d+\.\d{2}$/);
   const chart = page.getByTestId('price-chart');
@@ -157,7 +158,7 @@ test('chart ranges switch granularity', async ({ page }) => {
   await expect(page.getByRole('button', { name: '1M' })).toHaveAttribute('aria-pressed', 'true');
   expect(await points(page)).toBe(21);
   await expect(page.getByText('Daily')).toBeVisible();
-  await expect(page.getByTestId('chart-result')).toContainText('Past month: MCAX');
+  await expect(page.getByTestId('chart-result')).toContainText('Past month: LKMP');
   await page.getByRole('button', { name: 'Tenure' }).click();
   expect(await points(page)).toBe(14);
 });
@@ -308,7 +309,7 @@ test('tabs open, and Team can start a new game', async ({ page }) => {
   await page.getByTestId('new-game').click();
   await expect(page.getByTestId('new-game')).toContainText('Tap again');
   await page.getByTestId('new-game').click();
-  await expect(page.getByTestId('start')).toHaveText('Start as CEO');
+  await expect(page.getByTestId('start')).toHaveText('See the job on offer');
 });
 
 test('touch targets are at least 44px', async ({ page }) => {
@@ -375,13 +376,14 @@ test('a ten-year career: the board renews you, and it ends in a score and a rés
   await expect(page.getByTestId('career-score')).toHaveText(score);
   // ...and stays one tap away on the start screen until a new game starts.
   await page.getByTestId('play-again').click();
-  await expect(page.getByTestId('start')).toHaveText('Start as CEO');
+  await expect(page.getByTestId('start')).toHaveText('See the job on offer');
   await expect(page.getByText('three business units')).toBeVisible();
   await noSideways(page);
   await page.getByTestId('last-review').click();
   await expect(page.getByTestId('career-score')).toHaveText(score);
   await page.getByTestId('play-again').click();
   await page.getByTestId('start').click();
+  await page.getByTestId('accept-job').click();
   await expect(page.getByTestId('quarter-label')).toHaveText('Year 1, Q1');
   await expect.poll(() => savedPhase(page)).toBe('briefing');
   await page.reload();
@@ -392,6 +394,7 @@ test('a ten-year career: the board renews you, and it ends in a score and a rés
 test('a rival hires you away: two taps, their company, and the one you left as a rival', async ({ page }) => {
   test.setTimeout(150_000);
   await start(page, 12);
+  const home = (await page.getByText(/^[A-Z]{4} share price$/).first().textContent())!.slice(0, 4);
   await toTheBoard(page);
   while (!(await page.getByTestId('job-offer').count())) {
     await page.getByTestId('stay').click();
@@ -403,7 +406,7 @@ test('a rival hires you away: two taps, their company, and the one you left as a
   await noSideways(page);
   await page.getByTestId('take-job').first().click();
   await expect(page.getByTestId('welcome')).toContainText(name);
-  await expect(page.getByTestId('welcome')).toContainText('MCAX is now a rival');
+  await expect(page.getByTestId('welcome')).toContainText(`${home} is now a rival`);
   await expect(page.getByTestId('quarter-label')).toHaveText('Year 1, Q1');
   await noSideways(page);
   const tabs = page.getByRole('navigation', { name: 'Sections' });
@@ -452,7 +455,7 @@ test('the Street tab shows the peer group and what the rivals did', async ({ pag
   await page.getByRole('navigation', { name: 'Sections' }).getByRole('button', { name: 'Street' }).click();
   const peers = page.getByTestId('peers');
   await expect(peers.locator('tbody tr')).toHaveCount(4);
-  await expect(peers).toContainText('MCAX');
+  await expect(peers).toContainText('LKMP');
   await expect(peers).toContainText('BRWL');
   await expect(page.getByText('Vantrell Industries', { exact: true })).toBeVisible();
   await noSideways(page);
@@ -737,6 +740,7 @@ test('EPS by choice, then the stock as EPS x P/E: everything adds up, and bars o
   // The Company tab: the same choice, to date.
   await page.getByRole('navigation', { name: 'Sections' }).getByRole('button', { name: 'Company' }).click();
   await expect(page.getByTestId('score-total')).toBeVisible();
+  for (const b of await page.getByRole('button', { name: /^Show all/ }).all()) await b.click();
   await expect(page.locator('[data-testid=score-line][data-id="0-pricing-industrial"]')).toContainText(/\$[\d.,]+[MB].*pt.*pt.*\$\d\.\d{2}/);
   await noSideways(page);
 });
@@ -751,11 +755,11 @@ test('the annual unit review sets postures, and the unit cards show them', async
   await expect(unit.getByTestId('posture-invest')).toHaveAttribute('aria-pressed', 'true');
   await expect(unit.getByTestId('budget-shift')).toContainText(/R&D \+\$\d+M/);
   await expect(page.getByTestId('review-eps')).toContainText('−');
-  // The same posture fits one unit and not another, and the screen says so.
-  await expect(unit.getByTestId('posture-fit')).toContainText('Fits here');
+  // The screen says when a posture pays, and leaves whether it fits this unit to you.
+  await expect(unit.getByTestId('posture-fit')).toContainText('Pays if');
   const mature = page.locator('[data-testid="review-unit"][data-unit="industrial"]');
   await mature.getByTestId('posture-harvest').click();
-  await expect(mature.getByTestId('posture-fit')).toContainText('Poor fit');
+  await expect(mature.getByTestId('posture-fit')).not.toContainText(/Fits here|Poor fit/);
   await mature.getByTestId('posture-maintain').click();
   await noSideways(page);
   await page.getByTestId('review-done').click();
@@ -766,7 +770,7 @@ test('the annual unit review sets postures, and the unit cards show them', async
   await page.getByRole('navigation', { name: 'Sections' }).getByRole('button', { name: 'Company' }).click();
   await expect(page.getByTestId('bu-card')).toHaveCount(3);
   await expect(page.locator('[data-testid="bu-card"][data-unit="electronics"]').getByTestId('bu-posture')).toHaveText('Invest');
-  await expect(page.locator('[data-testid="bu-card"][data-unit="consumer"]').getByTestId('bu-stage')).toHaveText('Declining');
+  await expect(page.locator('[data-testid="bu-card"][data-unit="consumer"]').getByTestId('bu-stage')).toHaveText('Emerging');
   await noSideways(page);
   await page.getByTestId('bridges-link').click();
   await expect(page.getByTestId('eps-bridge')).toBeVisible();
@@ -816,7 +820,7 @@ test('a bond comes due in Year 2, Q2: the card quotes the rate, and the Company 
   await start(page, 5);
   const company = () => page.getByRole('navigation', { name: 'Sections' }).getByRole('button', { name: 'Company' }).click();
   await company();
-  await expect(page.getByTestId('debt-stack')).toContainText('$800M bond');
+  await expect(page.getByTestId('debt-stack')).toContainText('$520M bond');
   await expect(page.getByTestId('debt-stack')).toContainText('Y2 Q2');
   await noSideways(page);
   await page.getByRole('navigation', { name: 'Sections' }).getByRole('button', { name: 'Briefing' }).click();
@@ -854,7 +858,7 @@ test('doing nothing is an answer with the rest, and the results compare you with
 });
 
 test('a new venture: the odds and the cost, its trial, the launch, and a fourth unit', async ({ page }) => {
-  await start(page, 8);
+  await start(page, 22);
   await page.getByTestId('strategy-card').click();
   await expect(page.getByTestId('venture-idea')).toHaveCount(3);
   const idea = page.getByTestId('venture-idea').first();
@@ -976,4 +980,22 @@ test('the bench: coach two people, move one up, and see who grew at the year’s
   await team();
   await expect(page.getByTestId('year-people')).toContainText('OVR');
   await expect(bench).toHaveCount(4);
+});
+
+test('the job on offer: a story, three groups, another company on request, and the same one again for the same game', async ({ page }) => {
+  await page.goto('/?seed=7');
+  await page.getByTestId('start').click();
+  await expect(page.getByTestId('offer-unit')).toHaveCount(3);
+  await expect(page.getByTestId('offer-problem')).toContainText('biggest problem');
+  const story = await page.getByTestId('offer').getAttribute('data-story');
+  await noSideways(page);
+  await page.getByTestId('reroll').click();
+  await expect(page.getByTestId('offer')).not.toHaveAttribute('data-story', story!);
+  // Nothing is saved until you take a job.
+  await page.reload();
+  await expect(page.getByTestId('continue')).toHaveCount(0);
+  await page.getByTestId('start').click();
+  await expect(page.getByTestId('offer')).toHaveAttribute('data-story', story!);
+  await page.getByTestId('accept-job').click();
+  await expect(page.getByTestId('welcome')).toContainText('first day as CEO');
 });

@@ -41,6 +41,7 @@ import { luckNow, silentTrouble } from './surprises';
 import { scatter } from './scatter';
 import { presidentForecasts, type UnitForecast } from './unitplan';
 import type { Career } from './career';
+import { turnNews, type Origin } from './origins';
 import { choiceNews, choiceNewsIsYours, choiceTrust, newsTitle, returnNews, returnNewsIsYours } from './newsnames';
 import { ROLES, closeTeam, emptyTeamOrders, hasTeamOrders, ordersText, execEffects, inheritedTeam, newsLabel, orderEffects, presetTeam, seatIncoming, stepClash, type Rec, type Role, type Team, type TeamOrders } from './execs';
 import { OPENING_BONDS } from './capital';
@@ -294,6 +295,10 @@ export interface StartState {
   state: CompanyState;
   rivals: RivalState[];
   team: Team;
+  /** The people you find there (missing: an ordinary workforce, a little better or worse). */
+  people?: { morale: number; talent: number };
+  /** The story behind the company your career started at (origins.ts). Missing: you were hired away to it. */
+  origin?: Origin;
 }
 
 /** Worlds are drawn this far ahead. A longer world starts exactly like a shorter one. */
@@ -360,7 +365,7 @@ export function newSession(seed: number, forced?: CardState[], opts: SessionOpti
     dayPicks: [],
     orders: emptyOrders(),
     kpis: [],
-    workforce: newWorkforce(state, seed),
+    workforce: newWorkforce(state, seed, start?.people),
     plan: undefined as unknown as AnnualPlan,
     planDefault: undefined as unknown as AnnualPlan,
     capital: undefined as unknown as CapitalPlan,
@@ -899,8 +904,9 @@ export function startNextQuarter(s: Session, logged?: Pick<QuarterLog, 'cards' |
   for (const [k, v] of Object.entries(flags)) if (k.endsWith('Until') && v < s.quarter) delete flags[k];
   const team = stepClash(seatIncoming(s.team, s.quarter), s.quarter);
   const luck = luckNow(s);
+  const shifts = turnNews(s);
   const { betsSet: _set, ...rest } = s;
-  const next: Session = { ...rest, phase: 'briefing' as const, cards: [], pending, notes: [...s.notes, ...notes, ...(luck ? [luck] : [])].slice(-40), flags, team };
+  const next: Session = { ...rest, phase: 'briefing' as const, cards: [], pending, notes: [...s.notes, ...notes, ...(luck ? [luck] : []), ...shifts].slice(-40), flags, team };
   if (isPlanQuarter(s.quarter)) {
     next.planDefault = defaultPlan(s.workforce, s.state, s.quarter, craft(team.seats.chro));
     next.plan = next.planDefault;

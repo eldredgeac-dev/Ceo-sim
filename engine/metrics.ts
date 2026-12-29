@@ -1,7 +1,15 @@
-import type { CompanyState } from './types';
+import type { BusinessUnitConfig, CompanyState } from './types';
 
 export function clamp(x: number, lo: number, hi: number): number {
   return Math.min(hi, Math.max(lo, x));
+}
+
+/** How long a change of strength takes to run its course. */
+export const TURN_QUARTERS = 6;
+/** A unit's own growth a year before the economy, drift and R&D: its lifecycle, and any change of strength under way. */
+export function lifecycleGrowth(uc: BusinessUnitConfig, quarter: number): number {
+  const turned = uc.turns ? uc.turns.reduce((a, t) => a + t.by * clamp((quarter - t.at) / TURN_QUARTERS, 0, 1), 0) : 0;
+  return uc.matureGrowth + uc.lifecycleGrowthPremium * Math.exp(-(quarter - (uc.launched ?? 0)) / uc.lifecycleDecayQuarters) + turned;
 }
 
 /** Annualized revenue from the most recent quarter. */

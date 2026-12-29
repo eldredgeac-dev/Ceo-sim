@@ -13,7 +13,7 @@ import type {
   QuarterShocks,
 } from './types';
 import { REGIME_DEMAND, nextPolicyRate, nextRegime } from './macro';
-import { clamp, netDebtToEbitda, ttmEbitda } from './metrics';
+import { clamp, lifecycleGrowth, netDebtToEbitda, ttmEbitda } from './metrics';
 import { addIntangibles, coreUnits, quarterInterest, transact, type Portfolio } from './portfolio';
 
 const DAYS_PER_QUARTER = 91.25;
@@ -262,7 +262,7 @@ export function operateQuarter(
     }
 
     // Growth uses last quarter's capability (R&D pays off with a lag).
-    const lifecycle = uc.matureGrowth + uc.lifecycleGrowthPremium * Math.exp(-(quarter - (uc.launched ?? 0)) / uc.lifecycleDecayQuarters);
+    const lifecycle = lifecycleGrowth(uc, quarter);
     let rdBoost = rdGrowthBoost(u.capability, uc.rdRatio, p);
     if (rdBoost > 0) rdBoost *= u.pipelineLuck;
     const healthDrag = -p.healthGrowthPenalty * (1 - u.health);

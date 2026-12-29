@@ -73,6 +73,21 @@ export const RIVAL_SPECS: RivalSpec[] = [
   },
 ];
 
+/** The companies a career can start at, by the id each has as a rival once you have left it. The first is the standard one. */
+export const HOMES: { id: string; name: string; short: string; ticker: string }[] = [
+  { id: 'mcax', name: industrialCompany.name, short: 'Minnesota', ticker: industrialCompany.ticker },
+  { id: 'hallmoor', name: 'Hallmoor Industries', short: 'Hallmoor', ticker: 'HLMR' },
+  { id: 'corvane', name: 'Corvane Group', short: 'Corvane', ticker: 'CRVN' },
+  { id: 'solvane', name: 'Solvane Materials', short: 'Solvane', ticker: 'SLVN' },
+  { id: 'castrel', name: 'Castrel Holdings', short: 'Castrel', ticker: 'CSTL' },
+  { id: 'fenwarrow', name: 'Fenwarrow & Sons', short: 'Fenwarrow', ticker: 'FNWR' },
+  { id: 'ravensgate', name: 'Ravensgate Manufacturing', short: 'Ravensgate', ticker: 'RVGT' },
+  { id: 'averholt', name: 'Averholt Corporation', short: 'Averholt', ticker: 'AVHC' },
+  { id: 'lakemont', name: 'Lakemont Products', short: 'Lakemont', ticker: 'LKMP' },
+  { id: 'brightwell', name: 'Brightwell Technologies', short: 'Brightwell', ticker: 'BWTX' },
+];
+const HOME_IDS = new Map(HOMES.map((h) => [h.id, h]));
+
 /** The company your career starts at, as a rival once you have left it. */
 const OLD_COMPANY: RivalSpec = {
   id: 'mcax',
@@ -86,7 +101,10 @@ const OLD_COMPANY: RivalSpec = {
   blurb: 'Your first company. Whoever followed you runs what you built.',
   color: '#E8B04B',
 };
-export const rivalSpec = (id: string) => (id === OLD_COMPANY.id ? OLD_COMPANY : RIVAL_SPECS.find((r) => r.id === id)!);
+export const rivalSpec = (id: string): RivalSpec => {
+  const home = HOME_IDS.get(id);
+  return home ? { ...OLD_COMPANY, ...home } : RIVAL_SPECS.find((r) => r.id === id)!;
+};
 /** The business that brings in most of a rival's sales. */
 export const mainUnit = (r: RivalState): string => [...r.state.units].sort((a, b) => b.quarterlyRevenue - a.quarterlyRevenue)[0]!.id;
 
@@ -109,14 +127,18 @@ export const RIVAL_PRESSURE = 0.0017;
 /** Where that settles: the gross margin a business has lost for good once it has been yours for a few years. */
 export const PRESSURE_SETTLED = 10 * RIVAL_PRESSURE;
 
+/** A market leader sets the pace and loses less of it; a follower is squeezed harder. */
+const PRESSURE_ON = { leader: 0.7, contender: 1, follower: 1.25 };
+
 /** Add that pressure to your quarter. Everyone sees it coming, so next quarter's plan carries it too. */
 export function addPressure(d: Decisions, state: CompanyState): void {
   const x = ((d.extras ??= {}).units ??= {});
   d.extras.pressure = {};
   for (const u of state.units) {
     if (u.gone) continue;
-    (x[u.id] ??= {}).margin = (x[u.id]!.margin ?? 0) - RIVAL_PRESSURE;
-    d.extras.pressure[u.id] = RIVAL_PRESSURE;
+    const p = RIVAL_PRESSURE * PRESSURE_ON[state.config.units.find((c) => c.id === u.id)?.position ?? 'contender'];
+    (x[u.id] ??= {}).margin = (x[u.id]!.margin ?? 0) - p;
+    d.extras.pressure[u.id] = p;
   }
 }
 

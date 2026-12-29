@@ -14,6 +14,7 @@ import { clamp } from '../engine/metrics';
 import { Rng } from '../engine/rng';
 import type { CompanyState } from '../engine/types';
 import { buAdvice, type Lift, type Posture } from './bu';
+import { isHidden, readBy } from './unitread';
 import { RETENTION_YEARS, ROLES, SEVERANCE_YEARS, TRAIT_IDS, ageFor, assessWidth, contradicts, firstLook, freshName, hasTrait, hashOf, honestyTrait, inTeam, marketPay, normalOf, potentialFor, shownCraft, starPremium, type Exec, type Role, type Team, type Trait } from './execs';
 import { BENCH_ID, LOYAL_ASK, benchPresidents } from './bench';
 import { LEAD_MARGIN, PAR, type Leader } from './leaders';
@@ -267,15 +268,23 @@ export const insiders = (s: Session, role: Role): Exec[] =>
 
 // ------------------------------------------------------------------ the unit's plan
 
+/** What the person running a unit would do with it, going by their own reading (null: nobody runs it, or there is nothing to read). */
+export function presidentAdvice(s: Session, unitId: string): ReturnType<typeof buAdvice> | null {
+  const p = s.team.presidents?.[unitId];
+  const uc = s.state.config.units.find((u) => u.id === unitId);
+  return p && uc && isHidden(uc) ? buAdvice(s, unitId, readBy(s.seed, s.state, uc, { growth: p, margin: p })) : null;
+}
+
 /** What a president would run their unit on this year: the textbook, bent by who they are. */
 export function presidentPosture(s: Session, unitId: string): Posture {
   const p = s.team.presidents?.[unitId];
-  const book = buAdvice(s, unitId).posture;
+  const book = (presidentAdvice(s, unitId) ?? buAdvice(s, unitId)).posture;
   if (!p) return s.postures[unitId] ?? 'maintain';
   const now = s.book[unitId]!;
   // A weak president reads the business badly some years, and then does what comes naturally.
   const slips = craft(p) + 14 * normalOf(`${s.seed}|gp-plan|${s.quarter}|${p.id}`) < 50;
-  if (!slips) return book;
+  // For a unit nobody can look up, the misreading is already in their view.
+  if (!slips || presidentAdvice(s, unitId)) return book;
   if (now.posture === 'fix' && book === 'fix') return 'fix';
   if (hasTrait(p, 'empireBuilder') || p.style === 'grower') return 'invest';
   if (p.style === 'fixer') return 'fix';

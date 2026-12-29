@@ -68,7 +68,16 @@ try {
     await page.goto(url);
     await snap('start');
     await tap('start');
+    await snap('offer');
+    await tap('reroll');
+    await snap('offer-another');
+    await page.goto(url);
+    await tap('start');
+    await tap('accept-job');
     await snap('first-briefing');
+    await tap('units-card');
+    await snap('units');
+    await tap('review-done');
     await tap('year-card');
     await snap('year');
     await tap('year-done');
@@ -206,6 +215,7 @@ try {
       page = p;
       await page.goto(`http://localhost:${PORT}/?seed=${seed}`);
       await tap('start');
+      await tap('accept-job');
     };
     const openIf = async (id) => {
       const b = page.getByTestId(id).first().getByTestId('open-card');
