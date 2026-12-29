@@ -1,4 +1,5 @@
 /** R&D into new units (design doc §5.3): the odds, the bet, the launch, and that it all saves and replays. */
+import { atCraft } from '../game/skills';
 import { describe, expect, it } from 'vitest';
 import { deliberate, venturePlayer } from '../bots/players';
 import { ventureIdeas } from '../data/ventures';
@@ -34,7 +35,7 @@ describe('new ventures', () => {
 
   it('works more often with a better CTO and better people', () => {
     const s = newSession(5);
-    const cto = (competence: number): Session => ({ ...s, team: { ...s.team, seats: { ...s.team.seats, cto: { ...s.team.seats.cto, ratings: { ...s.team.seats.cto.ratings, competence } } } } });
+    const cto = (competence: number): Session => ({ ...s, team: { ...s.team, seats: { ...s.team.seats, cto: atCraft(s.team.seats.cto, competence) } } });
     const people = (quality: number): Session => ({ ...s, workforce: { ...s.workforce, quality } });
     for (const v of ventureIdeas) {
       expect(trialOdds(cto(80), v.id).odds).toBeGreaterThan(trialOdds(cto(40), v.id).odds + 0.2);

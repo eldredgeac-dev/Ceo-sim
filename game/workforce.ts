@@ -217,7 +217,7 @@ export function makeGrant(quarter: number, value: number, price: number, refresh
 
 /**
  * The CHRO's plan: what the autopilot runs, and what the planning screen opens on. `chro` is the
- * CHRO's competence (0–100; M4): a strong CHRO also fixes weak morale and trims the bonus when
+ * CHRO's job skill (0–100; M4): a strong CHRO also fixes weak morale and trims the bonus when
  * morale has room; a weak one lets pay slip behind the market and misses an underwater grant book.
  */
 export function defaultPlan(wf: Workforce | undefined, state: CompanyState, quarter: number, chro = 60): AnnualPlan {

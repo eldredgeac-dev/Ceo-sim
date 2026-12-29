@@ -6,6 +6,7 @@
  * Everything reads from the finished game. Only the decisions need the replays, so they are measured once,
  * with the last quarter's results, and kept in the save.
  */
+import { ovr } from './skills';
 import { PE_FLOOR } from '../engine/attribution';
 import type { QuarterRecord } from '../engine/types';
 import { roundToSum } from './bridges';
@@ -168,7 +169,7 @@ export interface SeatLine {
   exec: Exec;
   title: string;
   since: string;
-  /** Their real competence, no longer a range. */
+  /** Their real OVR, no longer a range. */
   rating: number;
   /** Against whoever held the seat on your first day. */
   change: number;
@@ -178,8 +179,8 @@ function team(s: Session, effect?: TenureEffect) {
   const then = s.start?.team ?? inheritedTeam(s.seed);
   const seats = ROLES.map((role): SeatLine => {
     const [now, was] = [s.team.seats[role], then.seats[role]];
-    const rating = Math.round(now.ratings.competence);
-    return { exec: now, title: ROLE_INFO[role].title, since: now.interim ? 'Seat never filled' : now.since > 0 ? `Hired ${quarterTag(now.since)}` : 'There when you arrived', rating, change: rating - Math.round(was.ratings.competence) };
+    const rating = Math.round(ovr(now));
+    return { exec: now, title: ROLE_INFO[role].title, since: now.interim ? 'Seat never filled' : now.since > 0 ? `Hired ${quarterTag(now.since)}` : 'There when you arrived', rating, change: rating - Math.round(ovr(was)) };
   });
   const average = (f: (x: SeatLine) => number) => Math.round(seats.reduce((a, x) => a + f(x), 0) / seats.length);
   const left = (why: 'fired' | 'poached') => s.team.alumni.filter((x) => x.why === why).length;

@@ -674,7 +674,7 @@ export function cannotStart(s: Session, defId: string, unitId?: string): string 
 }
 
 /** What whoever runs a program does to its odds of failing: 1 for an ordinary leader. Ventures go by the CTO's own rules. */
-export const leaderFactor = (s: Session, defId: string, unitId?: string): number => (isVenture(defId) || s.neutralTeam ? 1 : gateFactor(programLeader(s.team, PROGRAM_ROLE[defId] ?? 'coo', unitId).ratings.leadership));
+export const leaderFactor = (s: Session, defId: string, unitId?: string): number => (isVenture(defId) || s.neutralTeam ? 1 : gateFactor(programLeader(s.team, PROGRAM_ROLE[defId] ?? 'coo', unitId).skills.leadership));
 /** Odds it fails at its gate: less under a good leader or if scaled up, more when the team is over its integration capacity (`over`). */
 export const effectiveRisk = (def: InitiativeDef, a: Pick<Initiative, 'scale' | 'unitId'>, over = 0, s?: Session) => Math.max(0, (s && def.riskNow ? def.riskNow(s) : def.risk) * (s ? leaderFactor(s, def.id, a.unitId) : 1) + gateStrain(def.id, over) - (a.scale > 1 ? SCALE_RISK : 0));
 const gateOf = (def: InitiativeDef) => def.milestones.find((m) => m.gate)?.at ?? -1;

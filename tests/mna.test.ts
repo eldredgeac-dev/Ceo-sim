@@ -1,3 +1,4 @@
+import { atCraft } from '../game/skills';
 import { describe, expect, it } from 'vitest';
 import { buyAll, deliberate, leaveUnit, type Player } from '../bots/players';
 import { unitBook } from '../engine/portfolio';
@@ -27,7 +28,7 @@ function offered(size: DealSize, n: number): Session[] {
 }
 const rated = (s: Session, competence: number): Session => {
   const seats = { ...s.team.seats };
-  for (const r of ['cfo', 'gc'] as const) seats[r] = { ...seats[r], ratings: { ...seats[r].ratings, competence } };
+  for (const r of ['cfo', 'gc'] as const) seats[r] = atCraft(seats[r], competence);
   return { ...s, team: { ...s.team, seats } };
 };
 const pay = (p: Partial<DealPick>): DealPick => ({ bid: 'ask', cash: 0, stock: 0, earnout: 0, ...p });

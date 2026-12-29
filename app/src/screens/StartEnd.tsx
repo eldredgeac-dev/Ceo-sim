@@ -266,7 +266,7 @@ export function TenureReview({ session, onNew, onBack }: { session: Session; onN
           <h2 className="panel-title">{v.team.seats.every((x) => x.exec.since <= 0) ? 'Your team' : 'The team you built'}</h2>
           <div className="panel" data-testid="review-team">
             <p className="small peer-story">
-              {v.team.from === v.team.to ? `Average competence stayed at ${v.team.to}.` : `Average competence went from ${v.team.from} to ${v.team.to}.`} {left}
+              {v.team.from === v.team.to ? `Average OVR stayed at ${v.team.to}.` : `Average OVR went from ${v.team.from} to ${v.team.to}.`} {left}
               {team && Math.abs(team.value) >= 0.005 ? ` The team ${team.value > 0 ? 'added' : 'cost'} ${dollars(Math.abs(team.value))} a share against an average team.` : ''}
             </p>
             {v.team.seats.map((x) => (

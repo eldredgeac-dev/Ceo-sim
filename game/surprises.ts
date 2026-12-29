@@ -118,7 +118,7 @@ export const watchOf = (s: Pick<Session, 'team'>, data: number, unitId?: string)
 };
 
 /** Do they tell you? */
-export const speaksUp = (s: Session, b: Brewing): boolean => b.roll < candor(watchOf(s, b.data, b.unitId).ratings.integrity);
+export const speaksUp = (s: Session, b: Brewing): boolean => b.roll < candor(watchOf(s, b.data, b.unitId));
 
 /** The early-warning card, if somebody has something to tell you. */
 export function earlyWarning(s: Session): CardState | null {

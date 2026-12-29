@@ -87,6 +87,9 @@ export const BENCHMARKS: Benchmark[] = [
   { id: 'autopilotStrongEdge', label: 'Autopilot with a strong team: mean TSR edge over the rivals', min: -0.015, max: 0.015, unit: 'pts', source: 'Unsourced: design target (M4, near even)' },
   { id: 'autopilotWeakEdge', label: 'Autopilot with a weak team: mean TSR edge over the rivals', min: -0.07, max: -0.03, unit: 'pts', source: 'Unsourced: design target (M4, near −5 pts/yr)' },
   { id: 'hiringDominant', label: 'Hiring strategies that dominate (most expensive, cheapest, Street cred, ...)', max: 0, unit: 'count', source: 'Unsourced: design target (M4)' },
+  { id: 'developEdge', label: 'Coaching, promoting and hiring as needed, against leaving the team alone: mean TSR edge gained', min: 0.003, unit: 'pts', source: 'Unsourced: Alex, Dec 2026 (developing people should pay)' },
+  { id: 'starsOverDevelop', label: 'Always hiring stars, against developing and hiring: mean TSR edge gained', max: 0.003, unit: 'pts', source: 'Unsourced: Alex, Dec 2026 (always hiring stars shouldn’t dominate)' },
+  { id: 'promoteOverDevelop', label: 'Always promoting, against developing and hiring: mean TSR edge gained', max: 0.003, unit: 'pts', source: 'Unsourced: Alex, Dec 2026 (always promoting shouldn’t dominate)' },
   { id: 'upgradeWin', label: 'Upgrading the weak seats beats keeping the team (same seeds)', min: 0.55, max: 0.85, unit: 'pct', source: 'Unsourced: design target (M4, most but not all games)' },
   { id: 'workforceH2hMin', label: 'Deliberate plan vs each fixed workforce rule (lowest same-seed win rate)', min: 0.5, unit: 'pct', source: 'Unsourced: design target (M3)' },
   // Business-unit postures: no fixed pattern dominates, and reading each unit pays.

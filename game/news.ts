@@ -1,4 +1,6 @@
 /** Three headlines at the top of each briefing (the economy, a rival, the sector), from the game state. */
+import { yearChanges } from './bench';
+import { ovr } from './skills';
 import { RENEW_BAR, boardView } from './career';
 import { MOOD, moodOf, probationText } from './board';
 import { initialRegime, nextPolicyRate, START_RATE } from '../engine/macro';
@@ -304,12 +306,19 @@ export function briefingNews(s: Session): NewsLine[] {
     for (const e of a.log)
       if (e.quarter === s.quarter - 1 && !(isVenture(a.defId) && moments.some((m) => m.text === e.text)) && !/^(Started|Scaled up)/.test(e.text)) push(e.tone === 'bad' ? 1.5 : 4.05, { tag: 'Strategy', text: `${isVenture(a.defId) ? initiativeDef(a.defId).name : initiativeTitle(a)}: ${e.text}`, tone: e.tone });
   const seats = ROLES.map((r) => s.team.seats[r]);
-  for (const n of s.team.news) if (n.quarter === s.quarter && n.kind !== 'hired' && n.kind !== 'fired') push(1, { tag: 'Team', text: n.kind === 'stayed' ? `${n.text}.` : n.unitId ? `${n.text}. Their deputy, ${s.team.presidents?.[n.unitId]?.name ?? 'the next in line'}, steps up.` : `${n.text}. An acting ${ROLE_INFO[n.role].title} covers until you hire.`, tone: n.kind === 'stayed' ? 'good' : 'bad' });
+  for (const n of s.team.news) if (n.quarter === s.quarter && n.kind !== 'hired' && n.kind !== 'fired') push(1, { tag: 'Team', text: n.kind === 'stayed' || n.bench ? `${n.text}.` : n.unitId ? `${n.text}. Their deputy, ${s.team.presidents?.[n.unitId]?.name ?? 'the next in line'}, steps up.` : `${n.text}. An acting ${ROLE_INFO[n.role].title} covers until you hire.`, tone: n.kind === 'stayed' ? 'good' : 'bad' });
   for (const e of seats) {
     if (e.interim) {
       if (!s.teamOrders.hire[e.role] && !s.team.news.some((n) => n.quarter === s.quarter && n.role === e.role)) push(1.2, { tag: 'Team', text: `No ${ROLE_INFO[e.role].title}: the seat is empty. Hire on the Team tab.`, tone: 'bad' });
     } else if (e.since === s.quarter && s.quarter > 0) push(3.5, { tag: 'Team', text: `${e.name} joined as ${ROLE_INFO[e.role].title}.`, tone: 'good' });
-    else if (e.loyalty < UNHAPPY && e.ratings.competence >= 60) push(5, { tag: 'Team', text: `${e.name} is unhappy. Rivals may call.`, tone: 'neutral' });
+    else if (e.loyalty < UNHAPPY && ovr(e) >= 60) push(5, { tag: 'Team', text: `${e.name} is unhappy. Rivals may call.`, tone: 'neutral' });
+  }
+  // The year's report card on your people, each first quarter.
+  if (s.quarter > 0 && s.quarter % 4 === 0) {
+    const moved = yearChanges(s).filter((x) => x.delta !== 0);
+    const [up, down] = [moved[0], moved.at(-1)];
+    const parts = [...(up && up.delta > 0 ? [`${up.e.name} improved most (OVR +${up.delta})`] : []), ...(down && down.delta < 0 ? [`${down.e.name} slipped (−${-down.delta})`] : [])];
+    if (parts.length) push(3.4, { tag: 'Team', text: `A year of growth on your team: ${parts.join(', ')}. See everyone on the Team tab.`, tone: up && up.delta > 0 ? 'good' : 'neutral' });
   }
   const clash = clashNews(s.team, s.quarter);
   if (clash) push(3.6, { tag: 'Team', text: clash, tone: 'neutral' });

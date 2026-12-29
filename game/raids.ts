@@ -9,11 +9,13 @@
 import { clamp } from '../engine/metrics';
 import type { Rng } from '../engine/rng';
 import { ROLES, ROLE_INFO, hasTrait, payOf, poachChance, type Exec, type Role, type Team } from './execs';
+import { movingTo, type Prospect } from './bench';
 import type { Leader } from './leaders';
 import { deputyOf, hiredPresident, promotedTo, type President } from './presidents';
 import { rivalUnitRevenue } from './rivals';
 import { momentum, stockPoaching } from './stock';
 import type { CardState, Session } from './session';
+import { atCraft, craft, ovr, type Skills } from './skills';
 
 /** The person a rival is after. */
 export interface Target {
@@ -21,6 +23,8 @@ export interface Target {
   name: string;
   /** Their seat, for an executive; the card's unit, for a group president. */
   role?: Role;
+  /** One of your up-and-comers. */
+  bench?: boolean;
   /** What you pay them ($M a year). */
   pay: number;
   /** Odds they stay if you only ask. */
@@ -46,7 +50,7 @@ export const moralePull = (morale: number) => clamp(1 + 0.025 * (65 - morale), 0
 /** Who a rival might call, and how tempting each is. The CHRO runs the answer, so nobody calls them. */
 function shortlist(s: Session): { w: number; role?: Role; unitId?: string; target: Target }[] {
   const pull = (e: Leader & { held?: number }) =>
-    Math.max(0, (e.ratings.competence - 50) / 25) * (e.loyalty < 50 ? 1 + (50 - e.loyalty) / 12 : 1) * (hasTrait(e, 'poachable') ? 2 : hasTrait(e, 'loyal') ? 0.4 : 1) * (isHeld(s, e) ? 0.4 : 1);
+    Math.max(0, (ovr(e) - 50) / 25) * (e.loyalty < 50 ? 1 + (50 - e.loyalty) / 12 : 1) * (hasTrait(e, 'poachable') ? 2 : hasTrait(e, 'loyal') ? 0.4 : 1) * (isHeld(s, e) ? 0.4 : 1);
   const execs = ROLES.filter((r) => r !== 'chro' && !s.team.seats[r].interim && s.team.seats[r].since < s.quarter - 1).map((role) => {
     const e = s.team.seats[role];
     return { w: pull(e), role, target: { id: e.id, name: e.name, role, pay: payOf(e), stays: staysOdds(s, e) } };
@@ -54,7 +58,11 @@ function shortlist(s: Session): { w: number; role?: Role; unitId?: string; targe
   const presidents = Object.values(s.team.presidents ?? {})
     .filter((p) => p.since < s.quarter - 1)
     .map((p) => ({ w: pull(p), unitId: p.unitId, target: { id: p.id, name: p.name, pay: p.pay, stays: staysOdds(s, p) } }));
-  return [...execs, ...presidents].filter((x) => x.w > 0);
+  // Headhunters bet on the young too: the higher they could go, the likelier the call.
+  const bench = (s.team.bench ?? [])
+    .filter((b) => b.since < s.quarter - 1)
+    .map((b) => ({ w: 0.55 * Math.max(0, (b.potential - 66) / 25) * (b.loyalty < 50 ? 1 + (50 - b.loyalty) / 12 : 1) * (hasTrait(b, 'poachable') ? 2 : hasTrait(b, 'loyal') ? 0.4 : 1), target: { id: b.id, name: b.name, bench: true, pay: b.pay, stays: staysOdds(s, b) } }));
+  return [...execs, ...presidents, ...bench].filter((x) => x.w > 0);
 }
 
 /** Odds a rival comes for one of your leaders this quarter. */
@@ -68,7 +76,7 @@ export function raidOdds(s: Session): number {
   return clamp((0.34 + 0.5 * unhappy) * free * moralePull(s.workforce.morale) * stockPoaching(momentum(s)) * provoked, 0, 0.8);
 }
 
-const heldNow = (s: Session, x: { role?: Role; unitId?: string }) => isHeld(s, x.role ? s.team.seats[x.role] : s.team.presidents![x.unitId!]!);
+const heldNow = (s: Session, x: { role?: Role; unitId?: string }) => isHeld(s, x.role ? s.team.seats[x.role] : x.unitId ? s.team.presidents![x.unitId]! : {});
 
 /** Put a target, a rival and the luck on the card. */
 export function setUpRaid(s: Session, c: CardState, rng: Rng): void {
@@ -90,8 +98,12 @@ export function setUpRaid(s: Session, c: CardState, rng: Rng): void {
 export const seatOf = (c: CardState, unitShort: string) => (c.person?.role ? ROLE_INFO[c.person.role].title : `${unitShort} president`);
 
 /** The person, if they still hold the seat in this run of the game. */
-export function targetNow(t: Team, c: CardState): { exec?: Exec; president?: President } | null {
+export function targetNow(t: Team, c: CardState): { exec?: Exec; president?: President; prospect?: Prospect } | null {
   if (!c.person) return null;
+  if (c.person.bench) {
+    const prospect = t.bench?.find((b) => b.id === c.person!.id);
+    return prospect ? { prospect } : null;
+  }
   if (c.person.role) {
     const exec = t.seats[c.person.role];
     return exec.id === c.person.id ? { exec } : null;
@@ -108,15 +120,18 @@ export function leaves(c: CardState, choice: string, preview: boolean): number {
 }
 
 /** Volume that walks out with them: a president takes customers from one unit, an executive a little from every unit. */
-export function disruption(p: { exec?: Exec; president?: President }): number {
-  if (p.president) return 0.01 * clamp((p.president.ratings.competence - 50) / 50, 0, 1);
-  return 0.003 * clamp((p.exec!.ratings.competence - 55) / 45, 0, 1);
+export function disruption(p: { exec?: Exec; president?: President; prospect?: Prospect }): number {
+  // Nobody's customers know the bench yet.
+  if (p.prospect) return 0;
+  if (p.president) return 0.01 * clamp((craft(p.president) - 50) / 50, 0, 1);
+  return 0.003 * clamp((craft(p.exec!) - 55) / 45, 0, 1);
 }
 
 export interface RaidResult {
   card: CardState;
   exec?: Exec;
   president?: President;
+  prospect?: Prospect;
   how: 'matched' | 'stayed' | 'left';
 }
 
@@ -126,6 +141,7 @@ export function raidOutcome(s: Session): RaidResult | null {
   const who = card && targetNow(s.team, card);
   if (!card || !who) return null;
   const choice = card.choice ?? 'pass';
+  if (who.prospect && movingTo(s, who.prospect.id)) return null;
   // Someone you are replacing anyway doesn't need an answer.
   if (who.exec && (s.teamOrders.fire.includes(who.exec.role) || s.teamOrders.hire[who.exec.role])) return null;
   if (who.president && (hiredPresident(s, who.president.unitId) || promotedTo(s, who.president.unitId))) return null;
@@ -141,15 +157,17 @@ export function teamAhead(s: Session, cards: CardState[]): Team {
   const who = card && targetNow(t, card);
   if (!card || !who) return t;
   const gone = leaves(card, card.choice ?? 'pass', true);
+  // Someone from the bench runs nothing yet.
+  if (who.prospect) return t;
   const mix = (now: number, next: number) => (1 - gone) * now + gone * next;
+  const blend = (a: Skills, b: Skills) => Object.fromEntries(Object.entries(a).map(([k, v]) => [k, mix(v, b[k as keyof Skills])])) as Skills;
   const raise = card.choice === 'match' ? 1 + MATCH_RAISE : 1;
   if (who.president) {
     const p = who.president;
     const d = deputyOf(s, p.unitId, s.quarter + 1);
-    return { ...t, presidents: { ...t.presidents, [p.unitId]: { ...p, ratings: { ...p.ratings, competence: mix(p.ratings.competence, d.ratings.competence), leadership: mix(p.ratings.leadership, d.ratings.leadership) }, pay: mix(p.pay * raise, d.pay) } } };
+    return { ...t, presidents: { ...t.presidents, [p.unitId]: { ...p, skills: blend(p.skills, d.skills), pay: mix(p.pay * raise, d.pay) } } };
   }
   const e = who.exec!;
-  const next = { competence: NEXT_EXEC, leadership: NEXT_EXEC, integrity: NEXT_EXEC, street: NEXT_EXEC };
-  const ratings = Object.fromEntries(Object.entries(e.ratings).map(([k, v]) => [k, mix(v, next[k as keyof typeof next])])) as unknown as Exec['ratings'];
-  return { ...t, seats: { ...t.seats, [e.role]: { ...e, ratings, salary: e.salary * mix(raise, 0.9), equity: e.equity * mix(raise, 0.9) } } };
+  const skills = blend(e.skills, atCraft(e, NEXT_EXEC, NEXT_EXEC).skills);
+  return { ...t, seats: { ...t.seats, [e.role]: { ...e, skills, salary: e.salary * mix(raise, 0.9), equity: e.equity * mix(raise, 0.9) } } };
 }

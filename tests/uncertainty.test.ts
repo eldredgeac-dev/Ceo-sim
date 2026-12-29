@@ -1,14 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { cardView } from '../game/cards';
-import { ROLES, candidates, emptyTeamOrders, execEffects, type Team } from '../game/execs';
+import { HONESTY, ROLES, candidates, emptyTeamOrders, execEffects, type Team, type Trait } from '../game/execs';
 import { biasFlag, cardRead } from '../game/forecasts';
 import { cannotStart, freshness, INITIATIVES } from '../game/initiatives';
-import { candor, candorRecord, crewMorale, gateFactor, quitFactor, ratingEffect } from '../game/leaders';
+import { candor, candorRecord, crewMorale, gateFactor, quitFactor, skillEffect, type Leader } from '../game/leaders';
 import { MARKETS, MAX_BETS, addMarkets, betsText, cmoBets, growthOf, isBetQuarter, marketRows, rivalBets, stepMarkets } from '../game/markets';
 import { HOLD_QUARTERS } from '../game/presidents';
 import { isHeld, moralePull, raidOdds } from '../game/raids';
 import { replayFrom } from '../game/recap';
 import { RIVAL_PRESSURE, addPressure } from '../game/rivals';
+import { SKILL_KEYS, atCraft } from '../game/skills';
 import { turnOf } from '../game/scatter';
 import { choose, closeQuarter, dayOne, deserialize, newSession, resolveCards, serialize, setBets, setOrders, setTeamOrders, startNextQuarter, type Session } from '../game/session';
 import { LUCKS, TROUBLES, brewing, earlyWarning, luckNow, silentTrouble, speaksUp } from '../game/surprises';
@@ -19,9 +20,14 @@ import { Rng } from '../engine/rng';
 
 const next = (s: Session) => startNextQuarter(closeQuarter(s));
 const play = (s: Session, n: number) => { for (let i = 0; i < n; i++) s = next(s); return s; };
-const rate = (s: Session, f: (id: string) => Partial<Record<'competence' | 'leadership' | 'integrity' | 'street', number>>): Session => {
-  const seats = Object.fromEntries(ROLES.map((r) => [r, { ...s.team.seats[r], ratings: { ...s.team.seats[r].ratings, ...f(r) } }])) as Team['seats'];
-  const presidents = Object.fromEntries(Object.entries(s.team.presidents!).map(([k, p]) => [k, { ...p, ratings: { ...p.ratings, ...f(k) } }]));
+/** Everyone at the top, changed in one way. */
+const rate = (s: Session, x: { craft?: number; leadership?: number; honesty?: Trait }): Session => {
+  const f = <T extends Leader>(e: T): T => {
+    const y = x.craft === undefined ? { ...e, skills: { ...e.skills, leadership: x.leadership ?? e.skills.leadership } } : atCraft(e, x.craft, x.leadership);
+    return x.honesty ? { ...y, traits: [...y.traits.filter((t) => !HONESTY.includes(t)), x.honesty] } : y;
+  };
+  const seats = Object.fromEntries(ROLES.map((r) => [r, f(s.team.seats[r])])) as Team['seats'];
+  const presidents = Object.fromEntries(Object.entries(s.team.presidents!).map(([k, p]) => [k, f(p)]));
   return { ...s, team: { ...s.team, seats, presidents } };
 };
 
@@ -102,7 +108,7 @@ describe('group presidents run their units', () => {
   });
 
   it('a strong one hits the range closer than a weak one', () => {
-    const width = (competence: number) => { const s = rate(newSession(4), () => ({ competence })); const f = unitOutlook(s, s.team.presidents!.electronics!)!; return (f.hi - f.lo) / f.mid; };
+    const width = (craft: number) => { const s = rate(newSession(4), { craft }); const f = unitOutlook(s, s.team.presidents!.electronics!)!; return (f.hi - f.lo) / f.mid; };
     expect(width(90)).toBeLessThan(width(35));
   });
 
@@ -182,29 +188,30 @@ describe('forecasts are a guide, not a promise', () => {
 
   it('a biased forecaster is flagged by name and trait', () => {
     const s = newSession(3);
-    const e = { ...s.team.seats.cto, traits: ['visionary' as const], ratings: { ...s.team.seats.cto.ratings, competence: 50, integrity: 50 } };
+    const e = { ...s.team.seats.cto, traits: ['visionary' as const], skills: atCraft(s.team.seats.cto, 50).skills };
     expect(biasFlag(e, { growth: true })!.text).toContain('Visionary');
     expect(biasFlag({ ...e, traits: ['loyal'] }, { growth: true })).toBeNull();
   });
 });
 
-describe('all four ratings do something', () => {
+describe('skills, leadership and honesty do something', () => {
   it('leadership moves morale, quitting and the odds a program fails', () => {
     expect(crewMorale(85)).toBeGreaterThan(0);
     expect(crewMorale(35)).toBeLessThan(0);
     expect(quitFactor(85)).toBeLessThan(quitFactor(35));
     expect(gateFactor(85)).toBeLessThan(gateFactor(35));
-    const end = (leadership: number) => play(rate(newSession(8), () => ({ leadership })), 1);
+    const end = (leadership: number) => play(rate(newSession(8), { leadership }), 1);
     expect(end(90).workforce.morale).toBeGreaterThan(end(30).workforce.morale);
   });
 
   it('honest leaders bring trouble early; others leave it to surprise you', () => {
-    expect(candor(90)).toBeGreaterThan(candor(40));
+    expect(candor({ traits: ['straightShooter'] })).toBeGreaterThan(candor({ traits: [] }));
+    expect(candor({ traits: [] })).toBeGreaterThan(candor({ traits: ['spinsBadNews'] }));
     let [told, hid] = [0, 0];
     for (let seed = 1; seed <= 40; seed++) for (let q = 2; q < 10; q++) {
       const s = { ...newSession(seed), quarter: q };
       if (!brewing(s)) continue;
-      const [open, shut] = [rate(s, () => ({ integrity: 100 })), rate(s, () => ({ integrity: 5 }))];
+      const [open, shut] = [rate(s, { honesty: 'straightShooter' }), rate(s, { honesty: 'spinsBadNews' })];
       told += Number(speaksUp(open, brewing(open)!)) - Number(speaksUp(shut, brewing(shut)!));
       hid += Number(!!silentTrouble(shut)) - Number(!!silentTrouble(open));
       if (speaksUp(open, brewing(open)!)) { expect(earlyWarning(open)).not.toBeNull(); expect(silentTrouble(open)).toBeNull(); }
@@ -215,9 +222,9 @@ describe('all four ratings do something', () => {
 
   it('an early warning is a real choice: fixing it costs less than being hit', () => {
     let found: Session | null = null;
-    for (let seed = 1; seed < 80 && !found; seed++) for (let q = 0, s = rate(newSession(seed), () => ({ integrity: 100 })); q < 10 && !found; q++) {
+    for (let seed = 1; seed < 80 && !found; seed++) for (let q = 0, s = rate(newSession(seed), { honesty: 'straightShooter' }); q < 10 && !found; q++) {
       if (s.cards.some((c) => c.kind === 'earlyWarning')) found = s;
-      s = rate(next(s), () => ({ integrity: 100 }));
+      s = rate(next(s), { honesty: 'straightShooter' });
     }
     const c = found!.cards.find((x) => x.kind === 'earlyWarning')!;
     expect(cardView(found!, c).options.map((o) => o.id)).toEqual(['fix', 'watch']);
@@ -227,13 +234,12 @@ describe('all four ratings do something', () => {
     expect(fixed.pending.some((p) => p.kind === 'trouble' && p.data === c.data)).toBe(false);
   });
 
-  it('every rating says what it does, on the card and when tapped', () => {
+  it('every skill says what it does in this job, and the shares add up to the OVR', () => {
     const s = newSession(3);
-    for (const e of [s.team.seats.cfo, s.team.presidents!.industrial!]) for (const k of ['competence', 'leadership', 'integrity', 'street'] as const) {
-      const x = ratingEffect(s, e, k);
-      expect(x.short.length).toBeGreaterThan(8);
-      expect(x.short.length).toBeLessThan(75);
-      expect(x.long.length).toBeGreaterThan(x.short.length);
+    for (const e of [s.team.seats.cfo, s.team.presidents!.industrial!]) {
+      const all = SKILL_KEYS.map((k) => skillEffect(s, e, k));
+      expect(all.reduce((t, x) => t + x.counts, 0)).toBeCloseTo(1, 9);
+      for (const x of all) expect(x.long.length).toBeGreaterThan(20);
     }
   });
 });

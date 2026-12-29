@@ -21,7 +21,9 @@ import { STEP, isCapitalQuarter, limits, marketCap, stockValue, type CapitalChec
 import { ratePath } from '../game/news';
 import { programCase } from '../game/payback';
 import { rivalTsr } from '../game/rivals';
-import { ROLES, emptyTeamOrders, market, poachChance, shownRating, clashes, payOf, teamCost, type Exec, type Role, type TeamOrders } from '../game/execs';
+import { ROLES, candidates, emptyTeamOrders, fame, market, poachChance, shownOvr, shownPotential, clashes, payOf, teamCost, type Exec, type Role, type TeamOrders } from '../game/execs';
+import { COACH_SLOTS } from '../game/growth';
+import { presidentMarket, type President } from '../game/presidents';
 import { POSTURES, buAdvice, isReviewQuarter, stageNow, type Postures } from '../game/bu';
 import { cardRead, programRead, scoreOption, LONG_WEIGHT, PICK_BAR } from '../game/forecasts';
 import {
@@ -594,7 +596,7 @@ export const POSTURE_RULES: Record<string, PostureRule> = {
 /** A hiring rule: who to hire for an opening, and whom to replace. */
 export type TeamRule = (s: Session) => TeamOrders;
 
-const shown = (s: Session, e: Exec, k: 'competence' | 'street' = 'competence') => shownRating(s, e, k).mid;
+const shown = (s: Session, e: Exec | President) => shownOvr(s, e).mid;
 
 /** Pick a candidate for a seat by a score. */
 function pickBy(s: Session, role: Role, score: (e: Exec) => number): Exec {
@@ -603,8 +605,8 @@ function pickBy(s: Session, role: Role, score: (e: Exec) => number): Exec {
 
 /**
  * The careful player's housekeeping, whatever their hiring rule: fill a vacancy with the candidate
- * who looks most competent, give a retention grant to a strong exec rivals are circling, and settle
- * a clash by backing the more competent side.
+ * who looks best, give a retention grant to a strong exec rivals are circling, and settle
+ * a clash by backing the better side.
  */
 function housekeeping(s: Session, o: TeamOrders, fill: (role: Role) => Exec): TeamOrders {
   for (const role of ROLES) {
@@ -621,10 +623,10 @@ function housekeeping(s: Session, o: TeamOrders, fill: (role: Role) => Exec): Te
 
 const best = (s: Session) => (role: Role) => pickBy(s, role, (e) => shown(s, e));
 
-/** Keeps the inherited team; only fills vacancies (with the candidate who looks most competent). */
+/** Keeps the inherited team; only fills vacancies (with the candidate who looks best). */
 export const keepTeam: TeamRule = (s) => housekeeping(s, emptyTeamOrders(), best(s));
 
-/** In the first quarter, replaces each exec who looks below average with the most competent-looking candidate. */
+/** In the first quarter, replaces each exec who looks below average with the best-looking candidate. */
 export const upgradeTeam: TeamRule = (s) => {
   const o = emptyTeamOrders();
   if (s.quarter === 0)
@@ -652,8 +654,8 @@ export const TEAM_RULES: Record<string, TeamRule> = {
   },
   'Hire for Street cred': (s) => {
     const o = emptyTeamOrders();
-    const pick = (role: Role) => pickBy(s, role, (e) => shown(s, e, 'street'));
-    if (s.quarter === 0) for (const role of ROLES) if (shown(s, pick(role), 'street') > shown(s, s.team.seats[role], 'street') + 10) o.hire[role] = pick(role).id;
+    const pick = (role: Role) => pickBy(s, role, (e) => fame(e));
+    if (s.quarter === 0) for (const role of ROLES) if (fame(pick(role)) > fame(s.team.seats[role]) + 10) o.hire[role] = pick(role).id;
     return housekeeping(s, o, pick);
   },
   'Best value': (s) => {
@@ -671,6 +673,51 @@ export const TEAM_RULES: Record<string, TeamRule> = {
     if (s.quarter === 0) for (const role of ROLES) o.hire[role] = best(s)(role).id;
     return housekeeping(s, o, best(s));
   },
+};
+
+/** The two people with the most room to grow and the years to do it. */
+export function coachPicks(s: Session, bench = true): string[] {
+  const all = [...ROLES.map((r) => s.team.seats[r]), ...Object.values(s.team.presidents ?? {}), ...(bench ? (s.team.bench ?? []) : [])];
+  return all
+    .filter((e) => !e.interim && e.age < 51)
+    .map((e) => ({ id: e.id, w: (shownPotential(s, e).mid - shownOvr(s, e).mid) * (e.age < 46 ? 1 : 0.6) * (e.track ? 0.7 : 1) }))
+    .sort((a, b) => b.w - a.w)
+    .slice(0, COACH_SLOTS)
+    .map((x) => x.id);
+}
+const coached = (s: Session, o: TeamOrders, bench = true): TeamOrders => (s.quarter % 4 === 0 ? { ...o, coach: coachPicks(s, bench) } : o);
+const firstQuarter = (s: Session) => s.quarter % 4 === 0 && s.quarter < lengthOf(s) - 4;
+
+/** Once a year, look at every job and change whoever `better` finds a better person for, `max` changes at most. */
+function reshuffle(s: Session, max: number, score: (e: Exec | President) => number, gain: number, bar: number): TeamOrders {
+  const o = emptyTeamOrders();
+  if (!firstQuarter(s)) return o;
+  const taken = new Set<string>();
+  const moves = [
+    ...ROLES.map((role) => ({ role, unitId: undefined as string | undefined, now: s.team.seats[role] as Exec | President, list: candidates(s, role) as (Exec | President)[] })),
+    ...Object.values(s.team.presidents ?? {}).map((p) => ({ role: undefined as Role | undefined, unitId: p.unitId as string | undefined, now: p as Exec | President, list: presidentMarket(s, p.unitId) as (Exec | President)[] })),
+  ]
+    .filter((x) => shown(s, x.now) < bar)
+    .map((x) => ({ ...x, best: [...x.list].sort((a, b) => score(b) - score(a))[0] }))
+    .filter((x) => x.best && score(x.best) > shown(s, x.now) + gain)
+    .sort((a, b) => score(b.best!) - shown(s, b.now) - (score(a.best!) - shown(s, a.now)));
+  for (const m of moves) {
+    if (taken.size >= max || taken.has(m.best!.id) || (m.role && taken.has(`unit-${(m.best as Exec).unitId}`)) || (m.unitId && taken.has(`gone-${m.unitId}`))) continue;
+    if (m.role) o.hire[m.role] = m.best!.id;
+    else o.gp = { ...o.gp, [m.unitId!]: m.best!.id };
+    taken.add(m.best!.id);
+    if (m.role && (m.best as Exec).unitId) taken.add(`gone-${(m.best as Exec).unitId}`);
+  }
+  return o;
+}
+const isYours = (e: Exec | President) => !!(e as Exec).bench || (!!(e as Exec).unitId && 'role' in e) || ['deputy', 'bench'].includes(e.from ?? '');
+
+/** How a player might build a team over the years (design doc §9.2): only people differ, everything else is deliberate play. */
+export const BUILD_RULES: Record<string, TeamRule> = {
+  'Coach the people you have': (s) => coached(s, housekeeping(s, emptyTeamOrders(), best(s)), false),
+  'Develop and hire': (s) => coached(s, housekeeping(s, reshuffle(s, 3, (e) => shown(s, e) + (isYours(e) ? 8 : 0), 10, 64), best(s))),
+  'Always hire stars': (s) => housekeeping(s, reshuffle(s, 9, (e) => (isYours(e) ? 0 : shown(s, e)), 5, 80), best(s)),
+  'Always promote from within': (s) => coached(s, housekeeping(s, reshuffle(s, 9, (e) => (isYours(e) ? shown(s, e) : 0), 0, 99), (role) => candidates(s, role).filter(isYours).sort((a, b) => shown(s, b) - shown(s, a))[0] ?? best(s)(role))),
 };
 
 /** Deliberate play with a hiring rule. */
@@ -968,7 +1015,9 @@ export function playerReport(games: number, seedBase: number, done: Map<string, 
   const autoTeams = [run(autoTeam('strong')), run(autoTeam('weak'))];
   const upgrade = run(teamPlayer('Upgrade the weak seats', upgradeTeam));
   const hiring = Object.entries(TEAM_RULES).map(([name, rule]) => run(teamPlayer(name, rule)));
-  const teamSet = [{ name: 'Keep the team', rs: ref.rs }, upgrade, ...hiring];
+  const building = Object.entries(BUILD_RULES).map(([name, rule]) => run(teamPlayer(name, rule)));
+  const built = (name: string) => playStats('', building.find((x) => x.name === name)!.rs).meanEdge;
+  const teamSet = [{ name: 'Keep the team', rs: ref.rs }, upgrade, ...hiring, ...building];
   const row = (x: { name: string; rs: PlayResult[] }, group: PlayerReport['rows'][number]['group']) => ({ stats: playStats(x.name, x.rs), h2h: headToHead(ref.rs, x.rs), group });
   const rows = [row(ref, 'reference'), ...baselines.map((x) => row(x, 'baseline')), ...rules.map((x) => row(x, 'rule'))];
   const stat = (name: string) => rows.find((r) => r.stats.name === name)!.stats;
@@ -1042,6 +1091,9 @@ export function playerReport(games: number, seedBase: number, done: Map<string, 
     autopilotWeakEdge: edge('Autopilot, weak team').meanEdge,
     hiringDominant: dominantOf(teamSet) ? 1 : 0,
     upgradeWin: headToHead(upgrade.rs, ref.rs),
+    developEdge: built('Develop and hire') - playStats('', ref.rs).meanEdge,
+    starsOverDevelop: built('Always hire stars') - built('Develop and hire'),
+    promoteOverDevelop: built('Always promote from within') - built('Develop and hire'),
     morale: stat('Deliberate').morale,
     attrition: stat('Deliberate').attrition,
     sbcPct: stat('Deliberate').sbcPct,

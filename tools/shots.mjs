@@ -77,9 +77,14 @@ try {
     await snap('markets');
     await tap('bets-lock');
     await tab('Team');
+    await snap('roster');
+    for (const [id, i] of [['president-card', 0], ['bench-card', 0], ['bench-card', 1]]) await page.getByTestId(id).nth(i).getByTestId('open-card').click();
+    await tap('skills-toggle');
     await page.locator('[data-testid="president-card"] [data-rating="leadership"]').first().click();
     await tap('trait');
     await tap('promote');
+    await page.getByTestId('bench-card').nth(0).getByTestId('coach').click();
+    await page.getByTestId('bench-card').nth(1).getByTestId('coach').click();
     await snap('leaders');
     await tab('Briefing');
     // The year's capital plan: the CFO's draft, a stock sale to fund deals, and a year that goes too far.
@@ -122,6 +127,17 @@ try {
     }
     // Year 2, Q1: Investor Day.
     await snap('day-briefing');
+    // A year on: who grew, the bench, and a move up lined up.
+    await tab('Team');
+    await page.getByTestId('bench-card').first().getByTestId('open-card').click();
+    await page.getByTestId('bench-card').first().getByTestId('skills-toggle').click();
+    await page.getByTestId('bench-move').first().getByRole('button').first().click();
+    await snap('leaders-year2');
+    await page.locator('[data-testid=exec-card][data-role=coo]').getByTestId('open-card').click();
+    await page.locator('[data-testid=exec-card][data-role=coo]').getByTestId('replace').click();
+    await snap('hire-coo');
+    await page.getByRole('button', { name: /back/i }).first().click();
+    await tab('Briefing');
     await page.getByTestId('plan-quiet').or(page.getByTestId('plan-card')).first().click();
     await snap('people-plan');
     await page.getByRole('button', { name: /back/i }).first().click();
@@ -191,16 +207,23 @@ try {
       await page.goto(`http://localhost:${PORT}/?seed=${seed}`);
       await tap('start');
     };
+    const openIf = async (id) => {
+      const b = page.getByTestId(id).first().getByTestId('open-card');
+      if ((await b.getAttribute('aria-expanded')) !== 'true') await b.click();
+    };
     if (!only.length || only.some((n) => /^(career|board|president|raid|newjob|warned|probation)/.test(n))) {
       // A career that moves at every offer (game 12), and one that gets fired (game 22).
       await open(12);
       await tab('Team');
+      await openIf('president-card');
       await tap('replace-president');
       await snap('president-hire');
       await page.getByRole('button', { name: /back/i }).first().click();
+      await openIf('exec-card');
       await page.getByTestId('replace').first().click();
       await snap('exec-hire');
       await page.getByRole('button', { name: /back/i }).first().click();
+      await openIf('president-card');
       await tap('replace-president');
       await page.getByTestId('hire-president').last().click();
       await snap('president-team');

@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { epsStory, epsView, type BridgeRow } from '../game/bridges';
 import { analystQuestions } from '../game/call';
 import { priceStory } from '../game/explain';
-import { CLASH_PAIRS, DARLING_STREET, ROLES, contradicts, inheritedTeam, market, presetTeam, shownRating } from '../game/execs';
+import { CLASH_PAIRS, DARLING_FAME, ROLES, contradicts, inheritedTeam, market, fame, presetTeam } from '../game/execs';
 import { money } from '../game/format';
 import { quarterCost } from '../game/initiatives';
 import { PRODUCT_NAMES, rdProjects } from '../game/kpis';
@@ -23,6 +23,7 @@ function tenure(seed: number, tweak: (s: Session) => Session = (s) => s): { brie
   return { briefings, end: s };
 }
 const TENURES = [1, 2, 3, 4, 5, 6].map((x) => tenure(x));
+const MORE = [7, 8, 9, 10, 11, 12].map((x) => tenure(x));
 
 describe('2: the EPS summary names the bars that did it', () => {
   const row = (id: string, value: number): BridgeRow => ({ id, label: id, value });
@@ -72,8 +73,7 @@ describe('4: exec traits don’t contradict each other or the ratings', () => {
         for (const a of e.traits) for (const b of e.traits) expect(a !== b && contradicts(a, b), `${seed} ${e.id}: ${e.traits}`).toBe(false);
         if (!e.traits.includes('streetDarling')) continue;
         darlings++;
-        expect(e.ratings.street).toBeGreaterThanOrEqual(DARLING_STREET);
-        expect(shownRating(s, e, 'street').mid).toBeGreaterThanOrEqual(DARLING_STREET);
+        expect(fame(e)).toBeGreaterThanOrEqual(DARLING_FAME);
       }
     }
     expect(darlings).toBeGreaterThan(50);
@@ -141,12 +141,14 @@ describe('7: the CFO acts on spare cash', () => {
       moves += end.history.filter((h) => h.cash).length;
       expect(replay(end.seed, end.history).state.street.price).toBe(end.state.street.price);
     }
+    // About one move every two games, so count them over enough games that one quiet stretch doesn't matter.
+    for (const { end } of MORE) moves += end.history.filter((h) => h.cash).length;
     expect(moves).toBeGreaterThan(3);
     // With the CFO's sweeps off, the same games have more cash idle on average (the last day alone is mostly luck).
     const idle = (games: typeof TENURES) => games.reduce((t, g) => t + g.briefings.reduce((a, x) => a + spareCashOf(x.state), 0), 0);
     const hoards = TENURES.map((_, i) => tenure(i + 1, (s) => setAutoCash(s, false)));
     expect(idle(hoards)).toBeGreaterThan(idle(TENURES));
-    const s = TENURES[0]!.end;
+    const s = TENURES.find((t) => t.end.history.some((h) => h.cash))!.end;
     const last = s.history.filter((h) => h.cash).at(-1)!;
     const shown = recapTargets({ ...s, quarter: last.quarter + 1, history: s.history.slice(0, last.quarter + 1) }).find((t) => t.id === `cash-${last.quarter}`)!;
     expect(shown.title).toMatch(/^Spare cash: (repaid|bought back) \$/);

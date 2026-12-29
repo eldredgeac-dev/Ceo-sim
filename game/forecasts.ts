@@ -11,6 +11,7 @@
  * On situations, part of how each option turns out can't be seen on paper by anyone (TUNE.unknown).
  * Every draw is fixed by the seed, the card, the option and the exec, so a reload shows the same.
  */
+import { craft } from './skills';
 import { clamp, netDebt, ttmEbitda } from '../engine/metrics';
 import { zeroShocks } from '../engine/macro';
 import { PROGRAM_ROLE, RISK_SIGHT, TUNE, biasFlag, confidenceOf, leanOf, skillOf, traitPull, type Confidence } from './reads';
@@ -20,7 +21,7 @@ import { operateQuarter } from '../engine/accounting';
 import type { Decisions, QuarterRecord } from '../engine/types';
 import { CAP_GROUPS, cardView, categoryOf, isCore, type CardKind } from './cards';
 import type { Category } from './events';
-import { ROLES, ROLE_INFO, TRAITS, firstName, hasTrait, market, normalOf, seat, settleStale, shownRating, type Exec, type Rec, type Role, type Team, type TeamOrders, type Trait } from './execs';
+import { ROLES, ROLE_INFO, TRAITS, firstName, hasTrait, market, normalOf, seat, settleStale, shownOvr, type Exec, type Rec, type Role, type Team, type TeamOrders, type Trait } from './execs';
 import { delegateLaunch } from './launch';
 import { isVenture } from './ventures';
 import { INITIATIVES, cannotStart, freeSlots, initiativeDef, effectiveRisk, freshness, previewLuck, type Orders } from './initiatives';
@@ -84,7 +85,7 @@ export function secondRole(kind: string, about?: Role): Role {
 /** On a one-off situation even a strong exec is less sure than on the levers they pull every year. */
 const oneNotchDown = (c: Confidence): Confidence => (c === 'high' ? 'medium' : 'low');
 
-export const seesRisks = (e: Exec) => e.ratings.competence >= RISK_SIGHT;
+export const seesRisks = (e: Exec) => craft(e) >= RISK_SIGHT;
 
 /** An 80% range: mid ± 1.28 s.d. */
 export interface Range {
@@ -376,7 +377,7 @@ function readOption(s: Session, card: CardState, choice: string, t: Truth, e: Ex
 /** An exec's agenda weights: a weak exec pushes their own silo harder. */
 function agendaOf(e: Exec) {
   const a = AGENDA[e.role];
-  const k = 1 + TUNE.silo * (1 - e.ratings.competence / 100);
+  const k = 1 + TUNE.silo * (1 - craft(e) / 100);
   const w = (x: number) => Math.max(0, 1 + (x - 1) * k);
   return { reaction: w(a.reaction), eps: w(a.eps), revenue: w(a.revenue), morale: w(a.morale), risk: w(a.risk), long: w(a.long) };
 }
@@ -423,7 +424,7 @@ export function cardRead(s: Session, cardId: string): CardRead {
   const out: CardRead = { bias, situation: !isCore(card.kind), lead, readBy: (role) => read(seat(s, role)), riskExec, riskSeen: seesRisks(riskExec), baseEps4: t.pass.eps4 };
   if (!second2.interim) out.second = read(second2);
   const p = card.unitId && card.kind !== 'raid' ? s.team.presidents?.[card.unitId] : undefined;
-  if (p) out.president = read(asExec(p, VIEW[p.style]));
+  if (p) out.president = read({ ...asExec(p, VIEW[p.style]), track: 'president' });
   return out;
 }
 
@@ -462,7 +463,7 @@ const PROGRAM_LUCK = 0.5;
 export function programRead(s: Session, defId: string, unitId?: string): ProgramRead {
   const def = initiativeDef(defId);
   const e = seat(s, isVenture(defId) ? 'cto' : (PROGRAM_ROLE[defId] ?? 'coo'));
-  const c = e.ratings.competence / 100;
+  const c = craft(e) / 100;
   const k = skillOf(e);
   const insight = clamp((c - 0.3) / 0.6, 0, 1) * 0.7;
   const luck = previewLuck(s, defId, unitId);
@@ -555,7 +556,7 @@ export function fillSeats(s: Session, o: TeamOrders): TeamOrders['hire'] {
   for (const role of ROLES) {
     if (!s.team.seats[role].interim || s.team.incoming[role] || hire[role]) continue;
     // The CHRO hires from the open market. Raiding a rival is your call.
-    const pick = market(s, role).filter((e) => !e.from).sort((a, b) => shownRating(s, b, 'competence').mid - shownRating(s, a, 'competence').mid)[0];
+    const pick = market(s, role).filter((e) => !e.from).sort((a, b) => shownOvr(s, b).mid - shownOvr(s, a).mid)[0];
     if (pick) hire[role] = pick.id;
   }
   return hire;

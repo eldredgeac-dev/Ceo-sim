@@ -203,16 +203,21 @@ The game's market merit raise follows §2: about 3.8–4.0% in an expansion or l
 ## Executive team (M4)
 
 Measured on the same Quick Play games. **Autopilot by team** leaves every card to the exec whose area it is, the
-COO starting one program at a time and the CHRO filling empty seats, with a preset strong team (competence ~86) or
+COO starting one program at a time and the CHRO filling empty seats, with a preset strong team (job skills ~86) or
 weak team (~32). The **hiring strategies** play everything else deliberately, reading the execs' ranges rather than
 the truth, and differ only in whom they hire: keep the inherited team, upgrade the weak seats, always hire the most
-expensive, the cheapest, for Street cred, best value per dollar, or replace the whole team.
+expensive, the cheapest, for Street cred (how well investors know them), best value per dollar, or replace the whole team. Four more build a team
+over the years: coach the people you have, develop and hire (coach two, up to three changes a year, your own people preferred), always hire stars,
+and always promote from within.
 
 | Metric | Target | Source |
 |---|---|---|
 | Autopilot with a strong team: mean TSR edge over the rivals | −1.5 to +1.5 pts/yr | Unsourced: design target (M4, near even) |
 | Autopilot with a weak team: mean TSR edge over the rivals | −7 to −3 pts/yr | Unsourced: design target (M4, near −5) |
 | A hiring strategy dominates (best mean, median and p10 edge, and wins ≥ 60% of same-seed games against every other strategy) | none | Unsourced: design target (M4) |
+| Coaching, promoting and hiring as needed, against leaving the team alone: mean TSR edge gained | ≥ 0.3 pts/yr | Unsourced: Alex, Dec 2026 (developing people should pay) |
+| Always hiring stars, against developing and hiring: mean TSR edge gained | ≤ 0.3 pts/yr | Unsourced: Alex, Dec 2026 (stars shouldn't dominate) |
+| Always promoting, against developing and hiring: mean TSR edge gained | ≤ 0.3 pts/yr | Unsourced: Alex, Dec 2026 (promoting shouldn't dominate) |
 | Upgrading the weak seats beats keeping the inherited team (same-seed win rate) | 55–85% | Unsourced: design target (M4, most but not all games) |
 
 ## Business-unit postures
@@ -251,6 +256,8 @@ These are places where a target departs from the research or the research is not
 
 ## Change log
 
+- Leaders like players (GAME_DESIGN.md §9.4): four hiring strategies that build a team over the years, and three checks: developing people pays, and neither
+  always hiring stars nor always promoting clearly beats a mix. The ± 0.3 points allow for luck. No existing target changed.
 - Ventures with a weak team (GAME_DESIGN.md §5.3): the design now says they roughly break even when the trials are timed well, with one new
   check for it. "Timed well" picks, for each trial, the way worth most on the odds and values the screen shows. Nothing in the game changed,
   and the check with trials as planned stays (≤ 0). Over 300 games, mean edge against no ventures in points a year (± standard error):
