@@ -85,6 +85,10 @@ export function Briefing({ session, on, onOpenCareer, onClose }: { session: Sess
   const active = running(list);
   const names = s.rivals.map((r) => rivalSpec(r.id).short);
 
+  const board = <div className="home-board">{s.career && s.board ? <BoardStrip session={s} onOpen={onOpenCareer} /> : null}</div>;
+  // The decisions come right under the news, unless your job is at risk.
+  const trouble = !!s.board && s.board.stage !== 'fine';
+
   return (
     <>
       <header className="topbar home">
@@ -128,11 +132,11 @@ export function Briefing({ session, on, onOpenCareer, onClose }: { session: Sess
       </section>
 
       <div className="home-grid">
-      <div className="home-board">{s.career && s.board ? <BoardStrip session={s} onOpen={onOpenCareer} /> : null}</div>
-
+      {trouble ? board : null}
       <div className="home-decisions">
         <DecisionList session={s} on={on} />
       </div>
+      {trouble ? null : board}
 
       <div className="home-rest">
       <section className="price-block">
