@@ -1047,7 +1047,9 @@ From the full report (300 games a player, the same seeds):
   puts you on probation and fires you mid-contract (§4). It replaces the score out of 100 at the end of a contract.
 - Guidance went from every quarter to once a year, with an optional raise or cut (§10). The guidance screen is gone.
 - Credibility shrank. Growth, margin and returns against the rivals drive the P/E. Eight analysts rate you from your real numbers.
-- **Fired within a four-year contract:** @@RATES@@
+- **Fired within a four-year contract:** careful play 10.7%, autopilot 12.9%, poor play 51.1% (full report).
+- **Result:** 70 of 72 checks in range. Two are out and left for the next balance work: careful play's median edge is +6.4 points a year
+  (target +2 to +4) though it wins a normal 66.1% of games, and the stock swings 15.6% a year (target 18 to 30%).
 - **Saves:** games in progress from before this can't be continued.
 
 ## 17. Open questions
