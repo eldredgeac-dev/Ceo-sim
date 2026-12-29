@@ -3,6 +3,7 @@
  * their trial works, and what the Street pays for one in development. Launching is in launch.ts.
  * Nothing here may load initiatives.ts, which builds its list from this file.
  */
+import { craft } from './skills';
 import { ventureIdeas, type VentureIdea } from '../data/ventures';
 import { defaultStreetParams as STREET } from '../data/industrial';
 import { clamp } from '../engine/metrics';
@@ -50,7 +51,7 @@ export interface OddsPart {
 export function trialOdds(s: Session, defId: string): { odds: number; parts: OddsPart[] } {
   const v = ideaOf(defId);
   const people = s.workforce;
-  const cto = s.neutralTeam ? ORDINARY : s.team.seats.cto.ratings.competence;
+  const cto = s.neutralTeam ? ORDINARY : craft(s.team.seats.cto);
   const parts: OddsPart[] = [
     { id: 'idea', v: 1 - v.risk },
     { id: 'cto', v: (CTO_ODDS * (cto - ORDINARY)) / 50 },

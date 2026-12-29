@@ -3,11 +3,12 @@ import { deliberate, playCareer } from '../bots/players';
 import { ttmEbitda } from '../engine/metrics';
 import { CAREER_QUARTERS, RENEW_BAR, careerMoment, careerView, finishCareer, newCareer, retire, stay, takeJob } from '../game/career';
 import { cardView } from '../game/cards';
-import { ROLES, emptyTeamOrders, execSigning, market } from '../game/execs';
+import { ROLES, emptyTeamOrders, execSigning, market, shownOvr } from '../game/execs';
 import { withLedger } from '../game/ledger';
 import { lengthOf } from '../game/length';
-import { STYLE, SETTLING, deputyOf, liftOf, presidentMarket, shownSkill, type President } from '../game/presidents';
+import { STYLE, SETTLING, deputyOf, liftOf, presidentMarket, type President } from '../game/presidents';
 import { MATCH_RAISE, RAID_GAP, raidOutcome } from '../game/raids';
+import { atCraft } from '../game/skills';
 import { replayFrom } from '../game/recap';
 import { choose, closeQuarter, dayOne, deserialize, openCall, finishCall, serialize, setPosture, setTeamOrders, startNextQuarter, type Session } from '../game/session';
 import { defaultCall } from '../game/call';
@@ -118,12 +119,13 @@ describe('a ten-year career', () => {
 });
 
 describe('group presidents', () => {
+  const at = (x: number) => atCraft(newCareer(1).team.presidents!.industrial!, x, 60).skills;
   const p = (patch: Partial<President>): President => ({ ...newCareer(1).team.presidents!.industrial!, ...patch });
 
   it('one runs each business; skill moves growth and margin, and a style pays on its own posture', () => {
     const s = newCareer(3);
     expect(Object.keys(s.team.presidents!).sort()).toEqual(['consumer', 'electronics', 'industrial']);
-    const [weak, strong] = [liftOf(p({ ratings: { competence: 40, leadership: 60, integrity: 60, street: 50 }, style: 'grower' }), 'maintain'), liftOf(p({ ratings: { competence: 85, leadership: 60, integrity: 60, street: 50 }, style: 'grower' }), 'maintain')];
+    const [weak, strong] = [liftOf(p({ skills: at(40), style: 'grower' }), 'maintain'), liftOf(p({ skills: at(85), style: 'grower' }), 'maintain')];
     expect(strong.trend).toBeGreaterThan(weak.trend);
     expect(strong.margin).toBeGreaterThan(weak.margin);
     for (const style of ['grower', 'operator', 'fixer'] as const) {
@@ -137,7 +139,7 @@ describe('group presidents', () => {
     const end = (seed: number, competence: number) => {
       let s = newCareer(seed);
       for (let q = 0; q < 12; q++) {
-        s = { ...s, team: { ...s.team, presidents: Object.fromEntries(Object.entries(s.team.presidents!).map(([k, x]) => [k, { ...x, ratings: { ...x.ratings, competence }, style: 'operator' as const }])) } };
+        s = { ...s, team: { ...s.team, presidents: Object.fromEntries(Object.entries(s.team.presidents!).map(([k, x]) => [k, { ...atCraft(x, competence), style: 'operator' as const }])) } };
         // Same postures for both: each would draft their own.
         for (const id of Object.keys(s.postures)) s = setPosture(s, id, 'maintain');
         s = startNextQuarter(closeQuarter(s));
@@ -164,7 +166,7 @@ describe('group presidents', () => {
     expect(n.team.presidents!.consumer).toMatchObject({ name: hire.name, since: 1 });
     expect(n.records[0]!.income.netIncome).toBeLessThan(closeQuarter(s).records[0]!.income.netIncome);
     expect(SETTLING).toBeGreaterThan(0);
-    const r = shownSkill(s, s.team.presidents!.consumer!);
+    const r = shownOvr(s, s.team.presidents!.consumer!);
     expect(r.hi).toBeGreaterThan(r.lo);
   });
 });

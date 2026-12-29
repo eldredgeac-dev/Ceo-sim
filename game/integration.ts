@@ -4,6 +4,7 @@
  * normal team's capacity; past it, everything about a deal gets worse at once: programs fail more, the
  * synergies fall short, morale and key people go, and the goodwill is likelier to be written off.
  */
+import { craft } from './skills';
 import { add, later, morale, shock, talent, type Fx } from './fx';
 import { ROLES, ROLE_INFO, type Role } from './execs';
 import type { CardState, Session } from './session';
@@ -26,7 +27,7 @@ export interface Deal {
 export const LOAD_QUARTERS = 7;
 /** What an ordinary team can carry. */
 export const CAPACITY = 100;
-/** Points of capacity for each point of competence above (or below) an ordinary exec. */
+/** Points of capacity for each point of job skill above (or below) an ordinary exec. */
 export const CAPACITY_BY: Partial<Record<Role, number>> = { coo: 0.5, chro: 0.35, cfo: 0.35 };
 const ORDINARY = 55;
 /** How far over capacity still makes things worse. */
@@ -50,7 +51,7 @@ export const loadAt = (deals: Deal[], quarter: number) => deals.reduce((a, d) =>
 /** What this team can carry: the COO runs integration, the CHRO keeps the people, the CFO leads the deals. */
 export function capacity(s: Pick<Session, 'team' | 'neutralTeam'>): number {
   if (s.neutralTeam) return CAPACITY;
-  return Math.round(ROLES.reduce((a, r) => a + (CAPACITY_BY[r] ?? 0) * (s.team.seats[r].ratings.competence - ORDINARY), CAPACITY));
+  return Math.round(ROLES.reduce((a, r) => a + (CAPACITY_BY[r] ?? 0) * (craft(s.team.seats[r]) - ORDINARY), CAPACITY));
 }
 
 /** How far over capacity a load is, as a share of capacity (0 = it fits). */
@@ -141,7 +142,7 @@ export function meter(s: Session, extra = 0): Meter {
         : load > 0.8 * cap
           ? 'Nearly full. Another deal now would stretch the team.'
           : 'Within what the team can carry.';
-  const strong = (Object.keys(CAPACITY_BY) as Role[]).map((r) => ({ r, x: s.team.seats[r].ratings.competence - ORDINARY })).sort((a, b) => a.x - b.x);
+  const strong = (Object.keys(CAPACITY_BY) as Role[]).map((r) => ({ r, x: craft(s.team.seats[r]) - ORDINARY })).sort((a, b) => a.x - b.x);
   const weak = strong[0]!;
   const team = cap >= CAPACITY + 5 ? 'Your team carries more than most.' : cap <= CAPACITY - 5 ? `Your team carries less than most. A stronger ${ROLE_INFO[weak.r].title} would help most.` : 'About what an ordinary team carries.';
   return { load: Math.round(load), capacity: cap, over, fitsAt, tone: over > 0 ? 'over' : load > 0.8 * cap ? 'tight' : 'good', text, team };

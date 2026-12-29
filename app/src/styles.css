@@ -1336,6 +1336,21 @@ p {
   flex-direction: column;
   gap: 6px;
 }
+/* In the corner beside the age and potential, so a row stays short. */
+.open-hint {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  color: var(--brand);
+  transform: rotate(90deg);
+}
+.open-hint.open {
+  transform: rotate(-90deg);
+}
+.card-toggle .growth-line {
+  padding-right: 28px;
+}
 .flag {
   display: flex;
   gap: 8px;
@@ -3368,6 +3383,162 @@ button.rating[aria-expanded='true'] .rating-lbl {
 .segmented.seats {
   grid-template-columns: repeat(3, minmax(0, 1fr));
   margin-top: 6px;
+}
+/* A roster row: tap it to open the person. */
+.card-toggle {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+.flag {
+  margin-left: 4px;
+  padding: 0 8px;
+  border-radius: 999px;
+  background: #e1ece7;
+  color: var(--brand);
+  font-weight: 700;
+}
+.flag.loss {
+  background: #f6e3e1;
+  color: var(--loss);
+}
+.exec-card .traits {
+  margin: -4px 0;
+}
+.year-people,
+.coaching-note,
+.not-a-fit {
+  padding: 14px;
+}
+.year-people strong {
+  flex: none;
+  white-space: nowrap;
+}
+/* A leader's one number, and what it may become. */
+.exec-head .exec-id {
+  flex: 1;
+}
+.ovr {
+  flex: none;
+  min-width: 62px;
+  padding: 5px 8px;
+  border-radius: 10px;
+  background: var(--row);
+  color: var(--ink);
+  text-align: center;
+  line-height: 1.1;
+}
+.ovr strong {
+  display: block;
+  font-size: 20px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.ovr span {
+  font-size: 11px;
+  font-weight: 700;
+}
+.ovr.high {
+  background: var(--brand);
+  color: #fff;
+}
+.ovr.low {
+  background: #f6e3e1;
+  color: var(--loss);
+}
+.growth-line {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 14px;
+}
+.skills-toggle {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  border-top: 1px solid var(--row);
+  border-bottom: 1px solid var(--row);
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+}
+.skills-toggle strong {
+  flex: none;
+  color: var(--brand);
+}
+button.rating.idle {
+  opacity: 0.72;
+}
+.fit {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 10px;
+}
+.fit-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.fit-chip {
+  padding: 5px 10px;
+  border-radius: 8px;
+  background: var(--row);
+  font-size: 13px;
+}
+.fit-chip.on {
+  outline: 2px solid var(--brand);
+}
+.fit-btn {
+  flex: 1 1 auto;
+  min-height: 44px;
+  margin-top: 4px;
+  padding: 0 12px;
+}
+.seg-sub {
+  display: block;
+  font-size: 11px;
+  font-weight: 500;
+}
+.segmented.seats {
+  height: auto;
+  grid-auto-rows: 1fr;
+  margin-bottom: 8px;
+}
+.segmented.seats .seg {
+  height: auto;
+  min-height: 60px;
+  padding: 6px 4px;
+}
+.segmented.seats .seg:disabled {
+  opacity: 0.6;
+}
+.year-people .impact-row > span {
+  display: flex;
+  flex-direction: column;
+}
+.trait.straightShooter {
+  background: #dcefe3;
+  color: var(--gain);
+}
+.trait.spinsBadNews {
+  background: #f6e3e1;
+  color: var(--loss);
 }
 /* A forecast from someone who leans. */
 .bias {

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   BASE_TEAM_COST,
+  HONESTY,
   ROLES,
   clashes,
   stepClash,
@@ -10,12 +11,13 @@ import {
   market,
   payOf,
   presetTeam,
-  shownRating,
+  shownOvr,
   teamCost,
   type Exec,
   type Role,
 } from '../game/execs';
 import { isCore } from '../game/cards';
+import { SKILL_KEYS, atCraft, craft, ovr, type Skills } from '../game/skills';
 import { cardRead, programRead, quarterForecasts, seesRisks, trackRecord, RISK_SIGHT, TUNE } from '../game/forecasts';
 import { TENURE_QUARTERS, choose, closeQuarter, deserialize, newSession, openCall, serialize, setTeamOrders, startNextQuarter, type Session } from '../game/session';
 import { cardView } from '../game/cards';
@@ -24,8 +26,11 @@ import { recapTargets } from '../game/recap';
 const width = (r: { lo: number; hi: number }) => r.hi - r.lo;
 const withExec = (s: Session, role: Role, patch: Partial<Exec>): Session => ({
   ...s,
-  team: { ...s.team, seats: { ...s.team.seats, [role]: { ...s.team.seats[role], ...patch, ratings: { ...s.team.seats[role].ratings, ...(patch.ratings ?? {}) } } } },
+  team: { ...s.team, seats: { ...s.team.seats, [role]: { ...s.team.seats[role], ...patch } } },
 });
+/** The same level in every skill. */
+const level = (x: number) => Object.fromEntries(SKILL_KEYS.map((k) => [k, x])) as Skills;
+
 /** Play a whole quarter: pick the lead exec's recommendation on every card, then report. */
 function playQuarter(s: Session): Session {
   for (const c of s.cards) s = choose(s, c.id, cardRead(s, c.id).lead.pick);
@@ -37,7 +42,7 @@ describe('the executive team: slots, market and cost', () => {
     for (const seed of [1, 2, 3, 4, 5]) {
       const t = inheritedTeam(seed);
       expect(ROLES.every((r) => t.seats[r].role === r && !t.seats[r].interim)).toBe(true);
-      const comp = ROLES.map((r) => t.seats[r].ratings.competence);
+      const comp = ROLES.map((r) => craft(t.seats[r]));
       expect(Math.max(...comp) - Math.min(...comp)).toBeGreaterThanOrEqual(30);
       for (const r of ROLES) expect(t.seats[r].traits.length).toBeGreaterThanOrEqual(1);
     }
@@ -55,11 +60,11 @@ describe('the executive team: slots, market and cost', () => {
       const m = all.filter((c) => !c.from);
       expect(m).toHaveLength(3);
       for (const c of m) {
-        expect(c.traits).toHaveLength(2);
+        expect(c.traits.filter((t) => !HONESTY.includes(t))).toHaveLength(2);
         expect(c.salary).toBeGreaterThan(0);
         expect(c.equity).toBeGreaterThan(0);
       }
-      const byComp = [...m].sort((a, b) => b.ratings.competence - a.ratings.competence);
+      const byComp = [...m].sort((a, b) => ovr(b) - ovr(a));
       expect(payOf(byComp[0]!)).toBeGreaterThan(payOf(byComp[2]!));
     }
     expect(theirs).toBeGreaterThan(0);
@@ -69,8 +74,8 @@ describe('the executive team: slots, market and cost', () => {
   it('ratings are seen as ranges that narrow the longer someone works for you', () => {
     const s = newSession(12);
     const e = s.team.seats.cfo;
-    const fresh = shownRating({ quarter: e.since }, e, 'competence');
-    const later = shownRating({ quarter: e.since + 16 }, e, 'competence');
+    const fresh = shownOvr({ quarter: e.since }, e);
+    const later = shownOvr({ quarter: e.since + 16 }, e);
     expect(width(later)).toBeLessThan(width(fresh));
     expect(fresh.lo).toBeLessThanOrEqual(fresh.hi);
   });
@@ -120,7 +125,7 @@ describe('information quality: forecasts are ranges, and better execs give bette
         const a = cardRead(strong, c.id).lead;
         const b = cardRead(weak, c.id).lead;
         // The truth is the same for both (neutral team effects): a strong exec at ~86 competence reads it nearly exactly.
-        const truth = cardRead({ ...strong, team: { ...strong.team, seats: { ...strong.team.seats, [a.exec.role]: { ...a.exec, ratings: { ...a.exec.ratings, competence: 100, integrity: 100 }, traits: [] } } } }, c.id).lead;
+        const truth = cardRead({ ...strong, team: { ...strong.team, seats: { ...strong.team.seats, [a.exec.role]: { ...atCraft(a.exec, 100), traits: [] } } } }, c.id).lead;
         for (const o of Object.keys(a.options)) {
           const t = truth.options[o]!.revenue.mid;
           wStrong += width(a.options[o]!.revenue);
@@ -138,19 +143,19 @@ describe('information quality: forecasts are ranges, and better execs give bette
 
   it('traits bias the read: an Empire Builder overstates growth bets, a Risk Averse exec overstates risk', () => {
     const s = newSession(320);
-    const base = { ratings: { competence: 50, leadership: 50, integrity: 40, street: 50 } };
+    const base = { skills: level(50) };
     const plain = withExec(s, 'cto', { ...base, traits: [] });
     const empire = withExec(s, 'cto', { ...base, traits: ['empireBuilder'] });
     expect(programRead(empire, 'platform').payoff.mid).toBeGreaterThan(programRead(plain, 'platform').payoff.mid);
-    const calm = withExec(s, 'coo', { ratings: { competence: 70, leadership: 50, integrity: 40, street: 50 }, traits: [] });
-    const nervous = withExec(s, 'coo', { ratings: { competence: 70, leadership: 50, integrity: 40, street: 50 }, traits: ['riskAverse'] });
+    const calm = withExec(s, 'coo', { skills: level(70), traits: [] });
+    const nervous = withExec(s, 'coo', { skills: level(70), traits: ['riskAverse'] });
     expect(programRead(nervous, 'lean').risk!.mid).toBeGreaterThan(programRead(calm, 'lean').risk!.mid);
   });
 
   it('hidden risks (failure odds, delayed consequences) show only to a strong enough exec', () => {
     const s = newSession(330);
-    const weak = withExec(s, 'coo', { ratings: { competence: RISK_SIGHT - 10, leadership: 50, integrity: 50, street: 50 } });
-    const strong = withExec(s, 'coo', { ratings: { competence: RISK_SIGHT + 20, leadership: 50, integrity: 50, street: 50 } });
+    const weak = withExec(s, 'coo', { skills: level(RISK_SIGHT - 10) });
+    const strong = withExec(s, 'coo', { skills: level(RISK_SIGHT + 20) });
     expect(seesRisks(weak.team.seats.coo)).toBe(false);
     expect(programRead(weak, 'lean').risk).toBeUndefined();
     expect(programRead(strong, 'lean').risk).toBeDefined();

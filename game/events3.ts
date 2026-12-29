@@ -9,7 +9,8 @@ import { amt, late, opt, rivalName, setUnitAndRival, unitName, unitShort, view, 
 import { add, later, morale, people, shock, talent, type Fx } from './fx';
 import { money, salary, pct } from './format';
 import { ROLE_INFO, UNHAPPY } from './execs';
-import { shownSkill } from './presidents';
+import { shownOvr, shownPotential } from './execs';
+import { gradeOf } from './skills';
 import { MATCH_RAISE, MATCH_YEARS, disruption, leaves, setUpRaid, targetNow } from './raids';
 import { rivalSpec } from './rivals';
 import type { PersonId } from './people';
@@ -135,14 +136,15 @@ export const PEOPLE_EVENTS: Record<string, EventDef> = {
     view: (s, c) => {
       const p = c.person ?? { id: '', name: 'one of your leaders', pay: 4, stays: 0.5 };
       const now = targetNow(s.team, c);
-      const who = p.role ? `your ${ROLE_INFO[p.role].title}` : `who runs ${unitShort(c.unitId)}`;
-      const loyalty = now?.exec?.loyalty ?? now?.president?.loyalty ?? 60;
-      const skill = now?.president ? shownSkill(s, now.president) : null;
+      const who = p.role ? `your ${ROLE_INFO[p.role].title}` : p.bench ? 'one of your up-and-comers' : `who runs ${unitShort(c.unitId)}`;
+      const loyalty = now?.exec?.loyalty ?? now?.president?.loyalty ?? now?.prospect?.loyalty ?? 60;
+      const skill = now?.president ? shownOvr(s, now.president) : null;
+      const young = now?.prospect;
       const mood = loyalty < UNHAPPY ? 'They haven’t been happy here, and it shows.' : loyalty >= 72 ? 'They like it here, and they told you about the call themselves.' : 'They haven’t said yes, and they haven’t said no.';
-      const know = skill ? ` You rate them ${skill.lo === skill.hi ? skill.lo : `${skill.lo} to ${skill.hi}`} of 100. If they go, their deputy steps up.` : p.role ? ' If they go, an acting executive covers until you hire.' : '';
+      const know = young ? ` You put them at OVR ${shownOvr(s, young).mid} now, with ${gradeOf(shownPotential(s, young).mid)} potential. If they go, the bench has a gap until next year.` : skill ? ` You put them at OVR ${skill.lo === skill.hi ? skill.lo : `${skill.lo} to ${skill.hi}`}. If they go, their deputy steps up.` : p.role ? ' If they go, an acting executive covers until you hire.' : '';
       return view({
         title: `${rivalName(s, c)} wants ${p.name}`,
-        subtitle: `An offer is out to ${p.role ? who : `your ${unitShort(c.unitId)} president`}.`,
+        subtitle: `An offer is out to ${p.role || p.bench ? who : `your ${unitShort(c.unitId)} president`}.`,
         headline: `${rivalSpec(c.rivalId!).name} courts ${p.name}`,
         body: `${rivalName(s, c)} has offered ${p.name}, ${who}, ${pct(MATCH_RAISE, 0)} more than the ${salary(p.pay)} a year you pay. ${mood}${know}`,
         question: 'Your answer',

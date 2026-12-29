@@ -1,12 +1,12 @@
 /**
  * The executive team (design doc §9, milestone M4). Six seats: CFO, COO, CTO, CMO, General Counsel
- * and CHRO. Each exec has four ratings (competence, leadership, integrity, Street credibility), two
- * traits, a pay package and a loyalty score. You start with an inherited team of mixed quality and
+ * and CHRO. Each exec has seven skills and one overall rating for the seat (skills.ts), an age and a
+ * potential (growth.ts), two traits and sometimes a third about honesty, a pay package and a loyalty score. You start with an inherited team of mixed quality and
  * can replace anyone from a hiring market of three candidates per opening; a hire joins the quarter
  * after you pick them. Firing costs severance and moves the stock (a CFO exit most).
  *
  * What the team does lives in three places: forecasts.ts (the information quality of every forecast
- * you see, recommendations, hidden risks, delegation), this module (ratings, hiring, pay, loyalty,
+ * you see, recommendations, hidden risks, delegation), this module (hiring, pay, loyalty,
  * poaching, clashes, direct effects on the business) and workforce.ts (the effects land there).
  * Deterministic: every draw comes from the seed.
  */
@@ -14,7 +14,10 @@ import { momentum, stockCandidates } from './stock';
 import { Rng } from '../engine/rng';
 import { clamp } from '../engine/metrics';
 import { PEOPLE } from './people';
-import { HOLD_QUARTERS, insiders, presidentOrders, presidentsCost, presidentsText, type Presidents } from './presidents';
+import { BENCH_ID, benchInsiders, type Prospect } from './bench';
+import { COACH_COST } from './growth';
+import { JOB, blocked, craft, craftIn, jobOf, ovr, ovrIn, skillsFor, type Field, type Job, type SkillKey, type Skills } from './skills';
+import { HOLD_QUARTERS, insiders, namesOf, presidentOrders, presidentsCost, presidentsText, type Presidents } from './presidents';
 import { LEAD_MORALE, PAR, leadershipOf, presidentExit, quitFactor, type Leader } from './leaders';
 import { MATCH_RAISE, raidOutcome } from './raids';
 import { rivalSpec } from './rivals';
@@ -33,7 +36,7 @@ export const ROLE_INFO: Record<Role, { title: string; long: string; area: string
   chro: { title: 'CHRO', long: 'Chief Human Resources Officer', area: 'The annual people plan, recruiting, assessing candidates', pay: 0.8, color: '#55645B' },
 };
 
-export type Trait = 'costCutter' | 'empireBuilder' | 'streetDarling' | 'visionary' | 'riskAverse' | 'poachable' | 'loyal';
+export type Trait = 'costCutter' | 'empireBuilder' | 'streetDarling' | 'visionary' | 'riskAverse' | 'poachable' | 'loyal' | 'straightShooter' | 'spinsBadNews';
 export const TRAITS: Record<Trait, { label: string; blurb: string }> = {
   costCutter: { label: 'Cost Cutter', blurb: 'Sees savings everywhere. Overstates what cuts earn and understates what they cost in sales.' },
   empireBuilder: { label: 'Empire Builder', blurb: 'Wants a bigger remit. Overstates growth bets and understates their cost; takes being overruled badly.' },
@@ -42,8 +45,13 @@ export const TRAITS: Record<Trait, { label: string; blurb: string }> = {
   riskAverse: { label: 'Risk Averse', blurb: 'Sees the downside first. Shades every forecast down and overstates risks.' },
   poachable: { label: 'Poachable', blurb: 'Headhunters call weekly. Twice as likely to leave when unhappy.' },
   loyal: { label: 'Loyal', blurb: 'Stays through bad patches. Shrugs off being overruled and rarely takes a call from a rival.' },
+  straightShooter: { label: 'Straight Shooter', blurb: 'Brings you trouble two quarters early, nearly every time, while it is cheap to fix. Their other traits bend their forecasts less.' },
+  spinsBadNews: { label: 'Spins Bad News', blurb: 'Hides trouble about 7 times in 10, so you find out when it hits. Their other traits bend their forecasts more.' },
 };
-export const TRAIT_IDS = Object.keys(TRAITS) as Trait[];
+/** Honesty is a trait of its own: some people have it, some have its opposite, and most are ordinary. */
+export const HONESTY: Trait[] = ['straightShooter', 'spinsBadNews'];
+/** The traits people are dealt two of. */
+export const TRAIT_IDS = (Object.keys(TRAITS) as Trait[]).filter((t) => !HONESTY.includes(t));
 
 /** Trait pairs that clash when both sit on the team (design doc §9: drama). */
 export const CLASH_PAIRS: [Trait, Trait][] = [
@@ -52,42 +60,19 @@ export const CLASH_PAIRS: [Trait, Trait][] = [
   ['streetDarling', 'riskAverse'],
 ];
 
-export interface Ratings {
-  competence: number;
-  leadership: number;
-  integrity: number;
-  street: number;
-}
-export type RatingKey = keyof Ratings;
-export const RATING_KEYS: RatingKey[] = ['competence', 'leadership', 'integrity', 'street'];
-export const RATING_LABEL: Record<RatingKey, string> = { competence: 'Competence', leadership: 'Leadership', integrity: 'Integrity', street: 'Street cred' };
-
-export interface Exec {
-  id: string;
+export interface Exec extends Leader {
   role: Role;
-  name: string;
   initials: string;
   color: string;
-  /** True ratings, 0–100. You see them as ranges that narrow the longer they work for you. */
-  ratings: Ratings;
-  /** Where the assessment put each rating, in units of its half-width (fixed per exec). */
-  seen: Ratings;
-  /** Half-width of the assessment when they were assessed (rating points), set by the CHRO then. */
-  assess: number;
-  traits: Trait[];
   /** Pay a year ($M): cash salary and equity grants. */
   salary: number;
   equity: number;
-  /** 0–100: falls when you overrule them, rises when you back them. Unhappy high performers get poached. */
-  loyalty: number;
-  /** Quarter they joined (negative: before your tenure). */
-  since: number;
-  /** An acting exec covering a vacant seat. */
-  interim?: boolean;
   /** The rival a candidate works for now: hiring them costs a signing payment, and the rival remembers. */
   from?: string;
   /** One of your own presidents, up for a top seat: the unit they run now. */
   unitId?: string;
+  /** One of your up-and-comers, up for a top seat. */
+  bench?: boolean;
   /** A retention grant holds them until this quarter. */
   held?: number;
   /** Recommendations of theirs you followed and overruled. */
@@ -110,6 +95,8 @@ export interface TeamNews {
   kind: 'poached' | 'fired' | 'hired' | 'stayed';
   /** For a group president: their unit. */
   unitId?: string;
+  /** Someone from the bench. */
+  bench?: boolean;
   text: string;
   /** Log move in the stock. */
   move: number;
@@ -134,6 +121,12 @@ export interface Team {
   alumni: Departure[];
   /** Who runs each business (presidents.ts), by unit. */
   presidents?: Presidents;
+  /** Your up-and-comers (bench.ts). */
+  bench?: Prospect[];
+  /** Your own people an outsider was just hired over, by id: read by the end of the quarter, then forgotten. */
+  sore?: string[];
+  /** Who you are coaching, by id. It carries on until you change it. */
+  coaching?: string[];
   /** Trouble a leader knew about and kept from you (surprises.ts), and the quarter it comes out. */
   hidden?: { id: string; name: string; quarter: number; out: number }[];
 }
@@ -152,10 +145,12 @@ export interface TeamOrders {
   gp?: Record<string, string>;
   /** Retention grants for group presidents, by unit. */
   keep?: string[];
+  /** Who you coach from now on, by id (none: as before). */
+  coach?: string[];
 }
 
 export const emptyTeamOrders = (): TeamOrders => ({ fire: [], hire: {}, retain: [], settle: [] });
-export const hasTeamOrders = (o: TeamOrders) => o.fire.length + Object.keys(o.hire).length + o.retain.length + o.settle.length + Object.keys(o.gp ?? {}).length + (o.keep?.length ?? 0) > 0;
+export const hasTeamOrders = (o: TeamOrders) => o.fire.length + Object.keys(o.hire).length + o.retain.length + o.settle.length + Object.keys(o.gp ?? {}).length + (o.keep?.length ?? 0) + (o.coach ? 1 : 0) > 0;
 
 // ------------------------------------------------------------------ randomness
 
@@ -191,13 +186,16 @@ export const RETENTION_YEARS = 1;
 /** Splitting two execs' turf to end a clash: a reorganization ($M). */
 export const SPLIT_COST = 4;
 
-/** What the market thinks someone with these ratings is worth a year ($M), before their own ask. */
-export function marketPay(role: Role, r: Ratings): number {
-  const v = (0.55 * r.competence + 0.15 * r.leadership + 0.1 * r.integrity + 0.2 * r.street) / 100;
-  return (1.5 + 9 * Math.pow(clamp(v, 0, 1), 2.2)) * ROLE_INFO[role].pay;
+/** Everyone wants a star on the open market, so a hire costs extra for each point of OVR from here ($M a year). Your own people don't know their price. */
+export const STAR_FROM = 68;
+export const STAR_PREMIUM = 0.45;
+export const starPremium = (rating: number) => STAR_PREMIUM * Math.max(0, rating - STAR_FROM);
+
+/** What the market thinks someone with this OVR is worth a year ($M), before their own ask. */
+export function marketPay(role: Role, rating: number): number {
+  return (1.5 + 9 * Math.pow(clamp((0.9 * rating + 6) / 100, 0, 1), 2.2)) * ROLE_INFO[role].pay;
 }
 
-export const execPay = marketPay;
 export const payOf = (e: Exec) => e.salary + e.equity;
 export function teamCost(t: Team): number {
   return ROLES.reduce((a, r) => a + payOf(t.seats[r]), 0);
@@ -226,10 +224,11 @@ const INHERITED: Record<Role, keyof typeof PEOPLE> = { cfo: 'cfo', coo: 'coo', c
 export const CONTRADICTIONS: [Trait, Trait][] = [...CLASH_PAIRS, ['costCutter', 'visionary'], ['empireBuilder', 'riskAverse'], ['loyal', 'poachable']];
 export const contradicts = (a: Trait, b: Trait) => CONTRADICTIONS.some(([x, y]) => (x === a && y === b) || (x === b && y === a));
 
-/** The Street cred a Street Darling has at least. Analysts can't love someone they don't rate. */
-export const DARLING_STREET = 70;
+/** How well investors know someone, 0 to 100: good people get noticed, and a Street Darling more than anyone. */
+export const DARLING_FAME = 78;
+export const fame = (e: Pick<Leader, 'skills' | 'traits' | 'role'>) => Math.max(e.role ? ovr(e) - 4 : 48 + 0.15 * (ovr(e) - 60), hasTrait(e, 'streetDarling') ? DARLING_FAME : 0);
 
-function pickTraits(rng: Rng, n = 2, never: Trait[] = []): Trait[] {
+export function pickTraits(rng: Rng, n = 2, never: Trait[] = []): Trait[] {
   const out: Trait[] = [];
   while (out.length < n) {
     const t = TRAIT_IDS[Math.floor(rng.next() * TRAIT_IDS.length)]!;
@@ -239,20 +238,40 @@ function pickTraits(rng: Rng, n = 2, never: Trait[] = []): Trait[] {
   return out;
 }
 
+/** Someone's honesty, if it is anything to remark on. */
+export function honestyTrait(rng: Rng): Trait[] {
+  const x = rng.next();
+  return x < 0.28 ? ['straightShooter'] : x < 0.52 ? ['spinsBadNews'] : [];
+}
+
+/** What someone built their career in: the field the seat needs, and for some a second one. */
+const SECOND: Record<Role, Field[]> = { cfo: ['operations', 'legal'], coo: ['commercial', 'finance'], cto: ['operations', 'commercial'], cmo: ['operations', 'technology'], gc: ['finance', 'people'], chro: ['legal', 'operations'] };
+const backgroundFor = (role: Role, rng: Rng): Field[] => {
+  const [second, which] = [rng.next() < 0.3, rng.next() < 0.5 ? 0 : 1];
+  return [JOB[role].needs[0]!, ...(second ? [SECOND[role][which]!] : [])];
+};
+
+/** An OVR someone could reach: the younger they are, the more of it may be ahead of them. */
+export const potentialFor = (rating: number, age: number, rng: Rng, raw = 1) => Math.round(clamp(rating + Math.max(0, 56 - age) * raw * 1.9 * rng.next(), rating, 97));
+export const ageFor = (rng: Rng, mean: number, sd: number, lo = 34, hi = 60) => Math.round(clamp(mean + sd * rng.normal(), lo, hi));
+/** The errors in a first look at someone, in units of its half-width: fixed for good. */
+export const firstLook = (rng: Rng): Skills => Object.fromEntries((['finance', 'operations', 'technology', 'commercial', 'people', 'legal', 'leadership'] as SkillKey[]).map((k) => [k, rng.normal()])) as Skills;
+
 const rating = (rng: Rng, mean: number, sd: number) => Math.round(clamp(mean + sd * rng.normal(), 15, 97));
 
 /** An assessment's half-width (rating points): a strong CHRO reads people better. */
-export function assessWidth(chroCompetence: number): number {
-  return 6 + 22 * (1 - chroCompetence / 100);
+export function assessWidth(chro: number): number {
+  return 6 + 22 * (1 - chro / 100);
 }
 
-function makeExec(opts: { id: string; role: Role; name: string; color: string; ratings: Ratings; traits: Trait[]; since: number; assess: number; rng: Rng; loyalty: number; priced?: 'seen' | 'true' }): Exec {
+function makeExec(opts: { id: string; role: Role; name: string; color: string; craft: number; leadership: number; age: number; raw?: number; traits: Trait[]; since: number; assess: number; rng: Rng; loyalty: number; priced?: 'seen' | 'true' }): Exec {
   const { rng } = opts;
-  const seen = { competence: rng.normal(), leadership: rng.normal(), integrity: rng.normal(), street: rng.normal() };
-  // A Street Darling's standing is public: high, and no assessment puts it below what it is.
-  const darling = opts.traits.includes('streetDarling');
-  const ratings = darling ? { ...opts.ratings, street: Math.max(DARLING_STREET, opts.ratings.street) } : opts.ratings;
-  if (darling) seen.street = Math.abs(seen.street);
+  const background = backgroundFor(opts.role, rng);
+  const skills = skillsFor(rng, opts.role, opts.craft, opts.leadership, background);
+  const seen = firstLook(rng);
+  // How good someone is at their own job, one look gets wrong as a whole.
+  for (const f of Object.keys(JOB[opts.role].craft) as Field[]) seen[f] = seen[JOB[opts.role].needs[0]!];
+  const now = ovr({ skills, role: opts.role });
   const e: Exec = {
     id: opts.id,
     role: opts.role,
@@ -263,10 +282,14 @@ function makeExec(opts: { id: string; role: Role; name: string; color: string; r
       .join('')
       .slice(0, 2),
     color: opts.color,
-    ratings,
+    skills,
     seen,
     assess: opts.assess,
-    traits: opts.traits,
+    background,
+    age: opts.age,
+    potential: potentialFor(now, opts.age, rng, opts.raw),
+    seenPotential: rng.normal(),
+    traits: [...opts.traits, ...honestyTrait(rng)],
     salary: 0,
     equity: 0,
     loyalty: opts.loyalty,
@@ -274,24 +297,17 @@ function makeExec(opts: { id: string; role: Role; name: string; color: string; r
     followed: 0,
     ignored: 0,
   };
-  // The market prices what it can see: a candidate's résumé (the assessed ratings), plus their own ask.
-  const basis = opts.priced === 'true' ? e.ratings : assessedRatings(e);
+  // The market prices what it can see: a candidate's résumé (the first look), plus their own ask.
+  const basis = opts.priced === 'true' ? now : shownOvr({ quarter: e.since }, e).mid;
   const ask = 0.9 + 0.25 * rng.next();
   const trait = (e.traits.includes('streetDarling') ? 1.15 : 1) * (e.traits.includes('loyal') ? 0.95 : 1) * (e.traits.includes('poachable') ? 1.05 : 1);
-  const total = marketPay(e.role, basis) * ask * trait;
+  const total = (marketPay(e.role, basis) + (opts.priced === 'true' ? 0 : starPremium(basis) * ROLE_INFO[e.role].pay)) * ask * trait;
   e.salary = Math.round(total * 0.45 * 10) / 10;
   e.equity = Math.round(total * 0.55 * 10) / 10;
   return e;
 }
 
-/** The ratings as the assessment first put them (the résumé the market prices). */
-function assessedRatings(e: Exec): Ratings {
-  const out = {} as Ratings;
-  for (const k of RATING_KEYS) out[k] = clamp(e.ratings[k] + (e.seen[k] * e.assess) / 1.28, 0, 100);
-  return out;
-}
-
-/** An acting exec covering a vacant seat: competent enough to keep the lights on. */
+/** An acting exec covering a vacant seat: good enough to keep the lights on. */
 export function interimExec(role: Role, quarter: number): Exec {
   return {
     id: `interim-${role}-${quarter}`,
@@ -299,9 +315,13 @@ export function interimExec(role: Role, quarter: number): Exec {
     name: `Acting ${ROLE_INFO[role].title}`,
     initials: 'AC',
     color: '#8A988F',
-    ratings: { competence: 40, leadership: 45, integrity: 60, street: 40 },
-    seen: { competence: 0, leadership: 0, integrity: 0, street: 0 },
+    skills: { finance: 40, operations: 40, technology: 40, commercial: 40, people: 40, legal: 40, leadership: 45 },
+    seen: { finance: 0, operations: 0, technology: 0, commercial: 0, people: 0, legal: 0, leadership: 0 },
     assess: 0,
+    background: [JOB[role].needs[0]!],
+    age: 50,
+    potential: 41,
+    seenPotential: 0,
     traits: [],
     salary: 0.6,
     equity: 0.4,
@@ -313,7 +333,7 @@ export function interimExec(role: Role, quarter: number): Exec {
   };
 }
 
-/** Competence tiers of the inherited team: two strong, two middling, two weak, dealt to roles per world. */
+/** How good the inherited team is at its jobs: two strong, two middling, two weak, dealt to roles per world. */
 const INHERITED_TIERS = [82, 74, 61, 54, 43, 35];
 
 export function inheritedTeam(seed: number, fresh = false): Team {
@@ -327,8 +347,7 @@ export function inheritedTeam(seed: number, fresh = false): Team {
   const seats = {} as Record<Role, Exec>;
   ROLES.forEach((role, i) => {
     const p = PEOPLE[INHERITED[role]];
-    const ratings = { competence: Math.round(clamp(tiers[i]! + 3 * rng.normal(), 20, 95)), leadership: rating(rng, 60, 14), integrity: rating(rng, 66, 14), street: rating(rng, 58, 15) };
-    seats[role] = makeExec({ id: `inh-${role}`, role, name: p.name, color: p.color, ratings, traits: pickTraits(rng), since: -8, assess: assessWidth(60), rng, loyalty: Math.round(60 + 12 * rng.next()), priced: 'true' });
+    seats[role] = makeExec({ id: `inh-${role}`, role, name: p.name, color: p.color, craft: clamp(tiers[i]! + 3 * rng.normal(), 20, 95), leadership: rating(rng, 60, 14), age: ageFor(rng, 46, 7), traits: pickTraits(rng), since: -8, assess: assessWidth(60), rng, loyalty: Math.round(60 + 12 * rng.next()), priced: 'true' });
   });
   // At a company you move to, nobody has the names from the opening.
   if (fresh) {
@@ -353,17 +372,17 @@ export function presetTeam(seed: number, level: 'strong' | 'weak'): Team {
     const e = t.seats[role];
     const c = level === 'strong' ? 86 : 32;
     const traits: Trait[] = level === 'strong' ? ['loyal', (['visionary', 'costCutter', 'streetDarling'] as Trait[])[Math.floor(rng.next() * 3)]!] : pickTraits(rng, 2, ['loyal', 'streetDarling']);
-    const ratings = { competence: c + Math.round(3 * rng.normal()), leadership: level === 'strong' ? 78 : 45, integrity: level === 'strong' ? 80 : 50, street: level === 'strong' ? 75 : 42 };
-    t.seats[role] = makeExec({ id: `${level}-${role}`, role, name: e.name, color: e.color, ratings, traits, since: -8, assess: assessWidth(60), rng, loyalty: 70, priced: 'true' });
+    t.seats[role] = makeExec({ id: `${level}-${role}`, role, name: e.name, color: e.color, craft: c + 3 * rng.normal(), leadership: level === 'strong' ? 78 : 45, age: 52, raw: 0.3, traits, since: -8, assess: assessWidth(60), rng, loyalty: 70, priced: 'true' });
   }
   return t;
 }
 
 /** Candidate archetypes per opening: a star, a solid pick and a bargain, each with its own surprises. */
 const ARCHETYPES = [
-  { competence: 80, sd: 9 },
-  { competence: 66, sd: 10 },
-  { competence: 50, sd: 11 },
+  { craft: 80, sd: 9, age: 54, raw: 0.8 },
+  { craft: 66, sd: 10, age: 49, raw: 1 },
+  // Unpolished: younger, cheaper, and some of them grow into it.
+  { craft: 50, sd: 11, age: 42, raw: 1.6 },
 ];
 
 /** Odds, each quarter, that someone doing the job at a rival would listen. */
@@ -379,8 +398,7 @@ function rivalCandidate(s: Session, role: Role, taken: Set<string>, assess: numb
   if (!s.rivals.length || rng.next() >= RIVAL_CANDIDATE) return null;
   const from = s.rivals[Math.floor(rng.next() * s.rivals.length)]!.id;
   const { name, color } = freshName(rng, taken);
-  const ratings = { competence: rating(rng, 80, 7), leadership: rating(rng, 64, 14), integrity: rating(rng, 64, 15), street: rating(rng, 70, 12) };
-  const e = makeExec({ id: `${s.quarter}-${role}-r`, role, name, color, ratings, traits: pickTraits(rng, 2, ['loyal']), since: s.quarter + 1, assess, rng, loyalty: 68 });
+  const e = makeExec({ id: `${s.quarter}-${role}-r`, role, name, color, craft: rating(rng, 80, 7), leadership: rating(rng, 64, 14), age: ageFor(rng, 52, 5), traits: pickTraits(rng, 2, ['loyal']), since: s.quarter + 1, assess, rng, loyalty: 68 });
   return { ...e, salary: Math.round(e.salary * 12) / 10, equity: Math.round(e.equity * 12) / 10, from };
 }
 
@@ -388,24 +406,27 @@ function rivalCandidate(s: Session, role: Role, taken: Set<string>, assess: numb
 export function market(s: Session, role: Role): Exec[] {
   const rng = new Rng(s.seed * 104723 + s.quarter * 6007 + ROLES.indexOf(role) * 389 + 11);
   rng.next();
-  const taken = new Set([...ROLES.map((r) => s.team.seats[r].name), ...s.team.alumni.map((a) => a.exec.name)]);
-  const assess = assessWidth(seat(s, 'chro').ratings.competence);
+  // Nobody shares a first name with someone you know: screens call people by it.
+  const taken = namesOf(s.team);
+  const assess = assessWidth(craft(seat(s, 'chro')));
   // Good people join companies whose stock is going somewhere.
   const pull = stockCandidates(momentum(s));
   const out: Exec[] = [];
   for (let i = 0; i < ARCHETYPES.length; i++) {
     const a = ARCHETYPES[i]!;
     let name = '';
-    for (let k = 0; k < 20 && (!name || taken.has(name)); k++) name = `${FIRST[Math.floor(rng.next() * FIRST.length)]} ${LAST[Math.floor(rng.next() * LAST.length)]}`;
-    taken.add(name);
-    const ratings = { competence: rating(rng, a.competence + pull, a.sd), leadership: rating(rng, 60, 15), integrity: rating(rng, 64, 15), street: rating(rng, a.competence - 6, 14) };
+    for (let k = 0; k < 20 && (!name || taken.has(name) || taken.has(name.split(' ')[0]!)); k++) name = `${FIRST[Math.floor(rng.next() * FIRST.length)]} ${LAST[Math.floor(rng.next() * LAST.length)]}`;
+    taken.add(name).add(name.split(' ')[0]!);
     out.push(
       makeExec({
         id: `${s.quarter}-${role}-${i}`,
         role,
         name,
         color: COLORS[Math.floor(rng.next() * COLORS.length)]!,
-        ratings,
+        craft: rating(rng, a.craft + pull, a.sd),
+        leadership: rating(rng, 60, 15),
+        age: ageFor(rng, a.age, 4),
+        raw: a.raw,
         traits: pickTraits(rng),
         since: s.quarter + 1,
         assess,
@@ -423,8 +444,8 @@ export function market(s: Session, role: Role): Exec[] {
   return theirs ? [...out, theirs] : out;
 }
 
-/** Everyone you could put in a seat this quarter: the market, and your own presidents. */
-export const candidates = (s: Session, role: Role): Exec[] => [...market(s, role), ...insiders(s, role)];
+/** Everyone you could put in a seat this quarter: the market, and your own people with the background for it. */
+export const candidates = (s: Session, role: Role): Exec[] => [...market(s, role), ...insiders(s, role), ...benchInsiders(s, role)];
 const picked = (s: Session, role: Role, id: string): Exec | undefined => candidates(s, role).find((x) => x.id === id);
 
 // ------------------------------------------------------------------ what you can see
@@ -433,14 +454,37 @@ const picked = (s: Session, role: Role, id: string): Exec | undefined => candida
 export const seat = (s: Pick<Session, 'team'>, role: Role) => s.team.seats[role];
 
 /** Quarters you have watched them work. */
-export const observed = (s: Pick<Session, 'quarter'>, e: Leader) => Math.max(0, s.quarter - e.since);
+export const observed = (s: Pick<Session, 'quarter'>, e: Leader) => Math.max(0, s.quarter - (e.known ?? e.since));
 
-/** A rating as you can see it: a range around the truth that narrows the longer they work for you. */
-export function shownRating(s: Pick<Session, 'quarter'>, e: Leader, k: RatingKey): { lo: number; mid: number; hi: number } {
-  if (e.interim) return { lo: e.ratings[k], mid: e.ratings[k], hi: e.ratings[k] };
-  const w = e.assess / Math.sqrt(1 + observed(s, e) / 2);
-  const mid = clamp(e.ratings[k] + (e.seen[k] * w) / 1.28, 0, 100);
-  return { lo: Math.round(clamp(mid - w, 0, 100)), mid: Math.round(mid), hi: Math.round(clamp(mid + w, 0, 100)) };
+/** Half-width of what you know about someone now. */
+const blur = (s: Pick<Session, 'quarter'>, e: Leader) => (e.interim ? 0 : e.assess / Math.sqrt(1 + observed(s, e) / 2));
+export interface Seen {
+  lo: number;
+  mid: number;
+  hi: number;
+}
+const span = (mid: number, w: number): Seen => ({ lo: Math.round(clamp(mid - w, 0, 99)), mid: Math.round(clamp(mid, 0, 99)), hi: Math.round(clamp(mid + w, 0, 99)) });
+
+/** A skill as you can see it: a range around the truth that narrows the longer they work for you. */
+export function shownSkill(s: Pick<Session, 'quarter'>, e: Leader, k: SkillKey): Seen {
+  const w = blur(s, e);
+  return span(e.skills[k] + (e.seen[k] * w) / 1.28, w);
+}
+/** Everything you see of them, as if it were the truth. */
+const guess = (s: Pick<Session, 'quarter'>, e: Leader): { skills: Skills } => {
+  const w = blur(s, e);
+  return { skills: Object.fromEntries((Object.keys(e.skills) as SkillKey[]).map((k) => [k, clamp(e.skills[k] + (e.seen[k] * w) / 1.28, 0, 99)])) as Skills };
+};
+/** OVR in a job, as you can see it. */
+export const shownOvr = (s: Pick<Session, 'quarter'>, e: Leader, job: Job = jobOf(e)): Seen => span(ovrIn(guess(s, e), job), 0.75 * blur(s, e));
+/** The job's own skills, leadership aside, as you can see them. */
+export const shownCraft = (s: Pick<Session, 'quarter'>, e: Leader, job: Job = jobOf(e)): Seen => span(craftIn(guess(s, e), job), blur(s, e));
+/** Potential as you can see it: a guess at first that gets clearer as you watch them, and never below what they already are. */
+export function shownPotential(s: Pick<Session, 'quarter'>, e: Leader): Seen {
+  const w = e.interim ? 0 : ((e.age < 45 ? 14 : 10) * (e.known !== undefined || e.since < s.quarter ? 1 : 1.2)) / Math.sqrt(1 + observed(s, e) / 3);
+  const now = shownOvr(s, e);
+  const mid = Math.max(now.mid, e.potential + (e.seenPotential * w) / 1.6);
+  return { lo: Math.max(now.lo, Math.round(mid - w)), mid: Math.round(mid), hi: Math.round(clamp(mid + w, now.mid, 97)) };
 }
 
 export const hasTrait = (e: Pick<Exec, 'traits'>, t: Trait) => e.traits.includes(t);
@@ -493,7 +537,7 @@ export function clashNews(t: Team, quarter: number): string | null {
 /** Who steps in on a stale clash: the CHRO, unless they are part of it or only acting; then the best leader outside it. */
 export function peacemaker(t: Team, c: Clash): Exec | null {
   const free = ROLES.map((r) => t.seats[r]).filter((e) => !e.interim && e.id !== c.a.id && e.id !== c.b.id);
-  return free.find((e) => e.role === 'chro') ?? free.sort((x, y) => y.ratings.leadership - x.ratings.leadership)[0] ?? null;
+  return free.find((e) => e.role === 'chro') ?? free.sort((x, y) => y.skills.leadership - x.skills.leadership)[0] ?? null;
 }
 
 /** On autopilot: as the clash's CLASH_STALE-th quarter is reported, the turf gets split, unless you already ruled on it. */
@@ -529,10 +573,10 @@ export const CLASH_MORALE = 3;
 
 /** How much an unhappy high performer adds to the odds that a rival makes an offer (raids.ts). Zero for everyone else. */
 export function poachChance(e: Exec): number {
-  if (e.interim || e.ratings.competence < 60 || e.loyalty >= 50) return 0;
+  if (e.interim || ovr(e) < 60 || e.loyalty >= 50) return 0;
   const base = 0.05 + 0.008 * (50 - e.loyalty);
   const trait = hasTrait(e, 'poachable') ? 2 : hasTrait(e, 'loyal') ? 0.25 : 1;
-  return clamp(base * trait * (e.ratings.competence >= 80 ? 1.4 : 1), 0, 0.6);
+  return clamp(base * trait * (ovr(e) >= 80 ? 1.4 : 1), 0, 0.6);
 }
 
 /** Loyalty below this and the exec's name is on rival shortlists (shown on the Team tab). */
@@ -565,7 +609,7 @@ export const NEUTRAL_EFFECTS: ExecEffects = { volume: 1, grossMargin: 0, rd: 1, 
 /** The team's effects this quarter. `neutral` stands in an average team at baseline pay (for the recap's counterfactual). */
 export function execEffects(t: Team, quarter: number, neutral = false): ExecEffects {
   if (neutral) return NEUTRAL_EFFECTS;
-  const c = (r: Role) => t.seats[r].ratings.competence / 100;
+  const c = (r: Role) => craft(t.seats[r]) / 100;
   const lead = leadershipOf(t);
   const k = EFFECT_SCALE;
   return {
@@ -585,13 +629,13 @@ export function execEffects(t: Team, quarter: number, neutral = false): ExecEffe
 export function departureMove(e: Exec, successor: boolean): number {
   if (e.interim) return 0;
   const base = e.role === 'cfo' ? -0.045 : -0.012;
-  return base * (0.5 + e.ratings.street / 100) * (successor ? 0.6 : 1);
+  return base * (0.5 + fame(e) / 100) * (successor ? 0.6 : 1);
 }
 
 /** Stock reaction to naming a new exec: the Street likes names it knows. */
 export function hireMove(e: Exec): number {
   const k = e.role === 'cfo' ? 1.5 : 1;
-  return k * (0.02 * (e.ratings.street - 55) / 100 + (hasTrait(e, 'streetDarling') ? 0.01 : 0));
+  return k * (0.02 * (fame(e) - 55) / 100 + (hasTrait(e, 'streetDarling') ? 0.01 : 0));
 }
 
 /** This quarter's one-off costs and stock news from the team orders and any departure announced at the briefing. */
@@ -600,7 +644,7 @@ export function orderEffects(s: Session): { charge: number; opex: number; news: 
   const t = s.team;
   const gp = presidentOrders(s);
   let charge = gp.charge;
-  let opex = gp.opex;
+  let opex = gp.opex + (COACH_COST / 4) * (o.coach ?? t.coaching ?? []).length;
   // The rivals whose people you hired this quarter.
   const from: { rivalId: string; unitId?: string }[] = [...gp.from];
   const news: TeamNews[] = t.news.filter((n) => n.quarter === s.quarter);
@@ -624,7 +668,7 @@ export function orderEffects(s: Session): { charge: number; opex: number; news: 
     if (!e) continue;
     opex += execSigning(e);
     if (e.from) from.push({ rivalId: e.from });
-    news.push({ quarter: s.quarter, role, kind: 'hired', text: `New ${ROLE_INFO[role].title}: ${e.name}`, move: hireMove(e), credibility: (role === 'cfo' ? 0.04 : 0.01) * (e.ratings.street / 100 - 0.6) });
+    news.push({ quarter: s.quarter, role, kind: 'hired', text: `New ${ROLE_INFO[role].title}: ${e.name}`, move: hireMove(e), credibility: (role === 'cfo' ? 0.04 : 0.01) * (fame(e) / 100 - 0.6) });
   }
   for (const role of o.retain) if (!departing.has(role)) opex += RETENTION_YEARS * payOf(t.seats[role]);
   if (o.settle.some((x) => x.pick === 'split')) opex += SPLIT_COST;
@@ -639,7 +683,7 @@ export function ordersText(s: Session): string {
   for (const [role, id] of Object.entries(o.hire) as [Role, string][]) {
     const e = picked(s, role, id);
     const old = t.seats[role];
-    if (e?.unitId) parts.push(`promoted ${e.name} to ${ROLE_INFO[role].title}${old.interim ? '' : ` in place of ${old.name}`}`);
+    if (e?.unitId || e?.bench) parts.push(`promoted ${e.name} to ${ROLE_INFO[role].title}${old.interim ? '' : ` in place of ${old.name}`}`);
     else parts.push(old.interim ? `hired ${e?.name ?? 'a new'} as ${ROLE_INFO[role].title}` : `replaced ${ROLE_INFO[role].title} ${old.name} with ${e?.name ?? 'a new hire'}`);
   }
   for (const role of o.fire) parts.push(`fired ${ROLE_INFO[role].title} ${t.seats[role].name}`);
@@ -650,8 +694,33 @@ export function ordersText(s: Session): string {
     if (x.by) parts.push(`${nameIn(s, x.by)} split ${firstName(c.a)}’s and ${firstName(c.b)}’s turf`);
     else parts.push(x.pick === 'split' ? `split ${firstName(c.a)}’s and ${firstName(c.b)}’s turf` : `backed ${firstName(x.pick === 'a' ? c.a : c.b)} over ${firstName(x.pick === 'a' ? c.b : c.a)}`);
   }
+  if (o.coach) {
+    const names = o.coach.flatMap((id) => findLeader(s.team, id)?.name ?? []);
+    parts.push(names.length ? `coaching ${names.join(' and ')}` : 'stopped coaching');
+  }
   parts.push(...presidentsText(s));
   return parts.join('; ');
+}
+
+/** Loyalty lost by someone ready for a job that went to an outsider. */
+export const PASSED_OVER = 12;
+/** How good at a job your own people have to be before they expect to be asked. */
+export const EXPECTS = 64;
+/** Your presidents and up-and-comers who expected the seat: they have the background and are good enough at it. */
+export const expecting = (t: Pick<Team, 'presidents' | 'bench'>, role: Role): Leader[] => [...Object.values(t.presidents ?? {}), ...(t.bench ?? [])].filter((e) => !blocked(e, role) && ovrIn(e, role) >= EXPECTS);
+/** Those an outsider was hired over this quarter. */
+export function passedOver(s: Session): Leader[] {
+  const out = new Map<string, Leader>();
+  for (const [role, id] of Object.entries(s.teamOrders.hire) as [Role, string][]) {
+    const e = picked(s, role, id);
+    if (e && !e.unitId && !e.bench) for (const x of expecting(s.team, role)) out.set(x.id, x);
+  }
+  return [...out.values()];
+}
+
+/** Anyone who works for you, by id. */
+export function findLeader(t: Team, id: string): Leader | undefined {
+  return [...ROLES.map((r) => t.seats[r]), ...Object.values(t.presidents ?? {}), ...(t.bench ?? [])].find((e) => e.id === id);
 }
 
 /** A label for this quarter's team news in "What moved the stock". */
@@ -679,7 +748,7 @@ export function closeTeam(s: Session, cards: { recs?: Rec[]; choice: string | nu
   const o = s.teamOrders;
   const q = s.quarter;
   const seats = Object.fromEntries(ROLES.map((r) => [r, { ...s.team.seats[r] }])) as Record<Role, Exec>;
-  const t: Team = { seats, incoming: { ...s.team.incoming }, settled: { ...s.team.settled }, ...(s.team.hidden ? { hidden: s.team.hidden } : {}), news: s.team.news.filter((n) => n.quarter > q), alumni: [...s.team.alumni] };
+  const t: Team = { seats, incoming: { ...s.team.incoming }, settled: { ...s.team.settled }, ...(s.team.hidden ? { hidden: s.team.hidden } : {}), coaching: o.coach ?? s.team.coaching ?? [], news: s.team.news.filter((n) => n.quarter > q), alumni: [...s.team.alumni] };
   if (s.team.clash) t.clash = s.team.clash;
   if (s.team.calmUntil !== undefined) t.calmUntil = s.team.calmUntil;
   const bump = (e: Exec, x: number) => {
@@ -738,10 +807,13 @@ export function closeTeam(s: Session, cards: { recs?: Rec[]; choice: string | nu
     const e = picked(s, role, id);
     if (!e) continue;
     leave(role, 'fired');
-    // A promoted president keeps their history with you: you know them as well as you did.
-    const { unitId, ...person } = e;
-    t.incoming[role] = unitId ? { ...person, id: s.team.presidents![unitId]!.id } : { ...e, since: q + 1 };
+    // Someone promoted keeps their history with you: you know them as well as you did. The bigger job stretches them.
+    const { unitId, bench, track: _track, ...person } = e;
+    t.incoming[role] = unitId || bench ? { ...person, id: unitId ? s.team.presidents![unitId]!.id : e.id.slice(BENCH_ID.length), known: e.known ?? e.since, since: q + 1, stretchFrom: q + 1 } : { ...e, since: q + 1 };
   }
+
+  // An outsider in a job one of your own could have had: they take it hard.
+  t.sore = passedOver(s).map((e) => e.id);
 
   // The leader a rival came for: kept at a price, talked round, or gone.
   const raid = raidOutcome(s);
@@ -749,12 +821,14 @@ export function closeTeam(s: Session, cards: { recs?: Rec[]; choice: string | nu
     const e = raid.exec;
     const to = rivalSpec(raid.card.rivalId!).short;
     const name = raid.card.person!.name;
-    const what = e ? `your ${ROLE_INFO[e.role].title}` : `who runs ${shortOf(raid.card.unitId!)}`;
+    const young = raid.prospect;
+    const what = e ? `your ${ROLE_INFO[e.role].title}` : young ? 'one of your up-and-comers' : `who runs ${shortOf(raid.card.unitId!)}`;
+    const about = { quarter: q + 1, role: e?.role ?? ('coo' as Role), ...(e ? {} : young ? { bench: true } : { unitId: raid.card.unitId! }) };
     if (raid.how === 'left') {
-      t.news.push({ quarter: q + 1, role: e?.role ?? 'coo', kind: 'poached', ...(e ? {} : { unitId: raid.card.unitId! }), text: `${name}, ${what}, left for ${to}`, move: e ? departureMove(e, false) : presidentExit(raid.president!.ratings.street), credibility: e?.role === 'cfo' ? -0.03 : 0 });
+      t.news.push({ ...about, kind: 'poached', text: `${name}, ${what}, left for ${to}`, move: e ? departureMove(e, false) : young ? 0 : presidentExit(raid.president!), credibility: e?.role === 'cfo' ? -0.03 : 0 });
       if (e) leave(e.role, 'poached', raid.card.rivalId);
     } else {
-      t.news.push({ quarter: q + 1, role: e?.role ?? 'coo', kind: 'stayed', text: `${name}, ${what}, turned ${to} down`, move: 0, credibility: 0 });
+      t.news.push({ ...about, kind: 'stayed', text: `${name}, ${what}, turned ${to} down`, move: 0, credibility: 0 });
       if (e && raid.how === 'matched') seats[e.role] = { ...seats[e.role], salary: Math.round(10 * e.salary * (1 + MATCH_RAISE)) / 10, equity: Math.round(10 * e.equity * (1 + MATCH_RAISE)) / 10 };
       if (e) bump(seats[e.role], raid.how === 'matched' ? 20 : 5);
       // Everyone else hears what it took.

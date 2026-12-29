@@ -24,7 +24,7 @@ The risk is building something too deep to actually play. These rules prevent th
 |---|---|
 | **Delegation** | Every system (people, capital, IR) has an owner exec with an "auto" policy. A strong exec runs it well, a weak one runs it badly. Overriding is optional. |
 | **Cadence** | Quarterly: decision cards, the results, a word from the board. **Annual:** goals with the board and guidance for the year (§4, §10), the capital plan, the people plan (raise, bonus, equity pool, culture), BU strategy review, bets on end markets (§5.4), board review. Most heavy planning happens 1 out of 4 turns. |
-| **Abstraction** | No individual employees and no headcount plan: the company has one morale and one talent level. Individuals exist only in the C-suite and as one president per business. |
+| **Abstraction** | No individual employees and no headcount plan: the company has one morale and one talent level. Individuals exist only in the C-suite, as one president per business and as a bench of four (§9.4). |
 | **Card cap** | Three slots a quarter (an Investor Day, §10, comes on top, once every three years): the **strategy slot** (initiatives, §3a), **one core lever** (pricing, budgets, a bond coming due; capital returns moved to the yearly capital plan in build 2; guidance and the board's goals are one yearly screen) and **one situation**. The yearly bets are drafted for you and run unless you change them. An early warning (§9.4) takes the situation slot. Later milestones may raise this, never above 5. Everything else is "Ops Room" (optional). |
 | **Progressive unlock** | Startup/small cap: 1–2 BUs, no bonds, no activists. Mid cap: bond market, tuck-in M&A, credit rating. Large cap: activists, big M&A, spin-offs, the full analyst roster. |
 | **Kill test** | If playtesting shows a system rarely changes decisions, it gets merged or cut. |
@@ -473,7 +473,7 @@ You earn skill points from strong quarters, milestones and board reviews.
 
 Slots: CFO, COO, CTO/CPO, CMO, CHRO, General Counsel, plus a group president for each business (§9.2).
 
-- **Ratings:** competence, leadership, integrity, Street credibility. Salary and equity asks.
+- **One number, OVR,** for the job they hold, built from seven skills (§9.4), with an age and a potential that decide where it goes. Salary and equity asks.
 - **Traits:** *Cost Cutter, Empire Builder, Street Darling, Visionary, Risk Averse, Poachable, Loyal*
 - **Agendas and drama:** execs lobby, clash and can be poached. Departures move the stock, especially the CFO's.
 - Each exec runs their area's **auto policy** (§3). Better execs mean you can stay hands-off.
@@ -487,8 +487,8 @@ track record).
 
 **Slots and hiring.** Six seats: CFO, COO, CTO, CMO, General Counsel, CHRO. You inherit a team of mixed quality (two
 strong, two middling, two weak, dealt to seats per world; a long-serving team has made peace with all but one feud).
-The Team tab shows each exec's ratings (competence, leadership, integrity, Street cred) as ranges that narrow the
-longer they work for you, two traits, pay (cash + equity), loyalty and forecast record. **Replace** opens a market of
+The Team tab shows each exec's OVR as a range that narrows the longer they work for you (the skills are on tap), age and potential,
+two traits, pay (cash + equity), loyalty and forecast record. **Replace** opens a market of
 three candidates per seat (a strong, a middling and a weak archetype, re-drawn each quarter), rated as the CHRO
 assesses them: a weak CHRO gives wide ranges. Better candidates ask more, and traits move the ask (a Street Darling
 costs more, a Poachable one less). A hire joins at the next briefing; the outgoing exec leaves with 1.5 years of pay
@@ -498,12 +498,12 @@ costly autopilot) until you fill the seat. Exec pay runs through SG&A against a 
 
 **Information quality.** Every forecast on a decision card is a range from the exec whose area it is: CFO for finance
 and capital cards, COO for plants, supply and capex, CTO for R&D and product, CMO for pricing, sales and customers,
-GC for legal, CHRO for people. Width and accuracy follow competence: a strong exec is nearly exact (high confidence),
+GC for legal, CHRO for people. Width and accuracy follow their skills for the job: a strong exec is nearly exact (high confidence),
 a weak one guesses wide and is often off (low confidence). Weak execs also lean the way their traits pull, more so
-with low integrity: an Empire Builder or Visionary overstates growth bets, a Cost Cutter overstates savings, a Street
+if they Spin Bad News: an Empire Builder or Visionary overstates growth bets, a Cost Cutter overstates savings, a Street
 Darling overstates the cheer, a Risk Averse exec shades everything down and overstates risks. Hidden risks (delayed
 consequences, a program's odds of failing at its gate) show only when the GC (on legal cards and deals) or the lead
-exec has competence 55 or more; card notes no longer state the odds. The strategy menu shows each program's payoff
+exec has job skills of 55 or more; card notes no longer state the odds. The strategy menu shows each program's payoff
 as the owning exec's range ("0.8x to 1.3x the plan"), and a strong exec partly sees how this particular attempt will
 go.
 
@@ -546,14 +546,15 @@ marks autopilot calls with the exec who made them.
 ### 9.2 Group presidents (as built, build 3)
 
 One runs each business (`game/presidents.ts`). They have a style, loyalty and pay.
-They have the same four ratings and the traits executives have (§9.4).
+They have the same skills, potential and traits as executives (§9.4).
 
 - **They run the unit.** They draft its posture each year (it runs unless you change it), decide its cards when you leave them alone, and say
   what they would choose on the card. Each quarter they forecast the unit's sales as a range, and the Team tab keeps the score.
-- **They can be promoted** to any C-suite seat, from the Team tab or the hiring screen. No signing fee, you already know their ratings, and it
-  lifts their loyalty; whoever held the seat leaves, and the deputy takes over the unit.
+- **They can be promoted** to a C-suite seat they have the background for (§9.4): always COO, sometimes CMO, now and then CFO. From the Team tab
+  or the hiring screen. No signing fee, a lower ask, you already know them, and it lifts their loyalty; whoever held the seat leaves, and the deputy takes over the unit.
 - **Retention grants** (a year's pay) lift loyalty by 25 and mostly keep rivals away for two years. Executives' grants do the same.
-- **Competence** moves the unit's growth and gross margin: each 10 points from 60 is worth about 0.15 points of growth a year and 0.1 of margin.
+- **Commercial skill** moves the unit's growth and **operations skill** its gross margin: each 10 points from 60 is worth about 0.15 points of growth a year
+  and 0.1 of margin.
 - **Style** decides which posture gets the best out of them: a **grower** on Invest (+0.3 points of growth), an **operator** on Maintain
   or Harvest (+0.2 of margin), a **fixer** on Fix (+0.35 of margin). The unit review says whether the posture suits them.
 - The effect builds like a posture's. A new president needs two quarters before anything shows.
@@ -569,16 +570,44 @@ They have the same four ratings and the traits executives have (§9.4).
 - **You go for theirs.** About half the time an executive opening has a fourth candidate who holds that seat at a rival: better, dearer
   and a year's pay to sign. A rival you take someone from calls your people more often for six quarters.
 
-### 9.4 Ratings, traits and surprises (as built)
+### 9.4 Leaders like players: OVR, fit, growth and the bench (as built, playtest session 2)
 
-**Every rating does a job, and the card says which.** Tap a rating or a trait to read it in full (`game/leaders.ts`).
+**One number for the job** (`game/skills.ts`). Seven skills: finance, operations, technology, commercial, people, legal and deals, and
+leadership. OVR weighs the ones the job uses, so the same person rates differently in each job.
 
-| Rating | What it does |
-|---|---|
-| Competence | How close forecasts land, whether hidden risks are seen (55 or more), how well they run what you leave to them |
-| Leadership | Their people's morale and quitting, and the odds that programs they run fail at the gate |
-| Integrity | Whether trouble on their watch reaches you early or stays hidden until it hits; how far their traits bend a forecast. Sets up M9 |
-| Street cred | The stock's move when they leave or join, and a little credibility with a hire |
+| Job | Mostly | Also | Leadership | Background it takes |
+|---|---|---|---|---|
+| CFO | Finance | Legal, operations | 20% | Finance |
+| COO | Operations | Commercial, finance | 30% | Operations or sales |
+| CTO | Technology | Operations | 20% | Technology |
+| CMO | Commercial | Technology | 20% | Sales |
+| General Counsel | Legal and deals | Finance | 15% | Law |
+| CHRO | People | Legal | 30% | HR |
+| Group president | Commercial and operations | Finance | 25% | Operations or sales |
+
+- **What it does.** The job's own skills set how close forecasts land, whether hidden risks are seen (55 or more), how well they run what you leave
+  to them, and their area's results. Leadership sets their people's morale and quitting, and the odds that their programs fail at the gate.
+- **Position fit.** Everyone has a background (one or two fields), which is on the résumé, so there is nothing to guess. A job outside it is blocked,
+  and the screen says why. The hiring screen lists your own people who can't do the job.
+- **How well investors know someone** isn't a rating. It follows OVR, and a Street Darling is well known whatever their OVR.
+
+**Growth** (`game/growth.ts`). After every fourth quarter each leader closes part of the gap to their **potential** (the OVR they could reach):
+about a quarter of it before 40, a fifth to 45, a seventh to 50, then little, and never more than 6 points in a year (10 with your coaching). From 57 they slip by 0.6 to 1.3 points a year.
+- **Faster with** good results against the rivals (their unit for a president, the company for everyone else), **your coaching** (two people at a time,
+  $1M a year each, up to 2.5 times as fast) and **a stretch job** (the first two years after a move up, half as fast again). A strong boss speeds up the bench.
+- **Potential is a letter:** A (85 or better), B (75), C (65) or D. It starts as a range such as "A to C" and narrows as you watch them.
+- Each first quarter the Team tab lists who changed and why, and the news names the biggest move. Someone who improves gets half of it in a raise.
+
+**The bench** (`game/bench.ts`). Four up-and-comers in their thirties, rated for the job they are heading for: two who could run a business, two in
+corporate seats. Coach them, move them up into a unit or a top seat they fit, or lose them: rivals watch the ones with high potential, and from
+OVR 66 they grow restless without a bigger job. A place that opens is filled at the year's end; a strong CHRO spots better people.
+
+**Hire or develop?** On the open market each point of OVR from 68 costs extra in pay, and outside stars are mostly past growing. Your own people ask 15% less. Hire an
+outsider for a job one of them could do (OVR 64 there) and that person loses 12 loyalty. The balance report checks that developing people beats leaving the
+team alone, and that neither always hiring stars nor always promoting does clearly better than mixing the two.
+
+**Honesty is a trait.** A Straight Shooter tells you about trouble two quarters early nearly every time, someone ordinary about 7 times in 10, and someone who
+Spins Bad News about 3 times in 10. It also decides how far their other traits bend a forecast. About half the people you meet have neither.
 
 **A biased forecast is flagged by name** when its author's traits bend it enough to matter: "Tomás is a Visionary: this growth number likely
 runs high" (`game/reads.ts`). Strong, honest people lean too little to flag.
@@ -795,7 +824,7 @@ more than half of same-seed games.
   repays debt above 2x net debt/EBITDA (1.5x if Risk Averse), holds in a recession, and otherwise buys back stock,
   keeping $150M. Keeping the cash yourself stands for a year, and the Team tab has a switch. M5 replaces this.
 - **Exec traits** can't contradict each other (Cost Cutter with Visionary, for one), and a Street Darling has at least
-  70 Street cred.
+  70 Street cred (since playtest session 2 there is no such rating: a Street Darling is well known).
 - **Division talent** was real but flat: every division started at 100 and barely moved. Inherited divisions now
   start, and settle, at different levels, averaging 100 across the company.
 - **Rivals improve more slowly** (`RIVAL_PROGRESS`, a fifth of the old rate). Deliberate play beats them in 61% of
@@ -1051,6 +1080,18 @@ From the full report (300 games a player, the same seeds):
 - **Result:** 70 of 72 checks in range. Two are out and left for the next balance work: careful play's median edge is +6.4 points a year
   (target +2 to +4) though it wins a normal 66.1% of games, and the stock swings 15.6% a year (target 18 to 30%).
 - **Saves:** games in progress from before this can't be continued.
+
+### Leaders like players (Dec 2026)
+
+Competence, leadership, integrity and Street credibility as four ratings became one OVR for the job, seven skills, position fit, age, potential,
+a bench of four, coaching and an honesty trait (§9.4).
+
+- **Tuned in two rounds.** First, always hiring stars beat a mix of developing and hiring by 1.2 points a year and coaching gained nothing. Star
+  hires now cost a premium, coaching works up to 2.5 times as fast as growing alone, and passing over your own people costs their loyalty.
+  Over about 50 games a rule: against leaving the team alone, coaching gains 0.7 points a year, developing and hiring 1.5, always hiring stars 1.2
+  and always promoting 1.7.
+- Executives can't move sideways between top seats. Presidents and the bench move up; that's all.
+- Nobody retires. Leaders past 57 only slip.
 
 ## 17. Open questions
 - Working title: *The Street*, *Beat & Raise* or *Consensus*?

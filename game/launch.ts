@@ -3,13 +3,14 @@
  * you have, or licensed to others. Your own unit loses money first and is worth the most later; the
  * other two are smaller and safer. The market's true size is only known once you are in it.
  */
+import { craft } from './skills';
 import { fairValuePerShare } from '../engine/street';
 import { clamp, ttmEbitda, netDebt } from '../engine/metrics';
 import { zeroShocks } from '../engine/macro';
 import { playQuarter } from '../engine/sim';
 import type { BusinessUnitConfig, ValuationInputs } from '../engine/types';
 import { bookNow, withPostures } from './bu';
-import { firstName, hasTrait, normalOf, seat, shownRating } from './execs';
+import { firstName, hasTrait, normalOf, seat, shownCraft } from './execs';
 import { gateStrain, overload } from './integration';
 import { leanOf, skillOf } from './forecasts';
 import { newFx, shock, type Fx } from './fx';
@@ -116,8 +117,8 @@ export function oddsShown(s: Session, defId: string): { lo: number; hi: number; 
   const { parts } = trialOdds(s, defId);
   const raw = parts.reduce((a, x) => a + x.v, 0);
   const e = seat(s, 'cto');
-  const r = shownRating(s, e, 'competence');
-  const at = (x: number) => clamp(raw + (CTO_ODDS * (x - e.ratings.competence)) / 50, ODDS_MIN, ODDS_MAX);
+  const r = shownCraft(s, e);
+  const at = (x: number) => clamp(raw + (CTO_ODDS * (x - craft(e))) / 50, ODDS_MIN, ODDS_MAX);
   const part = (id: string) => parts.find((x) => x.id === id)!.v;
   return { lo: at(r.lo), hi: at(r.hi), cto: (CTO_ODDS * (r.mid - 60)) / 50, people: part('people'), skill: part('skill'), idea: part('idea') };
 }

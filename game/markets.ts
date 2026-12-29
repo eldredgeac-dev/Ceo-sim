@@ -12,7 +12,7 @@ import { industrialCompany as COMPANY } from '../data/industrial';
 import { clamp } from '../engine/metrics';
 import type { CompanyState, Decisions, MacroRegime, QuarterShocks } from '../engine/types';
 import { hasTrait, normalOf, seat, uniformOf, type Exec } from './execs';
-import { skillOf } from './reads';
+import { errorAt, skillOf } from './reads';
 import type { Policy, Session } from './session';
 
 export { MARKETS, type MarketDef, type MarketId };
@@ -277,11 +277,11 @@ export function cmoBets(s: Session): MarketId[] {
   return bestBets(s, (id) => outlookOf(s, id) + err * normalOf(`${s.seed}|bets|${s.quarter}|${id}|${e.id}`) + (hasTrait(e, 'visionary') && DREAMS.includes(id) ? 0.03 : 0) + (hasTrait(e, 'riskAverse') ? (SAFE.includes(id) ? 0.02 : -0.01) : 0));
 }
 
-/** A rival's competence at reading the markets: ordinary, neither a star nor a fool. */
+/** A rival's skill at reading the markets: ordinary, neither a star nor a fool. */
 const RIVAL_READ = 55;
 /** A rival's bets for the year: the same open numbers you see, for its own sales, with ordinary judgment. */
 export function rivalBets(seed: number, id: string, state: CompanyState, markets: MarketBook, quarter: number): MarketId[] {
-  const err = 0.16 * skillOf({ ratings: { competence: RIVAL_READ } as Exec['ratings'] });
+  const err = 0.16 * errorAt(RIVAL_READ);
   return bestBets({ state, markets }, (m) => outlookOf({ seed, quarter, state }, m) + err * normalOf(`${seed}|bets|${quarter}|${m}|${id}`));
 }
 

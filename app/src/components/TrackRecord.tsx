@@ -15,7 +15,7 @@ export function TrackRecord({ forecasts }: { forecasts: QuarterForecast[] }) {
             </div>
           </span>
           <strong className={`nowrap ${f.hit ? 'gain' : 'loss'}`}>
-            {metricText(f.metric, f.actual)} {f.hit ? 'in range' : 'missed'}
+            {f.metric === 'charges' && f.actual < 0 ? `${metricText(f.metric, -f.actual)} gain,` : metricText(f.metric, f.actual)} {f.hit ? 'in range' : 'missed'}
           </strong>
         </div>
       ))}

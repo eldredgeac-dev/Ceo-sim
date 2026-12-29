@@ -3,16 +3,19 @@
  * they are, and who reads which program. It imports nothing but execs.ts, so any file can use it.
  */
 import { TRAITS, firstName, hasTrait, type Exec, type Role, type Trait } from './execs';
+import type { Leader } from './leaders';
+import { craft } from './skills';
+
+/** Whose reading it is: what counts is how good they are at their own job. */
+type Reader = Pick<Leader, 'skills' | 'role' | 'track'>;
 
 /** Relative forecast error of an exec (s.d. as a share of the effect): 0.10 for a star, 0.5+ for a weak one. */
-export function skillOf(e: Pick<Exec, 'ratings'>): number {
-  const c = e.ratings.competence / 100;
-  return 0.06 + TUNE.skill * Math.pow(1 - c, 1.6);
-}
+export const skillOf = (e: Reader): number => errorAt(craft(e));
+export const errorAt = (level: number): number => 0.06 + TUNE.skill * Math.pow(1 - level / 100, 1.6);
 
 /** Tuning knobs, set against the bot checks (BENCHMARKS.md: autopilot with a strong team near even, a weak one near −5). */
 export const TUNE = {
-  /** Forecast error of a weak exec: s.d. ≈ 0.06 + skill × (1 − competence)^1.6, as a share of the effect. */
+  /** Forecast error of a weak exec: s.d. ≈ 0.06 + skill × (1 − skill)^1.6, as a share of the effect. */
   skill: 0.92,
   /** On autopilot, how much more than you an exec needs to see before acting. None: they act on their read as you would. */
   delegateBar: 0,
@@ -28,9 +31,9 @@ export const TUNE = {
 };
 
 /** How hard an exec's traits pull their numbers: strong, honest execs barely lean. */
-export function leanOf(e: Pick<Exec, 'ratings'>): number {
-  const c = e.ratings.competence / 100;
-  return 1.6 * (1 - c) * (1.3 - 0.6 * (e.ratings.integrity / 100));
+export function leanOf(e: Reader & Pick<Leader, 'traits'>): number {
+  const straight = hasTrait(e, 'straightShooter') ? 0.55 : hasTrait(e, 'spinsBadNews') ? 1.12 : 0.9;
+  return 1.6 * (1 - craft(e) / 100) * straight;
 }
 
 /** Which way someone's traits pull a forecast of growth or earnings: +0.4 rosy, −0.4 cautious. */
@@ -46,7 +49,7 @@ const FLAGS: { trait: Trait; on: 'growth' | 'cost' | 'any'; text: string }[] = [
   { trait: 'riskAverse', on: 'any', text: 'these numbers likely run low, and the risks high' },
 ];
 /** The warning a forecast deserves, if its author's traits bend it: "Tomás is a Visionary: this growth number likely runs high." */
-export function biasFlag(e: Pick<Exec, 'name' | 'traits' | 'ratings' | 'interim'>, about: { growth?: boolean; cost?: boolean; stock?: boolean }): { trait: Trait; text: string } | null {
+export function biasFlag(e: Reader & Pick<Leader, 'name' | 'traits' | 'interim'>, about: { growth?: boolean; cost?: boolean; stock?: boolean }): { trait: Trait; text: string } | null {
   if (leanOf(e) < FLAG_LEAN) return null;
   const f = FLAGS.find((x) => hasTrait(e, x.trait) && (x.trait === 'streetDarling' ? about.stock : x.on === 'any' || (x.on === 'growth' ? about.growth : about.cost)));
   if (!f) return null;
@@ -55,12 +58,13 @@ export function biasFlag(e: Pick<Exec, 'name' | 'traits' | 'ratings' | 'interim'
 }
 
 export type Confidence = 'high' | 'medium' | 'low';
-export function confidenceOf(e: Pick<Exec, 'ratings'>): Confidence {
-  const k = skillOf(e);
+export const confidenceOf = (e: Reader): Confidence => confidenceAt(craft(e));
+export function confidenceAt(level: number): Confidence {
+  const k = errorAt(level);
   return k < 0.16 ? 'high' : k < 0.36 ? 'medium' : 'low';
 }
 
-/** Competence (0–100) an exec needs to see the hidden risks: delayed consequences, failure odds. */
+/** How good at their job (0–100) an exec has to be to see the hidden risks: delayed consequences, failure odds. */
 export const RISK_SIGHT = 55;
 
 /** Which exec reads each strategic initiative. */

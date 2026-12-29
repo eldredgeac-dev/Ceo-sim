@@ -27,6 +27,8 @@ import { readyVenture, trialToSet } from './ventures';
 import { kpiSnapshot, type Kpi } from './kpis';
 import { ANALYSTS } from './people';
 import { quarterTag as quarterTagOf } from './format';
+import { closeBench, develop, inheritedBench } from './bench';
+import { SKILL_KEYS, craft } from './skills';
 import { closePresidents, inheritedPresidents, lifts, presidentPosture } from './presidents';
 import { teamAhead, type Target } from './raids';
 import { applyBook, bookNow, isReviewQuarter, newBook, openBook, posturesOf, withPostures, type BuBook, type Postures } from './bu';
@@ -49,7 +51,7 @@ import { guideNow, judgeGuide, sayGuide, type GuideResult, type YearGuide, type 
 import { delegate, metricValues, quarterForecasts, type QuarterForecast } from './forecasts';
 import { addPressure, mainUnit, newRivals, peerSurprise, peerTsr, performanceOf, reactToPrices, rivalInitiatives, rivalUnitRevenue, stepRivals, type RivalMove, type RivalState } from './rivals';
 
-export const SAVE_VERSION = 20;
+export const SAVE_VERSION = 21;
 /** The oldest save format whose tenure review still opens. */
 const OLDEST_REVIEW = 8;
 export { TENURE_QUARTERS, lengthOf };
@@ -326,6 +328,8 @@ export interface SessionOptions {
   start?: StartState;
 }
 
+const withBench = (seed: number, team: Team): Team => (team.bench ? team : { ...team, bench: inheritedBench(seed, team) });
+
 export function newSession(seed: number, forced?: CardState[], opts: SessionOptions = {}): Session {
   const world = generateShockPath(seed, WORLD_QUARTERS, COMPANY.units.length);
   const start = opts.start;
@@ -370,14 +374,14 @@ export function newSession(seed: number, forced?: CardState[], opts: SessionOpti
     betsDefault: [],
     markets: newMarkets(state),
     before: state.trailing.slice(-4).map((t) => t.point),
-    team: team.presidents ? team : { ...team, presidents: inheritedPresidents(seed, units, team) },
+    team: withBench(seed, team.presidents ? team : { ...team, presidents: inheritedPresidents(seed, units, team) }),
     teamOrders: emptyTeamOrders(),
     guideResults: [],
     board: newBoard(),
     ...(opts.length ? { length: opts.length } : {}),
     ...(start ? { start } : {}),
   };
-  s.planDefault = defaultPlan(s.workforce, state, 0, s.team.seats.chro.ratings.competence);
+  s.planDefault = defaultPlan(s.workforce, state, 0, craft(s.team.seats.chro));
   s.plan = s.planDefault;
   s.capitalDefault = cfoPlan(s);
   s.capital = s.capitalDefault;
@@ -742,7 +746,7 @@ export function closeQuarter(s: Session, call?: CallLog, played?: Played): Sessi
     people: [...s.people, people.stats],
     book: openBook(book, out.state, s.quarter),
     markets: resolved.markets.book,
-    team: { ...closeTeam(s, s.cards), ...(who && !who.interim ? { hidden: [...(s.team.hidden ?? []), { id: who.id, name: who.name, quarter: s.quarter, out: silent!.fireAt }] } : {}), presidents: closePresidents(s, out.state, (id) => book[id]?.posture) },
+    team: develop(s, { ...closeTeam(s, s.cards), ...(who && !who.interim ? { hidden: [...(s.team.hidden ?? []), { id: who.id, name: who.name, quarter: s.quarter, out: silent!.fireAt }] } : {}), presidents: closePresidents(s, out.state, (id) => book[id]?.posture), bench: closeBench(s) }, out.state, rivals),
     teamOrders: emptyTeamOrders(),
     capitalUsed: usedAfter(s, flows),
     capitalCheck: ON_PLAN,
@@ -898,7 +902,7 @@ export function startNextQuarter(s: Session, logged?: Pick<QuarterLog, 'cards' |
   const { betsSet: _set, ...rest } = s;
   const next: Session = { ...rest, phase: 'briefing' as const, cards: [], pending, notes: [...s.notes, ...notes, ...(luck ? [luck] : [])].slice(-40), flags, team };
   if (isPlanQuarter(s.quarter)) {
-    next.planDefault = defaultPlan(s.workforce, s.state, s.quarter, team.seats.chro.ratings.competence);
+    next.planDefault = defaultPlan(s.workforce, s.state, s.quarter, craft(team.seats.chro));
     next.plan = next.planDefault;
     next.capitalDefault = cfoPlan(next);
     next.capital = next.capitalDefault;
@@ -1101,7 +1105,7 @@ export function forecast(s: Session, cards: CardState[], opts: { programs?: Init
     if (opts.programs) applyInitiatives(drag, opts.programs);
     integrationDrag(drag);
     digestDeals(drag);
-    const plan = isPlanQuarter(quarter) ? defaultPlan(wf, state, quarter, s.team.seats.chro.ratings.competence) : undefined;
+    const plan = isPlanQuarter(quarter) ? defaultPlan(wf, state, quarter, craft(s.team.seats.chro)) : undefined;
     wf = applyPeople({ ...s, state, team }, decisions, drag, wf, quarter, { plan, running: run }).wf;
   }
   return { eps4, revenue4, revenueY3, epsY3, valueY3: value + dividends, leverageNow, leverageAfter, valueAfterQuarter, news, morale4, later: fx.later.map((l) => ({ kind: l.kind, delay: l.fireAt - s.quarter, chance: l.chance })) };
@@ -1132,6 +1136,17 @@ export function serialize(s: Session): string {
   return JSON.stringify(s);
 }
 
+/** A finished game from before leaders had skills: its review shows the rating they had then. */
+function oldLeaders(s: Session) {
+  type Old = { skills?: unknown; ratings?: { competence: number } };
+  const fix = (e: Old) => {
+    if (e.skills) return;
+    const x = Math.round(e.ratings?.competence ?? 50);
+    Object.assign(e, { skills: Object.fromEntries(SKILL_KEYS.map((k) => [k, x])), background: [], age: 50, potential: x });
+  };
+  for (const t of [s.team, s.start?.team]) if (t) [...Object.values(t.seats), ...t.alumni.map((a) => a.exec)].forEach((e) => fix(e as Old));
+}
+
 export function deserialize(json: string): Session | null {
   try {
     const s = JSON.parse(json) as Session;
@@ -1139,6 +1154,7 @@ export function deserialize(json: string): Session | null {
     const readable = s.version === SAVE_VERSION || (s.phase === 'ended' && s.version >= OLDEST_REVIEW);
     if (!readable || typeof s.seed !== 'number' || !s.state || !Array.isArray(s.rivals) || !Array.isArray(s.initiatives) || (s.version === SAVE_VERSION && (!Array.isArray(s.deals) || !s.day || !s.exits)) || !s.workforce || !s.plan || (s.version === SAVE_VERSION && (!s.board || !s.guideResults)) || (s.version === SAVE_VERSION && (!s.capital || !s.capitalUsed)) || !s.team || !s.teamOrders || (s.version === SAVE_VERSION && !s.markets) || !s.book || !s.postures || !Array.isArray(s.before)) return null;
     if (s.phase === 'call' && !s.call) return null;
+    if (s.version < 21) oldLeaders(s);
     return s;
   } catch {
     return null;
