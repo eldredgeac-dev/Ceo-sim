@@ -247,7 +247,7 @@ export interface GoalRow {
   bar: number;
   /** What was taken off for the industry's bad year, in words. */
   eased?: string;
-  /** What was added for the industry's boom, in words. */
+  /** What was added for the industry's good year, in words. */
   boosted?: string;
   read: 'ahead' | 'on' | 'behind';
   /** How far ahead (+) or behind (−), from −1 to 1. */
@@ -270,7 +270,7 @@ const rowOf = (g: Goal, bar0: number, now: number, x: Shortfall): GoalRow => {
   const bar = forgiven(g.id, bar0, x);
   const gap = clamp((LOWER(g.id) ? bar - now : now - bar) / SCALE[g.id](bar), -1, 1);
   const moved = Math.abs(bar - bar0) > (g.id === 'cash' ? 5 : g.id === 'debt' ? 0.05 : g.id === 'eps' ? 0.01 : 0.002);
-  return { goal: g, now, bar, gap, points: (g.focus ? FOCUS : 1) * WEIGHT[g.id] * gap, read: gap > 0.15 ? 'ahead' : gap < -0.15 ? 'behind' : 'on', ...(!moved ? {} : LOWER(g.id) === bar > bar0 ? { eased: `eased from ${goalText(g.id, bar0)}` } : { boosted: `raised from ${goalText(g.id, bar0)}: a boom for everyone` }) };
+  return { goal: g, now, bar, gap, points: (g.focus ? FOCUS : 1) * WEIGHT[g.id] * gap, read: gap > 0.15 ? 'ahead' : gap < -0.15 ? 'behind' : 'on', ...(!moved ? {} : LOWER(g.id) === bar > bar0 ? { eased: `eased from ${goalText(g.id, bar0)}` } : { boosted: `${LOWER(g.id) ? 'tightened' : 'raised'} from ${goalText(g.id, bar0)}: a good year for rivals too` }) };
 };
 
 /** This year's goals against the year so far. Call with the quarter closed. */

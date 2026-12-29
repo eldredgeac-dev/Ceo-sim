@@ -99,6 +99,11 @@ describe('the board', () => {
     expect(forgiven('margin', 0.16, slump)).toBeCloseTo(0.15, 9);
     expect(forgiven('eps', 2, slump)).toBeCloseTo(1.4, 9);
     expect(forgiven('debt', 2, slump)).toBeGreaterThan(2);
+    // A good year everyone had raises the bar the same way.
+    const boom = { growth: -0.03, margin: -0.01, eps: -0.2 } as Parameters<typeof forgiven>[2];
+    expect(forgiven('sales', 0.04, boom)).toBeCloseTo(0.07, 9);
+    expect(forgiven('eps', 2, boom)).toBeCloseTo(2.4, 9);
+    expect(forgiven('debt', 2, boom)).toBeLessThan(2);
     const s = game(7, 6);
     const hit = { ...s, rivals: s.rivals.map((r) => ({ ...r, state: { ...r.state, trailing: r.state.trailing.map((t, i, all) => (i < all.length - 2 ? t : { ...t, adjEps: 0.4 * t.adjEps, point: { ...t.point, eps: 0.4 * t.point.eps, revenue: 0.85 * t.point.revenue } })) } })) };
     const eps = (x: Session) => goalRows(x).find((r) => r.goal.id === 'eps')!.bar;

@@ -462,7 +462,7 @@ function Outlook({ v }: { v: OutlookSlide }) {
                     <small>
                       <b className={READ[g.read][1]}>{v.done ? DONE[g.read] : READ[g.read][0]}</b>
                       {v.done ? '' : `. ${g.aim}${g.id === 'debt' ? ' or less' : ''} by year-end`}
-                      {g.eased ? '. Eased: your rivals had a bad year too' : g.boosted ? '. Raised: your rivals had a boom too' : ''}
+                      {g.eased ? '. Eased' : g.boosted ? (g.id === 'debt' ? '. Tightened' : '. Raised') : ''}
                     </small>
                   </td>
                   <td className={READ[g.read][1] === 'muted' ? '' : READ[g.read][1]}>
@@ -473,6 +473,8 @@ function Outlook({ v }: { v: OutlookSlide }) {
               ))}
             </tbody>
           </table>
+          {v.goals.some((g) => g.eased) ? <p className="small muted" style={{ marginTop: 8 }}>Eased: your rivals had a bad year too, so the board takes that part off.</p> : null}
+          {v.goals.some((g) => g.boosted) ? <p className="small muted" style={{ marginTop: 8 }}>Raised: your rivals had a good year too, so the board adds that part to what you need.</p> : null}
         </section>
         <div className="side">{v.guide ? <Guide g={v.guide} /> : null}</div>
       </div>

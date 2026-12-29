@@ -223,7 +223,8 @@ Every game is a ten-year career (`game/career.ts`, `app/src/screens/Career.tsx`)
     the last year, your stock against the rivals over two years (at about half its old weight), and misses against the Street or your own guide. The page lists each reason in points, and they add up to the move.
     Your first four quarters count half.
   - **Cutting your guide** costs 2 points the first time in a year and 1 after that, so owning up never costs more than a miss (4 to 8).
-  - **Bad times are forgiven.** What the rivals lost against last year comes off your goals, and off a probation target. The page says "eased".
+  - **Bad times are forgiven.** What the rivals lost against last year comes off your goals, and off a probation target. The page says "eased". Good times are not yours either: what the rivals gained
+    beyond an ordinary year goes onto your yearly goals ("raised"), though not onto your guide or a probation target.
   - **Warning, probation, fired.** Below 35 you get a warning. If you are still there next quarter, you are on probation: one number to hit over
     two quarters. Hit it and you are safe again. Miss it with confidence still under 35 and you are fired. Miss it with confidence back over 35 and you get more time. A second probation asks for more. There is one warning per job.
   - **Contracts.** When one is up, 40 or more renews it.
@@ -707,6 +708,9 @@ you see include it. Replays are exact.
 - **EPS quality:** the Street splits each year's adjusted EPS growth into operations and financial engineering (§5.2). From 40%
   engineered it starts to discount, fully by 75%: 5% growth that is all buybacks and tax costs half a turn. It shows as
   "Low-quality EPS" in "What moved the stock" and on the Street tab, and once half the growth is engineered an analyst asks about it.
+- **Shared swings (`marketVol`, `economySwing`):** each quarter the market's mood moves, and it fades by 15% a quarter. The same mood moves the P/E of
+  you and every rival, and customers' orders follow it over the next year (more for units that feel the economy most). So a slump first costs you
+  P/E, then sales and EPS, and the reaction page says how much of it your rivals shared. Luck of your own stays small.
 - **Macro cycle and rates:** a hidden expansion → late → recession → recovery cycle, with some soft landings. Most 5-year tenures see a slowdown or a recession. The Fed steps toward a target rate for each phase, up and down. Rates drive borrowing costs, multiples and bank interest income.
 - **Capital allocation (as built, build 2; `game/allocation.ts`, `app/src/screens/Capital.tsx`):** where the cash goes is one yearly screen, and
   the center of the financial game.
@@ -744,8 +748,8 @@ you see include it. Replays are exact.
     bond and its due date, and the dividend.
   - Games saved before M5 keep all their debt floating, so they play on as they were.
 - **Heavy debt (as built, `nextPricedLeverage` in `engine/street.ts`, `debtGrowthDrag` in `engine/accounting.ts`):** past 1.75x net
-  debt/EBITDA the multiple falls. Past 1.25x, rivals with cash out-invest you: 2.1% less growth a year for each turn above, in expansions and
-  recoveries. **In a market slump investors run from debt first** (`slumpFear`): past 1x, each turn costs 0.8 of a turn of EV/EBITDA when the
+  debt/EBITDA the multiple falls. Past 1.25x, rivals with cash out-invest you: 1.5% less growth a year for each turn above, in expansions and
+  recoveries. **In a market slump investors run from debt first** (`slumpFear`): past 1x, each turn costs 0.4 of a turn of EV/EBITDA when the
   market is 10% under its usual level, and it comes back with the market. The Street is slow to notice new debt (2% of the gap a quarter) and slow to forgive it, so much of the bill lands on the
   next CEO. Anything past 3.5x is priced at once. Lenders block buybacks above 2.4x.
 - **Activists:** appear when the stock lags and cash sits idle. They push for spin-offs, buybacks or board seats. Proxy fights are a mini-game.
