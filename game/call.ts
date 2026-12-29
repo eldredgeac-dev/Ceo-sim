@@ -123,6 +123,8 @@ export interface CallLog {
   toneSentiment: number;
   toneCredibility: number;
   answers: CallAnswerLog[];
+  /** What your full-year guidance did today: said, raised or cut, and checked at year-end (yearguide.ts). */
+  year?: { sentiment: number; credibility: number };
   /** Filled in when the quarter closes: what the guide was and how the Street read it. */
   nextGuidance?: number;
   guideChange?: number;
@@ -137,8 +139,8 @@ export function defaultCall(sandbag: number): CallLog {
 export function callInput(c: CallLog): CallInput {
   return {
     sandbag: guideDef(c.guide).sandbag,
-    sentiment: c.toneSentiment + c.answers.reduce((a, x) => a + x.sentiment, 0),
-    credibility: c.toneCredibility + c.answers.reduce((a, x) => a + x.credibility, 0),
+    sentiment: (c.year?.sentiment ?? 0) + c.toneSentiment + c.answers.reduce((a, x) => a + x.sentiment, 0),
+    credibility: (c.year?.credibility ?? 0) + c.toneCredibility + c.answers.reduce((a, x) => a + x.credibility, 0),
   };
 }
 

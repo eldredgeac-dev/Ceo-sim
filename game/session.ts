@@ -42,10 +42,14 @@ import type { Career } from './career';
 import { choiceNews, choiceNewsIsYours, choiceTrust, newsTitle, returnNews, returnNewsIsYours } from './newsnames';
 import { ROLES, closeTeam, emptyTeamOrders, hasTeamOrders, ordersText, execEffects, inheritedTeam, newsLabel, orderEffects, presetTeam, seatIncoming, stepClash, type Rec, type Role, type Team, type TeamOrders } from './execs';
 import { OPENING_BONDS } from './capital';
+import { averageOf, performance, pointsOf, standingParts } from '../engine/standing';
+import { boardMeets, goalDraft, newBoard, type Ask, type BoardState, type Goal, type GoalId } from './board';
+import { cover, type Coverage } from './analysts';
+import { guideNow, judgeGuide, sayGuide, type GuideResult, type YearGuide, type YearPick } from './yearguide';
 import { delegate, metricValues, quarterForecasts, type QuarterForecast } from './forecasts';
-import { addPressure, mainUnit, newRivals, peerSurprise, peerTsr, reactToPrices, rivalInitiatives, rivalUnitRevenue, stepRivals, type RivalMove, type RivalState } from './rivals';
+import { addPressure, mainUnit, newRivals, peerSurprise, peerTsr, performanceOf, reactToPrices, rivalInitiatives, rivalUnitRevenue, stepRivals, type RivalMove, type RivalState } from './rivals';
 
-export const SAVE_VERSION = 19;
+export const SAVE_VERSION = 20;
 /** The oldest save format whose tenure review still opens. */
 const OLDEST_REVIEW = 8;
 export { TENURE_QUARTERS, lengthOf };
@@ -161,9 +165,11 @@ export interface QuarterLog {
   exits?: ExitPlans;
   /** Leftover overhead from earlier exits cut this quarter. */
   cutLeftover?: boolean;
+  /** What you said about the full year: the number that stood after this quarter, and what it would have been by default. */
+  guide?: { pick: YearPick; eps: number; base: number };
 }
 
-/** briefing -> call (results are in; guidance and Q&A still open) -> results -> next briefing. */
+/** briefing -> results -> next briefing. ('call' is the parked earnings call: see CALL_QA in call.ts.) */
 export type Phase = 'briefing' | 'call' | 'results' | 'ended';
 
 export interface Session {
@@ -261,6 +267,18 @@ export interface Session {
   ledger?: import('./ledger').Ledger;
   /** What every choice did to the whole tenure (review.ts), measured once with the last quarter's results. */
   review?: import('./review').TenureEffect[];
+  /** This year's guide to the Street, what you say about it this quarter, and how past years ended (yearguide.ts). */
+  guide?: YearGuide;
+  guidePick?: { pick: YearPick; eps?: number; base?: number };
+  guideResults: GuideResult[];
+  /** The board: goals, confidence and where you stand (board.ts). Replays run without one. */
+  board?: BoardState;
+  /** What you asked to change in this year's goals. */
+  goalAsks?: Partial<Record<GoalId, Ask>>;
+  /** The goals as you agreed them, while the quarter is being reported. */
+  goalsAgreed?: Goal[];
+  /** Ratings and price targets (analysts.ts). */
+  analysts?: Coverage;
   /** Quarters in this job (missing: a single five-year tenure). */
   length?: number;
   /** Your career across companies (career.ts), when this game is one. */
@@ -354,6 +372,8 @@ export function newSession(seed: number, forced?: CardState[], opts: SessionOpti
     before: state.trailing.slice(-4).map((t) => t.point),
     team: team.presidents ? team : { ...team, presidents: inheritedPresidents(seed, units, team) },
     teamOrders: emptyTeamOrders(),
+    guideResults: [],
+    board: newBoard(),
     ...(opts.length ? { length: opts.length } : {}),
     ...(start ? { start } : {}),
   };
@@ -363,6 +383,7 @@ export function newSession(seed: number, forced?: CardState[], opts: SessionOpti
   s.capital = s.capitalDefault;
   s.betsDefault = cmoBets(s);
   s.bets = s.betsDefault;
+  s.analysts = cover(s);
   return deal(s, [], forced);
 }
 
@@ -640,19 +661,28 @@ export function closeQuarter(s: Session, call?: CallLog, played?: Played): Sessi
   if (s.phase !== 'briefing') return s;
   const { resolved, revenueEstimate, rivals, sector, shocks, told, reported } = played ?? playedBeforeCall(s);
   const { book, fx, people, flows } = resolved;
-  const callLog: CallLog = { ...(call ?? defaultCall(resolved.policy.sandbag)) };
+  const said = sayGuide(s);
+  const callLog: CallLog = { ...(call ?? defaultCall(resolved.policy.sandbag)), year: { sentiment: said.sentiment, credibility: said.credibility } };
   // Copies: `played` is shared by every guide the call offers.
   const decisions: Decisions = { ...resolved.decisions, call: callInput(callLog) };
   const policy: Policy = { ...resolved.policy, sandbag: guideDef(callLog.guide).sandbag };
+  const now = reported.result;
+  const standing = rivals.length ? standingParts(performance([...pointsOf(now.portfolio.state.trailing), now.point], now.balance, s.state.config.taxRate), averageOf(rivals.map((r) => performanceOf(r.state))), STREET) : undefined;
   const street = (day: DayBook, credibility: number) => {
-    return playQuarter(s.state, withDay(decisions, day, credibility), shocks, ENGINE, STREET, { surprise: sector, reported });
+    return playQuarter(s.state, withDay(decisions, day, credibility), shocks, ENGINE, STREET, { surprise: sector, reported, ...(standing ? { standing } : {}) });
   };
   let out = street(told.day, told.credibility);
   const day = settle(told.day, [...s.records, out.record].slice(-4), s.quarter);
   const settled = day !== told.day ? day.results.at(-1)! : null;
-  if (settled) out = street(day, told.credibility + settled.credibility);
+  // The year is in: the Street checks it against your full-year guide.
+  const judged = judgeGuide(said.guide, s.quarter, [...s.records, out.record].slice(-4), rivals);
+  if (judged) {
+    callLog.year = { sentiment: said.sentiment + judged.sentiment, credibility: said.credibility + judged.credibility };
+    decisions.call = callInput(callLog);
+  }
+  if (settled || judged) out = street(day, told.credibility + (settled?.credibility ?? 0));
   const missed: Record<string, number> = settled?.targets.some((t) => !t.hit) ? { activistUntil: s.quarter + ACTIVIST_QUARTERS } : {};
-  const { dayBy: _dayBy, offer, dealPick, dealSeen: _seen, cutLeftover, ...kept } = s;
+  const { dayBy: _dayBy, offer, dealPick, dealSeen: _seen, cutLeftover, guidePick: _said, goalAsks: _asks, goalsAgreed, ...kept } = s;
   const trust = [
     ...fx.trust,
     ...(told.credibility ? [{ name: 'Investor Day reset', v: told.credibility }] : []),
@@ -688,8 +718,10 @@ export function closeQuarter(s: Session, call?: CallLog, played?: Played): Sessi
     }),
   ];
 
-  return {
+  const closed: Session = {
     ...kept,
+    guide: said.guide,
+    guideResults: judged ? [...s.guideResults, judged.result] : s.guideResults,
     day,
     dayPicks: [],
     quarter: s.quarter + 1,
@@ -747,11 +779,16 @@ export function closeQuarter(s: Session, call?: CallLog, played?: Played): Sessi
         ...(offer && dealPick ? { dealPick, dealOutcome: dealOutcome(s, offer, dealPick) } : {}),
         ...(exitsNow(s).length ? { exits: Object.fromEntries(exitsNow(s)) } : {}),
         ...(cutLeftover ? { cutLeftover } : {}),
+        guide: { pick: said.pick, eps: said.guide.eps, base: said.base },
         ...(s.dayPicks.length ? { dayPicks: s.dayPicks, ...(s.dayBy ? { dayBy: s.dayBy } : {}) } : {}),
       },
     ],
     cards: s.cards,
   };
+  // The board and the analysts only watch, so a replay (which has no board) skips them.
+  if (!s.board) return closed;
+  const agreed = goalsAgreed ?? (isPlanQuarter(s.quarter) || !s.board.goals.length ? goalDraft(s) : s.board.goals);
+  return { ...closed, board: boardMeets(closed, agreed, judged?.result), analysts: cover(closed) };
 }
 
 /** Standing orders for a unit that has just opened. */
@@ -770,6 +807,7 @@ function leaveWithUnits(list: Initiative[], state: CompanyState, quarter: number
 }
 
 /**
+ * Parked with the analysts' questions (CALL_QA in call.ts): the app closes a quarter with `report`.
  * Report the results and open the earnings call. The quarter is closed provisionally (autopilot
  * call) so the call can show the numbers; each guidance option is read by playing the quarter with
  * it. The choices made on the call re-close the quarter from the same briefing (finishCall).
@@ -796,24 +834,18 @@ export function openCall(s0: Session): Session {
   return { ...provisional, phase: 'call', call: { from: s, options } };
 }
 
+/** Report the quarter: undecided cards go to the lead exec, free strategy slots to the COO, and the results are in. */
+export function report(s: Session): Session {
+  if (s.phase !== 'briefing') return s;
+  // The guide and the goals are the ones on your screen, whatever the execs then decide.
+  const goals = s.board && isPlanQuarter(s.quarter) ? { goalsAgreed: goalDraft(s) } : {};
+  return closeQuarter({ ...delegate(s), guidePick: guideNow(s), ...goals });
+}
+
 /** Close the call with the player's guidance, tone and answers. */
 export function finishCall(s: Session, call: CallLog): Session {
   if (s.phase !== 'call' || !s.call) return s;
   return closeQuarter(s.call.from, call, playedAtCall.get(s.call.from));
-}
-
-/**
- * How far demand, costs and the economy will push next quarter's EPS off plan. It is already drawn
- * from the seed, but nobody in the game knows it: the CFO sees it through their own error (guidance.ts).
- * Call with the quarter closed.
- */
-export function comingSurprise(s: Session): { surprise: number; plan: number } {
-  if (s.quarter >= lengthOf(s)) return { surprise: 0, plan: 1 };
-  const next = startNextQuarter({ ...s, phase: 'results', call: undefined });
-  const { decisions, markets } = resolveCards(next);
-  const eps = (x: QuarterShocks) => playQuarter(next.state, decisions, x, ENGINE, STREET).record.income.adjustedEps;
-  const plan = eps(zeroShocks(next.state.units.length));
-  return { surprise: eps(withMarkets(shocksFor(s.seed, s.quarter), next.state, markets)) - plan, plan };
 }
 
 /** Consequences that come due this quarter: cards to deal, headlines to show, the rest kept waiting. */
@@ -1105,7 +1137,7 @@ export function deserialize(json: string): Session | null {
     const s = JSON.parse(json) as Session;
     // A finished game is only read (the tenure review), so an older one still opens.
     const readable = s.version === SAVE_VERSION || (s.phase === 'ended' && s.version >= OLDEST_REVIEW);
-    if (!readable || typeof s.seed !== 'number' || !s.state || !Array.isArray(s.rivals) || !Array.isArray(s.initiatives) || (s.version === SAVE_VERSION && (!Array.isArray(s.deals) || !s.day || !s.exits)) || !s.workforce || !s.plan || (s.version === SAVE_VERSION && (!s.capital || !s.capitalUsed)) || !s.team || !s.teamOrders || (s.version === SAVE_VERSION && !s.markets) || !s.book || !s.postures || !Array.isArray(s.before)) return null;
+    if (!readable || typeof s.seed !== 'number' || !s.state || !Array.isArray(s.rivals) || !Array.isArray(s.initiatives) || (s.version === SAVE_VERSION && (!Array.isArray(s.deals) || !s.day || !s.exits)) || !s.workforce || !s.plan || (s.version === SAVE_VERSION && (!s.board || !s.guideResults)) || (s.version === SAVE_VERSION && (!s.capital || !s.capitalUsed)) || !s.team || !s.teamOrders || (s.version === SAVE_VERSION && !s.markets) || !s.book || !s.postures || !Array.isArray(s.before)) return null;
     if (s.phase === 'call' && !s.call) return null;
     return s;
   } catch {

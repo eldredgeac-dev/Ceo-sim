@@ -8,10 +8,11 @@ A ten-year CEO career that starts at Minnesota Coatings & Adhesives, against thr
 
 1. **Briefing:** three news lines, most important first (anything that came back, team news, the economy, a rival, the sector) with "more" for the rest, then your decisions, the share price, a line chart of the stock (1M / 6M / 1Y / tenure, one faint line for the rivals' average from the same start, earnings dates), the Street's EPS estimate, your guidance, credibility, your running initiatives (progress bar and next milestone), and 3 slots: the strategy slot, one core lever and one situation. Year 1, Q1 has the unit review, the annual plan and one card; Q2 brings **the R&D you inherited**: R&D runs above the industrial range because your predecessor bet on Advanced Materials, and you choose to trim it, refocus it, double down or keep the bet.
 2. **Decision:** one card per screen. A situation's options show in a per-card random order (core levers keep their scales low to high), so no screen position is a strategy. Each option shows the lead exec's forecast against passing, as a range with their confidence: EPS and revenue over the next 4 quarters, a 3-year view (revenue, EPS, value a share), leverage, credit rating, a P/E re-rating if it's a big move, and the delayed risks if they can see them. One or two execs recommend a choice, in words that match it. Everything you don't decide goes to the lead exec.
-3. **Guidance** (`game/guidance.ts`, `app/src/screens/Call.tsx`): the quarter's numbers against the Street and your own guide, then the data to set next quarter's guide from: your CFO's EPS range and early look at how the quarter is shaping up (as good as the CFO), the odds you beat each guide (stretch, to plan, conservative, sandbag), what the Street expects, the signals behind next quarter (orders, the economy, programs, your usual cushion) and your last four quarters. Each option shows how the Street will read it (raise, hold or cut) and the move it causes. The analyst Q&A and tone are switched off for now (`CALL_QA` in `game/call.ts`); the question bank is kept for a later redesign.
+3. **The year ahead** (Q1 only; `game/board.ts`, `game/yearguide.ts`, `app/src/screens/Year.tsx`): four goals to agree with the board, and full-year EPS guidance with the CFO's odds. In other quarters a panel on the briefing keeps the guide unless you raise or cut it.
 4. **What drove growth** (`game/bridges.ts`, `app/src/screens/Bridges.tsx`): adjusted EPS and sales waterfalls with a note on each bar, organic growth against deals, and reported to adjusted EPS.
 5. **How the business did** (`game/results.ts`, `app/src/screens/Results.tsx`): sales by volume and price, margins, EPS, free cash flow, orders, pipelines and morale, each against last year and against the same game with no choices made ("your effect"), then you against the rivals' average, then each unit.
 6. **Are your decisions paying off?** Each choice's measured effect on sales, margins, EPS and cash (`game/recap.ts` replays the seeded game without it), each program against its plan, then the stock in one panel: price = EPS × P/E (`engine/attribution.ts`), what each did and why, with every cause one tap away.
+7. **The board** (`app/src/screens/BoardResults.tsx`): its confidence in you, each goal against where it should be by now, and every reason it moved. Low confidence brings a warning, then probation, then the sack.
 
 The detail is on the Company tab: **what drove growth** (`engine/bridge.ts`, `app/src/screens/Bridges.tsx`), with EPS by choice (`game/ledger.ts`, `game/choices.ts`) and by source, and revenue by unit and driver. The bars add up exactly.
 
@@ -33,7 +34,7 @@ The detail is on the Company tab: **what drove growth** (`engine/bridge.ts`, `ap
 
 **Workforce** (`game/workforce.ts`, `app/src/screens/Plan.tsx`): one people plan a year (raise, bonus, equity pool, culture), drafted and run by the HR chief; it comes to you only when something needs you. It moves morale, attrition and talent for the whole company. Equity grants hold people but add stock-based comp and dilution, and lose their hold when underwater. People cards (`game/events3.ts`) react to all of it.
 
-**Career** (`game/career.ts`, `app/src/screens/Career.tsx`): ten years over several contracts. The board renews you or lets you go, rivals offer you their top job, and it all ends in one score and a résumé. Each job is a session of its own that can start from a rival's company (`SessionOptions.start`).
+**Career** (`game/career.ts`, `app/src/screens/Career.tsx`): ten years over several contracts. The board can fire you in any quarter or renew you, rivals offer you their top job, and it all ends in one score and a résumé. Each job is a session of its own that can start from a rival's company (`SessionOptions.start`).
 
 **Executive team** (`game/execs.ts`, `game/forecasts.ts`, `app/src/screens/Team.tsx`, M4): six execs (CFO, COO, CTO, CMO, General Counsel, CHRO), inherited at mixed quality, each with ratings (competence, leadership, integrity, Street cred) seen as ranges, two traits, pay and loyalty. Every forecast on a card is a range from the exec whose area it is, with their confidence; weak execs guess wide and lean the way their traits pull, and only a strong enough exec sees the hidden risks. On situations, part of the outcome is hidden from every exec, so ranges are wider and overlap. Each card shows one or two recommendations that can disagree; overruling execs costs loyalty, and rivals make offers to your best and unhappiest people (`game/raids.ts`). A group president runs each business (`game/presidents.ts`). The Team tab hires from a market of three candidates per seat, sometimes with a fourth from a rival (a hire takes a quarter; firing costs severance and a stock reaction, a CFO's most), grants retention and settles clashes (one at a time; the CHRO splits one you ignore for 2 quarters). Undecided cards go to the lead exec on autopilot, so autopilot is only as good as the team. After each quarter, "Your decisions at work" shows each exec's forecast against what happened.
 
@@ -44,6 +45,7 @@ engine/   pure TypeScript, deterministic (seeded RNG), no UI deps
   types.ts        state, statements, decisions, shocks
   accounting.ts   one quarter: BUs -> income statement -> cash flow -> balance sheet
   street.ts       guidance-anchored consensus, guide read (raise/hold/cut), credibility, EV/EBITDA valuation, sentiment, move caps
+  standing.ts     growth, margin and returns against the rivals, and what the Street pays for them
   macro.ts        hidden expansion/late/recession/recovery cycle; pre-drawn shock paths
   sim.ts          createCompany, playQuarter, runGame (with an optional successor: the legacy window)
   bridge.ts       EPS and revenue bridges, and EPS quality
@@ -52,7 +54,11 @@ game/     the playable session on top of the engine (no DOM)
   session.ts       new game, autopilot policy, close quarter, previews, save format
   cards.ts         core levers (pricing, budgets, bonds coming due) and the dealer
   call.ts          guide options; the analyst Q&A and tone (switched off: CALL_QA)
-  guidance.ts      the guidance screen's data: CFO range, beat odds, signals, record
+  yearguide.ts     full-year guidance: the options, keep, raise or cut, and how it came out
+  odds.ts          the CFO's read of a quarter and the odds of making a number
+  industry.ts      how the rivals' year is going, and what of a bad one is forgiven
+  board.ts         the year's goals, the board's confidence, warning, probation and the sack
+  analysts.ts      eight firms' ratings, price targets and reasons
   promises.ts      promises and spin from the call, resolved through the consequence queue
   events.ts        situational cards, part 1, and the categories
   events2.ts       situational cards, part 2, and their consequences
@@ -73,7 +79,7 @@ game/     the playable session on top of the engine (no DOM)
   scatter.ts       the hidden luck in how a choice turns out
   markets.ts       ten end markets, their orders, and your yearly bets (numbers in data/markets.ts)
   raids.ts         rivals' offers to your leaders, and how they end
-  career.ts        contracts, the board, job offers, taking over a rival, the career score
+  career.ts        contracts, job offers, being fired, taking over a rival, the career score
   length.ts        how many quarters a job runs
   bu.ts            business units: stats, lifecycle stage, postures and the annual review
   results.ts       the last two results screens: the business, then what each choice did

@@ -1,7 +1,7 @@
-import { careerMoment } from '../../../game/career';
+import { coverageView } from '../../../game/analysts';
 import { useMemo, type ReactNode } from 'react';
 import type { Session } from '../../../game/session';
-import { lengthOf } from '../../../game/session';
+
 import { cfoMemo, priceView } from '../../../game/explain';
 import { capitalize, dollars, pctDelta, points, quarterLabel, quarterShort, quarterTag } from '../../../game/format';
 import { valuationView } from '../../../game/valuation';
@@ -243,8 +243,6 @@ function DecisionItem({ r }: { r: DecisionRow }) {
 /** The third results screen: what each choice has done to sales, margins, EPS and cash, then the stock that followed. */
 export function DecisionResults({ session, onNext }: { session: Session; onNext: () => void }) {
   const v = useMemo(() => decisionsView(session), [session]);
-  const moment = useMemo(() => careerMoment(session), [session]);
-  const ended = session.quarter >= lengthOf(session);
   return (
     <>
       <header className="topbar">
@@ -320,8 +318,8 @@ export function DecisionResults({ session, onNext }: { session: Session; onNext:
         <StockPanel session={session} />
       </div>
       <div className="btn-single">
-        <button className="btn btn-primary" style={{ width: '100%' }} onClick={onNext} data-testid="next-quarter">
-          {ended ? (session.career ? 'See how your career went' : 'See your tenure review') : moment ? (moment.due ? 'Meet the board' : 'Take a call about a job') : `Start ${quarterShort(session.quarter)}`}
+        <button className="btn btn-primary" style={{ width: '100%' }} onClick={onNext} data-testid="decisions-next">
+          See what the board thinks
         </button>
       </div>
     </>
@@ -345,6 +343,7 @@ function StockPanel({ session }: { session: Session }) {
     const [stock, business] = [stockAgainst(session), peerView(session)];
     return stock ? [stock, ...(business?.rows ?? [])] : [];
   }, [session]);
+  const coverage = useMemo(() => coverageView(session), [session]);
   const trust = useMemo(() => credibilityChange(session), [session]);
   const tone = (x: number) => (x > 0 ? 'gain' : x < 0 ? 'loss' : 'muted');
   return (
@@ -385,6 +384,11 @@ function StockPanel({ session }: { session: Session }) {
         {judged ? (
           <p className="small" data-testid="day-judged">
             {resultText(judged)}
+          </p>
+        ) : null}
+        {coverage ? (
+          <p className="small" data-testid="analyst-story">
+            {coverage.story}
           </p>
         ) : null}
         {val ? (

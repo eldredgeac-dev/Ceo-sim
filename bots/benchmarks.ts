@@ -45,8 +45,6 @@ export const BENCHMARKS: Benchmark[] = [
   { id: 'slowdownShare', label: '5-year tenures with a slowdown or a recession', min: 0.6, unit: 'pct', source: 'Unsourced: playtest target (most tenures)' },
   { id: 'fedBothWays', label: '5-year tenures where the Fed both raises and cuts', min: 0.6, unit: 'pct', source: 'Unsourced: playtest target (most tenures)' },
   { id: 'rivalTsr', label: 'Rivals: median 5-year annualized TSR', min: 0.07, max: 0.1, unit: 'pct', source: '§8, as the 10-yr median (playtest target)' },
-  { id: 'conservativeGuidance', label: 'Always conservative: what guidance adds to the stock over a tenure (mean)', max: 0, unit: 'pct', source: 'Unsourced: playtest finding (a normal cushion is a hold)' },
-  { id: 'conservativeRaises', label: 'Always conservative: guides that read as a raise', max: 0, unit: 'count', source: 'Unsourced: playtest finding' },
   // Quick Play (game layer): 5-year tenures against the three rivals, played by bots/players.ts.
   { id: 'deliberateEdge', label: 'Deliberate play: median TSR edge over the rivals', min: 0.02, max: 0.04, unit: 'pts', source: 'Unsourced: playtest target (GAME_DESIGN.md §16)' },
   { id: 'deliberateWin', label: 'Deliberate play: games that beat the rivals', min: 0.6, max: 0.7, unit: 'pct', source: 'Unsourced: playtest target, aim ~65%' },
@@ -55,7 +53,11 @@ export const BENCHMARKS: Benchmark[] = [
   { id: 'randomEdge', label: 'Random play: median TSR edge over the rivals', max: 0, unit: 'pts', source: 'Unsourced: random play should lose' },
   { id: 'randomWin', label: 'Random play: games that beat the rivals', max: 0.5, unit: 'pct', source: 'Unsourced: random play should lose' },
   { id: 'ruleH2hMin', label: 'Deliberate play beats every fixed position and simple rule (lowest same-seed win rate)', min: 0.6, unit: 'pct', source: 'Unsourced: playtest finding (§16)' },
-  { id: 'readGuideWin', label: 'Guiding on the CFO’s read beats always conservative (same seeds)', min: 0.6, unit: 'pct', source: 'Unsourced: design target (the read clearly beats a fixed cushion)' },
+  { id: 'guideRuleGap', label: 'Always guiding the year one way: largest change in mean TSR edge', max: 0.01, unit: 'pts', source: 'Unsourced: Alex, Dec 2026 (guidance barely moves the stock)' },
+  // The board: who gets fired within one four-year contract.
+  { id: 'firedCareful', label: 'Careful play: fired within a contract', max: 0.12, unit: 'pct', source: 'Unsourced: Alex, Dec 2026 (rarely)' },
+  { id: 'firedAutopilot', label: 'Autopilot: fired within a contract', min: 0.1, max: 0.35, unit: 'pct', source: 'Unsourced: Alex, Dec 2026 (sometimes)' },
+  { id: 'firedPoor', label: 'Poor play (random, last option, random with a weak team): fired within a contract', min: 0.5, unit: 'pct', source: 'Unsourced: Alex, Dec 2026 (usually)' },
   { id: 'programsWin', label: 'Deliberate play beats the same play with no strategic programs, the COO’s included (same seeds)', min: 0.6, unit: 'pct', source: 'Unsourced: core pass target (programs pay)' },
   { id: 'rotateWin', label: 'A different program each time beats rerunning the same one (same seeds)', min: 0.55, unit: 'pct', source: 'Unsourced: design target (§3a, freshness)' },
   { id: 'steadyDealsEdge', label: 'About one deal a year against none: mean TSR edge gained', min: -0.005, unit: 'pts', source: 'Unsourced: design target (§7.3, fine at normal capacity)' },

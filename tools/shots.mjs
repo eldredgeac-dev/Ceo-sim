@@ -15,7 +15,8 @@ const only = arg('only', '').split(',').filter(Boolean);
 const seed = arg('seed', '7');
 const PORT = 4174;
 const SIZES = { folded: { width: 390, height: 844 }, unfolded: { width: 760, height: 844 } };
-const RESULT_NAMES = { growth: 'results-growth', business: 'results-business' };
+const HEADS = { warned: 'The board warns you', probation: 'You are on probation', fired: 'The board fires you' };
+const RESULT_NAMES = { growth: 'results-growth', business: 'results-business', decisions: 'results-decisions' };
 mkdirSync(out, { recursive: true });
 
 if (spawnSync('npx', ['vite', 'build'], { stdio: ['ignore', 'ignore', 'inherit'] }).status !== 0) process.exit(1);
@@ -50,8 +51,6 @@ try {
     const results = async (take, prefix = '') => {
       const s = take ? (n) => snap(prefix + n) : async () => {};
       await tap('close-quarter');
-      await s('guidance');
-      await tap('open-line');
       // The results screens each end in a "<name>-next" button, so a new screen is picked up by itself.
       for (let i = 0; ; i++) {
         const button = page.locator('[data-testid$="-next"], [data-testid="next-quarter"]').first();
@@ -62,7 +61,7 @@ try {
         await s(RESULT_NAMES[name] ?? name);
         await button.click();
       }
-      await s('results-decisions');
+      await s('results-board');
       await tap('next-quarter');
     };
 
@@ -70,6 +69,9 @@ try {
     await snap('start');
     await tap('start');
     await snap('first-briefing');
+    await tap('year-card');
+    await snap('year');
+    await tap('year-done');
     // The year's bets on end markets, and a leader with a rating and a trait tapped open.
     await tap('markets-card');
     await snap('markets');
@@ -189,8 +191,8 @@ try {
       await page.goto(`http://localhost:${PORT}/?seed=${seed}`);
       await tap('start');
     };
-    if (!only.length || only.some((n) => /^(career|board|president|raid|newjob)/.test(n))) {
-      // A career that moves at every offer (game 12), and one that gets let go (game 2).
+    if (!only.length || only.some((n) => /^(career|board|president|raid|newjob|warned|probation)/.test(n))) {
+      // A career that moves at every offer (game 12), and one that gets fired (game 22).
       await open(12);
       await tab('Team');
       await tap('replace-president');
@@ -217,7 +219,7 @@ try {
           await page.getByRole('button', { name: /back/i }).first().click();
         }
         await results(false);
-        if (!(await page.getByTestId('board-points').count())) continue;
+        if (!(await page.getByTestId('board-verdict').count())) continue;
         const offer = (await page.getByTestId('take-job').count()) > 0;
         await snap((await page.getByTestId('retire').count()) ? 'board-contract' : 'board-call');
         if (!offer) {
@@ -236,9 +238,22 @@ try {
         await tab('Briefing');
       }
       await snap('career-end');
-      await open(2);
-      for (let q = 0; q < 16; q++) await results(false);
-      await snap('board-fired');
+      // Game 22 on autopilot: a warning, probation, and the sack, with each briefing after it.
+      await open(22);
+      const met = new Set();
+      while (!met.has('fired')) {
+        if (await page.getByTestId('career-score').count()) throw new Error('Game 22 no longer gets fired: pick another seed.');
+        await tap('close-quarter');
+        for (const n of ['growth', 'business', 'decisions']) await tap(`${n}-next`);
+        const head = await page.getByTestId('board-head').textContent();
+        const now = Object.keys(HEADS).find((k) => head === HEADS[k] && !met.has(k));
+        if (now) await snap(`board-${now}`);
+        await tap('next-quarter');
+        if (now && !met.has(now) && now !== 'fired') await snap(`${now}-briefing`);
+        if (now) met.add(now);
+        if (now === 'fired') await snap('board-out');
+        else if (await page.getByTestId('stay').count()) await tap('stay');
+      }
     } else seen.add('career');
     if (!only.length || only.some((n) => ['biased-decision', 'early-warning'].includes(n))) {
       // Game 1: a forecast from someone whose traits bend it, then trouble someone brought you early.

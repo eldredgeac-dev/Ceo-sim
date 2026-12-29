@@ -44,7 +44,7 @@ function partLines(p: CredibilityPart, r: QuarterRecord, log: QuarterLog | undef
     case 'event':
       return [{ label: `${EVENT[p.kind!]}${honeymoon ? ' (half, you’re new)' : ''}`, v: p.v }];
     case 'call':
-      return [{ label: 'Your answers on the call', v: p.v }];
+      return [{ label: 'Full-year guidance', v: p.v }];
     case 'extras': {
       // What the choices asked for, and what was left of it after the squeeze near the top or bottom.
       const named = log?.trust ?? [];

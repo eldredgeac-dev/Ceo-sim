@@ -4,12 +4,10 @@ import { deliberate } from '../bots/players';
 import { GUIDE_DOWN_WEIGHT, fairValuePerShare, formConsensus, versus } from '../engine/street';
 import { BENCHED_CORE } from '../game/cards';
 import { BENCHED, DRAWABLE, SITUATION_DEFS } from '../game/consequences';
-import { defaultCall } from '../game/call';
-import { guidanceOutlook } from '../game/guidance';
 import { FRESH_QUARTERS, INITIATIVES, freshness, withOrders, type Initiative } from '../game/initiatives';
 import { withLedger } from '../game/ledger';
 import { paidBackAt, programCase, programToDate } from '../game/payback';
-import { STREET, TENURE_QUARTERS, comingSurprise, newSession, openCall, planCalls, startNextQuarter, closeQuarter, finishCall, type Session } from '../game/session';
+import { STREET, TENURE_QUARTERS, newSession, planCalls, startNextQuarter, closeQuarter, type Session } from '../game/session';
 import { playAll, playTo } from './play';
 
 const seeds = (n: number, from = 1) => Array.from({ length: n }, (_, i) => from + i);
@@ -64,82 +62,6 @@ describe('strategic programs pay back', () => {
   });
 });
 
-describe('guidance is worth reading', () => {
-  const reads: { ahead: number; coming: number }[] = [];
-  const odds: { shown: number; beat: boolean }[] = [];
-  const street: { shown: number; met: boolean }[] = [];
-  const landed: number[] = [];
-  beforeAll(() => {
-    for (const seed of seeds(25)) {
-      let s = newSession(seed);
-      for (let q = 0; q < TENURE_QUARTERS - 1; q++) {
-        s = openCall(s);
-        const o = guidanceOutlook(s)!;
-        const plan = o.rows.find((r) => r.id === 'plan')!.nextGuidance;
-        reads.push({ ahead: o.cfo.mid - plan, coming: comingSurprise(s).surprise });
-        // Issue one of the four guides in turn: the Street's number depends on which.
-        const row = o.rows[q % 4]!;
-        const issued = openCall(startNextQuarter(finishCall(s, { ...defaultCall(row.sandbag), guide: row.id })));
-        const after = issued.records.at(-1)!;
-        landed.push(Math.abs(after.consensus - row.street));
-        s = openCall(startNextQuarter(closeQuarter(s.call!.from)));
-        const eps = s.records.at(-1)!.income.adjustedEps;
-        for (const r of o.rows) odds.push({ shown: r.beatChance, beat: eps >= r.nextGuidance });
-        for (const r of o.rows) street.push({ shown: r.streetChance, met: versus(eps, r.street) >= 0 });
-        s = s.call!.from;
-      }
-    }
-  });
-
-  it('the CFO’s early read points the right way most of the time, and is not perfect', () => {
-    const clear = reads.filter((r) => Math.abs(r.ahead) > 0.02);
-    const right = clear.filter((r) => Math.sign(r.ahead) === Math.sign(r.coming)).length / clear.length;
-    expect(clear.length).toBeGreaterThan(100);
-    expect(right).toBeGreaterThan(0.7);
-    expect(right).toBeLessThan(0.98);
-  });
-
-  it('the Street’s number lands where each guide says, and the odds of meeting it are honest', () => {
-    expect(landed.reduce((a, x) => a + x, 0) / landed.length).toBeLessThan(0.01);
-    for (const [lo, hi] of [[0, 0.3], [0.3, 0.7], [0.7, 0.9], [0.9, 1.01]] as const) {
-      const band = street.filter((x) => x.shown >= lo && x.shown < hi);
-      expect(band.length).toBeGreaterThan(100);
-      const shown = band.reduce((a, x) => a + x.shown, 0) / band.length;
-      const met = band.filter((x) => x.met).length / band.length;
-      expect(Math.abs(shown - met), `${lo}-${hi}: shown ${shown.toFixed(2)}, met ${met.toFixed(2)}`).toBeLessThan(0.08);
-    }
-  });
-
-  it('the odds shown are honest at both ends, not only on average', () => {
-    for (const [lo, hi] of [[0, 0.3], [0.3, 0.7], [0.7, 0.9], [0.9, 1.01]] as const) {
-      const band = odds.filter((x) => x.shown >= lo && x.shown < hi);
-      expect(band.length).toBeGreaterThan(100);
-      const shown = band.reduce((a, x) => a + x.shown, 0) / band.length;
-      const beaten = band.filter((x) => x.beat).length / band.length;
-      expect(Math.abs(shown - beaten), `${lo}-${hi}: shown ${shown.toFixed(2)}, beaten ${beaten.toFixed(2)}`).toBeLessThan(0.08);
-    }
-  });
-
-  it('long shots and near-certain guides are honest too: no odds near 0% or 100% that don’t hold', () => {
-    for (const [lo, hi] of [[0, 0.2], [0.8, 1.01]] as const) {
-      const band = [...street.map((x) => ({ shown: x.shown, hit: x.met })), ...odds.map((x) => ({ shown: x.shown, hit: x.beat }))].filter((x) => x.shown >= lo && x.shown < hi);
-      const shown = band.reduce((a, x) => a + x.shown, 0) / band.length;
-      const hit = band.filter((x) => x.hit).length / band.length;
-      expect(Math.abs(shown - hit), `${lo}-${hi}: shown ${shown.toFixed(3)}, came in ${hit.toFixed(3)}`).toBeLessThan(0.04);
-    }
-  });
-
-  it('analysts follow a guide down further than a doubted CEO’s guide up', () => {
-    const s = newSession(1).state;
-    const doubted = { ...s, street: { ...s.street, credibility: 0.3 } };
-    const { analystModel: m } = formConsensus(doubted, 0);
-    const up = formConsensus(doubted, m * 1.1).consensus - m;
-    const down = m - formConsensus(doubted, m * 0.9).consensus;
-    expect(up).toBeCloseTo(0.03 * m, 9);
-    expect(down).toBeCloseTo(GUIDE_DOWN_WEIGHT * 0.1 * m, 9);
-  });
-});
-
 describe('the people plan comes to you only when it needs you', () => {
   it('stays quiet in an ordinary first year and speaks up when morale is low', () => {
     const s = newSession(7);
@@ -184,4 +106,14 @@ describe('programs matter', () => {
     const without = await playAll({ ...deliberate(), orders: () => ({ start: [], scale: [], kill: [] }) }, seeds(100));
     expect(with_.filter((r, i) => r.edge > without[i]!.edge).length / 100).toBeGreaterThan(0.55);
   }, 540_000);
+});
+
+it('the Street follows a guide down further than a doubted CEO’s guide up', () => {
+  const s = newSession(1).state;
+  const doubted = { ...s, street: { ...s.street, credibility: 0.3 } };
+  const { analystModel: m } = formConsensus(doubted, 0);
+  const up = formConsensus(doubted, m * 1.1).consensus - m;
+  const down = m - formConsensus(doubted, m * 0.9).consensus;
+  expect(up).toBeCloseTo(0.03 * m, 9);
+  expect(down).toBeCloseTo(GUIDE_DOWN_WEIGHT * 0.1 * m, 9);
 });

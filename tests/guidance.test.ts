@@ -1,93 +1,108 @@
 import { describe, expect, it } from 'vitest';
-import { newSession, openCall, finishCall, startNextQuarter, TENURE_QUARTERS } from '../game/session';
-import { CALL_QA, callQuestions, defaultCall, guideDef, type GuideId } from '../game/call';
-import { guidanceOutlook, guideVerdict, missCost, phi, reachChance } from '../game/guidance';
+import { newSession, openCall, report, startNextQuarter, dayOne, serialize, deserialize, type Session } from '../game/session';
+import { CALL_QA, callQuestions } from '../game/call';
+import { fullYear, guideChoices, guideNow, setGuide, type YearPick } from '../game/yearguide';
+import { phi } from '../game/odds';
+import { recap, replayFrom } from '../game/recap';
+import { withLedger } from '../game/ledger';
 import { epsSurprise, guideCall, guideCallCredibility, versus } from '../engine/street';
 import { dollars } from '../game/format';
 import { defaultStreetParams as SP } from '../data/industrial';
 import { breathe } from './breathe';
 
-const seeds = Array.from({ length: 30 }, (_, i) => 1 + i);
-const played = new Map<GuideId, ReturnType<typeof playGuide>>();
-/** Two tests read the same tenures: play them once. */
-function play(guide: GuideId) {
-  if (!played.has(guide)) played.set(guide, playGuide(guide));
-  return played.get(guide)!;
-}
-
-/** Play tenures guiding one way every quarter; collect how the guides read and how often they were beaten. */
-async function playGuide(guide: GuideId) {
-  const reads = { raise: 0, hold: 0, cut: 0 };
-  let predicted = 0;
-  let beaten = 0;
-  let checked = 0;
-  for (const seed of seeds) {
-    await breathe();
-    let s = newSession(seed);
-    let pending: { p: number; guide: number } | null = null;
-    for (let q = 0; q < TENURE_QUARTERS; q++) {
-      s = openCall(s);
-      if (pending) {
-        predicted += pending.p;
-        beaten += s.records.at(-1)!.income.adjustedEps >= pending.guide ? 1 : 0;
-        checked++;
-      }
-      const row = guidanceOutlook(s)!.rows.find((x) => x.id === guide)!;
-      pending = { p: row.beatChance, guide: row.nextGuidance };
-      reads[row.read]++;
-      s = finishCall(s, { ...defaultCall(guideDef(guide).sandbag), guide });
-      if (s.phase === 'ended') break;
-      s = startNextQuarter(s);
-    }
+const play = (seed: number, quarters: number, pick: (s: Session) => YearPick | null = () => null): Session => {
+  let s = newSession(seed);
+  for (;;) {
+    const p = pick(s);
+    s = report(p ? setGuide(s, p) : s);
+    if (s.quarter >= quarters) return s;
+    s = startNextQuarter(s);
   }
-  return { reads, predicted: predicted / checked, beaten: beaten / checked };
-}
+};
 
-describe('guidance (the call is guidance only)', () => {
-  it('the analyst Q&A is switched off', () => {
-    expect(CALL_QA).toBe(false);
-    const s = openCall(newSession(3));
-    expect(callQuestions(s, 'conservative')).toHaveLength(0);
+describe('full-year guidance', () => {
+  it('is set in the first quarter, and kept in the others unless you raise or cut it', () => {
+    const s = newSession(3);
+    expect(guideChoices(s).map((c) => c.id)).toEqual(['cautious', 'plan', 'ambitious']);
+    const q2 = startNextQuarter(report(setGuide(s, 'plan')));
+    expect(q2.guide!.eps).toBe(guideChoices(s)[1]!.eps);
+    expect(guideChoices(q2).map((c) => c.id)).toEqual(['cut', 'keep', 'raise']);
+    expect(guideNow(q2)).toMatchObject({ pick: 'keep', eps: q2.guide!.eps });
+    const q3 = startNextQuarter(report(q2));
+    expect(q3.guide!.eps).toBe(q2.guide!.eps);
+    const cut = report(setGuide(q3, 'cut'));
+    expect(cut.guide!.eps).toBeLessThan(q3.guide!.eps);
+    expect(cut.guide!.moves.map((m) => m.pick)).toEqual(['plan', 'cut']);
+    // A new year starts with a new guide.
+    expect(guideChoices(startNextQuarter(report(startNextQuarter(cut)))).map((c) => c.id)).toEqual(['cautious', 'plan', 'ambitious']);
   });
 
-  it('the outlook shows a CFO range around a most-likely number, and odds that fall as the guide rises', () => {
-    const s = openCall(newSession(5));
-    const o = guidanceOutlook(s)!;
-    expect(o.cfo.lo).toBeLessThan(o.cfo.mid);
-    expect(o.cfo.hi).toBeGreaterThan(o.cfo.mid);
-    const by = Object.fromEntries(o.rows.map((r) => [r.id, r.beatChance]));
-    expect(by.sandbag!).toBeGreaterThan(by.conservative!);
-    expect(by.conservative!).toBeGreaterThan(by.plan!);
-    expect(by.plan!).toBeGreaterThan(by.stretch!);
-    expect(o.signals.map((x) => x.label)).toEqual(expect.arrayContaining(['Orders', 'Economy', 'Your habit']));
+  it('is checked once a year, against the year’s EPS', () => {
+    const s = play(5, 8);
+    expect(s.guideResults.map((g) => g.quarter)).toEqual([3, 7]);
+    for (const g of s.guideResults) {
+      const year = s.records.slice(g.quarter - 3, g.quarter + 1).reduce((a, r) => a + r.income.adjustedEps, 0);
+      expect(g.actual).toBeCloseTo(year, 9);
+      expect(g.hit).toBe(versus(g.actual, g.guide));
+    }
+  });
+
+  it('the odds shown match how often a year reaches the number, and fall as the guide rises', async () => {
+    let shown = 0;
+    let hit = 0;
+    let n = 0;
+    for (let seed = 1; seed <= 24; seed++) {
+      await breathe();
+      let s = newSession(seed);
+      const open: { eps: number; odds: number; until: number }[] = [];
+      for (let q = 0; q < 12; q++) {
+        const c = guideChoices(s);
+        expect(c[0]!.odds).toBeGreaterThanOrEqual(c[2]!.odds);
+        for (const x of c) open.push({ eps: x.eps, odds: x.odds, until: q - (q % 4) + 3 });
+        s = report(s);
+        if (q % 4 === 3) {
+          const year = s.guideResults.at(-1)!.actual;
+          for (const o of open.filter((x) => x.until === q)) {
+            shown += o.odds;
+            hit += versus(year, o.eps) >= 0 ? 1 : 0;
+            n++;
+          }
+        }
+        s = startNextQuarter(s);
+      }
+    }
+    expect(Math.abs(shown - hit) / n).toBeLessThan(0.09);
+  }, 180_000);
+
+  it('hardly moves the stock: a year cut and missed costs a few percent, and nothing you say adds more than one or two', () => {
+    for (const seed of [2, 9, 14]) {
+      const at = (p: YearPick) => report(setGuide(newSession(seed), p)).state.street.price;
+      expect(Math.abs(Math.log(at('ambitious') / at('cautious')))).toBeLessThan(0.02);
+    }
+  });
+
+  it('replays exactly, saves, and shows up among your decisions when you moved it', () => {
+    const s = withLedger(play(7, 4, (x) => (x.quarter === 0 ? 'ambitious' : x.quarter === 2 ? 'raise' : null)));
+    expect(replayFrom(dayOne(s), s.history, s.quarter).state).toEqual(s.state);
+    expect(serialize(deserialize(serialize(s))!)).toBe(serialize(s));
+    expect(recap(s).filter((i) => i.kind === 'guidance').map((i) => i.quarter).sort()).toEqual([0, 2]);
+  });
+
+  it('counts what is in already, so the CFO’s range narrows as the year goes on', () => {
+    let s = newSession(4);
+    const sds: number[] = [];
+    for (let q = 0; q < 4; q++) {
+      sds.push(fullYear(s).sd);
+      s = startNextQuarter(report(s));
+    }
+    for (let i = 1; i < 4; i++) expect(sds[i]).toBeLessThan(sds[i - 1]!);
     expect(phi(0)).toBeCloseTo(0.5, 6);
   });
 
-  it('gives the plan in dollars, and an early read that matches the dollars shown', () => {
-    let s = openCall(newSession(5));
-    for (let q = 0; q < 8; q++) {
-      const o = guidanceOutlook(s)!;
-      expect(dollars(o.plan)).toBe(dollars(o.rows.find((r) => r.id === 'plan')!.nextGuidance));
-      const next = o.signals.find((x) => x.label === 'Next quarter')!;
-      const gap = Math.round(100 * Number(o.cfo.mid.toFixed(2))) - Math.round(100 * Number(o.plan.toFixed(2)));
-      if (next.tone !== 'neutral') expect(next.value).toBe(`likely ${dollars(Math.abs(gap) / 100)} ${gap > 0 ? 'over' : 'under'} plan`);
-      s = openCall(startNextQuarter(finishCall(s, { ...defaultCall(guideDef('plan').sandbag), guide: 'plan' })));
-    }
+  it('the analyst Q&A is switched off', () => {
+    expect(CALL_QA).toBe(false);
+    expect(callQuestions(openCall(newSession(3)), 'conservative')).toHaveLength(0);
   });
-
-  it('the shown odds of beating a guide match how often it is beaten', async () => {
-    for (const g of ['conservative', 'plan'] as GuideId[]) {
-      const x = await play(g);
-      expect(Math.abs(x.predicted - x.beaten)).toBeLessThan(0.08);
-    }
-  }, 180_000);
-
-  it('guiding at your usual cushion mostly reads as a hold, not a free raise every quarter', async () => {
-    const { reads } = await play('conservative');
-    const n = reads.raise + reads.hold + reads.cut;
-    expect(reads.hold / n).toBeGreaterThan(0.5);
-    expect(reads.raise / n).toBeLessThan(0.4);
-  }, 180_000);
 
   it('pays for a guide that told the Street something true, and only for that', () => {
     // A raise you deliver, a warning that comes true, a false alarm, a raise you miss, and a guide at your habit.
@@ -99,33 +114,6 @@ describe('guidance (the call is guidance only)', () => {
     expect(guideCall(undefined, 1, undefined, 1.2, SP)).toBeNull();
     // Crying wolf costs more than a good call wins, at an ordinary reputation: guessing doesn't pay.
     expect(-guideCallCredibility('falseAlarm', 0.6, SP)).toBeGreaterThan(guideCallCredibility('warned', 0.6, SP));
-  });
-
-  it('says what a miss costs on every guide, more for a bigger likely miss, less in the honeymoon', () => {
-    let s = openCall(newSession(5));
-    for (let q = 0; q < 6; q++) {
-      for (const r of guidanceOutlook(s)!.rows) expect(r.stake).toMatch(/(lose|costs) about \d+\.$/);
-      s = openCall(startNextQuarter(finishCall(s, { ...defaultCall(guideDef('plan').sandbag), guide: 'plan' })));
-    }
-    const cfo = { mid: 0.5, sd: 0.03 };
-    // The same number on screen always has the same odds.
-    expect(reachChance(0.516, cfo)).toBe(reachChance(0.524, cfo));
-    expect(missCost(0.55, 0.6, 9, cfo)).toBeGreaterThan(missCost(0.5, 0.6, 9, cfo));
-    expect(missCost(0.55, 0.6, 0, cfo)).toBeLessThan(missCost(0.55, 0.6, 9, cfo));
-  });
-
-  it('says how last quarter’s raise or cut turned out, and nothing after a hold', () => {
-    let calls = 0;
-    for (const guide of ['conservative', 'sandbag'] as GuideId[]) {
-      let s = startNextQuarter(finishCall(openCall(newSession(5)), { ...defaultCall(guideDef(guide).sandbag), guide }));
-      s = openCall(s);
-      const r = s.records.at(-1)!;
-      if (r.guideCall) calls++;
-      expect(guideVerdict(r) === null).toBe(r.guideCall === undefined);
-      if (guide === 'conservative') expect(r.guideCall).toBeUndefined();
-      else expect(guideVerdict(r)).toMatch(/warned/);
-    }
-    expect(calls).toBe(1);
   });
 
   it('judges EPS on the cents it shows: the same number is in line, never a beat or a miss', () => {

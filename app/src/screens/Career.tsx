@@ -3,7 +3,6 @@ import { lengthOf, type Session } from '../../../game/session';
 import {
   CAREER_QUARTERS,
   JOB_END,
-  MOOD,
   RENEW_BAR,
   boardView,
   careerMoment,
@@ -16,45 +15,20 @@ import {
   renewal,
   retire,
   standing,
+  served,
   unvested,
-  type BoardLine,
   type Contract,
   type JobOffer,
 } from '../../../game/career';
 import { ROLE_INFO, firstName } from '../../../game/execs';
-import { dollarsDelta, money, salary } from '../../../game/format';
+import { dollarsDelta, money, quarterShort, salary } from '../../../game/format';
 import { rivalSpec } from '../../../game/rivals';
 import { shortOf } from '../../../game/units';
 import { Icon, Row } from '../components/bits';
-import { signed } from '../components/Credibility';
+import { WARN_BAR, boardLine, probationText } from '../../../game/board';
+import { GoalTable, Meter, Points } from '../components/BoardBits';
 
-const tone = (x: number) => (x > 0 ? 'gain' : x < 0 ? 'loss' : 'muted');
 const years = (quarters: number) => (quarters % 4 ? `${quarters} quarters` : quarters === 4 ? '1 year' : `${quarters / 4} years`);
-
-/** Points that add up to a score. */
-function Points({ start, startLabel, lines, total, totalLabel, testid }: { start: number; startLabel: string; lines: BoardLine[]; total: number; totalLabel: string; testid: string }) {
-  return (
-    <div className="panel points" data-testid={testid}>
-      <div className="points-line muted">
-        <span>{startLabel}</span>
-        <strong>{start}</strong>
-      </div>
-      {lines.map((l) => (
-        <div className="points-line" key={l.label}>
-          <span>
-            {l.label}
-            <span className="small muted">{l.text}</span>
-          </span>
-          <strong className={tone(l.points)}>{l.points ? signed(l.points) : '0'}</strong>
-        </div>
-      ))}
-      <div className="points-line total">
-        <span>{totalLabel}</span>
-        <strong>{total}</strong>
-      </div>
-    </div>
-  );
-}
 
 const Terms = ({ c }: { c: Contract }) => (
   <>
@@ -105,24 +79,34 @@ export function Board({ session, onStay, onTake, onRetire, onReview }: { session
   const friend = offers.length ? follower(s) : null;
   const calling = offers.map((o) => rivalSpec(o.rivalId).short).join(' and ');
   const left = lengthOf(s) - s.quarter;
+  const wait = board.fired ? (4 - (s.quarter % 4)) % 4 : 0;
   return (
     <>
       <header className="topbar">
-        <div className="name">{due ? 'Your contract is up' : 'A call about a job'}</div>
-        <div className="when">Career year {Math.round((s.career!.before + s.quarter) / 4)} of {CAREER_QUARTERS / 4}</div>
+        <div className="name">{board.fired ? 'You are out' : due ? 'Your contract is up' : 'A call about a job'}</div>
+        <div className="when">Career year {Math.ceil((s.career!.before + s.quarter) / 4)} of {CAREER_QUARTERS / 4}</div>
       </header>
       <div className="page board">
-        <h1 data-testid="board-verdict">{out ? 'The board lets you go' : due ? 'The board wants you to stay' : `${calling} ${offers.length > 1 ? 'want' : 'wants'} you`}</h1>
+        <h1 data-testid="board-verdict">{board.fired ? 'You lost your job' : out ? 'The board lets you go' : due ? 'The board wants you to stay' : `${calling} ${offers.length > 1 ? 'want' : 'wants'} you`}</h1>
         <p>
-          {out
-            ? `Your board score is under ${RENEW_BAR}, and ${ticker} wants someone else. The stock you were granted is still yours.`
+          {board.fired
+            ? `${ticker} ended your contract${board.left > 0 ? ` ${years(board.left)} early` : ''}. You keep the ${Math.round(100 * served(s))}% of your stock you had earned. Being fired takes 10 points off your career score.${offers.length ? ` You can start somewhere else${wait ? ` in the new year, after ${wait === 1 ? 'a quarter' : `${wait} quarters`} out of work` : ''}.` : ' Nobody is calling.'}`
+            : out
+            ? `${board.stage === 'probation' ? 'You are on probation' : `The board’s confidence is ${board.confidence}, and a new contract takes ${RENEW_BAR}`}, so ${ticker} wants someone else. The stock you were granted is still yours.`
             : due
               ? `They offer you ${years(deal!.until - deal!.from)} more.${offers.length ? ` ${calling} ${offers.length > 1 ? 'are' : 'is'} calling too.` : ''}`
               : `Your contract at ${ticker} has ${years(board.left)} to run. Walk out and you lose the stock, and a little of your career score.`}
         </p>
 
-        <h2>{due ? 'How the board judged you' : 'Where you stand with your board'}</h2>
-        <Points testid="board-points" start={50} startLabel="Every CEO starts at" lines={board.lines} total={board.score} totalLabel={`Board score (${RENEW_BAR} keeps the job)`} />
+        {board.fired ? null : (
+          <section className="panel confidence" aria-label="Board confidence">
+            <div className="confidence-head">
+              <span>The board’s confidence in you</span>
+              <strong>{board.confidence}</strong>
+            </div>
+            <Meter value={board.confidence} />
+          </section>
+        )}
         <button className="quiet-link" onClick={onReview} data-testid="job-review">
           What made your return, and which decisions did it. <span className="link">See the full review</span>
         </button>
@@ -207,6 +191,7 @@ export function CareerPage({ session, onBack }: { session: Session; onBack: () =
   const r = careerReturn(s);
   const name = standing(s);
   const elapsed = c.before + s.quarter;
+  const last = s.board!.log.at(-1);
   return (
     <>
       <header className="backbar">
@@ -218,12 +203,30 @@ export function CareerPage({ session, onBack }: { session: Session; onBack: () =
         </div>
       </header>
       <div className="page board">
-        <h1>{s.quarter === c.contract.from ? 'You just signed' : MOOD[board.mood]}</h1>
+        <h1>{s.quarter === c.contract.from && !s.board!.log.length ? 'You just signed' : boardLine(s.board!)}</h1>
         <p>
-          Your contract ends in {years(board.left)}. {s.quarter + board.left >= lengthOf(s) ? 'It is your last: after it you retire.' : 'Then the board renews you or lets you go.'}
+          Your contract ends in {years(board.left)}. {s.quarter + board.left >= lengthOf(s) ? 'It is your last: after it you retire.' : `Then the board renews you if its confidence is ${RENEW_BAR} or more.`} It can fire you sooner: a warning under {WARN_BAR}, then probation, then out.
         </p>
-        <h2>How the board sees you today</h2>
-        <Points testid="board-points" start={50} startLabel="Every CEO starts at" lines={board.lines} total={board.score} totalLabel={`Board score (${RENEW_BAR} keeps the job)`} />
+        <section className="panel confidence" aria-label="Board confidence">
+          <div className="confidence-head">
+            <span>Confidence in you</span>
+            <strong>{board.confidence}</strong>
+          </div>
+          <Meter value={board.confidence} />
+          {s.board!.probation ? <p className="small">{probationText(s.board!.probation)}, or you are fired.</p> : null}
+        </section>
+        {last ? (
+          <>
+            {s.quarter % 4 ? (
+              <>
+                <h2>This year’s goals</h2>
+                <GoalTable session={s} />
+              </>
+            ) : null}
+            <h2>Last quarter</h2>
+            <Points testid="board-points" start={last.from} startLabel={`Before ${quarterShort(last.quarter)}`} lines={last.lines} total={last.to} totalLabel="Confidence now" />
+          </>
+        ) : null}
         <h2>What you’re paid</h2>
         <div className="panel">
           <Terms c={c.contract} />
@@ -290,7 +293,7 @@ export function CareerEnd({ session, onReview, onNew }: { session: Session; onRe
 
 export const contractLine = (s: Session): string => {
   const b = boardView(s)!;
-  return s.quarter === s.career!.contract.from ? `Your contract runs ${years(b.left)}.` : `Your contract ends in ${years(b.left)}. ${MOOD[b.mood]}.`;
+  return s.quarter === s.career!.contract.from ? `Your contract runs ${years(b.left)}.` : `Your contract ends in ${years(b.left)}.`;
 };
 /** The person who came with you, for the welcome. */
 export const cameAlong = (s: Session): string | null => {

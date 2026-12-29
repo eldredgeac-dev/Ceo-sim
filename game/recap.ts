@@ -16,6 +16,7 @@ import { postureDef } from './bu';
 import { COMPANY, STREET, closeQuarter, dayOne, newSession, startNextQuarter, type QuarterLog, type Session } from './session';
 import { defaultCall, guideDef, type CallLog } from './call';
 import { ANALYSTS } from './people';
+import { guideMoveText, type YearPick } from './yearguide';
 import { cashMoveText } from './treasury';
 import { betsText } from './markets';
 import { ON_PLAN, capitalSummary, checkText, sameCapital } from './allocation';
@@ -32,6 +33,8 @@ export type Mutation =
   | { cardId: string }
   | { initiativeId: string }
   | { callQuarter: number; part: 'guide' | 'answers' }
+  /** What you said about the full year in a quarter (back to the CFO's draft, or to keeping it). */
+  | { guideQuarter: number }
   | { planQuarter: number }
   /** One posture, from the review that set it until the next change (`to`, if there was one). */
   | { buUnit: string; from: number; to?: number }
@@ -108,11 +111,17 @@ export function playLogged(s: Session, log: QuarterLog, m?: Mutation): Session {
   const dayPicks = all || (m && 'dayQuarter' in m && m.dayQuarter === s.quarter) ? [] : (log.dayPicks ?? []);
   const stays = m && 'exitUnit' in m && m.quarter === s.quarter ? m.exitUnit : undefined;
   const exits = all ? {} : Object.fromEntries(Object.entries(log.exits ?? {}).filter(([id]) => id !== stays));
-  const { dealPick: _pick, cutLeftover: _cut, ...rest } = s;
+  // Everyone's numbers as logged: the CFO's draft in a first quarter, or the guide as it stood, when yours is taken back.
+  const said = log.guide;
+  const usual = s.quarter % 4 === 0 ? 'cautious' : 'keep';
+  const takeBack = all || (m && 'guideQuarter' in m && m.guideQuarter === s.quarter);
+  const kept = usual === 'keep' && s.guide ? s.guide.eps : said?.base;
+  const guidePick = !said ? undefined : takeBack || said.pick === usual ? { pick: usual as YearPick, eps: kept!, base: kept! } : said;
+  const { dealPick: _pick, cutLeftover: _cut, board: _board, analysts: _analysts, goalAsks: _asks, guidePick: _said, ...rest } = s;
   const bid = all || (m && 'dealQuarter' in m && m.dealQuarter === s.quarter) || !log.dealPick ? {} : { dealPick: log.dealPick };
   const bets = all || (m && 'betQuarter' in m && m.betQuarter === s.quarter) ? s.betsDefault : (log.bets ?? s.bets);
   const cut = all || (m && 'cutQuarter' in m && m.cutQuarter === s.quarter) || !log.cutLeftover ? {} : { cutLeftover: true };
-  return closeQuarter({ ...rest, ...bid, ...cut, exits, bets, ...neutral, ...calm, cash, dayPicks, cards, plan, capital, capitalCheck, postures, teamOrders, orders: mutateOrders(log.orders, s.quarter, m) }, mutateCall(log.call, s.quarter, m));
+  return closeQuarter({ ...rest, ...(guidePick ? { guidePick } : {}), ...bid, ...cut, exits, bets, ...neutral, ...calm, cash, dayPicks, cards, plan, capital, capitalCheck, postures, teamOrders, orders: mutateOrders(log.orders, s.quarter, m) }, mutateCall(log.call, s.quarter, m));
 }
 
 /**
@@ -284,6 +293,8 @@ export function quarterTargets(log: QuarterLog): Target[] {
   if (log.plan && log.planDefault && !samePlan(log.plan, log.planDefault)) {
     out.push({ id: `plan-${log.quarter}`, quarter: log.quarter, kind: 'plan', title: `Annual plan: ${planSummary(log.plan, log.planDefault)}`, m: { planQuarter: log.quarter } });
   }
+  // The full-year guide, if you gave one other than the CFO's draft, or moved it.
+  if (log.guide && log.guide.pick !== 'cautious' && log.guide.pick !== 'keep') out.push({ id: `year-${log.quarter}`, quarter: log.quarter, kind: 'guidance', title: guideMoveText(log.guide.pick, log.guide.eps), m: { guideQuarter: log.quarter } });
   // The call: the guide (if not the default cushion) and the answers, each measured on its own.
   const call = log.call;
   if (!call) return out;
@@ -309,6 +320,7 @@ const ebitdaMargin = (s: Session) => {
 const CAUSE_TEXT = {
   earnings: 'earnings',
   growth: 'the growth outlook',
+  standing: 'results against rivals',
   mix: 'the business mix',
   quality: 'EPS quality',
   balanceSheet: 'the balance sheet',

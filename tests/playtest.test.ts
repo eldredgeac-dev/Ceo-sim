@@ -54,13 +54,6 @@ describe('(1) guidance: the Street anchors on your habit', () => {
     for (let i = 0; i < 4; i++) c = nextCushion(c, 0, SP);
     expect(c).toBeLessThan(0.01);
   });
-
-  it('bot check: "always conservative" never reads as a raise and gains nothing from guidance over a tenure', async () => {
-    const rs = await playAll(deliberate({ guide: 'conservative' }), SEEDS);
-    expect(rs.reduce((a, r) => a + r.raises, 0)).toBe(0);
-    for (const r of rs) expect(r.guidance).toBeLessThanOrEqual(0.012); // the most a string of small holds can add
-    expect(rs.reduce((a, r) => a + r.guidance, 0) / rs.length).toBeLessThanOrEqual(0);
-  }, 360_000);
 });
 
 describe('(2) macro: a real cycle', () => {
@@ -348,8 +341,10 @@ describe('(8) the first briefing', () => {
     let back = 0;
     for (const { briefings } of TENURES)
       for (const s of briefings) {
-        const news = briefingNews(s);
-        expect(news.length).toBeGreaterThanOrEqual(NEWS_LINES);
+        // Only a warning from the board comes first: your job is at stake.
+        const all = briefingNews(s);
+        expect(all.length).toBeGreaterThanOrEqual(NEWS_LINES);
+        const news = all[0]!.tag === 'Board' ? all.slice(1) : all;
         const n = news.filter((x) => x.tag === 'Comes back').length;
         back += n;
         for (let i = 0; i < n; i++) expect(news[i]!.tag).toBe('Comes back');

@@ -1,0 +1,456 @@
+/**
+ * Your board (design doc §4). Each first quarter you agree four goals for the year. Every quarter the board
+ * reads the year so far against them, your stock against the rivals and your record with the Street, and its
+ * confidence in you moves. Low confidence brings a warning, then two quarters of probation with one number to
+ * hit, then the sack, whatever your contract says. Bad times the whole industry shares come off the goals.
+ *
+ * The board watches; it never changes the business. So replays leave it out, and what a choice "did" is the same with or without it.
+ */
+import { clamp, mean } from '../engine/metrics';
+import type { PeriodPoint, QuarterRecord } from '../engine/types';
+import { dollars, money, pct, pctDelta, quarterShort } from './format';
+import { epsOf, growthOf, marginOf, shortfall, type Shortfall } from './industry';
+import { rivalTsr, type RivalState } from './rivals';
+import { forecast, startNextQuarter, type Session } from './session';
+import { restOfYear, type GuideResult } from './yearguide';
+
+export type GoalId = 'sales' | 'margin' | 'eps' | 'debt' | 'cash';
+export type Ask = 'less' | 'agree' | 'more';
+
+export interface Goal {
+  id: GoalId;
+  /** The full year: growth or margin as a share, EPS in dollars, net debt in turns of EBITDA, free cash flow in $M. */
+  aim: number;
+  /** Where the year to date should stand after each quarter on the way there. */
+  pace: number[];
+  ask: Ask;
+}
+
+export type Stage = 'fine' | 'warned' | 'probation' | 'fired';
+
+export interface BoardNote {
+  label: string;
+  text: string;
+  points: number;
+}
+
+/** One quarter in the boardroom. */
+export interface BoardEntry {
+  quarter: number;
+  from: number;
+  to: number;
+  /** They add up to `to - from`. */
+  lines: BoardNote[];
+  stage: Stage;
+  was: Stage;
+  /** The probation test, in the quarter it was decided: what you did against the number. */
+  test?: { text: string; now: string; needed: string; met: boolean };
+  /** What the board has to say when something changed. */
+  note?: string;
+}
+
+/** One number to hit by a date, or you are out. */
+export interface Probation {
+  id: GoalId;
+  /** First and last quarter it is measured over. */
+  from: number;
+  until: number;
+  aim: number;
+}
+
+export interface BoardState {
+  confidence: number;
+  stage: Stage;
+  /** This year's goals, once agreed (with the first quarter's report). */
+  goals: Goal[];
+  probation?: Probation;
+  log: BoardEntry[];
+  /** Probations so far: each one after the first asks for more. */
+  probations?: number;
+  /** The quarter in which they fired you. */
+  firedAt?: number;
+}
+
+export const START_CONFIDENCE = 60;
+/** Under this they warn you, and under it again they put you on probation. */
+export const WARN_BAR = 35;
+/** Back over this, a warning or a probation is lifted. */
+export const CLEAR_BAR = 45;
+/** Where confidence restarts, at least, once you have met a probation target. */
+const KEPT_LEVEL = 38;
+export const PROBATION_QUARTERS = 2;
+/** A new year: the old one counts for this much less. */
+const FRESH = 0.05;
+const STOCK_QUARTERS = 8;
+/** In your first year you are still running someone else's plan: everything counts for half. */
+export const HONEYMOON = { quarters: 4, share: 0.5 };
+const FRESH_LEVEL = 55;
+
+export const newBoard = (): BoardState => ({ confidence: START_CONFIDENCE, stage: 'fine', goals: [], log: [] });
+
+export type Mood = 'thrilled' | 'pleased' | 'uneasy' | 'done';
+export const MOOD: Record<Mood, string> = { thrilled: 'The board is thrilled', pleased: 'The board is satisfied', uneasy: 'The board is uneasy', done: 'The board is losing patience' };
+export const moodOf = (confidence: number): Mood => (confidence >= 72 ? 'thrilled' : confidence >= CLEAR_BAR ? 'pleased' : confidence >= WARN_BAR ? 'uneasy' : 'done');
+export const boardLine = (b: BoardState): string => (b.stage === 'probation' ? 'You are on probation' : b.stage === 'warned' ? 'You have been warned' : b.stage === 'fired' ? 'The board has let you go' : MOOD[moodOf(b.confidence)]);
+
+// ------------------------------------------------------------------ measuring a year
+
+type Read = Record<GoalId, number>;
+const cashOf = (rs: QuarterRecord[]) => rs.reduce((a, r) => a + r.cashFlow.cashFromOperations + r.cashFlow.capex, 0);
+
+/** The points of the quarters you ran, with the four before you took over in front. */
+const history = (s: Session): PeriodPoint[] => [...s.before, ...s.records.map((r) => r.point)];
+
+/** The last quarters of a run, against the same ones a year earlier. */
+function read(now: PeriodPoint[], ago: PeriodPoint[], rs: QuarterRecord[]): Read {
+  return { sales: growthOf(now, ago), margin: marginOf(now), eps: epsOf(now), debt: Math.max(0, rs.at(-1)!.netDebtToEbitda), cash: cashOf(rs) };
+}
+/** Your last `n` quarters. */
+function yours(s: Session, n: number): Read {
+  const all = history(s);
+  return read(all.slice(-n), all.slice(all.length - n - 4, all.length - 4), s.records.slice(-n));
+}
+
+// ------------------------------------------------------------------ the goals
+
+export const GOAL_LABEL: Record<GoalId, string> = { sales: 'Sales growth', margin: 'Operating margin', eps: 'Earnings per share', debt: 'Debt to EBITDA', cash: 'Free cash flow' };
+export const goalText = (id: GoalId, x: number): string => {
+  switch (id) {
+    case 'sales':
+      return pctDelta(x);
+    case 'margin':
+      return pct(x, 1);
+    case 'eps':
+      return dollars(x);
+    case 'debt':
+      return `${x.toFixed(1)}x`;
+    case 'cash':
+      return money(x);
+  }
+};
+export const goalAbout: Record<GoalId, string> = {
+  sales: 'over last year, without deals',
+  margin: 'over the year, before one-time charges',
+  eps: 'adjusted, over the year',
+  debt: 'net debt over EBITDA, or less at year-end',
+  cash: 'over the year, after investment',
+};
+/** A goal at the start of a sentence. */
+const MEASURE: Record<GoalId, string> = { sales: 'Sales growth', margin: 'The margin', eps: 'Earnings', debt: 'Debt to EBITDA', cash: 'Free cash flow' };
+const GOAL_WORRY: Record<GoalId, string> = { sales: 'sales', margin: 'your margin', eps: 'profit', debt: 'debt', cash: 'cash' };
+const LOWER = (id: GoalId) => id === 'debt';
+
+/** What an ordinary good year looks like: the other half of what the board asks for, besides your own plan. */
+const BAR = { sales: 0.035, margin: 0.002, eps: 1.06 };
+/** What asking for less, or offering more, changes, and what the board makes of it now. */
+export const ASK: Record<Ask, { step: number; points: number }> = { less: { step: -1, points: -2 }, agree: { step: 0, points: 0 }, more: { step: 1, points: 2 } };
+const step = (id: GoalId, aim: number): number => (id === 'sales' ? 0.01 : id === 'margin' ? 0.005 : id === 'debt' ? -0.2 : 0.05 * Math.max(id === 'eps' ? 0.5 : 100, Math.abs(aim)));
+const ROUND: Record<GoalId, number> = { sales: 0.005, margin: 0.001, eps: 0.01, debt: 0.1, cash: 5 };
+const tidy = (id: GoalId, x: number) => Math.round(x / ROUND[id]) * ROUND[id];
+
+/** Whether the board asks about debt or about cash this year. */
+const moneyGoal = (s: Session): GoalId => ((s.records.at(-1)?.netDebtToEbitda ?? s.state.street.valuation.leverage) > 1.3 ? 'debt' : 'cash');
+
+/** The goals on the table this year, with each one's ask. Half your own plan, half what a good year looks like. */
+export function goalDraft(s: Session, asks: Partial<Record<GoalId, Ask>> = s.goalAsks ?? {}): Goal[] {
+  const plan = restOfYear(s);
+  const ago = history(s).slice(-4);
+  const at = plan.map((_, i) => read(plan.slice(0, i + 1).map((r) => r.point), ago.slice(0, i + 1), plan.slice(0, i + 1)));
+  const end = at.at(-1)!;
+  // A unit leaving makes last year a bad yardstick: the plan alone decides.
+  const leaving = Object.values(s.postures).includes('exit') && Object.keys(s.exits).length > 0;
+  const half = (p: number, bar: number) => (leaving ? p : 0.5 * p + 0.5 * bar);
+  const opening = s.records.at(-1)?.netDebtToEbitda ?? s.state.street.valuation.leverage;
+  // They remember your best year here too: a company you ran down doesn't get easier goals for it.
+  const all = history(s);
+  const years = Array.from({ length: Math.floor(all.length / 4) }, (_, i) => all.slice(4 * i, 4 * i + 4));
+  const best = { margin: Math.max(...years.map(marginOf)), eps: Math.max(...years.map(epsOf)) };
+  const last = { margin: 0.5 * (marginOf(ago) + best.margin), eps: 0.5 * (epsOf(ago) + best.eps) };
+  const base: Read = {
+    sales: clamp(half(end.sales, BAR.sales), -0.06, 0.09),
+    margin: half(end.margin, last.margin + BAR.margin),
+    eps: Math.max(0.2, half(end.eps, BAR.eps * last.eps)),
+    debt: Math.max(0.3, half(end.debt, Math.min(opening, 2.5))),
+    cash: Math.max(50, half(end.cash, 0.85 * Math.max(0.2, last.eps) * s.state.sharesOutstanding)),
+  };
+  return (['sales', 'margin', 'eps', moneyGoal(s)] as GoalId[]).map((id) => {
+    const ask = asks[id] ?? 'agree';
+    const agreed = tidy(id, base[id]);
+    const aim = tidy(id, agreed + ASK[ask].step * step(id, agreed));
+    // The way there follows the shape of the plan.
+    const pace = at.map((x, i) => {
+      const n = (i + 1) / 4;
+      if (id === 'eps') return end.eps > 0.3 ? (x.eps * aim) / end.eps : x.eps + (aim - end.eps) * n;
+      if (id === 'cash') return x.cash + (aim - end.cash) * n;
+      if (id === 'debt') return x.debt + (aim - end.debt) * n;
+      return x[id] + (aim - end[id]);
+    });
+    return { id, aim, pace, ask };
+  });
+}
+export function setAsk(s: Session, id: GoalId, ask: Ask): Session {
+  if (s.phase !== 'briefing' || s.quarter % 4 !== 0) return s;
+  return { ...s, goalAsks: { ...s.goalAsks, [id]: ask } };
+}
+
+/** A goal after what the industry lost comes off it. */
+export function forgiven(id: GoalId, bar: number, x: Shortfall): number {
+  switch (id) {
+    case 'sales':
+      return bar - x.growth;
+    case 'margin':
+      return bar - x.margin;
+    case 'eps':
+      return bar - Math.abs(bar) * x.eps;
+    case 'cash':
+      return bar - Math.abs(bar) * x.eps;
+    case 'debt':
+      return bar * (1 + 0.6 * x.eps);
+  }
+}
+
+export interface GoalRow {
+  goal: Goal;
+  /** The year so far, and where it should be by now. */
+  now: number;
+  bar: number;
+  /** What was taken off for the industry's bad year, in words. */
+  eased?: string;
+  read: 'ahead' | 'on' | 'behind';
+  /** How far ahead (+) or behind (−), from −1 to 1. */
+  gap: number;
+  points: number;
+}
+
+const SCALE: Record<GoalId, (bar: number) => number> = {
+  sales: () => 0.045,
+  margin: () => 0.018,
+  eps: (b) => 0.14 * Math.max(0.3, Math.abs(b)),
+  debt: () => 0.5,
+  cash: (b) => Math.max(80, 0.4 * Math.abs(b)),
+};
+const WEIGHT: Record<GoalId, number> = { sales: 2.5, margin: 2.5, eps: 5, debt: 2, cash: 2 };
+
+const rowOf = (g: Goal, bar0: number, now: number, x: Shortfall): GoalRow => {
+  const bar = forgiven(g.id, bar0, x);
+  const gap = clamp((LOWER(g.id) ? bar - now : now - bar) / SCALE[g.id](bar), -1, 1);
+  const moved = Math.abs(bar - bar0) > (g.id === 'cash' ? 5 : g.id === 'debt' ? 0.05 : g.id === 'eps' ? 0.01 : 0.002);
+  return { goal: g, now, bar, gap, points: WEIGHT[g.id] * gap, read: gap > 0.15 ? 'ahead' : gap < -0.15 ? 'behind' : 'on', ...(moved ? { eased: `eased from ${goalText(g.id, bar0)}` } : {}) };
+};
+
+/** This year's goals against the year so far. Call with the quarter closed. */
+export function goalRows(s: Session, goals = s.board?.goals ?? []): GoalRow[] {
+  const n = ((s.quarter - 1) % 4) + 1;
+  if (!goals.length || s.records.length < n) return [];
+  const mine = yours(s, n);
+  const x = shortfall(s.rivals, n);
+  return goals.map((g) => rowOf(g, g.pace[n - 1]!, mine[g.id], x));
+}
+
+// ------------------------------------------------------------------ probation
+
+const span = (p: Pick<Probation, 'from' | 'until'>) => `${quarterShort(p.from)} and ${quarterShort(p.until)}`;
+export const probationText = (p: Probation): string => {
+  switch (p.id) {
+    case 'eps':
+      return `Earn at least ${dollars(p.aim)} a share across ${span(p)}`;
+    case 'sales':
+      return p.aim < 0 ? `Lose no more than ${pct(-p.aim, 1)} of last year’s sales across ${span(p)}` : `Grow sales at least ${pct(p.aim, 1)} on a year ago across ${span(p)}`;
+    case 'margin':
+      return `Run an operating margin of at least ${pct(p.aim, 1)} across ${span(p)}`;
+    case 'debt':
+      return `Get net debt down to ${p.aim.toFixed(1)} times EBITDA by the end of ${quarterShort(p.until)}`;
+    case 'cash':
+      return `Bring in at least ${money(p.aim)} of free cash flow across ${span(p)}`;
+  }
+};
+
+/** Two quarters to turn round what is furthest behind. The bar sits above your plan, but within reach of a good response. */
+function newProbation(s: Session, worst: GoalId): Probation {
+  const next = startNextQuarter({ ...s, phase: 'results' });
+  const plan: QuarterRecord[] = [];
+  forecast(next, next.cards, { quarters: PROBATION_QUARTERS, each: (r) => plan.push(r) });
+  const ago = history(s).slice(-4, -4 + PROBATION_QUARTERS);
+  const p = read(plan.map((r) => r.point), ago, plan);
+  const last = { margin: marginOf(ago), eps: epsOf(ago) };
+  // Halfway from the plan to what they would like, but never far above the plan: hard for a company still sliding, fair for one that acts.
+  const between = (plain: number, want: number, below: number, above: number) => clamp(0.5 * (plain + want), plain - below, plain + above);
+  const again = (s.board?.probations ?? 0) > 0;
+  const k = again ? { low: -0.5, high: 6 } : { low: 2.2, high: 0 };
+  const size = Math.max(0.2, Math.abs(p.eps));
+  const cash = Math.max(60, Math.abs(p.cash));
+  const aim: Read = {
+    sales: between(p.sales, 0.03, 0.005 * k.low, 0.01 * k.high),
+    margin: between(p.margin, last.margin, 0.004 * k.low, 0.006 * k.high),
+    eps: between(p.eps, last.eps, 0.04 * size * k.low, 0.03 * size * k.high),
+    debt: between(p.debt, 2, 0.2 * k.high, 0.1 * k.low),
+    cash: between(p.cash, 1.2 * p.cash, 0.04 * cash * k.low, 0.05 * cash * k.high),
+  };
+  return { id: worst, from: s.quarter, until: s.quarter + PROBATION_QUARTERS - 1, aim: tidy(worst, aim[worst]) };
+}
+
+/** How probation is going: the number so far, and the bar after the industry's share of the trouble. */
+export function probationRow(s: Session, p = s.board?.probation): { now: number | null; bar: number; met: boolean; eased: boolean } | null {
+  if (!p) return null;
+  const n = s.quarter - p.from;
+  if (n <= 0) return { now: null, bar: p.aim, met: false, eased: false };
+  const now = yours(s, n)[p.id];
+  const bar = tidy(p.id, forgiven(p.id, p.aim, shortfall(s.rivals, n)));
+  const [a, b] = [tidy(p.id, now), bar];
+  return { now, bar, met: LOWER(p.id) ? a <= b + 1e-9 : a >= b - 1e-9, eased: Math.abs(bar - p.aim) > 1e-6 };
+}
+
+// ------------------------------------------------------------------ the quarter in the boardroom
+
+/** Your stock's last two years (or since you joined) against the rivals' average, dividends included, in points a year. One year is mostly luck. */
+function stockGap(s: Session): { gap: number; quarters: number } {
+  const n = Math.min(STOCK_QUARTERS, s.quarter);
+  const you = s.records.slice(-n).reduce((a, r) => a * (1 + r.totalReturn), 1);
+  const them = mean(s.rivals.map((r: RivalState) => rivalTsr(r, r.prices.length - 1) / rivalTsr(r, r.prices.length - 1 - n)));
+  const yearly = (x: number) => (n > 4 ? Math.pow(x, 4 / n) : x);
+  return { gap: s.rivals.length ? yearly(you) - yearly(them) : 0, quarters: n };
+}
+
+function signedPts(x: number): string {
+  const n = Math.round(Math.abs(100 * x));
+  return n ? `${n} point${n === 1 ? '' : 's'} ${x >= 0 ? 'ahead of' : 'behind'} the rivals` : 'Level with the rivals';
+}
+
+/** Everything that moves confidence this quarter, in unrounded points. */
+function linesOf(s: Session, goals: Goal[], opening: number, guide: GuideResult | undefined): BoardNote[] {
+  const n = ((s.quarter - 1) % 4) + 1;
+  const out: BoardNote[] = [];
+  if (n === 1 && s.quarter > 1) out.push({ label: 'A new year', text: 'Last year counts for less', points: FRESH * (FRESH_LEVEL - opening) });
+  if (n === 1) {
+    const asked = goals.reduce((a, g) => a + ASK[g.ask].points, 0);
+    if (asked) out.push({ label: asked > 0 ? 'You offered more than they asked' : 'You asked for easier goals', text: goals.filter((g) => g.ask !== 'agree').map((g) => GOAL_LABEL[g.id]).join(', '), points: asked });
+  }
+  for (const r of goalRows(s, goals)) {
+    const so = n === 4 ? 'for the year' : r.goal.id === 'debt' ? 'now' : 'so far';
+    out.push({ label: GOAL_LABEL[r.goal.id], text: `${goalText(r.goal.id, r.now)} ${so}, against ${goalText(r.goal.id, r.bar)}${r.eased ? ` (${r.eased})` : n < 4 && r.goal.id !== 'debt' ? ' by now' : ''}`, points: r.points });
+  }
+  const st = stockGap(s);
+  // One quarter's stock says little about a CEO.
+  out.push({ label: 'Your stock', text: `${signedPts(st.gap)} ${st.quarters > 4 ? `a year, over ${st.quarters === 8 ? 'two years' : `${st.quarters} quarters`}` : `over ${st.quarters === 4 ? 'a year' : st.quarters === 1 ? 'the quarter' : `${st.quarters} quarters`}`}`, points: clamp(25 * st.gap, -5, 4) * Math.min(1, (st.quarters + 1) / 8) });
+  const r = s.records.at(-1)!;
+  if (r.surprise < -0.01) {
+    const misses = s.records.slice(-4).filter((x) => x.surprise < -0.01).length;
+    const share = r.missShare ?? 1;
+    out.push({ label: misses > 1 ? 'Missed the Street again' : 'Missed the Street', text: misses > 1 ? `${misses} misses in the last four quarters` : 'One miss is forgiven, a habit is not', points: -share * [0.5, 2, 3.5, 5][misses - 1]! });
+  }
+  if (guide) out.push(guide.hit >= 0 ? { label: 'Your full-year guide', text: `${dollars(guide.actual)} against ${dollars(guide.guide)}${guide.cut ? ', after a cut' : ''}`, points: guide.points } : { label: 'Missed your full-year guide', text: `${dollars(guide.actual)} against ${dollars(guide.guide)}`, points: guide.points });
+  const said = s.guide?.moves.at(-1);
+  if (said?.quarter === s.quarter - 1 && said.pick === 'cut') out.push({ label: 'You cut your guide', text: `To ${dollars(said.eps)}: better than a miss, but a promise broken`, points: -3 });
+  const day = s.day.results.at(-1);
+  if (day && day.quarter === s.quarter - 1) {
+    const hits = day.targets.filter((t) => t.hit).length;
+    out.push({ label: 'Investor Day targets', text: `${hits} of ${day.targets.length} hit`, points: 2 * (2 * hits - day.targets.length) });
+  }
+  return s.quarter <= HONEYMOON.quarters ? out.map((l) => ({ ...l, points: HONEYMOON.share * l.points })) : out;
+}
+
+/** Whole points that add up to the whole change. */
+function whole(lines: BoardNote[], total: number): BoardNote[] {
+  const floor = lines.map((l) => Math.floor(l.points));
+  let left = total - floor.reduce((a, x) => a + x, 0);
+  const order = lines.map((l, i) => ({ i, part: l.points - floor[i]! })).sort((a, b) => b.part - a.part);
+  for (const { i } of order) {
+    if (left <= 0) break;
+    floor[i]!++;
+    left--;
+  }
+  return lines.map((l, i) => ({ ...l, points: floor[i]! + 0 }));
+}
+
+/** The board meets on a quarter's results (`s` is the session with the quarter closed, `opening` its state before). */
+export function boardMeets(s: Session, goals: Goal[], guide?: GuideResult): BoardState {
+  const b = s.board!;
+  if (b.stage === 'fired') return b;
+  const raw = linesOf(s, goals, b.confidence, guide);
+  const q = s.quarter - 1;
+  const moved = Math.round(raw.reduce((a, l) => a + l.points, 0));
+  let to = clamp(b.confidence + moved, 0, 100);
+  const lines = whole(raw, moved);
+  // Every reason keeps its points at the ends of the scale; the last line says what the scale swallowed.
+  if (to !== b.confidence + moved) lines.push({ label: to === 0 ? 'Confidence can’t go below 0' : 'Confidence can’t go above 100', text: 'The rest changes nothing', points: to - b.confidence - moved });
+  let stage: Stage = b.stage;
+  let probation = b.probation;
+  let note: string | undefined;
+  let test: BoardEntry['test'];
+  const why = blame(lines);
+  if (stage === 'probation' && probation) {
+    const row = probationRow(s, probation)!;
+    if (q >= probation.until) {
+      const got = goalText(probation.id, row.now!);
+      const want = `${goalText(probation.id, row.bar)}${row.eased ? ', already eased for the industry’s bad patch' : ''}`;
+      test = { text: `${GOAL_LABEL[probation.id]}, ${span(probation)}`, now: got, needed: `${goalText(probation.id, row.bar)}${row.eased ? ` (eased from ${goalText(probation.id, probation.aim)})` : ''}`, met: row.met };
+      if (row.met) {
+        stage = 'fine';
+        if (to < KEPT_LEVEL) {
+          lines.push({ label: 'You met your probation target', text: `${got} against ${want}`, points: KEPT_LEVEL - to });
+          to = KEPT_LEVEL;
+        }
+        note = `You did what we asked: ${got} against ${want}. The probation is over.`;
+      } else if (to >= WARN_BAR) {
+        stage = 'warned';
+        note = `You missed the number we set: ${got} against ${want}. But the rest is improving and our confidence is back to ${to}, so we give you more time. Slip under ${WARN_BAR} again and you are back on probation.`;
+      } else {
+        stage = 'fired';
+        note = `We gave you two quarters and one number. ${MEASURE[probation.id]} came in at ${got} against ${want}. We are making a change.`;
+      }
+      probation = undefined;
+    } else if (to >= CLEAR_BAR) {
+      stage = 'fine';
+      probation = undefined;
+      note = 'You have turned it round faster than we asked. The probation is lifted.';
+    }
+  } else if (to < WARN_BAR) {
+    const again = (b.probations ?? 0) > 0;
+    // One warning a job: after a probation, trouble goes straight back to probation.
+    if (stage === 'warned' || again) {
+      stage = 'probation';
+      probation = newProbation(s, worstGoal(s, goals));
+      note = `${again ? 'We have been here before, so there is no second warning' : 'We warned you last quarter, and it hasn’t got better'}${why ? `: ${why}` : ''}. You are on probation${again ? ' again, and this time we ask for more' : ''}. We will judge you on ${GOAL_WORRY[probation.id]}. ${probationText(probation)} and you are safe. Miss it and we find someone else.`;
+    } else {
+      stage = 'warned';
+      note = `We are losing confidence${why ? `: ${why}` : ''}. If it is still under ${WARN_BAR} next quarter, you are on probation.`;
+    }
+  } else if (stage === 'warned' && to >= CLEAR_BAR) {
+    stage = 'fine';
+    note = 'That is the improvement we wanted. We take back the warning.';
+  }
+  const entry: BoardEntry = { quarter: q, from: b.confidence, to, lines, stage, was: b.stage, ...(note ? { note } : {}), ...(test ? { test } : {}) };
+  const probations = (b.probations ?? 0) + (stage === 'probation' && b.stage !== 'probation' ? 1 : 0);
+  return { confidence: to, stage, goals, ...(probations ? { probations } : {}), ...(probation ? { probation } : {}), log: [...b.log, entry].slice(-12), ...(stage === 'fired' ? { firedAt: q } : {}) };
+}
+
+/** The goal furthest behind: what probation is about. */
+function worstGoal(s: Session, goals: Goal[]): GoalId {
+  return [...goalRows(s, goals)].sort((a, b) => a.points - b.points)[0]?.goal.id ?? 'eps';
+}
+
+const BLAME: Partial<Record<string, string>> = {
+  [GOAL_LABEL.sales]: 'sales growth is behind the goal',
+  [GOAL_LABEL.margin]: 'margins are behind the goal',
+  [GOAL_LABEL.eps]: 'earnings are behind the goal',
+  [GOAL_LABEL.debt]: 'debt is over the limit we agreed',
+  [GOAL_LABEL.cash]: 'cash is short of the goal',
+  'Your stock': 'the stock trails your rivals’',
+  'Missed the Street again': 'you keep missing the Street',
+  'Missed your full-year guide': 'you missed your full-year guide',
+  'You cut your guide': 'you cut your guide',
+};
+/** The two heaviest reasons, in words. */
+function blame(lines: BoardNote[]): string {
+  const bad = lines.filter((l) => l.points < 0 && BLAME[l.label]).sort((a, b) => a.points - b.points).slice(0, 2);
+  return bad.map((l) => BLAME[l.label]!).join(', and ');
+}
+
+/** The quarter's change in a sentence: the biggest reason up and the biggest down. */
+export function boardStory(e: BoardEntry): string {
+  const d = e.to - e.from;
+  const top = (dir: number) => e.lines.filter((l) => dir * l.points > 0).sort((a, b) => dir * (b.points - a.points))[0];
+  const main = top(d >= 0 ? 1 : -1);
+  const head = d === 0 ? `Confidence stayed at ${e.to}.` : `Confidence ${d > 0 ? 'rose' : 'fell'} ${Math.abs(d)} to ${e.to}.`;
+  return main ? `${head} ${d === 0 ? 'Best news' : d > 0 ? 'Biggest help' : 'Biggest drag'}: ${main.label.charAt(0).toLowerCase() + main.label.slice(1)}, ${main.text}.` : head;
+}

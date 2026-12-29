@@ -1,7 +1,6 @@
 /**
- * A CEO's career (design doc §4). Ten years, one contract at a time. When a contract runs out the board
- * looks at what holders earned against the rivals, the Street's trust and the promises you kept, and
- * renews you or lets you go. Rivals can hire you: you take over their company as it stands, and the one
+ * A CEO's career (design doc §4). Ten years, one contract at a time. The board (board.ts) can let you go in
+ * any quarter, and when a contract runs out its confidence in you decides whether you get another. Rivals can hire you: you take over their company as it stands, and the one
  * you left becomes a rival, still carrying everything you did to it.
  *
  * Each job is a game of its own (session.ts), started from a real company instead of the opening one, so
@@ -14,6 +13,7 @@ import type { Bond, CompanyState } from '../engine/types';
 import { OPENING_BONDS } from './capital';
 import { hashOf, inheritedTeam, ROLES, type Exec, type Role, type Team } from './execs';
 import { money, pct, pctDelta } from './format';
+import type { Stage } from './board';
 import { lengthOf } from './length';
 import { inheritedPresidents } from './presidents';
 import { rivalTsr, type RivalState } from './rivals';
@@ -127,36 +127,24 @@ export interface BoardLine {
   points: number;
 }
 export interface BoardView {
-  lines: BoardLine[];
-  /** 0–100: they renew at RENEW_BAR or better. */
-  score: number;
-  mood: 'thrilled' | 'pleased' | 'uneasy' | 'done';
+  /** Their confidence in you, 0–100: at the end of a contract they renew at RENEW_BAR or better, unless you are on probation. */
+  confidence: number;
+  stage: Stage;
   renews: boolean;
+  /** Let go mid-contract. */
+  fired: boolean;
   /** Quarters left on the contract. */
   left: number;
 }
-export const RENEW_BAR = 30;
-export const MOOD: Record<BoardView['mood'], string> = { thrilled: 'The board is thrilled', pleased: 'The board is satisfied', uneasy: 'The board is uneasy', done: 'The board wants someone else' };
+export const RENEW_BAR = 40;
 
-/** How the board sees you on this contract so far. */
+/** Your contract and where you stand with your board. */
 export function boardView(s: Session): BoardView | null {
   const c = s.career?.contract;
-  if (!c) return null;
-  const n = s.quarter - c.from;
-  const edge = n > 0 ? edgeOf(yours(s, c.from), theirs(s, c.from), n) : 0;
-  const trust = Math.round(100 * s.state.street.credibility);
-  const judged = s.day.results.filter((r) => r.quarter >= c.from).flatMap((r) => r.targets);
-  const hits = judged.filter((t) => t.hit).length;
-  // An early lead or stumble counts for less than one that lasted.
-  const weight = Math.min(1, n / 8);
-  const round = (x: number) => Math.round(x);
-  const lines: BoardLine[] = [
-    { label: 'Return against your rivals', text: n ? `${edge >= 0 ? '+' : '−'}${Math.abs(edge).toFixed(1)} points a year` : 'Just starting', points: round(clamp(1.6 * edge * weight, -45, 35)) },
-    { label: 'The Street’s trust', text: `Credibility ${trust} of 100`, points: round(clamp(0.3 * (trust - 60), -10, 10)) },
-    ...(judged.length ? [{ label: 'Investor Day promises', text: `${hits} of ${judged.length} kept`, points: round(clamp(4 * (hits - (judged.length - hits)), -10, 10)) }] : []),
-  ];
-  const score = clamp(50 + lines.reduce((a, l) => a + l.points, 0), 0, 100);
-  return { lines, score, mood: score >= 70 ? 'thrilled' : score >= 45 ? 'pleased' : score >= RENEW_BAR ? 'uneasy' : 'done', renews: score >= RENEW_BAR, left: c.until - s.quarter };
+  if (!c || !s.board) return null;
+  const { confidence, stage } = s.board;
+  const fired = stage === 'fired';
+  return { confidence, stage, fired, renews: confidence >= RENEW_BAR && stage !== 'probation' && !fired, left: c.until - s.quarter };
 }
 
 // ------------------------------------------------------------------ offers
@@ -181,14 +169,17 @@ export interface JobOffer {
 const FIRST_CALL = 8;
 const LAST_CALL = 8;
 
-/** Rivals offering you their top job at this year-end. The same whenever you look. */
+/** Quarters left in the career once you are free to start: a new job begins with a new year, so losing yours mid-year means waiting for it. */
+const nextStart = (s: Session) => 4 * Math.ceil(s.quarter / 4);
+
+/** Rivals offering you their top job at this year-end, or on the day your board lets you go. The same whenever you look. */
 export function jobOffers(s: Session): JobOffer[] {
   const c = s.career;
-  if (!c || s.phase !== 'results' || s.quarter % 4 !== 0) return [];
+  const board = boardView(s);
+  if (!c || !board || s.phase !== 'results' || (s.quarter % 4 !== 0 && !board.fired)) return [];
   const length = lengthOf(s);
-  if (length - s.quarter < LAST_CALL || !s.rivals.length) return [];
-  const board = boardView(s)!;
-  const due = board.left <= 0;
+  if (length - nextStart(s) < LAST_CALL || !s.rivals.length) return [];
+  const due = board.left <= 0 || board.fired;
   const out = due && !board.renews;
   if (s.quarter < FIRST_CALL && !due) return [];
   const name = standing(s);
@@ -209,7 +200,7 @@ export function jobOffers(s: Session): JobOffer[] {
     const i = ranked.indexOf(r);
     const eps = r.state.trailing.map((t) => t.adjEps);
     const [now, then] = [eps.slice(-4).reduce((a, x) => a + x, 0), eps.slice(-8, -4).reduce((a, x) => a + x, 0)];
-    const left = length - s.quarter;
+    const left = length - nextStart(s);
     return {
       rivalId: r.id,
       why: c.jobs.some((j) => j.ticker === r.state.config.ticker) ? 'You ran it once. They want you back.' : out ? 'The pay is lower, but they will give you a second chance.' : i === 0 ? 'Holders have run out of patience. They want a turnaround.' : i === ranked.length - 1 ? 'Their CEO is retiring, and they want a safe pair of hands.' : 'They think you’d do for them what you did here.',
@@ -223,12 +214,13 @@ export function jobOffers(s: Session): JobOffer[] {
   });
 }
 
-/** What a year-end asks of you: the board's verdict on a contract that is up, or offers to weigh. Null: nothing. */
+/** What a quarter's end asks of you: the board has let you go, a contract is up, or there are offers to weigh. Null: nothing. */
 export function careerMoment(s: Session): { due: boolean; board: BoardView; offers: JobOffer[] } | null {
   if (!s.career || s.phase !== 'results' || s.quarter >= lengthOf(s)) return null;
-  const board = boardView(s)!;
+  const board = boardView(s);
+  if (!board) return null;
   const offers = jobOffers(s);
-  const due = board.left <= 0;
+  const due = board.left <= 0 || board.fired;
   return due || offers.length ? { due, board, offers } : null;
 }
 
@@ -237,11 +229,16 @@ export const renewal = (s: Session): Contract => package_(s.state, s.quarter, co
 
 // ------------------------------------------------------------------ what you do about it
 
-/** What a contract has paid by now: cash for the time served, and the stock if you saw it through. */
+/** How much of the contract you have served, 0 to 1. */
+export const served = (s: Session): number => {
+  const c = s.career!.contract;
+  return clamp((s.quarter - c.from) / Math.max(1, c.until - c.from), 0, 1);
+};
+/** What a contract has paid by now: cash for the time served, and the stock you earned by serving it (none if you walk out). */
 export function paidOut(s: Session, vests: boolean): number {
   const c = s.career!.contract;
   const cash = (c.cash * (Math.min(s.quarter, c.until) - c.from)) / 4;
-  return cash + (vests ? unvested(s) : 0);
+  return cash + (vests ? served(s) * unvested(s) : 0);
 }
 
 /** What the stock you'd forfeit by leaving today is worth ($M). */
@@ -285,14 +282,14 @@ function finish(s: Session, end: JobEnd): Session {
   return { ...s, phase: 'ended', cards: [], career: { ...c, earned: c.earned + paidOut(s, true), fired: c.fired + (end === 'fired' ? 1 : 0), end } };
 }
 
-/** Retire when a contract is up, renewed or not. */
+/** Retire when a contract is up or the board has let you go. */
 export function retire(s: Session): Session {
   const m = careerMoment(s);
   return m?.due ? finish(s, m.board.renews ? 'retired' : 'fired') : s;
 }
 
-/** The last quarter of the career has been reported. */
-export const finishCareer = (s: Session): Session => (s.career && !s.career.end && s.phase === 'results' && s.quarter >= lengthOf(s) ? finish(s, 'finished') : s);
+/** The last quarter of the career has been reported. (Let go in that very quarter counts as let go.) */
+export const finishCareer = (s: Session): Session => (s.career && !s.career.end && s.phase === 'results' && s.quarter >= lengthOf(s) ? finish(s, boardView(s)?.fired ? 'fired' : 'finished') : s);
 
 /** A company with its clock set back to day one, for a new job or a new place among your rivals. */
 export function handOver(state: CompanyState): CompanyState {
@@ -345,7 +342,7 @@ export function takeJob(s: Session, rivalId: string): Session {
   };
   const rivals = s.rivals.map((r, k) => (k === i ? asRival(c.companyId, s.state) : asRival(r.id, r.state, r.last)));
   const start: StartState = { state, rivals, team: teamThere(seed, state, s) };
-  const next = newSession(seed, undefined, { length: lengthOf(s) - s.quarter, start });
+  const next = newSession(seed, undefined, { length: lengthOf(s) - nextStart(s), start });
   const end: JobEnd = !m.due ? 'quit' : m.board.renews ? 'moved' : 'fired';
   const judged = judgedOf(s);
   const hits = judged.filter((t) => t.hit).length;
@@ -355,7 +352,7 @@ export function takeJob(s: Session, rivalId: string): Session {
     ...(s.autoStrategy !== undefined ? { autoStrategy: s.autoStrategy } : {}),
     ...(s.autoCash !== undefined ? { autoCash: s.autoCash } : {}),
     career: {
-      before: c.before + s.quarter,
+      before: c.before + nextStart(s),
       companyId: rivalId,
       contract: offer.contract,
       jobs: [...c.jobs, jobOf(s, end)],

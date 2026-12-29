@@ -110,8 +110,8 @@ session API against the three rivals: 300 games per player, the same seeds for e
 1,000 games for their own edges and win shares over the rivals, because one game's edge swings by about 11 pts a year. The **edge** is the
 player's annualized TSR minus the rivals' average, in pts a year. **Deliberate** play reads each card the way the
 decision screen shows it and takes the best option, starts the programs whose rows in the list show the best payoff for their odds and
-length (none that won't pay back in time), guides with the usual cushion
-unless the CFO's read says it won't hold (more cushion) or isn't needed (none), and mixes its answers on the call. The balance report describes each player.
+length (none that won't pay back in time), guides
+once a year on the CFO's odds and changes the guide only when they move. The balance report describes each player.
 
 | Metric | Target | Source |
 |---|---|---|
@@ -120,8 +120,10 @@ unless the CFO's read says it won't hold (more cushion) or isn't needed (none), 
 | Autopilot: median edge, and share of games that beat the rivals | below 0; at most 50% | Unsourced: autopilot should lose |
 | Random play: median edge, and share of games that beat the rivals | below 0; at most 50% | Unsourced: random play should lose |
 | Deliberate play beats every fixed position (first, second, last option everywhere) and simple rule (always sandbag, always stretch, always candid, always spin, always promise): lowest same-seed win rate | ≥ 60% | Unsourced: playtest finding (§16) |
-| Call styles: "always candid", "always spin" or "always promise" dominates (best mean, median and p10 edge, and wins ≥ 60% of same-seed games against every other call style, the deliberate mix included) | none | Unsourced: design target |
-| Guiding on the CFO's read vs always conservative (same-seed win rate) | ≥ 60% | Unsourced: design target (the read clearly beats a fixed cushion) |
+| Guidance rule: how much always guiding cautiously, to plan or ambitiously changes the median edge | ≤ 1 pt/yr | Unsourced: design target (guidance is a small thing) |
+| Careful play fired within a 4-year contract | ≤ 12% | Unsourced: Alex's playtest ("rarely") |
+| Autopilot fired within a 4-year contract | 10–35% | Unsourced: Alex's playtest ("sometimes") |
+| Poor play (random choices, weak team) fired within a 4-year contract | ≥ 50% | Unsourced: Alex's playtest ("usually") |
 | Deliberate play vs the same play with no strategic programs, the COO's included (same-seed win rate) | ≥ 60% | Unsourced: core pass target (programs pay) |
 | Opening R&D card: an answer that dominates the others (same test) | none | Unsourced: design target (§16) |
 
@@ -259,6 +261,10 @@ These are places where a target departs from the research or the research is not
   strong team, early +1.0 ± 0.3 and late −1.6 ± 0.3; weak team, early −1.0 ± 0.3 and late +0.6 ± 0.3. With a single venture the differences
   are mostly within the noise. A weak team that times its trials well gains about 0.8, so ventures may no longer lose for it: the weak-team
   check above only plays them as planned.
+
+- The board, yearly guidance and analysts (GAME_DESIGN.md §4, §10): added the three fired rates and the guidance-rule check. The checks on call
+  styles and on guiding every quarter are gone with the guidance screen. Credibility counts for less in the P/E, and growth, margin and returns
+  against the rivals for more, so the rivals' own improvement (`RIVAL_PROGRESS`) was set again.
 
 - M6 (GAME_DESIGN.md §5.3): added two checks for new ventures under Strategy depth. No existing target or number changed. Over 40 games:
   +2.0 points a year with a strong team, −1.3 with a weak one. Over 60 games with the inherited team: +0.7 when started from the first

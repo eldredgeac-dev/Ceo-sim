@@ -61,7 +61,7 @@ export function Valuation({ session }: { session: Session }) {
       <p className="small muted">
         Fair P/E: what your rivals’ investors pay, moved for growth. The Street expects your EPS to grow {pct(v.you.growth, 1)} a year and theirs {pct(v.rivalGrowth, 1)}. Each point of growth is worth about {v.perPoint.toFixed(1)} on the P/E now.
       </p>
-      <h3 className="growth-sub">Why you trade {v.gap > 0.05 ? 'above' : v.gap < -0.05 ? 'below' : 'level with'} your rivals</h3>
+      <h3 className="growth-sub">Your P/E against theirs, by cause</h3>
       <PathTable lines={v.parts.map((p) => ({ id: p.id, label: p.label, value: p.turns }))} fmt={turnsDelta} />
       <div className="total-row">
         <span>Your P/E less theirs</span>

@@ -8,6 +8,7 @@
 import { isBetQuarter, newMarkets, rivalBets, stepMarkets, withBets, withMarkets, type MarketBook, type MarketId } from './markets';
 import { industrialCompany, defaultEngineParams, defaultStreetParams } from '../data/industrial';
 import { generateShockPath } from '../engine/macro';
+import { averageOf, performance, pointsOf, standingParts, type Performance } from '../engine/standing';
 import { splitPrice } from '../engine/attribution';
 import { clamp, mean, netDebt, ttmAdjustedEps, ttmEbitda } from '../engine/metrics';
 import { DEFAULT_SANDBAG, createCompany, playQuarter, reportQuarter } from '../engine/sim';
@@ -393,11 +394,12 @@ export function stepRivals(
     const shock = withMarkets(rivalShocks(seed, i, quarters, playerShocks, quarter), r.state, markets);
     return { bets, markets: markets.book, d, shock, reported: reportQuarter(r.state, d, shock, defaultEngineParams) };
   });
+  const perf = rivals.map((r, i) => performanceWith(r.state, quarterOf[i]!.reported));
   return rivals.map((r, i) => {
     const { d, shock, reported, bets, markets } = quarterOf[i]!;
     const prevRevenue = r.state.trailing[r.state.trailing.length - 1]!.revenue;
     const others = quarterOf.filter((_, j) => j !== i).map((x) => x.reported.surprise);
-    const out = playQuarter(r.state, d, shock, defaultEngineParams, RIVAL_STREET, { reported, ...(others.length ? { surprise: mean(others) } : {}) });
+    const out = playQuarter(r.state, d, shock, defaultEngineParams, RIVAL_STREET, { reported, ...(others.length ? { surprise: mean(others), standing: standingParts(perf[i]!, averageOf(perf.filter((_, j) => j !== i)), RIVAL_STREET) } : {}) });
     const rec = out.record;
     const split = splitPrice(rec, RIVAL_STREET);
     const points = Math.abs(split.total) > 1e-9 ? rec.priceReturn / split.total : 1;
@@ -424,6 +426,11 @@ export function stepRivals(
     };
   });
 }
+
+/** How a company is doing once a quarter that has just been reported is in. */
+export const performanceWith = (state: CompanyState, reported: ReturnType<typeof reportQuarter>): Performance => performance([...pointsOf(state.trailing), reported.result.point], reported.result.balance, state.config.taxRate);
+/** The same as the company stands. */
+export const performanceOf = (state: CompanyState): Performance => performance(pointsOf(state.trailing), state.balance, state.config.taxRate);
 
 /** The rivals' average EPS surprise in the quarter just played: how much of a miss hit the whole sector. */
 export const peerSurprise = (rivals: RivalState[]): number | undefined => {
