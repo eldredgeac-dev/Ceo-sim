@@ -13,7 +13,6 @@ export function Analysts({ session: s }: { session: Session }) {
   const at = (x: number) => `${(100 * (x - lo)) / Math.max(1, hi - lo)}%`;
   return (
     <>
-      <h2>What analysts say</h2>
       <div className="panel analysts" data-testid="analysts">
         <div className="target-head">
           <div>

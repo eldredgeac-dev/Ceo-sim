@@ -61,10 +61,10 @@ export function changeParts(s: Session, from: number, to: number): Omit<ChoiceRo
  * The bars: each part in units of `unit` (value = EPS effect × `scale`), rounded to add up to `total`.
  * The biggest choices get their own bars, best first; the rest fold into one. The market and luck always show.
  */
-export function choiceRows(parts: Omit<ChoiceRow, 'value'>[], total: number, unit: number, scale = 1): ChoiceRow[] {
+export function choiceRows(parts: Omit<ChoiceRow, 'value'>[], total: number, unit: number, scale = 1, max = MAX_CHOICES): ChoiceRow[] {
   const size = (p: { effect: Effect }) => epsOf(p.effect) * scale;
   const choices = parts.filter((p) => p.kind === 'choice').sort((a, b) => Math.abs(size(b)) - Math.abs(size(a)));
-  const big = choices.slice(0, MAX_CHOICES).filter((p) => Math.abs(size(p)) >= unit / 2);
+  const big = choices.slice(0, max).filter((p) => Math.abs(size(p)) >= unit / 2);
   const rest = choices.slice(big.length);
   const small = { id: 'smaller', kind: 'smaller' as const, label: rest.length === 1 ? '1 smaller choice' : `${rest.length} smaller choices`, effect: rest.reduce((a, p) => plus(a, p.effect), noEffect()) };
   const rows: Omit<ChoiceRow, 'value'>[] = [

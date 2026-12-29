@@ -37,7 +37,7 @@ import { rivalSpec } from '../../../game/rivals';
 import { PresidentCards } from '../components/Presidents';
 import { QUARTER_METRIC, trackRecord } from '../../../game/forecasts';
 import { money, pct, quarterLabel } from '../../../game/format';
-import { ExecAvatar, Icon } from '../components/bits';
+import { Header, Icon } from '../components/bits';
 
 /** The parts are rounded so they add up to the total shown. */
 const payText = (e: Exec) => {
@@ -160,10 +160,7 @@ export function TeamTab({
     onOrders({ ...orders, settle: [...orders.settle.filter((x) => x.key !== key), ...(pick ? [{ key, pick }] : [])] });
   return (
     <>
-      <header className="topbar">
-        <div className="name">Team</div>
-        <div className="when">{quarterLabel(s.quarter)}</div>
-      </header>
+      <Header title="Team" when={quarterLabel(s.quarter)} />
       <div className="page">
         <h1>Your leaders</h1>
         <div className="panel team-cost" data-testid="team-cost">

@@ -1,0 +1,245 @@
+import { useMemo } from 'react';
+import type { Session } from '../../../game/session';
+import type { DeckData } from '../../../game/deck';
+import { coverageView, firmOf, isUpgrade } from '../../../game/analysts';
+import { WARN_BAR, boardLine, boardStory, probationText } from '../../../game/board';
+import { credibilityChange } from '../../../game/credibility';
+import { cfoMemo, priceView } from '../../../game/explain';
+import { dollars, pctDelta, points, quarterLabel, quarterShort } from '../../../game/format';
+import { resultText } from '../../../game/investorday';
+import { peerView, stockAgainst } from '../../../game/peers';
+import { valuationView } from '../../../game/valuation';
+import { guideResultText } from '../../../game/yearguide';
+import { GoalTable, Meter, Points } from '../components/BoardBits';
+import { CredibilityCauses } from '../components/Credibility';
+import { PathTable, StackedFall } from '../components/StackedFall';
+import { PeBars } from '../components/Valuation';
+import { Fold, Header, Icon, Voice } from '../components/bits';
+import { PeerTable } from './Results';
+
+const tone = (x: number) => (x > 0 ? 'gain' : x < 0 ? 'loss' : 'muted');
+const HEAD = { warned: 'The board warns you', spared: 'The board gives you more time', probation: 'You are on probation', fired: 'The board fires you', fine: 'The board is behind you again' } as const;
+
+/** What the board made of the quarter: where confidence stands, and anything it has told you. */
+function BoardPart({ s }: { s: Session }) {
+  const b = s.board!;
+  const e = b.log.at(-1)!;
+  const turned = e.note !== undefined;
+  return (
+    <section className="react-part" aria-label="The board">
+      <h2 data-testid="board-head">{turned ? HEAD[e.stage === 'warned' && e.was === 'probation' ? 'spared' : e.stage === 'warned' ? 'warned' : e.stage] : boardLine(b)}</h2>
+      {turned ? (
+        <blockquote className={`board-note ${e.stage}`} data-testid="board-note">
+          {e.note}
+        </blockquote>
+      ) : null}
+      {e.test ? (
+        <div className="probation-test" data-testid="probation-test" aria-label="Your probation test">
+          <div className="small">
+            {e.test.text}. {e.stage === 'fired' ? `You missed it, and confidence is under ${WARN_BAR}.` : e.test.met ? 'You made it.' : `You missed it, but confidence is back over ${WARN_BAR}.`}
+          </div>
+          <div className="points-line">
+            <span>You</span>
+            <strong className={e.test.met ? 'gain' : 'loss'}>{e.test.now}</strong>
+          </div>
+          <div className="points-line">
+            <span>Needed</span>
+            <strong>{e.test.needed}</strong>
+          </div>
+        </div>
+      ) : null}
+      <div className="confidence-head">
+        <span>Confidence in you</span>
+        <strong data-testid="confidence" data-from={e.from} data-to={e.to}>
+          {e.from === e.to ? e.to : `${e.from} to ${e.to}`}
+        </strong>
+      </div>
+      <Meter value={e.to} from={e.from} />
+      {turned ? null : (
+        <p className="small" data-testid="board-story">
+          {boardStory(e)}
+        </p>
+      )}
+      {b.probation && !turned ? (
+        <p className="board-note probation" data-testid="probation-target">
+          One more quarter. {probationText(b.probation)}, or you are fired.
+        </p>
+      ) : null}
+      <Fold title="Why confidence moved" testid="board-why">
+        <Points testid="board-points" start={e.from} startLabel={`Before ${quarterShort(e.quarter)}`} lines={e.lines} total={e.to} totalLabel="Confidence now" />
+        <GoalTable session={s} />
+      </Fold>
+    </section>
+  );
+}
+
+/** The one page after the slides: what the stock, the analysts and the board made of the quarter. */
+export function Reaction({ session: s, deck, skipped, onSlides, onChoices, onNext }: { session: Session; deck: DeckData; skipped: boolean; onSlides: () => void; onChoices: () => void; onNext: () => void }) {
+  const r = s.records.at(-1)!;
+  const v = useMemo(() => priceView(s), [s]);
+  const val = useMemo(() => valuationView(s), [s]);
+  const coverage = useMemo(() => coverageView(s), [s]);
+  const trust = useMemo(() => credibilityChange(s), [s]);
+  const peers = useMemo(() => {
+    const [stock, business] = [stockAgainst(s), peerView(s)];
+    return stock ? [stock, ...(business?.rows ?? [])] : (business?.rows ?? []);
+  }, [s]);
+  const judged = s.day.results.find((x) => x.quarter === s.quarter - 1);
+  const year = s.guideResults.at(-1);
+  const changed = (s.analysts?.calls ?? []).filter((c) => c.was);
+  const stage = s.board!.log.at(-1)!;
+  const board = <BoardPart s={s} />;
+  const move = pctDelta(r.priceReturn);
+  const flat = !/[1-9]/.test(move);
+  // Skip the slides, and the quarter's numbers lead.
+  const numbers = (
+    <section className="react-part numbers" aria-label="The quarter in numbers">
+      <h2>The quarter in numbers</h2>
+      <dl className="number-strip" data-testid="summary-numbers">
+        {deck.highlights.metrics
+          .filter((m) => m.id !== 'organic')
+          .map((m) => (
+            <div key={m.id}>
+              <dt>{{ sales: 'Sales', margin: 'Margin', eps: 'EPS', cash: 'Free cash' }[m.id] ?? m.label}</dt>
+              <dd>
+                <strong>{m.now}</strong>
+                <span className={m.tone}>{m.change}</span>
+              </dd>
+            </div>
+          ))}
+      </dl>
+      <button className="text-link" onClick={onSlides} data-testid="open-slides">
+        Open the slides {Icon.chevron}
+      </button>
+      <button className="text-link" onClick={onChoices} data-testid="open-choices">
+        Are your decisions paying off? {Icon.chevron}
+      </button>
+    </section>
+  );
+  return (
+    <>
+      <Header title="How they took it" when={quarterLabel(s.quarter - 1)} />
+      <div className="page reaction">
+        {skipped ? numbers : null}
+        {stage.note !== undefined && stage.stage !== 'fine' ? board : null}
+        <section className="react-part stock-part" aria-label="The stock">
+          <h1>
+            {s.state.config.ticker} {flat ? 'held at' : r.priceReturn > 0 ? 'rose' : 'fell'}{' '}
+            {flat ? null : (
+              <span className={tone(v.ret)} data-testid="big-move" data-pts={v.ret}>
+                {move.slice(1)}
+              </span>
+            )}{' '}
+            {flat ? '' : 'to '}
+            {dollars(r.price)}
+          </h1>
+          <div className="price-split" data-testid="price-split">
+            <div>
+              <span>EPS did this</span>
+              <strong className={tone(v.eps.pts)} data-testid="eps-part" data-pts={v.eps.pts}>
+                {points(v.eps.pts)} pts
+              </strong>
+              <small>
+                {dollars(v.eps.before)} to {dollars(v.eps.after)} a year
+              </small>
+            </div>
+            <div>
+              <span>The P/E did this</span>
+              <strong className={tone(v.pe.pts)} data-testid="pe-part" data-pts={v.pe.pts}>
+                {points(v.pe.pts)} pts
+              </strong>
+              <small>
+                {v.pe.before.toFixed(1)} to {v.pe.after.toFixed(1)} times earnings
+              </small>
+            </div>
+          </div>
+          <p className="small" data-testid="move-story">
+            {v.story}
+          </p>
+          {judged ? (
+            <p className="small" data-testid="day-judged">
+              {resultText(judged)}
+            </p>
+          ) : null}
+          {year?.quarter === s.quarter - 1 ? (
+            <p className="small" data-testid="guide-result">
+              {guideResultText(year)}
+            </p>
+          ) : null}
+          <Fold title="What moved the P/E" testid="stock-more">
+            <StackedFall
+              testid="move"
+              part="pe"
+              rows={v.peRows.map((x) => ({
+                id: x.id,
+                label: x.label,
+                value: x.pts,
+                notYou: x.notYou,
+                detail: x.details.length ? <PathTable lines={x.details.map((d) => ({ id: d.cause, label: d.label, value: d.pts }))} fmt={points} /> : <p className="small muted">{x.note ?? 'No change this quarter.'}</p>,
+              }))}
+              delta={points}
+              total={{ label: 'P/E change, in points', value: v.pe.pts }}
+            />
+            {trust ? (
+              <div className="trust-block">
+                <div className="trust-head">
+                  <span>Credibility</span>
+                  <strong data-testid="trust-change">{trust.from === trust.to ? `Stayed at ${trust.to}` : `${trust.from} to ${trust.to}`}</strong>
+                </div>
+                <CredibilityCauses change={trust} />
+              </div>
+            ) : null}
+            <Voice who="cfo">{cfoMemo(s)}</Voice>
+          </Fold>
+        </section>
+        <section className="react-part" aria-label="Against your rivals">
+          {val ? (
+            <>
+              <h2>Your P/E against your rivals’</h2>
+              <PeBars v={val} />
+              <p className="small" data-testid="pe-against">
+                {val.story}
+              </p>
+            </>
+          ) : (
+            <>
+              <h2>No P/E this quarter</h2>
+              <p className="small">With next to no earnings, a P/E says nothing. It comes back when profits do.</p>
+            </>
+          )}
+          {peers.length ? (
+            <Fold title="The quarter against theirs" testid="peers">
+              <PeerTable rows={peers} head="Against last year" />
+            </Fold>
+          ) : null}
+        </section>
+        {coverage ? (
+          <section className="react-part" aria-label="Analysts">
+            <h2>{changed.length ? `${changed.length} analyst${changed.length === 1 ? '' : 's'} changed their rating` : 'No analyst changed their rating'}</h2>
+            <p className="small" data-testid="analyst-story">
+              {coverage.counts.Buy} Buy, {coverage.counts.Hold} Hold, {coverage.counts.Sell} Sell. Average target ${Math.round(coverage.target)}, against a price of {dollars(r.price)}.
+            </p>
+            {changed.map((c) => (
+              <div className="call-line" key={c.id} data-testid="analyst-change">
+                <span>
+                  <strong>{firmOf(c.id).firm}</strong>
+                  <small>{c.reason}</small>
+                </span>
+                <b className={isUpgrade(c) ? 'gain' : 'loss'}>
+                  {c.was} to {c.rating}
+                </b>
+              </div>
+            ))}
+          </section>
+        ) : null}
+        {stage.note !== undefined && stage.stage !== 'fine' ? null : board}
+        {skipped ? null : numbers}
+      </div>
+      <div className="close-quarter">
+        <button className="btn btn-primary" style={{ width: '100%' }} onClick={onNext} data-testid="next-quarter">
+          {stage.stage === 'fired' ? 'What happens now' : 'Continue'}
+        </button>
+      </div>
+    </>
+  );
+}

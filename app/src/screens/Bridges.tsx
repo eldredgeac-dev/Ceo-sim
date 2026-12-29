@@ -126,27 +126,6 @@ export function GrowthPanels({ session, period, onPeriod }: { session: Session; 
   );
 }
 
-/** The first results screen: what drove growth. */
-export function GrowthResults({ session, onNext }: { session: Session; onNext: () => void }) {
-  const [period, setPeriod] = useState<BridgePeriod>('year');
-  return (
-    <>
-      <header className="topbar">
-        <div className="name">What drove growth</div>
-        <div className="when">{quarterLabel(session.quarter - 1)}</div>
-      </header>
-      <div className="page">
-        <GrowthPanels session={session} period={period} onPeriod={setPeriod} />
-      </div>
-      <div className="btn-single">
-        <button className="btn btn-primary" style={{ width: '100%' }} onClick={onNext} data-testid="growth-next">
-          How the business did
-        </button>
-      </div>
-    </>
-  );
-}
-
 /** The bridges as a screen, opened from the Company tab. */
 export function BridgeScreen({ session, onBack }: { session: Session; onBack: () => void }) {
   const [period, setPeriod] = useState<BridgePeriod>('year');

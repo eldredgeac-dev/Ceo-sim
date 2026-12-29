@@ -202,7 +202,26 @@ Later builds (from the notes, grouping is Claude's; don't start them without Ale
 - [x] A longer game with the career part folded in, more poaching of leaders and talent, a group president for each business (PR #43).
 - [x] New initiatives (sales execution, working capital, employee growth, company-wide new products, international) and priority verticals
       that move with the cycle and luck. More uncertainty in choices (PR #44).
-- [ ] Quarterly earnings as slides like a real deck (3M as a model), with a logo, a theme and notes on what drove volume. The whole UI to match.
+- [x] Quarterly earnings as slides like a real deck (3M as a model), with a logo, a theme and notes on what drove volume. The whole UI to match.
+
+## 2026-12-27: Build 5, earnings slides and a new look
+
+> "Build 5: earnings slides and a new look. This changes how the game looks and reads, not its rules or balance."
+
+What he asked for, in short (3M's public decks are a model for structure only, never logo, colors or wording):
+- [x] Each company gets its own logo and colors, on the job offer, the slides and the whole game. A new job changes the look.
+- [x] Results become slides to swipe: cover, highlights, sales bridge, margin and EPS bridges naming his choices, one slide per business
+      group, cash, then guidance and board goals. They replace the four results pages.
+- [x] Notes name the real cause. No catch-all like "input costs, mix and rivals". Every number adds up.
+- [x] One reaction page after them: the stock and why, his P/E against rivals, analysts, the board.
+- [x] "Skip to summary", and past slides saved to reopen.
+- [x] Year 2 opened with eight decisions. Show the 2 or 3 that matter most, and group the rest under "Your team can handle these" with
+      their picks filled in. No choice removed or changed.
+- [x] The rest of the game to match, one main point a screen, details on tap. Simpler Street tab, program list and "Are your decisions
+      paying off?" The Team page's roster layout stays: it works well.
+- [x] Reads well at 390 px without zooming or sideways scrolling, and uses the room at 760 px.
+
+He saw the cover, highlights and one business slide for two companies first, and said: "Yes I'm okay." Everything above is in the Build 5 PR.
 
 ## 2026-12-26: a venture from the first quarter
 

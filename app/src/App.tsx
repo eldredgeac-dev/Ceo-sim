@@ -1,19 +1,23 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { choose, report, serialize, deserialize, setAutoCash, setAutoStrategy, setCapital, setCheck, setOrders, setPlan, setPosture, setTeamOrders, startNextQuarter, type Session } from '../../game/session';
 import type { Role } from '../../game/execs';
 import { careerMoment, finishCareer, newCareer, retire, stay, takeJob } from '../../game/career';
 import { lengthOf } from '../../game/length';
 import { withLedger } from '../../game/ledger';
 import { loadGame, saveGame } from './storage';
-import { Nav, TeamContext, type Tab } from './components/bits';
+import { BrandContext, Nav, TeamContext, type Tab } from './components/bits';
 import { Briefing } from './screens/Briefing';
 import { Decision } from './screens/Decision';
 import { BusinessResults, DecisionResults } from './screens/Results';
-import { BoardResults } from './screens/BoardResults';
+import { Reaction } from './screens/Reaction';
 import { Year } from './screens/Year';
 import { setAsk } from '../../game/board';
 import { setGuide } from '../../game/yearguide';
-import { BridgeScreen, GrowthResults } from './screens/Bridges';
+import { BridgeScreen } from './screens/Bridges';
+import { Deck } from './screens/Deck';
+import { brandOf, wear } from './brand';
+import { buildDeck, withDeck } from '../../game/deck';
+import type { Openers } from './components/DecisionList';
 import { UnitReview } from './screens/Units';
 import { InvestorDay } from './screens/InvestorDay';
 import { Deal } from './screens/Deal';
@@ -51,16 +55,17 @@ type View =
   | { kind: 'board' }
   | { kind: 'review'; from: 'board' | 'end' }
   | { kind: 'year'; from: Tab }
-  | { kind: 'judged' }
   | { kind: 'bridges' }
   | { kind: 'units'; from: Tab }
   | { kind: 'markets'; from: Tab }
   | { kind: 'day'; from: Tab }
   | { kind: 'deal'; from: Tab }
   | { kind: 'launch'; from: Tab }
-  | { kind: 'growth' }
-  | { kind: 'business' }
-  | { kind: 'decisions' }
+  | { kind: 'deck' }
+  | { kind: 'pastDeck'; index: number }
+  | { kind: 'reaction'; skipped: boolean }
+  | { kind: 'numbers' }
+  | { kind: 'choices'; from: 'reaction' | 'company' }
   | { kind: 'end' };
 
 interface HotApi {
@@ -78,7 +83,7 @@ function freshSeed(): number {
 /** Where a saved game picks up. */
 function resumeView(s: Session): View {
   if (s.phase === 'ended') return { kind: 'end' };
-  if (s.phase === 'results') return { kind: 'growth' };
+  if (s.phase === 'results') return { kind: 'deck' };
   return { kind: 'main', tab: 'briefing' };
 }
 
@@ -115,6 +120,11 @@ export function App() {
     setView(v);
     window.scrollTo(0, 0);
   };
+
+  // The whole game wears the colors of the company you run, or the one on offer.
+  const company = view.kind === 'offer' ? offer : view.kind === 'start' ? null : session;
+  const brand = company ? brandOf(company.state.config) : null;
+  useLayoutEffect(() => wear(brand), [brand?.brand]);
 
   if (view.kind === 'loading') return <div className="screen" aria-busy="true" />;
 
@@ -173,11 +183,21 @@ export function App() {
     go(next.phase === 'ended' ? { kind: 'end' } : { kind: 'main', tab: 'briefing' });
   };
   const closeTheQuarter = () => {
-    update(withLedger(report(s)));
-    go({ kind: 'growth' });
+    update(withDeck(withLedger(report(s))));
+    go({ kind: 'deck' });
   };
 
-  return <TeamContext.Provider value={s.team}>{screen()}</TeamContext.Provider>;
+  /** The slides of the quarter just reported: as saved, or made now for a game saved before there were any. */
+  const deckNow = () => {
+    const d = s.decks?.at(-1);
+    return d && d.quarter === s.quarter - 1 && d.company.ticker === s.state.config.ticker ? d : buildDeck(s);
+  };
+
+  return (
+    <TeamContext.Provider value={s.team}>
+      <BrandContext.Provider value={brand!}>{screen()}</BrandContext.Provider>
+    </TeamContext.Provider>
+  );
 
   function screen() {
   switch (view.kind) {
@@ -323,29 +343,31 @@ export function App() {
           />
         </div>
       );
-    case 'growth':
+    case 'deck':
+      return <Deck data={deckNow()} onDone={(skipped) => go({ kind: 'reaction', skipped })} />;
+    case 'pastDeck':
+      return <Deck past data={s.decks![view.index]!} onDone={() => go({ kind: 'main', tab: 'company' })} />;
+    case 'numbers':
       return (
         <div className="screen">
-          <GrowthResults session={s} onNext={() => go({ kind: 'business' })} />
+          <BusinessResults session={s} onBack={() => go({ kind: 'main', tab: 'company' })} />
         </div>
       );
-    case 'business':
+    case 'choices':
       return (
         <div className="screen">
-          <BusinessResults session={s} onNext={() => go({ kind: 'decisions' })} />
+          <DecisionResults session={s} onBack={() => go(view.from === 'company' ? { kind: 'main', tab: 'company' } : { kind: 'reaction', skipped: false })} />
         </div>
       );
-    case 'decisions':
+    case 'reaction':
       return (
         <div className="screen">
-          <DecisionResults session={s} onNext={() => go({ kind: 'judged' })} />
-        </div>
-      );
-    case 'judged':
-      return (
-        <div className="screen">
-          <BoardResults
+          <Reaction
             session={s}
+            deck={deckNow()}
+            skipped={view.skipped}
+            onSlides={() => go({ kind: 'deck' })}
+            onChoices={() => go({ kind: 'choices', from: 'reaction' })}
             onNext={() => {
               if (s.career && s.quarter >= lengthOf(s)) return begin(finishCareer(s));
               if (careerMoment(s)) return go({ kind: 'board' });
@@ -394,23 +416,27 @@ export function App() {
         </div>
       );
     case 'main': {
-      const open = (cardId: string) => go({ kind: 'decision', cardId, from: view.tab });
-      const openStrategy = () => go({ kind: 'strategy', from: view.tab });
-      const openPlan = () => go({ kind: 'plan', from: view.tab });
-      const openCapital = () => go({ kind: 'capital', from: view.tab });
-      const check = (c: Session['capitalCheck']) => update(setCheck(s, c));
-      const openUnits = () => go({ kind: 'units', from: view.tab });
-      const openDeal = () => go({ kind: 'deal', from: view.tab });
-      const openLaunch = () => go({ kind: 'launch', from: view.tab });
-      const openMarkets = () => go({ kind: 'markets', from: view.tab });
-      const openYear = () => go({ kind: 'year', from: view.tab });
-      const guide = (p: Parameters<typeof setGuide>[1]) => update(setGuide(s, p));
-      const openDay = () => go({ kind: 'day', from: view.tab });
+      const from = view.tab;
+      const on: Openers = {
+        onOpenCard: (cardId) => go({ kind: 'decision', cardId, from }),
+        onOpenStrategy: () => go({ kind: 'strategy', from }),
+        onOpenPlan: () => go({ kind: 'plan', from }),
+        onOpenCapital: () => go({ kind: 'capital', from }),
+        onOpenUnits: () => go({ kind: 'units', from }),
+        onOpenDeal: () => go({ kind: 'deal', from }),
+        onOpenLaunch: () => go({ kind: 'launch', from }),
+        onOpenMarkets: () => go({ kind: 'markets', from }),
+        onOpenYear: () => go({ kind: 'year', from }),
+        onOpenDay: () => go({ kind: 'day', from }),
+        onHire: (role) => go({ kind: 'hire', role, from }),
+        onCheck: (c) => update(setCheck(s, c)),
+        onGuide: (p) => update(setGuide(s, p)),
+      };
       return (
         <div className="screen">
-          {view.tab === 'briefing' && <Briefing session={s} onHire={(role) => go({ kind: 'hire', role, from: 'briefing' })} onOpenCard={open} onOpenStrategy={openStrategy} onOpenPlan={openPlan} onOpenUnits={openUnits} onOpenDay={openDay} onOpenDeal={openDeal} onOpenLaunch={openLaunch} onOpenCapital={openCapital} onOpenMarkets={openMarkets} onOpenCareer={() => go({ kind: 'career', from: view.tab })} onCheck={check} onOpenYear={openYear} onGuide={guide} onClose={closeTheQuarter} />}
-          {view.tab === 'decisions' && <DecisionsTab session={s} onOpenCard={open} onOpenStrategy={openStrategy} onOpenPlan={openPlan} onOpenUnits={openUnits} onOpenDay={openDay} onOpenDeal={openDeal} onOpenLaunch={openLaunch} onOpenCapital={openCapital} onOpenMarkets={openMarkets} onCheck={check} onOpenYear={openYear} onGuide={guide} />}
-          {view.tab === 'company' && <CompanyTab session={s} onOpenUnits={openUnits} onOpenBridges={() => go({ kind: 'bridges' })} />}
+          {view.tab === 'briefing' && <Briefing session={s} on={on} onOpenCareer={() => go({ kind: 'career', from })} onClose={closeTheQuarter} />}
+          {view.tab === 'decisions' && <DecisionsTab session={s} on={on} />}
+          {view.tab === 'company' && <CompanyTab session={s} onOpenUnits={on.onOpenUnits} onOpenBridges={() => go({ kind: 'bridges' })} onOpenChoices={() => go({ kind: 'choices', from: 'company' })} onOpenNumbers={() => go({ kind: 'numbers' })} onOpenDeck={(index) => go({ kind: 'pastDeck', index })} />}
           {view.tab === 'street' && <StreetTab session={s} />}
           {view.tab === 'team' && (
             <TeamTab

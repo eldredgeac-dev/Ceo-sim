@@ -3,15 +3,26 @@
  * move can be explained in dollars by what really did it: a program, a card, a price, cost inflation, rivals. The
  * booking only explains; the numbers never depend on it.
  */
-import type { Decisions, PeriodPoint, UnitPoint } from '../engine/types';
+import type { Decisions, PeriodPoint, UnitPoint, VolumeKey } from '../engine/types';
 import { money } from './format';
 import { unitShort } from './events';
 
-/** Play one source of effects, and book what it does to margins under `cause`. */
+const VOLUME_KEYS: VolumeKey[] = ['volume', 'tempVolume', 'shareLoss', 'trend'];
+
+/** Play one source of effects, and book what it does to margins and volume under `cause`. */
 export function booked(d: Decisions, cause: string, play: () => void): void {
   const now = () => Object.fromEntries(Object.entries(d.extras?.units ?? {}).map(([id, x]) => [id, [x.margin ?? 0, x.marginGain ?? 0] as const]));
   const before = now();
+  const volumes = () => Object.fromEntries(Object.entries(d.extras?.units ?? {}).map(([id, x]) => [id, VOLUME_KEYS.map((k) => x[k] ?? 0)]));
+  const had = volumes();
   play();
+  for (const [id, xs] of Object.entries(volumes()))
+    xs.forEach((v, i) => {
+      const moved = v - (had[id]?.[i] ?? 0);
+      if (Math.abs(moved) < 1e-12) return;
+      const by = ((d.extras!.units![id]!.volumeBy ??= {})[cause] ??= {});
+      by[VOLUME_KEYS[i]!] = (by[VOLUME_KEYS[i]!] ?? 0) + moved;
+    });
   for (const [id, [margin, gain]] of Object.entries(now())) {
     const [drift, lasting] = [margin - (before[id]?.[0] ?? 0), gain - (before[id]?.[1] ?? 0)];
     if (Math.abs(drift) < 1e-12 && Math.abs(lasting) < 1e-12) continue;

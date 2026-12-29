@@ -148,7 +148,7 @@ function pushed(tilt: Mix, bets: MarketId[]): Mix {
 export interface MarketStep {
   book: MarketBook;
   /** What the markets do to each unit's volume this quarter: the part everyone can see coming, and the surprise. */
-  units: Record<string, { seen: number; surprise: number }>;
+  units: Record<string, { seen: number; surprise: number; by: Record<string, { seen: number; surprise: number }> }>;
 }
 
 /** One quarter of the markets for a set of units. `known`: the last quarter whose news is out. */
@@ -173,6 +173,8 @@ export function stepMarkets(seed: number, state: CompanyState, book: MarketBook,
     }
     let seen = 0;
     let real = 0;
+    // The same, market by market: what the market did to you anyway, and what your bet on it added.
+    const by: Record<string, { seen: number; surprise: number }> = {};
     // The mix moves toward what grows, faster where you push.
     const grown: Mix = {};
     let sum = 0;
@@ -183,11 +185,14 @@ export function stepMarkets(seed: number, state: CompanyState, book: MarketBook,
       const { win } = DEFS[id];
       seen += share * (PULL * (x.seen - x.usual) + push * (BET * x.seen + win));
       real += share * (PULL * (x.real - x.usual) + push * (BET * x.real + win));
+      by[`market:${id}`] = { seen: (share * PULL * (x.seen - x.usual)) / 4, surprise: (share * PULL * (x.real - x.seen)) / 4 };
+      if (push) by[`bet:${id}`] = { seen: (share * push * (BET * x.seen + win)) / 4, surprise: (share * push * BET * (x.real - x.seen)) / 4 };
       sum += grown[id] = share * (1 + (x.real * (PULL + BET * push) + win * push) / 4);
     }
     seen -= DRAG * total;
     real -= DRAG * total;
-    units[u.id] = { seen: seen / 4, surprise: (real - seen) / 4 };
+    if (total) by.focus = { seen: (-DRAG * total) / 4, surprise: 0 };
+    units[u.id] = { seen: seen / 4, surprise: (real - seen) / 4, by };
     for (const id of ids(grown)) grown[id]! /= sum;
     mix[u.id] = grown;
   });
@@ -198,12 +203,17 @@ export function stepMarkets(seed: number, state: CompanyState, book: MarketBook,
 /** Add the visible part of a step to the quarter's decisions. */
 export function addMarkets(d: Decisions, step: MarketStep): void {
   const x = ((d.extras ??= {}).units ??= {});
-  for (const [id, u] of Object.entries(step.units)) (x[id] ??= {}).volume = (x[id]!.volume ?? 0) + u.seen;
+  for (const [id, u] of Object.entries(step.units)) {
+    const at = (x[id] ??= {});
+    at.volume = (at.volume ?? 0) + u.seen;
+    at.volumeBy = { ...at.volumeBy, ...Object.fromEntries(Object.entries(u.by).map(([k, v]) => [k, { volume: v.seen }])) };
+  }
 }
 
 /** The quarter's luck with the markets' surprises in it. */
 export function withMarkets(shocks: QuarterShocks, state: CompanyState, step: Pick<MarketStep, 'units'>): QuarterShocks {
-  return { ...shocks, unitRevenue: state.config.units.map((u, i) => (shocks.unitRevenue[i] ?? 0) + (step.units[u.id]?.surprise ?? 0) / Math.max(1e-6, u.revenueVol)) };
+  const unitRevenueBy = state.config.units.map((u) => Object.fromEntries(Object.entries(step.units[u.id]?.by ?? {}).map(([k, v]) => [k, v.surprise])));
+  return { ...shocks, unitRevenueBy, unitRevenue: state.config.units.map((u, i) => (shocks.unitRevenue[i] ?? 0) + (step.units[u.id]?.surprise ?? 0) / Math.max(1e-6, u.revenueVol)) };
 }
 
 const revenueOf = (state: CompanyState, id: string) => 4 * (state.units.find((u) => u.id === id && !u.gone)?.quarterlyRevenue ?? 0);

@@ -248,8 +248,32 @@ export function operateQuarter(
       }
     }
 
+    // What moves volume this quarter, booked under its cause. The booking only explains: no number below reads it.
+    const volumeBy = { ...u0.volumeBy };
+    const tally = (cause: string, v: number) => {
+      if (v) volumeBy[cause] = (volumeBy[cause] ?? 0) + v;
+    };
+    const trendBy = { ...u0.trendBy };
+    const shareBy = { ...u0.shareBy };
+    const returnBy = { ...u0.returnBy };
+    if (isFirstQuarterOfYear) for (const k in trendBy) trendBy[k]! *= p.trendPersistence;
+
     // Situational decisions (game event cards) land at the start of the quarter.
     const x = extras.units?.[uc.id];
+    for (const [k, by] of Object.entries(x?.volumeBy ?? {})) {
+      if (by.trend) trendBy[k] = (trendBy[k] ?? 0) + by.trend;
+      if (by.shareLoss) shareBy[k] = (shareBy[k] ?? 0) + by.shareLoss;
+    }
+    /** Book a change of `v` that came from several causes, each a share of `on`; what has no name is demand itself. */
+    const split = (v: number, on: number, by: [string, number][]) => {
+      let named = 0;
+      for (const [k, share] of by) {
+        tally(k, share * on);
+        named += share * on;
+      }
+      tally('demand', v - named);
+    };
+    const called = (key: 'volume' | 'tempVolume', sign = 1): [string, number][] => Object.entries(x?.volumeBy ?? {}).map(([k, by]) => [k, sign * (by[key] ?? 0)]);
     if (x) {
       if (x.margin) u.marginDrift += x.margin;
       if (x.marginGain) u.marginGain = (u.marginGain ?? 0) + x.marginGain;
@@ -278,10 +302,26 @@ export function operateQuarter(
     const annualGrowth = lifecycle + u.trendDrift + uc.macroBeta * REGIME_DEMAND[regime] + rdBoost + healthDrag + debtDrag;
     u.volume = u0.volume * Math.max(0.5, 1 + annualGrowth / 4 + uc.revenueVol * (shocks.unitRevenue[i] ?? 0));
 
-    if (x?.volume) u.volume *= Math.max(0.3, 1 + x.volume);
+    split(u.volume - u0.volume, u0.volume, [
+      ...Object.entries(trendBy).map(([k, v]): [string, number] => [k, v / 4]),
+      ...Object.entries(shocks.unitRevenueBy?.[i] ?? {}),
+      ['economy', (uc.macroBeta * REGIME_DEMAND[regime]) / 4],
+      ['products', rdBoost / 4],
+      ['health', healthDrag / 4],
+      ['debt', debtDrag / 4],
+    ]);
+
+    let was = u.volume;
+    if (x?.volume) {
+      u.volume *= Math.max(0.3, 1 + x.volume);
+      split(u.volume - was, was, called('volume'));
+    }
     if (x?.tempVolume) {
+      was = u.volume;
       u.volume *= 1 - x.tempVolume;
       u.recallRecovery += x.tempVolume * 0.9;
+      split(u.volume - was, was, called('tempVolume', -1));
+      for (const [k, lost] of called('tempVolume')) returnBy[k] = (returnBy[k] ?? 0) + 0.9 * lost;
     }
     for (const deal of deals) {
       if (deal.unitId !== uc.id) continue;
@@ -293,39 +333,62 @@ export function operateQuarter(
     // Events that hit this unit.
     for (const e of events) {
       if (e.unitId !== uc.id) continue;
+      was = u.volume;
       if (e.kind === 'litigation') {
         u.volume *= 1 - e.revenueHit; // product-line exit: permanent
       } else if (e.kind === 'recall') {
         u.volume *= 1 - e.revenueHit;
         u.recallRecovery += e.revenueHit * p.recallRecoverable;
+        returnBy[e.kind] = (returnBy[e.kind] ?? 0) + e.revenueHit * p.recallRecoverable;
         u.health = Math.max(0, u.health - 0.05);
       } else if (e.kind === 'programFailure') {
+        const drift = u.trendDrift;
         u.trendDrift = Math.max(-p.trendLimit, u.trendDrift - p.programFailureDrift * Math.exp(0.3 * shocks.eventSeverity));
+        trendBy[e.kind] = (trendBy[e.kind] ?? 0) + u.trendDrift - drift;
+        returnBy[e.kind] = (returnBy[e.kind] ?? 0) - e.revenueHit;
         u.recallRecovery -= e.revenueHit; // negative recovery: the lost generation bleeds out over the next year
         u.pipeline *= 0.5;
         u.pipelineLuck = 0;
       }
+      tally(e.kind, u.volume - was);
     }
+    /** Causes whose effect works off a share at a time: book this quarter's part and leave the rest. */
+    const workOff = (pool: Record<string, number>, part: number, sign: number): [string, number][] =>
+      Object.keys(pool).map((k) => {
+        const now = pool[k]! * part;
+        pool[k]! -= now;
+        return [k, sign * now];
+      });
     // Recalled customers trickle back.
     const recovered = u.recallRecovery * 0.35;
+    was = u.volume;
     u.volume *= 1 + recovered;
     u.recallRecovery -= recovered;
+    split(u.volume - was, was, workOff(returnBy, 0.35, 1));
 
     // Fast lever 1: pricing. Most of the volume response comes later, as competitors react.
     const shift = u.pendingShareShift * p.shareShiftSpeed; // competitors respond to past moves
+    was = u.volume;
     u.volume *= 1 - shift;
     u.pendingShareShift -= shift;
+    split(u.volume - was, was, workOff(shareBy, p.shareShiftSpeed, -1));
     const priceChange = clamp(d.priceChange ?? 0, -p.maxPriceChange, p.maxPriceChange);
     u.priceIndex *= 1 + priceChange;
+    was = u.volume;
     u.volume *= Math.max(0.5, 1 - p.priceElasticityShort * priceChange);
+    tally('price', u.volume - was);
     u.pendingShareShift += (p.priceElasticityLong - p.priceElasticityShort) * priceChange;
+    if (priceChange) shareBy.price = (shareBy.price ?? 0) + (p.priceElasticityLong - p.priceElasticityShort) * priceChange;
 
     // Fast lever 2: sales force. New reps ramp within a quarter or two; returns diminish.
     const salesMultiplier = Math.max(0, d.salesMultiplier ?? 1);
     const oldSales = u.salesCapacity;
     u.salesCapacity += p.salesSmoothing * (salesMultiplier - u.salesCapacity);
     const salesFactor = (s: number) => Math.pow(Math.max(0.05, s), p.salesVolumeElasticity);
+    was = u.volume;
     u.volume *= salesFactor(u.salesCapacity) / salesFactor(oldSales);
+    tally('salesForce', u.volume - was);
+    Object.assign(u, { volumeBy, trendBy, shareBy, returnBy });
 
     u.quarterlyRevenue = u.volume * u.priceIndex;
     const rev = u.quarterlyRevenue;
@@ -622,6 +685,7 @@ export function operateQuarter(
       volume: u.volume,
       price: u.priceIndex,
       acquired: u.acquired ?? 0,
+      ...(u.volumeBy && !u.gone ? { volumeBy: u.volumeBy } : {}),
       ebitda: byUnit[i]!.ebitda,
       gross: unitResults[i]!.gross,
       rd: unitResults[i]!.rd,

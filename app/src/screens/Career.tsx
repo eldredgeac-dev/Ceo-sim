@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type CSSProperties } from 'react';
 import { lengthOf, type Session } from '../../../game/session';
 import {
   CAREER_QUARTERS,
@@ -24,6 +24,7 @@ import { ROLE_INFO, firstName } from '../../../game/execs';
 import { dollarsDelta, money, quarterShort, salary } from '../../../game/format';
 import { rivalSpec } from '../../../game/rivals';
 import { shortOf } from '../../../game/units';
+import { Logo, brandOf } from '../brand';
 import { Icon, Row } from '../components/bits';
 import { WARN_BAR, boardLine, probationText } from '../../../game/board';
 import { GoalTable, Meter, Points } from '../components/BoardBits';
@@ -41,15 +42,17 @@ const Terms = ({ c }: { c: Contract }) => (
 function Offer({ session, o, forfeits, onTake }: { session: Session; o: JobOffer; forfeits: boolean; onTake: () => void }) {
   const [sure, setSure] = useState(false);
   const spec = rivalSpec(o.rivalId);
+  const brand = brandOf(spec);
   const rival = session.rivals.find((r) => r.id === o.rivalId)!;
   const units = rival.state.units.filter((u) => !u.gone).sort((a, b) => b.quarterlyRevenue - a.quarterlyRevenue);
   const all = units.reduce((a, u) => a + u.quarterlyRevenue, 0);
   const facts = offerFacts(o).join(', ');
   return (
-    <section className="panel offer" data-testid="job-offer" aria-label={spec.name}>
+    <section className="panel offer" data-testid="job-offer" aria-label={spec.name} style={{ '--brand': brand.brand } as CSSProperties}>
       <div className="offer-head">
-        <span className="dot" style={{ background: spec.color }} aria-hidden="true" />
-        <h3>{spec.name}</h3>
+        <h3>
+          <Logo brand={brand} size={40} />
+        </h3>
       </div>
       <p>{o.why}</p>
       <p className="small muted">{facts.charAt(0).toUpperCase() + facts.slice(1)}. Sells {units.map((u) => `${shortOf(u.id)} (${Math.round((100 * u.quarterlyRevenue) / all)}%)`).join(', ')}.</p>
