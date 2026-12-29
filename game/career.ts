@@ -12,7 +12,7 @@ import { clamp, ttmAdjustedEps } from '../engine/metrics';
 import type { Bond, CompanyState } from '../engine/types';
 import { OPENING_BONDS } from './capital';
 import { hashOf, inheritedTeam, ROLES, type Exec, type Role, type Team } from './execs';
-import { money, pct, pctDelta } from './format';
+import { money, pct, pctDelta, span } from './format';
 import type { Stage } from './board';
 import { lengthOf } from './length';
 import { originFor, parLeft, type Origin } from './origins';
@@ -435,7 +435,7 @@ export function careerView(s: Session): CareerView {
   const where = companies === 1 ? `at ${jobs[0]!.ticker}` : `across ${companies} companies`;
   const raw = r.edge + r.allowed;
   const how = raw >= 0.05 ? `Your holders earned ${raw.toFixed(1)} points a year more than your rivals’` : raw <= -0.05 ? `Your holders earned ${(-raw).toFixed(1)} points a year less than your rivals’` : 'Your holders earned what your rivals’ did';
-  return { score, title: TITLES.find(([bar]) => score >= bar)![1], verdict: `${how} over ${years} years ${where}.`, lines, jobs, you: 100 * r.you, peers: 100 * r.peers, years, earned: c.earned };
+  return { score, title: TITLES.find(([bar]) => score >= bar)![1], verdict: `${how} over ${span(r.quarters)} ${where}.`, lines, jobs, you: 100 * r.you, peers: 100 * r.peers, years, earned: c.earned };
 }
 
 /** A line for the résumé: "+2.1 points a year against rivals". */
