@@ -207,11 +207,29 @@ const FIRST = ['Amara', 'Ben', 'Carmen', 'Deepak', 'Elise', 'Farid', 'Greta', 'H
 const LAST = ['Adeyemi', 'Bergstrom', 'Castillo', 'Dubois', 'Eklund', 'Fischer', 'Gallo', 'Hayashi', 'Iverson', 'Jaramillo', 'Kaur', 'Lindqvist', 'Moreau', 'Nakamura', 'Osei', 'Petrov', 'Quintero', 'Rahman', 'Sorensen', 'Tanaka', 'Underwood', 'Varga', 'Whitlock', 'Xu', 'Yilmaz', 'Zimmer'];
 const COLORS = ['#0E5A43', '#2E4237', '#3B5446', '#137A3F', '#9A5B00', '#55645B', '#1D3229', '#6B4E16', '#2F5D50', '#4A5A3C'];
 
-/** A name nobody in `taken` has, with initials and a color. */
+/** The names a list of people uses up: each one's full, first and last name. */
+export const usedNames = (names: string[]): Set<string> => new Set(names.flatMap((n) => [n, n.split(' ')[0]!, lastName(n)]));
+const lastName = (name: string) => name.split(' ').slice(1).join(' ');
+
+/**
+ * A name for someone new, added to `taken`: never a first name already there (screens call people by it), and
+ * a last name nobody has while there are any left. A long career can use them all up; then a last name comes round again.
+ */
+function drawName(rng: Rng, taken: Set<string>): string {
+  const draw = (list: string[], among: string[]): string => {
+    const x = Math.floor(rng.next() * 1e6);
+    const pool = among.length ? among : list;
+    return pool[x % pool.length]!;
+  };
+  const first = draw(FIRST, FIRST.filter((n) => !taken.has(n)));
+  const last = draw(LAST, LAST.filter((n) => !taken.has(n)));
+  const name = `${first} ${last}`;
+  taken.add(name).add(first).add(last);
+  return name;
+}
+/** That name, with initials and a color. */
 export function freshName(rng: Rng, taken: Set<string>): { name: string; initials: string; color: string } {
-  let name = '';
-  for (let k = 0; k < 40 && (!name || taken.has(name) || taken.has(name.split(' ')[0]!)); k++) name = `${FIRST[Math.floor(rng.next() * FIRST.length)]} ${LAST[Math.floor(rng.next() * LAST.length)]}`;
-  taken.add(name);
+  const name = drawName(rng, taken);
   return { name, initials: name.split(' ').map((p) => p[0]).join(''), color: COLORS[Math.floor(rng.next() * COLORS.length)]! };
 }
 /** Everyone who holds or held a seat. */
@@ -414,9 +432,7 @@ export function market(s: Session, role: Role): Exec[] {
   const out: Exec[] = [];
   for (let i = 0; i < ARCHETYPES.length; i++) {
     const a = ARCHETYPES[i]!;
-    let name = '';
-    for (let k = 0; k < 20 && (!name || taken.has(name) || taken.has(name.split(' ')[0]!)); k++) name = `${FIRST[Math.floor(rng.next() * FIRST.length)]} ${LAST[Math.floor(rng.next() * LAST.length)]}`;
-    taken.add(name).add(name.split(' ')[0]!);
+    const name = drawName(rng, taken);
     out.push(
       makeExec({
         id: `${s.quarter}-${role}-${i}`,

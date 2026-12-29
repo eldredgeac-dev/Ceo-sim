@@ -38,6 +38,7 @@ import { planNeeds, defaultPlan, newWorkforce, workforceQuarter, type AnnualPlan
 import { momentum, stockYear } from './stock';
 import { addMarkets, cmoBets, isBetQuarter, newMarkets, stepMarkets, withBets, withMarkets, MAX_BETS, type MarketBook, type MarketId, type MarketStep } from './markets';
 import { luckNow, silentTrouble } from './surprises';
+import { booked } from './margins';
 import { scatter } from './scatter';
 import { presidentForecasts, type UnitForecast } from './unitplan';
 import type { Career } from './career';
@@ -48,6 +49,7 @@ import { OPENING_BONDS } from './capital';
 import { averageOf, performance, pointsOf, standingParts } from '../engine/standing';
 import { boardMeets, goalDraft, newBoard, type Ask, type BoardState, type Goal, type GoalId } from './board';
 import { cover, type Coverage } from './analysts';
+import { addedBy } from './added';
 import { guideNow, judgeGuide, sayGuide, type GuideResult, type YearGuide, type YearPick } from './yearguide';
 import { delegate, metricValues, quarterForecasts, type QuarterForecast } from './forecasts';
 import { addPressure, mainUnit, newRivals, peerSurprise, peerTsr, performanceOf, reactToPrices, rivalInitiatives, rivalUnitRevenue, stepRivals, type RivalMove, type RivalState } from './rivals';
@@ -99,6 +101,8 @@ export interface CardState {
   cause?: Cause;
   /** Chosen option id; 'pass' takes the default; null = not decided yet (the lead exec decides it on autopilot). */
   choice: string | null;
+  /** What your team would choose on it, recorded when the quarter is reported. */
+  team?: string;
   /** The execs' recommendations, recorded when the quarter is reported (for loyalty). */
   recs?: Rec[];
   /** Decided by this exec on autopilot, not by you. */
@@ -276,6 +280,8 @@ export interface Session {
   guideResults: GuideResult[];
   /** The board: goals, confidence and where you stand (board.ts). Replays run without one. */
   board?: BoardState;
+  /** What your choices added each quarter against leaving it to your team, as a share of the company's value (added.ts). */
+  added?: number[];
   /** What you asked to change in this year's goals. */
   goalAsks?: Partial<Record<GoalId, Ask>>;
   /** The goals as you agreed them, while the quarter is being reported. */
@@ -536,8 +542,9 @@ export function resolveCards(s: Session, cards: CardState[] = s.cards, preview =
   const decisions = autopilotDecisions(s.state, budgets);
   const markets = stepMarkets(s.seed, s.state, s.markets, s.bets, s.quarter);
   addMarkets(decisions, markets);
-  addPressure(decisions, s.state);
-  const book = applyBook(bus, s.state, decisions, s.quarter, s.neutralTeam ? {} : lifts(s.team, (id) => bus[id]?.posture, s.quarter));
+  booked(decisions, 'rivals', () => addPressure(decisions, s.state));
+  let book = bus;
+  booked(decisions, 'posture', () => (book = applyBook(bus, s.state, decisions, s.quarter, s.neutralTeam ? {} : lifts(s.team, (id) => bus[id]?.posture, s.quarter))));
   const fx = newFx(s, decisions, policy, preview);
   const sentiment = () => fx.d.extras?.sentiment ?? 0;
   const trust = () => fx.d.extras?.credibility ?? 0;
@@ -545,7 +552,7 @@ export function resolveCards(s: Session, cards: CardState[] = s.cards, preview =
     if (n.quarter !== s.quarter) continue;
     const s0 = sentiment();
     const t0 = trust();
-    CONSEQUENCES[n.kind]?.apply?.(fx, n);
+    booked(decisions, n.cause.title, () => CONSEQUENCES[n.kind]?.apply?.(fx, n));
     if (trust() !== t0) fx.trust.push({ name: newsTitle(returnNews(n) ?? n.cause.title), v: trust() - t0 });
     if (sentiment() !== s0) fx.news.push({ name: returnNews(n), v: sentiment() - s0, yours: returnNewsIsYours(n) });
   }
@@ -574,24 +581,25 @@ export function resolveCards(s: Session, cards: CardState[] = s.cards, preview =
     const s0 = sentiment();
     const t0 = trust();
     // Nothing goes exactly to plan: the real quarter lands a little better or worse than any forecast.
-    scatter(fx, c, () => applyCardQuarter(fx, c));
+    booked(decisions, choiceName(s, c), () => scatter(fx, c, () => applyCardQuarter(fx, c)));
     if (trust() !== t0) fx.trust.push({ name: choiceTrust(c, cardView(s, c).title, choiceLabel(s, c)), v: trust() - t0 });
     if (sentiment() !== s0) fx.news.push({ name: choiceNews(c), v: sentiment() - s0, yours: choiceNewsIsYours(c) });
     // Tag what this card scheduled with the decision that caused it.
     for (let i = before; i < fx.later.length; i++) (fx.later[i] as Pending).cause = { quarter: s.quarter, title: cardView(s, c).title, choice: choiceLabel(s, c) };
   }
-  integrationDrag(fx);
+  booked(decisions, 'deals', () => integrationDrag(fx));
   const mark = (from: number, title: string, choice: string) => {
     for (let i = from; i < fx.later.length; i++) (fx.later[i] as Pending).cause ??= { quarter: s.quarter, title, choice };
   };
   const n0 = fx.later.length;
-  applyDeal(fx);
+  booked(decisions, 'deals', () => applyDeal(fx));
   if (s.offer && s.dealPick) mark(n0, `Buying ${s.offer.name}`, pickText(s.offer, s.dealPick));
-  digestDeals(fx);
+  booked(decisions, 'deals', () => digestDeals(fx));
   const n1 = fx.later.length;
   applyExits(fx);
   mark(n1, 'Unit review', 'Exit');
-  const flows = applyCapital(fx);
+  let flows!: Flows;
+  booked(decisions, 'upkeep', () => (flows = applyCapital(fx)));
   if (s.cash?.action === 'buyback') decisions.buyback += s.cash.amount;
   if (s.cash?.action === 'paydown') decisions.debtChange -= s.cash.amount;
   const people = applyPeople(s, decisions, fx, s.workforce, s.quarter, {
@@ -600,6 +608,9 @@ export function resolveCards(s: Session, cards: CardState[] = s.cards, preview =
   });
   return { decisions, policy, book, fx, people, flows, markets };
 }
+
+/** A card and what was chosen on it, as a cause: "Raise prices?: Raise 3%" reads "Raise prices: Raise 3%". */
+const choiceName = (s: Session, c: CardState): string => (c.choice && c.choice !== 'pass' ? `${cardView(s, c).title.replace(/\?$/, '')}: ${choiceLabel(s, c)}` : cardView(s, c).title);
 
 /** The year's capital spending on top of each unit's budget. */
 function withCapex(policy: Policy, x: number): Policy {
@@ -848,7 +859,9 @@ export function report(s: Session): Session {
   if (s.phase !== 'briefing') return s;
   // The guide and the goals are the ones on your screen, whatever the execs then decide.
   const goals = s.board && isPlanQuarter(s.quarter) ? { goalsAgreed: goalDraft(s) } : {};
-  return closeQuarter({ ...delegate(s), guidePick: guideNow(s), ...goals });
+  const played = delegate(s);
+  const added = s.board ? { added: [...(s.added ?? []), addedBy(s, played)] } : {};
+  return closeQuarter({ ...played, guidePick: guideNow(s), ...goals, ...added });
 }
 
 /** Close the call with the player's guidance, tone and answers. */

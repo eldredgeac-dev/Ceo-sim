@@ -9,6 +9,7 @@ import { industrialCompany as COMPANY } from '../data/industrial';
 import { Rng } from '../engine/rng';
 import { clamp, netDebt, ttmEbitda } from '../engine/metrics';
 import { add, morale, price, shock, talent, type Fx, type Pending } from './fx';
+import { booked } from './margins';
 import { PROGRAM_ROLE } from './reads';
 import { gateFactor, programLeader } from './leaders';
 import { midSentence, money, quarterTag } from './format';
@@ -736,14 +737,14 @@ function rerateProgram(fx: Fx, a: Initiative, failed: boolean): void {
 export function applyInitiatives(fx: Fx, list: Initiative[]): void {
   const s = fx.s;
   const over = overload(s);
-  for (const a of list) {
+  for (const a of list) booked(fx.d, initiativeTitle(a), () => {
     const def = programOf(a);
     const before = fx.later.length;
     if (a.status === 'done') {
       def.ongoing?.(fx, a, payoffMultiple(a));
-      continue;
+      return;
     }
-    if (a.status !== 'running') continue;
+    if (a.status !== 'running') return;
     const k = s.quarter - a.start;
     const cost = quarterCost(s, a, k);
     add(fx, 'investment', cost.opex);
@@ -751,7 +752,7 @@ export function applyInitiatives(fx: Fx, list: Initiative[]): void {
     if (k === gateOf(def) && failsAtGate(def, a, over, s)) {
       def.onFail?.(fx, a);
       rerateProgram(fx, a, true);
-      continue;
+      return;
     }
     def.effects(fx, a, k, payoffMultiple(a));
     if (k === def.duration - 1) {
@@ -759,7 +760,7 @@ export function applyInitiatives(fx: Fx, list: Initiative[]): void {
       rerateProgram(fx, a, false);
     }
     for (let i = before; i < fx.later.length; i++) (fx.later[i] as Pending).cause = { quarter: a.start, title: initiativeTitle(a), choice: `Start ${def.name}` };
-  }
+  });
 }
 
 /** After the quarter closes: milestones reached, failures, completions. */

@@ -3,6 +3,38 @@
 Newest first. Alex's words stay as he said them; the fix list under them is Claude's reading.
 Tick an item when it's merged, with the PR number. Don't delete old entries.
 
+## 2026-12-29: my decisions should matter more than the company I'm dealt
+
+> Make my decisions matter more than the company I'm dealt. In 100 same-seed careers on Version 50, careful play and autopilot returns had a
+> 0.88 correlation. They were fired 16 and 17 times, and by Year 4, 49 and 45 were at 95+ board confidence.
+> 1. Find the cause first: why results swing so much by company, and why careful play trails rivals by about 11 points in Year 1.
+> 2. Less luck, more skill: narrow the swings that come from the starting company and economy, and make good and bad choices count for more.
+>    Aim for a correlation of 0.6 or less, with careful play beating rivals by 2–4 points a year and autopilot slightly losing.
+> 3. A board that judges me: weigh what my choices added, not just the stock. Autopilot should be fired at least twice as often as careful
+>    play, with careful at 10% or less. Raise the goals after good years, so confidence above 95 is rare.
+> 4. Explain big moves: when a group's margin moves 2 points or more, name the real cause in dollars. Don't use a catch-all like "input
+>    costs, mix and rivals."
+> 5. Fix two bugs: freshName in game/execs.ts lets first names repeat on the starting team, so also limit shared last names. The rating news
+>    in game/news.ts assumes opening debt of 1.0x instead of the real figure.
+> No new features. Two rounds of tuning at most, then report what's left.
+
+- [x] The cause of the swings by company, and of careful play's bad first year (GAME_DESIGN.md §16).
+- [ ] Correlation of careful play and autopilot returns: 0.6 or less. **Missed after two rounds: 0.73 to 0.78** (0.92 measured the same way before; 0.88 in the brief).
+- [x] Careful play beats the rivals by 2 to 4 points a year (2.4 to 2.9); autopilot loses, by 2.8 to 3.7, more than "slightly".
+- [x] The board weighs what your choices added. Careful play fired 2 to 3%, autopilot 10 to 18%.
+- [ ] Goals rise after good years: done. Confidence above 95 is rare: for autopilot (3 to 5%), **not for careful play (22 to 26% in Year 4)**.
+- [x] A margin move of 2 points or more names its real cause in dollars.
+- [x] First names don't repeat on the starting team, and neither do last names.
+- [x] The rating news uses the company's real opening debt.
+
+## 2026-12-29: careful play and firings
+
+> Make careful play safer than autopilot in the first contract, and bring firings on the big-debt story down to about 15%, without making any story a free win.
+
+- [x] Careful play is fired less than autopilot: 9.4% against 11.6% of first contracts.
+- [x] The big-debt story: 12% (was 22%).
+- [x] No free win: every story still fires careful play 7% to 13% of the time, and returns are no higher.
+
 ## 2026-12-29: a different company every game
 
 > The company always starts the same, so I always make the same choices: maintain or fix Industrial, harvest Consumer, invest in

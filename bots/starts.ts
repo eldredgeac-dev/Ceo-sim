@@ -68,6 +68,8 @@ export interface ContractResult {
   raw: number;
   edge: number;
   par: number;
+  /** The return itself, points a year. */
+  total: number;
   confidence: number;
   warned: boolean;
   /** Let go before the contract was up. */
@@ -86,5 +88,5 @@ export function playContract(seed: number, p: Player, begin = newCareer(seed)): 
     s = startNextQuarter(s);
   }
   const r = careerReturn(s);
-  return { seed, story: begin.start?.origin?.story ?? 'classic', raw: r.edge + r.allowed, edge: r.edge, par: r.allowed, confidence: s.board!.confidence, warned, fired: s.board!.stage === 'fired' };
+  return { seed, story: begin.start?.origin?.story ?? 'classic', total: 100 * (Math.exp(s.records.reduce((x, q) => x + Math.log(Math.max(0.01, 1 + q.totalReturn)), 0) / (s.records.length / 4)) - 1), raw: r.edge + r.allowed, edge: r.edge, par: r.allowed, confidence: s.board!.confidence, warned, fired: s.board!.stage === 'fired' };
 }

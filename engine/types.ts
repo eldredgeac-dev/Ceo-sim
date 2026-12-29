@@ -41,6 +41,8 @@ export interface BusinessUnitConfig {
   fixable?: number;
   /** How much of Invest's growth this unit can use (missing: all of it). Above 1, a market with room to run. */
   appetite?: number;
+  /** How much of the growth Harvest gives up this unit really had to lose (missing: all of it). Low where growth was going anyway, above 1 where it would have lasted. */
+  atStake?: number;
   /** Where it stands in its market: a leader gives up less margin to rivals as they improve, a follower more. */
   position?: 'leader' | 'contender' | 'follower';
   /** The state its organization is in on day one (missing: 1, healthy), and its R&D programs in progress against an ordinary book. */
@@ -337,6 +339,8 @@ export interface BusinessUnitState {
   marginDrift: number;
   /** Lasting gross-margin gains from finished programs. Unlike the drift, they don't fade. */
   marginGain?: number;
+  /** Where the drift and the lasting gains came from, by cause: what is left of each. The rest of the drift is the cost of materials. */
+  marginBy?: Record<string, [drift: number, gain: number]>;
   /** Lasting change in the SG&A ratio from finished programs: costs creep back to this level, not the old one. */
   sgaGain?: number;
   /** Quarterly volume bought through acquisitions so far (cumulative, at starting prices). */
@@ -364,6 +368,8 @@ export interface UnitPoint {
   rd?: number;
   /** After D&A, before corporate costs. */
   ebit: number;
+  /** What its margin is made of, by cause, as shares of its sales: the changes in these add up to the change in margin (margins.ts). Missing in older saves. */
+  parts?: Record<string, number>;
 }
 
 /** One quarter's results, compact: everything an EPS or revenue bridge needs from either end. */
@@ -857,6 +863,8 @@ export interface UnitShock {
   margin?: number;
   /** Lasting gross-margin change: a structural gain that doesn't fade. */
   marginGain?: number;
+  /** The causes of `margin` and `marginGain`, by name: they add up to them. Only for explaining, never for the numbers. */
+  marginBy?: Record<string, [drift: number, gain: number]>;
   /** Lasting SG&A ratio change (-0.004 = 0.4 pt of revenue saved for good). */
   sgaGain?: number;
   /** Organizational health change. */

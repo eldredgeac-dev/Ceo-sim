@@ -1,8 +1,8 @@
 import { expect, test, type Page } from '@playwright/test';
 
 /** Games on autopilot that end with a renewal every time, and with the sack. */
-const KEPT_SEED = 9;
-const FIRED_SEED = 22;
+const KEPT_SEED = 14;
+const FIRED_SEED = 6;
 
 const start = async (page: Page, seed = 7) => {
   await page.goto(`/?seed=${seed}`);
@@ -820,7 +820,7 @@ test('a bond comes due in Year 2, Q2: the card quotes the rate, and the Company 
   await start(page, 5);
   const company = () => page.getByRole('navigation', { name: 'Sections' }).getByRole('button', { name: 'Company' }).click();
   await company();
-  await expect(page.getByTestId('debt-stack')).toContainText('$520M bond');
+  await expect(page.getByTestId('debt-stack')).toContainText('$545M bond');
   await expect(page.getByTestId('debt-stack')).toContainText('Y2 Q2');
   await noSideways(page);
   await page.getByRole('navigation', { name: 'Sections' }).getByRole('button', { name: 'Briefing' }).click();

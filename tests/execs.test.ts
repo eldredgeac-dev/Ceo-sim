@@ -169,7 +169,7 @@ describe('information quality: forecasts are ranges, and better execs give bette
     }
   });
 
-  it('situations hide something from everyone: wider ranges, no edge from a second opinion, and an exec left to it sees more', () => {
+  it('situations hide something from everyone: wider ranges, no edge from a second opinion, and an exec left to it knows no more than you do', () => {
     const pin = TUNE.unknown;
     const games = seeds.map((seed) => {
       let s = newSession(seed, undefined, { team: 'strong' });
@@ -190,8 +190,8 @@ describe('information quality: forecasts are ranges, and better execs give bette
     let flipped = 0;
     now.forEach((x, i) => {
       const was = clear[i]!;
-      // What an exec does when it is left to them never depends on the unknowns.
-      expect(x.read.lead.autoPick).toBe(was.read.lead.autoPick);
+      // Left to them, an exec does what they told you they would, or nothing.
+      expect([x.read.lead.pick, 'pass']).toContain(x.read.lead.autoPick);
       if (x.core) return expect(x.read).toMatchObject({ situation: false, lead: { options: was.read.lead.options } });
       situations++;
       expect(x.read.situation).toBe(true);

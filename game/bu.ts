@@ -51,7 +51,7 @@ export const POSTURES: PostureDef[] = [
     rd: 1.25,
     capex: 1.2,
     marketing: 1.1,
-    trend: { emerging: 0.027, growth: 0.02, mature: 0.004, declining: 0.001 },
+    trend: { emerging: 0.04, growth: 0.032, mature: 0.002, declining: -0.004 },
     margin: { emerging: 0, growth: 0, mature: -0.006, declining: -0.01 },
   },
   { id: 'maintain', label: 'Maintain', blurb: 'Budgets at the standing orders. Holds growth and margin where they are.', rd: 1, capex: 1, marketing: 1, trend: flat(0), margin: flat(0) },
@@ -63,7 +63,7 @@ export const POSTURES: PostureDef[] = [
     capex: 0.76,
     marketing: 0.88,
     trend: { emerging: -0.06, growth: -0.05, mature: -0.03, declining: -0.004 },
-    margin: { emerging: -0.01, growth: -0.008, mature: 0, declining: 0.006 },
+    margin: { emerging: -0.01, growth: -0.008, mature: 0.002, declining: 0.01 },
   },
   {
     id: 'fix',
@@ -312,7 +312,8 @@ export function applyBook(book: BuBook, state: CompanyState, d: Decisions, quart
     }
     const def = postureDef(b.posture);
     const lift = lifts[u.id] ?? { trend: 0, margin: 0 };
-    const uses = b.posture === 'invest' ? (state.config.units.find((x) => x.id === u.id)?.appetite ?? 1) : 1;
+    const uc = state.config.units.find((x) => x.id === u.id);
+    const uses = b.posture === 'invest' ? (uc?.appetite ?? 1) : b.posture === 'harvest' ? (uc?.atStake ?? 1) : 1;
     const trendGoal = uses * def.trend[b.stage] + lift.trend;
     const trend = b.trend + TREND_SPEED * (trendGoal - b.trend);
     const goal = marginGoal(state, u.id, b.posture, b.stage) + lift.margin;
@@ -338,7 +339,8 @@ export function applyBook(book: BuBook, state: CompanyState, d: Decisions, quart
     if (starting && (b.posture === 'fix' || b.posture === 'harvest')) x.health = (x.health ?? 0) - (b.posture === 'fix' ? 0.04 : 0.02);
     if (b.posture === 'fix' && age < 4) {
       if (starting) e.charge = (e.charge ?? 0) + FIX_CHARGE * 4 * u.quarterlyRevenue;
-      e.opex = (e.opex ?? 0) + FIX_COST * u.quarterlyRevenue;
+      // A year of program costs, not a worse business: the Street reads it like any other program.
+      e.investment = (e.investment ?? 0) + FIX_COST * u.quarterlyRevenue;
     }
   }
   return next;

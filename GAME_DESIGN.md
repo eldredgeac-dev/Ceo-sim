@@ -110,8 +110,10 @@ guidance), and the difference is kept for every quarter of the tenure as revenue
   screen ends with the special items between reported (GAAP) and adjusted EPS (§7.3).
 - **How the business did:** sales (from volume, price and deals), margins, EPS and free cash flow, then what comes next: orders, the sales and R&D
   pipelines, and morale. Each has two comparisons: **last year**, and **your effect**, which is today's number less the same game
-  with no choices made. Then each unit, and up to two warnings from the scoreboard, plus any unit whose margin fell 3 points in a
-  year. The stock isn't mentioned.
+  with no choices made. Then each unit, and up to two warnings from the scoreboard, plus any unit whose margin moved 2 points or more in a
+  year, up or down, with **what really did it, in dollars** (`game/margins.ts`): a program or card by name, prices, R&D, overhead, sales force,
+  raw materials, rivals, plants, morale. Every change in a margin is booked under its cause as it happens, and the causes add up to the change.
+  The stock isn't mentioned.
 - **Against your rivals** (`game/peers.ts`), on both screens: your organic growth, change in operating margin and EPS growth against the
   three rivals' average, and the gap in points, taken from the figures shown. A recession cuts everyone; the gap is how you ran the
   company. The stock panel adds the stock's own move. EPS growth is left out when last year's EPS was under $0.10.
@@ -196,9 +198,14 @@ Every game is a ten-year career (`game/career.ts`, `app/src/screens/Career.tsx`)
 - **The board (`game/board.ts`, `app/src/screens/Year.tsx`, `BoardResults.tsx`)** can fire you in any quarter, whatever your contract says.
   - **Goals.** Each Q1 it asks for four: sales growth, operating margin, EPS, and debt or free cash flow. They start from your own forecast. You can
     ask for less on any of them, which costs confidence, or offer more, which earns it. Leave the page and you agree to all four.
-  - **Confidence** runs from 0 to 100 and starts at 60. After every report it moves on the year so far against each goal, your stock against the
-    rivals over two years, and misses against the Street or your own guide. The page lists each reason in points, and they add up to the move.
+  - **Raised after good years.** When confidence is over 60 at the start of a year, the board asks for more, up to +1 point of sales growth, +0.6 of
+    margin and +8% EPS at 100. A new year also pulls confidence a fifth of the way back to 55. The page says when goals were raised.
+  - **What your choices added** (`game/added.ts`). Each quarter is forecast three years out twice, without surprises: as you decided it, and as your team
+    would have. The difference in value is yours, whatever company you were dealt. The board expects 2% a year. Autopilot adds nothing, so it slowly loses ground.
+  - **Confidence** runs from 0 to 100 and starts at 60. After every report it moves on the year so far against each goal, what your choices added over
+    the last year, your stock against the rivals over two years (at about half its old weight), and misses against the Street or your own guide. The page lists each reason in points, and they add up to the move.
     Your first four quarters count half.
+  - **Cutting your guide** costs 2 points the first time in a year and 1 after that, so owning up never costs more than a miss (4 to 8).
   - **Bad times are forgiven.** What the rivals lost against last year comes off your goals, and off a probation target. The page says "eased".
   - **Warning, probation, fired.** Below 35 you get a warning. If you are still there next quarter, you are on probation: one number to hit over
     two quarters. Hit it and you are safe again. Miss it with confidence still under 35 and you are fired. Miss it with confidence back over 35 and you get more time. A second probation asks for more. There is one warning per job.
@@ -236,7 +243,7 @@ Alex: "The company always starts the same, so I always make the same choices." E
 - **Fair judging.** Before you start, the game plays your company and the standard one through the same four economies, both run
   sensibly, and the gap in stock return a year is the company's **allowance**. The board takes it off your stock against the rivals, the career
   score takes it off your return, and the offer tells you roughly what it is. It covers the first four years.
-- **First-year goals fit the story.** The goal the board cares most about (debt after the big deal, margin for thin profits, and so on) counts 1.6 times.
+- **First-year goals fit the story.** The goal the board cares most about (debt after the big deal, margin for thin profits, and so on) counts 1.6 times. Debt keeps that weight for two years, because it takes longer to repay.
 - Rivals keep the old company's shape, so a move to one lands you in a more familiar mix. `newSession(seed)` without a start still
   gives the old company: the tests and the balance report use it as a fixed yardstick. `npm run starts` measures the new ones.
 
@@ -281,9 +288,9 @@ Still to come: market share per unit.
 
   | Posture | R&D / capex / marketing | Growth (a year, once it works) | Gross margin | Also |
   |---|---|---|---|---|
-  | Invest | +25% / +20% / +10% | +2.7 pts emerging, +2.0 growth, +0.4 mature, +0.1 declining | none while it grows, −0.6 pt mature, −1.0 declining (spare capacity) | Costs EPS for years |
+  | Invest | +25% / +20% / +10% | +4.0 pts emerging, +3.2 growth, +0.2 mature, −0.4 declining | none while it grows, −0.6 pt mature, −1.0 declining (spare capacity) | Costs EPS for years |
   | Maintain | as ordered | none | none | |
-  | Harvest | −28% / −24% / −12% | −6.0 pts emerging, −5.0 growth, −3.0 mature, −0.4 declining | +0.6 pt declining, none mature, −0.8 growth, −1.0 emerging | Small morale and quality cost |
+  | Harvest | −28% / −24% / −12% | −6.0 pts emerging, −5.0 growth, −3.0 mature, −0.4 declining | +1.0 pt declining, +0.2 mature, −0.8 growth, −1.0 emerging | Small morale and quality cost |
   | Fix | as ordered | −0.6 pts | +0.3 pt, more the weaker the margin; no further gain after two years | 2.8% of sales charged up front, 1.6% of sales in program costs for a year |
   | Exit | as ordered | none | none | Sell, spin off or list part (§7.4). Until you pick one, it runs as on Maintain |
 
@@ -306,8 +313,8 @@ quarter, the same quarter last year, or tenure to date (the quarter before you t
   R&D, interest, tax rate, share count (buybacks net of stock-comp dilution, both shown) and one-off costs. The deals bar is what bought (or sold) sales
   earn at the unit's own margins, and the other bars leave that out. The bars add up
   exactly, and the cents on screen are rounded so they add up too. Order matters in any bridge: volume is
-  valued at the old gross margin, price drops straight through, and the gross-margin bar is what is left (input costs,
-  pressure from rivals, productivity, unit mix, plant depreciation). Tax, then shares, then one-timers come after operations.
+  valued at the old gross margin, price drops straight through, and the gross-margin bar is what is left. Its note
+  names the three biggest causes in dollars (`game/margins.ts`). Tax, then shares, then one-timers come after operations.
 - **Labels:** volume, price, gross margin and SG&A are *quality*. Tax, share count and one-off costs are *financial
   engineering*. R&D, interest and acquisitions are neither.
 - **Revenue bridge:** one waterfall by unit, one by driver (volume, price, acquisitions), and a table of both.
@@ -1128,6 +1135,47 @@ Every career starts at a new company, with its own story, hidden prospects and a
   bad patch can turn the debt into a spiral. Autopilot is fired about as often as careful play (12%), so care earns more but doesn't make the job safer.
   Thin margins and two companies in one are easier than their allowance says.
 - Company-wide forecasts still know the hidden numbers. Only the unit review and the advice rest on the team's read.
+
+### Careful play is safer than autopilot (Dec 2026)
+
+- **Fired in the first contract:** careful play 9.4%, autopilot 11.6% (1,600 contracts each). On the big-debt story careful play is at 12%, from 22%.
+- **Why it wasn't safer.** Careful play spends in year one and earns it back from year two, so it was as exposed as autopilot when a bad patch came early.
+  Each cut to the guide cost 3 points, so three honest cuts cost more than the worst miss. And the careful test player ignored the board: it bought back
+  stock with debt at 2.5 times EBITDA, and on probation it kept starting programs.
+- **Rules changed:** cheaper guide cuts, and debt comes first for two years when that is what you were hired for (§4, §4.1).
+- **The test player changed more than the rules did.** Most of the gain comes from repaying debt and answering a warning, which the game already allowed.
+- **No free win:** careful play still loses the job in 7% to 13% of contracts on every story, and its return is unchanged (about 3.5 points a year).
+- **Left:** the founder story is no safer with care (13% against 12%), nor is priced for perfection (8% against 6%); both gaps are within luck.
+
+### My decisions matter more than the company I'm dealt (Dec 2026)
+
+**Why results swung so much by company.** Each group's margin and growth were re-rolled every year, by up to several points, and the P/E's comparison with
+rivals counted the same luck a second time. Then came the economy, start prices that didn't fit the story (cut to the bone, the big deal and the fallen star too dear, thin
+margins too cheap), and rare disasters: a lawsuit could take 18% of a group's sales.
+
+**Why careful play trails in Year 1.** Fix, Invest and programs cost about 6 points of return up front and pay back from Year 2, and the Street read Fix's costs as a
+worse business. And executives acting alone could see how a situation would turn out, which you never could.
+
+**What changed.** Yearly margin and growth luck is much smaller, lawsuits, recalls, failures and recessions are milder, and the P/E counts the comparison with rivals about
+half as much. Invest wins more growth, Harvest more margin in a fading group, and rivals press harder on anyone who stands still. Nobody sees the unknowns. The board
+weighs what your choices added and raises goals after good years (§4). First contracts, careful play and autopilot on the same companies:
+
+| | Target | Before (100) | Now (100) | Now, 160 fresh companies |
+|---|---|---|---|---|
+| Correlation of the two players' returns | ≤ 0.6 | 0.92 | **0.73, missed** | **0.78, missed** |
+| Careful play against the rivals, a year | +2 to +4 | +5.4 | +2.8 | +2.4 |
+| Autopilot against the rivals, a year | slightly below 0 | +0.8 | −3.7 | −2.8 |
+| Fired: careful play / autopilot | ≤ 10%, and at least twice as often | 10% / 13% | 2% / 18% | 2% / 11% |
+| At 95+ confidence in Year 4: careful play / autopilot | rare | 42% / 36% | **25%** / 3% | **22%** / 5% |
+| Careful play in Year 1 | | −9.3 | −5.1 | −5.1 |
+
+**Left.**
+- **The correlation is still 0.73 to 0.78.** With every surprise in a group switched off it was still 0.73: what is left is the company itself. Getting to 0.6 takes a wider gap
+  between good and bad choices than "careful +2 to 4, autopilot slightly losing" allows, or companies that are more alike.
+- **Year 1 is still bad** on cut to the bone, the fallen star and the big deal (−12 to −28 points), then turns. On fresh companies the rest run from −10 to +7.
+- **Careful play is almost never fired now** (2%), below the 5% floor meant to stop any story being a free win.
+- **The stock is much calmer** than real ones: 7% volatility a year, from 16%. Nineteen checks in the balance report miss their targets, mostly for that reason (BENCHMARKS.md).
+- **Small edges win more reliably** without the noise: buying back stock with debt, selling Consumer early at the standard company, and Harvest everywhere (best in 27% of starts, from 12%).
 
 ## 17. Open questions
 - Working title: *The Street*, *Beat & Raise* or *Consensus*?

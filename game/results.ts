@@ -10,6 +10,8 @@ import { roundToSum } from './bridges';
 import { creditRating, epsDelta, money, moneyDelta, pct, pctDelta, points, ptsDelta, dollars, quarterTag } from './format';
 import type { Kpi } from './kpis';
 import { epsOf, grossProfit, operatingProfit } from './ledger';
+import type { Posture } from './bu';
+import { causesText, marginCauses } from './margins';
 import { cashChange, type Marks, type RecapItem } from './recap';
 import { COMPANY, type Session } from './session';
 
@@ -56,8 +58,8 @@ export interface BusinessView {
   rows: BusinessRow[];
   next: BusinessRow[];
   units: UnitRow[];
-  /** A unit whose margin has dropped a lot, and how much of that is you. */
-  watch: string[];
+  /** Each unit whose margin moved a lot in a year: what did it, in dollars, and how much of it is you. Then a change of credit rating. */
+  watch: { text: string; good: boolean }[];
   /** Pipelines and morale compare with your first quarter until there is a year of them. */
   sinceFirst: boolean;
 }
@@ -65,8 +67,11 @@ export interface BusinessView {
 const ratio = (x: number) => `${epsDelta(x).replace('$', '')}x`;
 const whole = (x: number) => `${Math.round(x) > 0 ? '+' : Math.round(x) < 0 ? '−' : ''}${Math.abs(Math.round(x))}`;
 
-/** A year's drop in a unit's margin worth pointing at. */
-const MARGIN_DROP = 0.03;
+/** What a group was set to do, as the reason its margin moved. */
+const RUN_AS: Partial<Record<Posture, string>> = { fix: 'its turnaround (Fix)', harvest: 'running it for cash (Harvest)', maintain: 'how its president runs it', invest: 'building ahead of growth (Invest)' };
+
+/** A year's move in a unit's margin that needs explaining. */
+export const BIG_MOVE = 0.02;
 
 export function businessView(s: Session): BusinessView {
   const q = s.records.length - 1;
@@ -151,17 +156,21 @@ export function businessView(s: Session): BusinessView {
     };
   });
   const watch = units
-    .filter((u) => u.marginChange.raw <= -MARGIN_DROP)
+    .filter((u) => !u.isNew && Math.abs(u.marginChange.raw) >= BIG_MOVE)
     .sort((a, b) => a.marginChange.raw - b.marginChange.raw)
     .map((u) => {
       const [mine, none] = [now, base?.point].map((p) => p?.units.find((x) => x.id === u.id));
       const you = none && mine ? delta(mine.ebit / mine.revenue - none.ebit / none.revenue, ptsDelta) : null;
-      return `${u.label} margin fell ${u.marginChange.text.slice(1)} in a year, to ${u.margin}.${you ? (you.tone === 'muted' ? ' None of it comes from your choices.' : ` Your choices account for ${you.text}.`) : ''}`;
+      const posture = s.book[u.id]?.posture;
+      const causes = marginCauses(ago.units.find((x) => x.id === u.id)!, mine!)?.map((c) => (c.id === 'by:posture' && posture && RUN_AS[posture] ? { ...c, text: RUN_AS[posture] } : c));
+      const up = u.marginChange.raw > 0;
+      const why = causes?.length ? ` That ${up ? 'adds' : 'costs'} ${money(Math.abs(u.marginChange.raw * mine!.revenue))} of profit this quarter: ${causesText(causes, u.marginChange.raw * mine!.revenue)}` : '';
+      return { good: up, text: `${u.label} margin ${up ? 'rose' : 'fell'} ${u.marginChange.text.slice(1)} in a year, to ${u.margin}.${why}${you ? (you.tone === 'muted' ? ' None of it comes from your choices.' : ` Your choices account for ${you.text}.`) : ''}` };
     });
   const [was, is] = [s.records[q - 1], s.records[q]!].map((r) => r && creditRating(r.netDebtToEbitda));
   if (was && is && was !== is) {
     const down = s.records[q]!.netDebtToEbitda > s.records[q - 1]!.netDebtToEbitda;
-    watch.push(`Your credit rating ${down ? 'fell' : 'rose'} from ${was} to ${is}. New debt costs ${down ? 'more' : 'less'}.`);
+    watch.push({ good: !down, text: `Your credit rating ${down ? 'fell' : 'rose'} from ${was} to ${is}. New debt costs ${down ? 'more' : 'less'}.` });
   }
   return { story: businessStory(rows, now.revenue / ago.revenue - 1, organicGrowth(ago, now).organic), rows, next, units, watch, sinceFirst: q > 0 && q < 4 };
 }

@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { defaultStreetParams } from '../data/industrial';
 import { fairValuePerShare } from '../engine/street';
-import { ASK, CLEAR_BAR, PROBATION_QUARTERS, WARN_BAR, boardMeets, forgiven, goalDraft, goalRows, probationRow, setAsk, type BoardEntry, type BoardState } from '../game/board';
+import { ASK, CLEAR_BAR, CUT_POINTS, PROBATION_QUARTERS, WARN_BAR, boardMeets, forgiven, goalDraft, goalRows, probationRow, setAsk, type BoardEntry, type BoardState } from '../game/board';
 import { CAREER_QUARTERS, careerMoment, newCareer, stay, takeJob } from '../game/career';
 import { FIRMS, averageTarget, cover } from '../game/analysts';
 import { recap, replayFrom } from '../game/recap';
+import { MISS_POINTS, setGuide } from '../game/yearguide';
 import { lengthOf } from '../game/length';
 import { withLedger } from '../game/ledger';
 import { dayOne, newSession, report, startNextQuarter, type Session } from '../game/session';
@@ -34,6 +35,20 @@ describe('the board', () => {
     // The year's goals stand until the next first quarter.
     const year = game(4, 4).board!.goals;
     expect(game(4, 2).board!.goals).toEqual(year);
+  });
+
+  it('a cut to your guide costs less the second time in a year, and owning up never costs more than the worst miss', () => {
+    let s = newSession(4);
+    while (s.quarter < 4) {
+      s = s.phase === 'results' ? startNextQuarter(s) : s;
+      s = report(s.quarter % 4 === 0 ? s : setGuide(s, 'cut'));
+    }
+    const cuts = s.board!.log.map((e) => e.lines.filter((l) => l.label === 'You cut your guide').length);
+    expect(cuts).toEqual([0, 1, 1, 1]);
+    const moves = s.guide!.moves.filter((m) => m.pick === 'cut').length;
+    expect(moves).toBe(3);
+    expect(CUT_POINTS.again).toBeLessThan(CUT_POINTS.first);
+    expect(CUT_POINTS.first + 2 * CUT_POINTS.again).toBeLessThanOrEqual(MISS_POINTS.near);
   });
 
   it('gives a reason for every point, every quarter', () => {
@@ -99,8 +114,10 @@ describe('the board', () => {
   });
 
   it('fired mid-contract, you can join a rival from the new year, and the career still lasts ten', () => {
-    let s = newCareer(22);
-    while (!careerMoment(s)?.board.fired) s = report(s.phase === 'results' ? (careerMoment(s) ? stay(s) : startNextQuarter(s)) : s);
+    // Left to the team, this one is let go in year 3. If that changes, find another: the loop must not run on for ever.
+    let s = newCareer(6);
+    while (!careerMoment(s)?.board.fired && s.quarter < 15) s = report(s.phase === 'results' ? (careerMoment(s) ? stay(s) : startNextQuarter(s)) : s);
+    expect(careerMoment(s)?.board.fired).toBe(true);
     expect(s.quarter).toBeLessThan(s.career!.contract.until);
     const m = careerMoment(s)!;
     expect(stay(s)).toBe(s);

@@ -55,7 +55,7 @@ export const BENCHMARKS: Benchmark[] = [
   { id: 'ruleH2hMin', label: 'Deliberate play beats every fixed position and simple rule (lowest same-seed win rate)', min: 0.6, unit: 'pct', source: 'Unsourced: playtest finding (§16)' },
   { id: 'guideRuleGap', label: 'Always guiding the year one way: largest change in mean TSR edge', max: 0.01, unit: 'pts', source: 'Unsourced: Alex, Dec 2026 (guidance barely moves the stock)' },
   // The board: who gets fired within one four-year contract.
-  { id: 'firedCareful', label: 'Careful play: fired within a contract', max: 0.12, unit: 'pct', source: 'Unsourced: Alex, Dec 2026 (rarely)' },
+  { id: 'firedCareful', label: 'Careful play: fired within a contract', max: 0.1, unit: 'pct', source: 'Unsourced: Alex, Dec 2026 (10% or less)' },
   { id: 'firedAutopilot', label: 'Autopilot: fired within a contract', min: 0.1, max: 0.35, unit: 'pct', source: 'Unsourced: Alex, Dec 2026 (sometimes)' },
   { id: 'firedPoor', label: 'Poor play (random, last option, random with a weak team): fired within a contract', min: 0.5, unit: 'pct', source: 'Unsourced: Alex, Dec 2026 (usually)' },
   { id: 'programsWin', label: 'Deliberate play beats the same play with no strategic programs, the COO’s included (same seeds)', min: 0.6, unit: 'pct', source: 'Unsourced: core pass target (programs pay)' },

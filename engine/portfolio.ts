@@ -145,6 +145,7 @@ function close(s: CompanyState, d: DealOrder, p: EngineParams): CompanyState {
     fixedSga: u0.fixedSga * (1 + rev / Math.max(1e-9, u0.quarterlyRevenue)),
     pipeline: u0.pipeline * (1 + rev / Math.max(1e-9, u0.quarterlyRevenue)),
     marginGain: (u0.marginGain ?? 0) + gap * w * u0.priceIndex,
+    marginBy: { ...u0.marginBy, deals: [u0.marginBy?.deals?.[0] ?? 0, (u0.marginBy?.deals?.[1] ?? 0) + gap * w * u0.priceIndex] },
     trendDrift: u0.trendDrift + (d.growth ?? 0) * w,
   };
   const cogs = volume * (1 - gross - gap);

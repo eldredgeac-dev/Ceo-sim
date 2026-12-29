@@ -6,6 +6,7 @@ import { unitDef } from './units';
 import { epsBridge, grossProfit, revenueBridge, specialItems, type EpsBarId, type RevenueBridge, type SourceKind, type SpecialId } from '../engine/bridge';
 import type { PeriodPoint } from '../engine/types';
 import { COMPANY, type Session } from './session';
+import { grossCauses } from './margins';
 import { money, moneyDelta, pct, pctDelta, quarterTag } from './format';
 
 export type BridgePeriod = 'quarter' | 'year' | 'tenure';
@@ -95,6 +96,13 @@ const usd = (x: number) => `$${Math.abs(x).toFixed(2)}`;
 
 const listUnits = (rows: { label: string; x: number }[], fmt: (x: number) => string) => rows.map((r) => `${r.label} ${fmt(r.x)}`).join(', ');
 
+/** What moved the gross margin, by name and in dollars. */
+function grossNote(a: PeriodPoint, b: PeriodPoint, was: string, is: string): string {
+  const causes = grossCauses(a, b).slice(0, 3);
+  const head = `Gross margin went from ${was} to ${is}, price included.`;
+  return causes.length ? `${head} Besides price: ${causes.map((c) => `${c.text} (${moneyDelta(c.dollars)})`).join(', ')}.` : head;
+}
+
 /** What drove each bar, from the two quarters themselves. */
 function epsNotes(e: BridgeEnds, rev: RevenueBridge): Record<EpsBarId, string> {
   const { from: a, to: b } = e;
@@ -119,7 +127,7 @@ function epsNotes(e: BridgeEnds, rev: RevenueBridge): Record<EpsBarId, string> {
     volume: `Units sold${v.length ? `: ${listUnits(v, (x) => pctDelta(x))}` : ' held level'}.${opened.length ? ` ${opened.join(' and ')} opened.` : ''}`,
     price: p.length ? `${listUnits(p, (x) => pctDelta(x))}.` : 'Prices held.',
     acquisitions: [...bought.map((u) => `${unitShort(u.id)} bought ${moneyDelta(u.acquisitions).slice(1)} of sales`), ...left.map((u) => `${unitShort(u.id)} took ${money(-u.acquisitions)} of sales with it`)].join('. ') + (bought.length + left.length ? '. This is what those sales earn, before interest.' : ''),
-    grossMargin: `Input costs, plant efficiency, mix and pressure from rivals. Gross margin went from ${gm(a)} to ${gm(b)}, price included.`,
+    grossMargin: grossNote(a, b, gm(a), gm(b)),
     sga: `Selling and overhead: ${spend(a.sga, b.sga)}.${withDeals}`,
     rd: `${spend(a.rd, b.rd)}.${withDeals}${b.rd > a.rd && !withDeals ? ' It cuts EPS now and pays off later.' : ''}`,
     interest: `Net interest: ${spend(a.interest, b.interest)}.${b.interest > a.interest && bought.length ? ' Some of it pays for the businesses you bought.' : ''}`,

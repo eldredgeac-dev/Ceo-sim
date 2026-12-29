@@ -35,9 +35,9 @@ export interface MarketBook {
 }
 
 /** How much of a market's surprise reaches a company that hasn't bet on it. */
-const PULL = 0.6;
+const PULL = 0.3;
 /** What a full push adds: this much more of the market's growth, up or down. */
-const BET = 0.45;
+const BET = 0.6;
 /** What a full push costs everything else: a year's growth, company-wide, for attention and money moved away. */
 const DRAG = 0.0035;
 /** How far one bet, two or three can each be pushed. */

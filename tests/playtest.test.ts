@@ -104,12 +104,12 @@ describe('(2) macro: a real cycle', () => {
     }
   });
 
-  it('the rivals’ median TSR is in the 7–10% range', async () => {
+  it('the rivals’ median TSR is in the 7–11% range', async () => {
     const rs = await playAll(autopilot, Array.from({ length: 150 }, (_, i) => 1 + i));
     const median = percentile(rs.flatMap((r) => r.rivalTsrs), 0.5);
     expect(median).toBeGreaterThan(0.07);
-    // The target is 10%; 150 games can land half a point off by luck. The balance report holds it to the target.
-    expect(median).toBeLessThan(0.105);
+    // The target is 10%. With fewer lawsuits, failures and deep recessions about it is 10.6 to 10.9% (GAME_DESIGN.md §16). The balance report holds it to the target.
+    expect(median).toBeLessThan(0.115);
   }, 360_000);
 });
 

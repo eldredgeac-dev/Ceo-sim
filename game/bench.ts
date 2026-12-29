@@ -40,7 +40,6 @@ function spot(seed: number, key: string, track: Job, quarter: number, taken: Set
   const rng = new Rng(hashOf(`${seed}|bench|${key}`));
   rng.next();
   const who = freshName(rng, taken);
-  taken.add(who.name.split(' ')[0]!);
   const first: Field = track === 'president' ? (rng.next() < 0.5 ? 'operations' : 'commercial') : JOB[track].needs[0]!;
   const more = EXTRA[track].filter((f) => f !== first);
   const background: Field[] = [first, ...(rng.next() < (track === 'president' ? 0.7 : 0.35) ? [more[Math.floor(rng.next() * more.length)]!] : [])];

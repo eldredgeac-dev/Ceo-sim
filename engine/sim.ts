@@ -111,7 +111,8 @@ export function createCompany(
     config.units.reduce((s, uc) => s + (uc.annualRevenue / 4) * (uc.grossMargin - uc.sgaRatio - uc.rdRatio), 0) -
     config.corporateCostRatio * qRevenue;
   const startGrowth =
-    config.units.reduce((s, uc) => s + uc.annualRevenue * (uc.matureGrowth + uc.lifecycleGrowthPremium), 0) /
+    // An organization in poor shape already grows more slowly, and the Street knows it.
+    config.units.reduce((s, uc) => s + uc.annualRevenue * (uc.matureGrowth + uc.lifecycleGrowthPremium - p.healthGrowthPenalty * (1 - (uc.openingHealth ?? 1))), 0) /
     config.units.reduce((s, uc) => s + uc.annualRevenue, 0);
 
   const state: CompanyState = {
