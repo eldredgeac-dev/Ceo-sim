@@ -57,7 +57,7 @@ describe('a ten-year career', () => {
   });
 
   it('the board renews at the bar and lets you go below it, and then someone always calls', () => {
-    const s = find((x) => careerMoment(x)!.due);
+    const s = find((x) => careerMoment(x)!.board.left <= 0);
     const at = (confidence: number, stage: 'fine' | 'probation' = 'fine') => ({ ...s, board: { ...s.board!, confidence, stage } });
     const bad = at(RENEW_BAR - 1);
     const m = careerMoment(bad)!;

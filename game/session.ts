@@ -390,7 +390,7 @@ export function newSession(seed: number, forced?: CardState[], opts: SessionOpti
     team: withBench(seed, team.presidents ? team : { ...team, presidents: inheritedPresidents(seed, units, team) }),
     teamOrders: emptyTeamOrders(),
     guideResults: [],
-    board: newBoard(),
+    board: newBoard(start?.origin?.story),
     ...(opts.length ? { length: opts.length } : {}),
     ...(start ? { start } : {}),
   };

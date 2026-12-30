@@ -266,6 +266,8 @@ Alex: "The company always starts the same, so I always make the same choices." E
 - **Most of a head start is in the price on day one** (`PRICED_IN`). A company set to do well costs up to 14% more when you arrive, and one set to struggle up to
   14% less. That wears off over a few years, so more than half of the head start or handicap is gone by the end of the first contract.
 - **First-year goals fit the story.** The goal the board cares most about (debt after the big deal, margin for thin profits, and so on) counts 1.6 times. Debt keeps that weight for two years, because it takes longer to repay.
+- **After the big deal the board has little patience** (`strict` in `data/stories.ts`): confidence starts at 48 instead of 60, the debt goal asks for more than your plan already
+  does, and the first probation asks as much as a second one elsewhere.
 - Rivals keep the old company's shape, so a move to one lands you in a more familiar mix. `newSession(seed)` without a start still
   gives the old company: the tests and the balance report use it as a fixed yardstick. `npm run starts` measures the new ones.
 
@@ -716,6 +718,8 @@ you see include it. Replays are exact.
 - **Shared swings (`marketVol`, `economySwing`):** each quarter the market's mood moves, and it fades by 15% a quarter. The same mood moves the stock of
   you and every rival by the same share, whatever each owes, and customers' orders follow it over the next year (more for units that feel the economy most).
   So a slump first costs you P/E, then sales and EPS, and the reaction page says how much of it your rivals shared. Luck of your own stays small.
+  **The rivals feel a slump much as you do** (`game/rivals.ts`): each keeps a normal amount of debt and buys back stock with the rest, builds the plants its orders need,
+  and loses a little margin to competition every quarter.
 - **Macro cycle and rates:** a hidden expansion → late → recession → recovery cycle, with some soft landings. Most 5-year tenures see a slowdown or a recession. The Fed steps toward a target rate for each phase, up and down. Rates drive borrowing costs, multiples and bank interest income.
 - **Capital allocation (as built, build 2; `game/allocation.ts`, `app/src/screens/Capital.tsx`):** where the cash goes is one yearly screen, and
   the center of the financial game.
@@ -1281,6 +1285,27 @@ is luck that hits that company and not its rivals. Above all, one slump costs so
   debt-funded buybacks won 73% of games instead of about 58%. Both undo things Alex asked for, so it was dropped. The next step would be rivals that feel a slump as much as your own company does.
 - **Full report: 71 of 75 checks pass, and nothing dominates.** Stocks are a little calmer (15.8% a year, was 16.7%, target 18%). Two simple plans are now about as good as judging case by case:
   never granting stock (careful play wins 49% against it) and investing in every unit, then harvesting the last two years (47%). Neither is an easy win.
+
+### Rivals feel the slump too (Dec 2026)
+
+**Why they didn't.** In the same slump you and the rivals lost the same sales, about 20%, but your margin fell about 2 points and theirs about 0.6. They had too few plants: that cost them margin in good
+years, and a slump that took the orders away gave it back. Two of the three also paid off all their debt and sat on cash.
+
+**What changed.** Rivals build the plants they need, keep a normal amount of debt and lose a little margin to competition each quarter, so they are no stronger overall. The board after the big deal is stricter (§4.1).
+
+| First contracts, careful play and autopilot on the same companies | Target | Before | Now |
+|---|---|---|---|
+| Link between their edges over the rivals (correlation) | ≤ 0.6 | 0.73 | **0.63, just missed** |
+| The same, on 320 fresh companies | ≤ 0.6 | 0.80 | **0.66, missed** (other fresh companies than before) |
+| Careful play fired on the big-debt story (usual / fresh companies, 40 games each) | about 15% | 5% | 13% / 18% |
+| Careful play, points a year against the rivals | +2 to +4 | +2.8 | +2.5 |
+| Autopilot, judged on what the company can do | below 0 | −1.2 | −1.6 |
+| Fired, all stories: careful play / autopilot | ≤ 10% / 10–35% | 4% / 18% | 6% / 27% |
+
+**Tried and dropped.** Giving rivals your own company's debt, margins and mix of sales: the link was no lower once they had enough plants, and they lost what makes them different. More opening debt on the big-debt
+story: firings hardly moved, and the company mattered more.
+
+**Left.** With no market swings at all the link was still 0.54, so most of what is left is the company and its own luck. Autopilot is let go in about half of big-debt games.
 
 ### Earnings slides and a new look (Dec 2026)
 

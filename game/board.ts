@@ -7,6 +7,7 @@
  * The board watches; it never changes the business. So replays leave it out, and what a choice "did" is the same with or without it.
  */
 import { clamp, mean } from '../engine/metrics';
+import type { StoryId } from '../data/stories';
 import type { PeriodPoint, QuarterRecord } from '../engine/types';
 import { dollars, money, pct, pctDelta, quarterShort } from './format';
 import { storyOf, parLeft } from './origins';
@@ -103,7 +104,7 @@ const STOCK = { points: 12, low: -2.5, high: 2 };
 /** A board that has come to trust you asks for more: how much each goal rises, once confidence is this high at the start of a year, up to its full size at 100. */
 export const RAISED = { from: 60, sales: 0.01, margin: 0.006, eps: 0.08, debt: 0.2, cash: 0.1 };
 
-export const newBoard = (): BoardState => ({ confidence: START_CONFIDENCE, stage: 'fine', goals: [], log: [] });
+export const newBoard = (story?: StoryId): BoardState => ({ confidence: (story && storyOf(story).strict?.confidence) ?? START_CONFIDENCE, stage: 'fine', goals: [], log: [] });
 
 export type Mood = 'thrilled' | 'pleased' | 'uneasy' | 'done';
 export const MOOD: Record<Mood, string> = { thrilled: 'The board is thrilled', pleased: 'The board is satisfied', uneasy: 'The board is uneasy', done: 'The board is losing patience' };
@@ -177,6 +178,9 @@ export const hiredFor = (s: Session): GoalId | null => {
   return s.quarter < (focus === 'debt' ? HIRED_FOR.debt : HIRED_FOR.other) ? focus : null;
 };
 
+/** What a board with little patience asks for, at the company your career starts at (data/stories.ts). */
+const strictOf = (s: Session) => (s.start?.origin ? storyOf(s.start.origin.story).strict : undefined);
+
 /** The goals on the table this year, with each one's ask. Half your own plan, half what a good year looks like. */
 export function goalDraft(s: Session, asks: Partial<Record<GoalId, Ask>> = s.goalAsks ?? {}): Goal[] {
   const plan = restOfYear(s);
@@ -192,17 +196,17 @@ export function goalDraft(s: Session, asks: Partial<Record<GoalId, Ask>> = s.goa
   const years = Array.from({ length: Math.floor(all.length / 4) }, (_, i) => all.slice(4 * i, 4 * i + 4));
   const best = { margin: Math.max(...years.map(marginOf)), eps: Math.max(...years.map(epsOf)) };
   const last = { margin: 0.5 * (marginOf(ago) + best.margin), eps: 0.5 * (epsOf(ago) + best.eps) };
+  const focus = hiredFor(s);
   const base: Read = {
     sales: clamp(half(end.sales, BAR.sales + (s.start?.origin?.growth ?? 0)), -0.06, 0.09),
     margin: half(end.margin, last.margin + BAR.margin),
     eps: Math.max(0.2, half(end.eps, BAR.eps * last.eps)),
-    debt: Math.max(0.3, half(end.debt, Math.min(opening, 2.5))),
+    debt: Math.max(0.3, half(end.debt, Math.min(opening, 2.5) - (focus === 'debt' ? (strictOf(s)?.debt ?? 0) : 0))),
     cash: Math.max(50, half(end.cash, 0.85 * Math.max(0.2, last.eps) * s.state.sharesOutstanding)),
   };
   // A good year raises the bar for the next one.
   const lift = s.quarter ? clamp(((s.board?.confidence ?? 0) - RAISED.from) / (100 - RAISED.from), 0, 1) : 0;
   const up: Read = { sales: RAISED.sales * lift, margin: RAISED.margin * lift, eps: RAISED.eps * lift * base.eps, debt: -RAISED.debt * lift, cash: RAISED.cash * lift * base.cash };
-  const focus = hiredFor(s);
   return (['sales', 'margin', 'eps', moneyGoal(s)] as GoalId[]).map((id) => {
     const ask = asks[id] ?? 'agree';
     const usual = tidy(id, base[id]);
@@ -310,8 +314,8 @@ function newProbation(s: Session, worst: GoalId): Probation {
   const last = { margin: marginOf(ago), eps: epsOf(ago) };
   // Halfway from the plan to what they would like, but never far above the plan: hard for a company still sliding, fair for one that acts.
   const between = (plain: number, want: number, below: number, above: number) => clamp(0.5 * (plain + want), plain - below, plain + above);
-  const again = (s.board?.probations ?? 0) > 0;
-  const k = again ? { low: -0.5, high: 6 } : { low: 2.2, high: 0 };
+  const hard = (s.board?.probations ?? 0) > 0 || !!strictOf(s);
+  const k = hard ? { low: -0.5, high: 6 } : { low: 2.2, high: 0 };
   const size = Math.max(0.2, Math.abs(p.eps));
   const cash = Math.max(60, Math.abs(p.cash));
   const aim: Read = {

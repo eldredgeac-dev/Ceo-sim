@@ -3,6 +3,17 @@
 Newest first. Alex's words stay as he said them; the fix list under them is Claude's reading.
 Tick an item when it's merged, with the PR number. Don't delete old entries.
 
+## 2026-12-30: rivals should feel a slump too
+
+> Make rivals feel a market slump as much as my own company does, to bring the link between careful play's and autopilot's results from 0.73 toward 0.6, and bring big-debt firings back to about 15%.
+
+- [x] Rivals feel a slump much as you do.
+      Done: they keep normal debt and enough plants, so a slump costs them margin as well.
+- [x] The link is nearer 0.6.
+      Nearly: 0.63 (was 0.73), and 0.66 on fresh companies (was 0.80).
+- [x] Careful play is fired in about 15% of big-debt games.
+      Done: 13% and 18% on two sets of 40 companies (was 5%).
+
 ## 2026-12-30: the company I'm dealt still matters too much
 
 > Make the company I'm dealt matter less: bring the link between careful play's and autopilot's results from 0.79 down toward 0.6, without making careful play win more often.

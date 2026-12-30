@@ -10,7 +10,7 @@ import { industrialCompany, defaultEngineParams, defaultStreetParams } from '../
 import { generateShockPath } from '../engine/macro';
 import { averageOf, performance, pointsOf, standingParts, type Performance } from '../engine/standing';
 import { splitPrice } from '../engine/attribution';
-import { clamp, mean, netDebt, ttmAdjustedEps, ttmEbitda } from '../engine/metrics';
+import { clamp, mean, minOperatingCash, netDebt, ttmAdjustedEps, ttmEbitda } from '../engine/metrics';
 import { DEFAULT_SANDBAG, createCompany, playQuarter, reportQuarter } from '../engine/sim';
 import { Rng } from '../engine/rng';
 import type { CompanyConfig, CompanyState, Decisions, EventKind, MacroRegime, QuarterShocks, UnitShock } from '../engine/types';
@@ -27,7 +27,7 @@ export interface RivalSpec {
   /** Annual revenue by unit id. */
   revenue: Record<string, number>;
   marginShift: number;
-  /** Debt as a multiple of the player's, scaled by size. */
+  /** Debt as a multiple of the player's, scaled by size. Also the net debt it keeps, in turns of EBITDA. */
   leverage: number;
   blurb: string;
   /** Their color on the Street tab. */
@@ -124,6 +124,8 @@ export const RIVAL_PROGRESS = { margin: 0.0002, trend: 0.0001 };
  * Standing still loses ground; good programs and good calls more than make it up.
  */
 export const RIVAL_PRESSURE = 0.0027;
+/** Competition squeezes the rivals too: what each of their units loses a quarter. Less than you, as they set much of the pace. */
+export const RIVAL_SQUEEZE = 0.0008;
 /** Where that settles: the gross margin a business has lost for good once it has been yours for a few years. */
 export const PRESSURE_SETTLED = 10 * RIVAL_PRESSURE;
 
@@ -347,9 +349,26 @@ const repairs = (state: CompanyState): number => {
   const revenue = state.trailing.slice(-4).reduce((a, t) => a + t.revenue, 0);
   return clamp(0.2 * (RESCUE_MARGIN - ttmEbitda(state) / Math.max(1, revenue)), 0, 0.012);
 };
-/** Over a long career cash piles up. Past most of a year's EBITDA in net cash, a rival hands the rest back. */
-const CASH_RICH = 0.75;
-const spareCash = (state: CompanyState): number => clamp(-netDebt(state) - CASH_RICH * Math.max(0, ttmEbitda(state)), 0, 0.03 * state.street.price * state.sharesOutstanding);
+/**
+ * A rival keeps a normal amount of debt, in turns of EBITDA (its `leverage`), and buys back stock with what it doesn't need: a
+ * quarter of the gap each quarter, never more than 3% of the company. A rival that only paid debt down would hardly feel a slump.
+ */
+const spareCash = (r: RivalState): number => {
+  const s = r.state;
+  return clamp(0.25 * (rivalSpec(r.id).leverage * Math.max(0, ttmEbitda(s)) - netDebt(s)), 0, 0.03 * s.street.price * s.sharesOutstanding);
+};
+/**
+ * The plant a rival still has to build this quarter to keep up with its orders ($M). Without it, it ran short in good years and
+ * lost margin, and a slump that took the orders away gave that margin back: it hardly felt the slump.
+ */
+const buildsPlant = (s: CompanyState): number => {
+  const sum = (f: (u: CompanyState['units'][number], c: CompanyConfig['units'][number]) => number) => s.units.reduce((a, u, i) => a + f(u, s.config.units[i]!), 0);
+  const needs = sum((u, c) => 4 * c.capitalIntensity * u.quarterlyRevenue);
+  const planned = sum((u, c) => c.capexRatio * u.quarterlyRevenue);
+  return Math.max(0, needs - s.balance.ppe * (1 - defaultEngineParams.quarterlyDepreciationRate) - planned);
+};
+/** What a rival borrows for its buybacks: only what its cash can't cover. */
+const borrows = (s: CompanyState, buyback: number): number => Math.max(0, buyback - Math.max(0, s.balance.cash - minOperatingCash(s)));
 
 /** Play one quarter for every rival. */
 export function stepRivals(
@@ -383,7 +402,7 @@ export function stepRivals(
     // that builds to a plateau (margin drift decays, so it settles near step / (1 - persistence)).
     const shocks: Record<string, UnitShock> = {};
     const repair = repairs(r.state);
-    for (const u of r.state.units) shocks[u.id] = { margin: RIVAL_PROGRESS.margin + repair, trend: RIVAL_PROGRESS.trend, volume: markets.units[u.id]?.seen ?? 0 };
+    for (const u of r.state.units) shocks[u.id] = { margin: RIVAL_PROGRESS.margin - RIVAL_SQUEEZE + repair, trend: RIVAL_PROGRESS.trend, volume: markets.units[u.id]?.seen ?? 0 };
     const acquisitions: { unitId: string; price: number; annualRevenue: number }[] = [];
     let debt = 0;
     for (const e of effects) {
@@ -398,14 +417,15 @@ export function stepRivals(
         debt += e.acquisition.price;
       }
     }
+    const buyback = spareCash(r);
     const d: Decisions = {
       units,
       costCutProgram: 0,
-      buyback: spareCash(r.state),
-      debtChange: debt,
+      buyback,
+      debtChange: debt + borrows(r.state, buyback),
       dividendPerShare: r.state.dividendPerShare,
       guidanceSandbag: DEFAULT_SANDBAG,
-      extras: { units: shocks, acquisitions },
+      extras: { units: shocks, acquisitions, capex: buildsPlant(r.state) },
       // Rivals pay the industrial norm in stock too: SBC about 0.9% of revenue, about 0.8% dilution a year.
       workforce: {
         sbc: RIVAL_SBC * r.state.units.reduce((a, u) => a + u.quarterlyRevenue, 0),
