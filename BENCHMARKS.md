@@ -285,6 +285,12 @@ These are places where a target departs from the research or the research is not
 
 ## Change log
 
+- The company you're dealt matters less (GAME_DESIGN.md §16): no target changed. The full report and the starting-company check were both run after this pass. **71 of the report's 75
+  checks pass.** Four miss, all narrowly: yearly volatility (15.8%, target 18 to 30%; it was 16.7%), careful play's people plan against never granting stock (wins 49.0%, target 50%), the
+  unit-by-unit review against "invest, then harvest the last two years" (47.0%, target 50%; it was 51.0%), and the rivals' own return (a hair over 10.0%, target at most 10%).
+  No fixed people plan, posture, capital plan, hiring rule or opening R&D answer dominates. The quick balance had flagged a people plan that dominates and buying on the execs' read (−0.9);
+  over 300 games neither holds (0 dominate, and +0.0). Close to the line: quarterly swings (8.2%, target 8%), the miss-and-cut move (−2.6%, target −2.5%) and unit reviews.
+
 - Autopilot loses less (GAME_DESIGN.md §16): no target changed. The COO keeps one slot open instead of two, and a weak CHRO catches pay up at 2% behind. Over 240 fresh games: strong team
   +0.5 points a year, inherited −1.4 (47% of games beat the rivals), weak −6.4, all in range. The Starting companies tables are from after this pass; the full report is from before it.
   The quick balance (40 games) put the people plan and Investor Day just out of range. Replayed over the full report's 300 games they are in: 56.3% and +0.6 points, with the unit review

@@ -1279,6 +1279,8 @@ is luck that hits that company and not its rivals. Above all, one slump costs so
 **Left.**
 - **0.6 is not reached, and this is the price of getting there.** A version with a much weaker economy reached 0.63. But then earnings explained 21% of the stock's moves instead of over 60%, and
   debt-funded buybacks won 73% of games instead of about 58%. Both undo things Alex asked for, so it was dropped. The next step would be rivals that feel a slump as much as your own company does.
+- **Full report: 71 of 75 checks pass, and nothing dominates.** Stocks are a little calmer (15.8% a year, was 16.7%, target 18%). Two simple plans are now about as good as judging case by case:
+  never granting stock (careful play wins 49% against it) and investing in every unit, then harvesting the last two years (47%). Neither is an easy win.
 
 ### Earnings slides and a new look (Dec 2026)
 
