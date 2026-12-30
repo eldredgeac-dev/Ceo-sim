@@ -1305,6 +1305,9 @@ years, and a slump that took the orders away gave it back. Two of the three also
 **Tried and dropped.** Giving rivals your own company's debt, margins and mix of sales: the link was no lower once they had enough plants, and they lost what makes them different. More opening debt on the big-debt
 story: firings hardly moved, and the company mattered more.
 
+**Full balance report:** 72 of 75 checks in range (71 before). The rivals' median return is back in range (9.2% a year, was 10.0%). Careful play beats the rivals by 3.1 points a year (was 2.5) and in 69.5% of games
+(was 62.9%; the limit is 70%). The three misses were there before: daily share price swings are too small, one fixed workforce rule and one fixed plan for the units each do as well as careful play or slightly better.
+
 **Left.** With no market swings at all the link was still 0.54, so most of what is left is the company and its own luck. Autopilot is let go in about half of big-debt games.
 
 ### Earnings slides and a new look (Dec 2026)
