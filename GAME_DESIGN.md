@@ -108,6 +108,8 @@ guidance), and the difference is kept for every quarter of the tenure as revenue
 **The results are earnings slides, then one page on how they were taken** (`game/deck.ts`, `app/src/screens/Deck.tsx`, `Reaction.tsx`).
 You swipe or tap through them, or tap "Skip to summary".
 - **Cover:** one headline, on the company's own logo and colors (`app/src/brand.tsx`).
+- **Five report styles** (`report` in `brand.tsx`, looks in `deck.css`): industrial, tech, shareholder letter, holding company and consumer.
+  Each company wears one. Only the looks differ; every style shows the same facts.
 - **Highlights:** sales, organic growth, adjusted margin, adjusted EPS and free cash flow, against last year and the year's guide.
 - **Sales:** last year to now through volume, price and deals, with the named causes under each bar, and growth by group. Currency isn't
   simulated, so it isn't on the slide.

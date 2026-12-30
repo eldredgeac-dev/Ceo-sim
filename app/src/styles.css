@@ -4104,15 +4104,6 @@ button.rating.idle {
 .logo {
   --b-brand: var(--brand);
 }
-.company-name .logo b,
-.company-name .logo i {
-  font-size: 1em;
-}
-.company-name .logo i {
-  font-size: 0.72em;
-  color: var(--muted);
-}
-
 /* Details on tap */
 .fold {
   background: var(--card);
