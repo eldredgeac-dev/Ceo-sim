@@ -59,6 +59,8 @@ export interface Story {
   /** The fourth goal: about debt, or about cash. */
   money: 'debt' | 'cash';
   board: string;
+  /** A board with little patience left: its confidence in you on day one, and how many turns of debt under today's it asks for. Its first probation asks as much as another board's second. */
+  strict?: { confidence: number; debt: number };
 }
 
 export const STORIES: Story[] = [
@@ -104,7 +106,8 @@ export const STORIES: Story[] = [
     fixable: 0.6,
     focus: 'debt',
     money: 'debt',
-    board: 'Get the debt down. Everything else can wait a year.',
+    board: 'Get the debt down. Everything else can wait a year. We can’t: the last CEO used up our patience.',
+    strict: { confidence: 48, debt: 0.6 },
   },
   {
     id: 'sleepy',
