@@ -1,36 +1,36 @@
 {
  "Quarterly total-return s.d.": {
-  "value": "8.6%",
+  "value": "8.0%",
   "target": "8.0% to 12.0%",
   "ok": true
  },
  "Annualized volatility": {
-  "value": "16.7%",
+  "value": "15.7%",
   "target": "18.0% to 30.0%",
   "ok": false
  },
  "Quarters with a move > 10%": {
-  "value": "25.5%",
+  "value": "22.9%",
   "target": "20.0% to 30.0%",
   "ok": true
  },
  "Worst single quarter": {
-  "value": "-38.7%",
+  "value": "-38.3%",
   "target": ">= -45.0%",
   "ok": true
  },
  "Best single quarter": {
-  "value": "40.7%",
+  "value": "40.1%",
   "target": "<= 50.0%",
   "ok": true
  },
  "Median max drawdown (10 yrs)": {
-  "value": "35.1%",
+  "value": "34.0%",
   "target": "30.0% to 55.0%",
   "ok": true
  },
  "10-yr annualized TSR, p10": {
-  "value": "-1.6%",
+  "value": "-1.9%",
   "target": "-4.0% to 0.0%",
   "ok": true
  },
@@ -40,17 +40,17 @@
   "ok": true
  },
  "10-yr annualized TSR, p90": {
-  "value": "15.1%",
+  "value": "15.0%",
   "target": "13.0% to 18.0%",
   "ok": true
  },
  "Tenures with negative TSR": {
-  "value": "14.5%",
+  "value": "15.0%",
   "target": "10.0% to 25.0%",
   "ok": true
  },
  "EPS beat rate": {
-  "value": "67.1%",
+  "value": "67.8%",
   "target": "65.0% to 80.0%",
   "ok": true
  },
@@ -60,42 +60,42 @@
   "ok": true
  },
  "Earnings-day move on a beat + guidance raise": {
-  "value": "2.0%",
+  "value": "2.1%",
   "target": "1.5% to 2.5%",
   "ok": true
  },
  "Earnings-day move on a miss + guidance cut": {
-  "value": "-2.6%",
+  "value": "-2.5%",
   "target": "-5.0% to -2.5%",
   "ok": true
  },
  "Weight of the guide change vs the EPS surprise (OLS)": {
-  "value": "2.45x",
+  "value": "2.49x",
   "target": "2.00x to 3.00x",
   "ok": true
  },
  "Fundamentals: EPS change, share of 4-quarter stock variance (four strategies)": {
-  "value": "62.6%",
+  "value": "65.4%",
   "target": ">= 60.0%",
   "ok": true
  },
  "Sentiment and luck, share of 4-quarter stock variance (four strategies)": {
-  "value": "3.0%",
+  "value": "2.6%",
   "target": "<= 30.0%",
   "ok": true
  },
  "Fundamentals: EPS change, share of 4-quarter stock variance (deliberate Quick Play)": {
-  "value": "65.0%",
+  "value": "67.2%",
   "target": ">= 60.0%",
   "ok": true
  },
  "Sentiment and luck, share of 4-quarter stock variance (deliberate Quick Play)": {
-  "value": "4.3%",
+  "value": "4.5%",
   "target": "<= 30.0%",
   "ok": true
  },
  "EV/EBITDA, median quarter (sanity check)": {
-  "value": "10.10x",
+  "value": "10.09x",
   "target": "10.00x to 15.00x",
   "ok": true
  },
@@ -120,22 +120,22 @@
   "ok": true
  },
  "Head-to-head win rate, lowest pair": {
-  "value": "34.0%",
+  "value": "32.7%",
   "target": ">= 25.0%",
   "ok": true
  },
  "Head-to-head win rate, highest pair": {
-  "value": "66.0%",
+  "value": "67.3%",
   "target": "<= 75.0%",
   "ok": true
  },
  "Buyback-heavy: tenures >3.5x ND/EBITDA in a recession": {
-  "value": "4.0%",
+  "value": "3.3%",
   "target": "<= 10.0%",
   "ok": true
  },
  "Buyback-heavy legacy TSR beats Passive (exit at yr 10)": {
-  "value": "59.3%",
+  "value": "57.3%",
   "target": "45.0% to 60.0%",
   "ok": true
  },
@@ -150,32 +150,32 @@
   "ok": true
  },
  "Rivals: median 5-year annualized TSR": {
-  "value": "9.1%",
+  "value": "8.7%",
   "target": "7.0% to 10.0%",
   "ok": true
  },
  "Deliberate play: median TSR edge over the rivals": {
-  "value": "+1.2 pts/yr",
+  "value": "+2.5 pts/yr",
   "target": "+2.0 pts/yr to +4.0 pts/yr",
-  "ok": false
+  "ok": true
  },
  "Deliberate play: games that beat the rivals": {
-  "value": "57.5%",
+  "value": "65.0%",
   "target": "60.0% to 70.0%",
-  "ok": false
+  "ok": true
  },
  "Autopilot: median TSR edge over the rivals": {
-  "value": "−0.3 pts/yr",
+  "value": "−0.8 pts/yr",
   "target": "<= +0.0 pts/yr",
   "ok": true
  },
  "Autopilot: games that beat the rivals": {
-  "value": "42.5%",
+  "value": "37.5%",
   "target": "<= 50.0%",
   "ok": true
  },
  "Random play: median TSR edge over the rivals": {
-  "value": "−13.1 pts/yr",
+  "value": "−14.8 pts/yr",
   "target": "<= +0.0 pts/yr",
   "ok": true
  },
@@ -190,22 +190,22 @@
   "ok": true
  },
  "Always guiding the year one way: largest change in mean TSR edge": {
-  "value": "+0.7 pts/yr",
+  "value": "+0.5 pts/yr",
   "target": "<= +1.0 pts/yr",
   "ok": true
  },
  "Careful play: fired within a contract": {
-  "value": "5.0%",
+  "value": "10.0%",
   "target": "<= 10.0%",
   "ok": true
  },
  "Autopilot: fired within a contract": {
-  "value": "15.0%",
+  "value": "17.5%",
   "target": "10.0% to 35.0%",
   "ok": true
  },
  "Poor play (random, last option, random with a weak team): fired within a contract": {
-  "value": "89.2%",
+  "value": "90.8%",
   "target": ">= 50.0%",
   "ok": true
  },
@@ -215,12 +215,12 @@
   "ok": true
  },
  "A different program each time beats rerunning the same one (same seeds)": {
-  "value": "62.5%",
+  "value": "77.5%",
   "target": ">= 55.0%",
   "ok": true
  },
  "About one deal a year against none: mean TSR edge gained": {
-  "value": "+1.9 pts/yr",
+  "value": "+1.8 pts/yr",
   "target": ">= −0.5 pts/yr",
   "ok": true
  },
@@ -230,17 +230,17 @@
   "ok": true
  },
  "Stacking deals against none: mean TSR edge gained": {
-  "value": "−24.4 pts/yr",
+  "value": "−24.1 pts/yr",
   "target": "<= +0.0 pts/yr",
   "ok": true
  },
  "Buying companies on the execs’ read against never: mean TSR edge gained": {
-  "value": "−0.2 pts/yr",
+  "value": "−0.9 pts/yr",
   "target": ">= −0.3 pts/yr",
-  "ok": true
+  "ok": false
  },
  "Buying every company beats never buying (same seeds)": {
-  "value": "20.0%",
+  "value": "22.5%",
   "target": "<= 35.0%",
   "ok": true
  },
@@ -255,29 +255,29 @@
   "ok": true
  },
  "New ventures with a strong team, against none: mean TSR edge gained": {
-  "value": "+1.3 pts/yr",
+  "value": "+1.5 pts/yr",
   "target": ">= +0.5 pts/yr",
   "ok": true
  },
  "New ventures with a weak team, against none: mean TSR edge gained": {
-  "value": "−0.7 pts/yr",
+  "value": "−0.5 pts/yr",
   "target": "<= +0.0 pts/yr",
   "ok": true
  },
  "New ventures with a weak team that times its trials well, against none: mean TSR edge gained": {
-  "value": "+0.8 pts/yr",
+  "value": "+0.3 pts/yr",
   "target": "−1.0 pts/yr to +1.0 pts/yr",
   "ok": true
  },
  "Investor Day: realistic targets over always stretch, mean TSR edge gained": {
-  "value": "+4.0 pts/yr",
+  "value": "+4.1 pts/yr",
   "target": ">= +0.0 pts/yr",
   "ok": true
  },
  "Investor Day: realistic targets over always conservative, mean TSR edge gained": {
-  "value": "−0.1 pts/yr",
+  "value": "+0.8 pts/yr",
   "target": ">= +0.0 pts/yr",
-  "ok": false
+  "ok": true
  },
  "Investor Day: fixed rules that dominate (always stretch, always conservative)": {
   "value": "0",
@@ -300,19 +300,19 @@
   "ok": true
  },
  "Deliberate play: voluntary attrition a year": {
-  "value": "11.8%",
+  "value": "11.7%",
   "target": "8.0% to 16.0%",
   "ok": true
  },
  "Deliberate play: average morale (0–100)": {
-  "value": "66",
+  "value": "67",
   "target": "55 to 75",
   "ok": true
  },
  "Workforce plans: fixed rules that dominate (max equity, cut, pay top, ...)": {
-  "value": "0",
+  "value": "1",
   "target": "<= 0",
-  "ok": true
+  "ok": false
  },
  "Capital plans: fixed rules that dominate (always buy back, never borrow, max leverage, ...)": {
   "value": "0",
@@ -330,7 +330,7 @@
   "ok": true
  },
  "Autopilot with a weak team: mean TSR edge over the rivals": {
-  "value": "−8.3 pts/yr",
+  "value": "−7.7 pts/yr",
   "target": "−7.0 pts/yr to −3.0 pts/yr",
   "ok": false
  },
@@ -345,22 +345,22 @@
   "ok": true
  },
  "Always hiring stars, against developing and hiring: mean TSR edge gained": {
-  "value": "−0.4 pts/yr",
+  "value": "−1.2 pts/yr",
   "target": "<= +0.3 pts/yr",
   "ok": true
  },
  "Always promoting, against developing and hiring: mean TSR edge gained": {
-  "value": "−0.4 pts/yr",
+  "value": "−0.5 pts/yr",
   "target": "<= +0.3 pts/yr",
   "ok": true
  },
  "Upgrading the weak seats beats keeping the team (same seeds)": {
-  "value": "75.0%",
+  "value": "65.0%",
   "target": "55.0% to 85.0%",
   "ok": true
  },
  "Deliberate plan vs each fixed workforce rule (lowest same-seed win rate)": {
-  "value": "47.5%",
+  "value": "27.5%",
   "target": ">= 50.0%",
   "ok": false
  },
