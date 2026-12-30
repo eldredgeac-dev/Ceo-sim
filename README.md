@@ -12,7 +12,7 @@ A ten-year CEO career that starts at Minnesota Coatings & Adhesives, against thr
 4. **The results, as slides** (`game/deck.ts`, `app/src/screens/Deck.tsx`): cover, highlights, sales, margin and EPS by your choices, one slide per group, cash, and the year against the guide and the board's goals. Skip them, or reopen any past deck from the Company tab.
 5. **How they took it** (`app/src/screens/Reaction.tsx`): the stock as EPS × P/E (`engine/attribution.ts`) and why, your P/E against the rivals', analysts who changed their rating, and the board's confidence in you. Low confidence brings a warning, then probation, then the sack.
 
-The briefing leads with the two or three decisions that matter most (`game/priorities.ts`, `app/src/components/DecisionList.tsx`); the rest show your team's pick. Each company's logo and colors are in `app/src/brand.tsx`.
+The briefing leads with the two or three decisions that matter most (`game/priorities.ts`, `app/src/components/DecisionList.tsx`); the rest show your team's pick. Each company's logo, colors and earnings report style are in `app/src/brand.tsx`, and their fonts in `app/src/fonts.ts`.
 
 The detail is on the Company tab: **what drove growth** (`engine/bridge.ts`, `app/src/screens/Bridges.tsx`), with EPS by choice (`game/ledger.ts`, `game/choices.ts`) and by source, and revenue by unit and driver. The bars add up exactly.
 
