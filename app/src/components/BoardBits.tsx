@@ -76,13 +76,14 @@ export function GoalTable({ session: s }: { session: Session }) {
               <td className={r.read === 'ahead' ? 'gain' : r.read === 'behind' ? 'loss' : ''}>{goalText(r.goal.id, r.now)}</td>
               <td>
                 {goalText(r.goal.id, r.bar)}
-                {r.eased ? <span className="small muted">eased</span> : null}
+                {r.eased || r.boosted ? <span className="small muted">{r.eased ? 'eased' : r.goal.id === 'debt' ? 'tightened' : 'raised'}</span> : null}
               </td>
             </tr>
           ))}
         </tbody>
       </table>
       {rows.some((r) => r.eased) ? <p className="small muted">Eased: your rivals are having a bad year too, so the board takes that part off your goals.</p> : null}
+      {rows.some((r) => r.boosted) ? <p className="small muted">Raised: your rivals are having a good year too, so the board adds that part to your goals.</p> : null}
     </div>
   );
 }

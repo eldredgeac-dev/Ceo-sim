@@ -3,7 +3,7 @@ import type { Session } from '../../../game/session';
 import { castOf, expectation, storyOf } from '../../../game/origins';
 import { buAdvice, buStats } from '../../../game/bu';
 import { GOAL_LABEL, goalDraft, goalText } from '../../../game/board';
-import { money, multiple, pct, pctDelta } from '../../../game/format';
+import { midSentence, money, multiple, pct, pctDelta } from '../../../game/format';
 import { POSITION, overheadOf, pipelineNow } from '../../../game/unitread';
 import { ttmAdjustedEps, ttmEbitda } from '../../../engine/metrics';
 import { defaultEngineParams as ENGINE } from '../../../data/industrial';
@@ -39,6 +39,9 @@ export function Offer({ session: s, onAccept, onAnother, onBack }: { session: Se
   const units = useMemo(() => buStats(s.state), [s]);
   const goal = useMemo(() => goalDraft(s).find((g) => g.focus), [s]);
   const debt = (s.state.balance.debt - s.state.balance.cash) / ttmEbitda(s.state);
+  // Some companies are getting worse as you arrive, so a goal can sit behind today's figure above: say why.
+  const softer =
+    goal?.id === 'margin' && 100 * goal.aim < parseFloat(cast.margin) - 0.04 ? `below today’s ${cast.margin}` : goal?.id === 'debt' && goal.aim > debt + 0.04 ? `above today’s ${multiple(debt)}` : null;
   const facts: [string, string][] = [
     ['Sales', money(units.reduce((a, u) => a + u.revenue, 0))],
     ['Op. margin', cast.margin],
@@ -81,7 +84,8 @@ export function Offer({ session: s, onAccept, onAnother, onBack }: { session: Se
         <p className="small">
           {goal ? (
             <>
-              First year, above all: <strong>{GOAL_LABEL[goal.id].toLowerCase()} of {goalText(goal.id, goal.aim)}{goal.id === 'debt' ? ' or less' : ''}</strong>.{' '}
+              First year, above all: <strong>{midSentence(GOAL_LABEL[goal.id])} of {goalText(goal.id, goal.aim)}{goal.id === 'debt' ? ' or less' : ''}</strong>.{' '}
+              {softer ? `That is ${softer}: they expect it to get worse before you turn it. ` : null}
             </>
           ) : null}
           {expectation(origin)}

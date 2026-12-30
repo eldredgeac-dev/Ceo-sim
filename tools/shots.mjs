@@ -283,11 +283,11 @@ try {
         await tab('Briefing');
       }
       await snap('career-end');
-      // Game 6 on autopilot: a warning, probation, and the sack, with each briefing after it.
-      await open(6);
+      // Game 16 on autopilot: a warning, probation, and the sack, with each briefing after it.
+      await open(16);
       const met = new Set();
       while (!met.has('fired')) {
-        if (await page.getByTestId('career-score').count()) throw new Error('Game 6 no longer gets fired: pick another seed.');
+        if (await page.getByTestId('career-score').count()) throw new Error('Game 16 no longer gets fired: pick another seed.');
         await tap('close-quarter');
         await tap('deck-skip');
         const head = await page.getByTestId('board-head').textContent();

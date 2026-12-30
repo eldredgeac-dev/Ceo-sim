@@ -37,7 +37,7 @@ const find = (fits: (s: Session) => boolean): Session => {
 
 describe('a ten-year career', () => {
   it('runs forty quarters over contracts that end after years 4, 7 and 10', () => {
-    let s = newCareer(9);
+    let s = newCareer(20);
     const ends: number[] = [];
     while (s.quarter < CAREER_QUARTERS && s.phase !== 'ended') {
       s = report(s);

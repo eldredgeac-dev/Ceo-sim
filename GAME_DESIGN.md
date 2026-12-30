@@ -223,7 +223,8 @@ Every game is a ten-year career (`game/career.ts`, `app/src/screens/Career.tsx`)
     the last year, your stock against the rivals over two years (at about half its old weight), and misses against the Street or your own guide. The page lists each reason in points, and they add up to the move.
     Your first four quarters count half.
   - **Cutting your guide** costs 2 points the first time in a year and 1 after that, so owning up never costs more than a miss (4 to 8).
-  - **Bad times are forgiven.** What the rivals lost against last year comes off your goals, and off a probation target. The page says "eased".
+  - **Bad times are forgiven.** What the rivals lost against last year comes off your goals, and off a probation target. The page says "eased". Good times are not yours either: what the rivals gained
+    beyond an ordinary year goes onto your yearly goals ("raised"), though not onto your guide or a probation target.
   - **Warning, probation, fired.** Below 35 you get a warning. If you are still there next quarter, you are on probation: one number to hit over
     two quarters. Hit it and you are safe again. Miss it with confidence still under 35 and you are fired. Miss it with confidence back over 35 and you get more time. A second probation asks for more. There is one warning per job.
   - **Contracts.** When one is up, 40 or more renews it.
@@ -307,7 +308,7 @@ Still to come: market share per unit.
   |---|---|---|---|---|
   | Invest | +25% / +20% / +10% | +4.0 pts emerging, +3.2 growth, +0.2 mature, −0.4 declining | none while it grows, −0.6 pt mature, −1.0 declining (spare capacity) | Costs EPS for years |
   | Maintain | as ordered | none | none | |
-  | Harvest | −28% / −24% / −12% | −6.0 pts emerging, −5.0 growth, −3.0 mature, −0.4 declining | +1.0 pt declining, +0.2 mature, −0.8 growth, −1.0 emerging | Small morale and quality cost |
+  | Harvest | −28% / −24% / −12% | −6.0 pts emerging, −5.0 growth, −3.0 mature, −1.2 declining | +0.5 pt declining, none mature, −0.8 growth, −1.0 emerging | Small morale and quality cost |
   | Fix | as ordered | −0.6 pts | +0.3 pt, more the weaker the margin; no further gain after two years | 2.8% of sales charged up front, 1.6% of sales in program costs for a year |
   | Exit | as ordered | none | none | Sell, spin off or list part (§7.4). Until you pick one, it runs as on Maintain |
 
@@ -484,7 +485,7 @@ gains on sales, restructuring, legal charges and write-offs. The bridge from GAA
   year of them. Hidden problems surface after three quarters. After five, the auditors test the price: if you paid over 10%
   more than it turned out to be worth, you write off the difference and lose credibility.
 - **Investor Day targets** are restated for what you buy or sell, except the debt target: debt is your own choice.
-- **Bolt-on programs** stay as the small, steady way to buy. The old "acquisition target" card is gone.
+- **Bolt-on programs** stay as the small, steady way to buy. They pay 1.6 times sales, down from 2: with shared swings the old price only paid off half the time. The old "acquisition target" card is gone.
 - **Not built:** a bought company as a new unit of its own, and rivals bidding against you by name.
 
 ### 7.4 Divestitures
@@ -501,7 +502,10 @@ Stranded costs remain after a divestiture unless you cut G&A to match.
   goes to the public for cash; you keep control, and can sell or spin off the rest later.
 - **Stranded overhead** is 2.5% of the unit's sales a year. Cutting 90% of it costs 1.25 years of it, and morale. What you
   leave can be cut at a later review.
-- **Conglomerate discount:** 7% in good times, much smaller in a recession. Fewer units win part of it back.
+- **Prices are a gamble.** A buyer pays from 8% under the Street's value to 22% over it in ordinary times, less in a recession, and the
+  CFO's range shows which. New stock from a spin-off opens about 20% under what the unit is worth, give or take 10%, because holders who
+  never chose it sell, and splitting costs 4% of the unit's sales.
+- **Conglomerate discount:** 4% in good times, much smaller in a recession. Fewer units win part of it back.
 - The last unit can't leave, and only one can be part-listed at a time. A unit that left takes its people and programs along.
 
 ## 8. CEO skills (carry across your career)
@@ -704,6 +708,9 @@ you see include it. Replays are exact.
 - **EPS quality:** the Street splits each year's adjusted EPS growth into operations and financial engineering (§5.2). From 40%
   engineered it starts to discount, fully by 75%: 5% growth that is all buybacks and tax costs half a turn. It shows as
   "Low-quality EPS" in "What moved the stock" and on the Street tab, and once half the growth is engineered an analyst asks about it.
+- **Shared swings (`marketVol`, `economySwing`):** each quarter the market's mood moves, and it fades by 15% a quarter. The same mood moves the P/E of
+  you and every rival, and customers' orders follow it over the next year (more for units that feel the economy most). So a slump first costs you
+  P/E, then sales and EPS, and the reaction page says how much of it your rivals shared. Luck of your own stays small.
 - **Macro cycle and rates:** a hidden expansion → late → recession → recovery cycle, with some soft landings. Most 5-year tenures see a slowdown or a recession. The Fed steps toward a target rate for each phase, up and down. Rates drive borrowing costs, multiples and bank interest income.
 - **Capital allocation (as built, build 2; `game/allocation.ts`, `app/src/screens/Capital.tsx`):** where the cash goes is one yearly screen, and
   the center of the financial game.
@@ -741,8 +748,9 @@ you see include it. Replays are exact.
     bond and its due date, and the dividend.
   - Games saved before M5 keep all their debt floating, so they play on as they were.
 - **Heavy debt (as built, `nextPricedLeverage` in `engine/street.ts`, `debtGrowthDrag` in `engine/accounting.ts`):** past 1.75x net
-  debt/EBITDA the multiple falls, and rivals with cash out-invest you: 2.5% less growth a year for each turn above, in expansions and
-  recoveries. The Street is slow to notice new debt (2% of the gap a quarter) and slow to forgive it, so much of the bill lands on the
+  debt/EBITDA the multiple falls. Past 1.25x, rivals with cash out-invest you: 1.5% less growth a year for each turn above, in expansions and
+  recoveries. **In a market slump investors run from debt first** (`slumpFear`): past 1x, each turn costs 0.4 of a turn of EV/EBITDA when the
+  market is 10% under its usual level, and it comes back with the market. The Street is slow to notice new debt (2% of the gap a quarter) and slow to forgive it, so much of the bill lands on the
   next CEO. Anything past 3.5x is priced at once. Lenders block buybacks above 2.4x.
 - **Activists:** appear when the stock lags and cash sits idle. They push for spin-offs, buybacks or board seats. Proxy fights are a mini-game.
 - **Inbound takeover bids:** accept, reject or find a white knight.
@@ -1191,8 +1199,35 @@ weighs what your choices added and raises goals after good years (§4). First co
   between good and bad choices than "careful +2 to 4, autopilot slightly losing" allows, or companies that are more alike.
 - **Year 1 is still bad** on cut to the bone, the fallen star and the big deal (−12 to −28 points), then turns. On fresh companies the rest run from −10 to +7.
 - **Careful play is almost never fired now** (2%), below the 5% floor meant to stop any story being a free win.
-- **The stock is much calmer** than real ones: 7% volatility a year, from 16%. Nineteen checks in the balance report miss their targets, mostly for that reason (BENCHMARKS.md).
-- **Small edges win more reliably** without the noise: buying back stock with debt, selling Consumer early at the standard company, and Harvest everywhere (best in 27% of starts, from 12%).
+- ~~The stock is much calmer than real ones.~~ Fixed by the next pass.
+- ~~Small edges win more reliably without the noise.~~ Fixed by the next pass.
+
+### Swings everyone shares (Dec 2026)
+
+**What changed.** The market now has moods again, and you and your rivals get the same one (§10). Stocks move first and orders follow, so a slump also costs sales.
+A slump hits companies with debt harder. The board raises yearly goals when the rivals have a good year too, or a boom would make every goal easy.
+
+| | Target | Before | Now |
+|---|---|---|---|
+| Typical quarterly move of the stock | 8–12% | 3.7% | 8.6% |
+| Quarters that move more than 10% | 20–30% | 2% | 26% |
+| Debt-funded buybacks beat doing nothing | 45–60% of games | 85% | 59% |
+| Selling Consumer in Year 2 beats keeping it | about half | 64–69% | 50% |
+| Spinning Consumer off beats keeping it | about half | 84% | 48% |
+| Harvest everywhere is the best plan | at most 33% of starts | 27% | 13% |
+
+**How the three easy wins went.**
+- **Debt-funded buybacks:** debt slows growth from 1.25 times EBITDA, and a slump takes more off the P/E of a company that owes a lot.
+- **Selling Consumer early:** bids now run from poor to good, spun-off stock is sold at first, separating costs twice as much, and being a conglomerate costs 4% instead of 7%.
+- **Harvest everywhere:** a group you harvest shrinks faster, and a mature one gains no extra margin.
+
+**Left.**
+- **Your company still matters a lot:** careful play's and autopilot's edges over the rivals correlate at 0.76, against a target of 0.6. (This is measured on the edge now;
+  returns themselves correlate at 0.92, because everyone shares the market.)
+- **Debt-funded buybacks** sit at the top of their range.
+- **Buying companies** on the execs' read costs about 0.5 points a year in the quick balance (40 games; the target allows 0.3).
+- **The full balance report hasn't been run on this.** The first three rows are the quick balance, the rest are separate probes. The full report takes over 2 hours now, not 20 to 30 minutes.
+- **The founder story** still trails its rivals under careful play.
 
 ### Earnings slides and a new look (Dec 2026)
 
@@ -1200,7 +1235,7 @@ weighs what your choices added and raises goals after good years (§4). First co
   The Street, Company and Strategy screens open with the main point and keep the rest a tap away. Rules and balance are the same: three
   simulated careers end on the same share price and sales as before.
 - **Left:** a deck is 8 or 9 slides with three groups, one more when a venture has news. On a short phone the earnings slide can scroll.
-- **Left:** a first-year board goal can sit a hair under today's figure on the job offer, which reads oddly beside "Show us it can make money".
+- ~~A first-year board goal can sit a hair under today's figure on the job offer.~~ The offer now says so, and why.
 
 ## 17. Open questions
 - Working title: *The Street*, *Beat & Raise* or *Consensus*?

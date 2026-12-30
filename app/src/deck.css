@@ -432,7 +432,7 @@
 .slide summary > span:first-child:not(.earn-text)::after {
   content: ' ▾';
 }
-.sum {
+p.sum {
   display: flex;
   justify-content: space-between;
   gap: 8px;

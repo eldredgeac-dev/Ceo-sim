@@ -209,6 +209,8 @@ export function evMultiple(v: ValuationInputs, sp: StreetParams): number {
   const fear = 1 + (sp.recessionLeverageMultiplier - 1) * stress;
   m -= fear * sp.leveragePenaltySlope * Math.max(0, v.leverage - sp.leveragePenaltyStart);
   m -= fear * sp.distressSlope * Math.max(0, v.leverage - sp.distressStart);
+  // In a market slump investors run from debt first, and it comes back with the market.
+  m -= sp.slumpFear * Math.max(0, -v.marketFactor) * Math.max(0, v.leverage - sp.slumpFearStart);
   m -= sp.sandbagPenalty * Math.max(0, v.avgSurprise - sp.sandbagTolerance);
   m -= sp.credibilityDiscountSlope * Math.max(0, sp.credibilityDiscountStart - v.credibility);
   // The parts: a dollar of EBITDA earned in a faster-growing, richer-margin unit is worth more turns.

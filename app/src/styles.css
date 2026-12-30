@@ -1725,6 +1725,7 @@ tr.is-init td:first-child {
 }
 .fall .bar-row .lbl {
   width: 104px;
+  white-space: normal;
   line-height: 1.15;
 }
 .fall .bar-row strong {

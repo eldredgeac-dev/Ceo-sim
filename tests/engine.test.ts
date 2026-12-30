@@ -143,7 +143,7 @@ describe('heavy debt slows growth in calm years', () => {
     expect(debtGrowthDrag(P.debtDragStart, 'expansion', P)).toBeCloseTo(0, 9);
     expect(debtGrowthDrag(3, 'late', P)).toBe(0);
     expect(debtGrowthDrag(3, 'recession', P)).toBe(0);
-    expect(debtGrowthDrag(2.75, 'recovery', P)).toBeCloseTo(-P.debtDrag, 9);
+    expect(debtGrowthDrag(P.debtDragStart + 1, 'recovery', P)).toBeCloseTo(-P.debtDrag, 9);
   });
 
   it('shows up as lost revenue', () => {
@@ -156,12 +156,14 @@ describe('heavy debt slows growth in calm years', () => {
 });
 
 describe('legacy window after a CEO exit', () => {
-  it('makes heavy buybacks worth little to the next CEO', () => {
+  it('makes heavy buybacks close to a coin flip for the next CEO', () => {
     const legacy = (decide: typeof passive.decide, seed: number) =>
       summarize(runGame(industrialCompany, decide, seed, 52, P, SP, { exitQuarter: 40, successor: passive.decide }), 40).legacy!.tsr;
-    // The advantage is what it always was, about 2 points a year. With less luck about it comes more often: about 83% of games, over the
-    // 45 to 60% BENCHMARKS.md asks for (GAME_DESIGN.md §16), so this holds its size.
     const gaps = Array.from({ length: 400 }, (_, i) => legacy(buybackHeavy.decide, i + 1) - legacy(passive.decide, i + 1)).sort((x, y) => x - y);
+    // BENCHMARKS.md asks for 45 to 60% over 1,000 games; the margin covers this smaller sample.
+    const wins = gaps.filter((x) => x > 0).length / 400;
+    expect(wins).toBeGreaterThan(0.42);
+    expect(wins).toBeLessThan(0.63);
     expect(gaps[200]!).toBeLessThan(0.03);
     expect(gaps[200]!).toBeGreaterThan(-0.01);
   }, 90_000);

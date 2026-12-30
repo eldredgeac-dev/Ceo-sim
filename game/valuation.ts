@@ -10,6 +10,7 @@ import type { CompanyState, ValuationInputs } from '../engine/types';
 import { roundToSum } from './bridges';
 import { rivalSpec } from './rivals';
 import { STREET, type Session } from './session';
+import { midSentence } from './format';
 
 /** Trailing EPS counting only what the company still owns: the P/E a buyer of the stock sees. */
 const epsOf = (s: CompanyState) => restatedEps(s);
@@ -152,7 +153,7 @@ function gapStory(gap: number, parts: GapPart[]): string {
   const head = Math.abs(gap) < 0.25 ? 'Your P/E is about level with your rivals’.' : `Your P/E is ${turns(gap)} ${side > 0 ? 'above' : 'below'} your rivals’`;
   if (Math.abs(gap) < 0.25) {
     const [up, down] = [by(1)[0], by(-1)[0]];
-    return up && down ? `${head} ${up.label} helps (${signed(up)}) and ${down.label.toLowerCase()} hurts (${signed(down)}).` : head;
+    return up && down ? `${head} ${up.label} helps (${signed(up)}) and ${midSentence(down.label)} hurts (${signed(down)}).` : head;
   }
   const why = lead ? `, ${lead.id !== 'other' && Math.abs(lead.turns) >= Math.abs(gap) / 2 ? 'mostly' : 'partly'} because ${WHY[lead.id][side > 0 ? 0 : 1]} (${signed(lead)})` : '';
   return `${head}${why}.${back ? ` ${back.label} pulls the other way (${signed(back)}).` : ''}`;

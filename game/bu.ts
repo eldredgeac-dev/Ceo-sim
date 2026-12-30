@@ -62,8 +62,8 @@ export const POSTURES: PostureDef[] = [
     rd: 0.72,
     capex: 0.76,
     marketing: 0.88,
-    trend: { emerging: -0.06, growth: -0.05, mature: -0.03, declining: -0.004 },
-    margin: { emerging: -0.01, growth: -0.008, mature: 0.002, declining: 0.01 },
+    trend: { emerging: -0.06, growth: -0.05, mature: -0.03, declining: -0.012 },
+    margin: { emerging: -0.01, growth: -0.008, mature: 0, declining: 0.005 },
   },
   {
     id: 'fix',

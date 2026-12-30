@@ -138,25 +138,25 @@ stock return a year. The **judged edge** is the edge over the rivals less the co
 
 | Metric | Target | Measured |
 |---|---|---|
-| How often one set of postures is the best (160 starts, 64 sets, 4 years) | ≤ 33% | 27% (Harvest everywhere) |
-| Careful play fired within the first contract, all stories | ≤ 10%, and at most half as often as autopilot | 3%, against 10% |
-| Correlation of careful play's and autopilot's returns, same companies | ≤ 0.6 | 0.77, **missed** |
-| At 95 or more confidence when the contract ends | rare | careful 26%, **missed**; autopilot 4% |
-| Careful play fired on the story with the big debt | about 15% | 3%, well under |
-| Careful play fired on any story | ≥ 5%: no free win | 0% to 8%, **missed** |
-| Points a year: right set each time / team's advice / best single plan | advice beats the single plan | 6.0 / 4.9 / 4.4 |
+| How often one set of postures is the best (160 starts, 64 sets, 4 years) | ≤ 33% | 13% (Harvest everywhere) |
+| Careful play fired within the first contract, all stories | ≤ 10%, and at most half as often as autopilot | 5%, against 22% |
+| Correlation of careful play's and autopilot's edges over the rivals, same companies | ≤ 0.6 | 0.76, **missed** (returns: 0.92, as everyone shares the market) |
+| At 95 or more confidence when the contract ends | rare | careful 16%, **missed**; autopilot 4% |
+| Careful play fired on the story with the big debt | about 15% | 10%, a little under |
+| Careful play fired on any story | ≥ 5%: no free win | 0% to 10%, **missed** |
+| Points a year: right set each time / team's advice / best single plan | advice beats the single plan | 5.1 / 4.2 / 3.1 |
 
 | Story | Careful: edge over rivals | Of that, the company | Careful: judged edge | Fired | Autopilot: judged edge | Fired |
 |---|---|---|---|---|---|---|
-| A fallen star | 10.5 | 5.5 | 5.0 | 3% | -2.4 | 8% |
-| The deal that went too far | 5.0 | 3.7 | 1.2 | 3% | -4.0 | 10% |
-| A sleepy cash machine | 1.0 | 0.1 | 0.9 | 8% | -4.2 | 10% |
-| All growth, little profit | 5.3 | 1.0 | 4.3 | 0% | -2.1 | 5% |
-| Two companies in one | 3.2 | 1.5 | 1.7 | 3% | -5.2 | 15% |
-| The founder has left the building | -2.5 | -1.3 | -1.3 | 8% | -5.5 | 13% |
-| Cut to the bone | 0.1 | -0.1 | 0.2 | 0% | -4.3 | 5% |
-| Priced for perfection | 0.4 | -0.9 | 1.4 | 0% | -5.8 | 13% |
-| All | 2.9 | 1.2 | 1.7 | 3% | -4.2 | 10% |
+| A fallen star | 10.7 | 4.7 | 6.1 | 0% | -1.6 | 20% |
+| The deal that went too far | 1.7 | 2.7 | -1.1 | 10% | -7.4 | 20% |
+| A sleepy cash machine | 2.5 | -0.2 | 2.7 | 3% | -2.5 | 30% |
+| All growth, little profit | 5.6 | 0.5 | 5.1 | 8% | -0.9 | 23% |
+| Two companies in one | 3.5 | 0.3 | 3.1 | 3% | -3.0 | 20% |
+| The founder has left the building | -2.1 | -1.5 | -0.5 | 8% | -4.8 | 35% |
+| Cut to the bone | 0.4 | -0.9 | 1.2 | 8% | -4.0 | 13% |
+| Priced for perfection | 2.4 | -1.1 | 3.6 | 3% | -4.1 | 18% |
+| All | 3.1 | 0.6 | 2.5 | 5% | -3.5 | 22% |
 
 This table is 40 contracts a story and player, so a story's fired share is only good to about ±5 points.
 
@@ -173,7 +173,7 @@ checks the ones marked *tested*. Section numbers are those of `research/gemini-b
 | Buyer's stock on an all-cash deal | +0.4% | +0.6% median for the payment, +0.3% to +1.1% (*tested*) |
 | Buyer's stock on an all-stock deal | −1.5%, to −4% | −2.5% median for the payment, −1.1% to −4.8% by credibility (*tested*) |
 | Deals that end badly for the buyer | 70–90% | buying everything loses in 78% of games |
-| Conglomerate discount | 5–10%, up to 65% smaller in recessions | 7%, 65% smaller |
+| Conglomerate discount | 5–10%, up to 65% smaller in recessions | 4%, 65% smaller |
 | Spun-off company, first year | median +4.9%, mean +29.5% | median +5%, long tail (news only) |
 
 ## Strategy depth
@@ -284,6 +284,10 @@ These are places where a target departs from the research or the research is not
    (65%) and doesn't chase boom-period rates (82–85%).
 
 ## Change log
+
+- Swings everyone shares (GAME_DESIGN.md §16): no target changed. The stock is back inside most real-world ranges in the quick balance (150 games): 8.6% a quarter,
+  35% median worst fall, 15% losing tenures, 67% beats. Yearly volatility is just under, at 16.7%. **The tables above, except Starting companies, are still from the
+  full report before this pass**, which hasn't been rerun.
 
 - Decisions over luck (GAME_DESIGN.md §16): careful play's fired target is now 10%, and the starting companies have targets for the correlation and for 95+
   confidence. **No other target changed, and 19 checks in the full report now miss (5 before).** Alex asked for less luck, so the stock is far calmer than the real-world

@@ -64,9 +64,13 @@ if (process.argv.includes('--part')) {
   // Is it the player or the company? The same companies, both players.
   const [c, a] = [parts.flatMap((p) => p.careful), parts.flatMap((p) => p.auto)];
   const other = new Map(a.map((r) => [r.seed, r]));
-  const pairs = c.map((r) => [r.total, other.get(r.seed)!.total] as const);
-  const [mc, ma] = [mean(pairs.map((p) => p[0])), mean(pairs.map((p) => p[1]))];
-  const cov = (i: 0 | 1, j: 0 | 1) => mean(pairs.map((p) => (p[i] - (i ? ma : mc)) * (p[j] - (j ? ma : mc))));
+  /** How alike the two players' results are on the same companies: 1 = the company decides everything. */
+  const alike = (f: (r: ContractResult) => number) => {
+    const pairs = c.map((r) => [f(r), f(other.get(r.seed)!)] as const);
+    const [mc, ma] = [mean(pairs.map((p) => p[0])), mean(pairs.map((p) => p[1]))];
+    const cov = (i: 0 | 1, j: 0 | 1) => mean(pairs.map((p) => (p[i] - (i ? ma : mc)) * (p[j] - (j ? ma : mc))));
+    return (cov(0, 1) / Math.sqrt(cov(0, 0) * cov(1, 1))).toFixed(2);
+  };
   const high = (rs: ContractResult[]) => `${Math.round(100 * mean(rs.map((r) => Number(r.confidence >= 95))))}%`;
-  console.log(`\nCorrelation of careful play's and autopilot's returns: ${(cov(0, 1) / Math.sqrt(cov(0, 0) * cov(1, 1))).toFixed(2)}. Confidence of 95 or more at the end: ${high(c)} and ${high(a)}.`);
+  console.log(`\nCorrelation of careful play's and autopilot's edges over the rivals: ${alike((r) => r.raw)}, and of their returns, market swings and all: ${alike((r) => r.total)}. Confidence of 95 or more at the end: ${high(c)} and ${high(a)}.`);
 }

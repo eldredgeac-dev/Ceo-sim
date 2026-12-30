@@ -2,8 +2,8 @@
 
 export function money(m: number): string {
   const a = Math.abs(m);
-  const sign = m < 0 ? '−' : '';
-  if (a >= 1000) return `${sign}$${(a / 1000).toFixed(a >= 10000 ? 1 : 2).replace(/\.?0+$/, '')}B`;
+  const sign = m <= -0.5 ? '−' : '';
+  if (a >= 999.5) return `${sign}$${(a / 1000).toFixed(a >= 10000 ? 1 : 2).replace(/\.?0+$/, '')}B`;
   return `${sign}$${Math.round(a)}M`;
 }
 
@@ -38,7 +38,15 @@ export function points(x: number): string {
 }
 
 export function pct(x: number, digits = 0): string {
-  return `${(x * 100).toFixed(digits).replace(/^-/, '−')}%`;
+  const v = (x * 100).toFixed(digits);
+  // A hair under zero rounds to "-0.0": show it as plain zero.
+  return `${Number(v) === 0 ? v.replace('-', '') : v.replace('-', '−')}%`;
+}
+
+/** A stretch of a contract: "1 quarter", "7 quarters", "2 years". */
+export function span(quarters: number): string {
+  if (quarters % 4) return `${quarters} quarter${quarters === 1 ? '' : 's'}`;
+  return quarters === 4 ? '1 year' : `${quarters / 4} years`;
 }
 
 export function multiple(x: number): string {

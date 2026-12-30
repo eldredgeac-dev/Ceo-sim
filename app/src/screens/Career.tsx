@@ -21,7 +21,7 @@ import {
   type JobOffer,
 } from '../../../game/career';
 import { ROLE_INFO, firstName } from '../../../game/execs';
-import { dollarsDelta, money, quarterShort, salary } from '../../../game/format';
+import { dollarsDelta, money, quarterShort, salary, span } from '../../../game/format';
 import { rivalSpec } from '../../../game/rivals';
 import { shortOf } from '../../../game/units';
 import { Logo, brandOf } from '../brand';
@@ -29,11 +29,9 @@ import { Icon, Row } from '../components/bits';
 import { WARN_BAR, boardLine, probationText } from '../../../game/board';
 import { GoalTable, Meter, Points } from '../components/BoardBits';
 
-const years = (quarters: number) => (quarters % 4 ? `${quarters} quarters` : quarters === 4 ? '1 year' : `${quarters / 4} years`);
-
 const Terms = ({ c }: { c: Contract }) => (
   <>
-    <Row label="Contract">{years(c.until - c.from)}</Row>
+    <Row label="Contract">{span(c.until - c.from)}</Row>
     <Row label="Salary and bonus">{salary(c.cash)} a year</Row>
     <Row label="Stock, if you see it through">{money(grantValue(c))} at today’s price</Row>
   </>
@@ -93,12 +91,12 @@ export function Board({ session, onStay, onTake, onRetire, onReview }: { session
         <h1 data-testid="board-verdict">{board.fired ? 'You lost your job' : out ? 'The board lets you go' : due ? 'The board wants you to stay' : `${calling} ${offers.length > 1 ? 'want' : 'wants'} you`}</h1>
         <p>
           {board.fired
-            ? `${ticker} ended your contract${board.left > 0 ? ` ${years(board.left)} early` : ''}. You keep the ${Math.round(100 * served(s))}% of your stock you had earned. Being fired takes 10 points off your career score.${offers.length ? ` You can start somewhere else${wait ? ` in the new year, after ${wait === 1 ? 'a quarter' : `${wait} quarters`} out of work` : ''}.` : ' Nobody is calling.'}`
+            ? `${ticker} ended your contract${board.left > 0 ? ` ${span(board.left)} early` : ''}. You keep the ${Math.round(100 * served(s))}% of your stock you had earned. Being fired takes 10 points off your career score.${offers.length ? ` You can start somewhere else${wait ? ` in the new year, after ${wait === 1 ? 'a quarter' : `${wait} quarters`} out of work` : ''}.` : ' Nobody is calling.'}`
             : out
             ? `${board.stage === 'probation' ? 'You are on probation' : `The board’s confidence is ${board.confidence}, and a new contract takes ${RENEW_BAR}`}, so ${ticker} wants someone else. The stock you were granted is still yours.`
             : due
-              ? `They offer you ${years(deal!.until - deal!.from)} more.${offers.length ? ` ${calling} ${offers.length > 1 ? 'are' : 'is'} calling too.` : ''}`
-              : `Your contract at ${ticker} has ${years(board.left)} to run. Walk out and you lose the stock, and a little of your career score.`}
+              ? `They offer you ${span(deal!.until - deal!.from)} more.${offers.length ? ` ${calling} ${offers.length > 1 ? 'are' : 'is'} calling too.` : ''}`
+              : `Your contract at ${ticker} has ${span(board.left)} to run. Walk out and you lose the stock, and a little of your career score.`}
         </p>
 
         {board.fired ? null : (
@@ -117,9 +115,9 @@ export function Board({ session, onStay, onTake, onRetire, onReview }: { session
         {!out ? (
           <section className="panel offer mine" data-testid="stay-offer">
             <h3>Stay at {s.state.config.name}</h3>
-            {deal ? <Terms c={deal} /> : <p className="small muted">Your {salary(s.career!.contract.cash)} a year goes on, and your stock, worth {money(unvested(s))} today, is yours in {years(board.left)}.</p>}
+            {deal ? <Terms c={deal} /> : <p className="small muted">Your {salary(s.career!.contract.cash)} a year goes on, and your stock, worth {money(unvested(s))} today, is yours in {span(board.left)}.</p>}
             <button className="btn btn-primary" onClick={onStay} data-testid="stay">
-              {deal ? `Sign for ${years(deal.until - deal.from)}` : 'Stay'}
+              {deal ? `Sign for ${span(deal.until - deal.from)}` : 'Stay'}
             </button>
           </section>
         ) : null}
@@ -132,7 +130,7 @@ export function Board({ session, onStay, onTake, onRetire, onReview }: { session
 
         {due ? (
           <button className="btn btn-outline" onClick={() => (sure ? onRetire() : setSure(true))} data-testid="retire">
-            {sure ? `Tap again to retire, ${years(left)} early` : `Retire now with a career score of ${careerView(retire(s)).score}`}
+            {sure ? `Tap again to retire, ${span(left)} early` : `Retire now with a career score of ${careerView(retire(s)).score}`}
           </button>
         ) : null}
       </div>
@@ -172,7 +170,7 @@ function Resume({ session }: { session: Session }) {
         <div className="resume-job" key={i} data-testid="resume-job">
           <div className="resume-head">
             <strong>{j.company}</strong>
-            <span className="small muted nowrap">{running && i === v.jobs.length - 1 ? 'Now' : years(j.quarters)}</span>
+            <span className="small muted nowrap">{running && i === v.jobs.length - 1 ? 'Now' : span(j.quarters)}</span>
           </div>
           <div className="small">
             {j.quarters ? `${jobLine(j)}. ` : 'Just started. '}
@@ -208,7 +206,7 @@ export function CareerPage({ session, onBack }: { session: Session; onBack: () =
       <div className="page board">
         <h1>{s.quarter === c.contract.from && !s.board!.log.length ? 'You just signed' : boardLine(s.board!)}</h1>
         <p>
-          Your contract ends in {years(board.left)}. {s.quarter + board.left >= lengthOf(s) ? 'It is your last: after it you retire.' : `Then the board renews you if its confidence is ${RENEW_BAR} or more.`} It can fire you sooner: a warning under {WARN_BAR}, then probation, then out.
+          Your contract ends in {span(board.left)}. {s.quarter + board.left >= lengthOf(s) ? 'It is your last: after it you retire.' : `Then the board renews you if its confidence is ${RENEW_BAR} or more.`} It can fire you sooner: a warning under {WARN_BAR}, then probation, then out.
         </p>
         <section className="panel confidence" aria-label="Board confidence">
           <div className="confidence-head">
@@ -259,7 +257,7 @@ export function CareerEnd({ session, onReview, onNew }: { session: Session; onRe
     <>
       <header className="topbar">
         <div className="name">Your career</div>
-        <div className="when">{years(4 * v.years)}</div>
+        <div className="when">{span(4 * v.years)}</div>
       </header>
       <section className="result">
         <div className="small muted">Career score, out of 100</div>
@@ -296,7 +294,7 @@ export function CareerEnd({ session, onReview, onNew }: { session: Session; onRe
 
 export const contractLine = (s: Session): string => {
   const b = boardView(s)!;
-  return s.quarter === s.career!.contract.from ? `Your contract runs ${years(b.left)}.` : `Your contract ends in ${years(b.left)}.`;
+  return s.quarter === s.career!.contract.from ? `Your contract runs ${span(b.left)}.` : `Your contract ends in ${span(b.left)}.`;
 };
 /** The person who came with you, for the welcome. */
 export const cameAlong = (s: Session): string | null => {

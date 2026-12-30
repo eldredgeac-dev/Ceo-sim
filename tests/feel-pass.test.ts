@@ -38,7 +38,7 @@ describe('1: against the rivals', () => {
     let why = 0;
     for (const s of games.flat()) {
       const v = priceView(s);
-      expect(v.story).toMatch(/^EPS (did nothing|(added|took off) [\d.]+ points): /);
+      expect(v.story).toMatch(/^EPS (did nothing to|added [\d.]+ points to|took [\d.]+ points off) the stock: /);
       expect(v.story).toContain('The P/E ');
       expect(v.story).not.toMatch(/undefined|NaN/);
       const shown = v.peRows.map((r) => points(r.pts));

@@ -142,7 +142,7 @@ export function Scoreboard({ session }: { session: Session }) {
             </div>
           );
         })}
-        <div className="small muted kpi-foot">Trend lines show the last {window.length} quarters.</div>
+        <div className="small muted kpi-foot">{window.length < 2 ? 'Trend lines fill in as quarters go by.' : `Trend lines show the last ${window.length} quarters.`}</div>
       </div>
       <h2>R&amp;D pipeline by stage</h2>
       <div className="panel">

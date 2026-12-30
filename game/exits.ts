@@ -31,7 +31,7 @@ export type ExitPlans = Record<string, ExitPlan>;
 
 export const ROUTES: { id: ExitRoute; label: string; blurb: string }[] = [
   { id: 'sell', label: 'Sell', blurb: 'A buyer pays cash. You pay tax on the gain.' },
-  { id: 'spin', label: 'Spin off', blurb: 'It becomes its own company, and your holders get the stock. No cash, no tax.' },
+  { id: 'spin', label: 'Spin off', blurb: 'It becomes its own company, and your holders get the stock. Many sell it at first. No cash, no tax.' },
   { id: 'ipo', label: 'List part', blurb: 'Sell a slice on the stock market and keep control. Cash in, no tax.' },
 ];
 export const USES: { id: ExitUse; label: string }[] = [
@@ -47,7 +47,13 @@ export const CUT_COST = 1.25;
 export const CUT_SHARE = 0.9;
 /** Bankers and lawyers on a sale; the work of splitting a company in two, as a share of the unit's sales. */
 export const SALE_FEES = 0.015;
-export const SPLIT_COST = 0.02;
+export const SPLIT_COST = 0.04;
+/** What a buyer pays over the Street's value in an ordinary market: the meanest offer, and how much better the best one is. */
+export const BUYER_WORST = -0.08;
+export const BUYER_RANGE = 0.3;
+/** New stock from a spin-off: what the first wave of selling takes off it, and how far luck moves it either way. */
+export const SPIN_SELLING = 0.2;
+export const SPIN_LUCK = 0.1;
 /** The slice sold in a listing, and the discount new stock goes out at, bankers included. */
 export const IPO_SHARE = 0.2;
 export const IPO_DISCOUNT = 0.14;
@@ -99,9 +105,9 @@ export function exitTerms(s: Session, unitId: string): ExitTerms {
     const lo = r(c * (1 - 1.3 * sd), step);
     return [lo, Math.max(lo + step, r(c * (1 + 1.3 * sd), step))];
   };
-  // Buyers pay up for control when credit is easy, and haggle when it isn't.
+  // Buyers pay up for control when credit is easy, and haggle when it isn't. Some turn up only for a bargain.
   const mood = { expansion: 0.03, late: 0, recession: -0.14, recovery: -0.04 }[s.state.regime];
-  const premium = 0.02 + 0.2 * uniformOf(`${key}|buyer`) + mood;
+  const premium = BUYER_WORST + BUYER_RANGE * uniformOf(`${key}|buyer`) + mood;
   const truePrice = value * (1 + premium) * mine;
   const price = span(truePrice, 0.015 + 0.13 * k, z('price'), 10);
   const book = unitBook(s.state, unitId);
@@ -111,8 +117,9 @@ export function exitTerms(s: Session, unitId: string): ExitTerms {
   // It leaves with its share of the debt.
   const all = Math.max(1, ttmEbitda(s.state));
   const debt = r(clamp((netDebt(s.state) * ebitda) / all, 0, 0.8 * s.state.balance.debt));
-  // On its own, without the discount for being part of a group. How the market takes to it is anyone's guess.
-  const alone = value * (1 + conglomerateDiscount(s.state.street.baseMultiple, STREET)) * (1 + 0.06 * clamp(normalOf(`${key}|spin`), -1.8, 1.8));
+  // On its own, without the discount for being part of a group, but holders who never chose it sell it at first.
+  // How the market takes to it is anyone's guess.
+  const alone = value * (1 + conglomerateDiscount(s.state.street.baseMultiple, STREET)) * (1 - SPIN_SELLING + SPIN_LUCK * clamp(normalOf(`${key}|spin`), -1.8, 1.8));
   const trueEach = Math.max(0.05, (alone * mine - debt) / s.state.sharesOutstanding);
   const trueListing = IPO_SHARE * value * (1 - IPO_DISCOUNT) * (1 + 0.05 * clamp(normalOf(`${key}|ipo`), -1.8, 1.8));
   const stranded = STRANDED * revenue;
@@ -249,7 +256,7 @@ export function exitRead(s: Session, unitId: string): ExitRead {
 export function conglomerateNote(s: Session, route: ExitRoute): string {
   const off = pct(conglomerateDiscount(s.state.street.baseMultiple, STREET));
   if (route === 'ipo') return `The Street marks groups of unlike businesses down by about ${off} today. A listing shows what this unit is worth, and wins a little of that back.`;
-  return `The Street marks groups of unlike businesses down by about ${off} today. A simpler company gets part of that back.${route === 'spin' ? ' So does the unit on its own.' : ''}`;
+  return `The Street marks groups of unlike businesses down by about ${off} today. A simpler company gets part of that back.${route === 'spin' ? ' The unit escapes it too, but new stock usually sells off at first.' : ''}`;
 }
 
 /** The CFO on leaving this way, from the unit's own numbers. None of it can be undone. */

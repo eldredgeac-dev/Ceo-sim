@@ -7,7 +7,7 @@ import { BREWING, LEFT_ALONE, troubleOf, WATCH, costText, fixCost, warningText }
 import type { ConsequenceDef } from './consequences';
 import { amt, late, opt, rivalName, setUnitAndRival, unitName, unitShort, view, type EventDef } from './events';
 import { add, later, morale, people, shock, talent, type Fx } from './fx';
-import { money, salary, pct } from './format';
+import { midSentence, money, salary, pct } from './format';
 import { ROLE_INFO, UNHAPPY } from './execs';
 import { shownOvr, shownPotential } from './execs';
 import { gradeOf } from './skills';
@@ -106,7 +106,7 @@ export const PEOPLE_EVENTS: Record<string, EventDef> = {
       return view({
         title: t.title,
         subtitle: 'Someone told you before it was too late.',
-        headline: `Early warning: ${t.title.toLowerCase()}`,
+        headline: `Early warning: ${midSentence(t.title)}`,
         body: `${w.who} asked for ten minutes. “${w.body}” If it goes wrong, it hits in about two quarters.`,
         question: 'What to do about it',
         options: [
