@@ -8,6 +8,9 @@
   color: #1b1d26;
   --muted: #595d6b;
 }
+.deck .num {
+  font-variant-numeric: tabular-nums;
+}
 .deck header,
 .deck footer {
   display: flex;
@@ -45,6 +48,14 @@
   cursor: pointer;
   border-radius: 8px;
 }
+.deck header.header-dark {
+  background: var(--b-deep);
+  max-width: none;
+  padding-inline: max(20px, calc(50vw - 460px));
+}
+.deck header.header-dark button {
+  color: #ffffff;
+}
 .deck button:focus-visible {
   outline: 3px solid var(--b-accent);
 }
@@ -54,7 +65,7 @@
 .deck footer .next {
   min-width: 118px;
   background: var(--b-brand);
-  color: #fff;
+  color: #ffffff;
   font-size: 16px;
 }
 .deck footer > span {
@@ -80,6 +91,7 @@
   scroll-snap-align: start;
   scroll-snap-stop: always;
   overflow-y: auto;
+  overflow-x: hidden;
   padding: 10px max(20px, calc(50vw - 460px)) 20px;
 }
 .slide-name {
@@ -88,21 +100,21 @@
   justify-content: space-between;
   align-items: baseline;
   column-gap: 12px;
-  font-size: 15px;
+  font-size: 14px;
   font-weight: 700;
   color: var(--b-brand);
   border-top: 3px solid var(--b-brand);
   padding-top: 8px;
 }
 .slide-name span {
-  font-size: 13px;
+  font-size: 12.5px;
   font-weight: 400;
   color: var(--muted);
   white-space: nowrap;
 }
 .slide h1 {
-  font-size: 27px;
-  line-height: 1.12;
+  font-size: 26px;
+  line-height: 1.14;
   font-weight: 750;
   font-stretch: 88%;
   letter-spacing: -0.3px;
@@ -116,18 +128,19 @@
 .slide h2 strong {
   margin-left: 4px;
 }
-.serif .slide h1 {
-  font-family: var(--serif);
-  font-weight: 650;
-  font-size: 28px;
-}
 
-/* Logo */
+/* =========================================================================
+   LOGO LOCKUPS (from brand.tsx)
+   ========================================================================= */
 .logo {
   display: inline-flex;
   align-items: center;
-  gap: 0.6em;
-  line-height: 1.05;
+  gap: 0.55em;
+  line-height: 1.02;
+  color: var(--logo-deep, var(--b-brand));
+}
+.logo.on-dark {
+  color: #ffffff;
 }
 .logo svg {
   flex: none;
@@ -137,51 +150,384 @@
   display: block;
   font-style: normal;
 }
-.logo b {
-  color: var(--b-brand);
-}
-.logo.on-dark b,
-.logo.on-dark i {
-  color: #fff;
-}
-.logo.serif b {
-  font-family: var(--serif);
-  font-weight: 650;
-}
-.logo.serif i {
-  font-family: var(--serif);
-  font-style: italic;
-  font-size: 0.86em;
-}
-.logo.wide b {
-  font-weight: 800;
-  font-stretch: 118%;
-  letter-spacing: -0.01em;
-}
-.logo.wide i {
-  font-stretch: 118%;
-  font-size: 0.72em;
+.logo-text {
+  display: flex;
+  flex-direction: column;
 }
 
-/* Cover */
+/* 1. FNWR — Heritage Crest */
+.logo-crest {
+  flex-direction: column;
+  gap: 0.3em;
+  text-align: center;
+}
+.logo-crest b {
+  font-family: 'Playfair Display Variable', var(--serif);
+  font-weight: 700;
+  font-size: 1.12em;
+  letter-spacing: 0.02em;
+}
+.logo-crest i {
+  font-family: 'Cormorant Garamond Variable', var(--serif);
+  font-style: italic;
+  font-weight: 600;
+  font-size: 0.68em;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  opacity: 0.88;
+}
+
+/* 2. BWTX — Optical Aperture Wordmark */
+.logo-aperture {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.22em;
+}
+.logo-aperture b {
+  font-family: 'Space Grotesk Variable', var(--sans);
+  font-weight: 700;
+  font-size: 1.24em;
+  letter-spacing: -0.03em;
+  line-height: 0.95;
+}
+.logo-aperture .logo-rule-row {
+  display: flex;
+  align-items: center;
+  gap: 0.35em;
+}
+.logo-aperture .logo-rule {
+  flex: 1;
+  height: 1.5px;
+  background: currentColor;
+  opacity: 0.35;
+}
+.logo-aperture i {
+  font-family: 'Space Grotesk Variable', var(--sans);
+  font-weight: 500;
+  font-size: 0.48em;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--logo-brand);
+}
+.logo-aperture.on-dark i {
+  color: rgba(255, 255, 255, 0.86);
+}
+
+/* 3. MCAX — Mid-Century Midwest Emblem */
+.logo-emblem .logo-text {
+  border-left: 2px solid color-mix(in srgb, currentColor 28%, transparent);
+  padding-left: 0.55em;
+}
+.logo-emblem b {
+  font-family: 'IBM Plex Sans Variable', var(--sans);
+  font-weight: 700;
+  font-size: 0.96em;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.logo-emblem i {
+  font-family: 'IBM Plex Sans Variable', var(--sans);
+  font-weight: 500;
+  font-size: 0.54em;
+  letter-spacing: 0.03em;
+  margin-top: 0.16em;
+  opacity: 0.85;
+}
+
+/* 4. HLMR — Architectural Monogram */
+.logo-arch b {
+  font-family: 'Cinzel Variable', var(--serif);
+  font-weight: 700;
+  font-size: 1.02em;
+  letter-spacing: 0.12em;
+}
+.logo-arch .logo-bar {
+  width: 100%;
+  height: 1.5px;
+  margin: 0.2em 0 0.16em;
+  background: var(--logo-accent);
+}
+.logo-arch i {
+  font-family: 'IBM Plex Sans Variable', var(--sans);
+  font-weight: 600;
+  font-size: 0.46em;
+  letter-spacing: 0.32em;
+  text-transform: uppercase;
+  opacity: 0.82;
+}
+
+/* 5. CRVN — Kinetic Wing + Divided Wordmark */
+.logo-kinetic {
+  gap: 0.45em;
+}
+.logo-kinetic b {
+  font-family: 'Outfit Variable', var(--sans);
+  font-weight: 700;
+  font-size: 1.04em;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+.logo-kinetic .logo-pipe {
+  width: 1.5px;
+  height: 0.95em;
+  background: currentColor;
+  opacity: 0.32;
+}
+.logo-kinetic i {
+  font-family: 'Outfit Variable', var(--sans);
+  font-weight: 500;
+  font-size: 0.56em;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  opacity: 0.8;
+}
+
+/* 6. SLVN — Pure Typographic Wordmark */
+.logo-wordmark {
+  flex-direction: column;
+  gap: 0.24em;
+  text-align: center;
+}
+.logo-wordmark b {
+  font-family: 'Plus Jakarta Sans Variable', var(--sans);
+  font-weight: 800;
+  font-size: 1.2em;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  padding-left: 0.18em;
+}
+.logo-wordmark .logo-bond {
+  display: flex;
+  align-items: center;
+  gap: 0.28em;
+  width: 100%;
+}
+.logo-wordmark .logo-bond-line {
+  flex: 1;
+  height: 1.5px;
+  background: currentColor;
+  opacity: 0.28;
+}
+.logo-wordmark .logo-bond-accent {
+  width: 1.2em;
+  height: 3px;
+  background: var(--logo-accent);
+}
+.logo-wordmark i {
+  font-family: 'Plus Jakarta Sans Variable', var(--sans);
+  font-weight: 600;
+  font-size: 0.46em;
+  letter-spacing: 0.34em;
+  text-transform: uppercase;
+  padding-left: 0.34em;
+  opacity: 0.84;
+}
+
+/* 7. CSTL — Boxed Merchant-Seal Monogram */
+.logo-seal b {
+  font-family: 'Cormorant Garamond Variable', var(--serif);
+  font-weight: 700;
+  font-size: 1.32em;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  line-height: 0.92;
+}
+.logo-seal i {
+  font-family: var(--sans);
+  font-weight: 600;
+  font-size: 0.46em;
+  letter-spacing: 0.3em;
+  text-transform: uppercase;
+  margin-top: 0.18em;
+  opacity: 0.78;
+}
+
+/* 8. RVGT — Cast-Metal Industrial Nameplate */
+.logo-plate {
+  padding: 0.36em 0.65em 0.36em 0.5em;
+  border: 2px solid var(--logo-brand);
+  border-radius: 3px;
+}
+.logo-plate.on-dark {
+  border-color: rgba(255, 255, 255, 0.45);
+}
+.logo-plate b {
+  font-family: 'Barlow Condensed', var(--sans);
+  font-weight: 800;
+  font-size: 1.18em;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  line-height: 0.94;
+}
+.logo-plate i {
+  font-family: 'IBM Plex Mono', monospace;
+  font-weight: 600;
+  font-size: 0.44em;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  margin-top: 0.14em;
+  color: var(--logo-brand);
+}
+.logo-plate.on-dark i {
+  color: var(--logo-accent);
+}
+
+/* 9. AVHC — Mid-Century Cantilevered Monogram */
+.logo-mono-a {
+  align-items: flex-end;
+}
+.logo-mono-a .logo-text {
+  padding-bottom: 0.08em;
+}
+.logo-mono-a b {
+  font-family: 'Plus Jakarta Sans Variable', var(--sans);
+  font-weight: 800;
+  font-size: 1.1em;
+  letter-spacing: -0.025em;
+}
+.logo-mono-a i {
+  font-family: 'Plus Jakarta Sans Variable', var(--sans);
+  font-weight: 500;
+  font-size: 0.54em;
+  letter-spacing: 0.04em;
+  margin-top: 0.1em;
+  opacity: 0.78;
+}
+
+/* 10. LKMP — Centered Pictorial Emblem */
+.logo-peak {
+  flex-direction: column;
+  gap: 0.28em;
+  text-align: center;
+}
+.logo-peak b {
+  font-family: 'Bitter Variable', var(--serif);
+  font-weight: 700;
+  font-size: 1.02em;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+.logo-peak i {
+  font-family: var(--sans);
+  font-weight: 600;
+  font-size: 0.46em;
+  letter-spacing: 0.28em;
+  text-transform: uppercase;
+  margin-top: 0.1em;
+  opacity: 0.78;
+}
+
+/* 11. VTRL — Monumental Monolith */
+.logo-monolith {
+  flex-direction: column;
+  gap: 0.28em;
+}
+.logo-monolith .logo-top {
+  display: flex;
+  align-items: center;
+  gap: 0.45em;
+}
+.logo-monolith b {
+  font-family: 'Cinzel Variable', var(--serif);
+  font-weight: 700;
+  font-size: 1.12em;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+.logo-monolith .logo-rule {
+  width: 100%;
+  height: 1.5px;
+  background: currentColor;
+  opacity: 0.28;
+}
+.logo-monolith i {
+  font-family: 'IBM Plex Sans Variable', var(--sans);
+  font-weight: 600;
+  font-size: 0.46em;
+  letter-spacing: 0.34em;
+  text-transform: uppercase;
+  opacity: 0.8;
+}
+
+/* 12. OSTR — Technical Reticle */
+.logo-reticle b {
+  font-family: 'Space Grotesk Variable', var(--sans);
+  font-weight: 600;
+  font-size: 1.05em;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+.logo-reticle i {
+  font-family: 'IBM Plex Mono', monospace;
+  font-weight: 500;
+  font-size: 0.46em;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  margin-top: 0.18em;
+  opacity: 0.8;
+}
+
+/* 13. BRWL — Warehouse Stencil Badge */
+.logo-stencil {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0;
+}
+.logo-stencil .logo-top {
+  display: flex;
+  align-items: center;
+  gap: 0.42em;
+  padding: 0.24em 0.56em 0.2em 0.4em;
+  background: var(--logo-deep);
+  color: #ffffff;
+}
+.logo-stencil.on-dark .logo-top {
+  background: #ffffff;
+  color: var(--logo-deep);
+}
+.logo-stencil b {
+  font-family: 'Archivo Black', var(--sans);
+  font-size: 1em;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+.logo-stencil i {
+  font-family: 'Barlow Condensed', var(--sans);
+  font-weight: 800;
+  font-size: 0.48em;
+  letter-spacing: 0.32em;
+  text-transform: uppercase;
+  text-align: center;
+  padding: 0.14em 0.36em;
+  background: var(--logo-accent);
+  color: #1d1208;
+}
+
+.logo-plain b {
+  font-weight: 700;
+}
+
+/* =========================================================================
+   COVER BASE & 5 COVER ARCHITECTURES
+   ========================================================================= */
 .deck.on-cover {
   background: var(--b-deep);
 }
 .deck.on-cover header button,
 .deck.on-cover footer button:not(.next),
 .deck.on-cover footer {
-  color: #fff;
+  color: #ffffff;
 }
 .deck.on-cover footer {
   border-color: rgb(255 255 255 / 0.2);
 }
 .deck.on-cover footer .next {
-  background: #fff;
+  background: #ffffff;
   color: var(--b-deep);
 }
 .is-cover {
   background: var(--b-deep);
-  color: #fff;
+  color: #ffffff;
   position: relative;
   overflow: hidden;
 }
@@ -190,43 +536,355 @@
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  gap: 32px;
+  gap: 24px;
 }
 .cover > :not(.cover-art) {
   position: relative;
 }
 .cover-art {
   position: absolute;
-  width: 560px;
-  height: 560px;
-  right: -190px;
-  top: 96px;
+  width: 520px;
+  height: 520px;
+  right: -180px;
+  top: 84px;
+  pointer-events: none;
+}
+.cover-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.cover-ticker {
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  opacity: 0.8;
 }
 .cover-when {
-  font-size: 16px;
-  padding-top: 12px;
+  font-size: 14px;
+  padding-top: 10px;
   border-top: 3px solid var(--b-accent);
 }
 .cover h1 {
-  font-size: 40px !important;
-  line-height: 1.04;
-  margin: 12px 0 22px;
-}
-.cover-eps {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  font-size: 14px;
-  line-height: 1.35;
-}
-.cover-eps strong {
-  font-size: 40px;
-  font-weight: 750;
-  font-stretch: 80%;
-  line-height: 1;
+  font-size: 34px;
+  line-height: 1.08;
+  margin: 10px 0 18px;
 }
 
-/* Highlights */
+/* Style 1 Cover: Industrial Blue Chip */
+.style-industrial .is-cover {
+  background-image:
+    linear-gradient(rgb(255 255 255 / 0.04) 1px, transparent 1px),
+    linear-gradient(90deg, rgb(255 255 255 / 0.04) 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+.cover-eps-box {
+  background: rgb(255 255 255 / 0.08);
+  border: 1px solid rgb(255 255 255 / 0.18);
+  border-left: 4px solid var(--b-accent);
+  padding: 14px 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+}
+.eps-box-label {
+  display: block;
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--b-accent);
+  font-weight: 700;
+}
+.cover-eps-box strong {
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 38px;
+  line-height: 1.05;
+}
+.eps-box-street {
+  font-size: 13px;
+  line-height: 1.35;
+  text-align: right;
+  color: rgb(255 255 255 / 0.88);
+}
+
+/* Style 2 Cover: Modern Tech */
+.style-tech .is-cover {
+  background: radial-gradient(circle at 85% 20%, var(--b-brand) 0%, var(--b-deep) 68%);
+}
+.cover-tech .cover-hero {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+}
+.cover-pill {
+  display: inline-block;
+  font-size: 12.5px;
+  font-weight: 700;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.14);
+  border: 1px solid var(--b-accent);
+  color: #ffffff;
+}
+.cover-hero-eps {
+  font-family: 'Space Grotesk Variable', var(--sans);
+  font-size: 68px;
+  font-weight: 700;
+  letter-spacing: -0.04em;
+  line-height: 0.96;
+}
+.cover-street {
+  font-size: 14px;
+  color: rgb(255 255 255 / 0.88);
+}
+.cover-tech .cover-when {
+  border-top: 1px solid rgb(255 255 255 / 0.22);
+  color: var(--b-accent);
+  font-weight: 700;
+  text-transform: uppercase;
+  font-size: 12px;
+  letter-spacing: 0.12em;
+}
+.cover-tech h1 {
+  font-family: 'Space Grotesk Variable', var(--sans);
+  font-size: 28px;
+  margin-bottom: 0;
+}
+
+/* Style 3 Cover: Shareholder Letter (Warm Cream Pamphlet) */
+.deck.style-letter.on-cover,
+.style-letter .is-cover {
+  background: var(--b-page);
+  color: var(--b-deep);
+}
+.deck.style-letter.on-cover header button,
+.deck.style-letter.on-cover footer button:not(.next),
+.deck.style-letter.on-cover footer {
+  color: var(--b-deep);
+}
+.deck.style-letter.on-cover footer {
+  border-color: var(--b-line);
+}
+.deck.style-letter.on-cover footer .next {
+  background: var(--b-deep);
+  color: #ffffff;
+}
+.letter-frame {
+  flex: 1;
+  border: 2px solid var(--b-deep);
+  padding: 4px;
+  display: flex;
+  flex-direction: column;
+}
+.letter-inner {
+  flex: 1;
+  border: 1px solid var(--b-accent);
+  padding: 20px 16px 16px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: center;
+  text-align: center;
+  gap: 16px;
+}
+.letter-kicker {
+  font-size: 12px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--b-brand);
+  font-weight: 600;
+}
+.letter-rule {
+  display: block;
+  width: 48px;
+  height: 2px;
+  background: var(--b-accent);
+  margin: 0 auto 12px;
+}
+.cover-letter .cover-when {
+  border-top: 0;
+  padding-top: 0;
+  font-style: italic;
+  color: var(--b-brand);
+}
+.cover-letter h1 {
+  font-family: 'Playfair Display Variable', var(--serif);
+  font-size: 28px;
+  font-weight: 700;
+  margin: 8px 0 0;
+}
+.letter-band {
+  width: 100%;
+  background: var(--b-deep);
+  color: #ffffff;
+  padding: 14px 16px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  text-align: left;
+}
+.letter-band-label {
+  display: block;
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--b-accent);
+}
+.letter-band strong {
+  font-family: 'Playfair Display Variable', var(--serif);
+  font-size: 34px;
+  line-height: 1;
+}
+.letter-band-street {
+  font-size: 13px;
+  text-align: right;
+  color: rgb(255 255 255 / 0.88);
+}
+
+/* Style 4 Cover: Financial Holding Company */
+.style-holding .is-cover {
+  padding-top: 0;
+  padding-bottom: 0;
+  background: var(--b-page);
+  color: var(--b-deep);
+}
+.cover-holding {
+  gap: 0;
+}
+.holding-top {
+  flex: 1;
+  background: var(--b-deep);
+  color: #ffffff;
+  margin-inline: -20px;
+  padding: 20px 20px 24px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 24px;
+  border-bottom: 4px solid var(--b-accent);
+}
+.holding-head .cover-when {
+  border-top: 1px solid color-mix(in srgb, var(--b-accent) 45%, transparent);
+  color: var(--b-accent);
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  font-weight: 600;
+}
+.holding-head h1 {
+  font-family: 'Cormorant Garamond Variable', var(--serif);
+  font-size: 34px;
+  font-weight: 700;
+  margin-bottom: 0;
+}
+.holding-ledger {
+  background: #ffffff;
+  margin-inline: -20px;
+  padding: 18px 20px;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 16px;
+  align-items: center;
+  border-bottom: 1px solid var(--b-line);
+}
+.holding-k {
+  display: block;
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--muted);
+}
+.holding-v {
+  display: block;
+  font-size: 32px;
+  font-weight: 700;
+  color: var(--b-deep);
+  line-height: 1.05;
+}
+.holding-note {
+  display: block;
+  font-size: 13.5px;
+  color: #1b1d26;
+  margin-top: 2px;
+}
+
+/* Style 5 Cover: Bold Consumer Brand */
+.style-consumer .is-cover {
+  padding-top: 0;
+  padding-bottom: 0;
+}
+.cover-consumer {
+  gap: 0;
+}
+.consumer-top {
+  background: var(--b-deep);
+  margin-inline: -20px;
+  padding: 20px 20px 22px;
+  display: flex;
+  justify-content: center;
+}
+.consumer-bot {
+  flex: 1;
+  background: var(--b-brand);
+  margin-inline: -20px;
+  padding: 22px 20px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 20px;
+}
+.consumer-head .cover-when {
+  display: inline-block;
+  border-top: 0;
+  padding: 4px 10px;
+  border-radius: 6px;
+  background: var(--b-deep);
+  color: var(--b-accent);
+  font-size: 12px;
+  font-weight: 700;
+}
+.consumer-head h1 {
+  font-family: 'Bitter Variable', var(--serif);
+  font-size: 30px;
+  margin: 12px 0 0;
+}
+.consumer-ticket {
+  background: #ffffff;
+  color: var(--b-deep);
+  border-radius: 12px;
+  padding: 14px 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.ticket-label {
+  display: block;
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  color: var(--b-brand);
+}
+.consumer-ticket strong {
+  font-size: 40px;
+  font-weight: 800;
+  line-height: 1;
+}
+.ticket-street {
+  font-size: 13px;
+  font-weight: 600;
+  text-align: right;
+  color: var(--b-deep);
+}
+
+/* =========================================================================
+   HIGHLIGHTS, METRICS, GUIDE & TREND
+   ========================================================================= */
 .metrics {
   margin: 0;
 }
@@ -242,12 +900,12 @@
   border-top: 1px solid var(--b-line);
 }
 .metrics dt {
-  font-size: 15px;
+  font-size: 14.5px;
   font-weight: 650;
 }
 .metrics small {
   display: block;
-  font-size: 13px;
+  font-size: 12.5px;
   font-weight: 400;
   color: var(--muted);
   margin-top: 1px;
@@ -259,26 +917,27 @@
 }
 .metrics strong {
   display: block;
-  font-size: 25px;
+  font-size: 24px;
   font-weight: 750;
-  font-stretch: 82%;
+  font-stretch: 84%;
   line-height: 1.1;
 }
 .metrics dd span {
-  font-size: 14px;
+  font-size: 13.5px;
   font-weight: 700;
 }
 .year-guide {
-  background: #fff;
+  background: #ffffff;
   border-radius: 10px;
   padding: 13px 14px;
   margin-top: 16px;
-  font-size: 14px;
+  font-size: 13.5px;
   line-height: 1.4;
+  border: 1px solid var(--b-line);
 }
 .guide-sofar strong {
   font-size: 22px;
-  font-stretch: 82%;
+  font-stretch: 84%;
 }
 .guide-sofar span {
   color: var(--muted);
@@ -286,7 +945,7 @@
 .guide-bar {
   display: flex;
   gap: 2px;
-  height: 28px;
+  height: 26px;
   margin: 6px 0 8px;
   background: var(--b-line);
   border-radius: 4px;
@@ -294,7 +953,7 @@
 }
 .guide-bar i {
   background: var(--b-brand);
-  color: #fff;
+  color: #ffffff;
   font-style: normal;
   font-size: 12px;
   font-weight: 650;
@@ -305,7 +964,135 @@
   overflow: hidden;
 }
 
-/* A business */
+/* Trend chart — visible at 390px and 760px, handles negative/zero/positive */
+.trend {
+  margin: 16px 0 0;
+  background: #ffffff;
+  border: 1px solid var(--b-line);
+  border-radius: 8px;
+  padding: 12px 14px;
+}
+.trend figcaption {
+  font-size: 13.5px;
+  font-weight: 750;
+  margin-bottom: 6px;
+}
+.trend-svg {
+  display: block;
+  width: 100%;
+}
+.trend-zero {
+  stroke: var(--b-line);
+  stroke-width: 1.2;
+}
+.trend-val {
+  font-size: 12px;
+  font-weight: 600;
+  fill: var(--muted);
+}
+.trend-val.loss {
+  fill: var(--loss);
+}
+.trend-lbl {
+  font-size: 12px;
+  fill: var(--muted);
+}
+.trend g.now .trend-val,
+.trend g.now .trend-lbl {
+  fill: var(--b-deep);
+  font-weight: 750;
+}
+.trend g.now .trend-val.loss {
+  fill: var(--loss);
+}
+.trend .col-bar {
+  fill: color-mix(in srgb, var(--b-brand) 35%, var(--b-page));
+}
+.trend g.now .col-bar {
+  fill: var(--b-brand);
+}
+.trend .col-loss {
+  fill: var(--loss);
+}
+.trend-tech .trend-area {
+  fill: color-mix(in srgb, var(--b-brand) 16%, transparent);
+}
+.trend-tech .trend-line {
+  fill: none;
+  stroke: var(--b-brand);
+  stroke-width: 2.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.trend-tech .pt {
+  fill: #ffffff;
+  stroke: var(--b-brand);
+  stroke-width: 2.4;
+}
+.trend-tech g.now .pt {
+  fill: var(--b-brand);
+}
+.trend-tech .pt-loss {
+  fill: var(--loss);
+  stroke: #ffffff;
+  stroke-width: 1.5;
+}
+.trend-letter .stem {
+  stroke: color-mix(in srgb, var(--b-brand) 55%, var(--b-line));
+  stroke-width: 2;
+}
+.trend-letter g.now .stem {
+  stroke: var(--b-brand);
+  stroke-width: 3;
+}
+.trend-letter .stem-loss {
+  stroke: var(--loss);
+  stroke-width: 2.2;
+}
+.trend-letter .dot {
+  fill: color-mix(in srgb, var(--b-brand) 65%, var(--b-line));
+}
+.trend-letter g.now .dot {
+  fill: var(--b-brand);
+  stroke: var(--b-accent);
+  stroke-width: 2;
+}
+.trend-letter .dot-loss {
+  fill: var(--loss);
+}
+
+/* Holding style quarterly strip */
+.holding-strip {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+}
+.holding-strip > div {
+  background: var(--b-page);
+  padding: 6px 4px;
+  text-align: center;
+  border: 1px solid var(--b-line);
+}
+.holding-strip > div.now {
+  background: var(--b-deep);
+  color: #ffffff;
+  border-color: var(--b-deep);
+}
+.holding-strip small {
+  display: block;
+  font-size: 12px;
+  color: var(--muted);
+}
+.holding-strip > div.now small {
+  color: var(--b-accent);
+}
+.holding-strip strong {
+  font-size: 13.5px;
+}
+
+/* =========================================================================
+   BUSINESS UNIT, BRIDGES, EARNINGS, CASH, OUTLOOK & NEWS
+   ========================================================================= */
 .stats3 {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
@@ -323,9 +1110,9 @@
   color: var(--muted);
 }
 .stats3 strong {
-  font-size: 25px;
+  font-size: 22px;
   font-weight: 750;
-  font-stretch: 80%;
+  font-stretch: 82%;
   line-height: 1.2;
 }
 .drivers {
@@ -334,8 +1121,9 @@
 .ends {
   width: 100%;
   border-collapse: collapse;
-  margin-top: 24px;
-  font-size: 14px;
+  margin-top: 20px;
+  font-size: 13.5px;
+  table-layout: auto;
 }
 .ends caption {
   text-align: left;
@@ -344,8 +1132,8 @@
   padding-bottom: 6px;
 }
 .ends th {
-  font-size: 13px;
-  font-weight: 400;
+  font-size: 12.5px;
+  font-weight: 600;
   color: var(--muted);
 }
 .ends :is(th, td) {
@@ -354,7 +1142,7 @@
   border-bottom: 1px solid var(--b-line);
 }
 .ends :is(th, td) + :is(th, td) {
-  padding-left: 12px;
+  padding-left: 8px;
 }
 .ends :is(th, td):first-child {
   text-align: left;
@@ -366,7 +1154,7 @@
 }
 .drivers li {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 74px 56px;
+  grid-template-columns: minmax(0, 1fr) 68px 58px;
   column-gap: 8px;
   align-items: center;
   padding: 6px 0;
@@ -374,11 +1162,11 @@
 .drivers li strong,
 .slide summary strong {
   text-align: right;
-  font-size: 15px;
+  font-size: 14.5px;
 }
 .drivers li p {
   grid-column: 1 / -1;
-  font-size: 13px;
+  font-size: 12.5px;
   line-height: 1.35;
   color: var(--muted);
 }
@@ -388,9 +1176,9 @@
   color: var(--b-brand);
 }
 .cause-label {
-  font-size: 15px;
+  font-size: 14.5px;
   font-weight: 600;
-  line-height: 1.2;
+  line-height: 1.22;
 }
 .cause-bar {
   position: relative;
@@ -400,8 +1188,8 @@
   content: '';
   position: absolute;
   left: 50%;
-  top: -8px;
-  bottom: -8px;
+  top: -6px;
+  bottom: -6px;
   border-left: 1px solid #9a9dab;
 }
 .cause-bar i {
@@ -432,11 +1220,12 @@
 .slide summary > span:first-child:not(.earn-text)::after {
   content: ' ▾';
 }
-p.sum {
+.sum {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   gap: 8px;
-  font-size: 14px;
+  font-size: 13.5px;
   padding: 9px 0;
   border-bottom: 1px solid var(--b-line);
 }
@@ -450,7 +1239,7 @@ p.sum {
 .margin-note li small {
   display: block;
   color: var(--muted);
-  font-size: 13px;
+  font-size: 12.5px;
 }
 .margin-note li b {
   flex: none;
@@ -459,114 +1248,12 @@ p.sum {
   display: flex;
   justify-content: space-between;
   gap: 12px;
-  font-size: 14px;
+  font-size: 13.5px;
   line-height: 1.3;
   padding: 4px 0;
 }
 
-/* Columns */
-.trend {
-  margin: 18px 0 0;
-}
-.trend figcaption {
-  font-size: 15px;
-  font-weight: 750;
-}
-.trend-bars {
-  display: flex;
-  gap: 10px;
-  height: 230px;
-  margin-top: 10px;
-}
-.trend-bars > div {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  text-align: center;
-  font-size: 13px;
-}
-.trend-bars .col {
-  flex: 1;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-  justify-content: flex-end;
-}
-.trend-bars i {
-  background: color-mix(in srgb, var(--b-brand) 32%, var(--b-page));
-  flex: none;
-}
-.trend-bars .now i {
-  background: var(--b-brand);
-}
-.trend-bars .now {
-  font-weight: 750;
-}
-.trend-bars small {
-  font-size: 13px;
-  padding-top: 3px;
-  color: var(--muted);
-}
-.fine {
-  font-size: 12px;
-  color: var(--muted);
-}
-.wide-only {
-  display: none;
-}
-@media (min-width: 640px) {
-  .slide {
-    padding-inline: max(32px, calc(50vw - 460px));
-  }
-  .deck header {
-    padding-left: 32px;
-    padding-right: 20px;
-  }
-  .deck footer {
-    padding-inline: 20px;
-  }
-  .wide-only {
-    display: block;
-  }
-  .split {
-    display: grid;
-    grid-template-columns: 1.12fr 1fr;
-    gap: 32px;
-  }
-  .slide h1 {
-    font-size: 34px;
-  }
-  .year-guide {
-    margin-top: 0;
-  }
-  .metrics > div {
-    padding: 19px 0;
-  }
-  .margin-note {
-    margin-top: 2px;
-  }
-  .stats3 {
-    gap: 24px;
-  }
-  .stats3 strong {
-    font-size: 32px;
-  }
-  .cover {
-    min-height: 100%;
-  }
-  .cover h1 {
-    font-size: 56px !important;
-    max-width: 640px;
-  }
-  .cover-art {
-    width: 760px;
-    height: 760px;
-    right: -290px;
-    top: 90px;
-  }
-}
-
-/* Bridges: each bar picks up where the last one left off */
+/* Bridges */
 .step {
   position: relative;
   height: 18px;
@@ -597,9 +1284,9 @@ p.sum {
   border-top: 2px solid var(--b-brand);
 }
 .bridge-end strong {
-  font-size: 25px;
+  font-size: 24px;
   font-weight: 750;
-  font-stretch: 82%;
+  font-stretch: 84%;
   line-height: 1.1;
 }
 .bridge-bar {
@@ -611,16 +1298,16 @@ p.sum {
   grid-template-columns: 64px minmax(0, 1fr) 72px;
   gap: 10px;
   align-items: center;
-  font-size: 16px;
+  font-size: 15px;
   font-weight: 700;
 }
 .bridge-line strong {
   text-align: right;
-  font-size: 18px;
+  font-size: 17px;
 }
 .slide .bridge-bar ul {
   margin: 4px 0 0;
-  font-size: 14px;
+  font-size: 13.5px;
   line-height: 1.35;
 }
 .bridge-bar li {
@@ -634,9 +1321,11 @@ p.sum {
   white-space: nowrap;
   font-weight: 650;
 }
+
+/* Earnings bridge */
 .earn-row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 56px 54px 60px;
+  grid-template-columns: minmax(0, 1fr) 52px 54px 60px;
   column-gap: 8px;
   align-items: center;
   padding: 6px 0;
@@ -645,23 +1334,23 @@ p.sum {
 .earn-row > strong,
 .earn-head span {
   text-align: right;
-  font-size: 15px;
+  font-size: 14px;
 }
 .earn-row.earn-head {
   border: 0;
   padding: 0 0 4px;
 }
 .earn-head span {
-  font-size: 13px;
+  font-size: 12.5px;
   color: var(--muted);
 }
 .earn-end {
   font-weight: 700;
-  font-size: 15px;
+  font-size: 14.5px;
 }
 .earn-end strong {
-  font-size: 18px;
-  font-stretch: 85%;
+  font-size: 17px;
+  font-stretch: 86%;
 }
 .earn-end:last-child {
   border-top: 2px solid var(--b-brand);
@@ -670,7 +1359,7 @@ p.sum {
 .cash-side small,
 .goals-table small {
   display: block;
-  font-size: 13px;
+  font-size: 12.5px;
   line-height: 1.3;
   color: var(--muted);
 }
@@ -693,22 +1382,43 @@ p.sum {
   min-height: 0;
 }
 .slide .earn details .inner {
-  margin-left: 12px;
+  margin-left: 10px;
 }
 .slide-foot {
   margin-top: 12px;
-  font-size: 13px;
+  font-size: 12.5px;
   line-height: 1.4;
   color: var(--muted);
 }
 
-/* Cash, the year and new ventures */
+/* Cash, outlook, news */
 .cash-side {
-  margin-top: 18px;
+  margin-top: 16px;
 }
 .cash-side h2 {
   display: flex;
   justify-content: space-between;
+  margin-bottom: 6px;
+}
+.cash-stack {
+  display: flex;
+  height: 14px;
+  gap: 2px;
+  margin: 8px 0 10px;
+  border-radius: 3px;
+  overflow: hidden;
+}
+.cash-stack .seg-0 {
+  background: var(--b-deep);
+}
+.cash-stack .seg-1 {
+  background: var(--b-brand);
+}
+.cash-stack .seg-2 {
+  background: var(--b-accent);
+}
+.cash-stack .seg-3 {
+  background: #8c95a6;
 }
 .cash-side li {
   display: grid;
@@ -719,28 +1429,32 @@ p.sum {
   border-top: 1px solid var(--b-line);
 }
 .cash-side li > strong {
-  font-size: 20px;
+  font-size: 19px;
   font-weight: 750;
-  font-stretch: 84%;
+  font-stretch: 86%;
 }
 .cash-bar {
   grid-column: 1 / -1;
   height: 8px;
+  background: color-mix(in srgb, var(--b-line) 55%, transparent);
 }
 .cash-bar i {
   display: block;
   height: 100%;
   background: var(--b-brand);
 }
+.cash-bar i.loss {
+  background: var(--loss);
+}
 .slide .ends.goals-table {
   margin-top: 4px;
 }
 .goals-table td:first-child {
-  font-size: 15px;
+  font-size: 14.5px;
   font-weight: 600;
 }
 .goals-table td {
-  font-size: 16px;
+  font-size: 15px;
 }
 .goals-table small {
   font-weight: 400;
@@ -748,15 +1462,342 @@ p.sum {
 .venture-news {
   padding: 16px 0;
   border-top: 1px solid var(--b-line);
-  font-size: 18px;
+  font-size: 16px;
   line-height: 1.45;
 }
+
+/* =========================================================================
+   5 REPORT STYLE VARIATIONS (Beyond Color)
+   ========================================================================= */
+
+/* 1. Industrial Blue Chip */
+.style-industrial {
+  font-family: 'IBM Plex Sans Variable', var(--sans);
+}
+.style-industrial .slide-name {
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 12.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  border-top: 2px solid var(--b-deep);
+}
+.style-industrial .metrics {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.style-industrial .metrics > div {
+  flex-direction: column;
+  align-items: flex-start;
+  background: #ffffff;
+  border: 1px solid var(--b-line);
+  border-top: 3px solid var(--b-brand);
+  padding: 10px 12px;
+}
+.style-industrial .metrics > div:last-child:nth-child(odd) {
+  grid-column: span 2;
+  flex-direction: row;
+  align-items: center;
+}
+.style-industrial .metrics dd {
+  text-align: left;
+  margin-top: 4px;
+}
+.style-industrial .metrics > div:last-child:nth-child(odd) dd {
+  text-align: right;
+  margin-top: 0;
+}
+.style-industrial .year-guide,
+.style-industrial .trend {
+  border-radius: 2px;
+}
+
+/* 2. Modern Tech */
+.style-tech .slide h1 {
+  font-family: 'Space Grotesk Variable', var(--sans);
+  letter-spacing: -0.025em;
+}
+.style-tech .slide-name {
+  border-top: 0;
+  padding-top: 4px;
+}
+.tech-hero-card {
+  background: #ffffff;
+  border-radius: 16px;
+  padding: 16px 18px;
+  border: 1px solid var(--b-line);
+  box-shadow: 0 2px 10px rgb(0 0 0 / 0.05);
+  margin-bottom: 12px;
+}
+.tech-hero-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--muted);
+}
+.tech-hero-val {
+  display: block;
+  font-family: 'Space Grotesk Variable', var(--sans);
+  font-size: 44px;
+  font-weight: 700;
+  line-height: 1.05;
+  color: var(--b-deep);
+  margin: 4px 0;
+}
+.tech-hero-card small {
+  font-size: 12.5px;
+  color: var(--muted);
+}
+.style-tech .metrics {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.style-tech .metrics > div {
+  flex-direction: column;
+  align-items: flex-start;
+  background: #ffffff;
+  border: 1px solid var(--b-line);
+  border-radius: 12px;
+  padding: 12px 14px;
+}
+.style-tech .metrics dd {
+  text-align: left;
+  margin-top: 4px;
+}
+.style-tech .year-guide,
+.style-tech .trend {
+  border-radius: 16px;
+}
+.style-tech .guide-bar,
+.style-tech .cash-bar,
+.style-tech .cash-bar i {
+  border-radius: 999px;
+}
+.style-tech footer .next {
+  border-radius: 999px;
+}
+
+/* 3. Shareholder Letter */
+.style-letter {
+  font-family: var(--serif);
+}
+.style-letter .slide h1 {
+  font-family: 'Playfair Display Variable', var(--serif);
+  font-weight: 700;
+}
+.style-letter .slide-name {
+  border-top: 3px double var(--b-deep);
+  font-style: italic;
+}
+.style-letter .metrics > div {
+  border-bottom: 1px dotted color-mix(in srgb, var(--b-deep) 35%, transparent);
+}
+.style-letter .metrics > div:first-child {
+  border-top: 1.5px solid var(--b-deep);
+}
+.style-letter .metrics > div:last-child {
+  border-bottom: 1.5px solid var(--b-deep);
+}
+.style-letter .year-guide {
+  background: transparent;
+  border: 0;
+  border-left: 3px solid var(--b-accent);
+  border-radius: 0;
+  padding: 6px 0 6px 14px;
+}
+.style-letter .trend {
+  background: transparent;
+  border: 0;
+  border-top: 1px solid var(--b-line);
+  border-radius: 0;
+  padding: 12px 0 0;
+}
+.style-letter footer .next {
+  border-radius: 2px;
+}
+
+/* 4. Financial Holding Company */
+.style-holding {
+  font-family: 'IBM Plex Sans Variable', var(--sans);
+}
+.style-holding .slide h1 {
+  font-family: 'Cormorant Garamond Variable', var(--serif);
+  font-size: 28px;
+  font-weight: 700;
+}
+.style-holding .slide-name {
+  border-top: 0;
+  border-bottom: 1.5px solid var(--b-deep);
+  padding: 2px 0 6px;
+  text-transform: uppercase;
+  font-size: 12px;
+  letter-spacing: 0.06em;
+}
+.style-holding .metrics,
+.style-holding .bridge,
+.style-holding .earn,
+.style-holding .ends {
+  background: #ffffff;
+  border: 1px solid var(--b-line);
+  padding: 4px 10px;
+}
+.style-holding .ends {
+  padding: 0;
+}
+.style-holding .ends th {
+  background: color-mix(in srgb, var(--b-page) 80%, var(--b-line));
+  color: var(--b-deep);
+  border-bottom: 1.5px solid var(--b-deep);
+  padding: 7px 6px;
+}
+.style-holding .ends td {
+  padding: 7px 6px;
+}
+.style-holding .ends tr:last-child td {
+  border-bottom: 3px double var(--b-deep);
+}
+.style-holding .year-guide,
+.style-holding .trend {
+  border-radius: 0;
+}
+.style-holding footer .next {
+  border-radius: 3px;
+}
+
+/* 5. Bold Consumer Brand */
+.style-consumer {
+  font-family: 'Plus Jakarta Sans Variable', var(--sans);
+  background: #ffffff;
+}
+.style-consumer .slide h1 {
+  font-family: 'Bitter Variable', var(--serif);
+  background: var(--b-brand);
+  color: #ffffff;
+  margin: 0 -20px 14px;
+  padding: 12px 20px 14px;
+  font-size: 23px;
+}
+.style-consumer .slide-name {
+  background: var(--b-brand);
+  color: color-mix(in srgb, #ffffff 82%, var(--b-accent));
+  border-top: 0;
+  margin: -10px -20px 0;
+  padding: 10px 20px 0;
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+.style-consumer .slide-name span {
+  color: color-mix(in srgb, #ffffff 78%, transparent);
+}
+.style-consumer .metrics {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.style-consumer .metrics > div {
+  flex-direction: column;
+  align-items: flex-start;
+  background: var(--b-page);
+  border: 0;
+  border-radius: 12px;
+  padding: 12px 14px;
+}
+.style-consumer .metrics > div:last-child:nth-child(odd) {
+  grid-column: span 2;
+  flex-direction: row;
+  align-items: center;
+}
+.style-consumer .metrics dd {
+  text-align: left;
+  margin-top: 4px;
+}
+.style-consumer .metrics > div:last-child:nth-child(odd) dd {
+  text-align: right;
+  margin-top: 0;
+}
+.style-consumer .year-guide {
+  background: var(--b-page);
+  border: 0;
+  border-radius: 12px;
+}
+.style-consumer .trend {
+  border-radius: 12px;
+}
+.style-consumer .cash-stack {
+  height: 22px;
+  border-radius: 8px;
+}
+
+/* =========================================================================
+   UNFOLDED / WIDE LAYOUT (>= 640px, including 760px unfolded phone)
+   ========================================================================= */
 @media (min-width: 640px) {
+  .slide {
+    padding-inline: max(32px, calc(50vw - 460px));
+  }
+  .deck header {
+    padding-left: 32px;
+    padding-right: 20px;
+  }
+  .deck footer {
+    padding-inline: 20px;
+  }
+  .split {
+    display: grid;
+    grid-template-columns: 1.12fr 1fr;
+    gap: 32px;
+    align-items: start;
+  }
+  .slide h1 {
+    font-size: 32px;
+  }
+  .style-consumer .slide h1 {
+    margin-inline: -32px;
+    padding-inline: 32px;
+    font-size: 28px;
+  }
+  .style-consumer .slide-name {
+    margin-inline: -32px;
+    padding-inline: 32px;
+  }
+  .holding-top,
+  .holding-ledger,
+  .consumer-top,
+  .consumer-bot {
+    margin-inline: -32px;
+    padding-inline: 32px;
+  }
+  .year-guide {
+    margin-top: 0;
+  }
+  .margin-note {
+    margin-top: 2px;
+  }
+  .stats3 {
+    gap: 24px;
+  }
+  .stats3 strong {
+    font-size: 30px;
+  }
+  .cover h1 {
+    font-size: 46px;
+    max-width: 640px;
+  }
+  .cover-art {
+    width: 720px;
+    height: 720px;
+    right: -260px;
+    top: 84px;
+  }
   .cash-side {
-    margin-top: 22px;
+    margin-top: 20px;
   }
   .earn-row {
-    grid-template-columns: minmax(0, 1fr) 230px 70px 80px;
+    grid-template-columns: minmax(0, 1fr) 220px 70px 80px;
     column-gap: 16px;
     padding: 8px 0;
   }
@@ -764,6 +1805,203 @@ p.sum {
     margin-left: 0;
   }
   .side .ends:first-child {
-    margin-top: 10px;
+    margin-top: 0;
   }
+}
+
+/* =========================================================================
+   FITTING IT TO THE GAME
+   ========================================================================= */
+/* Figures stand level in the serif headings, so $0.56 reads as a number. */
+.deck,
+.deck .num {
+  font-variant-numeric: lining-nums;
+}
+.deck .num {
+  font-variant-numeric: lining-nums tabular-nums;
+}
+.logo-crest.small {
+  flex-direction: row;
+  gap: 0.5em;
+}
+.logo-peak.small {
+  flex-direction: row;
+  gap: 0.5em;
+}
+.logo.small b {
+  font-size: 1.15em;
+}
+.logo-plate.small {
+  padding: 0.2em 0.5em 0.2em 0.35em;
+  border-width: 1.5px;
+}
+.letter-band-label {
+  white-space: nowrap;
+}
+
+/* Covers: a slide's heading rules would shrink these. */
+.deck .cover h1 {
+  background: none;
+  color: inherit;
+  padding: 0;
+}
+.deck .cover-letter h1 {
+  font-size: 32px;
+  margin: 8px 0 0;
+}
+.deck .cover-holding h1 {
+  font-size: 38px;
+  line-height: 1.04;
+  margin: 12px 0 0;
+}
+.deck .cover-consumer h1 {
+  font-size: 38px;
+  line-height: 1.08;
+  margin: 14px 0 0;
+}
+.deck.style-tech.on-cover {
+  background: radial-gradient(circle at 85% 16%, var(--b-brand) 0%, var(--b-deep) 62%);
+}
+.deck.style-tech.on-cover .is-cover,
+.deck.style-tech.on-cover header.header-dark {
+  background: none;
+}
+.holding-top,
+.consumer-bot {
+  position: relative;
+  overflow: hidden;
+}
+.holding-top > :not(.cover-art),
+.consumer-bot > :not(.cover-art) {
+  position: relative;
+}
+.holding-top .cover-art {
+  width: 400px;
+  height: 400px;
+  right: -110px;
+  top: 90px;
+}
+.consumer-bot .cover-art {
+  width: 340px;
+  height: 340px;
+  right: -60px;
+  top: auto;
+  bottom: 60px;
+  opacity: 0.45;
+}
+.style-consumer .slide-name {
+  margin-bottom: -1px;
+}
+
+/* Where the money went: each bar in its own piece's color. */
+.cash-stack ~ ul .seg-0 .cash-bar i {
+  background: var(--b-deep);
+}
+.cash-stack ~ ul .seg-2 .cash-bar i {
+  background: var(--b-accent);
+}
+.cash-stack ~ ul .seg-3 .cash-bar i {
+  background: #8c95a6;
+}
+
+@media (max-width: 639.98px) {
+  /* Highlights fit a folded phone without scrolling. */
+  .metrics > div {
+    padding-block: 7px;
+  }
+  .deck :is(.style-industrial, .style-tech, .style-consumer) .metrics > div,
+  .deck:is(.style-industrial, .style-tech, .style-consumer) .metrics > div {
+    padding: 8px 11px;
+    gap: 0;
+  }
+  .deck:is(.style-industrial, .style-tech, .style-consumer) .metrics {
+    gap: 8px;
+  }
+  .deck:is(.style-industrial, .style-tech, .style-consumer) .metrics small {
+    font-size: 12px;
+  }
+  .deck .tech-hero-card {
+    padding: 10px 14px;
+    margin-bottom: 8px;
+  }
+  .deck .tech-hero-val {
+    font-size: 40px;
+    margin: 0;
+  }
+  .year-guide,
+  .trend {
+    margin-top: 10px;
+    padding-block: 9px;
+  }
+  .guide-bar {
+    height: 22px;
+    margin: 4px 0 6px;
+  }
+  .trend figcaption {
+    margin-bottom: 2px;
+  }
+}
+@media (min-width: 640px) {
+  .deck header.header-dark {
+    padding-left: max(32px, calc(50vw - 448px));
+  }
+  .metrics > div {
+    padding-block: 17px;
+  }
+  .deck .cover-letter h1,
+  .deck .cover-holding h1,
+  .deck .cover-consumer h1 {
+    font-size: 48px;
+  }
+  .holding-top .cover-art,
+  .consumer-bot .cover-art {
+    width: 520px;
+    height: 520px;
+  }
+}
+.letter-band > div {
+  flex: none;
+}
+@media (max-width: 639.98px) {
+  .slide {
+    padding-bottom: 12px;
+  }
+  .slide:not(.is-cover) h1 {
+    margin-bottom: 10px;
+  }
+  .cash-side {
+    margin-top: 12px;
+  }
+  .cash-side li {
+    padding: 6px 0;
+    gap: 3px 12px;
+  }
+  .earn-row {
+    padding: 4px 0;
+  }
+  .bridge-bar {
+    padding: 8px 0 6px;
+  }
+}
+/* A minus sign stays with its number. */
+.deck :is(.num, strong, b, .trend-val) {
+  white-space: nowrap;
+}
+.deck :is(tbody, .sum) {
+  white-space: normal;
+}
+.deck .cause-text b,
+.deck .year-guide b {
+  white-space: normal;
+}
+.logo-aperture.small {
+  flex-direction: row;
+  align-items: center;
+  gap: 0.45em;
+}
+.markets-note .ends {
+  margin-top: 0;
+}
+.holding-strip > div.now .loss {
+  color: #ff9d94;
 }
