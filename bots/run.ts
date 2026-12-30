@@ -2,12 +2,14 @@
  * M0 balance run: every strategy plays the same N seeded worlds; writes a markdown report.
  * Each tenure is followed by a 3-year "legacy" window run by a default successor.
  * Usage: npm run balance -- [--games 1000] [--quarters 40] [--seed 1] [--out reports/m0-balance-report.md]
+ * It takes hours. If it stops, run the same command again: it carries on from the last saved piece.
  */
-import { writeFileSync, mkdirSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import { fork } from 'node:child_process';
 import { availableParallelism } from 'node:os';
 import { fileURLToPath } from 'node:url';
-import { dirname } from 'node:path';
+import { dirname, join } from 'node:path';
 import { industrialCompany, defaultEngineParams, defaultStreetParams } from '../data/industrial';
 import { ALL_STRATEGIES, PROBES, passive, rdHeavy, variedGuides, type Strategy } from './strategies';
 import {
@@ -55,57 +57,103 @@ const edgeGames = Math.max(playerGames, Number(arg('edge-games', playerGames >= 
 // The same for the weak-team venture checks: a quick run asks for more of them than of the rest.
 const weakGames = Math.max(playerGames, Number(arg('weak-games', '0')));
 
-// A worker process plays every Quick Play bot on its own slice of the seeds and sends the games back.
-if (process.argv.includes('--slice')) {
-  const [from, n] = arg('slice', '').split(':').map(Number) as [number, number];
+// The Quick Play games take hours, so they are played in small pieces, and each piece is saved as soon as it is done.
+// Stop the report whenever you like: the same command carries on from there. A piece is kept under a fingerprint of the
+// code that plays the games, so pieces from an older version of the game never get into a report.
+type Kind = 'main' | 'edges' | 'weak';
+interface Piece {
+  seconds: number;
+  results: [string, PlayResult[]][];
+}
+const PIECE: Record<Kind, number> = { main: 2, edges: 20, weak: 10 };
+const ROOT = fileURLToPath(new URL('..', import.meta.url));
+const SAVED = join(ROOT, 'node_modules/.cache/balance');
+
+function fingerprint(): string {
+  const h = createHash('sha256');
+  for (const dir of ['engine', 'data', 'game', 'bots'])
+    for (const f of readdirSync(join(ROOT, dir), { recursive: true, encoding: 'utf8' }).sort())
+      // The targets only judge the results.
+      if (/\.(ts|json)$/.test(f) && f !== 'benchmarks.ts') h.update(`${dir}/${f}`).update(readFileSync(join(ROOT, dir, f)));
+  return h.digest('hex').slice(0, 16);
+}
+const pieceFile = (code: string, kind: Kind, from: number, n: number) => join(SAVED, code, `${kind}-${from}-${n}.json`);
+
+// A worker process plays the bots on one piece's seeds and saves the games.
+if (process.argv.includes('--piece')) {
+  const [kind, first, count] = arg('piece', '').split(':') as [Kind, string, string];
+  const [from, n] = [Number(first), Number(count)];
+  const file = pieceFile(fingerprint(), kind, from, n);
+  const start = Date.now();
   const done = new Map<string, PlayResult[]>();
-  const extra = process.argv.includes('--edges') ? edgeRuns : process.argv.includes('--weak') ? weakVentureRuns : null;
-  if (extra) for (const [name, rs] of extra(Array.from({ length: n }, (_, i) => from + i))) done.set(name, rs);
-  else playerReport(n, from, done);
-  await new Promise<void>((ok) => process.send!([...done], () => ok()));
+  const seeds = Array.from({ length: n }, (_, i) => from + i);
+  if (kind === 'main') playerReport(n, from, done);
+  else for (const [name, rs] of (kind === 'edges' ? edgeRuns : weakVentureRuns)(seeds)) done.set(name, rs);
+  const piece: Piece = { seconds: (Date.now() - start) / 1000, results: [...done] };
+  // Written whole or not at all, so a stop halfway leaves no broken piece.
+  mkdirSync(dirname(file), { recursive: true });
+  writeFileSync(`${file}.${process.pid}`, JSON.stringify(piece));
+  renameSync(`${file}.${process.pid}`, file);
   process.exit(0);
 }
 
-/** Quick Play bots over `count` seeds, split across the machine's cores (same results as one process; this one only waits meanwhile). */
-async function playAll(first: number, count: number, ...flags: string[]): Promise<Map<string, PlayResult[]>> {
-  if (count <= 0) return new Map();
-  const workers = Math.max(1, Math.min(count, availableParallelism()));
-  const size = Math.ceil(count / workers);
-  const slices = Array.from({ length: workers }, (_, i) => [first + i * size, Math.min(size, count - i * size)] as const).filter(([, n]) => n > 0);
-  const parts = await Promise.all(
-    slices.map(
-      ([from, n]) =>
-        new Promise<[string, PlayResult[]][]>((ok, fail) => {
-          const child = fork(fileURLToPath(import.meta.url), ['--slice', `${from}:${n}`, ...flags]);
-          let got = false;
-          child.on('message', (m) => {
-            got = true;
-            ok(m as [string, PlayResult[]][]);
-          });
-          child.on('error', fail);
-          child.on('exit', (code) => {
-            if (!got) fail(new Error(`Player worker exited with ${code}`));
-          });
-        }),
-    ),
+const cores = Math.max(1, availableParallelism());
+
+/** Play what isn't saved yet, on every core, then put the pieces together in seed order (the same results as one long run). */
+async function playAll(wanted: { kind: Kind; first: number; count: number }[]): Promise<{ results: Map<string, PlayResult[]>[]; seconds: number }> {
+  const code = fingerprint();
+  const groups = wanted.map(({ kind, first, count }) =>
+    Array.from({ length: Math.ceil(Math.max(0, count) / PIECE[kind]) }, (_, i) => {
+      const from = first + i * PIECE[kind];
+      const n = Math.min(PIECE[kind], first + count - from);
+      return { kind, from, n, file: pieceFile(code, kind, from, n) };
+    }),
   );
-  const all = new Map<string, PlayResult[]>();
-  for (const part of parts) for (const [name, rs] of part) all.set(name, [...(all.get(name) ?? []), ...rs]);
-  return all;
+  const pieces = groups.flat();
+  const todo = pieces.filter((p) => !existsSync(p.file));
+  const have = pieces.length - todo.length;
+  // To stderr: the report itself goes to stdout.
+  console.error(`Quick Play games: ${pieces.length} pieces, ${have ? `${have} already saved, ` : ''}${todo.length} to play. Stop any time: the same command carries on.`);
+  let done = have;
+  await Promise.all(
+    Array.from({ length: cores }, async () => {
+      for (let p = todo.shift(); p; p = todo.shift()) {
+        const { kind, from, n, file } = p;
+        await new Promise<void>((ok, fail) => {
+          const child = fork(fileURLToPath(import.meta.url), ['--piece', `${kind}:${from}:${n}`]);
+          child.on('error', fail);
+          child.on('exit', (exit) => (existsSync(file) ? ok() : fail(new Error(`The piece ${kind} ${from} wasn't saved (exit ${exit}). If the game's code changed meanwhile, start the report again.`))));
+        });
+        console.error(`  ${++done} of ${pieces.length} pieces saved (${new Date().toTimeString().slice(0, 5)})`);
+      }
+    }),
+  );
+  let seconds = 0;
+  const results = groups.map((group) => {
+    const all = new Map<string, PlayResult[]>();
+    for (const { file } of group) {
+      const piece = JSON.parse(readFileSync(file, 'utf8')) as Piece;
+      seconds += piece.seconds;
+      for (const [name, rs] of piece.results) all.set(name, [...(all.get(name) ?? []), ...rs]);
+    }
+    return all;
+  });
+  return { results, seconds };
 }
 
+const played = await playAll([
+  { kind: 'main', first: seedBase, count: playerGames },
+  { kind: 'edges', first: seedBase + playerGames, count: edgeGames - playerGames },
+  { kind: 'weak', first: seedBase + playerGames, count: weakGames - playerGames },
+]);
 const t0 = Date.now();
-const playing = playAll(seedBase, playerGames).then(async (done) => {
-  const edges = await playAll(seedBase + playerGames, edgeGames - playerGames, '--edges');
-  const weak = await playAll(seedBase + playerGames, weakGames - playerGames, '--weak');
-  return [done, new Map([...edges, ...weak])] as const;
-});
 const results = runBatch(ALL_STRATEGIES, { ...common, quarters });
 const probes = runBatch(PROBES, { ...common, quarters, legacyQuarters: 0 });
 const earlyExit = runBatch(ALL_STRATEGIES, { ...common, quarters: EARLY_EXIT_QUARTERS });
 const guideRuns = runBatch([variedGuides], { ...common, quarters, legacyQuarters: 0 }).get(variedGuides.id)!;
-const players = playerReport(playerGames, seedBase, ...(await playing));
-const elapsed = (Date.now() - t0) / 1000;
+const players = playerReport(playerGames, seedBase, played.results[0]!, new Map([...played.results[1]!, ...played.results[2]!]));
+// Pieces can come from several runs, so this is the time they took, not the time since this one started.
+const minutes = (played.seconds / cores + (Date.now() - t0) / 1000) / 60;
 
 const pct = (x: number, d = 1) => `${(x * 100).toFixed(d)}%`;
 const pp = (x: number) => `${x >= 0 ? '+' : ''}${(x * 100).toFixed(1)}`;
@@ -184,7 +232,7 @@ w('# Balance report (M0 engine, through M4 and the business units)');
 w();
 w(`Company: ${industrialCompany.name} (3 BUs). ${games} games x ${years}-year tenures per strategy, seeds ${seedBase}..${seedBase + games - 1}; each tenure is followed by a ${LEGACY_QUARTERS / 4}-year legacy window under a default (Passive) successor.`);
 w('All strategies play the **same** seeded worlds (macro cycle, demand, pipeline luck, event draws, market noise), so differences come from decisions. Event *odds* depend on the company (a run-down org has more recalls; more R&D bets mean more failed programs).');
-w(`Generated by \`npm run balance\` in ${elapsed.toFixed(1)}s. Targets: [BENCHMARKS.md](../BENCHMARKS.md).`);
+w(`Generated by \`npm run balance\` in about ${Math.round(minutes)} minutes on ${cores} cores. Targets: [BENCHMARKS.md](../BENCHMARKS.md).`);
 w();
 
 // ---------------------------------------------------------------- Verdict
