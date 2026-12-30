@@ -1209,9 +1209,9 @@ A slump hits companies with debt harder. The board raises yearly goals when the 
 
 | | Target | Before | Now |
 |---|---|---|---|
-| Typical quarterly move of the stock | 8–12% | 3.1% | 7.3%, a little under |
-| Quarters that move more than 10% | | 1–2% | 21% |
-| Debt-funded buybacks beat doing nothing | 45–60% of games | 83% | 60% |
+| Typical quarterly move of the stock | 8–12% | 3.7% | 8.6% |
+| Quarters that move more than 10% | 20–30% | 2% | 26% |
+| Debt-funded buybacks beat doing nothing | 45–60% of games | 85% | 59% |
 | Selling Consumer in Year 2 beats keeping it | about half | 64–69% | 50% |
 | Spinning Consumer off beats keeping it | about half | 84% | 48% |
 | Harvest everywhere is the best plan | at most 33% of starts | 27% | 13% |
@@ -1225,6 +1225,8 @@ A slump hits companies with debt harder. The board raises yearly goals when the 
 - **Your company still matters a lot:** careful play's and autopilot's edges over the rivals correlate at 0.76, against a target of 0.6. (This is measured on the edge now;
   returns themselves correlate at 0.92, because everyone shares the market.)
 - **Debt-funded buybacks** sit at the top of their range.
+- **Buying companies** on the execs' read costs about 0.5 points a year in the quick balance (40 games; the target allows 0.3).
+- **The full balance report hasn't been run on this.** The first three rows are the quick balance, the rest are separate probes. The full report takes over 2 hours now, not 20 to 30 minutes.
 - **The founder story** still trails its rivals under careful play.
 
 ### Earnings slides and a new look (Dec 2026)

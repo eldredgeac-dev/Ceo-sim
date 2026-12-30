@@ -285,6 +285,10 @@ These are places where a target departs from the research or the research is not
 
 ## Change log
 
+- Swings everyone shares (GAME_DESIGN.md §16): no target changed. The stock is back inside most real-world ranges in the quick balance (150 games): 8.6% a quarter,
+  35% median worst fall, 15% losing tenures, 67% beats. Yearly volatility is just under, at 16.7%. **The tables above, except Starting companies, are still from the
+  full report before this pass**, which hasn't been rerun.
+
 - Decisions over luck (GAME_DESIGN.md §16): careful play's fired target is now 10%, and the starting companies have targets for the correlation and for 95+
   confidence. **No other target changed, and 19 checks in the full report now miss (5 before).** Alex asked for less luck, so the stock is far calmer than the real-world
   ranges: 7% volatility a year against 18 to 30%, a 10% worst fall in ten years against 30 to 55%, almost no losing tenures, and 85% of quarters beat the guide.
