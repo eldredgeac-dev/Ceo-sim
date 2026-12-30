@@ -139,24 +139,24 @@ stock return a year. The **judged edge** is the edge over the rivals less the co
 | Metric | Target | Measured |
 |---|---|---|
 | How often one set of postures is the best (160 starts, 64 sets, 4 years) | ≤ 33% | 13% (Harvest everywhere) |
-| Careful play fired within the first contract, all stories | ≤ 10%, and at most half as often as autopilot | 5%, against 22% |
-| Correlation of careful play's and autopilot's edges over the rivals, same companies | ≤ 0.6 | 0.76, **missed** (returns: 0.92, as everyone shares the market) |
-| At 95 or more confidence when the contract ends | rare | careful 16%, **missed**; autopilot 4% |
+| Careful play fired within the first contract, all stories | ≤ 10%, and at most half as often as autopilot | 4%, against 19% |
+| Correlation of careful play's and autopilot's edges over the rivals, same companies | ≤ 0.6 | 0.79, **missed** (returns: 0.93, as everyone shares the market) |
+| At 95 or more confidence when the contract ends | rare | careful 16%, **missed**; autopilot 5% |
 | Careful play fired on the story with the big debt | about 15% | 10%, a little under |
 | Careful play fired on any story | ≥ 5%: no free win | 0% to 10%, **missed** |
-| Points a year: right set each time / team's advice / best single plan | advice beats the single plan | 5.1 / 4.2 / 3.1 |
+| Points a year: right set each time / team's advice / best single plan | advice beats the single plan | 5.2 / 4.3 / 3.2 |
 
 | Story | Careful: edge over rivals | Of that, the company | Careful: judged edge | Fired | Autopilot: judged edge | Fired |
 |---|---|---|---|---|---|---|
-| A fallen star | 10.9 | 4.7 | 6.2 | 0% | -1.6 | 20% |
-| The deal that went too far | 1.7 | 2.7 | -1.0 | 10% | -7.3 | 20% |
-| A sleepy cash machine | 2.7 | -0.2 | 2.9 | 3% | -2.5 | 30% |
-| All growth, little profit | 5.5 | 0.5 | 5.1 | 5% | -0.9 | 23% |
-| Two companies in one | 3.5 | 0.3 | 3.2 | 5% | -3.0 | 20% |
-| The founder has left the building | -2.0 | -1.5 | -0.5 | 8% | -4.8 | 35% |
-| Cut to the bone | 0.5 | -0.9 | 1.4 | 8% | -3.9 | 13% |
-| Priced for perfection | 2.6 | -1.1 | 3.8 | 3% | -4.1 | 18% |
-| All | 3.2 | 0.6 | 2.6 | 5% | -3.5 | 22% |
+| A fallen star | 10.9 | 4.7 | 6.2 | 0% | 0.7 | 13% |
+| The deal that went too far | 1.7 | 2.8 | -1.1 | 10% | -6.0 | 23% |
+| A sleepy cash machine | 2.9 | -0.1 | 3.0 | 0% | -0.1 | 18% |
+| All growth, little profit | 5.4 | 0.5 | 4.8 | 5% | 1.8 | 15% |
+| Two companies in one | 3.5 | 0.4 | 3.1 | 3% | -0.8 | 13% |
+| The founder has left the building | -1.9 | -1.3 | -0.5 | 5% | -3.1 | 35% |
+| Cut to the bone | 0.5 | -0.8 | 1.3 | 8% | -2.0 | 13% |
+| Priced for perfection | 2.6 | -1.1 | 3.7 | 3% | -1.4 | 23% |
+| All | 3.2 | 0.6 | 2.6 | 4% | -1.4 | 19% |
 
 This table is 40 contracts a story and player, so a story's fired share is only good to about ±5 points.
 
@@ -284,6 +284,11 @@ These are places where a target departs from the research or the research is not
    (65%) and doesn't chase boom-period rates (82–85%).
 
 ## Change log
+
+- Autopilot loses less (GAME_DESIGN.md §16): no target changed. The COO keeps one slot open instead of two, and a weak CHRO catches pay up at 2% behind. Over 240 fresh games: strong team
+  +0.5 points a year, inherited −1.4 (47% of games beat the rivals), weak −6.4, all in range. The Starting companies tables are from after this pass; the full report is from before it.
+  The quick balance (40 games) put the people plan and Investor Day just out of range. Replayed over the full report's 300 games they are in: 56.3% and +0.6 points, with the unit review
+  at 53.0%. Careful play is +3.1 at the median there and autopilot −0.5, close to its limit of 0. With a weak team the quick balance says −8.3 (40 games) against −6.4 over 240.
 
 - Swings everyone shares (GAME_DESIGN.md §16): no target changed. The stock is back inside most real-world ranges in the quick balance (150 games): 8.6% a quarter,
   35% median worst fall, 15% losing tenures, 67% beats. Yearly volatility is just under, at 16.7%.

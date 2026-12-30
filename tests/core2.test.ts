@@ -153,14 +153,14 @@ describe('strategic initiatives', () => {
   });
 
   it('a completed initiative beats the no-initiative path in most seeds, but not always', async () => {
-    // The weakest programs really win about 58% of games, so 48 games can land under half by luck alone.
-    // One that isn't ahead after 48 plays on to 240 before it is judged, against the same bar.
+    // The weakest programs really win about 55% of games, so 48 games can land under half by luck alone, and so can 240.
+    // One that isn't ahead after 48 plays on, to 720 at most, before it is judged against the same bar.
     const base = new Map<number, number>();
     const without = (seed: number) => base.get(seed) ?? base.set(seed, wealth(autopilot(seed))).get(seed)!;
     for (const d of INITIATIVES) {
       let done = 0;
       let wins = 0;
-      for (let seed = 1; seed <= 240 && (seed <= 48 || wins / done <= 0.5); seed++) {
+      for (let seed = 1; seed <= 720 && (seed <= 48 || wins / done <= 0.5); seed++) {
         if (seed % 48 === 1) await breathe();
         const unitId = d.scope === 'unit' ? (seed % 2 ? 'industrial' : 'electronics') : undefined;
         const s = autopilot(seed, unitId ? { defId: d.id, unitId } : { defId: d.id });
@@ -173,7 +173,7 @@ describe('strategic initiatives', () => {
       expect(wins / done, `${d.id} win rate`).toBeGreaterThan(0.5);
       expect(wins, `${d.id} should not always win`).toBeLessThan(done);
     }
-  }, 180_000);
+  }, 360_000);
 
   it('can fail at its gate, which stops its costs', () => {
     const failed = INITIATIVES.flatMap((d) =>

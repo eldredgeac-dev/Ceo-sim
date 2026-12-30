@@ -3,6 +3,19 @@
 Newest first. Alex's words stay as he said them; the fix list under them is Claude's reading.
 Tick an item when it's merged, with the PR number. Don't delete old entries.
 
+## 2026-12-30: autopilot loses too much
+
+> Make autopilot lose less, without making it better than careful play
+
+(After the full balance report: 9.3 points a year behind the rivals with a weak team, target 3 to 7, and 2.3 behind with a strong one, target within 1.5.)
+
+- [x] Autopilot with a weak team loses less.
+      Done: 6.4 points a year behind the rivals.
+- [x] Autopilot with a strong team roughly keeps up with the rivals.
+      Done: 0.5 ahead.
+- [x] Careful play stays clearly better.
+      Done: 2.5 to 5.6 points a year better than autopilot with the same team.
+
 ## 2026-12-29: exciting stock swings, and three plans that win too reliably
 
 > Bring back exciting stock swings that hit me and my rivals alike, and stop debt-funded buybacks, selling Consumer early and Harvest

@@ -236,7 +236,7 @@ export function TeamTab({
           <label className="impact-row toggle-row">
             <span>
               Let the COO start programs
-              <div className="small muted">On autopilot the COO keeps a slot open for you and starts one program at a time.</div>
+              <div className="small muted">On autopilot the COO keeps one slot open for you and fills the rest: one program in Year 1, two after that.</div>
             </span>
             <input type="checkbox" checked={s.autoStrategy !== false} onChange={(ev) => onAutoStrategy(ev.target.checked)} data-testid="auto-strategy" />
           </label>
