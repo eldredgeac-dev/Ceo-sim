@@ -287,6 +287,8 @@ These are places where a target departs from the research or the research is not
 
 - Autopilot loses less (GAME_DESIGN.md §16): no target changed. The COO keeps one slot open instead of two, and a weak CHRO catches pay up at 2% behind. Over 240 fresh games: strong team
   +0.5 points a year, inherited −1.4 (47% of games beat the rivals), weak −6.4, all in range. The Starting companies tables are from after this pass; the full report is from before it.
+  The quick balance (40 games) put the people plan and Investor Day just out of range. Replayed over the full report's 300 games they are in: 56.3% and +0.6 points, with the unit review
+  at 53.0%. Careful play is +3.1 at the median there and autopilot −0.5, close to its limit of 0. With a weak team the quick balance says −8.3 (40 games) against −6.4 over 240.
 
 - Swings everyone shares (GAME_DESIGN.md §16): no target changed. The stock is back inside most real-world ranges in the quick balance (150 games): 8.6% a quarter,
   35% median worst fall, 15% losing tenures, 67% beats. Yearly volatility is just under, at 16.7%.
