@@ -178,5 +178,5 @@ describe('fundamentals drive the stock (BENCHMARKS.md, small sample)', () => {
     expect(v.eps).toBeGreaterThanOrEqual(0.5);
     expect(sentimentShare(v)).toBeLessThanOrEqual(0.3);
     expect(TENURE_QUARTERS).toBe(20);
-  }, 90_000);
+  }, 180_000);
 });

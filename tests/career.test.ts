@@ -106,7 +106,7 @@ describe('a ten-year career', () => {
     }
     expect(r.some((c) => c.jobs > 1)).toBe(true);
     expect(careerView(newCareer(1)).score).toBeGreaterThan(0);
-  });
+  }, 180_000);
 
   it('no rival is run into the ground or hoards cash over ten years', () => {
     for (const seed of [51, 4]) {

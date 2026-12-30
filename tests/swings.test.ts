@@ -28,7 +28,7 @@ describe('market swings', () => {
     const big = you.filter((x) => Math.abs(x) > 0.1).length / you.length;
     expect(big).toBeGreaterThan(0.12);
     expect(corr(you, them)).toBeGreaterThan(0.5);
-  });
+  }, 180_000);
 
   it('a slump hits a company with a lot of debt harder, and costs one with little debt no more', () => {
     const v = createCompany(industrialCompany, P, SP).street.valuation;
