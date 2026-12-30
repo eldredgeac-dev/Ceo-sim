@@ -30,7 +30,7 @@ describe('market swings', () => {
     expect(corr(you, them)).toBeGreaterThan(0.5);
   }, 180_000);
 
-  it('a market swing moves every stock by the same share, and a slump costs one with a lot of debt a little more', () => {
+  it('a market swing moves every stock by the same share, and a slump costs one with a lot of debt more', () => {
     const v = createCompany(industrialCompany, P, SP).street.valuation;
     const move = (turns: number, marketFactor: number) => {
       const at = (m: number) => fairValuePerShare({ ...v, debt: v.cash + turns * v.ttmEbitda, leverage: turns, marketFactor: m } as ValuationInputs, SP).perShare;
@@ -40,7 +40,7 @@ describe('market swings', () => {
     expect(move(2.4, 0.15)).toBeCloseTo(Math.exp(0.15), 6);
     expect(move(0.5, 0.15)).toBeCloseTo(Math.exp(0.15), 6);
     expect(move(0.5, -0.15)).toBeCloseTo(Math.exp(-0.15), 6);
-    expect(move(2.4, -0.15)).toBeLessThan(move(0.5, -0.15) - 0.01);
-    expect(move(2.4, -0.15)).toBeGreaterThan(move(0.5, -0.15) - 0.06);
+    // In a slump investors run from debt first.
+    expect(move(2.4, -0.15)).toBeLessThan(move(0.5, -0.15) - 0.05);
   });
 });

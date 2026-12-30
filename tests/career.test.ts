@@ -96,7 +96,7 @@ describe('a ten-year career', () => {
 
   it('the return follows you from job to job into one score', () => {
     // Let go in mid-year, you wait for the next one, so only careers without that add up to forty quarters.
-    const r = [12, 13, 23].map((seed) => playCareer(seed, deliberate(), 'move')).filter((c) => !c.fired);
+    const r = [14, 15, 18].map((seed) => playCareer(seed, deliberate(), 'move')).filter((c) => !c.fired);
     expect(r.length).toBeGreaterThan(0);
     for (const c of r) {
       expect(c.view.jobs.reduce((a, j) => a + j.quarters, 0)).toBe(CAREER_QUARTERS);

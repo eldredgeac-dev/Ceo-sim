@@ -132,8 +132,8 @@ export const defaultEngineParams: EngineParams = {
   bondTermPremium: 0.0025, // small, so bond or loan turns on where rates go next
   junkStart: 2.8,
   junkSpread: 0.01,
-  economyVol: 0.004,
-  economyTrend: 0.03,
+  economyVol: 0.01,
+  economyTrend: 0.16,
   debtDragStart: 1.25,
   debtDrag: 0.015,
   maxLeverageForBuybacks: 2.4,
@@ -193,9 +193,9 @@ export const defaultStreetParams: StreetParams = {
   ratingPersistence: 0.9,
   sentimentPersistence: 0.05,
   idioVol: 0.01, // luck alone: under 2% a quarter, so a move over 10% usually has a reason
-  slumpFear: 1,
+  slumpFear: 4,
   slumpFearStart: 1,
-  marketVol: 0.07,
+  marketVol: 0.055,
   marketPersistence: 0.85,
   sandbagTolerance: 0.036,
   sandbagPenalty: 5,
