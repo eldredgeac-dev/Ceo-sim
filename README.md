@@ -146,8 +146,8 @@ npm run build        # static build in dist/ (relative paths: any static host wo
 npm test             # unit tests
 npm run e2e          # Playwright phone tests (builds and serves the app)
 npm run typecheck
-npm run starts       # how careful play and autopilot do at each kind of starting company, 2 min
-npm run balance      # 1,000 ten-year games per strategy -> reports/m0-balance-report.md
+npm run starts       # how careful play and autopilot do at each kind of starting company, 6 min
+npm run balance      # the full balance report -> reports/m0-balance-report.md, about 2 h 15 min; if it stops, run it again and it carries on
 ```
 
 `.github/workflows/pages.yml` deploys `dist/` to GitHub Pages on every push to main, once Pages is turned on for the repository (Settings → Pages → Source: GitHub Actions). GitHub Pages for a private repository needs a paid GitHub plan.

@@ -133,7 +133,7 @@ career score (53 against 49, 90 games each); autopilot careers end behind the ri
 
 ## Starting companies
 
-What `npm run starts` measures for the companies careers start at (GAME_DESIGN.md §4.1): 40 first contracts a story and player, 2 minutes. Points are
+What `npm run starts` measures for the companies careers start at (GAME_DESIGN.md §4.1): 40 first contracts a story and player, 6 minutes. Points are
 stock return a year. The **judged edge** is the edge over the rivals less the company's allowance. Each story's edge is good to about ±2 to 4 points.
 
 | Metric | Target | Measured |
@@ -148,15 +148,15 @@ stock return a year. The **judged edge** is the edge over the rivals less the co
 
 | Story | Careful: edge over rivals | Of that, the company | Careful: judged edge | Fired | Autopilot: judged edge | Fired |
 |---|---|---|---|---|---|---|
-| A fallen star | 10.7 | 4.7 | 6.1 | 0% | -1.6 | 20% |
-| The deal that went too far | 1.7 | 2.7 | -1.1 | 10% | -7.4 | 20% |
-| A sleepy cash machine | 2.5 | -0.2 | 2.7 | 3% | -2.5 | 30% |
-| All growth, little profit | 5.6 | 0.5 | 5.1 | 8% | -0.9 | 23% |
-| Two companies in one | 3.5 | 0.3 | 3.1 | 3% | -3.0 | 20% |
-| The founder has left the building | -2.1 | -1.5 | -0.5 | 8% | -4.8 | 35% |
-| Cut to the bone | 0.4 | -0.9 | 1.2 | 8% | -4.0 | 13% |
-| Priced for perfection | 2.4 | -1.1 | 3.6 | 3% | -4.1 | 18% |
-| All | 3.1 | 0.6 | 2.5 | 5% | -3.5 | 22% |
+| A fallen star | 10.9 | 4.7 | 6.2 | 0% | -1.6 | 20% |
+| The deal that went too far | 1.7 | 2.7 | -1.0 | 10% | -7.3 | 20% |
+| A sleepy cash machine | 2.7 | -0.2 | 2.9 | 3% | -2.5 | 30% |
+| All growth, little profit | 5.5 | 0.5 | 5.1 | 5% | -0.9 | 23% |
+| Two companies in one | 3.5 | 0.3 | 3.2 | 5% | -3.0 | 20% |
+| The founder has left the building | -2.0 | -1.5 | -0.5 | 8% | -4.8 | 35% |
+| Cut to the bone | 0.5 | -0.9 | 1.4 | 8% | -3.9 | 13% |
+| Priced for perfection | 2.6 | -1.1 | 3.8 | 3% | -4.1 | 18% |
+| All | 3.2 | 0.6 | 2.6 | 5% | -3.5 | 22% |
 
 This table is 40 contracts a story and player, so a story's fired share is only good to about ±5 points.
 
@@ -286,8 +286,11 @@ These are places where a target departs from the research or the research is not
 ## Change log
 
 - Swings everyone shares (GAME_DESIGN.md §16): no target changed. The stock is back inside most real-world ranges in the quick balance (150 games): 8.6% a quarter,
-  35% median worst fall, 15% losing tenures, 67% beats. Yearly volatility is just under, at 16.7%. **The tables above, except Starting companies, are still from the
-  full report before this pass**, which hasn't been rerun.
+  35% median worst fall, 15% losing tenures, 67% beats. Yearly volatility is just under, at 16.7%.
+  The full report and the starting-company check were both run after this pass. **71 of the report's 75 checks pass; 19 missed before it.** Still missing: autopilot with a
+  weak team (−9.3 points a year, target −7 to −3), autopilot with a strong team (−2.3, target −1.5 to +1.5), Trim dominating the opening R&D card, and yearly volatility
+  (16.7%, target 18 to 30%). Passing by a hair, so likely to flip: unit-by-unit review (51.0%, target 50%), EV/EBITDA (10.07x, target 10x), the miss-and-cut move (−2.7%, target
+  −2.5%), careful play beating the rivals (61.6%, target 60%) and the rivals' own return (9.9%, target at most 10%).
 
 - Decisions over luck (GAME_DESIGN.md §16): careful play's fired target is now 10%, and the starting companies have targets for the correlation and for 95+
   confidence. **No other target changed, and 19 checks in the full report now miss (5 before).** Alex asked for less luck, so the stock is far calmer than the real-world

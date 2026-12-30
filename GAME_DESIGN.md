@@ -1224,9 +1224,12 @@ A slump hits companies with debt harder. The board raises yearly goals when the 
 **Left.**
 - **Your company still matters a lot:** careful play's and autopilot's edges over the rivals correlate at 0.76, against a target of 0.6. (This is measured on the edge now;
   returns themselves correlate at 0.92, because everyone shares the market.)
-- **Debt-funded buybacks** sit at the top of their range.
-- **Buying companies** on the execs' read costs about 0.5 points a year in the quick balance (40 games; the target allows 0.3).
-- **The full balance report hasn't been run on this.** The first three rows are the quick balance, the rest are separate probes. The full report takes over 2 hours now, not 20 to 30 minutes.
+- **Debt-funded buybacks** beat doing nothing in 56% of games in the full report, inside their range.
+- **The full balance report** was run after this pass: 71 of 75 checks pass (19 missed before it). The first three rows above are the quick balance, the rest are separate probes. Still missing, worst first:
+  - **Autopilot with a weak team** loses 9.3 points a year to the rivals (target 3 to 7).
+  - **Trimming the R&D you inherited** is the best answer to that opening card on average, in bad games and head to head. No answer should be.
+  - **Autopilot with a strong team** loses 2.3 points a year (target: within 1.5 of the rivals).
+  - **The stock's yearly volatility** is 16.7% (target 18 to 30%).
 - **The founder story** still trails its rivals under careful play.
 
 ### Earnings slides and a new look (Dec 2026)
