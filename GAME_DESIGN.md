@@ -1270,7 +1270,8 @@ is luck that hits that company and not its rivals. Above all, one slump costs so
 | First contracts, careful play and autopilot on the same companies | Target | Before | Now |
 |---|---|---|---|
 | Link between their edges over the rivals (correlation) | ≤ 0.6 | 0.79 | **0.73, missed** |
-| The same, on 320 fresh companies | ≤ 0.6 | 0.83 | **0.79, missed** (just before rival pressure was put back) |
+| The same, on 320 fresh companies | ≤ 0.6 | 0.83 | **0.80, missed** |
+| First contracts careful play wins against the rivals (usual / fresh companies) | no more than before | 63% / 65% | 62% / 65% |
 | Careful play, points a year against the rivals | +2 to +4 | +3.2 | +2.8 |
 | Autopilot, judged on what the company can do | below 0 | −1.4 | −1.2 |
 | What the company itself is worth, typical size in points a year | | 3.7 | 1.6 |
