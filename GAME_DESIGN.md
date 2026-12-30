@@ -485,7 +485,7 @@ gains on sales, restructuring, legal charges and write-offs. The bridge from GAA
   year of them. Hidden problems surface after three quarters. After five, the auditors test the price: if you paid over 10%
   more than it turned out to be worth, you write off the difference and lose credibility.
 - **Investor Day targets** are restated for what you buy or sell, except the debt target: debt is your own choice.
-- **Bolt-on programs** stay as the small, steady way to buy. The old "acquisition target" card is gone.
+- **Bolt-on programs** stay as the small, steady way to buy. They pay 1.6 times sales, down from 2: with shared swings the old price only paid off half the time. The old "acquisition target" card is gone.
 - **Not built:** a bought company as a new unit of its own, and rivals bidding against you by name.
 
 ### 7.4 Divestitures

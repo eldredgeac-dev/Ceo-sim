@@ -359,14 +359,14 @@ export const INITIATIVES: InitiativeDef[] = [
       { at: 6, text: 'Second deal closes' },
       { at: 7, text: 'Both integrated' },
     ],
-    payoff: (s, unitId) => `Two deals of about ${money(0.03 * unitRev(s, unitId))} revenue each, debt-funded at 2x revenue, then synergies. Each one adds integration load.`,
+    payoff: (s, unitId) => `Two deals of about ${money(0.03 * unitRev(s, unitId))} revenue each, debt-funded at 1.6x revenue, then synergies. Each one adds integration load.`,
     failure: 'Diligence finds problems and the team can’t find a second target worth buying.',
     effects: (fx, a, k, m) => {
       const u = a.unitId!;
       if (k === 3 || k === 6) {
         // A team that has just been through the unit's targets finds smaller ones left.
         const rev = boltRevenue(fx.s, u, a.fresh);
-        buy(fx, u, 2 * rev, rev, 0.12);
+        buy(fx, u, 1.6 * rev, rev, 0.12);
       }
       if (k === 7) shock(fx, u, 'marginGain', 0.003 * m * (1 - synergyShortfall(overload(fx.s))));
     },
