@@ -5,7 +5,7 @@
  * levers as everything else. Exit only flags the unit for sale: divestitures come with a later milestone.
  */
 import { unitGoodwill } from '../engine/portfolio';
-import { youngValue } from '../engine/street';
+import { evMultiple, youngValue } from '../engine/street';
 import { industrialCompany as COMPANY, defaultEngineParams as ENGINE, defaultStreetParams as STREET } from '../data/industrial';
 import { rdGrowthBoost } from '../engine/accounting';
 import { clamp, lifecycleGrowth } from '../engine/metrics';
@@ -235,7 +235,7 @@ export function buStats(state: CompanyState): BuStats[] {
 }
 
 /** The company's multiple before the market-wide swing. */
-const companyMultiple = (state: CompanyState) => (state.street.evMultiple || state.street.valuation.baseMultiple) / Math.exp(state.street.marketFactor);
+const companyMultiple = (state: CompanyState) => evMultiple(state.street.valuation, STREET);
 
 // ------------------------------------------------------------------ the review
 

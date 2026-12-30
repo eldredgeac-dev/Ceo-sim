@@ -89,10 +89,10 @@ export const defaultEngineParams: EngineParams = {
   rdGrowthElasticity: 0.037,
   rdPipelineVol: 0.5,
   // A year's own luck in growth and margin. Kept small: what moves a group should be a choice, a market or an event with a name.
-  trendVol: 0.01,
+  trendVol: 0.005,
   trendPersistence: 0.95,
   trendLimit: 0.1,
-  marginVol: 0.007,
+  marginVol: 0.0035,
   marginPersistence: 0.9,
   marginLimit: 0.08,
   costCutDamage: 0.35,
@@ -132,8 +132,8 @@ export const defaultEngineParams: EngineParams = {
   bondTermPremium: 0.0025, // small, so bond or loan turns on where rates go next
   junkStart: 2.8,
   junkSpread: 0.01,
-  economyVol: 0.01,
-  economyTrend: 0.16,
+  economyVol: 0.004,
+  economyTrend: 0.03,
   debtDragStart: 1.25,
   debtDrag: 0.015,
   maxLeverageForBuybacks: 2.4,
@@ -192,10 +192,10 @@ export const defaultStreetParams: StreetParams = {
   credibilityUpkeep: 0.1,
   ratingPersistence: 0.9,
   sentimentPersistence: 0.05,
-  idioVol: 0.014, // luck alone: under 2% a quarter, so a move over 10% usually has a reason
-  slumpFear: 4,
+  idioVol: 0.01, // luck alone: under 2% a quarter, so a move over 10% usually has a reason
+  slumpFear: 1,
   slumpFearStart: 1,
-  marketVol: 0.055,
+  marketVol: 0.07,
   marketPersistence: 0.85,
   sandbagTolerance: 0.036,
   sandbagPenalty: 5,

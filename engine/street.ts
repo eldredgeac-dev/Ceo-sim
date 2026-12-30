@@ -222,7 +222,7 @@ export function evMultiple(v: ValuationInputs, sp: StreetParams): number {
   // Growth, margin and returns against the rivals: what the Street pays most for.
   m += standingTotal(v.standing, sp);
   // A simpler company loses less to the conglomerate discount.
-  return clamp(m, sp.minMultiple, sp.maxMultiple) * (1 + (v.focus ?? 0)) * Math.exp(v.marketFactor);
+  return clamp(m, sp.minMultiple, sp.maxMultiple) * (1 + (v.focus ?? 0));
 }
 
 /**
@@ -270,14 +270,17 @@ export function fairValuePerShare(v: ValuationInputs, sp: StreetParams): { perSh
   const ntmEbitda = Math.max(0, runRate * forward + (v.promised ?? 0));
   // The public's slice of a listed unit, at that unit's own multiple, is not yours.
   const theirs = Math.max(0, v.minorityEbitda ?? 0) * forward * Math.max(0, multiple + (v.minoritySpread ?? 0));
-  const ev = multiple * ntmEbitda - theirs + (v.ventures ?? 0) * Math.exp(v.marketFactor);
+  const ev = multiple * ntmEbitda - theirs + (v.ventures ?? 0);
   const operatingCash = Math.min(v.cash, v.minCash);
   const excessCash = Math.max(0, v.cash - v.minCash);
   const equity = ev - v.debt - v.otherLiabilities + operatingCash + (1 - sp.idleCashHaircut) * excessCash;
   // A distressed equity still has option value while the business earns: a floor as a share of its enterprise value.
   // Never quite zero: a penny a share keeps log returns finite for a wiped-out equity.
-  const perShare = Math.max(equity, sp.distressFloor * ev, 0.01 * v.shares) / v.shares;
-  return { perShare, multiple };
+  const calm = Math.max(equity, sp.distressFloor * ev, 0.01 * v.shares);
+  // The market's mood moves every stock by the same share, whatever the company owes: yours and the rivals' alike.
+  const mood = Math.exp(v.marketFactor);
+  const perShare = (calm * mood) / v.shares;
+  return { perShare, multiple: ntmEbitda > 0 ? multiple + (calm * (mood - 1)) / ntmEbitda : multiple * mood };
 }
 
 /**

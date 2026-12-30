@@ -144,6 +144,18 @@ function priced(state: CompanyState, trust: number, hype: number, regime: MacroR
   };
 }
 
+/**
+ * How far what a company can be expected to add moves its price on day one: this much for each point a year, up to a limit.
+ * It wears off over a few years, like any hype or doubt, so about half of a head start or a handicap is gone by the end of
+ * your first contract. The company you are dealt matters less, and what you do with it more.
+ */
+const PRICED_IN = 3.5;
+const PRICED_MOST = 0.14;
+function repriced(state: CompanyState, by: number): CompanyState {
+  const price = state.street.price * Math.exp(by);
+  return { ...state, initialPrice: price, street: { ...state.street, rerate: (state.street.rerate ?? 0) + by, price } };
+}
+
 /** The leaders you inherit: an ordinary mixed team, all of it a notch better or worse. */
 function leadersOf(seed: number, points: number): Team {
   const team = inheritedTeam(seed, true);
@@ -228,9 +240,13 @@ export function originFor(seed: number): StartState & { origin: Origin } {
   const people = { morale: Math.round(between(rng, story.morale)), talent: 1 + between(rng, story.talent) };
   const team = leadersOf(seed, between(rng, story.leaders));
   const origin: Origin = { story: story.id, home: home.id, par: 0, growth: 0 };
-  const start = { state, rivals: newRivals(regime), team, people, origin };
-  const mine = plainRun(newSession(seed, undefined, { start }));
+  let start = { state, rivals: newRivals(regime), team, people, origin };
+  const run = () => plainRun(newSession(seed, undefined, { start }));
   const typical = usualRun(regime);
+  // The Street sees some of it too: a company set to do well costs more on day one, and a weak one less.
+  const seen = clamp(PRICED_IN * (run().rate - typical.rate), -PRICED_MOST, PRICED_MOST);
+  start = { ...start, state: repriced(state, seen) };
+  const mine = run();
   return { ...start, origin: { ...origin, par: r3(mine.rate - typical.rate), growth: r3(mine.growth - typical.growth) } };
 }
 

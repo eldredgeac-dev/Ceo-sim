@@ -52,7 +52,7 @@ Every later system plugs into them.
   everything else (price, volume, share, margin, SG&A, working capital, pipeline, growth). The realized payoff
   varies around plan, so a completed program usually pays, but not always. Each row of the menu leads with that payoff in EPS, biggest first. The rivals run programs of their
   own (§16), so running programs keeps pace with the peer group; choosing and running them well gets ahead. As they improve, customers
-  expect more from you too: each unit you own loses 0.17 pt of gross margin a quarter, leveling off near 1.7 pts (`RIVAL_PRESSURE`).
+  expect more from you too: each unit you own loses 0.26 pt of gross margin a quarter, leveling off near 2.6 pts (`RIVAL_PRESSURE`).
 - **Gains last (core pass before M5).** A program's margin and SG&A gains stay in the cost structure instead of
   fading, so most programs earn their cost back within two to three years. The menu shows when each should pay
   back and what it adds to EPS by the end of your tenure, on its owner's read (`game/payback.ts`); running and
@@ -263,6 +263,8 @@ Alex: "The company always starts the same, so I always make the same choices." E
 - **Fair judging.** Before you start, the game plays your company and the standard one through the same four economies, both run
   sensibly, and the gap in stock return a year is the company's **allowance**. The board takes it off your stock against the rivals, the career
   score takes it off your return, and the offer tells you roughly what it is. It covers the first four years.
+- **Most of a head start is in the price on day one** (`PRICED_IN`). A company set to do well costs up to 14% more when you arrive, and one set to struggle up to
+  14% less. That wears off over a few years, so more than half of the head start or handicap is gone by the end of the first contract.
 - **First-year goals fit the story.** The goal the board cares most about (debt after the big deal, margin for thin profits, and so on) counts 1.6 times. Debt keeps that weight for two years, because it takes longer to repay.
 - Rivals keep the old company's shape, so a move to one lands you in a more familiar mix. `newSession(seed)` without a start still
   gives the old company: the tests and the balance report use it as a fixed yardstick. `npm run starts` measures the new ones.
@@ -711,9 +713,9 @@ you see include it. Replays are exact.
 - **EPS quality:** the Street splits each year's adjusted EPS growth into operations and financial engineering (§5.2). From 40%
   engineered it starts to discount, fully by 75%: 5% growth that is all buybacks and tax costs half a turn. It shows as
   "Low-quality EPS" in "What moved the stock" and on the Street tab, and once half the growth is engineered an analyst asks about it.
-- **Shared swings (`marketVol`, `economySwing`):** each quarter the market's mood moves, and it fades by 15% a quarter. The same mood moves the P/E of
-  you and every rival, and customers' orders follow it over the next year (more for units that feel the economy most). So a slump first costs you
-  P/E, then sales and EPS, and the reaction page says how much of it your rivals shared. Luck of your own stays small.
+- **Shared swings (`marketVol`, `economySwing`):** each quarter the market's mood moves, and it fades by 15% a quarter. The same mood moves the stock of
+  you and every rival by the same share, whatever each owes, and customers' orders follow it a little over the next year (more for units that feel the economy most).
+  So a slump first costs you P/E, then some sales and EPS, and the reaction page says how much of it your rivals shared. Luck of your own stays small.
 - **Macro cycle and rates:** a hidden expansion → late → recession → recovery cycle, with some soft landings. Most 5-year tenures see a slowdown or a recession. The Fed steps toward a target rate for each phase, up and down. Rates drive borrowing costs, multiples and bank interest income.
 - **Capital allocation (as built, build 2; `game/allocation.ts`, `app/src/screens/Capital.tsx`):** where the cash goes is one yearly screen, and
   the center of the financial game.
@@ -752,7 +754,7 @@ you see include it. Replays are exact.
   - Games saved before M5 keep all their debt floating, so they play on as they were.
 - **Heavy debt (as built, `nextPricedLeverage` in `engine/street.ts`, `debtGrowthDrag` in `engine/accounting.ts`):** past 1.75x net
   debt/EBITDA the multiple falls. Past 1.25x, rivals with cash out-invest you: 1.5% less growth a year for each turn above, in expansions and
-  recoveries. **In a market slump investors run from debt first** (`slumpFear`): past 1x, each turn costs 0.4 of a turn of EV/EBITDA when the
+  recoveries. **In a market slump investors run from debt first** (`slumpFear`): past 1x, each turn costs 0.1 of a turn of EV/EBITDA when the
   market is 10% under its usual level, and it comes back with the market. The Street is slow to notice new debt (2% of the gap a quarter) and slow to forgive it, so much of the bill lands on the
   next CEO. Anything past 3.5x is priced at once. Lenders block buybacks above 2.4x.
 - **Activists:** appear when the stock lags and cash sits idle. They push for spin-offs, buybacks or board seats. Proxy fights are a mini-game.

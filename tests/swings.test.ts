@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { defaultStreetParams as SP, industrialCompany } from '../data/industrial';
 import { deliberate, playGame } from '../bots/players';
-import { evMultiple } from '../engine/street';
+import { fairValuePerShare } from '../engine/street';
 import type { ValuationInputs } from '../engine/types';
 import type { Session } from '../game/session';
 import { defaultEngineParams as P } from '../data/industrial';
@@ -30,16 +30,17 @@ describe('market swings', () => {
     expect(corr(you, them)).toBeGreaterThan(0.5);
   }, 180_000);
 
-  it('a slump hits a company with a lot of debt harder, and costs one with little debt no more', () => {
+  it('a market swing moves every stock by the same share, and a slump costs one with a lot of debt a little more', () => {
     const v = createCompany(industrialCompany, P, SP).street.valuation;
-    const drop = (leverage: number) => {
-      const at = (marketFactor: number): number => evMultiple({ ...v, leverage, marketFactor } as ValuationInputs, SP);
-      return at(-0.15) / at(0);
+    const move = (turns: number, marketFactor: number) => {
+      const at = (m: number) => fairValuePerShare({ ...v, debt: v.cash + turns * v.ttmEbitda, leverage: turns, marketFactor: m } as ValuationInputs, SP).perShare;
+      return at(marketFactor) / at(0);
     };
-    expect(drop(0.5)).toBeCloseTo(Math.exp(-0.15), 6);
-    expect(drop(2.4)).toBeLessThan(drop(0.5) - 0.05);
-    // In a good market debt earns nothing extra.
-    const up = (leverage: number) => evMultiple({ ...v, leverage, marketFactor: 0.15 }, SP) / evMultiple({ ...v, leverage, marketFactor: 0 }, SP);
-    expect(up(2.4)).toBeCloseTo(up(0.5), 6);
+    // In a good market debt earns nothing extra: the company you were dealt doesn't decide how far the swing takes you.
+    expect(move(2.4, 0.15)).toBeCloseTo(Math.exp(0.15), 6);
+    expect(move(0.5, 0.15)).toBeCloseTo(Math.exp(0.15), 6);
+    expect(move(0.5, -0.15)).toBeCloseTo(Math.exp(-0.15), 6);
+    expect(move(2.4, -0.15)).toBeLessThan(move(0.5, -0.15) - 0.01);
+    expect(move(2.4, -0.15)).toBeGreaterThan(move(0.5, -0.15) - 0.06);
   });
 });
