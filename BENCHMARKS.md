@@ -139,24 +139,24 @@ stock return a year. The **judged edge** is the edge over the rivals less the co
 | Metric | Target | Measured |
 |---|---|---|
 | How often one set of postures is the best (160 starts, 64 sets, 4 years) | ≤ 33% | 13% (Harvest everywhere) |
-| Careful play fired within the first contract, all stories | ≤ 10%, and at most half as often as autopilot | 4%, against 19% |
-| Correlation of careful play's and autopilot's edges over the rivals, same companies | ≤ 0.6 | 0.79, **missed** (returns: 0.93, as everyone shares the market) |
-| At 95 or more confidence when the contract ends | rare | careful 16%, **missed**; autopilot 5% |
-| Careful play fired on the story with the big debt | about 15% | 10%, a little under |
+| Careful play fired within the first contract, all stories | ≤ 10%, and at most half as often as autopilot | 4%, against 18% |
+| Correlation of careful play's and autopilot's edges over the rivals, same companies | ≤ 0.6 | 0.73, **missed** (returns: 0.92, as everyone shares the market) |
+| At 95 or more confidence when the contract ends | rare | careful 15%, **missed**; autopilot 4% |
+| Careful play fired on the story with the big debt | about 15% | 5%, under |
 | Careful play fired on any story | ≥ 5%: no free win | 0% to 10%, **missed** |
-| Points a year: right set each time / team's advice / best single plan | advice beats the single plan | 5.2 / 4.3 / 3.2 |
+| Points a year: right set each time / team's advice / best single plan | advice beats the single plan | 4.9 / 4.0 / 2.9 |
 
 | Story | Careful: edge over rivals | Of that, the company | Careful: judged edge | Fired | Autopilot: judged edge | Fired |
 |---|---|---|---|---|---|---|
-| A fallen star | 10.9 | 4.7 | 6.2 | 0% | 0.7 | 13% |
-| The deal that went too far | 1.7 | 2.8 | -1.1 | 10% | -6.0 | 23% |
-| A sleepy cash machine | 2.9 | -0.1 | 3.0 | 0% | -0.1 | 18% |
-| All growth, little profit | 5.4 | 0.5 | 4.8 | 5% | 1.8 | 15% |
-| Two companies in one | 3.5 | 0.4 | 3.1 | 3% | -0.8 | 13% |
-| The founder has left the building | -1.9 | -1.3 | -0.5 | 5% | -3.1 | 35% |
-| Cut to the bone | 0.5 | -0.8 | 1.3 | 8% | -2.0 | 13% |
-| Priced for perfection | 2.6 | -1.1 | 3.7 | 3% | -1.4 | 23% |
-| All | 3.2 | 0.6 | 2.6 | 4% | -1.4 | 19% |
+| A fallen star | 7.3 | 1.9 | 5.4 | 0% | 0.1 | 13% |
+| The deal that went too far | 0.5 | 1.3 | -0.8 | 5% | -5.3 | 25% |
+| A sleepy cash machine | 2.6 | -0.0 | 2.7 | 3% | -0.3 | 10% |
+| All growth, little profit | 5.8 | 0.4 | 5.4 | 5% | 2.6 | 18% |
+| Two companies in one | 2.6 | 0.2 | 2.4 | 5% | -1.3 | 13% |
+| The founder has left the building | -0.4 | -0.3 | -0.2 | 10% | -2.3 | 33% |
+| Cut to the bone | 0.8 | -0.1 | 0.9 | 5% | -1.6 | 18% |
+| Priced for perfection | 3.0 | -0.2 | 3.2 | 0% | -1.4 | 18% |
+| All | 2.8 | 0.4 | 2.4 | 4% | -1.2 | 18% |
 
 This table is 40 contracts a story and player, so a story's fired share is only good to about ±5 points.
 

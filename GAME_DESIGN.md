@@ -1257,6 +1257,28 @@ Over first contracts, careful play is fired 4% of the time and autopilot 19%.
 - **Your company matters slightly more:** the two players' edges correlate at 0.79 over first contracts (0.76 before, target 0.6).
 - **Unit presidents** still misread their business some years, which costs autopilot 1 to 3 points a year. Kept: it is what makes good presidents and your own review worth something.
 
+### The company you're dealt matters less (Dec 2026)
+
+**Why it mattered so much.** Playing the same companies through different luck showed that only about a fifth of the link between careful play's and autopilot's results is the company itself. The rest
+is luck that hits that company and not its rivals. Above all, one slump costs some companies 13 points a year and others up to 39, because debt and thin margins magnify it, whoever is in charge.
+
+**What changed.**
+- A market swing moves every stock by the same share. Before, debt magnified it both ways. A slump still costs a company in debt extra (`slumpFear`).
+- Each group's private luck in growth and margins is half as big, and the stock's own luck is 1.0% a quarter instead of 1.4%. The rivals get the same.
+- Most of a head start or a handicap is in the price on day one (§4.1), so the eight stories start closer together.
+
+| First contracts, careful play and autopilot on the same companies | Target | Before | Now |
+|---|---|---|---|
+| Link between their edges over the rivals (correlation) | ≤ 0.6 | 0.79 | **0.73, missed** |
+| The same, on 320 fresh companies | ≤ 0.6 | 0.83 | **0.79, missed** (just before rival pressure was put back) |
+| Careful play, points a year against the rivals | +2 to +4 | +3.2 | +2.8 |
+| Autopilot, judged on what the company can do | below 0 | −1.4 | −1.2 |
+| What the company itself is worth, typical size in points a year | | 3.7 | 1.6 |
+
+**Left.**
+- **0.6 is not reached, and this is the price of getting there.** A version with a much weaker economy reached 0.63. But then earnings explained 21% of the stock's moves instead of over 60%, and
+  debt-funded buybacks won 73% of games instead of about 58%. Both undo things Alex asked for, so it was dropped. The next step would be rivals that feel a slump as much as your own company does.
+
 ### Earnings slides and a new look (Dec 2026)
 
 - **What changed:** results are slides and one reaction page (§3b), each company has its own look, and the briefing sorts decisions by what is at stake (§3).
