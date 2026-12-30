@@ -44,6 +44,13 @@ describe('a different company every career', () => {
     }
   });
 
+  it('prices most of a head start or a handicap in on day one', () => {
+    // What a sensible, plain run of each company is worth against the standard one, points a year. It was 3.7 before.
+    const spread = Math.sqrt(many.reduce((x, m) => x + (100 * m.origin.par) ** 2, 0) / many.length);
+    expect(spread).toBeLessThan(2.6);
+    expect(spread).toBeGreaterThan(0.5);
+  });
+
   it('offers a different story each time you turn one down, in a fixed order', () => {
     let seed = 7;
     for (let i = 0; i < 12; i++) {

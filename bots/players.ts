@@ -48,7 +48,7 @@ import {
   tenureTsr,
   type Session,
 } from '../game/session';
-import { careerMoment, careerReturn, careerView, finishCareer, newCareer, stay, takeJob, type CareerView } from '../game/career';
+import { careerMoment, careerReturn, careerView, finishCareer, newCareer, retire, stay, takeJob, type CareerView } from '../game/career';
 import { COMPANY } from '../game/session';
 import { BIDS, cfoPick, dealOutcome, diligence, fitPick, overpayOdds, payLimits, priceOf, setDealPick, type BidId, type DealPick } from '../game/mna';
 import { gone, setExit, type ExitPlan, type ExitRoute } from '../game/exits';
@@ -195,6 +195,8 @@ export function playCareer(seed: number, p: Player, mover: Mover): CareerResult 
     }
     const m = careerMoment(s);
     if (m?.offers.length && (mover === 'move' || (m.due && !m.board.renews))) s = takeJob(s, m.offers[0]!.rivalId);
+    // Let go with nobody calling: too late in a career for a new job, so retire.
+    else if (m?.due && !m.board.renews) s = retire(s);
     else s = m ? stay(s) : startNextQuarter(s);
   }
   const view = careerView(s);

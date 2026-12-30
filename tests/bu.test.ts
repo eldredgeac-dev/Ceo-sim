@@ -323,12 +323,12 @@ describe('unit postures', () => {
     }
     const name = dominantOf(set);
     if (!name) return;
-    // 40 games are off by up to 15 points of win share by luck. A pattern that seems to dominate has to do it again, against its closest rival, over 80 new games.
+    // 40 games are off by up to 15 points of win share by luck. A pattern that seems to dominate has to do it again, against its closest rival, over 240 new games.
     const top = set.find((x) => x.name === name)!;
     const closest = set.filter((x) => x !== top).reduce((a, b) => (headToHead(top.rs, b.rs) <= headToHead(top.rs, a.rs) ? b : a));
     const again: typeof set = [];
     for (const x of [top, closest]) {
-      again.push({ name: x.name, rs: await playAll(deliberate({ name: x.name, postures: POSTURE_RULES[x.name]! }), Array.from({ length: 80 }, (_, i) => 5000 + i)) });
+      again.push({ name: x.name, rs: await playAll(deliberate({ name: x.name, postures: POSTURE_RULES[x.name]! }), Array.from({ length: 240 }, (_, i) => 5000 + i)) });
       await breathe();
     }
     expect(dominantOf(again), `${name} over ${closest.name}`).not.toBe(name);

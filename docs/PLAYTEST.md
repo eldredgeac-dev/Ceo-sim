@@ -3,6 +3,15 @@
 Newest first. Alex's words stay as he said them; the fix list under them is Claude's reading.
 Tick an item when it's merged, with the PR number. Don't delete old entries.
 
+## 2026-12-30: the company I'm dealt still matters too much
+
+> Make the company I'm dealt matter less: bring the link between careful play's and autopilot's results from 0.79 down toward 0.6, without making careful play win more often.
+
+- [x] The link between the two players' results on the same company is nearer 0.6.
+      Partly: 0.73 (was 0.79). 0.6 is not reached; GAME_DESIGN.md §16 says why. (PR #58)
+- [x] Careful play doesn't win more often than before.
+      Done: 62% of first contracts (was 63%). (PR #58)
+
 ## 2026-12-30: autopilot loses too much
 
 > Make autopilot lose less, without making it better than careful play

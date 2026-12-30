@@ -52,7 +52,7 @@ Every later system plugs into them.
   everything else (price, volume, share, margin, SG&A, working capital, pipeline, growth). The realized payoff
   varies around plan, so a completed program usually pays, but not always. Each row of the menu leads with that payoff in EPS, biggest first. The rivals run programs of their
   own (§16), so running programs keeps pace with the peer group; choosing and running them well gets ahead. As they improve, customers
-  expect more from you too: each unit you own loses 0.17 pt of gross margin a quarter, leveling off near 1.7 pts (`RIVAL_PRESSURE`).
+  expect more from you too: each unit you own loses 0.27 pt of gross margin a quarter, leveling off near 2.7 pts (`RIVAL_PRESSURE`).
 - **Gains last (core pass before M5).** A program's margin and SG&A gains stay in the cost structure instead of
   fading, so most programs earn their cost back within two to three years. The menu shows when each should pay
   back and what it adds to EPS by the end of your tenure, on its owner's read (`game/payback.ts`); running and
@@ -263,6 +263,8 @@ Alex: "The company always starts the same, so I always make the same choices." E
 - **Fair judging.** Before you start, the game plays your company and the standard one through the same four economies, both run
   sensibly, and the gap in stock return a year is the company's **allowance**. The board takes it off your stock against the rivals, the career
   score takes it off your return, and the offer tells you roughly what it is. It covers the first four years.
+- **Most of a head start is in the price on day one** (`PRICED_IN`). A company set to do well costs up to 14% more when you arrive, and one set to struggle up to
+  14% less. That wears off over a few years, so more than half of the head start or handicap is gone by the end of the first contract.
 - **First-year goals fit the story.** The goal the board cares most about (debt after the big deal, margin for thin profits, and so on) counts 1.6 times. Debt keeps that weight for two years, because it takes longer to repay.
 - Rivals keep the old company's shape, so a move to one lands you in a more familiar mix. `newSession(seed)` without a start still
   gives the old company: the tests and the balance report use it as a fixed yardstick. `npm run starts` measures the new ones.
@@ -711,9 +713,9 @@ you see include it. Replays are exact.
 - **EPS quality:** the Street splits each year's adjusted EPS growth into operations and financial engineering (§5.2). From 40%
   engineered it starts to discount, fully by 75%: 5% growth that is all buybacks and tax costs half a turn. It shows as
   "Low-quality EPS" in "What moved the stock" and on the Street tab, and once half the growth is engineered an analyst asks about it.
-- **Shared swings (`marketVol`, `economySwing`):** each quarter the market's mood moves, and it fades by 15% a quarter. The same mood moves the P/E of
-  you and every rival, and customers' orders follow it over the next year (more for units that feel the economy most). So a slump first costs you
-  P/E, then sales and EPS, and the reaction page says how much of it your rivals shared. Luck of your own stays small.
+- **Shared swings (`marketVol`, `economySwing`):** each quarter the market's mood moves, and it fades by 15% a quarter. The same mood moves the stock of
+  you and every rival by the same share, whatever each owes, and customers' orders follow it over the next year (more for units that feel the economy most).
+  So a slump first costs you P/E, then sales and EPS, and the reaction page says how much of it your rivals shared. Luck of your own stays small.
 - **Macro cycle and rates:** a hidden expansion → late → recession → recovery cycle, with some soft landings. Most 5-year tenures see a slowdown or a recession. The Fed steps toward a target rate for each phase, up and down. Rates drive borrowing costs, multiples and bank interest income.
 - **Capital allocation (as built, build 2; `game/allocation.ts`, `app/src/screens/Capital.tsx`):** where the cash goes is one yearly screen, and
   the center of the financial game.
@@ -1254,6 +1256,31 @@ Over first contracts, careful play is fired 4% of the time and autopilot 19%.
 **Left.**
 - **Your company matters slightly more:** the two players' edges correlate at 0.79 over first contracts (0.76 before, target 0.6).
 - **Unit presidents** still misread their business some years, which costs autopilot 1 to 3 points a year. Kept: it is what makes good presidents and your own review worth something.
+
+### The company you're dealt matters less (Dec 2026)
+
+**Why it mattered so much.** Playing the same companies through different luck showed that only about a fifth of the link between careful play's and autopilot's results is the company itself. The rest
+is luck that hits that company and not its rivals. Above all, one slump costs some companies 13 points a year and others up to 39, because debt and thin margins magnify it, whoever is in charge.
+
+**What changed.**
+- A market swing moves every stock by the same share. Before, debt magnified it both ways. A slump still costs a company in debt extra (`slumpFear`).
+- Each group's private luck in growth and margins is half as big, and the stock's own luck is 1.0% a quarter instead of 1.4%. The rivals get the same.
+- Most of a head start or a handicap is in the price on day one (§4.1), so the eight stories start closer together.
+
+| First contracts, careful play and autopilot on the same companies | Target | Before | Now |
+|---|---|---|---|
+| Link between their edges over the rivals (correlation) | ≤ 0.6 | 0.79 | **0.73, missed** |
+| The same, on 320 fresh companies | ≤ 0.6 | 0.83 | **0.80, missed** |
+| First contracts careful play wins against the rivals (usual / fresh companies) | no more than before | 63% / 65% | 62% / 65% |
+| Careful play, points a year against the rivals | +2 to +4 | +3.2 | +2.8 |
+| Autopilot, judged on what the company can do | below 0 | −1.4 | −1.2 |
+| What the company itself is worth, typical size in points a year | | 3.7 | 1.6 |
+
+**Left.**
+- **0.6 is not reached, and this is the price of getting there.** A version with a much weaker economy reached 0.63. But then earnings explained 21% of the stock's moves instead of over 60%, and
+  debt-funded buybacks won 73% of games instead of about 58%. Both undo things Alex asked for, so it was dropped. The next step would be rivals that feel a slump as much as your own company does.
+- **Full report: 71 of 75 checks pass, and nothing dominates.** Stocks are a little calmer (15.8% a year, was 16.7%, target 18%). Two simple plans are now about as good as judging case by case:
+  never granting stock (careful play wins 49% against it) and investing in every unit, then harvesting the last two years (47%). Neither is an easy win.
 
 ### Earnings slides and a new look (Dec 2026)
 
