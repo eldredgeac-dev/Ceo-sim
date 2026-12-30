@@ -19,8 +19,8 @@ export const TUNE = {
   skill: 0.92,
   /** On autopilot, how much more than you an exec needs to see before acting. None: they act on their read as you would. */
   delegateBar: 0,
-  /** Slots the COO leaves open on autopilot (with 2–3 slots, the COO runs one program at a time). */
-  cooSpare: 2,
+  /** Slots the COO leaves open for you on autopilot: one program at a time in Year 1 (2 slots), two after that (3 slots). */
+  cooSpare: 1,
   /** How much a weak exec pushes their own silo when picking (0 = not at all). */
   silo: 1.5,
   /**

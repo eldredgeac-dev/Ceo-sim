@@ -579,11 +579,12 @@ job: every adviser has a written line for every choice they could back (`game/ad
 deck. The core levers, which come round often, rotate through a few.
 
 **Delegation.** Cards you leave undecided go to the lead exec when you report the quarter. They act on their own
-read, biases included, and hold unless it beats passing. The COO starts one program at a time in a
-free slot (you can turn that off on the Team tab), and the CHRO fills an empty seat. The exec's quality also moves
+read, biases included, and hold unless it beats passing. The COO keeps one slot open for you and fills the
+rest, so one program runs in Year 1 and two after that (you can turn that off on the Team tab), and the CHRO fills an empty seat.
+A weak CHRO's draft lets pay slip, but catches it up once it is 2% behind the market. The exec's quality also moves
 the business a little directly: volume (CMO), gross margin (COO), R&D efficiency (CTO), recruiting and attrition
 (CHRO), morale (average leadership). Tuned with the bots: autopilot with a strong team lands near even with the
-rivals, with the inherited team a few points behind, with a weak team about 7 pts/yr behind.
+rivals, with the inherited team 1 to 2 points a year behind, with a weak team about 6 behind.
 
 **Track record.** Each quarter every exec forecasts their number (CFO adjusted EPS, CMO revenue, COO gross margin, CTO
 pipeline value, CHRO attrition, GC one-off charges) as a range made before the luck. The Team tab shows
@@ -1226,11 +1227,31 @@ A slump hits companies with debt harder. The board raises yearly goals when the 
   returns themselves correlate at 0.92, because everyone shares the market.)
 - **Debt-funded buybacks** beat doing nothing in 56% of games in the full report, inside their range.
 - **The full balance report** was run after this pass: 71 of 75 checks pass (19 missed before it). The first three rows above are the quick balance, the rest are separate probes. Still missing, worst first:
-  - **Autopilot with a weak team** loses 9.3 points a year to the rivals (target 3 to 7).
+  - ~~**Autopilot with a weak team** loses 9.3 points a year to the rivals (target 3 to 7).~~ Fixed by the next pass.
   - **Trimming the R&D you inherited** is the best answer to that opening card on average, in bad games and head to head. No answer should be.
-  - **Autopilot with a strong team** loses 2.3 points a year (target: within 1.5 of the rivals).
+  - ~~**Autopilot with a strong team** loses 2.3 points a year (target: within 1.5 of the rivals).~~ Fixed by the next pass.
   - **The stock's yearly volatility** is 16.7% (target 18 to 30%).
 - **The founder story** still trails its rivals under careful play.
+
+### Autopilot loses less (Dec 2026)
+
+**Why it lost so much.** Swapping one piece of careful play at a time into autopilot (96 games a team) showed the card picks cost little. The COO left two slots open, and there are only two in
+Year 1, so **no program ran that year**, and only one after that. A weak CHRO also let pay fall behind the market for good.
+
+**What changed.** The COO keeps one slot open for you and fills the rest. A weak CHRO still lets pay slip, but catches it up at 2% behind.
+
+| Points a year against the rivals, 240 fresh games | Target | Before (full report) | Now | Careful play with the same team |
+|---|---|---|---|---|
+| Autopilot, strong team | −1.5 to +1.5 | −2.3 | +0.5 | +6.1 |
+| Autopilot, the team you inherit | below 0 | −4.1 | −1.4 | +2.0 |
+| Autopilot, weak team | −7 to −3 | −9.3 | −6.4 | −3.9 |
+
+On the same 240 games, autopilot with the inherited team went from −4.2 to −1.4 and beats the rivals in 47% (30% before). Careful play gained 0.3, as the COO fills a slot it leaves open.
+Over first contracts, careful play is fired 4% of the time and autopilot 19%.
+
+**Left.**
+- **Your company matters slightly more:** the two players' edges correlate at 0.79 over first contracts (0.76 before, target 0.6).
+- **Unit presidents** still misread their business some years, which costs autopilot 1 to 3 points a year. Kept: it is what makes good presidents and your own review worth something.
 
 ### Earnings slides and a new look (Dec 2026)
 

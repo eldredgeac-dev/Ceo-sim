@@ -215,6 +215,9 @@ export function makeGrant(quarter: number, value: number, price: number, refresh
 
 // ------------------------------------------------------------------ the plan
 
+/** How far pay can slip behind the market before a weak CHRO notices and catches it up. */
+const LATE_NOTICE = 0.02;
+
 /**
  * The CHRO's plan: what the autopilot runs, and what the planning screen opens on. `chro` is the
  * CHRO's job skill (0–100; M4): a strong CHRO also fixes weak morale and trims the bonus when
@@ -227,7 +230,7 @@ export function defaultPlan(wf: Workforce | undefined, state: CompanyState, quar
   const behind = wf ? Math.max(0, 1 - wf.payIndex) : 0;
   const weak = chro < 45;
   const strong = chro >= 75;
-  const raise = nearest(RAISE_STEPS, market + (weak ? -0.01 : behind) + (morale < 52 ? 0.01 : 0) + (strong && morale < 58 ? 0.01 : 0));
+  const raise = nearest(RAISE_STEPS, market + (weak && behind < LATE_NOTICE ? -0.01 : behind) + (morale < 52 ? 0.01 : 0) + (strong && morale < 58 ? 0.01 : 0));
   const under = wf ? equityPosition(wf, state, quarter).underwater : 0;
   return {
     raise,
