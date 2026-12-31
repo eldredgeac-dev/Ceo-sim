@@ -201,8 +201,12 @@ function CapitalCheckPanel({ session: s, onOpen, onCheck }: { session: Session; 
 
 export const changed = (c: CapitalCheck) => c.buyback !== 'plan' || !!c.pause || !!c.flex;
 
-export const cashHead = (r: Omit<CashRead, 'free' | 'spare'>): string =>
-  (r.read === 'on' && Math.abs(r.gap) >= 10 ? `Cash is ${money(Math.abs(r.gap))} ${r.gap > 0 ? 'ahead of' : 'behind'} plan` : ({ ahead: `Cash is ${money(r.gap)} ahead of plan`, behind: `Cash is ${money(-r.gap)} behind plan`, on: r.plan === null ? 'The plan so far' : 'Cash is close to plan' }[r.read]));
+/** The gap in whole millions, so it matches the two figures shown under it. */
+export const cashHead = (r: Omit<CashRead, 'free' | 'spare'>): string => {
+  if (r.plan === null) return 'The plan so far';
+  const gap = Math.round(r.now) - Math.round(r.plan);
+  return Math.abs(gap) < 10 ? 'Cash is close to plan' : `Cash is ${money(Math.abs(gap))} ${gap > 0 ? 'ahead of' : 'behind'} plan`;
+};
 
 /** Whether the year's cash is ahead of the plan or behind it. */
 export function CashHead({ session: s }: { session: Session }) {
