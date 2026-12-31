@@ -18,9 +18,11 @@ export const useWide = () =>
     () => window.matchMedia(WIDE).matches,
   );
 
+/** Whether a color needs dark text on it. */
+const isPale = (hex: string) => [0.299, 0.587, 0.114].reduce((a, k, i) => a + k * parseInt(hex.slice(1 + 2 * i, 3 + 2 * i), 16), 0) > 145;
 export function livelyVars(b: Brand): CSSProperties {
   const v = vividOf(b);
-  return { '--v-from': v.from, '--v-to': v.to, '--v-hot': v.hot, ...Object.fromEntries(v.groups.map((c, i) => [`--g${i}`, c])) } as CSSProperties;
+  return { '--v-from': v.from, '--v-to': v.to, '--v-hot': v.hot, ...Object.fromEntries(v.groups.flatMap((c, i) => [[`--g${i}`, c], [`--g${i}-ink`, isPale(c) ? '#15161a' : '#ffffff']])) } as CSSProperties;
 }
 const groupColor = (slot: number) => `var(--g${Math.min(slot, 5)})`;
 /** Where something comes in, in steps: its place in the queue. */
@@ -132,11 +134,46 @@ function Scene({ mood }: { mood: Mood }) {
         <path className="late" d="M352 332l30 21-34 14z" fill="var(--v-hot)" /></g>
       </svg>
     );
+  if (mood === 'deal')
+    return (
+      <svg className="scene" viewBox="0 0 400 420" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+        <g className="skyline">
+          <g className="hill" style={turn(0)}>
+            <path d="M-300 900V262h70v-44h60v30h70v-26h54v26h72v-40h52v66h38v-34h34v660z" fill="var(--v-from)" opacity="0.9" />
+            <g fill="var(--v-hot)" opacity="0.75">
+              {[[38, 224], [56, 224], [38, 246], [56, 268], [2, 266], [128, 258], [90, 294]].map(([x, y]) => <rect key={`${x}-${y}`} x={x} y={y} width="8" height="11" />)}
+            </g>
+          </g>
+          <g className="hill" style={turn(2)}>
+            <path d="M700 330V250h-70v-36h-60v26h-80v-40h-46v26h-66v-46h-50v74h-34v-26h-40v102z" fill="#ffffff" opacity="0.92" />
+            <g fill="var(--v-to)">
+              {[[340, 196], [358, 196], [340, 218], [358, 240], [392, 244], [264, 246], [304, 272]].map(([x, y]) => <rect key={`${x}-${y}`} x={x} y={y} width="8" height="11" />)}
+            </g>
+          </g>
+          <path d="M-300 312H700V900H-300z" fill="var(--v-from)" />
+          <path className="draw" pathLength="1" d="M148 292q55-64 108 0" fill="none" stroke="var(--v-hot)" strokeWidth="8" strokeLinecap="round" />
+          <path className="late" d="M148 296h108M166 294v-16M184 294v-28M202 294v-33M220 294v-28M238 294v-16" stroke="var(--v-hot)" strokeWidth="4" />
+        </g>
+      </svg>
+    );
+  if (mood === 'recession')
+    return (
+      <svg className="scene" viewBox="0 0 400 420" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+        <path className="late" d="M306 176-40 92v92z" fill="var(--v-hot)" opacity="0.2" />
+        <path className="late" d="M322 176 470 132v80z" fill="var(--v-hot)" opacity="0.2" />
+        <path d="M302 192h26l12 178h-50z" fill="#ffffff" />
+        <path d="M299.500 232h31l2.700 40h-36.400zM294.300 312h41.700l2.700 40h-47.200z" fill="var(--v-to)" />
+        <path d="M296 192h38v-6h-6v-20l-13-13-13 13v20h-6z" fill="var(--v-from)" stroke="#ffffff" strokeWidth="3" />
+        <circle cx="315" cy="176" r="7" fill="var(--v-hot)" />
+        <path className="hill" style={turn(0)} d="M-300 344q35-26 70 0t70 0 70 0 70 0 70 0 70 0 70 0 70 0 70 0 70 0 70 0 70 0 70 0V700H-300z" fill="var(--v-to)" opacity="0.75" />
+        <path className="hill" style={turn(1)} d="M-330 372q35-26 70 0t70 0 70 0 70 0 70 0 70 0 70 0 70 0 70 0 70 0 70 0 70 0 70 0V700H-330z" fill="var(--v-from)" />
+      </svg>
+    );
   return (
     <svg className="scene" viewBox="0 0 400 420" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
-      <circle cx="300" cy="150" r="52" fill="var(--v-hot)" opacity="0.8" />
-      <path d="M-10 420V300l80-30 90 40 110-50 140 50v110z" fill="var(--v-from)" opacity="0.6" />
-      <path d="M-10 420v-70l120 20 130-34 170 40v44z" fill="var(--v-from)" />
+      <circle cx="296" cy="248" r="30" fill="var(--v-hot)" opacity="0.9" />
+      <path d="M-300 900V290l110-34 90 44 90-32 80-8 90 40 110-50 150 54 280-40v696z" fill="var(--v-from)" opacity="0.6" />
+      <path d="M-300 900V346l150-20 140 24 120 16 130-30 170 34 290-30v560z" fill="var(--v-from)" />
     </svg>
   );
 }
@@ -171,8 +208,9 @@ export function MoodCover({ d, show, brand }: { d: DeckData; show: DeckShow; bra
         <h1>{launch ? show.cover.note : show.cover.headline}</h1>
         <div className="mc-chips">
           {launch ? <span>Adjusted EPS <b>{c.eps}</b></span> : null}
+          {show.cover.bid ? <span><b>{show.cover.bid}</b></span> : null}
           <span>{c.street}</span>
-          {show.mood === 'record' && show.cover.note ? <span>{show.cover.note}</span> : null}
+          {(show.mood === 'record' || show.mood === 'deal') && show.cover.note ? <span>{show.cover.note}</span> : null}
         </div>
       </div>
     </div>
@@ -198,7 +236,7 @@ function Line({ points, best, tall }: { points: Point[]; best?: boolean; tall?: 
     const up = i < last && y(p.value) - y(points[i + 1]!.value) > 9;
     const down = !up && i > 0 && points[i - 1]!.value > p.value && y(p.value) - y(points[i - 1]!.value) > 5;
     return (
-      <text x={x(i) + (down ? -4 : up ? 5 : 0)} y={y(p.value) - 11} textAnchor={down ? 'start' : up ? 'end' : 'middle'} className={bold ? 'ln-now' : 'ln-then'}>
+      <text x={x(i) + (down ? -4 : x(i) < 40 ? -8 : up ? 5 : 0)} y={y(p.value) - 11} textAnchor={down || x(i) < 40 ? 'start' : up ? 'end' : 'middle'} className={bold ? 'ln-now' : 'ln-then'}>
         {p.text}
       </text>
     );
@@ -258,11 +296,13 @@ export function Trends({ h, show }: { h: Highlights; show: DeckShow }) {
 export function Products({ show }: { show: DeckShow }) {
   const wide = useWide();
   const [lead, ...rest] = show.products;
+  const news = show.news ?? [];
   const title =
-    lead!.kind === 'flop' ? `${lead!.name} didn’t make it${show.products.some((p) => p.kind === 'launch') ? `, but ${show.products.find((p) => p.kind === 'launch')!.name} did` : ''}`
+    !lead ? (news.length === 1 ? `News from ${news[0]!.name}` : 'News from our new businesses')
+    : lead!.kind === 'flop' ? `${lead!.name} didn’t make it${show.products.some((p) => p.kind === 'launch') ? `, but ${show.products.find((p) => p.kind === 'launch')!.name} did` : ''}`
     : lead!.kind === 'launch' ? `${lead!.name} is out, and ${lead!.value.startsWith('+') ? `added ${lead!.value.slice(1)} of sales` : 'selling'}`
     : lead!.kind === 'new' ? `${lead!.name} is new this quarter`
-    : `${lead!.group} grew ${lead!.value.replace('+', '')}, with ${lead!.name} its best seller`;
+    : `${lead!.group} grew ${lead!.value.replace('+', '')}${/before deals/.test(lead!.label) ? ' before deals' : ''}, with ${lead!.name} its best seller`;
   return (
     <>
       <h1>{title}</h1>
@@ -283,11 +323,17 @@ export function Products({ show }: { show: DeckShow }) {
                 {p.steps.map((s) => <li key={s.text} className={s.state}><i aria-hidden="true">{s.state === 'done' ? '✓' : s.state === 'failed' ? '✕' : ''}</i>{s.text}</li>)}
               </ol>
             ) : null}
-            {p.sales && p.sales.length > 2 && !(show.products.length > 2 && i) ? <figure className="prod-line-chart"><figcaption>{p.group} sales</figcaption><Line points={p.sales} tall={wide ? 210 : 104} /></figure> : null}
+            {p.sales && p.sales.length > 2 && !(show.products.length + news.length > 2 && i) ? <figure className="prod-line-chart"><figcaption>{p.group} sales</figcaption><Line points={p.sales} tall={!wide ? 104 : show.products.length > 1 ? 210 : 128} /></figure> : null}
             {p.line ? <p className="prod-line">{p.line}</p> : null}
           </article>
         ))}
       </div>
+      {news.map((n) => (
+        <section key={n.name + n.text} className={`card prod-news ${n.tone}`} data-testid="venture-moment">
+          <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor">{GLYPH.spark}</svg>
+          <p><b>{n.name}.</b> {n.text}</p>
+        </section>
+      ))}
     </>
   );
 }
@@ -307,7 +353,7 @@ function Donut({ rows, total }: { rows: MixRow[]; total: string }) {
         return (
           <g key={r.id} className="arc" style={turn(i)}>
             <path d={`M${polar(104, a)}A104 104 0 ${wide} 1 ${polar(104, b)}L${polar(64, b)}A64 64 0 ${wide} 0 ${polar(64, a)}Z`} fill={groupColor(r.slot)} />
-            {b - a > 0.4 ? <text x={110 + 84 * Math.sin(mid)} y={115 - 84 * Math.cos(mid)} textAnchor="middle" className={r.slot === 1 ? 'dark' : ''}>{r.share}</text> : null}
+            {b - a > 0.4 ? <text x={110 + 84 * Math.sin(mid)} y={115 - 84 * Math.cos(mid)} textAnchor="middle" style={{ fill: `var(--g${Math.min(r.slot, 5)}-ink)` }}>{r.share}</text> : null}
           </g>
         );
       })}
@@ -350,13 +396,14 @@ export function SalesMix({ v, show }: { v: SalesSlide; show: DeckShow }) {
 /** Growth across, margin up, and sales as the size. The lines are the whole company. */
 function Bubbles({ show }: { show: DeckShow }) {
   const wide = useWide();
-  const [w, h, l, b, top] = [340, wide ? 480 : 274, 34, 34, 20];
+  const [w, h, l, b, top] = [340, wide ? 480 : 274, 34, 34, 26];
   const rows = show.mix.filter((r) => r.organic !== undefined);
   const xs = [0, show.company.organic, ...rows.map((r) => r.organic!)];
   const ys = [0, show.company.margin, ...rows.map((r) => r.margin)];
   const range = (v: number[], p: number) => { const [a, z] = [Math.min(...v), Math.max(...v)]; const g = Math.max(0.02, (z - a) * p); return [a - g, z + g] as const; };
   const [x0, x1] = range(xs, 0.3);
-  const [y0, y1] = range(ys, 0.24);
+  // Room at the top for a name over the highest bubble.
+  const [y0, y1] = ((r) => [r[0], r[1] + 0.2 * (r[1] - r[0])] as const)(range(ys, 0.24));
   const x = (v: number) => l + ((v - x0) / (x1 - x0)) * (w - l - 6);
   const y = (v: number) => h - b - ((v - y0) / (y1 - y0)) * (h - b - top);
   const most = Math.max(...rows.map((r) => r.sales));
@@ -364,9 +411,10 @@ function Bubbles({ show }: { show: DeckShow }) {
   const spots = [...rows].sort((p, q) => q.sales - p.sales).map((r) => ({ r, cx: x(r.organic!), cy: y(r.margin), rad: 9 + 19 * Math.sqrt(r.sales / most), tx: 0, ty: 0 }));
   spots.forEach((s, i) => {
     const half = 3.9 * s.r.name.length;
-    const tries = [[s.cx, s.cy - s.rad - 7], [s.cx, s.cy + s.rad + 16], [s.cx - s.rad - half - 6, s.cy + 5], [s.cx + s.rad + half + 6, s.cy + 5]] as [number, number][];
+    const tries = [[s.cx, s.cy - s.rad - 7], [s.cx, s.cy + s.rad + 16], [s.cx - s.rad - half - 6, s.cy + 5], [s.cx + s.rad + half + 6, s.cy + 5],
+      ...[1, -1].flatMap((d) => [16, 32, 48].flatMap((far) => [0, 0.9, -0.9].map((side) => [s.cx + side * (s.rad + half), s.cy + d * (s.rad + far)])))] as [number, number][];
     const clear = ([tx, ty]: [number, number]) =>
-      tx - half > l && tx + half < w && ty - 11 > top - 6 && ty < h - b
+      tx - half > l && tx + half < w && ty - 11 > top - 8 && ty < h - b
       && spots.every((o) => Math.hypot(Math.max(0, Math.abs(o.cx - tx) - half), Math.max(0, Math.abs(o.cy - ty + 5) - 7)) > o.rad + 1)
       && spots.slice(0, i).every((o) => Math.abs(o.tx - tx) > half + 3.9 * o.r.name.length + 4 || Math.abs(o.ty - ty) > 15);
     [s.tx, s.ty] = tries.find(clear) ?? tries[0]!;
@@ -380,6 +428,10 @@ function Bubbles({ show }: { show: DeckShow }) {
       <text x={w - 6} y={h - 4} textAnchor="end" className="axis-name">Organic growth →</text>
       <text x="0" y="12" className="axis-name">↑ Operating margin</text>
       {spots.map((s, i) => <circle key={s.r.id} className="bubble" style={{ ...turn(i), transformOrigin: `${s.cx}px ${s.cy}px` }} cx={s.cx} cy={s.cy} r={s.rad} fill={groupColor(s.r.slot)} />)}
+      {spots.map((s) => {
+        const far = Math.hypot(Math.max(0, Math.abs(s.cx - s.tx) - 3.9 * s.r.name.length), Math.max(0, Math.abs(s.cy - s.ty + 5) - 7)) > s.rad + 10;
+        return far ? <line key={`${s.r.id}-to`} x1={s.cx} y1={s.cy} x2={s.tx} y2={s.ty - 4} className="lead late" /> : null;
+      })}
       {spots.map((s) => <text key={s.r.id} x={s.tx} y={s.ty} textAnchor="middle" className="bub-name late">{s.r.name}</text>)}
     </svg>
   );

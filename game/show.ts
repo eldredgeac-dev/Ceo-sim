@@ -17,6 +17,7 @@ import type { Session } from './session';
 import { planFit, strategyDef, type StrategyId } from './strategy';
 import { ownedUnits, unitDef } from './units';
 import { ideaOf, isVenture, windDown } from './ventures';
+import type { VentureMoment } from './venture-news';
 import { volumeParts } from './volume';
 
 export type Mood = 'record' | 'miss' | 'deal' | 'launch' | 'recession' | 'steady';
@@ -78,8 +79,10 @@ export interface DeckShow {
   mood: Mood;
   /** The slides in order. */
   order: SlideId[];
-  cover: { tag: string; headline: string; note: string };
+  cover: { tag: string; headline: string; note: string; bid?: string };
   products: ProductCard[];
+  /** News from a venture that no product card tells: a trial passed, a first profit. */
+  news?: VentureMoment[];
   sales: Point[];
   eps: Point[];
   mix: MixRow[];
@@ -172,6 +175,8 @@ export function productCards(s: Session): ProductCard[] {
   const growth = revenueView(s, 'year').growth;
   // A best seller is worth a slide when its group kept up with the company, or nearly.
   const bar = Math.max(0.02, 0.75 * growth.at(-1)!.organic);
+  // A group that bought a company grew more than its own products did.
+  const dealt = (id: string) => growth.some((r) => r.id === id && Math.abs(r.total - r.organic) >= 0.0005);
   const best = ownedUnits(s.state)
     .map((u) => ({ u, g: growth.find((r) => r.id === u.id && !r.note)?.organic ?? 0, shelf: shelfOf(s.state.config.ticker, u.id) }))
     .filter((x) => x.shelf && x.g >= bar)
@@ -180,7 +185,7 @@ export function productCards(s: Session): ProductCard[] {
     if (flops.length + launches.length + rest.length >= 3) break;
     if (taken().has(slotOf(s, x.u.id))) continue;
     const [name, what, glyph] = x.shelf!.star;
-    rest.push({ name, what, glyph, group: x.u.short, slot: slotOf(s, x.u.id), kind: 'star', tag: 'Best seller', sales: salesOf(s, x.u.id), value: pctDelta(x.g), label: `growth across ${x.u.short}, its group, against last year`, line: '' });
+    rest.push({ name, what, glyph, group: x.u.short, slot: slotOf(s, x.u.id), kind: 'star', tag: 'Best seller', sales: salesOf(s, x.u.id), value: pctDelta(x.g), label: `${dealt(x.u.id) ? 'growth before deals' : 'growth'} across ${x.u.short}, its group, against last year`, line: '' });
   }
   return [...flops, ...launches, ...rest].slice(0, 3);
 }
@@ -223,6 +228,9 @@ const SPARE: Record<Mood, SlideId[]> = {
 
 const TAG: Record<Mood, string> = { record: 'Record quarter', miss: 'Below expectations', deal: 'A bigger company', launch: 'Now on the market', recession: 'Holding on in a recession', steady: 'Steady quarter' };
 
+/** "Steady" only when earnings hardly moved. */
+const steadyTag = (now: number, was: number) => (was <= 0 ? TAG.steady : now / was >= 1.08 ? 'A good quarter' : now / was <= 0.95 ? 'A slower quarter' : TAG.steady);
+
 function strategyShow(s: Session): StrategyShow | undefined {
   const [e, b] = [strategyEffect(s), s.strategy];
   if (!e || !b) return undefined;
@@ -254,14 +262,21 @@ function costShow(s: Session): DeckShow['costs'] {
   return { title, lines: rows, columns: costColumns(s).map((c, i, all) => ({ label: label(c.q), now: i === all.length - 1, ...c.shares })) };
 }
 
+/** "We bought Cooper Films for $420M". */
+function dealNote(s: Session): string {
+  const d = s.deals.filter((x) => x.whole && x.quarter === s.records.length - 1).sort((a, b) => b.price - a.price)[0]!;
+  return `We bought ${d.whole!.name} for ${money(d.price)}`;
+}
+
 export function deckShow(s: Session, d: Omit<DeckData, 'show'>): DeckShow {
   const q = s.records.length - 1;
   const { to } = bridgeEnds(s, 'year');
   const growth = revenueView(s, 'year').growth;
   const products = productCards(s);
+  const news = d.news.filter((n) => !products.some((p) => p.name === n.name));
   const mood = moodOf(s, products);
   const strategy = strategyShow(s);
-  const has: Record<SlideId, boolean> = { cover: true, products: products.length > 0, highlights: true, sales: true, groups: d.units.length > 1, costs: true, earnings: !!d.earnings, strategy: !!strategy, cash: true, campaign: !!d.campaign, outlook: true };
+  const has: Record<SlideId, boolean> = { cover: true, products: products.length + news.length > 0, highlights: true, sales: true, groups: d.units.length > 1, costs: true, earnings: !!d.earnings, strategy: !!strategy, cash: true, campaign: !!d.campaign, outlook: true };
   let order = ORDER[mood].filter((id) => has[id]);
   // Never longer than the deck was: one slide a group, five or six others, and one for news or a campaign.
   const most = 5 + (d.earnings ? 1 : 0) + d.units.length + (d.news.length ? 1 : 0) + (d.campaign ? 1 : 0);
@@ -277,11 +292,13 @@ export function deckShow(s: Session, d: Omit<DeckData, 'show'>): DeckShow {
     mood,
     order,
     cover: {
-      tag: TAG[mood],
+      tag: mood === 'steady' ? steadyTag(cents(to.adjustedEps), cents(pointAt(s, q - 4).adjustedEps)) : TAG[mood],
       headline: mood === 'launch' && launch ? `${launch.name} is on the market` : d.cover.headline,
-      note: mood === 'launch' && launch ? d.cover.headline : mood === 'record' ? `The highest EPS in the ${q + 5} quarters on our books` : '',
+      note: mood === 'launch' && launch ? d.cover.headline : mood === 'record' ? `The highest EPS in the ${q + 5} quarters on our books` : mood === 'deal' ? dealNote(s) : '',
+      ...(d.campaign?.offer ? { bid: `${d.campaign.who} offers ${d.campaign.offer.find((o) => o.bid)!.text} a share` } : {}),
     },
     products,
+    ...(news.length ? { news } : {}),
     sales: trend((p) => p.revenue, money),
     eps: trend((p) => cents(p.adjustedEps), dollars),
     mix,

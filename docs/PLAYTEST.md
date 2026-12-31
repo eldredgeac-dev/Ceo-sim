@@ -39,7 +39,7 @@ Build 2B (#69), his brief:
 - [x] The report: GAME_DESIGN.md §16.
 
 Still to build, in later sessions:
-- [ ] Slides: more dynamic, logos of the quarter's hit products, more color, more kinds of charts (tables and graphs, not only waterfalls).
+- [x] (#70) Slides: more dynamic, logos of the quarter's hit products, more color, more kinds of charts (tables and graphs, not only waterfalls).
 - [x] (#69) More variety of choices, and make the right decision less obvious.
 
 ## 2026-12-31: board-authorized buybacks and a flexible capital plan (build 1B)
@@ -85,12 +85,22 @@ Still open, worst first (found by Claude, not Alex):
 - [x] A company you wrecked and left counts as a rival. Its rebound inflates your rivals' return: $100 became $1,025 with them in the aggressive career. (PR #65)
 - [x] (#69) Dull stretches: the results cover gave the same reason, "the recession", 6 quarters running in one career and 7 in another.
 - [x] (#69) The same few cards keep coming: "Raise Consumer prices?" 7 times in one career, "Cut overhead?" 6 in another, "Resize the Consumer sales team" 5 in the third.
-- [ ] "33 smaller causes" and "Choices working on each other" can be among the biggest lines on a slide.
+- [x] (#70) "33 smaller causes" and "Choices working on each other" can be among the biggest lines on a slide.
 - [ ] The guidance panel offers "Keep $0.50" and "Raise to $0.55" at 2% odds while the CFO expects a loss.
 - [x] (#69) Changing jobs forgets which cards you have seen: the same short seller came back 6 quarters later. Investor Day also starts over at each job.
 - [x] (#69) "X is unhappy. Rivals may call." can repeat 9 quarters in a row.
-- [ ] A failed venture gets a nearly empty slide.
+- [x] (#70) A failed venture gets a nearly empty slide.
 - [x] (#69) An analyst can give a reason that isn't what the firm says it looks at, and two firms can give the same one word for word.
+
+## 2026-12-31: livelier earnings slides (build 3)
+
+> Livelier earnings slides, looks and wording only. Use the right chart for each point, and at most one waterfall per deck. Give each company invented products with original names and small logos, one to three a quarter, tied to real launches, programs or growth, and show a flop when something fails. More color and energy, and short motion. A record quarter, a bad miss, a big deal, a launch and a recession should each look different and lead with a different slide. One visual for how my main strategy is going. Stay readable: one point per slide, no more slides than now, and every number matching "Where the money goes."
+
+He saw three sample decks (great quarter, bad quarter, launch) and said:
+
+> OK, do the rest and put it in the game
+
+- [x] (#70) Built for all 13 companies and every kind of quarter.
 
 ## 2026-12-31: closer activist votes
 

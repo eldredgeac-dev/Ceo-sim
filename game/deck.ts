@@ -8,7 +8,7 @@ import { sourcesAndUses, type FlowId } from './allocation';
 import { GOAL_LABEL, goalRows, goalText } from './board';
 import { changeParts, choiceRows, pathOf, type ChoiceKind, type ChoiceRow } from './choices';
 import { bridgeEnds, epsView, revenueView, roundToSum } from './bridges';
-import { dollars, epsDelta, money, moneyDelta, multiple, pct, pctDelta, ptsDelta, quarterShort } from './format';
+import { dollars, epsDelta, money, moneyDelta, multiple, pct, pctDelta, ptsDelta, quarterShort, quarterTag } from './format';
 import { grossCauses, marginCauses, type MarginCause } from './margins';
 import { lastYear, marketDef, type MarketId } from './markets';
 import { dollarsOf, type Effect } from './ledger';
@@ -20,7 +20,7 @@ import type { Session } from './session';
 import { deckShow, type DeckShow } from './show';
 import { ownedUnits, unitDef } from './units';
 import { ventureMoments, type VentureMoment } from './venture-news';
-import { KIND_LABEL, companyVolumeCauses, leadCause, topVolumeCause, volumeCauses, type VolumeCause } from './volume';
+import { KIND_LABEL, companyVolumeCauses, leadCause, volumeCauses, type VolumeCause } from './volume';
 
 export type Tone = 'gain' | 'loss' | 'muted';
 const toneOf = (text: string, x: number): Tone => (!/[1-9]/.test(text) ? 'muted' : x > 0 ? 'gain' : 'loss');
@@ -66,7 +66,15 @@ function rowCause(s: Session, top: { id: string }, up: boolean): string {
   const e = bridgeEnds(s, 'year');
   const dir = up ? 1 : -1;
   if (top.id === 'volume') {
-    const c = topVolumeCause(s, e.from, e.to, dir);
+    let causes = companyVolumeCauses(s, e.from, e.to);
+    if (!up) {
+      // Customers lost to a price rise that earned more than they were worth aren't why earnings fell.
+      const rows = epsView(s, 'year').rows;
+      const [volume, price] = ['volume', 'price'].map((id) => rows.find((r) => r.id === id)?.value ?? 0) as [number, number];
+      const net = causes.reduce((a, c) => a + c.value, 0);
+      causes = causes.filter((c) => c.id !== 'price' || c.value >= 0 || net >= 0 || price < volume * (c.value / net));
+    }
+    const c = leadCause(causes, dir);
     return c ? inSentence(c) : up ? 'more volume' : 'less volume';
   }
   if (top.id === 'grossMargin') {
@@ -162,13 +170,13 @@ function guideTrack(s: Session): GuideTrack | null {
   // Last year's remaining quarters, grown as much as this year has grown so far.
   const grown = lastSoFar > 0 ? done / lastSoFar : 1;
   const likely = before * grown;
-  const ahead = `You need ${dollars(need)} in ${left === 1 ? 'the last quarter' : `the last ${left} quarters`}. Last year ${left === 1 ? 'it' : 'they'} earned ${dollars(before)}.`;
+  const ahead = `You need ${dollars(need)} in ${left === 1 ? 'the last quarter' : `the last ${left} quarters`}. ${likely > 0 && lastSoFar > 0 ? `At this year’s pace you would earn ${dollars(likely)}` : `Last year ${left === 1 ? 'it' : 'they'} earned ${dollars(before)}`}.`;
   const [verdict, text, tone]: [string, string, Tone] =
     left === 0
       ? ['', need > 0 ? `You missed your full-year guide by ${dollars(need)}.` : need < 0 ? `You beat your full-year guide by ${dollars(-need)}.` : 'You landed right on your full-year guide.', need > 0 ? 'loss' : 'gain']
       : need <= 0
         ? ['Already there.', `${left} quarter${left > 1 ? 's' : ''} still to go.`, 'gain']
-        : need <= likely ? ['On track.', ahead, 'gain'] : ['Behind.', ahead, 'loss'];
+        : need <= cents(likely) ? ['On track.', ahead, 'gain'] : ['Behind.', ahead, 'loss'];
   const pace = left && lastSoFar > 0 && before > 0 ? lastSoFar / (lastSoFar + before) : undefined;
   return { ...(pace !== undefined ? { pace } : {}), guide: dollars(guide), soFar: dollars(done), done: left === 0, share: Math.max(0, done) / Math.max(guide, done, 0.01), quarters: shown.map((x, i) => ({ label: quarterShort(i), eps: dollars(x), share: Math.max(0, x) / Math.max(guide, done, 0.01), lost: x < -0.005 })), verdict, text, tone };
 }
@@ -441,6 +449,12 @@ export function earningsSlide(s: Session): EarningsSlide | null {
   if (over && small?.inside && Math.abs(over.eps) < Math.max(...out.filter((r) => r.kind === 'choice').map((r) => Math.abs(r.eps)))) {
     out = out.filter((r) => r !== over).map((r) => (r === small ? { ...r, eps: cents(r.eps + over.eps), margin: r.margin + over.margin, inside: [...r.inside!.filter((x) => x.id !== 'overlap'), { ...over, margin: over.margin + (r.inside!.find((x) => x.id === 'overlap')?.margin ?? 0) }] } : r));
   }
+  // "Led by Cut overhead" under a line that already says "Cut overhead" is a different one.
+  const twin = out.find((r) => r.kind === 'smaller' && out.some((x) => x !== r && r.label.endsWith(`led by ${x.label}`)));
+  if (twin) out = out.map((r) => (r === twin ? { ...r, label: r.label.replace('led by ', 'led by another ') } : r));
+  // The same choice made twice is told apart by when.
+  const twice = (r: EarnRow) => r.kind === 'choice' && out.filter((x) => x.label === r.label).length > 1;
+  out = out.map((r) => (twice(r) ? { ...r, label: `${r.label}, ${quarterTag(s.ledger!.items.find((i) => i.id === r.id)?.quarter ?? 0)}` } : r));
   const yours = cents(out.filter((r) => ['choice', 'smaller', 'overlap'].includes(r.kind)).reduce((a, r) => a + r.eps, 0));
   const rest = cents(eps[1] - eps[0] - yours);
   const side = (x: number, up: string, down: string) => `${x > 0 ? up : down} ${dollars(Math.abs(x))}`;
@@ -487,6 +501,7 @@ export function cashSlide(s: Session): CashSlide {
     const shown = roundToSum(xs.map((x) => x.v), total, 1);
     return xs.map((x, i) => ({ id: x.id, label: x.id === 'capex' ? 'Plants and equipment' : x.id === 'toCash' ? 'Kept in the bank' : x.id === 'fromCash' ? 'Taken from the bank' : x.label, value: shown[i]!, text: money(shown[i]!), ...(notes[x.id] ? { note: notes[x.id] } : {}) }));
   };
+  const came = rows([...sources].sort((a, b) => b.v - a.v));
   const out = rows([...uses].sort((a, b) => b.v - a.v));
   const top = out[0];
   const [k, then] = [s.kpis[q]!, s.kpis[q - 4]];
@@ -497,13 +512,13 @@ export function cashSlide(s: Session): CashSlide {
   const m = (id: string, label: string, now: string, change: string, tone: Tone, than: string): Metric => ({ id, label, now, change, tone, than });
   const ops = r.cashFlow.cashFromOperations;
   return {
-    title: `${ops >= 0 ? `The business brought in ${money(ops)}` : `The business used ${money(-ops)}`}${top ? `. ${2 * top.value > total ? 'Most' : 'The biggest share'} of the cash went to ${USED[top.id] ?? top.label.toLowerCase()}` : ''}`,
+    title: `${ops >= 0 ? `The business brought in ${came.find((r) => r.id === 'operations')?.text ?? money(ops)}` : `The business used ${money(-ops)}`}${top ? `. ${2 * top.value > total ? 'Most' : 'The biggest share'} of the cash went to ${USED[top.id] ?? top.label.toLowerCase()}` : ''}`,
     metrics: [
       m('fcf', 'Free cash flow', money(k.fcf), then ? moneyDelta(d) : '', toneOf(moneyDelta(d), d), then ? 'vs last year' : 'after plants'),
       m('debt', debt < 0 ? 'Net cash' : 'Net debt', money(Math.abs(debt)), '', 'muted', debt < 0 ? 'cash less debt' : 'debt less cash'),
       m('leverage', 'Debt / EBITDA', debt < 0 ? 'None' : multiple(lev), debt >= 0 && Math.abs(moved) > 0.04 ? `${moved > 0 ? '+' : '−'}${Math.abs(moved).toFixed(1)}` : '', toneOf(moved.toFixed(1), debt < 0 ? 0 : -moved), debt < 0 ? 'more cash than debt' : Math.abs(moved) > 0.04 ? 'vs last quarter' : 'same as last quarter'),
     ],
-    sources: rows([...sources].sort((a, b) => b.v - a.v)),
+    sources: came,
     uses: out,
     total: money(total),
   };
@@ -566,6 +581,8 @@ export interface CampaignSlide {
   /** What happens next, or how it ended. */
   next: string;
   vote?: { forYou: string; against: string; share: number };
+  /** A bid against what a share was worth without it, for the bars. */
+  offer?: { label: string; value: number; text: string; bid: boolean }[];
 }
 export function campaignSlide(s: Session): CampaignSlide | null {
   const e = s.campNews?.quarter === s.quarter - 1 ? s.campNews : undefined;
@@ -597,8 +614,9 @@ export function campaignSlide(s: Session): CampaignSlide | null {
     side: e.side,
     title: e.title,
     theirs,
-    ours: e.end === 'sold' ? [`${dollars(o?.price ?? 0)} in cash today is worth more to our holders than waiting`] : ours.length ? ours : ['We are listening to our holders'],
+    ours: e.end === 'sold' ? [`${dollars(o?.price ?? 0)} in cash today is worth more to our holders than waiting`] : ours.length ? ours : [o ? (e.end === 'refused' ? `We think the company is worth more than ${dollars(o.price)} a share` : 'We owe our holders a careful answer') : 'We are listening to our holders'],
     next: e.end ? e.text : step === 'vote' ? 'Holders vote next quarter.' : step === 'watch' ? `The promise is checked in ${quarterShort(s.camp!.pledge!.until)}.` : 'We will answer next quarter.',
+    ...(o ? { offer: [{ label: 'Before the bid', value: o.before, text: dollars(o.before), bid: false }, { label: 'Their offer', value: o.price, text: dollars(o.price), bid: true }] } : {}),
     ...(e.vote ? { vote: { forYou: pct(1 - e.vote.against, 0), against: pct(e.vote.against, 0), share: 1 - e.vote.against } } : {}),
   };
 }

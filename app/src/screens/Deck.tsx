@@ -613,6 +613,17 @@ function EarnLine({ r, at }: { r: EarnRow; at?: { left: number; width: number } 
 
 const notYou = (r: EarnRow) => r.kind === 'market' || r.kind === 'luck';
 
+/** Why the bars above aren't the ones you signed up to. */
+function moved(goals: { label: string; eased?: unknown; boosted?: unknown }[]): string {
+  const of = (key: 'eased' | 'boosted') => {
+    const some = goals.filter((g) => g[key]).map((g) => g.label.toLowerCase().replace('ebitda', 'EBITDA'));
+    return !some.length ? '' : some.length === goals.length ? 'these' : some.join(', ').replace(/, ([^,]+)$/, ' and $1');
+  };
+  const [eased, raised] = [of('eased'), of('boosted')];
+  if (eased && raised) return `To match your rivals’ year, the board eased ${eased} and raised ${raised}.`;
+  return eased ? `The board eased ${eased}: your rivals had a worse year than planned.` : `The board raised ${raised === 'these' ? raised : `its goal for ${raised}`}: your rivals had a better year than planned.`;
+}
+
 /** Margin and EPS from last year to now, by what you chose and what you didn't. */
 function EarningsBridge({ v }: { v: EarningsSlide }) {
   const at = steps(v.rows.map((r) => r.eps));
@@ -797,8 +808,7 @@ function Outlook({ v, gauge }: { v: OutlookSlide; gauge?: boolean }) {
               ))}
             </tbody>
           </table>
-          {gauge && v.goals.some((g) => g.eased) ? <p className="small muted">The board eased {v.goals.every((g) => g.eased) ? 'these' : v.goals.filter((g) => g.eased).map((g) => g.label.toLowerCase().replace('ebitda', 'EBITDA')).join(' and ')}: your rivals had a bad year too.</p> : null}
-          {gauge && v.goals.some((g) => g.boosted) ? <p className="small muted">The board raised {v.goals.every((g) => g.boosted) ? 'these' : `its goal for ${v.goals.filter((g) => g.boosted).map((g) => g.label.toLowerCase().replace('ebitda', 'EBITDA')).join(' and ')}`}: your rivals had a good year too.</p> : null}
+          {gauge && v.goals.some((g) => g.eased || g.boosted) ? <p className="small muted">{moved(v.goals)}</p> : null}
         </section>
         <div className="side">{!v.guide ? null : gauge ? <Gauge g={v.guide} /> : <Guide g={v.guide} />}</div>
       </div>
@@ -820,6 +830,17 @@ function CampaignPage({ v }: { v: CampaignSlide }) {
           <span className="vote-bar" aria-hidden="true">
             <i style={{ width: `${100 * v.vote.share}%` }} />
           </span>
+        </section>
+      ) : null}
+      {v.offer ? (
+        <section className="bid-bars" data-testid="deck-offer">
+          {v.offer.map((o) => (
+            <div key={o.label} className={o.bid ? 'bid' : ''}>
+              <span>{o.label}</span>
+              <i aria-hidden="true"><u className="grow-x" style={{ width: `${(100 * o.value) / Math.max(...v.offer!.map((x) => x.value))}%` }} /></i>
+              <strong>{o.text}</strong>
+            </div>
+          ))}
         </section>
       ) : null}
       <div className="split">

@@ -98,6 +98,7 @@ const BRANDS: Record<string, Brand> = {
     line: '#DCE4F5',
     type: 'wide',
     report: 'tech',
+    vivid: { from: '#0A1F7A', to: '#1B57F0', hot: '#4FD6FF', groups: ['#2A5BEA', '#F08A24', '#0E9CB5'] },
     lockup: 'aperture',
     mark: (main, accent) => (
       <>
@@ -125,6 +126,7 @@ const BRANDS: Record<string, Brand> = {
     line: '#CBD8DE',
     type: 'plain',
     report: 'consumer',
+    vivid: { from: '#0A3247', to: '#0B7C9E', hot: '#FF9F45', groups: ['#0A7FB0', '#E97F22', '#C2408F'] },
     lockup: 'emblem',
     mark: (main, accent) => (
       <>
@@ -149,6 +151,7 @@ const BRANDS: Record<string, Brand> = {
     line: '#CFD6DD',
     type: 'plain',
     report: 'industrial',
+    vivid: { from: '#1B2735', to: '#456A92', hot: '#FFC42E', groups: ['#2F5FB3', '#DFA01A', '#12A0B8'] },
     lockup: 'arch',
     mark: (main, accent) => (
       <>
@@ -199,6 +202,7 @@ const BRANDS: Record<string, Brand> = {
     line: '#C9DBE6',
     type: 'wide',
     report: 'holding',
+    vivid: { from: '#062F4A', to: '#0A78B0', hot: '#FFD21F', groups: ['#0B74B8', '#DDA40F', '#C2408F'] },
     lockup: 'wordmark',
     mark: (main, accent) => (
       <>
@@ -228,6 +232,7 @@ const BRANDS: Record<string, Brand> = {
     line: '#D8D1C2',
     type: 'serif',
     report: 'holding',
+    vivid: { from: '#2E210E', to: '#8A6018', hot: '#F5C552', groups: ['#B5761A', '#1F5FA8', '#0FA3B8'] },
     lockup: 'seal',
     mark: (main, accent) => (
       <>
@@ -256,6 +261,7 @@ const BRANDS: Record<string, Brand> = {
     line: '#D3D3E8',
     type: 'plain',
     report: 'industrial',
+    vivid: { from: '#191A52', to: '#4446C4', hot: '#FFAC2F', groups: ['#4A4CCB', '#E8921C', '#1695A8'] },
     lockup: 'plate',
     mark: (main, accent) => (
       <>
@@ -284,6 +290,7 @@ const BRANDS: Record<string, Brand> = {
     line: '#E5D0E0',
     type: 'plain',
     report: 'letter',
+    vivid: { from: '#430E39', to: '#A32C8C', hot: '#FF9F72', groups: ['#A63190', '#E5853A', '#1296BC'] },
     lockup: 'mono-a',
     mark: (main, accent) => (
       <>
@@ -338,6 +345,7 @@ const BRANDS: Record<string, Brand> = {
     line: '#D0D8E5',
     type: 'wide',
     report: 'industrial',
+    vivid: { from: '#12203F', to: '#2F5FB0', hot: '#A6CBFF', groups: ['#2F63C4', '#E08A2B', '#12A0B8'] },
     lockup: 'monolith',
     mark: (main, accent) => (
       <>
@@ -360,6 +368,7 @@ const BRANDS: Record<string, Brand> = {
     line: '#D9D3F2',
     type: 'wide',
     report: 'tech',
+    vivid: { from: '#1E1266', to: '#5B37E0', hot: '#5FDAF9', groups: ['#6642E0', '#EB8A22', '#1597AE'] },
     lockup: 'reticle',
     mark: (main, accent) => (
       <>
@@ -394,6 +403,7 @@ const BRANDS: Record<string, Brand> = {
     line: '#E4D8CA',
     type: 'plain',
     report: 'consumer',
+    vivid: { from: '#3A210D', to: '#9C5719', hot: '#FFC043', groups: ['#B5601A', '#2460B8', '#12A0B8'] },
     lockup: 'stencil',
     mark: (main, accent) => (
       <>

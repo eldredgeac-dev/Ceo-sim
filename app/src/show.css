@@ -564,6 +564,10 @@
   stroke: #fff;
   stroke-width: 3px;
 }
+.lively svg .lead {
+  stroke: #14161f;
+  stroke-width: 1.2;
+}
 .lively svg .bub-name {
   font-weight: 800;
   font-size: 13.5px;
@@ -835,6 +839,77 @@
   margin: 8px 0 0;
 }
 
+/* A bid or an activist: the price as bars, and each side's case on a card. */
+.lively .bid-bars {
+  background: #fff;
+  border: 1px solid var(--b-line);
+  border-radius: 12px;
+  padding: 14px;
+  display: grid;
+  gap: 12px;
+}
+.lively .bid-bars div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 4px 10px;
+  font-size: 14px;
+}
+.lively .bid-bars i {
+  grid-row: 2;
+  height: 30px;
+}
+.lively .bid-bars u {
+  display: block;
+  height: 100%;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--v-to) 40%, #fff);
+}
+.lively .bid-bars .bid u {
+  background: var(--v-to);
+}
+.lively .bid-bars strong {
+  grid-row: 2;
+  align-self: center;
+  font-size: 26px;
+  min-width: 92px;
+  text-align: right;
+}
+.lively section:has(> .case) {
+  background: #fff;
+  border: 1px solid var(--b-line);
+  border-top: 5px solid var(--v-to);
+  border-radius: 12px;
+  padding: 12px 14px 4px;
+}
+.lively section:has(> .case) + section:has(> .case) {
+  border-top-color: var(--v-hot);
+}
+.lively .case-next {
+  background: color-mix(in srgb, var(--v-to) 11%, #fff);
+  border-left-color: var(--v-to);
+  font-weight: 600;
+}
+.lively .prod-news {
+  display: flex;
+  gap: 10px;
+  margin-top: 10px;
+  align-items: flex-start;
+}
+.lively .prod-news svg {
+  flex: none;
+  width: 22px;
+  color: var(--v-to);
+}
+.lively .prod-news.bad svg {
+  color: var(--loss);
+}
+.lively .prod-news p {
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.4;
+}
+
 /* The slides that stay as they were get the new colors. */
 .lively .earn,
 .lively [data-testid='deck-goals'],
@@ -852,13 +927,28 @@
   border-radius: 6px;
 }
 @media (max-width: 639.98px) {
-  .lively .earn .earn-text small {
+  .lively .tidy :is(th, td) {
+    padding-inline: 8px;
+  }
+  .deck.lively .earn-row {
+    padding-block: 2px;
+  }
+  .lively .earn .earn-text small,
+  .lively .earn + .slide-foot {
     display: none;
+  }
+  .deck.lively .slide .ends.goals-table :is(th, td) {
+    padding-block: 6px;
+  }
+  .lively .slide > .gauge,
+  .lively .side > .gauge {
+    padding-block: 10px;
   }
 }
 
 @media (min-width: 640px) {
   .deck.lively .earn-row {
+    padding-block: 3px;
     grid-template-columns: minmax(0, 1fr) 240px 70px 80px;
   }
   .deck.lively .slide-name,
@@ -892,6 +982,13 @@
   }
   .lively .unit-fold summary {
     padding-block: 18px;
+  }
+  .lively .meter-top {
+    flex-wrap: wrap;
+    gap: 0 12px;
+  }
+  .lively .scene .skyline {
+    transform: translate(80px, 183px) scale(0.6);
   }
   .lively .scene .fall {
     transform: translateY(174px) scaleY(0.55);

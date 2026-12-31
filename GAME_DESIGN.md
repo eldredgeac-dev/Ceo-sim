@@ -125,17 +125,26 @@ guidance), and the difference is kept for every quarter of the tenure as revenue
 
 **The results are earnings slides, then one page on how they were taken** (`game/deck.ts`, `app/src/screens/Deck.tsx`, `Reaction.tsx`).
 You swipe or tap through them, or tap "Skip to summary".
-- **Cover:** one headline, on the company's own logo and colors (`app/src/brand.tsx`).
+- **What kind of quarter it was** (`game/show.ts`) picks the cover picture and the slide that comes first: a record (highlights), a miss
+  (margin and EPS), a big deal (sales), a launch (products), a recession (cash) or a steady quarter. Slides that add least that quarter are
+  dropped, so a deck is never longer than before.
+- **Cover:** one headline, on the company's own logo and colors (`app/src/brand.tsx`; `vivid` holds the bolder set and the group colors,
+  checked for color blindness), with a picture for the kind of quarter.
 - **Five report styles** (`report` in `brand.tsx`, looks in `deck.css`): industrial, tech, shareholder letter, holding company and consumer.
   Each company wears one. Only the looks differ; every style shows the same facts.
-- **Highlights:** sales, organic growth, adjusted margin, adjusted EPS and free cash flow, against last year and the year's guide.
-- **Sales:** last year to now through volume, price and deals, with the named causes under each bar, and growth by group. Currency isn't
+- **Highlights:** sales and adjusted EPS as trend lines, then organic growth, margin and free cash flow against last year.
+- **Sales:** a donut of sales by group, a table with each group's growth, and what volume, price and deals added, with the named cause. Currency isn't
   simulated, so it isn't on the slide.
-- **Margin and EPS:** last year to now, by your biggest choices, the smaller ones in one bar that opens, and what wasn't you.
-- **One slide per group:** sales, growth, margin, and what drove volume (`game/volume.ts`). Then a slide for news from a venture, if there is any.
+- **Products:** one to three invented products a quarter, each with a name and small logo of its company's own (`data/products.ts`). They
+  stand for something real in the game: a program that launched, a platform or venture that failed (a flop, with what it cost), or the group
+  that grew fastest. The game doesn't track sales by product, so a best seller shows its group's growth and says so. News from a venture goes here too.
+- **Groups:** one bubble chart of growth against margin. Tap a group for what drove its volume (`game/volume.ts`).
+- **Costs:** where each $1 of sales went over five quarters, matching "Where the money goes" to the dollar.
+- **Main strategy:** what it added or cost each quarter and in all, and how much of the company is lined up behind it.
+- **Margin and EPS:** the deck's only waterfall. Last year to now, by your biggest choices, the smaller ones in one bar that opens, and what wasn't you.
 - **Cash:** where it came from and where it went.
-- **The year:** each board goal against where it should be by now, and the full-year guide. A near miss the board lets go still reads "Just short".
-- **Notes name the real cause** (an end market, a program, a rival, a leader). Causes too small to list are counted in one line, so every slide adds up.
+- **The year:** each board goal against where it should be by now, and a gauge for the full-year guide. A near miss the board lets go still reads "Just short".
+- **Notes name the real cause** (an end market, a program, a rival, a leader). Causes too small to list share one line that names the biggest of them ("30 smaller choices, led by Working capital focus"), so every slide adds up.
 - **How they took it:** the stock and why, your P/E against the rivals', analysts who changed their rating, and the board. The board leads when it
   warns you. If you skipped the slides, the quarter's main numbers come first.
 - Every deck is kept in the save as it was shown (`decks`), and reopens from the Company tab. Decks go with you to a new job. Saves from before
@@ -1458,6 +1467,13 @@ Alex asked for careful play to lose about 1 activist campaign in 8.
   simulated careers end on the same share price and sales as before.
 - **Left:** a deck is 8 or 9 slides with three groups, one more when a venture has news. On a short phone the earnings slide can scroll.
 - ~~A first-year board goal can sit a hair under today's figure on the job offer.~~ The offer now says so, and why.
+
+### Livelier earnings slides (build 3, Dec 2026)
+
+- **What changed:** the slides in §3b: the right chart for each point, invented products, bolder colors, short motion (off when the phone asks for less),
+  and a different cover and first slide for each kind of quarter. Looks and wording only. Decks saved before this build keep their old slides.
+- **To see every kind of quarter:** `npx tsx tools/deck-scenes.ts <folder>` finds saves, then `node tools/deck-shots.mjs <out> <saves>` photographs them.
+- **Left:** sales by product would need a new rule. When the CFO expects a loss, the guidance panel still offers "Keep" at 2% odds.
 
 ### Board-authorized buybacks and a plan you can change (build 1B, Dec 2026)
 

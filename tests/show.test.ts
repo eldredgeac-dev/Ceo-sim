@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { deliberate, playOne } from '../bots/players';
+import { PRODUCTS } from '../data/products';
 import { Rng } from '../engine/rng';
 import { newCareer } from '../game/career';
 import { costView } from '../game/costs';
 import { buildDeck, withDeck } from '../game/deck';
 import { money } from '../game/format';
 import { withLedger } from '../game/ledger';
+import { HOMES, RIVAL_SPECS } from '../game/rivals';
 import { startNextQuarter, type Session } from '../game/session';
 
 const sum = (xs: number[]) => xs.reduce((a, x) => a + x, 0);
@@ -48,5 +50,27 @@ describe('the livelier earnings slides', () => {
       if (w.mood === 'launch') expect(w.order[1]).toBe('products');
       if (w.mood === 'miss') expect(w.order[1]).toBe('earnings');
     }
+  });
+
+  it('gives every company you can run its own products, with no name used twice', () => {
+    const names: string[] = [];
+    for (const ticker of new Set([...HOMES, ...RIVAL_SPECS].map((c) => c.ticker))) {
+      for (const unit of ['industrial', 'electronics', 'consumer']) {
+        const shelf = PRODUCTS[ticker]?.[unit];
+        expect(shelf, `${ticker} ${unit}`).toBeTruthy();
+        expect([shelf!.labs.length, shelf!.push.length]).toEqual([4, 2]);
+        names.push(...[shelf!.star, ...shelf!.labs, ...shelf!.push].map((p) => p[0].toLowerCase()));
+      }
+    }
+    expect(names.filter((n, i) => names.indexOf(n) !== i)).toEqual([]);
+  });
+
+  it('leads with the deal when you buy a company, and names it with its price', () => {
+    const s = career(21)[4]!;
+    const deal = { quarter: s.records.length - 1, unitId: 'consumer', price: 300, revenue: 200, load: 10, whole: { name: 'Hazel Films', size: 1, price: 300 } };
+    const show = buildDeck({ ...s, deals: [...s.deals, deal as unknown as Session['deals'][number]] }).show!;
+    expect(show.mood).toBe('deal');
+    expect(show.order.slice(0, 2)).toEqual(['cover', 'sales']);
+    expect(show.cover.note).toBe('We bought Hazel Films for $300M');
   });
 });
