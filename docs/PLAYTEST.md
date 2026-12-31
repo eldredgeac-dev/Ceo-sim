@@ -3,6 +3,22 @@
 Newest first. Alex's words stay as he said them; the fix list under them is Claude's reading.
 Tick an item when it's merged, with the PR number. Don't delete old entries.
 
+## 2026-12-31: costs, saves, strategies, slides and choices
+
+> Need somewhere about costs and SG&A and interest etc. Save game. Need it more clear how strategies align, so they boost each other. Slides need a UI update to make them more dynamic: add logos of hit products for the quarter, more color and more types of charts. They are all waterfalls; we can have tables and graphs too. Make more variety of choices, and make it not so obvious what the right decision is.
+
+Build 1 (his brief: costs, saves and two bugs only, no balance changes):
+- [ ] A "Where the money goes" page on the Company tab: an income statement in dollars and as a percent of sales, against last quarter, last year and rivals.
+- [ ] Tap a line to see what's in it, what moved it and which of my choices affect it. Interest by bond and floating debt, with rates and due dates. Every number matches the slides.
+- [ ] Autosave shows "Saved" with the time. Three named save slots: load, delete, and a warning before overwriting. Export to a file and import.
+- [ ] Updates keep old saves working where possible. One that can't be continued says so clearly, and is kept.
+- [ ] The two open bugs below: the freeze in `roundToSum` and the crash in `gradeOf`, with tests.
+
+Still to build, in later sessions:
+- [ ] Make it clearer how strategies align, so they boost each other.
+- [ ] Slides: more dynamic, logos of the quarter's hit products, more color, more kinds of charts (tables and graphs, not only waterfalls).
+- [ ] More variety of choices, and make the right decision less obvious.
+
 ## 2026-12-31: board-authorized buybacks and a flexible capital plan (build 1B)
 
 > You need authorization from the board to do buyback programs. We set buyback targets for the year, but if the stock or cash is doing better through the year, I should be able to increase buybacks within what the board has authorized. I still like setting my capital allocation, but I want to flex it when new cash comes in.
