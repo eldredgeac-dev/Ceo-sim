@@ -139,8 +139,8 @@ function One({ s, x, team, on }: { s: Session; x: Listed; team: boolean; on: Ope
       const v = cardView(s, c);
       const done = c.choice !== null;
       const pick = team && !done ? cardPick(s, c) : null;
-      const tag = c.cause ? 'Comes back' : isCore(c.kind) ? undefined : CATEGORY_LABEL[categoryOf(c.kind)!];
-      return <Item tag={tag} tone={c.cause ? 'back' : ''} title={v.title} sub={done ? choiceSummary(s, c) : pick ? `${pick.who}’s pick: ${pick.what}` : c.cause ? `From ${quarterLabel(c.cause.quarter)}: ${c.cause.choice}` : v.subtitle} done={done} onOpen={() => on.onOpenCard(c.id)} testid="decision-card" />;
+      const tag = c.camp ? (c.camp.side === 'bid' ? 'Takeover' : 'Activist') : c.cause ? 'Comes back' : isCore(c.kind) ? undefined : CATEGORY_LABEL[categoryOf(c.kind)!];
+      return <Item tag={tag} tone={c.cause || c.camp ? 'back' : ''} title={v.title} sub={done ? choiceSummary(s, c) : pick ? `${pick.who}’s pick: ${pick.what}` : c.cause ? `From ${quarterLabel(c.cause.quarter)}: ${c.cause.choice}` : v.subtitle} done={done} onOpen={() => on.onOpenCard(c.id)} testid="decision-card" />;
     }
   }
 }

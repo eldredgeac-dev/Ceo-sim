@@ -39,10 +39,11 @@ import {
 const every = (p: Posture) => Object.fromEntries(COMPANY.units.map((u) => [u.id, p]));
 
 /** Play a tenure with cards on a fixed rule, so buybacks, deals, charges and tax moves all turn up. */
-function play(seed: number, quarters: number, opts: { pick?: number; postures?: (s: Session) => Record<string, Posture>; deal?: boolean; keepCash?: boolean; noPresidents?: boolean } = {}): Session {
+function play(seed: number, quarters: number, opts: { pick?: number; postures?: (s: Session) => Record<string, Posture>; deal?: boolean; keepCash?: boolean; noPresidents?: boolean; noBoard?: boolean } = {}): Session {
   let s = setAutoStrategy(newSession(seed), false);
   if (opts.deal) s = setOrders(s, { start: [{ defId: 'boltOn', unitId: 'consumer' }], scale: [], kill: [] });
   for (;;) {
+    if (opts.noBoard) s = { ...s, board: undefined };
     if (opts.noPresidents) s = { ...s, team: { ...s.team, presidents: {} } };
     if (opts.keepCash && isCapitalQuarter(s.quarter)) s = setCapital(s, { ...s.capital, buyback: 0, debt: 0 });
     if (isReviewQuarter(s.quarter) && opts.postures) for (const [id, p] of Object.entries(opts.postures(s))) s = setPosture(s, id, p);
@@ -244,8 +245,10 @@ describe('unit postures', () => {
   });
 
   it('Exit only flags the unit: the business runs as on Maintain', () => {
-    const x = run('exit');
-    x.forEach((s, i) => expect(s.records.map((r) => r.price)).toEqual(base[i]!.records.map((r) => r.price)));
+    // Without a board, which judges the two differently, and so without the funds that press one.
+    const alone = (p: Posture) => seeds.map((seed) => play(seed, 20, { postures: () => every(p), keepCash: true, noBoard: true }));
+    const [x, same] = [alone('exit'), alone('maintain')];
+    x.forEach((s, i) => expect(s.records.map((r) => r.price)).toEqual(same[i]!.records.map((r) => r.price)));
     expect(x[0]!.book.consumer!.posture).toBe('exit');
   });
 

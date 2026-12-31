@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { promisedNot } from '../components/DealLink';
 import type { Session } from '../../../game/session';
 import {
   BIDS,
@@ -103,6 +104,7 @@ export function Deal({ session, onBack, onPick }: { session: Session; onBack: ()
       <div className="page deal">
         <span className="chip deal-size">{SIZE_LABEL[o.size]}</span>
         <h1>Buy {o.name}?</h1>
+        {promisedNot(s) ? <p className="loss"><strong>{promisedNot(s)}, and your holders would vote.</strong></p> : null}
         <p>
           It makes {o.makes}, and would join {unit}. The owners want {money(o.ask)}, {pct(o.premium)} above what the market values it at today.
         </p>

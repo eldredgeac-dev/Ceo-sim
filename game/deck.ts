@@ -12,6 +12,9 @@ import { dollars, epsDelta, money, moneyDelta, pct, pctDelta, ptsDelta, quarterS
 import { grossCauses, marginCauses, type MarginCause } from './margins';
 import { lastYear, marketDef, type MarketId } from './markets';
 import { dollarsOf, type Effect } from './ledger';
+import { shortNameOf, type CampCard } from './campaign';
+import { askText } from './campaigncards';
+import { marginGap, stockGap } from './exposure';
 import type { Session } from './session';
 import { ownedUnits, unitDef } from './units';
 import { ventureMoments, type VentureMoment } from './venture-news';
@@ -467,6 +470,8 @@ export function outlookSlide(s: Session): OutlookSlide {
 // ------------------------------------------------------------------ the whole deck, as saved
 
 export interface DeckData {
+  /** The activist or bid at the door this quarter, if there is one. */
+  campaign?: CampaignSlide;
   company: { name: string; ticker: string };
   /** 0-based quarter in that job. */
   quarter: number;
@@ -481,9 +486,59 @@ export interface DeckData {
 }
 
 /** The slides for the quarter just reported. */
+/** Where an activist or a bid stands, while there is one: a page your holders would look for. */
+export interface CampaignSlide {
+  who: string;
+  title: string;
+  side: 'activist' | 'bid';
+  /** The case for each side, a line each. */
+  theirs: string[];
+  ours: string[];
+  /** What happens next, or how it ended. */
+  next: string;
+  vote?: { forYou: string; against: string; share: number };
+}
+export function campaignSlide(s: Session): CampaignSlide | null {
+  const e = s.campNews?.quarter === s.quarter - 1 ? s.campNews : undefined;
+  const card = s.cards.find((c) => c.camp)?.camp;
+  const c = s.camp ?? card;
+  if (!e || !(c || e)) return null;
+  const who = shortNameOf(e.who);
+  const o = s.camp?.offer ?? card?.offer;
+  const a = s.camp?.ask ?? card?.ask;
+  const [gap, m] = [stockGap(s), marginGap(s)];
+  const r = s.records.at(-1)!;
+  const points = Math.round(100 * Math.abs(gap));
+  const ours = [
+    ...(points && gap > 0 ? [`Our holders’ return is ${points} point${points === 1 ? '' : 's'} a year ahead of our rivals’`] : []),
+    ...(m.gap > 0.0005 ? [`Our margin is ${pct(m.you, 1)}. Our rivals’ is ${pct(m.them, 1)}`] : []),
+    ...(r.surprise > 0.005 ? ['We beat the Street’s estimate this quarter'] : []),
+    ...(s.camp?.pledge ? [`We promised: ${s.camp.pledge.text.charAt(0).toLowerCase() + s.camp.pledge.text.slice(1)}`] : []),
+  ].slice(0, 3);
+  const theirs = o
+    ? [`${dollars(o.price)} a share in cash`, `${pct(Math.max(0, o.price / o.before - 1), 0)} above the price before the bid`]
+    : [
+        ...(a ? [`It wants ${askText({ ...(s.camp ?? card!), ask: a } as CampCard)}`] : []),
+        ...(points && gap < 0 ? [`Our holders’ return is ${points} point${points === 1 ? '' : 's'} a year behind our rivals’`] : []),
+        ...(m.gap < -0.0005 ? [`Our margin is ${pct(m.you, 1)}. Our rivals’ is ${pct(m.them, 1)}`] : []),
+      ];
+  const step = s.camp?.step;
+  return {
+    who,
+    side: e.side,
+    title: e.title,
+    theirs,
+    ours: e.end === 'sold' ? [`${dollars(o?.price ?? 0)} in cash today is worth more to our holders than waiting`] : ours.length ? ours : ['We are listening to our holders'],
+    next: e.end ? e.text : step === 'vote' ? 'Holders vote next quarter.' : step === 'watch' ? `The promise is checked in ${quarterShort(s.camp!.pledge!.until)}.` : 'We will answer next quarter.',
+    ...(e.vote ? { vote: { forYou: pct(1 - e.vote.against, 0), against: pct(e.vote.against, 0), share: 1 - e.vote.against } } : {}),
+  };
+}
+
 export function buildDeck(s: Session): DeckData {
   const { name, ticker } = s.state.config;
+  const camp = campaignSlide(s);
   return {
+    ...(camp ? { campaign: camp } : {}),
     company: { name, ticker },
     quarter: s.quarter - 1,
     cover: coverSlide(s),

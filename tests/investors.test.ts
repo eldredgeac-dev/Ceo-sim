@@ -183,7 +183,7 @@ describe('the career score', () => {
   });
 
   it('loses points when a deal paid in stock was too dear', () => {
-    const s = base();
+    const s = on(newCareer(6), 6); // a career with points to lose
     const dear = edit(s, (r, i) => (i === 3 ? { priceReturn: r.priceReturn - 0.15, totalReturn: r.totalReturn - 0.15, sharesOutstanding: 1.4 * r.sharesOutstanding } : {}));
     expect(careerGrowth(dear).edge).toBeLessThan(careerGrowth(s).edge);
     expect(careerView(dear).score).toBeLessThan(careerView(s).score);

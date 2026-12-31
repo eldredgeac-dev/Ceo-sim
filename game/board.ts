@@ -7,12 +7,14 @@
  * The board watches; it never changes the business. So replays leave it out, and what a choice "did" is the same with or without it.
  */
 import { clamp, mean } from '../engine/metrics';
+import { SEAT_WEIGHT } from '../data/campaigns';
 import type { StoryId } from '../data/stories';
 import type { PeriodPoint, QuarterRecord } from '../engine/types';
 import { dollars, money, pct, pctDelta, quarterShort } from './format';
 import { storyOf, parLeft } from './origins';
 import { epsOf, growthOf, industryYear, marginOf, shortfall, type Shortfall } from './industry';
 import { rivalTsr, type RivalState } from './rivals';
+import { seatsNow, type CampClose } from './campaign';
 import { forecast, startNextQuarter, type Session } from './session';
 import { restOfYear, type GuideResult } from './yearguide';
 
@@ -381,8 +383,9 @@ function linesOf(s: Session, goals: Goal[], opening: number, guide: GuideResult 
     });
   }
   const st = stockGap(s);
-  // One quarter's stock says little about a CEO.
-  out.push({ label: 'Your stock', text: `${signedPts(st.gap + st.allowed)} ${st.quarters > 4 ? `a year, over ${st.quarters === 8 ? 'two years' : `${st.quarters} quarters`}` : `over ${st.quarters === 4 ? 'a year' : st.quarters === 1 ? 'the quarter' : `${st.quarters} quarters`}`}${Math.round(100 * st.allowed) ? `. They expected ${Math.abs(Math.round(100 * st.allowed))} point${Math.abs(Math.round(100 * st.allowed)) === 1 ? '' : 's'} ${st.allowed > 0 ? 'better' : 'worse'} from this company` : ''}`, points: clamp(STOCK.points * st.gap, STOCK.low, STOCK.high) * Math.min(1, (st.quarters + 1) / 8) });
+  // One quarter's stock says little about a CEO. Directors a fund put on the board (campaign.ts) mind a lagging one more.
+  const weight = st.gap < 0 ? 1 + SEAT_WEIGHT * seatsNow({ ...s, quarter: s.quarter - 1 }) : 1;
+  out.push({ label: 'Your stock', text: `${signedPts(st.gap + st.allowed)} ${st.quarters > 4 ? `a year, over ${st.quarters === 8 ? 'two years' : `${st.quarters} quarters`}` : `over ${st.quarters === 4 ? 'a year' : st.quarters === 1 ? 'the quarter' : `${st.quarters} quarters`}`}${Math.round(100 * st.allowed) ? `. They expected ${Math.abs(Math.round(100 * st.allowed))} point${Math.abs(Math.round(100 * st.allowed)) === 1 ? '' : 's'} ${st.allowed > 0 ? 'better' : 'worse'} from this company` : ''}`, points: clamp(STOCK.points * st.gap * weight, STOCK.low * weight, STOCK.high) * Math.min(1, (st.quarters + 1) / 8) });
   const r = s.records.at(-1)!;
   if (r.surprise < -0.01) {
     const misses = s.records.slice(-4).filter((x) => x.surprise < -0.01).length;
@@ -417,10 +420,10 @@ function whole(lines: BoardNote[], total: number): BoardNote[] {
 }
 
 /** The board meets on a quarter's results (`s` is the session with the quarter closed, `opening` its state before). */
-export function boardMeets(s: Session, goals: Goal[], guide?: GuideResult): BoardState {
+export function boardMeets(s: Session, goals: Goal[], guide?: GuideResult, camp?: Pick<CampClose, 'lines' | 'fire'>): BoardState {
   const b = s.board!;
   if (b.stage === 'fired') return b;
-  const raw = linesOf(s, goals, b.confidence, guide);
+  const raw = [...linesOf(s, goals, b.confidence, guide), ...(camp?.lines ?? [])];
   const q = s.quarter - 1;
   const moved = Math.round(raw.reduce((a, l) => a + l.points, 0));
   let to = clamp(b.confidence + moved, 0, 100);
@@ -473,6 +476,11 @@ export function boardMeets(s: Session, goals: Goal[], guide?: GuideResult): Boar
     stage = 'fine';
     note = 'That is the improvement we wanted. We take back the warning.';
   }
+  if (camp?.fire && to < camp.fire.under) {
+    stage = 'fired';
+    probation = undefined;
+    note = camp.fire.note;
+  }
   const entry: BoardEntry = { quarter: q, from: b.confidence, to, lines, stage, was: b.stage, ...(note ? { note } : {}), ...(test ? { test } : {}) };
   const probations = (b.probations ?? 0) + (stage === 'probation' && b.stage !== 'probation' ? 1 : 0);
   return { confidence: to, stage, goals, ...(probations ? { probations } : {}), ...(probation ? { probation } : {}), log: [...b.log, entry].slice(-12), ...(stage === 'fired' ? { firedAt: q } : {}) };
@@ -494,6 +502,7 @@ const BLAME: Partial<Record<string, string>> = {
   'Missed the Street again': 'you keep missing the Street',
   'Missed your full-year guide': 'you missed your full-year guide',
   'You cut your guide': 'you cut your guide',
+  'The bid you turned down': 'the stock is below the bid you refused',
 };
 /** The two heaviest reasons, in words. */
 function blame(lines: BoardNote[]): string {

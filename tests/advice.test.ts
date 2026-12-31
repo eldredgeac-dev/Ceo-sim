@@ -51,6 +51,8 @@ describe('exec advice comes from the exec’s own job', () => {
 
   it('every line is written for a choice that exists', () => {
     for (const [kind, roles] of Object.entries(ADVICE)) {
+      // Kept for old saves. Activists and bids now speak through campaigncards.ts.
+      if (gone.has(kind)) continue;
       const hit = deck.find((d) => d.card.kind === kind);
       expect(hit, kind).toBeDefined();
       const ids = [...cardView(hit!.s, hit!.card).options.map((o) => o.id), 'pass', 'up', 'down', 'any'];

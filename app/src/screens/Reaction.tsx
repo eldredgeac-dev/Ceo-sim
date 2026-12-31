@@ -10,6 +10,7 @@ import { resultText } from '../../../game/investorday';
 import { peerView, stockAgainst } from '../../../game/peers';
 import { valuationView } from '../../../game/valuation';
 import { guideResultText } from '../../../game/yearguide';
+import { CampaignPart } from '../components/Campaign';
 import { GoalTable, Meter, Points } from '../components/BoardBits';
 import { CredibilityCauses } from '../components/Credibility';
 import { CapWhy, MarketCap, RankNote } from '../components/Investors';
@@ -90,6 +91,7 @@ export function Reaction({ session: s, deck, skipped, onSlides, onChoices, onNex
   const changed = (s.analysts?.calls ?? []).filter((c) => c.was);
   const stage = s.board!.log.at(-1)!;
   const board = <BoardPart s={s} />;
+  const camp = s.campNews?.quarter === s.quarter - 1 ? <CampaignPart event={s.campNews} /> : null;
   const move = pctDelta(r.priceReturn);
   const flat = !/[1-9]/.test(move);
   // Skip the slides, and the quarter's numbers lead.
@@ -123,6 +125,7 @@ export function Reaction({ session: s, deck, skipped, onSlides, onChoices, onNex
       <div className="page reaction">
         {skipped ? numbers : null}
         {stage.note !== undefined && stage.stage !== 'fine' ? board : null}
+        {camp}
         <section className="react-part stock-part" aria-label="The stock">
           <h1>
             {s.state.config.ticker} {flat ? 'held at' : r.priceReturn > 0 ? 'rose' : 'fell'}{' '}
@@ -219,7 +222,7 @@ export function Reaction({ session: s, deck, skipped, onSlides, onChoices, onNex
             </Fold>
           ) : null}
         </section>
-        {coverage ? (
+        {coverage && !s.sold ? (
           <section className="react-part" aria-label="Analysts">
             <h2>{changed.length ? `${changed.length} analyst${changed.length === 1 ? '' : 's'} changed their rating` : 'No analyst changed their rating'}</h2>
             <p className="small" data-testid="analyst-story">
@@ -243,7 +246,7 @@ export function Reaction({ session: s, deck, skipped, onSlides, onChoices, onNex
       </div>
       <div className="close-quarter">
         <button className="btn btn-primary" style={{ width: '100%' }} onClick={onNext} data-testid="next-quarter">
-          {stage.stage === 'fired' ? 'What happens now' : 'Continue'}
+          {stage.stage === 'fired' || s.sold ? 'What happens now' : 'Continue'}
         </button>
       </div>
     </>

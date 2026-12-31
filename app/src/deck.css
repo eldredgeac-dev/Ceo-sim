@@ -2005,3 +2005,54 @@
 .holding-strip > div.now .loss {
   color: #ff9d94;
 }
+
+/* An activist or a bid */
+.deck .case {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.deck .case li {
+  padding: 10px 0;
+  border-top: 1px solid var(--b-line);
+  line-height: 1.35;
+}
+.deck .case-next {
+  margin: 14px 0 0;
+  padding: 12px 14px;
+  border-left: 4px solid var(--b-accent);
+  background: #ffffff;
+  font-weight: 600;
+}
+.deck .vote-ends {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+.deck .vote-bar {
+  position: relative;
+  display: block;
+  height: 22px;
+  margin: 6px 0 14px;
+  border-radius: 4px;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--loss) 60%, #ffffff);
+}
+.deck .vote-bar i {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: var(--b-brand);
+}
+.deck .vote-bar::after {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 50%;
+  width: 2px;
+  background: var(--ink);
+}
+.deck .case {
+  margin-top: 8px;
+}
+.deck section:has(> .case) {
+  margin-top: 14px;
+}

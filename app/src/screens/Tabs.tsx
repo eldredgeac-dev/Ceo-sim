@@ -1,4 +1,5 @@
 import { Analysts } from '../components/Analysts';
+import { Exposed } from '../components/Campaign';
 import { StockFeedback, Valuation } from '../components/Valuation';
 import { ownedUnits } from '../../../game/units';
 import type { QuarterRecord } from '../../../engine/types';
@@ -284,6 +285,7 @@ export function StreetTab({ session }: { session: Session }) {
         </div>
         <p className="small muted">Street multiples range {STREET.regimeMultiple.recession}x to {STREET.regimeMultiple.expansion}x EBITDA over the cycle, before growth, leverage and credibility.</p>
         </Fold>
+        <Exposed session={s} />
         <Fold title="What your stock does to the company" note="Morale, hiring, grants and deals" testid="effects-fold">
           <StockFeedback session={s} />
         </Fold>

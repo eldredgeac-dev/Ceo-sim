@@ -7,6 +7,7 @@
  * every replay and measure works in any job. The career only strings the jobs together: contracts, pay,
  * and one return that follows you from company to company.
  */
+import { BID } from '../data/campaigns';
 import { industrialCompany as COMPANY } from '../data/industrial';
 import { clamp, ttmAdjustedEps } from '../engine/metrics';
 import type { Bond, CompanyState } from '../engine/types';
@@ -38,7 +39,7 @@ export interface Contract {
   price: number;
 }
 
-export type JobEnd = 'moved' | 'quit' | 'fired' | 'retired' | 'finished';
+export type JobEnd = 'moved' | 'quit' | 'fired' | 'retired' | 'finished' | 'sold';
 
 /** A job you have left. */
 export interface Job {
@@ -108,10 +109,13 @@ const edgeOf = (you: number, peers: number, quarters: number) => {
   return 100 * (Math.pow(Math.max(you, 1e-6), 1 / y) - Math.pow(Math.max(peers, 1e-6), 1 / y));
 };
 
+/** A sale's price over the last close, as far as it counts on your record: most of a bid's premium is what any seller would have got. */
+const premiumKept = (s: Session): number => (s.sold ? 1 + BID.credit * (s.sold.price / s.sold.close - 1) : 1);
+
 /** The whole career as one investment: $1 that followed you from job to job, and $1 in the rivals. */
 export function careerReturn(s: Session): { you: number; peers: number; edge: number; quarters: number; allowed: number } {
   const jobs = s.career?.jobs ?? [];
-  const you = jobs.reduce((a, j) => a * j.you, 1) * yours(s, 0);
+  const you = jobs.reduce((a, j) => a * j.you, 1) * yours(s, 0) * premiumKept(s);
   const peers = jobs.reduce((a, j) => a * j.peers, 1) * theirs(s, 0);
   const quarters = (s.career?.before ?? 0) + s.quarter;
   // The head start or handicap of the company you began at comes off, spread over the whole career.
@@ -128,7 +132,7 @@ export function careerGrowth(s: Session): { you: number; peers: number; edge: nu
   // A job finished before growth was kept counts at its return: the two differ only by dividends.
   const jobs = (s.career?.jobs ?? []).map((j) => j.built ?? j);
   const here = builtSince(s);
-  const you = jobs.reduce((a, j) => a * j.you, 1) * here.you;
+  const you = jobs.reduce((a, j) => a * j.you, 1) * here.you * premiumKept(s);
   const peers = jobs.reduce((a, j) => a * j.peers, 1) * here.peers;
   const { quarters, allowed } = careerReturn(s);
   return { you, peers, edge: edgeOf(you, peers, quarters) - allowed };
@@ -156,6 +160,8 @@ export interface BoardView {
   renews: boolean;
   /** Let go mid-contract. */
   fired: boolean;
+  /** The company has been sold: there is no job left here. */
+  sold: boolean;
   /** Quarters left on the contract. */
   left: number;
 }
@@ -167,7 +173,8 @@ export function boardView(s: Session): BoardView | null {
   if (!c || !s.board) return null;
   const { confidence, stage } = s.board;
   const fired = stage === 'fired';
-  return { confidence, stage, fired, renews: confidence >= RENEW_BAR && stage !== 'probation' && !fired, left: c.until - s.quarter };
+  const sold = !!s.sold;
+  return { confidence, stage, fired, sold, renews: confidence >= RENEW_BAR && stage !== 'probation' && !fired && !sold, left: c.until - s.quarter };
 }
 
 // ------------------------------------------------------------------ offers
@@ -199,16 +206,17 @@ const nextStart = (s: Session) => 4 * Math.ceil(s.quarter / 4);
 export function jobOffers(s: Session): JobOffer[] {
   const c = s.career;
   const board = boardView(s);
-  if (!c || !board || s.phase !== 'results' || (s.quarter % 4 !== 0 && !board.fired)) return [];
+  if (!c || !board || s.phase !== 'results' || (s.quarter % 4 !== 0 && !board.fired && !board.sold)) return [];
   const length = lengthOf(s);
   if (length - nextStart(s) < LAST_CALL || !s.rivals.length) return [];
-  const due = board.left <= 0 || board.fired;
+  const due = board.left <= 0 || board.fired || board.sold;
+  // Without a job, somebody always calls. Selling well costs you no name.
   const out = due && !board.renews;
   if (s.quarter < FIRST_CALL && !due) return [];
   const name = standing(s);
   const worth = (r: RivalState) => rivalTsr(r, s.quarter);
   // The one doing worst needs someone most.
-  const ranked = [...s.rivals].sort((a, b) => worth(a) - worth(b));
+  const ranked = s.rivals.filter((r) => r.id !== s.sold?.buyer).sort((a, b) => worth(a) - worth(b));
   const roll = (key: string) => (hashOf(`${s.seed}|job|${s.quarter}|${key}`) % 10000) / 10000;
   const odds = (r: RivalState, i: number) => {
     // A company that is winning only wants a CEO with a name.
@@ -226,8 +234,8 @@ export function jobOffers(s: Session): JobOffer[] {
     const left = length - nextStart(s);
     return {
       rivalId: r.id,
-      why: c.jobs.some((j) => j.ticker === r.state.config.ticker) ? 'You ran it once. They want you back.' : out ? 'The pay is lower, but they will give you a second chance.' : i === 0 ? 'Holders have run out of patience. They want a turnaround.' : i === ranked.length - 1 ? 'Their CEO is retiring, and they want a safe pair of hands.' : 'They think you’d do for them what you did here.',
-      contract: package_(r.state, 0, contractEnd(0, left), out ? Math.min(name, 40) : name + 15),
+      why: c.jobs.some((j) => j.ticker === r.state.config.ticker) ? 'You ran it once. They want you back.' : board.sold && i === 0 ? 'They watched you sell a company well. They want a turnaround.' : out ? 'The pay is lower, but they will give you a second chance.' : i === 0 ? 'Holders have run out of patience. They want a turnaround.' : i === ranked.length - 1 ? 'Their CEO is retiring, and they want a safe pair of hands.' : 'They think you’d do for them what you did here.',
+      contract: package_(r.state, 0, contractEnd(0, left), board.sold ? name + 5 : out ? Math.min(name, 40) : name + 15),
       signing: Math.round(0.5 * lost),
       revenue: r.state.trailing.slice(-4).reduce((a, t) => a + t.revenue, 0),
       theirs: Math.pow(worth(r), 1 / years) - 1,
@@ -243,7 +251,7 @@ export function careerMoment(s: Session): { due: boolean; board: BoardView; offe
   const board = boardView(s);
   if (!board) return null;
   const offers = jobOffers(s);
-  const due = board.left <= 0 || board.fired;
+  const due = board.left <= 0 || board.fired || board.sold;
   return due || offers.length ? { due, board, offers } : null;
 }
 
@@ -261,11 +269,18 @@ export const served = (s: Session): number => {
 export function paidOut(s: Session, vests: boolean): number {
   const c = s.career!.contract;
   const cash = (c.cash * (Math.min(s.quarter, c.until) - c.from)) / 4;
+  if (s.sold) return cash + salePay(s, s.sold.price, s.sold.close, s.sold.willing);
   return cash + (vests ? served(s) * unvested(s) : 0);
 }
 
 /** What the stock you'd forfeit by leaving today is worth ($M). */
 export const unvested = (s: Session): number => grantValue(s.career!.contract) * yours(s, s.career!.contract.from);
+
+/** What a sale pays you: all your stock at the price, and years of pay in cash. One you agreed to pays more. `now` is today's stock price. */
+export function salePay(s: Session, price: number, now: number, willing: boolean): number {
+  if (!s.career) return 0;
+  return (unvested(s) * price) / now + (willing ? 2 : 1) * s.career.contract.cash;
+}
 
 /** Start a career: ten years, beginning at the company this seed deals you (origins.ts). */
 export function newCareer(seed: number, start: StartState & { origin: Origin } = originFor(seed)): Session {
@@ -291,9 +306,9 @@ function jobOf(s: Session, end: JobEnd): Job {
     company: s.state.config.name,
     ticker: s.state.config.ticker,
     quarters: s.quarter,
-    you: yours(s, 0),
+    you: yours(s, 0) * premiumKept(s),
     peers: theirs(s, 0),
-    built: builtSince(s),
+    built: ((b) => ({ ...b, you: b.you * premiumKept(s) }))(builtSince(s)),
     ...(s.start?.origin ? { par: 100 * parLeft(s.start.origin, 0, s.quarter) } : {}),
     end,
     ...(best && best.value > 0.005 ? { best: { title: best.title, value: best.value } } : {}),
@@ -310,11 +325,11 @@ function finish(s: Session, end: JobEnd): Session {
 /** Retire when a contract is up or the board has let you go. */
 export function retire(s: Session): Session {
   const m = careerMoment(s);
-  return m?.due ? finish(s, m.board.renews ? 'retired' : 'fired') : s;
+  return m?.due ? finish(s, m.board.sold ? 'sold' : m.board.renews ? 'retired' : 'fired') : s;
 }
 
 /** The last quarter of the career has been reported. (Let go in that very quarter counts as let go.) */
-export const finishCareer = (s: Session): Session => (s.career && !s.career.end && s.phase === 'results' && s.quarter >= lengthOf(s) ? finish(s, boardView(s)?.fired ? 'fired' : 'finished') : s);
+export const finishCareer = (s: Session): Session => (s.career && !s.career.end && s.phase === 'results' && s.quarter >= lengthOf(s) ? finish(s, s.sold ? 'sold' : boardView(s)?.fired ? 'fired' : 'finished') : s);
 
 /** A company with its clock set back to day one, for a new job or a new place among your rivals. */
 export function handOver(state: CompanyState): CompanyState {
@@ -368,7 +383,7 @@ export function takeJob(s: Session, rivalId: string): Session {
   const rivals = s.rivals.map((r, k) => (k === i ? asRival(c.companyId, s.state) : asRival(r.id, r.state, r.last)));
   const start: StartState = { state, rivals, team: teamThere(seed, state, s) };
   const next = newSession(seed, undefined, { length: lengthOf(s) - nextStart(s), start });
-  const end: JobEnd = !m.due ? 'quit' : m.board.renews ? 'moved' : 'fired';
+  const end: JobEnd = !m.due ? 'quit' : m.board.sold ? 'sold' : m.board.renews ? 'moved' : 'fired';
   const judged = judgedOf(s);
   const hits = judged.filter((t) => t.hit).length;
   const friend = follower(s);
@@ -463,7 +478,7 @@ export const jobLine = (j: Job): string => {
   const e = edgeOf(j.you, j.peers, j.quarters);
   return `${e >= 0 ? '+' : '−'}${Math.abs(e).toFixed(1)} points a year against rivals`;
 };
-export const JOB_END: Record<JobEnd, string> = { moved: 'Left for a rival', quit: 'Broke the contract for a rival', fired: 'Let go', retired: 'Retired', finished: 'Finished your career here' };
+export const JOB_END: Record<JobEnd, string> = { moved: 'Left for a rival', quit: 'Broke the contract for a rival', fired: 'Let go', sold: 'Sold the company', retired: 'Retired', finished: 'Finished your career here' };
 
 /** The company's record, in words, for an offer card. */
 export const offerFacts = (o: JobOffer): string[] => [`${money(o.revenue)} in sales`, `holders earned ${pctDelta(o.theirs)} a year`, o.leverage > 0.05 ? `debt at ${o.leverage.toFixed(1)} times EBITDA` : 'more cash than debt', ...(o.growth !== null ? [`EPS ${o.growth >= 0 ? 'up' : 'down'} ${pct(Math.abs(o.growth), 0)} last year`] : [])];

@@ -28,7 +28,6 @@ import {
 } from './events';
 import type { ConsequenceDef } from './consequences';
 import type { Note } from './fx';
-import { activistWeight } from './stock';
 
 const share = (fx: Fx, unitId: string, revenue: number) => revenue / Math.max(1, ua(fx.s, unitId));
 
@@ -757,7 +756,8 @@ export const MORE_EVENTS: Record<string, EventDef> = {
   activist: {
     group: 'event',
     category: 'finance',
-    weight: (s) => activistWeight(s),
+    // Campaigns have their own view and effects (campaigncards.ts) and are never drawn. A letter from before them still plays out.
+    weight: () => 0,
     view: (s) =>
       view({
         title: 'An activist buys 4% of you',

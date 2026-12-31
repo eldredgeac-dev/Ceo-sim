@@ -7,6 +7,7 @@ import { tradeoff } from '../../../game/tradeoff';
 import { cardQuotes } from '../../../game/quotes';
 import { ROLE_INFO, firstName } from '../../../game/execs';
 import { creditRating, dollars, dollarsDelta, multiple, pctDelta } from '../../../game/format';
+import { CampaignDecision } from '../components/Campaign';
 import { cardDeal } from '../../../game/integration';
 import { IntegrationMeter } from '../components/Integration';
 import { ExecAvatar, Icon, Row, Voice } from '../components/bits';
@@ -56,6 +57,21 @@ export function Decision({
   const against = v.versus ?? (v.passLabel === 'Pass' ? 'passing' : `“${v.passLabel}”`);
   const disagree = recs.length === 2 && recs[0]!.pick !== recs[1]!.pick;
 
+  const ask = (
+    <section className="block">
+      <h2>{v.question}</h2>
+      <div className={`segmented answers-${answers.length}`} role="group" aria-label={v.question}>
+        {answers.map((x) => (
+          <button key={x.id} className="seg" aria-pressed={x.id === selected} onClick={() => setSelected(x.id)}>
+            {x.label}
+          </button>
+        ))}
+      </div>
+      <div className="small muted">{option.note}</div>
+      {deal ? <IntegrationMeter session={session} extra={passing ? 0 : (cardDeal(card, selected) ?? 0)} /> : null}
+    </section>
+  );
+
   return (
     <>
       <header className="backbar">
@@ -73,19 +89,10 @@ export function Decision({
         <p className="body">{v.body}</p>
       </section>
 
-      <section className="block">
-        <h2>{v.question}</h2>
-        <div className={`segmented answers-${answers.length}`} role="group" aria-label={v.question}>
-          {answers.map((x) => (
-            <button key={x.id} className="seg" aria-pressed={x.id === selected} onClick={() => setSelected(x.id)}>
-              {x.label}
-            </button>
-          ))}
-        </div>
-        <div className="small muted">{option.note}</div>
-        {deal ? <IntegrationMeter session={session} extra={passing ? 0 : (cardDeal(card, selected) ?? 0)} /> : null}
-      </section>
+      {card.camp ? <CampaignDecision session={session} card={card} view={v} read={read} quotes={quotes.recs} selected={selected} answers={ask} /> : ask}
 
+      {card.camp ? null : (
+        <>
       <section className="impact" aria-label={`Forecast against ${against}`} data-testid="impact">
         <div className="forecast-by" data-testid="forecast-by">
           <ExecAvatar e={lead.exec} size={24} />
@@ -209,6 +216,8 @@ export function Decision({
         ) : null}
         <div className="small muted">Leave it undecided and {firstName((read.president ?? lead).exec)} {read.situation ? 'makes the call as it unfolds, and acts only if the case is clear.' : 'makes the call when you report.'}</div>
       </section>
+        </>
+      )}
 
       {quotes.others.length ? (
         <section className="voices">

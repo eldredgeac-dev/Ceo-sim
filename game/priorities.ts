@@ -57,7 +57,8 @@ function weigh(now: Session): Listed[] {
   const active = running(s.initiatives);
   const trial = active.some((a) => isVenture(a.defId) && programOf(a).milestones.some((m) => m.gate && a.start + m.at === s.quarter));
   add('strategy', trial ? 68 : !active.length && freeSlots(s) ? 65 : freeSlots(s) ? 44 : 24);
-  for (const c of s.cards) add('card', Math.min(96, 34 + 700 * stake(s, c.id)) + (c.cause ? 6 : 0), { cardId: c.id });
+  // Your job is on the table: an activist or a bid always comes first.
+  for (const c of s.cards) add('card', c.camp ? 98 : Math.min(96, 34 + 700 * stake(s, c.id)) + (c.cause ? 6 : 0), { cardId: c.id });
   return out.sort((a, b) => b.weight - a.weight);
 }
 
@@ -79,7 +80,7 @@ export function decisionsNow(s: Session): { first: Listed[]; rest: Listed[] } {
 /** Who acts on a card you leave alone, and what they will do. */
 export function cardPick(s: Session, c: CardState): { who: string; what: string } {
   const r = cardRead(s, c.id);
-  const p = r.president ?? r.lead;
+  const p = (c.camp ? undefined : r.president) ?? r.lead;
   return { who: p.exec.interim ? `Acting ${ROLE_INFO[p.exec.role].title}` : firstName(p.exec), what: choiceSummary(s, { ...c, choice: p.autoPick }) };
 }
 

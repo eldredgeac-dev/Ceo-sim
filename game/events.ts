@@ -316,12 +316,8 @@ export const EVENT_DEFS: Record<string, EventDef> = {
   takeoverRumor: {
     group: 'event',
     category: 'finance',
-    weight: (s) => {
-      if (s.quarter < 3) return 0;
-      const player = (s.state.tsrUnits * s.state.street.price) / s.state.initialPrice;
-      const lag = peerTsr(s.rivals, s.quarter) - player > 0.06;
-      return lag ? 1.6 : 0.3;
-    },
+    // Bids have their own view and effects (campaigncards.ts) and are never drawn. A rumor from before they were real still plays out.
+    weight: () => 0,
     view: () =>
       view({
         title: 'Takeover rumor',

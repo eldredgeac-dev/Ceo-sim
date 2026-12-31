@@ -14,6 +14,7 @@ import type {
   OutlookSlide,
   SalesSlide,
   UnitSlide,
+  CampaignSlide,
 } from '../../../game/deck';
 import { Logo, Mark, brandOf, themeOf, type Brand, type ReportStyle } from '../brand';
 import { Icon } from '../components/bits';
@@ -794,6 +795,45 @@ function Outlook({ v }: { v: OutlookSlide }) {
   );
 }
 
+/** An activist or a bid, as a page for the holders. */
+function CampaignPage({ v }: { v: CampaignSlide }) {
+  return (
+    <>
+      <h1>{v.title}</h1>
+      {v.vote ? (
+        <section className="vote-count" data-testid="deck-vote">
+          <div className="vote-ends">
+            <b>{v.vote.forYou} {v.side === 'bid' ? 'to stay' : 'for us'}</b>
+            <b>{v.vote.against} {v.side === 'bid' ? 'to sell' : `for ${v.who}`}</b>
+          </div>
+          <span className="vote-bar" aria-hidden="true">
+            <i style={{ width: `${100 * v.vote.share}%` }} />
+          </span>
+        </section>
+      ) : null}
+      <div className="split">
+        <section>
+          <h2>{v.side === 'bid' ? `What ${v.who} offers` : `What ${v.who} says`}</h2>
+          <ul className="case">
+            {v.theirs.map((x) => (
+              <li key={x}>{x}</li>
+            ))}
+          </ul>
+        </section>
+        <section>
+          <h2>What we say</h2>
+          <ul className="case">
+            {v.ours.map((x) => (
+              <li key={x}>{x}</li>
+            ))}
+          </ul>
+        </section>
+      </div>
+      <p className="case-next">{v.next}</p>
+    </>
+  );
+}
+
 function News({ news }: { news: DeckData['news'] }) {
   const [first] = news;
   return (
@@ -823,6 +863,7 @@ export function Deck({ data: d, onDone, past }: { data: DeckData; onDone: (skipp
       ...(d.earnings ? [{ id: 'earnings', label: 'Margin and EPS', body: <EarningsBridge v={d.earnings} /> }] : []),
       ...d.units.map((u) => ({ id: u.id, label: u.name, body: <BusinessSlide u={u} /> })),
       { id: 'cash', label: 'Cash', body: <Cash v={d.cash} report={brand.report} /> },
+      ...(d.campaign ? [{ id: 'campaign', label: d.campaign.who, body: <CampaignPage v={d.campaign} /> }] : []),
       { id: 'outlook', label: 'The year', body: <Outlook v={d.outlook} /> },
     ],
     [d, brand],
@@ -874,7 +915,7 @@ export function Deck({ data: d, onDone, past }: { data: DeckData; onDone: (skipp
                 {x.label}
                 <span>
                   {quarterLabel(d.quarter)}
-                  {x.id === 'cash' || x.id === 'outlook' || x.id === 'news' ? '' : ' against last year'}
+                  {x.id === 'cash' || x.id === 'outlook' || x.id === 'news' || x.id === 'campaign' ? '' : ' against last year'}
                 </span>
               </p>
             ) : null}

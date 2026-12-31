@@ -10,6 +10,7 @@ import { NEWS_LINES, briefingNews, type NewsLine } from '../../../game/news';
 import { dollars, money, pct, pctDelta, quarterLabel, quarterShort } from '../../../game/format';
 import { averageTarget } from '../../../game/analysts';
 import { guideNow } from '../../../game/yearguide';
+import { Exposed, PromiseStrip } from '../components/Campaign';
 import { BoardStrip } from '../components/BoardBits';
 import { buStats } from '../../../game/bu';
 import { rivalSpec } from '../../../game/rivals';
@@ -38,6 +39,8 @@ const TEST_ID: Record<NewsLine['tag'], string> = {
   Board: 'board-news',
   Markets: 'headline',
   Luck: 'headline',
+  Activist: 'camp-news',
+  Takeover: 'camp-news',
 };
 
 /** Day one at a company you were hired away to. */
@@ -135,6 +138,7 @@ export function Briefing({ session, on, onOpenCareer, onClose }: { session: Sess
       <div className="home-grid">
       {trouble ? board : null}
       <div className="home-decisions">
+        <PromiseStrip session={s} />
         <DecisionList session={s} on={on} />
       </div>
       {trouble ? null : board}
@@ -201,6 +205,7 @@ export function Briefing({ session, on, onOpenCareer, onClose }: { session: Sess
         <TalentNote session={s} bare />
       </section>
         </Fold>
+        <Exposed session={s} />
         <Fold title="Your markets" note="Where sales are growing" testid="markets-fold">
           <MarketTable session={s} onOpen={on.onOpenMarkets} />
         </Fold>

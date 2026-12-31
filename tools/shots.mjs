@@ -17,6 +17,7 @@ const PORT = 4174;
 const SIZES = { folded: { width: 390, height: 844 }, unfolded: { width: 760, height: 844 } };
 const HEADS = { warned: 'The board warns you', probation: 'You are on probation', fired: 'The board fires you' };
 mkdirSync(out, { recursive: true });
+const scenes = !only.length || only.some((n) => n.startsWith('camp')) ? JSON.parse(spawnSync('npx', ['tsx', 'tools/campaign-scenes.ts'], { encoding: 'utf8', maxBuffer: 1 << 28, stdio: ['ignore', 'pipe', 'inherit'] }).stdout) : {};
 
 if (spawnSync('npx', ['vite', 'build'], { stdio: ['ignore', 'ignore', 'inherit'] }).status !== 0) process.exit(1);
 const server = spawn(process.execPath, ['node_modules/vite/bin/vite.js', 'preview', '--port', String(PORT), '--strictPort'], { stdio: 'ignore' });
@@ -43,7 +44,7 @@ try {
     const tab = (name) => page.getByRole('navigation', { name: 'Sections' }).getByRole('button', { name }).click();
     const snap = async (name, fullPage = true) => {
       seen.add(name);
-      if (only.length && !only.includes(name)) return;
+      if (only.length && !only.includes(name) && !only.some((n) => n.endsWith('*') && name.startsWith(n.slice(0, -1)))) return;
       await page.waitForTimeout(350);
       await page.screenshot({ path: `${out}/${name}-${size}.png`, fullPage });
       taken++;
@@ -369,13 +370,62 @@ try {
       await results(true, 'venture-failed-');
       await snap('venture-failed-briefing');
     } else seen.add('venture-ideas');
+    if (!only.length || only.some((n) => n.startsWith('camp'))) {
+      // An activist and a bid at each step, from saved games that careful careers reached.
+      const load = async (name) => {
+        const p = await (await browser.newContext({ viewport, deviceScaleFactor: 2, hasTouch: true })).newPage();
+        p.setDefaultTimeout(10_000);
+        p.on('pageerror', (e) => errors.push(`${size}: ${e.message}`));
+        await page.close();
+        page = p;
+        await page.goto(`http://localhost:${PORT}/icon.svg`);
+        await page.evaluate((json) => new Promise((done, fail) => {
+          const r = indexedDB.open('the-street', 1);
+          r.onupgradeneeded = () => r.result.createObjectStore('saves');
+          r.onerror = () => fail(r.error);
+          r.onsuccess = () => {
+            const tx = r.result.transaction('saves', 'readwrite');
+            tx.objectStore('saves').put(json, 'current');
+            tx.oncomplete = () => (r.result.close(), done());
+          };
+        }), scenes[name]);
+        await page.goto(`http://localhost:${PORT}/`);
+        await tap('continue');
+      };
+      for (const name of ['letter', 'press', 'vote', 'offer', 'final']) {
+        await load(name);
+        if (name === 'letter' || name === 'offer') await snap(`camp-${name}-briefing`);
+        await page.getByTestId('decision-card').first().click();
+        await snap(`camp-${name}`);
+        if (name !== 'letter' && name !== 'offer') continue;
+        await page.locator('.seg').nth(1).click();
+        await unfold('holders-fold');
+        await snap(`camp-${name}-other`);
+      }
+      await load('letter');
+      await tab('Street');
+      await unfold('exposed-fold');
+      await snap('camp-exposed');
+      await load('promise');
+      await snap('camp-promise');
+      for (const name of ['voted', 'sold']) {
+        await load(name);
+        await page.locator('[data-testid="slide"][data-id="campaign"]').scrollIntoViewIfNeeded();
+        await page.waitForTimeout(500);
+        await snap(`camp-${name}-slide`, false);
+        await tap('deck-skip');
+        await snap(`camp-${name}-reaction`);
+        await tap('next-quarter');
+        await snap(`camp-${name}-next`);
+      }
+    } else seen.add('camp-letter');
     await page.close();
   }));
 } finally {
   await browser.close();
   server.kill();
 }
-const unknown = only.filter((n) => !seen.has(n));
+const unknown = only.filter((n) => !n.endsWith('*') && !seen.has(n));
 if (unknown.length) console.error(`No screen called: ${unknown.join(', ')}. Screens: ${[...seen].join(', ')}`);
 if (errors.length) console.error(`Page errors:\n${errors.join('\n')}`);
 console.log(`${taken} screenshots in ${out}/ (${taken ? [...seen].filter((n) => !only.length || only.includes(n)).join(', ') : 'none'})`);

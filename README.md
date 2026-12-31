@@ -81,6 +81,9 @@ game/     the playable session on top of the engine (no DOM)
   surprises.ts     trouble that brews (told early or hidden) and good luck
   scatter.ts       the hidden luck in how a choice turns out
   markets.ts       ten end markets, their orders, and your yearly bets (numbers in data/markets.ts)
+  exposure.ts      why an activist or a bidder would come for you, and what would lower it
+  campaign.ts      activists and bids: who comes, what they want, the promises, the vote, how it ends
+  campaigncards.ts their decision each quarter, what it does, and how the team reads it (numbers in data/campaigns.ts)
   raids.ts         rivals' offers to your leaders, and how they end
   career.ts        contracts, job offers, being fired, taking over a rival, the career score
   origins.ts       the company a career starts at, dealt from the seed, and what is fair to expect of it
@@ -123,6 +126,7 @@ app/      React + TypeScript + Vite PWA (phone-first)
 data/     industrial company (3 BUs), the eight starting stories (stories.ts), the new-business ideas (ventures.ts) and all tuning parameters
 bots/     4 engine strategies + 2 lever probes, batch harness, benchmarks check, balance report;
           starts.ts, starts-run.ts: how the starting companies play out, story by story (npm run starts);
+          campaign-run.ts: how often activists and bids come, and how each answer does (npm run campaigns);
           players.ts: game-level players (deliberate, autopilot, random, fixed positions, simple rules,
           fixed workforce and capital plans, hiring strategies, unit postures)
 tests/    unit tests: accounting identities, engine levers, attribution, game session, chart, core pass 2, M2 call,
@@ -130,7 +134,7 @@ tests/    unit tests: accounting identities, engine levers, attribution, game se
           M4 executive team (execs.test.ts), business units and bridges (bu.test.ts),
           choices to EPS to the stock (choices.test.ts), the core pass before M5 (core-pass.test.ts),
           R&D into new units (ventures.test.ts), freshness, integration load and Investor Day (strategy-depth.test.ts),
-          exec advice (advice.test.ts), news names and card numbers (newsnames.test.ts),
+          activists and bids (campaign.test.ts), exec advice (advice.test.ts), news names and card numbers (newsnames.test.ts),
           guide words, your own news, the recap and trade-off lines (open-items.test.ts)
 e2e/      Playwright tests at the phone viewport (390x844)
 design/   target screens for M1

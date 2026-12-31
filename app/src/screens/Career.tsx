@@ -14,14 +14,16 @@ import {
   offerFacts,
   renewal,
   retire,
+  salePay,
   standing,
   served,
   unvested,
   type Contract,
   type JobOffer,
 } from '../../../game/career';
+import { nameOf } from '../../../game/campaign';
 import { ROLE_INFO, firstName } from '../../../game/execs';
-import { dollarsDelta, money, quarterShort, salary, span } from '../../../game/format';
+import { dollars, dollarsDelta, money, pct, quarterShort, salary, span } from '../../../game/format';
 import { rivalSpec } from '../../../game/rivals';
 import { shortOf } from '../../../game/units';
 import { Logo, brandOf } from '../brand';
@@ -80,17 +82,20 @@ export function Board({ session, onStay, onTake, onRetire, onReview }: { session
   const friend = offers.length ? follower(s) : null;
   const calling = offers.map((o) => rivalSpec(o.rivalId).short).join(' and ');
   const left = lengthOf(s) - s.quarter;
+  const before = s.history.at(-1)?.cards.find((c) => c.camp)?.camp?.offer?.before ?? s.sold?.close ?? 1;
   const wait = board.fired ? (4 - (s.quarter % 4)) % 4 : 0;
   return (
     <>
       <header className="topbar">
-        <div className="name">{board.fired ? 'You are out' : due ? 'Your contract is up' : 'A call about a job'}</div>
+        <div className="name">{board.sold ? 'The company is sold' : board.fired ? 'You are out' : due ? 'Your contract is up' : 'A call about a job'}</div>
         <div className="when">Career year {Math.ceil((s.career!.before + s.quarter) / 4)} of {CAREER_QUARTERS / 4}</div>
       </header>
       <div className="page board">
-        <h1 data-testid="board-verdict">{board.fired ? 'You lost your job' : out ? 'The board lets you go' : due ? 'The board wants you to stay' : `${calling} ${offers.length > 1 ? 'want' : 'wants'} you`}</h1>
+        <h1 data-testid="board-verdict">{board.sold ? `${s.state.config.name} belongs to ${nameOf(s.sold!.buyer)}` : board.fired ? 'You lost your job' : out ? 'The board lets you go' : due ? 'The board wants you to stay' : `${calling} ${offers.length > 1 ? 'want' : 'wants'} you`}</h1>
         <p>
-          {board.fired
+          {board.sold
+            ? `Your holders get ${dollars(s.sold!.price)} a share, ${pct(Math.abs(s.sold!.price / before - 1), 0)} ${s.sold!.price >= before ? 'above' : 'below'} the price before the bid${s.sold!.willing ? '' : ', and they sold against your advice'}. Your job here is over.${offers.length ? ` ${calling} ${offers.length > 1 ? 'want' : 'wants'} you next.` : ' Nobody is offering you another company, so your career ends here.'}`
+            : board.fired
             ? `${ticker} ended your contract${board.left > 0 ? ` ${span(board.left)} early` : ''}. You keep the ${Math.round(100 * served(s))}% of your stock you had earned. Being fired takes 10 points off your career score.${offers.length ? ` You can start somewhere else${wait ? ` in the new year, after ${wait === 1 ? 'a quarter' : `${wait} quarters`} out of work` : ''}.` : ' Nobody is calling.'}`
             : out
             ? `${board.stage === 'probation' ? 'You are on probation' : `The board’s confidence is ${board.confidence}, and a new contract takes ${RENEW_BAR}`}, so ${ticker} wants someone else. The stock you were granted is still yours.`
@@ -99,7 +104,12 @@ export function Board({ session, onStay, onTake, onRetire, onReview }: { session
               : `Your contract at ${ticker} has ${span(board.left)} to run. Walk out and you lose the stock, and a little of your career score.`}
         </p>
 
-        {board.fired ? null : (
+        {board.sold ? (
+          <section className="panel" aria-label="Your payout" data-testid="sale-pay">
+            <Row label="Your payout, stock and salary">{money(salePay(s, s.sold!.price, s.sold!.close, s.sold!.willing))}</Row>
+          </section>
+        ) : null}
+        {board.fired || board.sold ? null : (
           <section className="panel confidence" aria-label="Board confidence">
             <div className="confidence-head">
               <span>The board’s confidence in you</span>
@@ -122,7 +132,7 @@ export function Board({ session, onStay, onTake, onRetire, onReview }: { session
           </section>
         ) : null}
 
-        {offers.length ? <h2>{out ? 'Who will still have you' : offers.length > 1 ? 'Your other choices' : 'Your other choice'}</h2> : null}
+        {offers.length ? <h2>{board.sold ? 'Your next company' : out ? 'Who will still have you' : offers.length > 1 ? 'Your other choices' : 'Your other choice'}</h2> : null}
         {offers.map((o) => (
           <Offer key={o.rivalId} session={s} o={o} forfeits={!due} onTake={() => onTake(o.rivalId)} />
         ))}
