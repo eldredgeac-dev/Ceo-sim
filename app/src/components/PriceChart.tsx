@@ -1,8 +1,10 @@
 import { useMemo, useState } from 'react';
 import type { Session } from '../../../game/session';
 import { tenureTsr } from '../../../game/session';
-import { chartData, priceTicks, type ChartPoint, type Range } from '../../../game/chart';
+import { chartData, priceTicks, type ChartPoint, type Measure, type Range } from '../../../game/chart';
 import { pctDelta } from '../../../game/format';
+import { capText } from '../../../game/investors';
+import { rivalSpec } from '../../../game/rivals';
 
 const RANGES: Range[] = ['1M', '6M', '1Y', 'Tenure'];
 // A 304px plot plus a 46px gutter for the price tag, the rivals' label and the scale.
@@ -18,11 +20,38 @@ const LABEL_GAP = 16;
 
 const SPAN = { '1M': 'Past month', '6M': 'Past 6 months', '1Y': 'Past year' };
 
-const fmt = (x: number) => (x >= 100 ? x.toFixed(0) : x >= 10 ? x.toFixed(x % 1 === 0 ? 0 : 1) : x.toFixed(2));
+const MEASURES: [Measure, string][] = [
+  ['price', 'Share price'],
+  ['return', 'Total return'],
+  ['cap', 'Market cap'],
+];
+
+const fmtPrice = (x: number) => (x >= 100 ? x.toFixed(0) : x >= 10 ? x.toFixed(x % 1 === 0 ? 0 : 1) : x.toFixed(2));
+
+/** The scale and the tag on your line. */
+const SCALE: Record<Measure, (x: number) => string> = {
+  price: fmtPrice,
+  return: (x) => pctDelta(x, 0),
+  cap: (x) => capText(x).replace('.0B', 'B'),
+};
+const TAG: Record<Measure, (x: number) => string> = { price: (x) => x.toFixed(2), return: (x) => pctDelta(x, Math.abs(x) >= 0.995 ? 0 : 1), cap: capText };
+const SAID: Record<Measure, (x: number) => string> = { price: (x) => `$${x.toFixed(2)}`, return: (x) => pctDelta(x), cap: capText };
+
+/** Keep labels in the gutter apart and inside it, moving each as little as it can. */
+function spread(ys: number[]): number[] {
+  const order = ys.map((y, i) => ({ y, i })).sort((a, b) => a.y - b.y);
+  for (let k = 1; k < order.length; k++) order[k]!.y = Math.max(order[k]!.y, order[k - 1]!.y + LABEL_GAP);
+  let cap = BOTTOM + 4;
+  for (let k = order.length - 1; k >= 0; k--, cap -= LABEL_GAP) order[k]!.y = Math.min(order[k]!.y, cap);
+  const out = [...ys];
+  for (const o of order) out[o.i] = o.y;
+  return out;
+}
 
 export function PriceChart({ session, ticker }: { session: Session; ticker: string }) {
   const [range, setRange] = useState<Range>('6M');
-  const data = useMemo(() => chartData(session, range), [session, range]);
+  const [measure, setMeasure] = useState<Measure>('price');
+  const data = useMemo(() => chartData(session, range, measure), [session, range, measure]);
   const tsr = tenureTsr(session);
   const ps = data.points;
 
@@ -30,8 +59,10 @@ export function PriceChart({ session, ticker }: { session: Session; ticker: stri
   if (ps.length === 0) {
     body = <div className="chart-empty">Your tenure starts this quarter.</div>;
   } else {
-    const lo = Math.min(...ps.map((p) => Math.min(p.price, p.rivals)));
-    const hi = Math.max(...ps.map((p) => Math.max(p.price, p.rivals)));
+    // The price has one line for the rivals' average. Total return and market cap compare as they are, so each rival has its own.
+    const lines = measure === 'price' ? [{ id: 'rivals', name: 'Rivals', color: 'var(--night-dim)', get: (p: ChartPoint) => p.rivals }] : session.rivals.map((r, k) => ({ id: r.id, name: rivalSpec(r.id).ticker, color: rivalSpec(r.id).color, get: (p: ChartPoint) => p.each[k]! }));
+    const all = ps.flatMap((p) => [p.price, ...lines.map((l) => l.get(p))]);
+    const [lo, hi] = [Math.min(...all), Math.max(...all)];
     const ticks = priceTicks(lo, hi, 5).filter((t) => t >= lo - (hi - lo) * 0.15 && t <= hi + (hi - lo) * 0.15);
     const yMin = Math.min(lo, ticks[0] ?? lo);
     const yMax = Math.max(hi, ticks[ticks.length - 1] ?? hi);
@@ -41,25 +72,23 @@ export function PriceChart({ session, ticker }: { session: Session; ticker: stri
     const first = ps[0]!;
     const last = ps[ps.length - 1]!;
     const ly = y(last.price);
-    // The rivals' label sits at the end of their line, pushed clear of the price tag when the two are close.
-    let ry = y(last.rivals);
-    if (Math.abs(ry - ly) < LABEL_GAP) ry = ly + (ry < ly ? -LABEL_GAP : LABEL_GAP);
-    if (ry < TOP - 4) ry = ly + LABEL_GAP;
-    if (ry > BOTTOM + 6) ry = ly - LABEL_GAP;
-    const clear = (t: number) => Math.abs(y(t) - ly) >= LABEL_GAP - 1 && Math.abs(y(t) - ry) >= LABEL_GAP - 3;
+    // Each label sits at the end of its line, pushed clear of the others when they are close.
+    const [tagY, ...labelY] = spread([ly, ...lines.map((l) => y(l.get(last)))]) as [number, ...number[]];
+    const clear = (t: number) => Math.abs(y(t) - tagY) >= LABEL_GAP - 1 && labelY.every((l) => Math.abs(y(t) - l) >= LABEL_GAP - 3);
+    const said = SAID[measure];
     body = (
       <svg
         className="chart-svg"
         viewBox={`0 0 ${W} ${H}`}
         role="img"
-        aria-label={`${ticker} ${range === 'Tenure' ? 'tenure' : range} price line, ${data.period.toLowerCase()}, from $${first.price.toFixed(2)} to $${last.price.toFixed(2)}. The rivals' average from the same start ends at $${last.rivals.toFixed(2)}. E marks earnings.`}
+        aria-label={`${ticker} ${range === 'Tenure' ? 'tenure' : range} ${MEASURES.find(([m]) => m === measure)![1].toLowerCase()} line, ${data.period.toLowerCase()}, from ${said(first.price)} to ${said(last.price)}. ${measure === 'price' ? `The rivals' average from the same start ends at ${said(last.rivals)}` : `${lines.map((l) => `${l.name} ends at ${said(l.get(last))}`).join(', ')}`}. E marks earnings.`}
         data-testid="price-chart"
       >
         {ticks.filter(clear).map((t) => (
           <g key={t}>
             <line x1={0} x2={PLOT} y1={y(t)} y2={y(t)} stroke="var(--night-line)" strokeWidth={1} opacity={0.55} />
             <text x={GUTTER} y={y(t) + 4} fill="var(--night-dim)" fontSize={11}>
-              {fmt(t)}
+              {SCALE[measure](t)}
             </text>
           </g>
         ))}
@@ -70,31 +99,46 @@ export function PriceChart({ session, ticker }: { session: Session; ticker: stri
             </text>
           ) : null,
         )}
-        <polyline data-line="rivals" points={line((p) => p.rivals)} fill="none" stroke="var(--night-dim)" strokeWidth={1.5} strokeLinejoin="round" strokeLinecap="round" opacity={0.7} />
-        <text x={GUTTER} y={ry + 4} fill="var(--night-muted)" fontSize={11}>
-          Rivals
-        </text>
+        {lines.map((l, k) => (
+          <g key={l.id}>
+            <polyline data-line={l.id} data-end={l.get(last)} points={line(l.get)} fill="none" stroke={l.color} strokeWidth={1.5} strokeLinejoin="round" strokeLinecap="round" opacity={measure === 'price' ? 0.7 : 0.9} />
+            <text x={GUTTER} y={labelY[k]! + 4} fill={measure === 'price' ? 'var(--night-muted)' : l.color} fontSize={11}>
+              {l.name}
+            </text>
+          </g>
+        ))}
         <polyline data-line="stock" points={line((p) => p.price)} fill="none" stroke="var(--night-ink)" strokeWidth={2.75} strokeLinejoin="round" strokeLinecap="round" />
         <circle cx={x(ps.length - 1)} cy={ly} r={4} fill="var(--night-ink)" />
-        <rect x={PLOT + 2} y={ly - 9} width={44} height={18} rx={4} fill="var(--night-ink)" />
-        <text x={PLOT + 24} y={ly + 4} fill="var(--night)" fontSize={12} fontWeight={800} textAnchor="middle" data-testid="price-tag">
-          {last.price.toFixed(2)}
+        <rect x={PLOT + 2} y={tagY - 9} width={44} height={18} rx={4} fill="var(--night-ink)" />
+        <text x={PLOT + 24} y={tagY + 4} fill="var(--night)" fontSize={measure === 'price' ? 12 : 11} fontWeight={800} textAnchor="middle" data-testid="price-tag">
+          {TAG[measure](last.price)}
         </text>
       </svg>
     );
   }
 
-  // How the window you picked went: total return a year for the tenure, the price move for the rest.
-  const change = (get: (p: ChartPoint) => number) => pctDelta(get(ps[ps.length - 1]!) / get(ps[0]!) - 1);
+  // How the window you picked went, in the measure you picked: total return a year for the tenure.
+  const change = (get: (p: ChartPoint) => number) => (measure === 'return' ? pctDelta(get(ps[ps.length - 1]!)) : pctDelta(get(ps[ps.length - 1]!) / get(ps[0]!) - 1));
+  const growth = () => pctDelta(session.rivals.reduce((a, _, k) => a + ps[ps.length - 1]!.each[k]! / ps[0]!.each[k]! - 1, 0) / session.rivals.length);
+  const moved = () => `${ticker} ${change((p) => p.price)}, rivals’ average ${measure === 'cap' ? growth() : change((p) => p.rivals)}`;
   const result =
     range !== 'Tenure'
-      ? `${SPAN[range]}: ${ticker} ${change((p) => p.price)}, rivals ${change((p) => p.rivals)}`
+      ? `${SPAN[range]}: ${moved()}`
       : session.quarter === 0
         ? session.start && !session.start.origin ? 'Your job here starts now' : 'Tenure starts now'
-        : `Tenure return${tsr.annualized ? ' a year' : ''}: ${ticker} ${pctDelta(tsr.player)}, rivals ${pctDelta(tsr.peers)}`;
+        : measure === 'return'
+          ? `Since you took over${tsr.annualized ? ', a year' : ''}: ${ticker} ${pctDelta(tsr.player)}, rivals’ average ${pctDelta(tsr.peers)}`
+          : `Since you took over: ${moved()}`;
 
   return (
     <div className="chart-panel">
+      <div className="ranges measures" role="group" aria-label="Chart shows">
+        {MEASURES.map(([m, label]) => (
+          <button key={m} className="range" aria-pressed={m === measure} onClick={() => setMeasure(m)}>
+            {label}
+          </button>
+        ))}
+      </div>
       <div className="chart-head">
         <div className="ranges" role="group" aria-label="Chart range">
           {RANGES.map((r) => (
@@ -111,13 +155,16 @@ export function PriceChart({ session, ticker }: { session: Session; ticker: stri
           <span className="swatch-stock" />
           {ticker}
         </span>
-        <span>
-          <span className="swatch-rivals" />
-          Rivals’ average
-        </span>
+        {measure === 'price' ? (
+          <span>
+            <span className="swatch-rivals" />
+            Rivals’ average
+          </span>
+        ) : null}
         <span>
           <b>E</b> Earnings
         </span>
+        {measure === 'return' ? <span>Price and dividends, reinvested</span> : null}
         <span className="tenure" data-testid="chart-result">
           {result}
         </span>

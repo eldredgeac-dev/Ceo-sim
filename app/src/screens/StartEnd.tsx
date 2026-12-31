@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 import type { Session } from '../../../game/session';
 import { COMPANY, tenureTsr } from '../../../game/session';
 import { FIRST_CONTRACT } from '../../../game/career';
+import { capAt, capText } from '../../../game/investors';
 import { RIVAL_SPECS, rivalSpec, rivalTsr } from '../../../game/rivals';
 import { capitalize, dollars, dollarsDelta, grade, pctDelta, quarterLabel, quarterTag } from '../../../game/format';
 import { reviewView, type TenureEffect } from '../../../game/review';
@@ -143,7 +144,7 @@ export function TenureReview({ session, onNew, onBack }: { session: Session; onN
         <div className="when">{years}</div>
       </header>
       <section className="result">
-        <div className="small muted">Your total shareholder return, per year</div>
+        <div className="small muted">Total return to your investors, a year</div>
         <div className={`score ${t.player >= 0 ? 'gain' : 'loss'}`} data-testid="tenure-tsr">
           {pctDelta(t.player)}
         </div>
@@ -195,6 +196,9 @@ export function TenureReview({ session, onNew, onBack }: { session: Session; onN
             ))}
             <Row label="Your share price">
               {dollars(session.state.initialPrice)} to {dollars(session.state.street.price)}
+            </Row>
+            <Row label="Your market cap">
+              {capText(capAt(session, 0))} to {capText(capAt(session))}
             </Row>
           </div>
         </section>

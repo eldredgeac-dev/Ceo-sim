@@ -13,6 +13,7 @@ import { guideNow } from '../../../game/yearguide';
 import { BoardStrip } from '../components/BoardBits';
 import { buStats } from '../../../game/bu';
 import { rivalSpec } from '../../../game/rivals';
+import { MarketCap } from '../components/Investors';
 import { PriceChart } from '../components/PriceChart';
 import { Fold } from '../components/bits';
 import { DecisionList, type Openers } from '../components/DecisionList';
@@ -140,8 +141,9 @@ export function Briefing({ session, on, onOpenCareer, onClose }: { session: Sess
 
       <div className="home-rest">
       <section className="price-block">
-        <div className="small muted">{s.state.config.ticker} share price</div>
-        <div className="price-row">
+        <div className="price-pair">
+        <div>
+          <div className="small muted">{s.state.config.ticker} share price</div>
           <div className="price" data-testid="share-price">
             {dollars(s.state.street.price)}
           </div>
@@ -150,6 +152,8 @@ export function Briefing({ session, on, onOpenCareer, onClose }: { session: Sess
           ) : (
             <div className="change muted">Opening price</div>
           )}
+        </div>
+        <MarketCap session={s} block />
         </div>
         <PriceChart session={s} ticker={s.state.config.ticker} />
       </section>

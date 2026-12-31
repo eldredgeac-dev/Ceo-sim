@@ -172,6 +172,8 @@ export interface RivalState {
   prices: number[];
   /** Buy-and-hold units with dividends reinvested, index 0 = 1. */
   tsrUnits: number[];
+  /** Shares outstanding (millions), index 0 = when your tenure began (missing in older saves until investors.ts fills it in). */
+  shares?: number[];
   /** Recent moves, newest last. */
   moves: RivalMove[];
   /** Last played quarter at a glance. */
@@ -236,7 +238,7 @@ function rivalShocks(seed: number, index: number, quarters: number, player: (q: 
 export function newRivals(startRegime: MacroRegime): RivalState[] {
   return RIVAL_SPECS.map((spec) => {
     const state = createCompany(rivalConfig(spec), defaultEngineParams, defaultStreetParams, startRegime);
-    return { id: spec.id, state, prices: [state.street.price], tsrUnits: [1], moves: [], startEps: ttmAdjustedEps(state) };
+    return { id: spec.id, state, prices: [state.street.price], tsrUnits: [1], shares: [state.sharesOutstanding], moves: [], startEps: ttmAdjustedEps(state) };
   });
 }
 
@@ -456,6 +458,7 @@ export function stepRivals(
       state: out.state,
       prices: [...r.prices, rec.price],
       tsrUnits: [...r.tsrUnits, r.tsrUnits[r.tsrUnits.length - 1]! * (1 + rec.dividendPerShare / rec.price)],
+      ...(r.shares ? { shares: [...r.shares, rec.sharesOutstanding] } : {}),
       moves: [...r.moves, ...own, ...fromEffects].slice(-10),
       last: {
         priceReturn: rec.priceReturn,

@@ -116,7 +116,8 @@ game/     the playable session on top of the engine (no DOM)
   newsnames.ts     plain names for the news that moves the stock
   tradeoff.ts      a choice's main trade-off in one line, for the decision card
   fx.ts            what a choice does: engine extras, rival effects, scheduled consequences
-  chart.ts         daily price path that lands on each quarter-end price
+  investors.ts     market cap and why it changed, total return in parts, and the ranking against the rivals; every screen reads these
+  chart.ts         daily price path that lands on each quarter-end price, and total return and market cap along it
   explain.ts       earnings-call numbers, move labels and the one-line story
 app/      React + TypeScript + Vite PWA (phone-first)
 data/     industrial company (3 BUs), the eight starting stories (stories.ts), the new-business ideas (ventures.ts) and all tuning parameters

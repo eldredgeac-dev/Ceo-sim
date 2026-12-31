@@ -238,8 +238,10 @@ Every game is a ten-year career (`game/career.ts`, `app/src/screens/Career.tsx`)
 - **Taking a job.** You run that rival exactly as it stands: units, margins, debt, share price. The company you left becomes a rival
   with everything you did to it still in place, and can hire you back. Leaving mid-contract forfeits the stock (the new company makes
   up half) and costs a little career score. Your most loyal executive (loyalty 72 or more) comes along. The clock restarts at Year 1.
-- **The score.** 45 to start, then the return of $1 that followed you from job to job against the rivals (2.5 points for each point a
-  year, up to +36 or −40), contracts (+4 renewed, −10 let go, −3 walked out), promises kept and the Street's trust. The last page
+- **The score.** 45 to start, then total return: what $1 that followed you from job to job became against the rivals (2 points for each point a
+  year, up to +29 or −32). Then **market cap growth** against the rivals (half a point for each point a year, up to +7 or −8). Only growth counts, so a big
+  company earns nothing for its size. Stock issued, buybacks and spin-offs are set aside: paying with stock adds nothing, overpaying costs you through the
+  share price, and making the company smaller isn't punished. The allowance for the company you started at (§4.1) comes off both. Then contracts (+4 renewed, −10 let go, −3 walked out), promises kept and the Street's trust. The last page
   shows the sum, what $100 became, and a résumé with the best and worst call in each job. Each job's full review (§3c) is one tap away.
 - **How it is built.** Each job is a game of its own that starts from a real company instead of the opening one, so replays and the
   measured effect of each choice work in every job.
@@ -679,6 +681,16 @@ you see include it. Replays are exact.
 
 ## 10. The Street
 
+- **Market cap, total return and the ranking (`game/investors.ts`).** Every screen, the chart and the career score take these from one place.
+  - **Market cap** sits beside the share price on the briefing, the Street tab and the reaction page, with its change since last quarter and since you took over. Always written like $18.4B.
+  - **Total return to investors is the main measure:** the share price's change with dividends reinvested, shown as those two parts (and stock from a spin-off, when there is one).
+    Buybacks are already in the share price, so they are never added.
+  - **The chart** switches between share price (against the rivals' average), total return and market cap (a line for each rival).
+  - **Where you rank** (Street tab): you and the three rivals by total return and by market cap, with your place in each and your place a quarter ago, this year or since you took over.
+    The reaction page says it in one line.
+  - **Why market cap changed:** share price, new shares issued, shares bought back, and units spun off, in $M that add up. Shares count at the price they changed hands at,
+    so a buyback is the cash spent on it. A spin-off has its own line and counts in total return, because holders got the stock.
+  - It is a scoreboard: it changes nothing about the stock, the board or the sack.
 - **Guidance is once a year (`game/yearguide.ts`).** In Q1 you guide full-year EPS: *cautious*, *to plan* or *ambitious*, each with your CFO's odds.
   Leave it and the CFO guides cautiously. In the other quarters a small panel on the briefing shows what is in so far and what the CFO now expects.
   "Keep it" is already chosen; raise or cut if you want to.

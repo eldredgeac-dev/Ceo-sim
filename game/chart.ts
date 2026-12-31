@@ -5,6 +5,7 @@
  * Deterministic: the same session always draws the same chart.
  */
 import { Rng } from '../engine/rng';
+import { openingShares, sharesAt } from './investors';
 import type { Session } from './session';
 
 export const DAYS_PER_QUARTER = 63;
@@ -18,14 +19,22 @@ export interface Day {
   earnings: boolean;
   /** Each rival's close, in its own dollars. */
   rivals: number[];
+  /** What a holder's stake is worth with dividends reinvested, and market cap ($M): you, then each rival. */
+  held: number[];
+  caps: number[];
   /** Quarter index the day belongs to (negative before the tenure). */
   quarter: number;
 }
 
+export type Measure = 'price' | 'return' | 'cap';
+
 export interface ChartPoint {
+  /** Your share price ($), total return since the window opened (0.05 = 5%), or market cap ($M). */
   price: number;
-  /** The rivals' average, starting the window at your price: relative performance. */
+  /** The rivals' average: for the price, starting the window at yours. */
   rivals: number;
+  /** Each rival, in the same terms as yours (total return and market cap). */
+  each: number[];
   earnings: boolean;
 }
 
@@ -64,6 +73,10 @@ function bridge(rng: Rng, n: number, target: number): number[] {
 export function tradingDays(s: Session): Day[] {
   const { stock, rivals } = quarterEnds(s);
   const days: Day[] = [];
+  // Per company, you first: shares, and what one share has become with dividends reinvested, at each quarter's end.
+  const shares = [s.records.length ? [...s.records.keys(), s.records.length].map((q) => sharesAt(s, q)) : [openingShares(s)], ...s.rivals.map((r) => r.shares ?? r.prices.map(() => r.state.sharesOutstanding))];
+  let mine = 1;
+  const units = [[1, ...s.records.map((r) => (mine *= 1 + (r.dividendPerShare + (r.spinValue ?? 0)) / r.price))], ...s.rivals.map((r) => r.tsrUnits)];
   for (let i = 0; i + 1 < stock.length; i++) {
     const quarter = i - PRE_QUARTERS;
     const rng = new Rng(s.seed * 31 + (i + 1) * 977 + 5);
@@ -75,7 +88,21 @@ export function tradingDays(s: Session): Day[] {
     const rivalPaths = rivals.map((p) => bridge(rng, DAYS_PER_QUARTER, Math.log(p[i + 1]! / p[i]!)));
     for (let d = 0; d < DAYS_PER_QUARTER; d++) {
       const last = d === DAYS_PER_QUARTER - 1;
-      days.push({ c: last ? p1 : p0 * Math.exp(path[d]!), earnings: last, rivals: rivals.map((p, k) => p[i]! * Math.exp(rivalPaths[k]![d]!)), quarter });
+      const t = (d + 1) / DAYS_PER_QUARTER;
+      const c = last ? p1 : p0 * Math.exp(path[d]!);
+      const theirs = rivals.map((p, k) => p[i]! * Math.exp(rivalPaths[k]![d]!));
+      const closes = [c, ...theirs];
+      const at = Math.max(0, quarter);
+      // Share counts move evenly through a quarter. So does stock spun off, as its fall in the price does here; dividends land on the last day.
+      const spun = quarter >= 0 ? Math.pow(1 + (s.records[quarter]!.spinValue ?? 0) / p1, last ? 0 : t) : 1;
+      days.push({
+        c,
+        earnings: last,
+        rivals: theirs,
+        held: closes.map((x, k) => x * (quarter < 0 ? 1 : units[k]![last ? at + 1 : at]!) * (k ? 1 : spun)),
+        caps: closes.map((x, k) => x * (quarter < 0 ? shares[k]![0]! : shares[k]![at]! + t * (shares[k]![at + 1]! - shares[k]![at]!))),
+        quarter,
+      });
     }
   }
   return days;
@@ -98,26 +125,38 @@ function sample(days: Day[], n: number): Day[] {
   return out;
 }
 
-/** Your price, and the average of the rivals' moves since the window opened, from the same start. */
-function against(days: Day[]): ChartPoint[] {
+/** You and the rivals over a window. For the price, the rivals are the average of their moves since it opened, from the same start as yours. */
+function against(days: Day[], measure: Measure): ChartPoint[] {
   const first = days[0];
   if (!first) return [];
+  if (measure !== 'price') {
+    return days.map((d) => {
+      const [you, ...each] = measure === 'cap' ? d.caps : d.held.map((x, k) => x / first.held[k]! - 1);
+      return { price: you!, rivals: each.reduce((a, x) => a + x, 0) / each.length, each, earnings: d.earnings };
+    });
+  }
   return days.map((d) => ({
     price: d.c,
     rivals: (first.c * d.rivals.reduce((a, x, k) => a + x / first.rivals[k]!, 0)) / d.rivals.length,
+    each: [],
     earnings: d.earnings,
   }));
 }
 
-export function chartData(s: Session, range: Range): ChartData {
+export function chartData(s: Session, range: Range, measure: Measure = 'price'): ChartData {
   const days = tradingDays(s);
-  if (range === '1M') return { points: against(sample(days, 1).slice(-21)), period: 'Daily' };
-  if (range !== 'Tenure') return { points: against(sample(days, 5).slice(range === '6M' ? -26 : -52)), period: 'Weekly' };
+  if (range === '1M') return { points: against(sample(days, 1).slice(-21), measure), period: 'Daily' };
+  if (range !== 'Tenure') {
+    // Two or four whole quarters, opening on the last close before them, so "past year" is the same year as everywhere else.
+    const n = (range === '6M' ? 2 : 4) * DAYS_PER_QUARTER;
+    const before = days[days.length - n - 1];
+    return { points: against([...(before ? [{ ...before, earnings: false }] : []), ...sample(days.slice(-n), 5)], measure), period: 'Weekly' };
+  }
   // The tenure starts from the price on the day you took over.
   const tenure = days.filter((d) => d.quarter >= 0);
   const n = tenure.length <= 300 ? 5 : 21;
   const opening = { ...days[days.length - tenure.length - 1]!, earnings: false };
-  return { points: tenure.length ? against([opening, ...sample(tenure, n)]) : [], period: n === 5 ? 'Weekly' : 'Monthly' };
+  return { points: tenure.length ? against([opening, ...sample(tenure, n)], measure) : [], period: n === 5 ? 'Weekly' : 'Monthly' };
 }
 
 /** Round tick values for the price axis. */
