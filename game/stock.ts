@@ -4,8 +4,9 @@
  * and makes your shares a dear way to pay for a deal. A strong one does the reverse.
  * What brings investors to the door is in exposure.ts.
  */
-import { clamp, mean } from '../engine/metrics';
+import { clamp } from '../engine/metrics';
 import { pct, pctDelta } from './format';
+import { rivalMean, type RivalState } from './rivals';
 import type { Session } from './session';
 
 /** Price change over the last 4 quarters. */
@@ -17,8 +18,8 @@ export function stockYear(s: Pick<Session, 'state' | 'records'>): number {
 
 /** The rivals' average price change over the same quarters. */
 export function rivalYear(s: Pick<Session, 'rivals'>): number {
-  const xs = s.rivals.map((r) => r.prices.at(-1)! / (r.prices.at(-5) ?? r.prices[0]!) - 1).filter(Number.isFinite);
-  return xs.length ? mean(xs) : 0;
+  const year = (r: RivalState) => r.prices.at(-1)! / (r.prices.at(-5) ?? r.prices[0]!) - 1;
+  return rivalMean(s.rivals.filter((r) => Number.isFinite(year(r))), year);
 }
 
 /** Your year on the market, half on its own and half against the rivals: what recruits and headhunters go by. */

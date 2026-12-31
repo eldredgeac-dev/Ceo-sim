@@ -17,7 +17,7 @@ import { dollars, dollarsDelta, money, multiple, pct, pctDelta, quarterTag } fro
 import { initiativeTitle, statusLabel } from './initiatives';
 import { epsOf, type LedgerItem } from './ledger';
 import { programToDate } from './payback';
-import { rivalTsr } from './rivals';
+import { rivalMean, rivalTsr } from './rivals';
 import { tenureTsr, type Session } from './session';
 
 /** One decision's mark on the whole tenure, against the same game without it. */
@@ -70,8 +70,8 @@ export function returnBridge(s: Session): BridgePart[] | null {
   if (!first?.ttmEpsBefore || !last || t.years < 1 || !s.rivals.length || s.rivals.some((r) => !r.startEps)) return null;
   const [from, to] = [floor(first.ttmEpsBefore), floor(last.ttmEps)];
   const you = split(to / from, s.state.street.price / s.state.initialPrice, shareValue(s) / s.state.initialPrice, t.years);
-  // The rivals as one basket, a third of the money in each on day one.
-  const mean = (f: (r: Session['rivals'][number]) => number) => s.rivals.reduce((a, r) => a + f(r), 0) / s.rivals.length;
+  // The rivals as one basket, a third of the money in each on day one (less in a company you wrecked and left).
+  const mean = (f: (r: Session['rivals'][number]) => number) => rivalMean(s.rivals, f);
   const basket = {
     start: mean((r) => floor(r.startEps!) / r.prices[0]!),
     end: mean((r) => floor(r.state.trailing.slice(-4).reduce((a, x) => a + x.adjEps, 0)) / r.prices[0]!),

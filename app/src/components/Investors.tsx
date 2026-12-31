@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { capRows, capText, capView, millionsDelta, ordinal, rankLine, ranking, type RankSpan } from '../../../game/investors';
+import { averageNote, capRows, capText, capView, millionsDelta, ordinal, rankLine, ranking, type RankSpan } from '../../../game/investors';
 import { pctDelta, quarterShort } from '../../../game/format';
 import { rivalSpec } from '../../../game/rivals';
 import type { Session } from '../../../game/session';
@@ -129,7 +129,7 @@ export function RankTable({ session: s }: { session: Session }) {
           ))}
         </tbody>
       </table>
-      {s.quarter ? <p className="small muted">“Was” is your place a quarter ago. The rivals’ average above is equal money in all three.</p> : null}
+      {s.quarter ? <p className="small muted">“Was” is your place a quarter ago. {averageNote(s.rivals)}</p> : null}
       {r.split ? (
         <>
           <h3>What your investors earned{r.yearly ? ', a year' : ''}</h3>

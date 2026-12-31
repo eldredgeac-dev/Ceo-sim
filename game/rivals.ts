@@ -186,6 +186,11 @@ export interface RivalState {
     fromEps?: number;
     fromMarket?: number;
   };
+  /**
+   * A company you ran and left worth less than you found it: the share of its value that was left, below 1 (`leftOf` in career.ts).
+   * It counts for that much in every average of the rivals' stocks (`countsFor`), so its rebound can't swamp them. Missing: it counts in full.
+   */
+  weight?: number;
   /** Trailing EPS when your tenure began (missing in older saves). */
   startEps?: number;
   /** Its bets on end markets this year, and how far they have got (none until its first quarter against you). */
@@ -497,8 +502,21 @@ export function moveIn(rivals: RivalState[], kind: RivalMoveKind, quarter: numbe
   return undefined;
 }
 
+/** Left with less than this share of its value, a company doesn't count: at pennies a share, any bounce or dividend is a return of thousands of percent. */
+const WORTHLESS = 0.1;
+/** How much a rival counts in the average of their stocks, 1 for most. */
+export const countsFor = (r: RivalState): number => ((r.weight ?? 1) < WORTHLESS ? 0 : (r.weight ?? 1));
+
+/** The rivals' average of something about their stocks: equal money in each, less in one you wrecked and left (`weight`). */
+export function rivalMean(rivals: RivalState[], f: (r: RivalState, i: number) => number): number {
+  // Next to nothing instead of nothing, so there is still an average if you have wrecked them all.
+  const weigh = (r: RivalState) => countsFor(r) || 1e-9;
+  const all = rivals.reduce((a, r) => a + weigh(r), 0);
+  return all ? rivals.reduce((a, r, i) => a + weigh(r) * f(r, i), 0) / all : 0;
+}
+
 /** Average total-return multiple of the peer group since the tenure began. */
 export function peerTsr(rivals: RivalState[], quarter: number): number {
   if (rivals.length === 0) return 1;
-  return rivals.reduce((a, r) => a + rivalTsr(r, Math.min(quarter, r.prices.length - 1)), 0) / rivals.length;
+  return rivalMean(rivals, (r) => rivalTsr(r, Math.min(quarter, r.prices.length - 1)));
 }

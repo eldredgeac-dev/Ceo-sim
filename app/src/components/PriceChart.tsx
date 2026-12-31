@@ -4,7 +4,7 @@ import { tenureTsr } from '../../../game/session';
 import { chartData, priceTicks, type ChartPoint, type Measure, type Range } from '../../../game/chart';
 import { pctDelta } from '../../../game/format';
 import { capText } from '../../../game/investors';
-import { rivalSpec } from '../../../game/rivals';
+import { rivalMean, rivalSpec } from '../../../game/rivals';
 
 const RANGES: Range[] = ['1M', '6M', '1Y', 'Tenure'];
 // A 304px plot plus a 46px gutter for the price tag, the rivals' label and the scale.
@@ -119,7 +119,7 @@ export function PriceChart({ session, ticker }: { session: Session; ticker: stri
 
   // How the window you picked went, in the measure you picked: total return a year for the tenure.
   const change = (get: (p: ChartPoint) => number) => (measure === 'return' ? pctDelta(get(ps[ps.length - 1]!)) : pctDelta(get(ps[ps.length - 1]!) / get(ps[0]!) - 1));
-  const growth = () => pctDelta(session.rivals.reduce((a, _, k) => a + ps[ps.length - 1]!.each[k]! / ps[0]!.each[k]! - 1, 0) / session.rivals.length);
+  const growth = () => pctDelta(rivalMean(session.rivals, (_, k) => ps[ps.length - 1]!.each[k]! / ps[0]!.each[k]! - 1));
   const moved = () => `${ticker} ${change((p) => p.price)}, rivals’ average ${measure === 'cap' ? growth() : change((p) => p.rivals)}`;
   const result =
     range !== 'Tenure'

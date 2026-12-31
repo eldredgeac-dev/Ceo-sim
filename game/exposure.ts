@@ -9,7 +9,7 @@ import { heldUnits } from '../engine/portfolio';
 import { exitTerms } from './exits';
 import { dollars, money, pct } from './format';
 import { marginOf } from './industry';
-import { rivalTsr } from './rivals';
+import { rivalMean, rivalTsr } from './rivals';
 import type { Session } from './session';
 import { spareCashOf } from './treasury';
 import { shortOf } from './units';
@@ -45,7 +45,7 @@ export function stockGap(s: Pick<Session, 'quarter' | 'records' | 'rivals'>, qua
   const yearly = (x: number) => (n > 4 ? Math.pow(Math.max(x, 1e-6), 4 / n) : x);
   const you = s.records.slice(-n).reduce((a, r) => a * (1 + r.totalReturn), 1);
   const at = s.rivals[0]!.prices.length - 1;
-  return yearly(you) - yearly(mean(s.rivals.map((r) => rivalTsr(r, at) / rivalTsr(r, at - n))));
+  return yearly(you) - yearly(rivalMean(s.rivals, (r) => rivalTsr(r, at) / rivalTsr(r, at - n)));
 }
 
 /** Your operating margin over the last year, less the rivals'. */

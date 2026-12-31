@@ -19,7 +19,7 @@ import { builtSince } from './investors';
 import { lengthOf } from './length';
 import { originFor, parLeft, type Origin } from './origins';
 import { inheritedPresidents } from './presidents';
-import { rivalTsr, type RivalState } from './rivals';
+import { rivalMean, rivalTsr, type RivalState } from './rivals';
 import { newSession, startNextQuarter, type Session, type StartState } from './session';
 
 /** Ten years. */
@@ -65,6 +65,8 @@ export interface Career {
   /** Which company you run, by the id it would have as a rival. */
   companyId: string;
   contract: Contract;
+  /** What was left of this company when you last left it, if you are back at one you wrecked (`RivalState.weight`). */
+  weight?: number;
   jobs: Job[];
   /** $M paid out so far: cash, vested stock and signing payments. */
   earned: number;
@@ -101,8 +103,8 @@ const contractEnd = (from: number, length: number) => (length - from <= FIRST_CO
 
 /** What $1 became in your stock from one quarter to another, dividends included. */
 const yours = (s: Session, from: number, to = s.quarter) => s.records.slice(from, to).reduce((a, r) => a * (1 + r.totalReturn), 1);
-/** The same with equal money in each rival at the start of the stretch. */
-const theirs = (s: Session, from: number, to = s.quarter) => s.rivals.reduce((a, r) => a + rivalTsr(r, Math.min(to, r.prices.length - 1)) / rivalTsr(r, Math.min(from, r.prices.length - 1)), 0) / Math.max(1, s.rivals.length);
+/** The same with equal money in each rival at the start of the stretch (less in one you wrecked and left). */
+const theirs = (s: Session, from: number, to = s.quarter) => rivalMean(s.rivals, (r) => rivalTsr(r, Math.min(to, r.prices.length - 1)) / rivalTsr(r, Math.min(from, r.prices.length - 1)));
 /** Points a year between two returns over a stretch (short ones count as a year). */
 const edgeOf = (you: number, peers: number, quarters: number) => {
   const y = Math.max(4, quarters) / 4;
@@ -350,10 +352,20 @@ export function handOver(state: CompanyState): CompanyState {
   };
 }
 
-const asRival = (id: string, state0: CompanyState, last?: RivalState['last']): RivalState => {
+/** A share of a company's value as kept: nothing once it is whole again. */
+const share = (x: number): { weight?: number } => (x < 0.995 ? { weight: x } : {});
+/** How much of the company you run is left, against what you found (or what was left the last time): what you lost beyond what the rivals lost. */
+function leftOf(s: Session): number {
+  const b = builtSince(s);
+  return (s.career?.weight ?? 1) * (b.you / Math.min(1, b.peers));
+}
+/** A wreck earns its place back as its price recovers. */
+const healed = (r: RivalState): number => (r.weight ?? Infinity) * (r.prices.at(-1)! / r.prices[0]!);
+
+const asRival = (id: string, state0: CompanyState, left: number, last?: RivalState['last']): RivalState => {
   // A rival's debt all floats (rivals.ts), so its bonds go into the pile.
   const { bonds: _bonds, ...state } = handOver(state0);
-  return { id, state, prices: [state.street.price], tsrUnits: [1], shares: [state.sharesOutstanding], moves: [], ...(last ? { last } : {}), startEps: ttmAdjustedEps(state) };
+  return { id, state, prices: [state.street.price], tsrUnits: [1], shares: [state.sharesOutstanding], moves: [], ...share(left), ...(last ? { last } : {}), startEps: ttmAdjustedEps(state) };
 };
 
 /** Someone who would leave with you: your most loyal executive, if anyone is. */
@@ -380,7 +392,7 @@ export function takeJob(s: Session, rivalId: string): Session {
     // The Street half trusts the company and half trusts you.
     street: { ...theirsNow.street, credibility: 0.5 * theirsNow.street.credibility + 0.5 * s.state.street.credibility },
   };
-  const rivals = s.rivals.map((r, k) => (k === i ? asRival(c.companyId, s.state) : asRival(r.id, r.state, r.last)));
+  const rivals = s.rivals.map((r, k) => (k === i ? asRival(c.companyId, s.state, leftOf(s)) : asRival(r.id, r.state, healed(r), r.last)));
   const start: StartState = { state, rivals, team: teamThere(seed, state, s) };
   const next = newSession(seed, undefined, { length: lengthOf(s) - nextStart(s), start });
   const end: JobEnd = !m.due ? 'quit' : m.board.sold ? 'sold' : m.board.renews ? 'moved' : 'fired';
@@ -396,6 +408,7 @@ export function takeJob(s: Session, rivalId: string): Session {
       before: c.before + nextStart(s),
       companyId: rivalId,
       contract: offer.contract,
+      ...share(healed(s.rivals[i]!)),
       jobs: [...c.jobs, jobOf(s, end)],
       earned: c.earned + paidOut(s, m.due) + offer.signing,
       renewed: c.renewed,

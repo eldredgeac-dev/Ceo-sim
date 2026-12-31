@@ -10,7 +10,7 @@
  */
 import { roundToSum } from './bridges';
 import { dayOne, type Session } from './session';
-import { rivalSpec, rivalTsr, type RivalState } from './rivals';
+import { countsFor, rivalMean, rivalSpec, rivalTsr, type RivalState } from './rivals';
 import { replayFrom } from './recap';
 
 // ------------------------------------------------------------------ market cap
@@ -115,7 +115,15 @@ const rivalBuilt = (r: RivalState, from: number, to: number) => r.prices[to]! / 
 
 /** Your growth in market cap, share counts and spin-offs set aside, and the rivals' average. */
 export function builtSince(s: Session, from = 0, to = s.quarter): { you: number; peers: number } {
-  return { you: multiples(s, from, to).built, peers: s.rivals.length ? s.rivals.reduce((a, r) => a + rivalBuilt(r, from, to), 0) / s.rivals.length : 1 };
+  return { you: multiples(s, from, to).built, peers: s.rivals.length ? rivalMean(s.rivals, (r) => rivalBuilt(r, from, to)) : 1 };
+}
+
+/** How the rivals' average is worked out, under the ranking. A company you wrecked and left counts for what was left of it. */
+export function averageNote(rivals: RivalState[]): string {
+  const less = rivals.filter((r) => countsFor(r) < 0.95);
+  if (!less.length) return 'The rivals’ average above is equal money in all three.';
+  const each = less.map((r) => `${rivalSpec(r.id).short} counts ${countsFor(r) ? `${Math.round(100 * countsFor(r))}% as much` : 'for nothing'}`);
+  return `The rivals’ average above is equal money in all three, less in a company you left worth less than you found it: ${list(each)}.`;
 }
 
 /** A return over a stretch: a year's worth once it has run a year and `yearly` is asked for, or as it stands. */
