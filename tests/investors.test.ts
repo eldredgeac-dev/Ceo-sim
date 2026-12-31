@@ -203,7 +203,7 @@ describe('the career score', () => {
   });
 
   it('counts total return about four times as much as growth', () => {
-    const s = base();
+    const s = on(newCareer(6), 6); // a career with points to lose
     const up = edit(s, (r) => ({ totalReturn: r.totalReturn + 0.01, priceReturn: r.priceReturn + 0.01 }));
     const [a, b] = [line(up, 'Total return') - line(s, 'Total return'), line(up, 'Market cap') - line(s, 'Market cap')];
     expect(a).toBeGreaterThan(2.5 * b);

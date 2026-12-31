@@ -15,6 +15,7 @@
     "starts": "tsx bots/starts-run.ts",
     "main-strategy": "tsx bots/main-strategy-run.ts",
     "campaigns": "tsx bots/campaign-run.ts",
+    "cards": "tsx bots/cards-run.ts",
     "balance:quick": "node tools/balance-quick.mjs",
     "check": "node tools/check.mjs",
     "shots": "node tools/shots.mjs"

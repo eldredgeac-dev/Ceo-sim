@@ -7,6 +7,7 @@
  *
  * EPS here is adjusted EPS, the number the Street quotes and prices.
  */
+import { dayFrom } from './investorday';
 import { epsBridge, grossProfit, operatingProfit, revenueBridge, type EpsBarId } from '../engine/bridge';
 import type { PeriodPoint } from '../engine/types';
 import { cashChange, causeText, draftedBy, measure, playLogged, stockCause, quarterTargets, recapTargets, strategyTargets, type Mutation, type RecapItem, type Target } from './recap';
@@ -102,7 +103,7 @@ export function ledgerTargets(s: Session): Target[] {
   out.push(...strategyTargets(s.history).map(({ to: _to, ...t }) => t));
   // Hires, pay and what the team does to the business belong together: one bar for the team.
   out.push({ id: 'team-effect', quarter: 0, kind: 'team', title: 'Your executive team', m: { teamAll: true } });
-  for (const log of s.history) out.push(...quarterTargets(log).filter((t) => t.kind !== 'team'));
+  for (const log of s.history) out.push(...quarterTargets(log, dayFrom(s)).filter((t) => t.kind !== 'team'));
   return out;
 }
 

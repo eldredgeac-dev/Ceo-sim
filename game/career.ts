@@ -20,6 +20,7 @@ import { lengthOf } from './length';
 import { originFor, parLeft, type Origin } from './origins';
 import { inheritedPresidents } from './presidents';
 import { rivalMean, rivalTsr, type RivalState } from './rivals';
+import { DAY_GAP, FIRST_DAY, dayFrom, isDayQuarter } from './investorday';
 import { newSession, startNextQuarter, type Session, type StartState } from './session';
 
 /** Ten years. */
@@ -393,7 +394,7 @@ export function takeJob(s: Session, rivalId: string): Session {
     street: { ...theirsNow.street, credibility: 0.5 * theirsNow.street.credibility + 0.5 * s.state.street.credibility },
   };
   const rivals = s.rivals.map((r, k) => (k === i ? asRival(c.companyId, s.state, leftOf(s)) : asRival(r.id, r.state, healed(r), r.last)));
-  const start: StartState = { state, rivals, team: teamThere(seed, state, s) };
+  const start: StartState = { state, rivals, team: teamThere(seed, state, s), ...carried(s) };
   const next = newSession(seed, undefined, { length: lengthOf(s) - nextStart(s), start });
   const end: JobEnd = !m.due ? 'quit' : m.board.sold ? 'sold' : m.board.renews ? 'moved' : 'fired';
   const judged = judgedOf(s);
@@ -419,6 +420,16 @@ export function takeJob(s: Session, rivalId: string): Session {
       ...(friend ? { with: friend.role } : {}),
     },
   };
+}
+
+/** What you take with you besides your name: the cards you have seen, and when you last held an Investor Day. */
+function carried(s: Session): Pick<StartState, 'seen' | 'dayFrom'> {
+  const back = nextStart(s);
+  const seen = Object.fromEntries(Object.entries(s.dealt).filter(([k]) => k !== 'rdOpening').map(([k, q]) => [k, q - back]));
+  const days = Array.from({ length: s.quarter + 1 }, (_, q) => q).filter((q) => isDayQuarter(q, dayFrom(s)));
+  // Always at the start of a year.
+  const first = days.length ? 4 * Math.ceil((days.at(-1)! - back + DAY_GAP) / 4) : FIRST_DAY;
+  return { seen, ...(first > FIRST_DAY ? { dayFrom: first } : {}) };
 }
 
 /** The team at the company you join, with whoever comes along with you in their old seat. */

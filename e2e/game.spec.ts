@@ -1,8 +1,8 @@
 import { expect, test, type Page } from '@playwright/test';
 
 /** Games on autopilot that end with a renewal every time, and with the sack. */
-const KEPT_SEED = 43;
-const FIRED_SEED = 16;
+const KEPT_SEED = 46;
+const FIRED_SEED = 17;
 
 const start = async (page: Page, seed = 7) => {
   await page.goto(`/?seed=${seed}`);
@@ -314,7 +314,7 @@ test('Year 2 opens with three decisions, and the rest already have your team’s
   expect(await first.count()).toBeLessThanOrEqual(3);
   const team = page.getByTestId('team-decisions');
   expect(await team.locator('.card-link').count()).toBeGreaterThanOrEqual(3);
-  await expect(team).toContainText('pick:');
+  await expect(team).toContainText(/pick:|decides unless you do/);
   await noSideways(page);
 });
 
@@ -703,6 +703,12 @@ test('a decision card shows the exec’s forecast as a range, their confidence a
   expect(await recs.count()).toBeLessThanOrEqual(2);
   // Each recommendation comes with that exec's own words.
   await expect(page.getByTestId('rec-quote')).toHaveCount(await recs.count());
+  // Each says what they leave out, and the team's pick waits behind a tap.
+  await expect(page.getByTestId('blind-spot')).toHaveCount(await recs.count());
+  const pick = page.getByTestId('team-pick');
+  await expect(pick.locator('.fold-body')).toBeHidden();
+  await pick.locator('summary').click();
+  await expect(pick.locator('.fold-body')).toBeVisible();
   await noSideways(page);
 });
 

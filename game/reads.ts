@@ -42,13 +42,13 @@ export const traitPull = (e: Pick<Exec, 'traits'>): number => (hasTrait(e, 'empi
 /** A lean this strong shows in the numbers: the screen names the trait behind it. */
 const FLAG_LEAN = 0.3;
 const FLAGS: { trait: Trait; on: 'growth' | 'cost' | 'any'; text: string }[] = [
-  { trait: 'empireBuilder', on: 'growth', text: 'this growth number likely runs high' },
-  { trait: 'visionary', on: 'growth', text: 'this growth number likely runs high' },
+  { trait: 'empireBuilder', on: 'growth', text: 'the revenue forecast likely runs high' },
+  { trait: 'visionary', on: 'growth', text: 'the revenue forecast likely runs high' },
   { trait: 'costCutter', on: 'cost', text: 'these savings likely run high' },
   { trait: 'streetDarling', on: 'any', text: 'the stock move here likely runs high' },
   { trait: 'riskAverse', on: 'any', text: 'these numbers likely run low, and the risks high' },
 ];
-/** The warning a forecast deserves, if its author's traits bend it: "Tomás is a Visionary: this growth number likely runs high." */
+/** The warning a forecast deserves, if its author's traits bend it: "Tomás is a Visionary: the revenue forecast likely runs high." */
 export function biasFlag(e: Reader & Pick<Leader, 'name' | 'traits' | 'interim'>, about: { growth?: boolean; cost?: boolean; stock?: boolean }): { trait: Trait; text: string } | null {
   if (leanOf(e) < FLAG_LEAN) return null;
   const f = FLAGS.find((x) => hasTrait(e, x.trait) && (x.trait === 'streetDarling' ? about.stock : x.on === 'any' || (x.on === 'growth' ? about.growth : about.cost)));

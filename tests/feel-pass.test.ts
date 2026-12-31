@@ -38,6 +38,8 @@ describe('1: against the rivals', () => {
     let why = 0;
     for (const s of games.flat()) {
       const v = priceView(s);
+      // Next to no earnings: no P/E to split the move with, and the story says so.
+      if (v.story.includes('there is no P/E')) continue;
       expect(v.story).toMatch(/^EPS (did nothing to|added [\d.]+ points to|took [\d.]+ points off) the stock: /);
       expect(v.story).toContain('The P/E ');
       expect(v.story).not.toMatch(/undefined|NaN/);

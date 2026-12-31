@@ -810,7 +810,12 @@ export function closeTeam(s: Session, cards: { recs?: Rec[]; choice: string | nu
     if (!seats[role].interim) seats[role].held = q + HOLD_QUARTERS;
   }
   // Loyalty drifts back toward ordinary over time.
-  for (const r of ROLES) bump(seats[r], 0.05 * (65 - seats[r].loyalty));
+  for (const r of ROLES) {
+    const e = seats[r];
+    bump(e, 0.05 * (65 - e.loyalty));
+    if (e.interim || e.loyalty >= UNHAPPY) delete e.sour;
+    else e.sour ??= q + 1;
+  }
 
   // Departures you ordered, and hires who join next quarter.
   const leave = (role: Role, why: Departure['why'], rival?: string) => {

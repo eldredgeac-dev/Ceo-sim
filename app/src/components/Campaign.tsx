@@ -5,12 +5,13 @@ import { isRivalBuyer, nameOf, pledgeRead, shortNameOf, type Block, type CampEve
 import { campMeans, meritRead, voteRead, worthRead } from '../../../game/campaigncards';
 import type { CardView } from '../../../game/cards';
 import { exposure } from '../../../game/exposure';
-import { ROLE_INFO, firstName } from '../../../game/execs';
+import { firstName } from '../../../game/execs';
 import type { CardRead } from '../../../game/forecasts';
 import { dollars, dollarsDelta, multiple, pct, pctDelta, quarterShort } from '../../../game/format';
 import type { Quote } from '../../../game/quotes';
 import type { CardState, Session } from '../../../game/session';
-import { ExecAvatar, Fold, Row } from './bits';
+import { TeamPick, TeamViews } from './TeamViews';
+import { Fold, Row } from './bits';
 
 const LEVEL_TONE = { Low: 'gain', Some: '', High: 'loss' } as const;
 
@@ -135,9 +136,6 @@ export function CampaignDecision({ session: s, card, view: v, read, quotes, sele
   const c = card.camp!;
   const vote = voteRead(s, c);
   const o = read.lead.options[selected];
-  const name = (id: string) => (id === 'pass' ? v.passLabel : (v.options.find((x) => x.id === id)?.label ?? id));
-  const voices = [read.lead, read.second, read.president].filter((x): x is NonNullable<typeof x> => !!x);
-  const split = new Set(voices.map((x) => x.pick)).size > 1;
   const showVotes = c.side === 'activist' || c.step === 'vote';
   return (
     <>
@@ -166,23 +164,7 @@ export function CampaignDecision({ session: s, card, view: v, read, quotes, sele
           </>
         ) : null}
       </section>
-      <section className="recs" aria-label="Recommendations" data-testid="recs">
-        <h2>{split ? 'Your team disagrees' : `Your team says: ${name(voices[0]!.pick)}`}</h2>
-        {voices.map((x, i) => (
-          <div className="rec" key={`${x.exec.id}`}>
-            <div className="rec-top">
-              <ExecAvatar e={x.exec} size={28} />
-              <span>
-                <strong>{x === read.president ? x.exec.name : firstName(x.exec)}</strong> <span className="muted">{x === read.president ? 'Group president' : x.exec.interim ? '' : ROLE_INFO[x.exec.role].title}</span>
-              </span>
-              <span className="rec-pick">{name(x.pick)}</span>
-            </div>
-            <div className="rec-quote" data-testid="rec-quote">
-              {quotes[i]?.text}
-            </div>
-          </div>
-        ))}
-      </section>
+      <TeamViews session={s} card={card} read={read} quotes={quotes} />
       {showVotes ? (
         <section className="block" aria-label="How your holders lean">
           <Fold title={c.step === 'vote' ? 'How your holders lean' : 'If it came to a vote'} note={`${firstName(vote.exec)} puts the odds ${c.side === 'bid' ? 'they sell' : 'you lose'} at`} value={vote.lo === vote.hi ? pct(vote.lo, 0) : `${Math.round(100 * vote.lo)}–${pct(vote.hi, 0)}`} tone={vote.mid > 0.5 ? 'loss' : ''} open={c.step === 'vote'} testid="holders-fold">
@@ -190,9 +172,7 @@ export function CampaignDecision({ session: s, card, view: v, read, quotes, sele
           </Fold>
         </section>
       ) : null}
-      <p className="small muted camp-leave">
-        Leave it undecided and {firstName(read.lead.exec)} makes the call{c.side === 'bid' ? '. Only you can sell the company' : ''}.
-      </p>
+      <TeamPick card={card} view={v} read={read} leave={`Leave it undecided and ${firstName(read.lead.exec)} makes the call${c.side === 'bid' ? '. Only you can sell the company' : ''}.`} />
     </>
   );
 }

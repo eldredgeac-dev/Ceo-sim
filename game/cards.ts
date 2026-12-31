@@ -2,6 +2,7 @@
  * Decision cards (design doc §3: at most 5 a quarter; M1 deals 3). Each card maps to an engine
  * lever. Standing orders change the autopilot's policy; one-offs change only this quarter.
  */
+import { applyAngles } from './angles';
 import { campApply, campView } from './campaigncards';
 import { earlyWarning } from './surprises';
 import { ownedUnits, unitDef } from './units';
@@ -468,6 +469,17 @@ export function shuffleOptions(s: Session, c: CardState, options: CardOption[]):
   return out;
 }
 
+/** A lever that comes back says when you last pulled it, and what you chose. */
+function lastTime(s: Session, c: CardState, v: CardView): string | null {
+  for (const h of [...s.history].reverse()) {
+    const was = h.quarter < s.quarter ? h.cards.find((x) => x.kind === c.kind && x.unitId === c.unitId) : undefined;
+    if (!was) continue;
+    const chose = !was.choice || was.choice === 'pass' ? v.passLabel : v.options.find((o) => o.id === was.choice)?.label;
+    return `You last decided this in ${quarterLabel(h.quarter)}${chose ? `: “${chose}”` : ''}.`;
+  }
+  return null;
+}
+
 /** The card as the player sees it, whichever deck it comes from. */
 export function cardView(s: Session, c: CardState): CardView {
   if (!isCore(c.kind)) {
@@ -489,6 +501,8 @@ export function cardView(s: Session, c: CardState): CardView {
     const up = current !== undefined ? v.options.find((o) => o.id.startsWith('x') && Number(o.id.slice(1)) > current) : undefined;
     v.suggested = up?.id ?? v.options[0]?.id;
   }
+  const last = lastTime(s, c, v);
+  if (last) v.body += ` ${last}`;
   return v;
 }
 
@@ -502,18 +516,26 @@ export function applyCardPolicy(s: Session, c: CardState, policy: Policy): void 
 export function applyCardQuarter(fx: Fx, c: CardState): void {
   if (isCore(c.kind)) {
     if (c.choice && c.choice !== 'pass') CARD_DEFS[c.kind].applyQuarter?.(c, c.choice, fx.d, fx.s.state, fx.s);
+    applyAngles(fx, c, c.choice ?? 'pass');
     return;
   }
   if (c.camp) campApply(fx, c, c.choice ?? 'pass');
-  else SITUATION_DEFS[c.kind]!.apply(fx, c, c.choice ?? 'pass');
+  else {
+    SITUATION_DEFS[c.kind]!.apply(fx, c, c.choice ?? 'pass');
+    applyAngles(fx, c, c.choice ?? 'pass');
+  }
 }
 
-/** Quarters a dealt event card sits out before it can come again. */
-export const EVENT_COOLDOWN = 8;
-/** Core levers rotate too, faster. */
-export const CORE_COOLDOWN = 3;
-/** Pricing can come back within the year: whether to go to the well again is the decision. */
-export const PRICING_COOLDOWN = 1;
+/** Quarters a dealt event card sits out before it can come again, in the next job too. */
+export const EVENT_COOLDOWN = 14;
+/** How much likelier a card you have never seen is than one you have. */
+const SEEN_WEIGHT = 0.3;
+/** Quarters a core lever sits out before it can come again, for any unit. */
+export const CORE_COOLDOWN: Record<string, number> = { pricing: 2, salesForce: 4, rdBudget: 3, restructure: 9 };
+/** Quarters before the same lever comes back for the same unit. */
+export const UNIT_COOLDOWN = 11;
+/** How `dealt` remembers a lever pulled for one unit. */
+export const unitKey = (kind: string, unitId: string) => `${kind}|${unitId}`;
 /** Core levers out of the deck. */
 export const BENCHED_CORE = new Set<string>();
 /** Three slots a quarter: the strategy slot (initiatives), one core lever and one situation. */
@@ -523,7 +545,7 @@ export const CARDS_PER_QUARTER = 2;
 /** Caps on card families the playtest found too frequent: at most one every `gap` quarters. */
 export const CAP_GROUPS: Record<string, { gap: number; kinds: string[] }> = {
   labor: { gap: 6, kinds: ['unionContract', 'strike', 'unionDrive'] },
-  bids: { gap: 4, kinds: ['bigContract', 'supplierDistress', 'takeoverRumor', 'integration'] },
+  bids: { gap: 4, kinds: ['bigContract', 'supplierDistress', 'takeoverRumor', 'integration', 'founderSells'] },
 };
 /** A category at most this many times in any CATEGORY_WINDOW quarters, and never two quarters running. */
 export const CATEGORY_MAX = 2;
@@ -541,8 +563,9 @@ export function capBlocks(s: Session, kind: string, strictCategory = true): stri
   const hist = situationHistory(s);
   for (const [name, g] of Object.entries(CAP_GROUPS)) {
     if (!g.kinds.includes(kind)) continue;
-    const last = hist.filter((h) => h.kinds.some((k) => g.kinds.includes(k))).at(-1);
-    if (last && s.quarter - last.quarter < g.gap) return name;
+    // What you dealt with in your last job counts too.
+    const last = Math.max(hist.filter((h) => h.kinds.some((k) => g.kinds.includes(k))).at(-1)?.quarter ?? -99, ...g.kinds.map((k) => (s.dealt[k] ?? -99) < 0 ? (s.dealt[k] ?? -99) : -99));
+    if (s.quarter - last < g.gap) return name;
   }
   if (!strictCategory) return null;
   const cat = categoryOf(kind);
@@ -570,14 +593,17 @@ export function drawCards(s: Session, due: CardState[] = []): CardState[] {
   const held = coreUnits(s.state);
   const core: { c: CardState; score: number; fresh: boolean }[] = [];
   for (const [kind, def] of Object.entries(CARD_DEFS) as [CardKind, CardDef][]) {
-    const unitId = def.perUnit ? held[Math.floor(rng.next() * held.length)]!.id : undefined;
+    // A unit whose turn it is: not one you decided the same thing for lately.
+    const rested = held.filter((u) => !recentlyDealt(s, unitKey(kind, u.id), UNIT_COOLDOWN));
+    const from = rested.length ? rested : held;
+    const unitId = def.perUnit ? from[Math.floor(rng.next() * from.length)]!.id : undefined;
     const p = def.priority(s, unitId);
     const jitter = 0.5 + rng.next();
     if (p <= 0 || BENCHED_CORE.has(kind)) continue;
     const c: CardState = { id: `${s.quarter}-${kind}`, kind, choice: null };
     if (unitId) c.unitId = unitId;
     if (def.amount) c.amount = def.amount(s);
-    core.push({ c, score: p * jitter, fresh: !recentlyDealt(s, kind, kind === 'pricing' ? PRICING_COOLDOWN : CORE_COOLDOWN) });
+    core.push({ c, score: p * jitter, fresh: !recentlyDealt(s, kind, CORE_COOLDOWN[kind] ?? 3) && (!def.perUnit || rested.length > 0) });
   }
   core.sort((a, b) => Number(b.fresh) - Number(a.fresh) || b.score - a.score);
   // A bond that comes due takes the core-lever slot.
@@ -604,8 +630,8 @@ export function drawCards(s: Session, due: CardState[] = []): CardState[] {
   }
   const candidates = (strict: boolean) =>
     Object.entries(DRAWABLE)
-      .filter(([kind]) => !recentlyDealt(s, kind, EVENT_COOLDOWN) && !events.some((e) => e.kind === kind) && !capBlocks(s, kind, strict))
-      .map(([kind, def]) => ({ kind, def, w: def.weight(s) }))
+      .filter(([kind]) => !recentlyDealt(s, kind, EVENT_COOLDOWN) && !events.some((e) => e.kind === kind) && !capBlocks(s, kind, strict) && !(strict && events.some((e) => categoryOf(e.kind) === categoryOf(kind))))
+      .map(([kind, def]) => ({ kind, def, w: def.weight(s) * (s.dealt[kind] === undefined ? 1 : SEEN_WEIGHT) }))
       .filter((x) => x.w > 0);
   let pool = candidates(true);
   if (pool.length === 0) pool = candidates(false);
@@ -618,6 +644,9 @@ export function drawCards(s: Session, due: CardState[] = []): CardState[] {
       if (r <= 0) break;
     }
     const pick = pool.splice(i, 1)[0]!;
+    // Two situations in one quarter are never of the same kind.
+    const other = pool.filter((x) => categoryOf(x.kind) !== categoryOf(pick.kind));
+    if (other.length) pool = other;
     const c: CardState = { id: `${s.quarter}-${pick.kind}`, kind: pick.kind, choice: null };
     pick.def.setup?.(s, c, rng);
     events.push(c);

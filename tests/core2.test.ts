@@ -51,9 +51,9 @@ describe('situational deck: variety and caps', () => {
   const games = Array.from({ length: 30 }, (_, i) => randomTenure(100 + i));
   const situations = (d: { kind: string; drawn: boolean; camp: boolean }[]) => d.filter((c) => !isCore(c.kind) && c.kind !== 'earlyWarning'); // a warning comes when it comes, outside the deck's caps
 
-  it('has about 50 situational cards across 8 balanced categories', () => {
+  it('has about 85 situational cards across 8 balanced categories', () => {
     const kinds = Object.keys(DRAWABLE);
-    expect(kinds.length).toBeGreaterThanOrEqual(48);
+    expect(kinds.length).toBeGreaterThanOrEqual(80);
     const byCat: Partial<Record<Category, number>> = {};
     for (const k of kinds) byCat[categoryOf(k)!] = (byCat[categoryOf(k)!] ?? 0) + 1;
     expect(Object.keys(byCat)).toHaveLength(8);
@@ -62,7 +62,7 @@ describe('situational deck: variety and caps', () => {
       expect(n).toBeGreaterThanOrEqual(cat === 'finance' ? 3 : 5);
       // People grew in M3 with reactive cards that only fire on low morale,
       // underwater equity or neglected IT and G&A.
-      expect(n).toBeLessThanOrEqual(cat === 'people' ? 13 : 8);
+      expect(n).toBeLessThanOrEqual(cat === 'people' ? 18 : 12);
     }
   });
 

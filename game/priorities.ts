@@ -79,11 +79,11 @@ export function decisionsNow(s: Session): { first: Listed[]; rest: Listed[] } {
   return { first: list.slice(0, n), rest: list.slice(n) };
 }
 
-/** Who acts on a card you leave alone, and what they will do. */
-export function cardPick(s: Session, c: CardState): { who: string; what: string } {
+/** Who acts on a card you leave alone. What they would do is on the card, behind a tap. */
+export function cardDecider(s: Session, c: CardState): string {
   const r = cardRead(s, c.id);
   const p = (c.camp ? undefined : r.president) ?? r.lead;
-  return { who: p.exec.interim ? `Acting ${ROLE_INFO[p.exec.role].title}` : firstName(p.exec), what: choiceSummary(s, { ...c, choice: p.autoPick }) };
+  return p.exec.interim ? `The acting ${ROLE_INFO[p.exec.role].title}` : firstName(p.exec);
 }
 
 /** What the COO will start if you leave the programs alone. */

@@ -50,7 +50,7 @@ export const MORE_EVENTS: Record<string, EventDef> = {
         body: `${customer(c)} buys about ${money(c.amount ?? 0)} a year from ${unitName(c.unitId)}. Their new CFO has written to every supplier: 120-day terms, or they re-bid the business. ${rivalName(s, c)} has already said yes.`,
         question: 'Your answer',
         options: [
-          opt('accept', 'Accept', 'Accept 120-day terms', `Keeps the business. Carrying the receivable costs about ${money(amt(s, 8))}.`),
+          opt('accept', 'Accept', 'Accept 120-day terms', `Keeps the business. Carrying the receivable costs about 0.15 pt of unit margin.`),
           opt('counter', 'Discount', 'Offer 2% off for 60 days', 'Keeps most of it. A small, lasting hit to unit margin.'),
         ],
         pass: ['Refuse', `${customer(c)} re-bids part of its business`],
@@ -61,7 +61,7 @@ export const MORE_EVENTS: Record<string, EventDef> = {
       }),
     apply: (fx, c, choice) => {
       const u = c.unitId!;
-      if (choice === 'accept') add(fx, 'opex', amt(fx.s, 8));
+      if (choice === 'accept') shock(fx, u, 'margin', -0.0015);
       else if (choice === 'counter') shock(fx, u, 'margin', -0.0025);
       else {
         const lost = 0.4 * (c.amount ?? 0);
@@ -84,7 +84,7 @@ export const MORE_EVENTS: Record<string, EventDef> = {
         body: `They’d take about 3% more ${unitName(c.unitId)} volume, sold under their brand at a lower price. Private label fills plants, but end customers who switch to it stop paying for your brand.`,
         question: 'What to offer',
         options: [
-          opt('accept', 'Make it', 'Make their private label', '+3% unit volume now. About 0.6 pt of unit margin, and a slower-growing brand.'),
+          opt('accept', 'Make it', 'Make their private label', '+3% unit volume now. About 0.5 pt of unit margin, and a slower-growing brand.'),
           opt('cobrand', 'Co-brand', 'Offer a co-branded line', `${money(amt(s, 10))} to set up. They may take it within two quarters.`),
         ],
         pass: ['Decline', `Private label left to ${rivalName(s, c)}`],
@@ -97,14 +97,14 @@ export const MORE_EVENTS: Record<string, EventDef> = {
       const u = c.unitId!;
       if (choice === 'accept') {
         shock(fx, u, 'volume', 0.03);
-        shock(fx, u, 'margin', -0.006);
+        shock(fx, u, 'margin', -0.005);
         shock(fx, u, 'trend', -0.002);
       } else if (choice === 'cobrand') {
         add(fx, 'opex', amt(fx.s, 10));
-        later(fx, 'cobrandVerdict', 2, 0.5, { unitId: u });
+        later(fx, 'cobrandVerdict', 2, 0.45, { unitId: u });
       } else {
-        shock(fx, u, 'shareLoss', 0.008);
-        toRival(fx, c.rivalId, u, 0.02 * ua(fx.s, u), 'wonBusiness');
+        shock(fx, u, 'shareLoss', 0.005);
+        toRival(fx, c.rivalId, u, 0.01 * ua(fx.s, u), 'wonBusiness');
       }
     },
   },
@@ -125,7 +125,7 @@ export const MORE_EVENTS: Record<string, EventDef> = {
         body: `The audit found weak traceability and late corrective actions at ${unitName(c.unitId)}.${unitHealth(s, c.unitId) < 0.85 ? ' The plants have been short-staffed since the last cuts.' : ''} They are moving some orders to a second source while you respond.`,
         question: 'How to respond',
         options: [
-          opt('fix', 'Fix it now', 'Fund a full quality fix', `${money(amt(s, 15))}. The orders come back and the plant gets better.`),
+          opt('fix', 'Fix it now', 'Fund a full quality fix', `${money(amt(s, 40))}. The orders come back and the plant gets better.`),
           opt('plan', 'Plan on paper', 'Send a corrective plan', 'Cheap. They may still move more orders in two quarters.'),
         ],
         pass: ['Let it go', `${customer(c)} moves some orders`],
@@ -137,9 +137,9 @@ export const MORE_EVENTS: Record<string, EventDef> = {
     apply: (fx, c, choice) => {
       const u = c.unitId!;
       if (choice === 'fix') {
-        add(fx, 'opex', amt(fx.s, 15));
-        shock(fx, u, 'health', 0.02);
-      } else if (choice === 'plan') later(fx, 'auditFollowup', 2, 0.4, { unitId: u, rivalId: c.rivalId });
+        add(fx, 'opex', amt(fx.s, 40));
+        shock(fx, u, 'health', 0.01);
+      } else if (choice === 'plan') later(fx, 'auditFollowup', 2, 0.35, { unitId: u, rivalId: c.rivalId });
       else {
         shock(fx, u, 'volume', -0.012);
         toRival(fx, c.rivalId, u, 0.012 * ua(fx.s, u), 'wonBusiness');
@@ -191,10 +191,10 @@ export const MORE_EVENTS: Record<string, EventDef> = {
         subtitle: `${rivalName(s, c)} is circling it too.`,
         context: 'Deal: buy, lend or find another source',
         headline: `The sole source of ${an(unitShort(c.unitId))} ${unitShort(c.unitId).toLowerCase()} additive is near bankruptcy`,
-        body: `The supplier makes an additive in a third of ${unitName(c.unitId)}’s products. Its bank has pulled the credit line. You could buy it for about ${money(amt(s, 60))}, keep it alive with a loan, or qualify someone else.`,
+        body: `The supplier makes an additive in a third of ${unitName(c.unitId)}’s products. Its bank has pulled the credit line. You could buy it for about ${money(amt(s, 90))}, keep it alive with a loan, or qualify someone else.`,
         question: 'What to do',
         options: [
-          opt('buy', 'Buy it', `Buy it for ${money(amt(s, 60))}`, 'Debt-funded. Secures supply and takes their margin in-house.'),
+          opt('buy', 'Buy it', `Buy it for ${money(amt(s, 90))}`, 'Debt-funded. Secures supply and takes their margin in-house.'),
           opt('lend', 'Lend to it', 'Lend it working capital', `${money(amt(s, 15))} at risk. It may fail anyway.`),
         ],
         pass: ['Requalify', 'Supply requalified elsewhere'],
@@ -206,10 +206,10 @@ export const MORE_EVENTS: Record<string, EventDef> = {
     apply: (fx, c, choice) => {
       const u = c.unitId!;
       if (choice === 'buy') {
-        add(fx, 'capex', amt(fx.s, 60));
-        fx.d.debtChange += amt(fx.s, 60);
-        fx.deals.push({ quarter: fx.s.quarter, unitId: u, price: amt(fx.s, 60), revenue: 0, load: SUPPLIER_LOAD });
-        shock(fx, u, 'margin', 0.004);
+        add(fx, 'capex', amt(fx.s, 90));
+        fx.d.debtChange += amt(fx.s, 90);
+        fx.deals.push({ quarter: fx.s.quarter, unitId: u, price: amt(fx.s, 90), revenue: 0, load: SUPPLIER_LOAD });
+        shock(fx, u, 'margin', 0.002);
         toRival(fx, c.rivalId, u, 0, 'lostBusiness');
       } else if (choice === 'lend') {
         add(fx, 'opex', 0.3 * amt(fx.s, 15));
@@ -239,7 +239,7 @@ export const MORE_EVENTS: Record<string, EventDef> = {
         body: `A guard was bypassed to keep a line running.${unitHealth(s, c.unitId) < 0.85 ? ' Overtime has been high since the last round of cuts.' : ''} The regulator will ask what you did about it.`,
         question: 'What to do',
         options: [
-          opt('standDown', 'Stand down', 'Stop every line for a safety review', 'Loses about 1.5% of the quarter’s volume. Morale and credibility go up.'),
+          opt('standDown', 'Stand down', 'Stop every line for a safety review', 'Loses about 2.5% of the quarter’s volume. Morale and credibility go up.'),
           opt('investigate', 'Investigate', 'Investigate this line only', `${money(amt(s, 5))}. The regulator may find more.`),
         ],
         pass: ['Carry on', 'Lines kept running'],
@@ -251,14 +251,14 @@ export const MORE_EVENTS: Record<string, EventDef> = {
     apply: (fx, c, choice) => {
       const u = c.unitId!;
       if (choice === 'standDown') {
-        shock(fx, u, 'tempVolume', 0.015);
-        shock(fx, u, 'health', 0.03);
+        shock(fx, u, 'tempVolume', 0.025);
+        shock(fx, u, 'health', 0.02);
         add(fx, 'credibility', 0.02);
       } else if (choice === 'investigate') {
         add(fx, 'opex', amt(fx.s, 5));
         later(fx, 'safetyRegulator', 2, 0.35, { unitId: u });
       } else {
-        shock(fx, u, 'health', -0.04);
+        shock(fx, u, 'health', -0.025);
         later(fx, 'safetyRegulator', 2, 0.55, { unitId: u });
       }
     },
@@ -276,7 +276,7 @@ export const MORE_EVENTS: Record<string, EventDef> = {
         body: `${possessive(nameIn(s, 'chro'))} survey shows engagement down sharply, worst in operations. Exit interviews name workload and first-line managers. Attrition follows a survey like this within two quarters.`,
         question: 'How to respond',
         options: [
-          opt('managers', 'Fix managers', 'Fund a manager-training program', `${money(amt(s, 15))}. Morale recovers over the year.`),
+          opt('managers', 'Fix managers', 'Fund a manager-training program', `${money(amt(s, 30))}. Morale recovers over the year.`),
           opt('raise', 'Raise pay', 'Give operations a 4% raise', 'Fast. Costs about 0.2 pt of margin in every unit for good.'),
         ],
         pass: ['Note it', 'Survey noted'],
@@ -287,13 +287,13 @@ export const MORE_EVENTS: Record<string, EventDef> = {
       }),
     apply: (fx, _c, choice) => {
       for (const u of fx.s.state.units) {
-        if (choice === 'managers') shock(fx, u.id, 'health', 0.04);
+        if (choice === 'managers') shock(fx, u.id, 'health', 0.015);
         else if (choice === 'raise') {
           shock(fx, u.id, 'margin', -0.002);
-          shock(fx, u.id, 'health', 0.06);
-        } else shock(fx, u.id, 'health', -0.03);
+          shock(fx, u.id, 'health', 0.035);
+        } else shock(fx, u.id, 'health', -0.01);
       }
-      if (choice === 'managers') add(fx, 'opex', amt(fx.s, 15));
+      if (choice === 'managers') add(fx, 'opex', amt(fx.s, 30));
     },
   },
 
@@ -344,8 +344,8 @@ export const MORE_EVENTS: Record<string, EventDef> = {
         body: `Two low-cost makers have filed to sell copies. Copies usually take a quarter of the volume within a year unless you move first.`,
         question: 'How to defend it',
         options: [
-          opt('price', 'Cut price', 'Cut price 3% before they launch', 'Keeps the volume. Margin goes with the price.'),
-          opt('nextGen', 'Next gen', 'Rush the next generation', `${money(amt(s, 20))}. If it lands in three quarters, it resets the clock.`),
+          opt('price', 'Cut price', 'Cut price 1.5% before they launch', 'Keeps the volume. Margin goes with the price.'),
+          opt('nextGen', 'Next gen', 'Rush the next generation', `${money(amt(s, 40))}. The copies still take some volume, and it may win it back in three quarters.`),
         ],
         pass: ['Let it go', 'Copies allowed in'],
         voices: [
@@ -355,13 +355,15 @@ export const MORE_EVENTS: Record<string, EventDef> = {
       }),
     apply: (fx, c, choice) => {
       const u = c.unitId!;
-      if (choice === 'price') price(fx, u, -0.03);
+      if (choice === 'price') price(fx, u, -0.015);
       else if (choice === 'nextGen') {
-        add(fx, 'opex', amt(fx.s, 20));
-        later(fx, 'launchResult', 3, 0.6, { unitId: u, data: 0.03 });
+        add(fx, 'opex', amt(fx.s, 40));
+        shock(fx, u, 'shareLoss', 0.02);
+        shock(fx, u, 'margin', -0.002);
+        later(fx, 'launchResult', 3, 0.6, { unitId: u, data: 0.02 });
       } else {
-        shock(fx, u, 'shareLoss', 0.03);
-        shock(fx, u, 'margin', -0.004);
+        shock(fx, u, 'shareLoss', 0.02);
+        shock(fx, u, 'margin', -0.002);
       }
     },
   },
@@ -379,8 +381,8 @@ export const MORE_EVENTS: Record<string, EventDef> = {
         body: `The lab has a plant-based version of three ${unitName(c.unitId)} products. Two big customers say they want it; neither has said what they’d pay. ${rivalName(s, c)} is a year behind.`,
         question: 'How far to go',
         options: [
-          opt('launch', 'Launch', 'Launch the full line', `${money(amt(s, 25))}. Could add 2.5% more unit volume in three quarters.`),
-          opt('pilot', 'Pilot', 'Pilot with two customers', `${money(amt(s, 8))}. A good story for the Street, little volume.`),
+          opt('launch', 'Launch', 'Launch the full line', `${money(amt(s, 35))}. Could add 2% more unit volume in three quarters.`),
+          opt('pilot', 'Pilot', 'Pilot with two customers', `${money(amt(s, 8))}. A good story for the Street and a little volume.`),
         ],
         pass: ['Shelve it', 'Bio-based line shelved'],
         voices: [
@@ -391,10 +393,11 @@ export const MORE_EVENTS: Record<string, EventDef> = {
     apply: (fx, c, choice) => {
       const u = c.unitId!;
       if (choice === 'launch') {
-        add(fx, 'opex', amt(fx.s, 25));
-        later(fx, 'greenDemand', 3, 0.55, { unitId: u });
+        add(fx, 'opex', amt(fx.s, 35));
+        later(fx, 'greenDemand', 3, 0.5, { unitId: u });
       } else if (choice === 'pilot') {
         add(fx, 'opex', amt(fx.s, 8));
+        shock(fx, u, 'volume', 0.003);
       }
     },
   },
@@ -412,7 +415,7 @@ export const MORE_EVENTS: Record<string, EventDef> = {
         body: `A university spin-out has a curing process that cuts cycle times by a third. They’ll license it exclusively to one buyer, or to anyone who pays.`,
         question: 'Your offer',
         options: [
-          opt('exclusive', 'Exclusive', 'Buy an exclusive license', `${money(amt(s, 35))}. A real pipeline boost, and rivals can’t have it.`),
+          opt('exclusive', 'Exclusive', 'Buy an exclusive license', `${money(amt(s, 45))}. A real pipeline boost, and rivals can’t have it.`),
           opt('shared', 'Non-exclusive', 'Take a non-exclusive license', `${money(amt(s, 10))}. You get it; so may ${rivalName(s, c)}.`),
         ],
         pass: ['Pass', `Left to ${rivalName(s, c)}`],
@@ -424,13 +427,13 @@ export const MORE_EVENTS: Record<string, EventDef> = {
     apply: (fx, c, choice) => {
       const u = c.unitId!;
       if (choice === 'exclusive') {
-        add(fx, 'opex', amt(fx.s, 35));
+        add(fx, 'opex', amt(fx.s, 45));
         shock(fx, u, 'pipeline', 0.15);
-        shock(fx, u, 'trend', 0.004);
+        shock(fx, u, 'trend', 0.002);
       } else if (choice === 'shared') {
         add(fx, 'opex', amt(fx.s, 10));
         shock(fx, u, 'pipeline', 0.06);
-      } else shock(fx, u, 'shareLoss', 0.01);
+      } else shock(fx, u, 'shareLoss', 0.005);
     },
   },
 
@@ -447,7 +450,7 @@ export const MORE_EVENTS: Record<string, EventDef> = {
         body: `Key accounts want sensors that track usage and reorder automatically. It locks customers in, but it is software, and you’ve never sold software.`,
         question: 'How to do it',
         options: [
-          opt('build', 'Build it', 'Build it in-house', `${money(amt(s, 20))}. Could add 1.5% volume and a bit of margin in three quarters.`),
+          opt('build', 'Build it', 'Build it in-house', `${money(amt(s, 30))}. Could add 1.5% volume and a bit of margin in three quarters.`),
           opt('partner', 'Partner', 'Partner with a software firm', 'No upfront cost. Small volume gain now, and the partner takes a cut.'),
         ],
         pass: ['Not now', 'Monitoring service deferred'],
@@ -459,7 +462,7 @@ export const MORE_EVENTS: Record<string, EventDef> = {
     apply: (fx, c, choice) => {
       const u = c.unitId!;
       if (choice === 'build') {
-        add(fx, 'opex', amt(fx.s, 20));
+        add(fx, 'opex', amt(fx.s, 30));
         later(fx, 'serviceRevenue', 3, 0.5, { unitId: u });
       } else if (choice === 'partner') {
         shock(fx, u, 'volume', 0.006);
@@ -482,8 +485,8 @@ export const MORE_EVENTS: Record<string, EventDef> = {
         body: `Independent tests put it ahead on strength and cure time. Distributors are asking for samples. Customers who switch rarely come back.`,
         question: 'How to answer',
         options: [
-          opt('follow', 'Fast-follow', 'Fund a fast-follow program', `${money(amt(s, 20))}. Could win back the share within two quarters.`),
-          opt('discount', 'Discount', 'Cut the flagship’s price 2%', 'Holds the customers now. Costs margin.'),
+          opt('follow', 'Fast-follow', 'Fund a fast-follow program', `${money(amt(s, 20))}. Could win back most of the share within two quarters.`),
+          opt('discount', 'Discount', 'Cut the flagship’s price', 'Holds the customers now. Takes about 1% off the unit’s average price.'),
         ],
         pass: ['Hold course', `${rivalName(s, c)}’s launch unanswered`],
         voices: [
@@ -496,11 +499,11 @@ export const MORE_EVENTS: Record<string, EventDef> = {
       if (choice === 'follow') {
         add(fx, 'opex', amt(fx.s, 20));
         shock(fx, u, 'pipeline', 0.05);
-        shock(fx, u, 'shareLoss', 0.02);
+        shock(fx, u, 'shareLoss', 0.025);
         later(fx, 'catchUp', 2, 0.7, { unitId: u });
       } else if (choice === 'discount') {
-        price(fx, u, -0.02);
-        shock(fx, u, 'shareLoss', 0.008);
+        price(fx, u, -0.01);
+        shock(fx, u, 'shareLoss', 0.003);
       } else {
         shock(fx, u, 'shareLoss', 0.025);
         toRival(fx, c.rivalId, u, 0.015 * ua(fx.s, u), 'wonBusiness');
@@ -533,14 +536,14 @@ export const MORE_EVENTS: Record<string, EventDef> = {
     apply: (fx, c, choice) => {
       const u = c.unitId!;
       if (choice === 'lock') {
-        shock(fx, u, 'margin', -0.003);
+        shock(fx, u, 'margin', -0.004);
         shock(fx, u, 'shareLoss', -0.01);
       } else if (choice === 'service') {
         add(fx, 'opex', amt(fx.s, 12));
         shock(fx, u, 'shareLoss', 0.005);
       } else {
-        shock(fx, u, 'margin', -0.004);
-        shock(fx, u, 'shareLoss', 0.012);
+        shock(fx, u, 'margin', -0.002);
+        shock(fx, u, 'shareLoss', 0.008);
       }
     },
   },
@@ -558,8 +561,8 @@ export const MORE_EVENTS: Record<string, EventDef> = {
         body: `A large Asian producer has opened a US warehouse and is quoting commodity grades 15% below ${unitName(c.unitId)}. It can’t match your specialty grades. Yet.`,
         question: 'How to respond',
         options: [
-          opt('fight', 'Fight', 'Cut low-end prices 3%', 'Defends the volume. Margin falls with price.'),
-          opt('premium', 'Go premium', 'Cede the low end, push specialty', 'About 2% of volume walks; unit margin rises 0.6 pt.'),
+          opt('fight', 'Fight', 'Match them on the low end', 'Defends the volume. Takes about 1% off the unit’s average price.'),
+          opt('premium', 'Go premium', 'Cede the low end, push specialty', 'About 3% of volume walks; unit margin rises 0.4 pt.'),
         ],
         pass: ['Watch', 'Entrant watched'],
         voices: [
@@ -569,10 +572,13 @@ export const MORE_EVENTS: Record<string, EventDef> = {
       }),
     apply: (fx, c, choice) => {
       const u = c.unitId!;
-      if (choice === 'fight') price(fx, u, -0.03);
+      if (choice === 'fight') {
+        price(fx, u, -0.01);
+        shock(fx, u, 'shareLoss', -0.005);
+      }
       else if (choice === 'premium') {
-        shock(fx, u, 'volume', -0.02);
-        shock(fx, u, 'margin', 0.006);
+        shock(fx, u, 'volume', -0.03);
+        shock(fx, u, 'margin', 0.004);
       } else shock(fx, u, 'shareLoss', 0.02);
     },
   },
@@ -590,8 +596,8 @@ export const MORE_EVENTS: Record<string, EventDef> = {
         body: `${rivalName(s, c)} raised list prices across the board, effective next month. If you follow, the whole industry earns more. If you hold, their customers will call you.`,
         question: 'Your move',
         options: [
-          opt('follow', 'Follow 3%', 'Raise prices 3%', 'Margin up. You lose little share since they moved first.'),
-          opt('half', 'Follow 1.5%', 'Raise prices 1.5%', 'Some margin, and a little share from them.'),
+          opt('follow', 'Follow 3%', 'Raise prices 3%', 'Margin up. About 2.5% of volume leaves over time, even though they moved first.'),
+          opt('half', 'Follow 1.5%', 'Raise prices 1.5%', 'Some margin, and almost all of your customers stay.'),
         ],
         pass: ['Hold', 'Held price to take share'],
         voices: [
@@ -603,13 +609,13 @@ export const MORE_EVENTS: Record<string, EventDef> = {
       const u = c.unitId!;
       if (choice === 'follow') {
         price(fx, u, 0.03);
-        shock(fx, u, 'shareLoss', -0.012);
+        shock(fx, u, 'shareLoss', 0.025);
       } else if (choice === 'half') {
         price(fx, u, 0.015);
-        shock(fx, u, 'shareLoss', -0.012);
+        shock(fx, u, 'shareLoss', 0.005);
       } else {
-        shock(fx, u, 'shareLoss', -0.015);
-        toRival(fx, c.rivalId, u, -0.01 * ua(fx.s, u), 'lostBusiness');
+        shock(fx, u, 'shareLoss', -0.025);
+        toRival(fx, c.rivalId, u, -0.025 * ua(fx.s, u), 'lostBusiness');
       }
     },
   },
@@ -627,7 +633,7 @@ export const MORE_EVENTS: Record<string, EventDef> = {
         body: `The combined company will be bigger, but the next year is integration: account managers reshuffled, plants consolidated. Their customers and engineers are nervous.`,
         question: 'How to use it',
         options: [
-          opt('customers', 'Court customers', 'Go after their nervous customers', `${money(amt(s, 10))}. About 1% more unit volume.`),
+          opt('customers', 'Court customers', 'Go after their nervous customers', `${money(amt(s, 10))}. About 0.6% more unit volume.`),
           opt('talent', 'Hire engineers', 'Hire their best engineers', `${money(amt(s, 6))}. A pipeline boost and fresh blood.`),
         ],
         pass: ['Watch', `${rivalName(s, c)} left to integrate`],
@@ -640,13 +646,13 @@ export const MORE_EVENTS: Record<string, EventDef> = {
       const u = c.unitId!;
       if (choice === 'customers') {
         add(fx, 'opex', amt(fx.s, 10));
-        shock(fx, u, 'volume', 0.01);
-        toRival(fx, c.rivalId, u, -0.01 * ua(fx.s, u), 'lostBusiness');
+        shock(fx, u, 'volume', 0.006);
+        toRival(fx, c.rivalId, u, -0.006 * ua(fx.s, u), 'lostBusiness');
       } else if (choice === 'talent') {
         add(fx, 'opex', amt(fx.s, 6));
         shock(fx, u, 'pipeline', 0.06);
         shock(fx, u, 'health', 0.01);
-      } else shock(fx, u, 'shareLoss', 0.008);
+      } else shock(fx, u, 'shareLoss', 0.004);
     },
   },
 
@@ -661,7 +667,7 @@ export const MORE_EVENTS: Record<string, EventDef> = {
         title: 'New export controls',
         subtitle: `${unitShort(c.unitId)} sales to one country now need licenses.`,
         headline: `Export controls cover two of ${unitName(c.unitId)}’s advanced grades`,
-        body: `About 2% of ${unitName(c.unitId)}’s volume ships to a country now on the control list. Licenses take months and aren’t guaranteed.`,
+        body: `About 1.2% of ${unitName(c.unitId)}’s volume ships to a country now on the control list. Licenses take months and aren’t guaranteed.`,
         question: 'What to do',
         options: [
           opt('license', 'Apply', 'Apply for export licenses', `${money(amt(s, 10))} in legal work. Shipments pause for a quarter.`),
@@ -677,12 +683,12 @@ export const MORE_EVENTS: Record<string, EventDef> = {
       const u = c.unitId!;
       if (choice === 'license') {
         add(fx, 'opex', amt(fx.s, 10));
-        shock(fx, u, 'tempVolume', 0.018);
+        shock(fx, u, 'tempVolume', 0.012);
       } else if (choice === 'localize') {
         add(fx, 'capex', amt(fx.s, 60));
-        shock(fx, u, 'volume', -0.02);
+        shock(fx, u, 'volume', -0.012);
         later(fx, 'localPlant', 3, 0.85, { unitId: u });
-      } else shock(fx, u, 'volume', -0.02);
+      } else shock(fx, u, 'volume', -0.012);
     },
   },
 
@@ -935,8 +941,8 @@ export const MORE_EVENTS: Record<string, EventDef> = {
         body: `They bring Asian customers and plants; you bring ${unitName(c.unitId)}’s technology. They’d also simply license it, for cash now and less upside.`,
         question: 'Which deal',
         options: [
-          opt('jv', 'Joint venture', 'Form a 50-50 joint venture', `${money(amt(s, 15))} to set up. Could add 2% more unit volume in a year.`),
-          opt('license', 'License', 'License the technology to them', `About ${money(amt(s, 8))} of license income now. Gives a competitor your know-how.`),
+          opt('jv', 'Joint venture', 'Form a 50-50 joint venture', `${money(amt(s, 15))} to set up. Could add 1.5% more unit volume in a year.`),
+          opt('license', 'License', 'License the technology to them', `About ${money(amt(s, 20))} of license income now. Gives a competitor your know-how.`),
         ],
         pass: ['Decline', 'Joint venture declined'],
         voices: [
@@ -948,10 +954,10 @@ export const MORE_EVENTS: Record<string, EventDef> = {
       const u = c.unitId!;
       if (choice === 'jv') {
         add(fx, 'opex', amt(fx.s, 15));
-        later(fx, 'jvPays', 4, 0.6, { unitId: u });
+        later(fx, 'jvPays', 4, 0.5, { unitId: u });
       } else if (choice === 'license') {
-        add(fx, 'opex', -amt(fx.s, 8));
-        shock(fx, u, 'trend', -0.002);
+        add(fx, 'opex', -amt(fx.s, 20));
+        shock(fx, u, 'trend', -0.001);
       }
     },
   },
@@ -983,11 +989,11 @@ export const MORE_EVENTS: Record<string, EventDef> = {
       if (choice === 'small') {
         add(fx, 'capex', amt(fx.s, 30));
         add(fx, 'opex', -amt(fx.s, 12));
-        shock(fx, u, 'margin', 0.002);
+        shock(fx, u, 'margin', 0.0015);
       } else if (choice === 'big') {
         add(fx, 'capex', amt(fx.s, 80));
         add(fx, 'opex', -amt(fx.s, 30));
-        shock(fx, u, 'margin', 0.004);
+        shock(fx, u, 'margin', 0.0025);
         flag(fx, 'jobPledgeUntil', fx.s.quarter + 8);
       }
     },
@@ -1020,10 +1026,11 @@ export const MORE_EVENTS: Record<string, EventDef> = {
       if (choice === 'fund') {
         add(fx, 'opex', amt(fx.s, 10));
         shock(fx, u, 'pipeline', 0.08);
+        shock(fx, u, 'trend', 0.001);
       } else if (choice === 'lab') {
         add(fx, 'opex', amt(fx.s, 25));
         shock(fx, u, 'pipeline', 0.12);
-        shock(fx, u, 'trend', 0.003);
+        shock(fx, u, 'trend', 0.002);
         shock(fx, u, 'health', 0.01);
       }
     },
@@ -1040,7 +1047,7 @@ export const MORE_CONSEQUENCES: Record<string, ConsequenceDef> = {
   cobrandVerdict: {
     resolve: (_s, p, f) => (f ? note(`The distributor took your co-branded ${short(p.unitId)} line.`, 'good') : note('The distributor passed on the co-branded line.', 'neutral', false)),
     apply: (fx, n) => {
-      if (n.fired) shock(fx, n.unitId!, 'volume', 0.015);
+      if (n.fired) shock(fx, n.unitId!, 'volume', 0.012);
     },
   },
   auditFollowup: {
@@ -1072,7 +1079,7 @@ export const MORE_CONSEQUENCES: Record<string, ConsequenceDef> = {
     resolve: (_s, p, f) => (f ? note(`Customers are paying up for the bio-based ${short(p.unitId)} line.`, 'good') : note(`The bio-based ${short(p.unitId)} line sells, but only at a discount.`, 'bad', false)),
     apply: (fx, n) => {
       if (n.fired) {
-        shock(fx, n.unitId!, 'volume', 0.025);
+        shock(fx, n.unitId!, 'volume', 0.02);
       }
     },
   },
@@ -1081,20 +1088,20 @@ export const MORE_CONSEQUENCES: Record<string, ConsequenceDef> = {
     apply: (fx, n) => {
       if (n.fired) {
         shock(fx, n.unitId!, 'volume', 0.015);
-        shock(fx, n.unitId!, 'margin', 0.002);
+        shock(fx, n.unitId!, 'margin', 0.001);
       } else add(fx, 'opex', amt(fx.s, 8));
     },
   },
   catchUp: {
     resolve: (_s, p, f) => (f ? note(`Your fast-follow product is winning back ${short(p.unitId)} customers.`, 'good') : note(`The ${short(p.unitId)} fast-follow product slipped. The rival keeps its lead.`, 'bad', false)),
     apply: (fx, n) => {
-      if (n.fired) shock(fx, n.unitId!, 'shareLoss', -0.03);
+      if (n.fired) shock(fx, n.unitId!, 'shareLoss', -0.02);
     },
   },
   localPlant: {
     resolve: (_s, p, f) => (f ? note(`The in-country ${short(p.unitId)} plant is running. Export-controlled sales are back.`, 'good') : note('The in-country partner plant is stuck in permits.', 'bad', false)),
     apply: (fx, n) => {
-      if (n.fired) shock(fx, n.unitId!, 'volume', 0.022);
+      if (n.fired) shock(fx, n.unitId!, 'volume', 0.014);
     },
   },
   taxChallenge: {
@@ -1139,7 +1146,7 @@ export const MORE_CONSEQUENCES: Record<string, ConsequenceDef> = {
   jvPays: {
     resolve: (_s, p, f) => (f ? note(`The ${short(p.unitId)} joint venture is shipping to Asian customers.`, 'good') : note(`The ${short(p.unitId)} joint venture is stuck in partner politics.`, 'bad', false)),
     apply: (fx, n) => {
-      if (n.fired) shock(fx, n.unitId!, 'volume', 0.02);
+      if (n.fired) shock(fx, n.unitId!, 'volume', 0.015);
     },
   },
 };

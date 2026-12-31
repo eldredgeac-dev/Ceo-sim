@@ -13,6 +13,7 @@ import {
   dayTurns,
   dayValue,
   goalText,
+  dayFrom,
   isDayQuarter,
   metricsNow,
   pickAt,
@@ -33,7 +34,7 @@ const tone = (x: number) => (x >= 0.0005 ? 'gain' : x <= -0.0005 ? 'loss' : '');
 /** Investor Day: one to three targets for the next three years, or the one reset midway. */
 export function InvestorDay({ session, onBack, onSet }: { session: Session; onBack: () => void; onSet: (picks: Pick[]) => void }) {
   const s = session;
-  const first = isDayQuarter(s.quarter);
+  const first = isDayQuarter(s.quarter, dayFrom(s));
   const now = useMemo(() => metricsNow(s), [s.records]);
   const picks = s.dayPicks;
   const cfo = firstName(seat(s, 'cfo'));

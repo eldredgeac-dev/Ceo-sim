@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import type { Session } from '../../../game/session';
-import { DAY, LEVEL_LABEL, dayValue, goalText, nextDay, track, type DayResult } from '../../../game/investorday';
+import { DAY, LEVEL_LABEL, dayFrom, dayValue, goalText, nextDay, track, type DayResult } from '../../../game/investorday';
 import { lengthOf } from '../../../game/session';
 import { pct, quarterLabel, quarterTag } from '../../../game/format';
 
@@ -50,7 +50,7 @@ const Past = ({ r }: { r: DayResult }) => (
 /** Investor Day on the Company tab: targets standing, and how past ones ended. */
 export function DayPanel({ session }: { session: Session }) {
   const s = session;
-  const next = nextDay(s.quarter);
+  const next = nextDay(s.quarter, dayFrom(s));
   return (
     <>
       <h2>Investor Day targets</h2>

@@ -8,6 +8,8 @@
  * Keys: an option id, 'pass', or for the sliding scales 'up' and 'down' (by the action's first word) and
  * 'any' (whatever isn't pass). The core levers come round often, so they carry a few lines, used in turn with the card's own.
  */
+import { CUSTOMER_ADVICE } from './events4';
+import { COMPANY_ADVICE } from './events5';
 import type { Role } from './execs';
 
 type Lines = Record<string, string | string[]>;
@@ -186,7 +188,7 @@ export const ADVICE: Record<string, Partial<Record<Role, Lines>>> = {
     coo: { surcharge: 'Pass it on. I can’t engineer 12% out of resin, and a second source won’t help me this quarter.', pass: 'Absorb it. Changing resin mid-year means requalifying every line that runs it.' },
     cfo: {
       dual: 'One supplier with all the leverage is a cost that only goes up. I’d pay once to end it.',
-      surcharge: 'It’s their cost, and it belongs on the invoice. Otherwise it’s 1.2 points out of my gross margin.',
+      surcharge: 'It’s their cost, and it belongs on the invoice. Otherwise it’s most of a point out of my gross margin.',
       pass: 'I can cover it this year. What I can’t cover is a drop in volume on top of it.',
     },
   },
@@ -489,6 +491,8 @@ export const ADVICE: Record<string, Partial<Record<Role, Lines>>> = {
       pass: 'We made the family promises about independence. Moving too fast could breach them.',
     },
   },
+  ...CUSTOMER_ADVICE,
+  ...COMPANY_ADVICE,
 };
 
 /** The advice lines for a choice: by its id, else by which way a sliding scale moves, else whatever isn't passing. */

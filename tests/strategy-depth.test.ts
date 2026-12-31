@@ -99,7 +99,7 @@ describe('Investor Day', () => {
   const at4 = upTo(11, FIRST_DAY);
 
   it('is held in Year 2 Q1 and every three years', () => {
-    expect(Array.from({ length: TENURE_QUARTERS }, (_, q) => q).filter(isDayQuarter)).toEqual([4, 16]);
+    expect(Array.from({ length: TENURE_QUARTERS }, (_, q) => q).filter((q) => isDayQuarter(q))).toEqual([4, 16]);
     expect(dayOpen(at4)).toBe(true);
     expect(dayOpen(newSession(11))).toBe(false);
     expect(setDayPicks(newSession(11), [...picks]).dayPicks).toEqual([]);

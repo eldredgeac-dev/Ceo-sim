@@ -33,10 +33,37 @@ const inSentence = (c: VolumeCause) => (/: /.test(c.label) ? sentenceCause(c.lab
 
 /** The part of the change that did most in its direction, by its real name. */
 function epsCause(s: Session, up: boolean): string {
+  const causes = epsCauses(s, up);
+  const top = causes[0]?.text;
+  if (!top) return '';
+  // The same story as before: name something else that is in it, or say how long it has run.
+  const run = [causes.map((c) => c.text)];
+  for (let n = s.records.length - 1; n > 0; n--) {
+    const was = { ...s, records: s.records.slice(0, n) };
+    const v = epsView(was, 'year');
+    const theirs = cents(v.to - v.from) * (up ? 1 : -1) > 0 ? epsCauses(was, up).map((c) => c.text) : [];
+    if (theirs[0] !== top) break;
+    run.unshift(theirs);
+  }
+  // What the cover added each quarter of the run, so it never adds the same thing twice in a row.
+  let other: string | undefined;
+  run.forEach((texts, i) => (other = i ? texts.slice(1).find((t) => t !== other) : undefined));
+  const lead = up ? 'led by' : 'driven by';
+  if (other) return `${lead} ${other} on top of ${top}`;
+  return run.length === 1 ? `${lead} ${top}` : run.length === 2 ? `still ${lead} ${top}` : `${lead} ${top} for the ${ordinal(run.length)} quarter running`;
+}
+const ordinal = (n: number) => `${n}${n % 100 > 10 && n % 100 < 14 ? 'th' : (['th', 'st', 'nd', 'rd'][n % 10] ?? 'th')}`;
+
+/** The parts of the change that did most in its direction, by their real names: the biggest, and others that count for something. */
+function epsCauses(s: Session, up: boolean): { text: string; value: number }[] {
+  const dir = up ? 1 : -1;
+  const rows = [...epsView(s, 'year').rows].filter((r) => r.value * dir > 0).sort((a, b) => dir * (b.value - a.value));
+  return rows.slice(0, 3).filter((r) => Math.abs(r.value) >= 0.15 * Math.abs(rows[0]!.value)).map((r) => ({ text: rowCause(s, r, up), value: r.value }));
+}
+
+function rowCause(s: Session, top: { id: string }, up: boolean): string {
   const e = bridgeEnds(s, 'year');
   const dir = up ? 1 : -1;
-  const top = [...epsView(s, 'year').rows].sort((a, b) => dir * (b.value - a.value))[0];
-  if (!top || top.value * dir <= 0) return '';
   if (top.id === 'volume') {
     const c = topVolumeCause(s, e.from, e.to, dir);
     return c ? inSentence(c) : up ? 'more volume' : 'less volume';
@@ -79,7 +106,7 @@ export function coverSlide(s: Session): Cover {
   return {
     year: Math.floor(q / 4) + 1,
     quarter: ['First', 'Second', 'Third', 'Fourth'][q % 4]!,
-    headline: loss || change ? `${loss || `Earnings ${change > 0 ? 'rose' : 'fell'} ${size}`}${cause ? `, ${change > 0 ? 'led' : 'driven'} by ${cause}` : ''}` : 'Earnings held level with last year',
+    headline: loss || change ? `${loss || `Earnings ${change > 0 ? 'rose' : 'fell'} ${size}`}${cause ? `, ${cause}` : ''}` : 'Earnings held level with last year',
     eps: dollars(v.to),
     street: beat === 0 ? 'Right on the Street’s estimate' : `${dollars(Math.abs(beat))} ${beat > 0 ? 'above' : 'below'} the Street’s estimate`,
   };

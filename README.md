@@ -26,7 +26,7 @@ The detail is on the Company tab: **what drove growth** (`engine/bridge.ts`, `ap
 
 **Operating scoreboard** (`game/kpis.ts`, Company tab): revenue and orders, book-to-bill and backlog, sales and R&D pipelines (R&D programs by stage with launch quarter and revenue), gross margin, SG&A % and SG&A vs revenue growth, R&D %, capex, FCF and leverage, each with an 8-quarter sparkline. A metric turns amber or red outside the BENCHMARKS.md industrial range or after 3 quarters moving the wrong way.
 
-**Situations** (`game/events.ts`, `game/events2.ts`): 51 event cards in 8 categories (plus 8 people cards that only come up when the workforce gives them a reason) (customers, supply chain, people, product & R&D, competitors, regulatory & legal, finance & capital, opportunities), drawn by the state of the game (macro phase, margins, leverage, org health, recent choices, what the rivals just did). Examples: a key customer threatening to leave, a supplier price spike, a quality defect, a union contract, a rival's price cut, a takeover rumor, a big contract, a rival stumbling, a bolt-on for sale. Each has two or three real choices plus a default that is what happens if you let it ride. A situation never comes back within 8 quarters, a category never comes two quarters running (at most 2 in any 6), union and labor cards come at most once every 6 quarters and bids once every 4.
+**Situations** (`game/events.ts` to `game/events5.ts`): about 85 event cards in 8 categories, 8 of which only come up when the workforce gives them a reason (customers, supply chain, people, product & R&D, competitors, regulatory & legal, finance & capital, opportunities), drawn by the state of the game (macro phase, margins, leverage, org health, recent choices, what the rivals just did). Examples: a key customer threatening to leave, a supplier price spike, a quality defect, a union contract, a rival's price cut, a takeover rumor, a big contract, a rival stumbling, a bolt-on for sale. Each has two or three real choices plus a default that is what happens if you let it ride. What the best answer depends on is on the card (`game/angles.ts`, `game/turns.ts`), and the team's pick waits behind a tap. A situation never comes back within 14 quarters, even in a new job, a category never comes two quarters running (at most 2 in any 6), union and labor cards come at most once every 6 quarters and bids once every 4.
 
 **Consequences** (`game/consequences.ts`): many choices schedule a delayed effect that resolves 1–4 quarters later as its own card (strike, plant outage, a margin promise coming due, integration trouble) or as a headline. Each one names the decision that caused it. The Decisions tab lists what could still come back.
 
@@ -65,6 +65,12 @@ game/     the playable session on top of the engine (no DOM)
   events.ts        situational cards, part 1, and the categories
   events2.ts       situational cards, part 2, and their consequences
   events3.ts       people cards that react to the workforce (M3)
+  situations.ts    how the newer situations are written: one definition a card
+  events4.ts       newer situations: customers, product, competitors, people
+  events5.ts       newer situations: supply, regulation, deals, finance, and the cards that come back
+  angles.ts        what a card's best answer turns on, and each leader's blind spot
+  turns.ts         the facts and clues for every card
+  expected.ts      what a choice may bring back, counted by its odds
   skills.ts        the seven skills, the OVR for each job, and which jobs need a background
   growth.ts        how leaders grow and fade each year, and what coaching and stretch jobs add
   bench.ts         the up-and-comers: moving them up, keeping them, and the year's changes for every leader
@@ -132,6 +138,7 @@ data/     industrial company (3 BUs), the eight starting stories (stories.ts), t
 bots/     4 engine strategies + 2 lever probes, batch harness, benchmarks check, balance report;
           main-strategy.ts, main-strategy-run.ts: how each main strategy does by starting company (npm run main-strategy);
           starts.ts, starts-run.ts: how the starting companies play out, story by story (npm run starts);
+          cards.ts, cards-run.ts: how often each answer is best on every card, and how often the team is right (npm run cards);
           campaign-run.ts: how often activists and bids come, and how each answer does (npm run campaigns);
           players.ts: game-level players (deliberate, autopilot, random, fixed positions, simple rules,
           fixed workforce and capital plans, hiring strategies, unit postures)
@@ -141,6 +148,7 @@ tests/    unit tests: accounting identities, engine levers, attribution, game se
           choices to EPS to the stock (choices.test.ts), the core pass before M5 (core-pass.test.ts),
           R&D into new units (ventures.test.ts), freshness, integration load and Investor Day (strategy-depth.test.ts),
           activists and bids (campaign.test.ts), exec advice (advice.test.ts), news names and card numbers (newsnames.test.ts),
+          what cards turn on and repeats (variety.test.ts),
           guide words, your own news, the recap and trade-off lines (open-items.test.ts)
 e2e/      Playwright tests at the phone viewport (390x844)
 design/   target screens for M1
@@ -158,6 +166,7 @@ npm test             # unit tests
 npm run e2e          # Playwright phone tests (builds and serves the app)
 npm run typecheck
 npm run main-strategy # how each main strategy does at each kind of starting company, 8 min
+npm run cards        # whether any card has an obvious answer, 2 min
 npm run starts       # how careful play and autopilot do at each kind of starting company, 6 min
 npm run balance      # the full balance report -> reports/m0-balance-report.md, about 2 h 15 min; if it stops, run it again and it carries on
 ```
