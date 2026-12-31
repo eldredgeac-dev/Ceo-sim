@@ -14,8 +14,16 @@ Build 1 (#67) (his brief: costs, saves and two bugs only, no balance changes):
 - [x] Updates keep old saves working where possible. One that can't be continued says so clearly, and is kept.
 - [x] The two open bugs below: the freeze in `roundToSum` and the crash in `gradeOf`, with tests.
 
+Build 2A (#68) (his brief: make it clear how strategies align and boost each other; leave the decision cards for the next session):
+- [x] Pick a main strategy each year (innovation leader, low-cost producer, premium brand, growth by acquisition, cash machine) in an existing yearly screen, with no new step.
+- [x] Programs, unit directions, leaders, R&D, pricing and capital plans each say "Works with" or "Works against", and why, in plain words.
+- [x] One simple picture of how my plan fits together: the strongest link, the biggest conflict and what would fix it.
+- [x] Real effects with a real cost: fit takes a few quarters to build and shows in sales, margin and EPS. Changing strategy loses most of it. Going all in leaves me exposed when the market turns.
+- [x] The earnings slides and "Are your decisions paying off?" say what good or poor fit added or cost.
+- [x] No one strategy is best at every company, a mixed plan still works, and old saves keep working.
+- [x] Report how each does by starting company, and whether careful play wins too easily: GAME_DESIGN.md §16.
+
 Still to build, in later sessions:
-- [ ] Make it clearer how strategies align, so they boost each other.
 - [ ] Slides: more dynamic, logos of the quarter's hit products, more color, more kinds of charts (tables and graphs, not only waterfalls).
 - [ ] More variety of choices, and make the right decision less obvious.
 

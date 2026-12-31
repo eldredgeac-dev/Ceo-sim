@@ -15,6 +15,7 @@ import { dollarsOf, type Effect } from './ledger';
 import { shortNameOf, type CampCard } from './campaign';
 import { askText } from './campaigncards';
 import { marginGap, stockGap } from './exposure';
+import { strategyEffect } from './results';
 import type { Session } from './session';
 import { ownedUnits, unitDef } from './units';
 import { ventureMoments, type VentureMoment } from './venture-news';
@@ -348,6 +349,8 @@ export interface EarningsSlide {
   eps: [from: number, to: number];
   margin: [from: number, to: number];
   rows: EarnRow[];
+  /** What the fit with your main strategy added or cost this quarter (missing without one, and in older saves). */
+  fit?: { title: string; text: string; eps: number; sales: string; good: boolean; flat?: boolean };
 }
 const EARN_SHOWN = 4;
 
@@ -389,7 +392,8 @@ export function earningsSlide(s: Session): EarningsSlide | null {
   const side = (x: number, up: string, down: string) => `${x > 0 ? up : down} ${dollars(Math.abs(x))}`;
   const title = yours === 0 ? (rest === 0 ? 'EPS held level, and your choices evened out' : `Your choices evened out; the market and luck ${side(rest, 'added', 'took')} a share`) : `Your choices ${side(yours, 'added', 'cost')} a share${rest === 0 ? '; the market and luck evened out' : yours > 0 === rest > 0 ? `; the market and luck ${side(rest, 'added', 'took')} more` : `, and the market and luck ${side(rest, 'added', 'took')}`}`;
   const order = [...out.filter((r) => r.kind === 'choice'), ...out.filter((r) => r.kind === 'smaller' || r.kind === 'overlap'), ...out.filter((r) => r.kind === 'market' || r.kind === 'luck')];
-  return { title, eps, margin: m, rows: order };
+  const f = strategyEffect(s);
+  return { title, eps, margin: m, rows: order, ...(f ? { fit: { title: f.title, text: f.text, eps: f.eps.raw, sales: f.sales.text, good: f.good, ...(f.eps.tone === 'muted' || !f.eps.tone ? { flat: true } : {}) } } : {}) };
 }
 
 // ------------------------------------------------------------------ cash

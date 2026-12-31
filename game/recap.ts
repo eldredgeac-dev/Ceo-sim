@@ -12,7 +12,8 @@ import { cents, fairValuePerShare, versus } from '../engine/street';
 import { priceOf } from './mna';
 import { exitText } from './exits';
 import { dollars, dollarsDelta, money, moneyDelta, pctDelta, ptsDelta, quarterShort, quarterTag } from './format';
-import { postureDef } from './bu';
+import { isReviewQuarter, postureDef } from './bu';
+import { strategyDef } from './strategy';
 import { COMPANY, STREET, closeQuarter, dayOne, newSession, startNextQuarter, type QuarterLog, type Session } from './session';
 import { defaultCall, guideDef, type CallLog } from './call';
 import { ANALYSTS } from './people';
@@ -55,6 +56,8 @@ export type Mutation =
   | { dayQuarter: number }
   /** The year's bets on end markets (back to the CMO's draft). */
   | { betQuarter: number }
+  /** The main strategy, from the year it was picked until it changed (`to`, if it did): no single strategy instead. */
+  | { strategyFrom: number; to?: number }
   | { neutralTeam: true }
   /** The whole team: no hires, firings or grants, and an average team at baseline pay. */
   | { teamAll: true }
@@ -132,11 +135,13 @@ export function playLogged(s: Session, log: QuarterLog, m?: Mutation): Session {
   const takeBack = all || (m && 'guideQuarter' in m && m.guideQuarter === s.quarter);
   const kept = usual === 'keep' && s.guide ? s.guide.eps : said?.base;
   const guidePick = !said ? undefined : takeBack || said.pick === usual ? { pick: usual as YearPick, eps: kept!, base: kept! } : said;
-  const { dealPick: _pick, cutLeftover: _cut, board: _board, analysts: _analysts, goalAsks: _asks, guidePick: _said, auth: _auth, asks: _mine, authCover: _cover, ...rest } = auth;
+  const { dealPick: _pick, cutLeftover: _cut, board: _board, analysts: _analysts, goalAsks: _asks, guidePick: _said, auth: _auth, asks: _mine, authCover: _cover, strategyPick: _strategy, ...rest } = auth;
   const bid = all || (m && 'dealQuarter' in m && m.dealQuarter === s.quarter) || !log.dealPick ? {} : { dealPick: log.dealPick };
   const bets = all || (m && 'betQuarter' in m && m.betQuarter === s.quarter) ? s.betsDefault : (log.bets ?? s.bets);
+  const noStrategy = all || (m && 'strategyFrom' in m && s.quarter >= m.strategyFrom && s.quarter < (m.to ?? Infinity));
+  const strategyPick = isReviewQuarter(s.quarter) ? { strategyPick: noStrategy ? ('mixed' as const) : (log.strategy ?? ('mixed' as const)) } : {};
   const cut = all || (m && 'cutQuarter' in m && m.cutQuarter === s.quarter) || !log.cutLeftover ? {} : { cutLeftover: true };
-  return closeQuarter({ ...rest, ...pickAuth(auth), ...(guidePick ? { guidePick } : {}), ...bid, ...cut, exits, bets, ...neutral, ...calm, cash, dayPicks, cards, plan, capital, capitalCheck, postures, teamOrders, orders: mutateOrders(log.orders, s.quarter, m) }, mutateCall(log.call, s.quarter, m));
+  return closeQuarter({ ...rest, ...pickAuth(auth), ...(guidePick ? { guidePick } : {}), ...bid, ...cut, ...strategyPick, exits, bets, ...neutral, ...calm, cash, dayPicks, cards, plan, capital, capitalCheck, postures, teamOrders, orders: mutateOrders(log.orders, s.quarter, m) }, mutateCall(log.call, s.quarter, m));
 }
 
 /**
@@ -188,7 +193,7 @@ export interface RecapItem {
   id: string;
   /** Quarter the choice was made (0-based). */
   quarter: number;
-  kind: 'initiative' | 'card' | 'guidance' | 'call' | 'plan' | 'team' | 'bu' | 'day' | 'deal' | 'exit' | 'capital' | 'bets';
+  kind: 'initiative' | 'card' | 'guidance' | 'call' | 'plan' | 'team' | 'bu' | 'day' | 'deal' | 'exit' | 'capital' | 'bets' | 'strategy';
   /** Decided or started by an exec on autopilot (their title), not by you. */
   by?: string;
   title: string;
@@ -259,6 +264,8 @@ export function recapTargets(s: Session): Target[] {
     const unit = unitDef(id)!.short;
     out.push({ id: `bu-${id}-${b.since}`, quarter: b.since, kind: 'bu', title: `${unit}: ${postureDef(b.posture).label} posture`, unitId: id, m: { buUnit: id, from: b.since }, ...draftedBy(s.history.find((h) => h.quarter === b.since), id) });
   }
+  // The main strategy: today's, and one you left in the last year.
+  out.push(...strategyTargets(s.history).filter((t) => t.to === undefined || t.to >= s.quarter - 4).map(({ to: _to, ...t }) => t));
   // The team you have now vs an average one at baseline pay: its direct effects and its cost (M4).
   out.push({ id: 'team-effect', quarter: 0, kind: 'team', title: 'Your executive team vs an average one', m: { neutralTeam: true } });
   for (const log of s.history) {
@@ -270,6 +277,18 @@ export function recapTargets(s: Session): Target[] {
     out.push(...quarterTargets(log));
   }
   return out;
+}
+
+/** Each main strategy, from the year it was picked until it changed, against having none in those years. */
+export function strategyTargets(history: QuarterLog[]): (Target & { to?: number })[] {
+  const picks = history.filter((h) => h.strategy);
+  const changes = picks.filter((h, i) => h.strategy !== picks[i - 1]?.strategy);
+  return changes.flatMap(({ quarter, strategy }, i) => {
+    if (strategy === 'mixed') return [];
+    const to = changes[i + 1]?.quarter;
+    const end = to !== undefined ? { to } : {};
+    return [{ id: `strategy-${quarter}`, quarter, kind: 'strategy' as const, title: `Main strategy: ${strategyDef(strategy!).label}`, m: { strategyFrom: quarter, ...end }, ...end }];
+  });
 }
 
 /** A posture you left as the unit's president drafted it. */

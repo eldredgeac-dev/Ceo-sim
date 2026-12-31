@@ -421,6 +421,28 @@ electrification, energy & grid, industrial automation, worker safety, general in
   orders for your bets and your biggest markets.
 - **Balance:** a careful pick is worth about a point a year over no bets. No fixed list beats reading the numbers in most games.
 
+### 5.5 The main strategy (as built)
+
+`game/strategy.ts`; the pick is the first thing on the year-ahead screen each Q1 (no extra step), `components/MainStrategy.tsx` draws it.
+
+- **The pick:** innovation leader, low-cost producer, premium brand, growth by acquisition, cash machine, or no single strategy. No single
+  strategy is the default, costs nothing and gains nothing, so a mixed plan plays exactly as it did before. Old saves open on it.
+- **Works with, works against:** every program, unit posture, leader (traits, and a president's style), the R&D level, prices against a year ago, and each part of
+  the capital plan has a score for each strategy and a reason in plain words. The tag shows wherever you make that choice. The COO never
+  starts a program that works against the strategy.
+- **The picture:** six kinds of choice tied to the strategy (green, thicker is stronger) or pulling against it (red, dashed), with the
+  strongest link, the biggest conflict and what would fix it. It is on the year-ahead screen and the Company tab.
+- **Building it:** the six kinds, weighted for each strategy, give the fit your plan is heading for. What the company really has built moves toward it by
+  at most 11 points a quarter up or 18 down. Sales volume and gross margin follow, about half the gap each quarter.
+- **The cost:** 0.2% of sales a quarter from day one, whatever the fit. Below zero fit, volume and margin are lost too.
+- **Changing it** keeps a quarter of what was built. Going back to no single strategy keeps none.
+- **All in** (more than 50% built) you are exposed in one part of the cycle: a recession for innovation, premium and acquisition; late
+  in a boom for low cost; the recovery for cash.
+- **The company matters:** each strategy earns 0.45 to 1.4 times its usual gain, on things the player can see: growing units (innovation, and
+  the reverse for cash), EBITDA margin (premium high, low cost low), debt (acquisition). The picker says "Suits you well", "Could work" or "A hard fit here", and why.
+- **Measured, not estimated:** the strategy is a choice in the ledger like any other, so the earnings slide and "Are your decisions paying
+  off?" show the EPS and sales it really added or cost, against the same game without it.
+
 ## 6. Workforce, morale and retention
 
 ### 6.1 One people plan (as built, build 2)
@@ -1432,6 +1454,33 @@ Alex asked for careful play to lose about 1 activist campaign in 8.
 | The CFO's plan | Extra cash to buybacks | to debt | to plants | Buys when cheap | Buys when dear |
 |---|---|---|---|---|---|
 | +2.7 points | +1.7 | +2.8 | +2.4 | +3.1 | +2.1 |
+
+### The main strategy (build 2A, Dec 2026)
+
+Points a year against the rivals over the first contract, the company's own head start taken off (`npm run main-strategy`, 10 starts of each company,
+the same for every player, 9 minutes). A company's figure is good to about ±3 points. The five strategies are played with care by a bot that leans every choice toward its pick.
+
+| Company | No single strategy | Innovation leader | Low-cost producer | Premium brand | Growth by acquisition | Cash machine | What suits the company | A new one every year | Best |
+|---|---|---|---|---|---|---|---|---|---|
+| A fallen star | +4.5 | +1.6 | +1.8 | +2.0 | +1.0 | +3.3 | +3.5 | −6.3 | Cash machine |
+| The deal that went too far | −1.7 | −6.4 | −6.5 | −3.4 | −3.6 | −2.3 | −1.4 | −12.4 | Cash machine |
+| A sleepy cash machine | +4.1 | +4.6 | +5.3 | +8.3 | +5.9 | +5.0 | +5.0 | +0.6 | Premium brand |
+| All growth, little profit | +3.7 | −0.3 | +5.0 | +2.0 | +5.6 | +2.4 | +1.6 | −3.3 | Growth by acquisition |
+| Two companies in one | −1.8 | −9.9 | +1.0 | −8.8 | +1.3 | +2.2 | +1.1 | −10.3 | Cash machine |
+| The founder has left the building | −1.9 | −1.4 | −4.3 | −2.6 | −2.7 | −1.7 | −1.0 | −3.3 | Innovation leader |
+| Cut to the bone | −2.9 | −6.7 | −2.4 | −4.4 | +0.8 | −1.7 | −1.7 | −5.4 | Growth by acquisition |
+| Priced for perfection | +5.6 | +7.8 | +5.0 | +7.7 | +6.2 | +3.7 | +5.6 | +1.8 | Innovation leader |
+| **All** | +1.2 | −1.3 | +0.6 | +0.1 | +1.8 | +1.4 | +1.6 | −4.8 | |
+| Beat the rivals | 59% | 54% | 53% | 57% | 56% | 60% | 59% | 35% | |
+| Fired | 10% | 21% | 14% | 20% | 9% | 10% | 10% | 29% | |
+| Fit in the last quarter | 0% | 71% | 78% | 84% | 85% | 92% | 90% | 32% | |
+
+- **No one strategy is best everywhere:** four of the five lead at some company. On the same company the best is acquisition 26%, premium 23%, innovation 15%, low cost 13%, cash 13%, no strategy 11%.
+- **A mixed plan still works:** +1.2 points a year, third of six, and it wins as often as any.
+- **Careful play doesn't win too easily:** picking what suits the company gives +1.6 against +1.2 with no strategy, the same share of wins (59%) and of firings (10%).
+- **Chasing a new one every year** is the worst way to play: −4.8.
+- **One tuning round of two:** acquisition was best at 5 of 8 companies and got less; innovation and premium got more and lose less in a recession.
+- **Left:** low cost leads at no company on average (it is close behind at two). Innovation and premium still get you fired in 1 game in 5, mostly at companies they don't suit, where they lose 6 to 10 points a year.
 
 ## 17. Open questions
 - Working title: *The Street*, *Beat & Raise* or *Consensus*?

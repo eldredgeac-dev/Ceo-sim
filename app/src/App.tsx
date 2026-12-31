@@ -1,3 +1,4 @@
+import { setStrategy } from '../../game/strategy';
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { choose, report, serialize, setAutoCash, setAutoStrategy, setCapital, setCheck, setOrders, setPlan, setPosture, setTeamOrders, startNextQuarter, type Session } from '../../game/session';
 import type { Role } from '../../game/execs';
@@ -305,7 +306,7 @@ export function App() {
     case 'year':
       return (
         <div className="screen">
-          <Year session={s} onBack={() => go({ kind: 'main', tab: view.from })} onAsk={(id, a) => update(setAsk(s, id, a))} onGuide={(p) => update(setGuide(s, p))} />
+          <Year session={s} onBack={() => go({ kind: 'main', tab: view.from })} onStrategy={(id) => update(setStrategy(s, id))} onAsk={(id, a) => update(setAsk(s, id, a))} onGuide={(p) => update(setGuide(s, p))} />
         </div>
       );
     case 'bridges':

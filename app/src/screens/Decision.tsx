@@ -9,6 +9,8 @@ import { ROLE_INFO, firstName } from '../../../game/execs';
 import { creditRating, dollars, dollarsDelta, multiple, pctDelta } from '../../../game/format';
 import { CampaignDecision } from '../components/Campaign';
 import { cardDeal } from '../../../game/integration';
+import { answerFit } from '../../../game/strategy';
+import { FitTag } from '../components/MainStrategy';
 import { IntegrationMeter } from '../components/Integration';
 import { ExecAvatar, Icon, Row, Voice } from '../components/bits';
 
@@ -68,6 +70,7 @@ export function Decision({
         ))}
       </div>
       <div className="small muted">{option.note}</div>
+      <FitTag session={session} read={answerFit(session, card, selected)} quiet />
       {deal ? <IntegrationMeter session={session} extra={passing ? 0 : (cardDeal(card, selected) ?? 0)} /> : null}
     </section>
   );

@@ -216,6 +216,19 @@ export function DecisionResults({ session, onBack }: { session: Session; onBack:
           </div>
           {v.total ? <MarkGrid rows={[{ ...v.total, label: 'You' }]} /> : null}
         </section>
+        {v.strategy ? (
+          <section className="panel strategy-effect" data-testid="strategy-effect">
+            <div className="strategy-top">
+              <strong>{v.strategy.title}</strong>
+            </div>
+            <p className="small">{v.strategy.text}</p>
+            <div className="decision-fx">
+              <span>EPS this quarter <b className={v.strategy.eps.tone}>{v.strategy.eps.text}</b></span>
+              <span>Sales <b className={v.strategy.sales.tone}>{v.strategy.sales.text}</b></span>
+              <span>EPS since you picked it <b className={v.strategy.soFar.tone}>{v.strategy.soFar.text}</b></span>
+            </div>
+          </section>
+        ) : null}
         {v.groups.length === 0 ? (
           <div className="panel recap-empty" data-testid="recap-empty">
             <p className="small">Nothing to measure yet: everything ran on the default plan. Start an initiative or decide a card, and what it does shows here.</p>

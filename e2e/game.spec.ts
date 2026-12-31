@@ -1118,3 +1118,30 @@ test('market cap, total return and your rank agree on every screen', async ({ pa
   expect(note).toContain(await text('rank-line'));
   await expect(page.getByTestId('market-cap')).toHaveText(after);
 });
+
+test('a main strategy: pick it in the year ahead, see what works with it and against it, and what it did', async ({ page }) => {
+  await start(page);
+  await page.getByTestId('year-card').click();
+  await expect(page.getByTestId('plan-picture')).toHaveCount(0);
+  await page.getByTestId('strategy-lowCost').click();
+  await expect(page.getByTestId('strategy-lowCost')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByTestId('plan-node')).toHaveCount(6);
+  for (const id of ['strongest-link', 'biggest-conflict', 'plan-fix']) await expect(page.getByTestId(id)).toBeVisible();
+  await noSideways(page);
+  await page.getByTestId('year-done').click();
+  await expect(page.getByTestId('year-card')).toContainText('Low-cost producer');
+  await page.getByTestId('units-card').click();
+  const unit = page.getByTestId('review-unit').first();
+  await unit.getByTestId('posture-invest').click();
+  await expect(unit.getByTestId('fit-tag')).toContainText('Works against Low-cost producer:');
+  await unit.getByTestId('posture-fix').click();
+  await expect(unit.getByTestId('fit-tag')).toContainText('Works with Low-cost producer:');
+  await noSideways(page);
+  await page.getByTestId('review-done').click();
+  await page.getByTestId('close-quarter').click();
+  await expect(page.getByTestId('earn-fit').or(page.getByTestId('deck-skip')).first()).toBeAttached();
+  await page.getByTestId('deck-skip').click();
+  await page.getByTestId('open-choices').click();
+  await expect(page.getByTestId('strategy-effect')).toContainText('Low-cost producer');
+  await noSideways(page);
+});

@@ -47,6 +47,7 @@ const CAUSES: Record<string, [string, string]> = {
   'by:rivals': ['less pressure from rivals', 'pressure from rivals'],
   'by:posture': ['how the groups are run (postures and presidents)', 'how the groups are run (postures and presidents)'],
   'by:deals': ['the businesses you bought', 'the businesses you bought'],
+  'by:strategy': ['a plan that fits your main strategy', 'your main strategy: poor fit, or a bad market for it'],
   'by:upkeep': ['modern plants', 'aging plants'],
 };
 

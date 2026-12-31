@@ -20,6 +20,8 @@ The detail is on the Company tab: **what drove growth** (`engine/bridge.ts`, `ap
 
 **Strategy depth:** each program has a freshness per unit that a finished run halves and ten quarters restore, and repeated price raises tire customers the same way (`game/initiatives.ts`, `game/cards.ts`). Acquisitions add integration load that fades over 7 quarters; past the team's capacity, deals go wrong more often (`game/integration.ts`, meter on the Strategy screen and deal cards). At Year 2 Q1 and every three years, **Investor Day** (`game/investorday.ts`, `app/src/screens/InvestorDay.tsx`) has you set one to three public targets with your CFO's odds; the Street pays at once and settles up at the end.
 
+**Main strategy** (`game/strategy.ts`, `app/src/components/MainStrategy.tsx`): one pick a year, on the year-ahead screen. Everything else you run works with it or against it; good fit builds over quarters and pays in sales and margin, and changing it loses most of that.
+
 **Business units** (`game/bu.ts`, `app/src/screens/Units.tsx`): three units, each with its own card on the Company tab (revenue, growth, margin, ROIC, capital intensity, stage, Street multiple). Every Q1 you set each one's posture: Invest, Maintain, Harvest, Fix or Exit (a flag for now). Postures move budgets first and growth and margin later, and the right one depends on the unit: Invest pays where there is growth to win, Harvest where growth has gone. The Street values the company as the sum of its units, and discounts EPS growth that comes from buybacks, tax or one-timers.
 
 **Operating scoreboard** (`game/kpis.ts`, Company tab): revenue and orders, book-to-bill and backlog, sales and R&D pipelines (R&D programs by stage with launch quarter and revenue), gross margin, SG&A % and SG&A vs revenue growth, R&D %, capex, FCF and leverage, each with an 8-quarter sparkline. A metric turns amber or red outside the BENCHMARKS.md industrial range or after 3 quarters moving the wrong way.
@@ -128,6 +130,7 @@ game/     the playable session on top of the engine (no DOM)
 app/      React + TypeScript + Vite PWA (phone-first)
 data/     industrial company (3 BUs), the eight starting stories (stories.ts), the new-business ideas (ventures.ts) and all tuning parameters
 bots/     4 engine strategies + 2 lever probes, batch harness, benchmarks check, balance report;
+          main-strategy.ts, main-strategy-run.ts: how each main strategy does by starting company (npm run main-strategy);
           starts.ts, starts-run.ts: how the starting companies play out, story by story (npm run starts);
           campaign-run.ts: how often activists and bids come, and how each answer does (npm run campaigns);
           players.ts: game-level players (deliberate, autopilot, random, fixed positions, simple rules,
@@ -154,6 +157,7 @@ npm run build        # static build in dist/ (relative paths: any static host wo
 npm test             # unit tests
 npm run e2e          # Playwright phone tests (builds and serves the app)
 npm run typecheck
+npm run main-strategy # how each main strategy does at each kind of starting company, 8 min
 npm run starts       # how careful play and autopilot do at each kind of starting company, 6 min
 npm run balance      # the full balance report -> reports/m0-balance-report.md, about 2 h 15 min; if it stops, run it again and it carries on
 ```

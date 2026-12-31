@@ -16,7 +16,7 @@ import { forecast, type Session } from './session';
 /** The quarter as your team would run it: their picks on every card, their drafts for the year, and nothing else. */
 export function leftToTeam(s: Session, played: Session): Session {
   const drafts = Object.fromEntries(Object.entries(s.drafts ?? {}).map(([id, d]) => [id, d.posture]));
-  const { dealPick: _deal, cash: _cash, betsSet: _set, dayBy: _day, ...rest } = s;
+  const { dealPick: _deal, cash: _cash, betsSet: _set, dayBy: _day, strategyPick: _strategy, ...rest } = s;
   return delegateRest({
     ...rest,
     cards: played.cards.map((c) => ({ ...c, choice: c.team ?? 'pass' })),

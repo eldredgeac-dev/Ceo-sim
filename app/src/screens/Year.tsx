@@ -3,6 +3,8 @@ import type { Session } from '../../../game/session';
 import { CUT_POINTS, ASK, GOAL_LABEL, goalAbout, goalDraft, goalText, type Ask, type GoalId } from '../../../game/board';
 import { MISS_POINTS, fullYear, guideChoices, guideNow, type YearPick } from '../../../game/yearguide';
 import { dollars, pct, quarterShort } from '../../../game/format';
+import { strategyDef, strategyNow, type StrategyId } from '../../../game/strategy';
+import { PlanPicture, StrategyPicker } from '../components/MainStrategy';
 import { Icon } from '../components/bits';
 import { signed } from '../components/Credibility';
 
@@ -13,7 +15,7 @@ const ASKS: [Ask, string][] = [
 ];
 
 /** Once a year: agree the goals with your board, and tell the Street what you'll earn. */
-export function Year({ session: s, onAsk, onGuide, onBack }: { session: Session; onAsk: (id: GoalId, a: Ask) => void; onGuide: (p: YearPick) => void; onBack: () => void }) {
+export function Year({ session: s, onStrategy, onAsk, onGuide, onBack }: { session: Session; onStrategy: (id: StrategyId) => void; onAsk: (id: GoalId, a: Ask) => void; onGuide: (p: YearPick) => void; onBack: () => void }) {
   const goals = goalDraft(s);
   const aims = useMemo(() => Object.fromEntries(ASKS.map(([a]) => [a, goalDraft(s, Object.fromEntries(goals.map((g) => [g.id, a])))])), [s]);
   const plan = useMemo(() => fullYear(s), [s]);
@@ -29,7 +31,19 @@ export function Year({ session: s, onAsk, onGuide, onBack }: { session: Session;
         <div className="small muted">The year ahead</div>
       </header>
       <div className="page board">
-        <h1>What will you promise this year?</h1>
+        <h1>Set your course for the year</h1>
+        <h2>Your main strategy</h2>
+        <p>
+          Programs, units, leaders, R&amp;D, prices and cash all do more when they pull the same way. Pick what they pull toward. Fit takes a few quarters to build, and changing course loses most of it.
+        </p>
+        <StrategyPicker session={s} onPick={onStrategy} />
+        {strategyNow(s) === 'mixed' ? null : (
+          <>
+            <h2>How your plan fits together</h2>
+            <PlanPicture session={s} />
+          </>
+        )}
+        <h2>Goals with your board</h2>
         <p>
           The board checks these goals every quarter, along with what your own choices added. If the whole industry has a bad year, it lowers the bar.
         </p>
@@ -38,7 +52,6 @@ export function Year({ session: s, onAsk, onGuide, onBack }: { session: Session;
             <strong>You have done well, so the board has raised this year’s goals.</strong>
           </p>
         ) : null}
-        <h2>Goals with your board</h2>
         {goals.map((g) => (
           <div className="panel goal" key={g.id} data-testid="goal" data-id={g.id}>
             <div className="goal-head">
@@ -97,17 +110,17 @@ export function YearLink({ session: s, onOpen, onGuide }: { session: Session; on
   const now = guideNow(s);
   if (s.quarter % 4 === 0) {
     const goals = goalDraft(s);
-    const own = !!s.guidePick || goals.some((g) => g.ask !== 'agree');
+    const own = !!s.guidePick || !!s.strategyPick || goals.some((g) => g.ask !== 'agree');
     return (
       <button className={`card-link${own ? ' done' : ''}`} onClick={onOpen} data-testid="year-card">
         <div>
           {s.quarter === 0 && !own ? <div className="start-here">Start here</div> : null}
           <div className="t">
             <span className="tag-cat money">The year ahead</span>
-            Agree goals with the board and guide the Street
+            Pick a strategy, agree goals and guide the Street
           </div>
           <div className="s">
-            {own ? 'Yours' : 'As it stands'}: {goals.map((g) => `${{ sales: 'sales', margin: 'margin', eps: 'EPS', debt: 'debt', cash: 'cash' }[g.id]} ${goalText(g.id, g.aim)}`).join(', ')}. Guide {dollars(now.eps)}
+            {own ? 'Yours' : 'As it stands'}: {goals.map((g) => `${{ sales: 'sales', margin: 'margin', eps: 'EPS', debt: 'debt', cash: 'cash' }[g.id]} ${goalText(g.id, g.aim)}`).join(', ')}. Guide {dollars(now.eps)}{strategyNow(s) === 'mixed' ? '' : `. ${strategyDef(strategyNow(s)).label}`}
           </div>
         </div>
         {own ? Icon.check : Icon.chevron}

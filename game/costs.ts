@@ -275,6 +275,8 @@ interface Raw {
   d?: CostDetail | undefined;
   sbc: number;
   special?: Partial<Record<SpecialId, number>>;
+  /** Running the company to one main strategy cost something that quarter. */
+  focus?: boolean;
 }
 function rawAt(s: Session, q: number): Raw {
   if (q < 0) return { p: pointAt(s, q), sbc: 0 };
@@ -282,7 +284,8 @@ function rawAt(s: Session, q: number): Raw {
   const i = r.income;
   const c = i.dealCharges ?? {};
   const [deal, integration, exit] = [c.deal ?? 0, c.integration ?? 0, c.exit ?? 0];
-  return { p: r.point, d: i.detail, sbc: i.sbc ?? 0, special: { restructuring: i.restructuring, deal, integration, exit, legal: i.specialCharges - deal - integration - exit, impairment: i.impairment, amortization: i.amortization ?? 0, gain: -(r.point.gain ?? 0) } };
+  const picked = s.history.slice(0, q + 1).filter((h) => h.strategy).at(-1)?.strategy;
+  return { p: r.point, d: i.detail, focus: !!picked && picked !== 'mixed', sbc: i.sbc ?? 0, special: { restructuring: i.restructuring, deal, integration, exit, legal: i.specialCharges - deal - integration - exit, impairment: i.impairment, amortization: i.amortization ?? 0, gain: -(r.point.gain ?? 0) } };
 }
 
 const ownSga = (u: PeriodPoint['units'][number]) => (u.gross ?? 0) - (u.rd ?? 0) - u.ebitda;
@@ -313,7 +316,7 @@ function piecesOf(id: LineId, r: Raw): { key: string; label: string; value: numb
         ...own,
         { key: 'corporate', label: 'Head office', value: d.corporate },
         { key: 'people', label: d.people + r.sbc >= 0 ? 'Pay and stock awards above the market' : 'Pay and stock awards below the market', value: d.people + r.sbc },
-        { key: 'programs', label: 'Programs under way', value: d.programs },
+        { key: 'programs', label: r.focus ? 'Programs, and running your main strategy' : 'Programs under way', value: d.programs },
         { key: 'leftover', label: 'Overhead left by businesses you sold', value: d.leftover },
         { key: 'cards', label: p.oneOffOpex >= 0 ? 'What your decisions cost once' : 'What your decisions saved once', value: p.oneOffOpex },
         { key: 'other', label: 'Everything else', value: rest - d.corporate - d.people - r.sbc - d.programs - d.leftover - p.oneOffOpex },

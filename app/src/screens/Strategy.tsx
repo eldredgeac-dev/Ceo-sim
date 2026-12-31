@@ -27,6 +27,8 @@ import { epsDelta, midSentence, money, pct, quarterTag } from '../../../game/for
 import { programRead } from '../../../game/forecasts';
 import { programCase, programToDate, type ProgramCase } from '../../../game/payback';
 import { ROLE_INFO, firstName } from '../../../game/execs';
+import { bestProgram, programFit, strategyNow } from '../../../game/strategy';
+import { FitTag } from '../components/MainStrategy';
 import { Fold, Icon } from '../components/bits';
 import { meter } from '../../../game/integration';
 import { IntegrationMeter } from '../components/Integration';
@@ -117,6 +119,7 @@ export function Strategy({ session, onBack, onOrders }: { session: Session; onBa
   const active = running(list);
   const past = s.initiatives.filter((a) => a.status !== 'running' || o.kill.includes(a.id));
   const free = freeSlots(s);
+  const helps = strategyNow(s) === 'mixed' ? undefined : bestProgram(strategyNow(s), list);
   const held = ownedUnits(s.state);
   const [units, setUnits] = useState<Record<string, string>>({});
   const unitFor = (d: (typeof INITIATIVES)[number]) => (d.scope === 'unit' ? (held.find((u) => u.id === units[d.id]) ?? held[0]!).id : undefined);
@@ -157,6 +160,8 @@ export function Strategy({ session, onBack, onOrders }: { session: Session; onBa
                       </>
                     ) : null}
                   </div>
+                  <FitTag session={s} read={programFit(strategyNow(s), d.id)} quiet />
+                  {d.id === helps ? <p className="small fit-most">Helps your strategy most</p> : null}
                 </div>
                 {Icon.chevron}
               </summary>
@@ -266,6 +271,7 @@ export function Strategy({ session, onBack, onOrders }: { session: Session; onBa
           return (
             <div className="panel init-panel" key={a.id} data-testid="initiative-running">
               <InitiativeProgress session={s} a={a} />
+              <FitTag session={s} read={programFit(strategyNow(s), a.defId)} quiet />
               <div className="small muted">
                 {money(cost.opex)} this quarter{cost.capex ? ` plus ${money(cost.capex)} of capex` : ''}
                 {a.scale > 1 ? '. Scaled up.' : '.'}
@@ -329,13 +335,16 @@ export function Strategy({ session, onBack, onOrders }: { session: Session; onBa
         <h2>Programs you could start</h2>
         {(['unit', 'company'] as const).map((scope) => {
           const all = menu.filter((d) => d.scope === scope);
+          // The one that would help the main strategy most is always in view.
+          const shown = all.filter((d, i) => i < MENU_TOP || d.id === helps);
+          const rest = all.filter((d) => !shown.includes(d));
           return (
             <Fragment key={scope}>
               <h3 className="menu-group">{scope === 'unit' ? 'In one business' : 'Across the company'}</h3>
-              {all.slice(0, MENU_TOP).map(row)}
-              {all.length > MENU_TOP ? (
-                <Fold title={`${all.length - MENU_TOP} more with a smaller payoff`} testid="menu-more">
-                  {all.slice(MENU_TOP).map(row)}
+              {shown.map(row)}
+              {rest.length ? (
+                <Fold title={`${rest.length} more with a smaller payoff`} testid="menu-more">
+                  {rest.map(row)}
                 </Fold>
               ) : null}
             </Fragment>
