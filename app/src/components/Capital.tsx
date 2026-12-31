@@ -4,7 +4,7 @@ import { lengthOf } from '../../../game/session';
 import { ATM_DISCOUNT, ON_PLAN, buyCase, buybackRecord, capitalSummary, cashGap, cashRead, checkText, flexLimit, flowsNow, isCapitalQuarter, restOf, sameCapital, stockValue, withFlex, yearView, type BuyCase, type CapitalCheck, type CapitalPlan, type CashRead, type FlexTo, type FlowBar, type YearView } from '../../../game/allocation';
 import { askBoard, authLeft, authText, likelyAnswer, planRoom } from '../../../game/authorization';
 import { AGENCY, agencyNote, capitalView, type AgencyNote } from '../../../game/capital';
-import { dollars, dollarsDelta, money, pct, quarterShort, quarterTag } from '../../../game/format';
+import { creditRating, dollars, dollarsDelta, money, pct, quarterShort, quarterTag } from '../../../game/format';
 import { Icon } from './bits';
 
 /** Where the year's cash comes from and where it goes. Both sides share one scale and add up to the same. */
@@ -177,11 +177,15 @@ function CapitalCheckPanel({ session: s, onOpen, onCheck }: { session: Session; 
   const own = changed(s.capitalCheck);
   const kept = !own && !!s.capitalCheck.kept;
   const amount = flowsNow(withFlex(s)).buyback;
+  const c = capitalView(s.state);
+  const debt = useMemo(() => yearView(s, s.capital).leverage, [s]);
+  const falls = debt > c.leverage && creditRating(debt) !== c.rating;
   return (
     <div className="panel capital-check" data-testid="capital-check">
       <CashHead session={s} />
       <AuthBar session={s} />
       <ValueLine session={s} brief />
+      {falls ? <p className="small loss" data-testid="check-rating">On this plan, debt likely costs you the {c.rating} rating.</p> : null}
       {own ? <p className="small" data-testid="check-change"><strong>This quarter you</strong> {checkText(s.capitalCheck, amount)}.</p> : null}
       <div className="btn-row check-row">
         <button className="btn btn-outline" aria-pressed={kept} onClick={() => onCheck({ ...ON_PLAN, kept: true })} data-testid="check-keep">
@@ -198,7 +202,7 @@ function CapitalCheckPanel({ session: s, onOpen, onCheck }: { session: Session; 
 export const changed = (c: CapitalCheck) => c.buyback !== 'plan' || !!c.pause || !!c.flex;
 
 export const cashHead = (r: Omit<CashRead, 'free' | 'spare'>): string =>
-  ({ ahead: `Cash is ${money(r.gap)} ahead of plan`, behind: `Cash is ${money(-r.gap)} behind plan`, on: r.plan === null ? 'The plan so far' : 'Cash is close to plan' })[r.read];
+  (r.read === 'on' && Math.abs(r.gap) >= 10 ? `Cash is ${money(Math.abs(r.gap))} ${r.gap > 0 ? 'ahead of' : 'behind'} plan` : ({ ahead: `Cash is ${money(r.gap)} ahead of plan`, behind: `Cash is ${money(-r.gap)} behind plan`, on: r.plan === null ? 'The plan so far' : 'Cash is close to plan' }[r.read]));
 
 /** Whether the year's cash is ahead of the plan or behind it. */
 export function CashHead({ session: s }: { session: Session }) {
@@ -355,7 +359,7 @@ export function AuthBar({ session: s, onAsk }: { session: Session; onAsk?: (next
               <span className="small">“{likely!.why}.”</span>
             </p>
             <div className="btn-row">
-              <button className="btn btn-outline" onClick={() => setOpen(false)}>Not now</button>
+              <button className="btn btn-outline" onClick={() => setOpen(false)}>Cancel</button>
               <button className="btn btn-primary" onClick={() => { onAsk(askBoard(s, ask)); setOpen(false); }} data-testid="ask-send">Ask the board</button>
             </div>
           </div>
