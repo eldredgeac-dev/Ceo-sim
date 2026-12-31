@@ -345,7 +345,10 @@ export function stockCause(actual: Session, cf: Session): RecapItem['why'] {
   if (Math.abs(priceReturn) < 0.0005) return undefined;
   const fair = Math.log(fairValuePerShare(b.valuation, STREET).perShare / fairValuePerShare(a.valuation, STREET).perShare);
   const sentimentMove = { reversion: 0, surprise: 0, noise: Math.log(1 + priceReturn) - fair, events: 0, news: 0 };
-  const parts = explainMove({ ...b, valuationBefore: a.valuation, priceReturn, sentimentMove }, STREET);
+  // A deal both runs closed isn't what the choice did: only one the other run lacks gets its own cause.
+  const { portfolio, ...rest } = b;
+  const own = a.portfolio?.length ? rest : b;
+  const parts = explainMove({ ...own, valuationBefore: a.valuation, priceReturn, sentimentMove }, STREET);
   const top = parts.filter((p) => p.cause in CAUSE_TEXT).sort((x, y) => Math.sign(priceReturn) * (y.pct - x.pct))[0]!;
   return { cause: top.cause as StockCause, most: top.pct / priceReturn >= 0.5 };
 }

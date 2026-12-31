@@ -622,6 +622,10 @@ p {
   border-bottom: 1px solid var(--row);
   font-size: 14px;
 }
+/* A long answer can't squeeze its label. */
+.impact-row > span:first-child {
+  min-width: 88px;
+}
 .track .impact-row > strong {
   flex: none;
 }

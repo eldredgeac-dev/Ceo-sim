@@ -10,7 +10,7 @@ import { CALL_CONSEQUENCES } from './promises';
 import { PEOPLE_CONSEQUENCES, PEOPLE_EVENTS } from './events3';
 import { EVENT_DEFS, ebitdaMargin, unitName, unitShort, type EventDef } from './events';
 import { add, dealCharge, shock, toRival, type Fx, type Note, type Pending } from './fx';
-import { money } from './format';
+import { an, money } from './format';
 import { rivalSpec } from './rivals';
 import type { Session } from './session';
 import { WRITE_OFF } from './integration';
@@ -327,7 +327,7 @@ export const CONSEQUENCE_CARDS: Record<string, EventDef> = {
       view({
         title: `Outage at ${unitShort(c.unitId)}`,
         subtitle: 'A main line failed.',
-        headline: `A ${unitName(c.unitId)} line fails`,
+        headline: `${an(unitName(c.unitId)) === 'an' ? 'An' : 'A'} ${unitName(c.unitId)} line fails`,
         body: `The line that skipped its maintenance shutdown seized up. Repairs take weeks. Customers want to know when they’ll get their orders.`,
         question: 'The fix',
         options: [

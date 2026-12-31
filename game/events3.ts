@@ -7,7 +7,7 @@ import { BREWING, LEFT_ALONE, troubleOf, WATCH, costText, fixCost, warningText }
 import type { ConsequenceDef } from './consequences';
 import { amt, late, opt, rivalName, setUnitAndRival, unitName, unitShort, view, type EventDef } from './events';
 import { add, later, morale, people, shock, talent, type Fx } from './fx';
-import { midSentence, money, salary, pct } from './format';
+import { an, midSentence, money, salary, pct } from './format';
 import { ROLE_INFO, UNHAPPY } from './execs';
 import { shownOvr, shownPotential } from './execs';
 import { gradeOf } from './skills';
@@ -179,7 +179,7 @@ export const PEOPLE_EVENTS: Record<string, EventDef> = {
       view({
         title: `Organizers at ${unitShort(c.unitId)}`,
         subtitle: 'A non-union plant is collecting cards.',
-        headline: `A union drive starts at a ${unitName(c.unitId)} plant`,
+        headline: `A union drive starts at ${an(unitName(c.unitId))} ${unitName(c.unitId)} plant`,
         body: `Morale is ${Math.round(wf(s).morale)}. Organizers say they have cards from more than half the floor. A union isn’t a disaster, but the first contract sets the cost base for years, and a fight leaves scars either way.`,
         question: 'Your stance',
         options: [

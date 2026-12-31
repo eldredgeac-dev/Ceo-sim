@@ -221,7 +221,7 @@ function shape(s: Session): ShapeLine[] | null {
   return [
     ...(before > 0 ? [line('Sales growth', sales(first) / before - 1, sales(last) / sales(prior) - 1, (x) => pctDelta(x))] : []),
     line('EBITDA margin', margin(first), margin(last), (x) => pct(x, 1)),
-    line('Net debt / EBITDA', end(first).netDebtToEbitda, end(last).netDebtToEbitda, (x) => multiple(x).replace('-', '−'), -1),
+    line('Net debt / EBITDA', end(first).netDebtToEbitda, end(last).netDebtToEbitda, multiple, -1),
     line('R&D pipeline', end(first).pipelineValue, end(last).pipelineValue, money),
   ];
 }

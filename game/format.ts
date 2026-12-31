@@ -50,8 +50,14 @@ export function span(quarters: number): string {
 }
 
 export function multiple(x: number): string {
-  return `${x.toFixed(1)}x`;
+  return `${x.toFixed(1).replace('-', '−').replace(/^−0\.0$/, '0.0')}x`;
 }
+
+/** Net debt against EBITDA. With more cash than debt there is no debt to measure. */
+export const debtMultiple = (x: number): string => (x < -0.05 ? 'Net cash' : multiple(x));
+
+/** "a" or "an" for the word that follows. */
+export const an = (word: string): string => (/^[aeiou]/i.test(word) ? 'an' : 'a');
 
 /** Year and quarter of a 0-based quarter index. */
 export function quarterLabel(q: number): string {

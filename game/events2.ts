@@ -5,7 +5,7 @@
  */
 import { coreUnits } from '../engine/portfolio';
 import { add, flag, later, price, shock, toRival, type Fx } from './fx';
-import { money } from './format';
+import { an, money } from './format';
 import { nameIn, possessive } from './execs';
 import { SUPPLIER_LOAD } from './integration';
 import { peerTsr, rivalSpec } from './rivals';
@@ -190,7 +190,7 @@ export const MORE_EVENTS: Record<string, EventDef> = {
         title: 'A key supplier is going under',
         subtitle: `${rivalName(s, c)} is circling it too.`,
         context: 'Deal: buy, lend or find another source',
-        headline: `The sole source of a ${unitShort(c.unitId).toLowerCase()} additive is near bankruptcy`,
+        headline: `The sole source of ${an(unitShort(c.unitId))} ${unitShort(c.unitId).toLowerCase()} additive is near bankruptcy`,
         body: `The supplier makes an additive in a third of ${unitName(c.unitId)}’s products. Its bank has pulled the credit line. You could buy it for about ${money(amt(s, 60))}, keep it alive with a loan, or qualify someone else.`,
         question: 'What to do',
         options: [
@@ -235,7 +235,7 @@ export const MORE_EVENTS: Record<string, EventDef> = {
       view({
         title: `Serious injury at ${unitShort(c.unitId)}`,
         subtitle: 'An operator was hurt on a mixing line.',
-        headline: `A worker is seriously injured at a ${unitName(c.unitId)} plant`,
+        headline: `A worker is seriously injured at ${an(unitName(c.unitId))} ${unitName(c.unitId)} plant`,
         body: `A guard was bypassed to keep a line running.${unitHealth(s, c.unitId) < 0.85 ? ' Overtime has been high since the last round of cuts.' : ''} The regulator will ask what you did about it.`,
         question: 'What to do',
         options: [
@@ -339,7 +339,7 @@ export const MORE_EVENTS: Record<string, EventDef> = {
     view: (s, c) =>
       view({
         title: 'A key patent expires',
-        subtitle: `Copies of a ${unitShort(c.unitId)} best seller are coming.`,
+        subtitle: `Copies of ${an(unitShort(c.unitId))} ${unitShort(c.unitId)} best seller are coming.`,
         headline: `The patent on ${unitName(c.unitId)}’s top formulation runs out next quarter`,
         body: `Two low-cost makers have filed to sell copies. Copies usually take a quarter of the volume within a year unless you move first.`,
         question: 'How to defend it',
@@ -931,7 +931,7 @@ export const MORE_EVENTS: Record<string, EventDef> = {
       view({
         title: 'An offer of a joint venture',
         subtitle: 'A Japanese partner wants your technology.',
-        headline: `A Japanese conglomerate proposes a ${unitShort(c.unitId).toLowerCase()} joint venture`,
+        headline: `A Japanese conglomerate proposes ${an(unitShort(c.unitId))} ${unitShort(c.unitId).toLowerCase()} joint venture`,
         body: `They bring Asian customers and plants; you bring ${unitName(c.unitId)}’s technology. They’d also simply license it, for cash now and less upside.`,
         question: 'Which deal',
         options: [

@@ -1,6 +1,6 @@
 /** Turns a played quarter into the earnings-call numbers and the "What moved the stock" story. */
 import { newsTitle } from './newsnames';
-import { PE_CAUSES, splitPrice, type PeCause, type PeDetail } from '../engine/attribution';
+import { PE_CAUSES, PE_FLOOR, splitPrice, type PeCause, type PeDetail } from '../engine/attribution';
 import type { EventKind, MacroRegime, QuarterRecord } from '../engine/types';
 import { guideRead, versus } from '../engine/street';
 import { STREET, type OwnNews, type Session } from './session';
@@ -142,6 +142,8 @@ export interface PriceView {
   /** The rivals' average return, and yours less theirs, as shown (missing in older saves). */
   rivals?: number;
   gap?: number;
+  /** Next to no earnings at one end of the quarter, so there is no P/E and no split to show. */
+  noPe: boolean;
   /** What EPS did, what the P/E did, and why. */
   story: string;
 }
@@ -258,7 +260,9 @@ export function priceView(s: Session): PriceView {
     peRows: sector ? againstRivals(rows, sector.market) : rows,
     ...(sector ? { rivals: sector.ret, gap: Math.round((ret - sector.ret) / POINT) * POINT + 0 } : {}),
   };
-  return { ...view, story: priceStory(view) };
+  // With next to no earnings a P/E says nothing, so there is no split to show.
+  const noPe = r.ttmEps < PE_FLOOR || r.ttmEpsBefore < PE_FLOOR;
+  return { ...view, noPe, story: noPe ? noPeStory(view) : priceStory(view) };
 }
 
 /** The credibility score (0–100) shown to the player. */
@@ -289,6 +293,13 @@ const PE_WHY: Record<PeBar, [up: string, down: string]> = {
 };
 /** A cause smaller than this ($ points of the stock's move) isn't worth a mention in the sentence. */
 const SAY_PTS = 0.005;
+
+/** The quarter's move when there was no P/E to speak of at one end of it. */
+export function noPeStory(v: Pick<PriceView, 'eps'>): string {
+  const [a, b] = [dollars(v.eps.before), dollars(v.eps.after)];
+  const now = v.eps.after < PE_FLOOR;
+  return `The last four quarters came to ${b} a share${a === b ? ', the same as before' : `, ${v.eps.after > v.eps.before ? 'up' : 'down'} from ${a}`}. ${now ? 'With next to no earnings, there is no P/E' : 'A quarter ago there was too little profit for a P/E'}, so the move can’t be split between the two.`;
+}
 
 /** "Up 4.1%. EPS did +1.2 of that…; the P/E did +2.9…, because the whole sector rose (+2.0)." */
 export function priceStory(v: Pick<PriceView, 'ret' | 'eps' | 'pe' | 'peRows'>): string {

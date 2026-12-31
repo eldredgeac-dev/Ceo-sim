@@ -294,15 +294,15 @@ const span = (p: Pick<Probation, 'from' | 'until'>) => `${quarterShort(p.from)} 
 export const probationText = (p: Probation): string => {
   switch (p.id) {
     case 'eps':
-      return `Earn at least ${dollars(p.aim)} a share across ${span(p)}`;
+      return p.aim <= -0.005 ? `Lose no more than ${dollars(-p.aim)} a share across ${span(p)}` : `Earn at least ${dollars(Math.max(0, p.aim))} a share across ${span(p)}`;
     case 'sales':
       return p.aim < 0 ? `Lose no more than ${pct(-p.aim, 1)} of last year’s sales across ${span(p)}` : `Grow sales at least ${pct(p.aim, 1)} on a year ago across ${span(p)}`;
     case 'margin':
-      return `Run an operating margin of at least ${pct(p.aim, 1)} across ${span(p)}`;
+      return p.aim <= -0.0005 ? `Keep the operating loss under ${pct(-p.aim, 1)} of sales across ${span(p)}` : `Run an operating margin of at least ${pct(Math.max(0, p.aim), 1)} across ${span(p)}`;
     case 'debt':
       return `Get net debt down to ${p.aim.toFixed(1)} times EBITDA by the end of ${quarterShort(p.until)}`;
     case 'cash':
-      return `Bring in at least ${money(p.aim)} of free cash flow across ${span(p)}`;
+      return p.aim <= -0.5 ? `Spend no more than ${money(-p.aim)} beyond what the business brings in across ${span(p)}` : `Bring in at least ${money(Math.max(0, p.aim))} of free cash flow across ${span(p)}`;
   }
 };
 

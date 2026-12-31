@@ -96,7 +96,7 @@ export function Board({ session, onStay, onTake, onRetire, onReview }: { session
           {board.sold
             ? `Your holders get ${dollars(s.sold!.price)} a share, ${pct(Math.abs(s.sold!.price / before - 1), 0)} ${s.sold!.price >= before ? 'above' : 'below'} the price before the bid${s.sold!.willing ? '' : ', and they sold against your advice'}. Your job here is over.${offers.length ? ` ${calling} ${offers.length > 1 ? 'want' : 'wants'} you next.` : ' Nobody is offering you another company, so your career ends here.'}`
             : board.fired
-            ? `${ticker} ended your contract${board.left > 0 ? ` ${span(board.left)} early` : ''}. You keep the ${Math.round(100 * served(s))}% of your stock you had earned. Being fired takes 10 points off your career score.${offers.length ? ` You can start somewhere else${wait ? ` in the new year, after ${wait === 1 ? 'a quarter' : `${wait} quarters`} out of work` : ''}.` : ' Nobody is calling.'}`
+            ? `${s.state.config.name} ended your contract${board.left > 0 ? ` ${span(board.left)} early` : ''}. You keep the ${Math.round(100 * served(s))}% of your stock you had earned. Being fired takes 10 points off your career score.${offers.length ? ` You can start somewhere else${wait ? ` in the new year, after ${wait === 1 ? 'a quarter' : `${wait} quarters`} out of work` : ''}.` : ' Nobody is calling.'}`
             : out
             ? `${board.stage === 'probation' ? 'You are on probation' : `The board’s confidence is ${board.confidence}, and a new contract takes ${RENEW_BAR}`}, so ${ticker} wants someone else. The stock you were granted is still yours.`
             : due

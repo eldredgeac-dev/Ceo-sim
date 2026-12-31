@@ -1,7 +1,7 @@
 import type { Session } from '../../../game/session';
 import { RANGES, fcfMargin, kpiFlags, rdProjects, ttmOf, type Kpi, type KpiFlag, type MetricId } from '../../../game/kpis';
 import { rdFlagContext } from '../../../game/cards';
-import { money, multiple, pct, pctDelta, quarterTag } from '../../../game/format';
+import { debtMultiple, money, multiple, pct, pctDelta, quarterTag } from '../../../game/format';
 
 /** An 8-quarter trend line. */
 function Sparkline({ values, tone }: { values: number[]; tone: string }) {
@@ -61,7 +61,7 @@ const METRICS: Metric[] = [
     value: (k) => money(k.fcf),
     sub: (_k, all) => (all.length >= 4 ? `${pct(ttmFcf(all, all.length - 1), 1)} of revenue over the year · range ${range(RANGES.fcfMargin)}` : `Range ${range(RANGES.fcfMargin)} of revenue`),
   },
-  { id: 'leverage', label: 'Net debt / EBITDA', series: (k) => k.leverage, value: (k) => multiple(k.leverage), sub: () => 'Industrial range 1.0–2.8x' },
+  { id: 'leverage', label: 'Net debt / EBITDA', series: (k) => k.leverage, value: (k) => debtMultiple(k.leverage), sub: () => 'Industrial range 1.0–2.8x' },
   // People (M3)
   { id: 'morale', label: 'Morale', series: (k) => k.morale ?? 0, value: (k) => `${Math.round(k.morale ?? 0)}`, sub: () => 'Company, 0–100. Below 50, people start looking.' },
   {

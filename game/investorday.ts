@@ -343,7 +343,7 @@ export function dayValue(metric: DayMetric, x: number, start: number, years: num
     case 'eps':
       return dollars(x);
     case 'leverage':
-      return multiple(x).replace('-', '−');
+      return multiple(x);
     case 'fcf':
       return pct(x);
     default:

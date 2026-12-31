@@ -163,6 +163,8 @@ export const strain = (wf: Workforce): number => (wf.plan.culture < 0 ? 0.5 : 0)
 
 /** Headcount the business needs now (it scales with volume, not price). */
 export const headcountOf = (state: CompanyState): number => BASE_HEADCOUNT * (volumeOf(state) / startVolume);
+/** The headcount to show: the last reported quarter's, as on the scoreboard. */
+export const headcountNow = (s: { state: CompanyState; people: readonly { headcount: number }[] }): number => s.people.at(-1)?.headcount ?? headcountOf(s.state);
 
 /** How much of a change in productivity shows up in volume, and in gross margin. */
 const VOLUME_PULL = 0.41;

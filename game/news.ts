@@ -317,7 +317,7 @@ export function briefingNews(s: Session): NewsLine[] {
   for (const m of moments) push(0.3, { tag: 'Strategy', text: `${m.name}: ${m.text}`, tone: m.tone });
   for (const a of s.initiatives)
     for (const e of a.log)
-      if (e.quarter === s.quarter - 1 && !(isVenture(a.defId) && moments.some((m) => m.text === e.text)) && !/^(Started|Scaled up)/.test(e.text)) push(e.tone === 'bad' ? 1.5 : 4.05, { tag: 'Strategy', text: `${isVenture(a.defId) ? initiativeDef(a.defId).name : initiativeTitle(a)}: ${e.text}`, tone: e.tone });
+      if (e.quarter === s.quarter - 1 && !(isVenture(a.defId) && moments.some((m) => m.text === e.text)) && !/^(Started|Scaled up)/.test(e.text)) push(e.tone === 'bad' ? 1.5 : 4.05, { tag: 'Strategy', text: `${isVenture(a.defId) ? initiativeDef(a.defId).name : initiativeTitle(a).replace(': ', ' in ')}: ${e.text}`, tone: e.tone });
   const seats = ROLES.map((r) => s.team.seats[r]);
   for (const n of s.team.news) if (n.quarter === s.quarter && n.kind !== 'hired' && n.kind !== 'fired') push(1, { tag: 'Team', text: n.kind === 'stayed' || n.bench ? `${n.text}.` : n.unitId ? `${n.text}. Their deputy, ${s.team.presidents?.[n.unitId]?.name ?? 'the next in line'}, steps up.` : `${n.text}. An acting ${ROLE_INFO[n.role].title} covers until you hire.`, tone: n.kind === 'stayed' ? 'good' : 'bad' });
   for (const e of seats) {

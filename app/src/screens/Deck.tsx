@@ -300,14 +300,16 @@ function Trend({ title, bars, report }: { title: string; bars: Highlights['trend
 
 /** The year so far against the full-year guide. */
 function Guide({ g }: { g: GuideTrack }) {
+  // A losing quarter can't be a piece of the bar, so the quarters go under it.
+  const lost = g.quarters.some((x) => x.lost);
   return (
     <section className="year-guide" aria-label="Against your full-year guidance" data-testid="deck-guide">
       <h2>Your full-year EPS guide</h2>
       <p className="guide-sofar num">
-        <strong>{g.soFar}</strong> so far <span>of {g.guide}</span>
+        <strong>{g.soFar}</strong> {g.done ? 'for the year' : 'so far'} <span>{g.done ? 'against' : 'of'} {g.guide}</span>
       </p>
       <div className="guide-bar">
-        {g.quarters.map((x) => {
+        {lost ? g.share > 0 && <i style={{ width: `${Math.min(100, 100 * g.share)}%` }} /> : g.quarters.map((x) => {
           const pctW = Math.max(0, Math.min(100, 100 * x.share));
           if (pctW <= 0) return null;
           return (
@@ -317,6 +319,7 @@ function Guide({ g }: { g: GuideTrack }) {
           );
         })}
       </div>
+      {lost ? <p className="small muted" data-testid="guide-quarters">{g.quarters.map((x) => `${x.label} ${x.eps}`).join(', ')}</p> : null}
       <p>
         {g.verdict ? <b className={g.tone}>{g.verdict} </b> : null}
         {g.text}
@@ -632,7 +635,7 @@ function EarningsBridge({ v }: { v: EarningsSlide }) {
         {v.rows.map((r, i) => [
           i === 0 || notYou(r) !== notYou(v.rows[i - 1]!) ? (
             <h2 className="earn-group" key={`${r.id}-head`}>
-              {notYou(r) ? 'Not you' : 'Your choices'}
+              {notYou(r) ? 'Not you' : 'Your choices, change since last year'}
             </h2>
           ) : null,
           r.inside?.length ? (

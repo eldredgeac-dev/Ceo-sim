@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import { PE_FLOOR } from '../../../engine/attribution';
 import type { Session } from '../../../game/session';
 import type { DeckData } from '../../../game/deck';
 import { coverageView, firmOf, isUpgrade } from '../../../game/analysts';
@@ -138,6 +139,7 @@ export function Reaction({ session: s, deck, skipped, onSlides, onChoices, onNex
             {dollars(r.price)}
           </h1>
           <MarketCap session={s} />
+          {v.noPe ? null : (
           <div className="price-split" data-testid="price-split">
             <div>
               <span>EPS did this</span>
@@ -158,6 +160,7 @@ export function Reaction({ session: s, deck, skipped, onSlides, onChoices, onNex
               </small>
             </div>
           </div>
+          )}
           <p className="small" data-testid="move-story">
             {v.story}
           </p>
@@ -174,19 +177,19 @@ export function Reaction({ session: s, deck, skipped, onSlides, onChoices, onNex
           <Fold title="Why your market cap changed" note="This quarter" testid="cap-fold">
             <CapWhy session={s} from={s.quarter - 1} start="A quarter ago" />
           </Fold>
-          <Fold title="What moved the P/E" testid="stock-more">
+          <Fold title={v.noPe ? 'What moved the stock' : 'What moved the P/E'} testid="stock-more">
             <StackedFall
               testid="move"
               part="pe"
-              rows={v.peRows.map((x) => ({
+              rows={[...(v.noPe && Math.abs(v.eps.pts) >= 0.0005 ? [{ id: 'eps', label: 'Earnings', value: v.eps.pts, detail: <p className="small muted">The part of the change in EPS above {dollars(PE_FLOOR)} a share.</p> }] : []), ...v.peRows.map((x) => ({
                 id: x.id,
                 label: x.label,
                 value: x.pts,
                 notYou: x.notYou,
                 detail: x.details.length ? <PathTable lines={x.details.map((d) => ({ id: d.cause, label: d.label, value: d.pts }))} fmt={points} /> : <p className="small muted">{x.note ?? 'No change this quarter.'}</p>,
-              }))}
+              }))]}
               delta={points}
-              total={{ label: 'P/E change, in points', value: v.pe.pts }}
+              total={v.noPe ? { label: 'Stock change, in points', value: v.ret } : { label: 'P/E change, in points', value: v.pe.pts }}
             />
             {trust ? (
               <div className="trust-block">
@@ -206,6 +209,11 @@ export function Reaction({ session: s, deck, skipped, onSlides, onChoices, onNex
             <>
               <h2>Your P/E against your rivals’</h2>
               <PeBars v={val} />
+              {!v.noPe && val.you.pe !== null && val.you.pe.toFixed(1) !== v.pe.after.toFixed(1) ? (
+                <p className="small muted" data-testid="pe-restated">
+                  Your {val.you.pe.toFixed(1)}x here counts only what you own now, for a full year. The {v.pe.after.toFixed(1)} above uses the earnings you reported.
+                </p>
+              ) : null}
               <p className="small" data-testid="pe-against">
                 {val.story}
               </p>
