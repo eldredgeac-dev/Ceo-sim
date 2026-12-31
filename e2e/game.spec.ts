@@ -494,7 +494,7 @@ test('the briefing leads with three headlines, and the chart draws the rivals’
   await expect(page.getByTestId('headline').nth(1)).toContainText('Rivals');
   await expect(page.getByTestId('headline').nth(2)).toContainText('Sector');
   await expect(page.getByTestId('price-chart').locator('[data-line="rivals"]')).toHaveCount(1);
-  await expect(page.locator('.legend').getByText('Rivals’ average')).toBeVisible();
+  await expect(page.locator('.legend').getByText('Rivals’ average', { exact: true })).toBeVisible();
 });
 
 test('the Street tab shows the peer group and what the rivals did', async ({ page }) => {
@@ -1062,4 +1062,43 @@ test('the job on offer: a story, three groups, another company on request, and t
   await expect(page.getByTestId('offer')).toHaveAttribute('data-story', story!);
   await page.getByTestId('accept-job').click();
   await expect(page.getByTestId('welcome')).toContainText('first day as CEO');
+});
+
+test('market cap, total return and your rank agree on every screen', async ({ page }) => {
+  await start(page);
+  await playQuarter(page);
+  const text = async (id: string) => (await page.getByTestId(id).first().textContent())!.trim();
+  const cap = await text('market-cap');
+  expect(cap).toMatch(/^\$\d+\.\dB$|^\$\d+M$/);
+  const shows = page.getByRole('group', { name: 'Chart shows' });
+  await shows.getByRole('button', { name: 'Market cap' }).click();
+  await expect(page.getByTestId('price-tag')).toHaveText(cap);
+  await expect(page.getByTestId('price-chart').locator('polyline')).toHaveCount(4);
+  await page.getByRole('button', { name: 'Tenure' }).click();
+  await expect(page.getByTestId('chart-result')).toContainText(await text('cap-tenure'));
+  await shows.getByRole('button', { name: 'Total return' }).click();
+  const total = await text('price-tag');
+  await page.getByRole('navigation', { name: 'Sections' }).getByRole('button', { name: 'Street' }).click();
+  await expect(page.getByTestId('market-cap')).toHaveText(cap);
+  const me = page.locator('[data-testid="rank-row"][data-id="you"]');
+  for (const span of ['Since you took over', 'This year']) {
+    await page.getByRole('group', { name: 'Rank over' }).getByRole('button', { name: span }).click();
+    await expect(me.getByTestId('rank-cap')).toHaveText(cap);
+    await expect(me.getByTestId('rank-return')).toHaveText(total);
+    await expect(page.getByTestId('split-total')).toHaveText(total);
+  }
+  await page.getByTestId('cap-fold').locator('> summary').click();
+  await expect(page.getByTestId('cap-why-to')).toHaveText(cap);
+  const parts = await page.getByTestId('cap-why-row').evaluateAll((rows) => rows.reduce((a, r) => a + Number(r.getAttribute('data-value')), 0));
+  const change = (await text('cap-why-total')).replace('−', '-').replace(/[$,M+]/g, '');
+  expect(parts).toBe(Number(change));
+  // The page after the next results ranks you as the Street tab does.
+  await page.getByRole('navigation', { name: 'Sections' }).getByRole('button', { name: 'Briefing' }).click();
+  await page.getByTestId('close-quarter').click();
+  await page.getByTestId('deck-skip').click();
+  const [note, after] = [await text('rank-note'), await text('market-cap')];
+  await page.getByTestId('next-quarter').click();
+  await page.getByRole('navigation', { name: 'Sections' }).getByRole('button', { name: 'Street' }).click();
+  expect(note).toContain(await text('rank-line'));
+  await expect(page.getByTestId('market-cap')).toHaveText(after);
 });

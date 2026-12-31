@@ -14,6 +14,7 @@ import { OPENING_BONDS } from './capital';
 import { hashOf, inheritedTeam, ROLES, type Exec, type Role, type Team } from './execs';
 import { money, pct, pctDelta, span } from './format';
 import type { Stage } from './board';
+import { builtSince } from './investors';
 import { lengthOf } from './length';
 import { originFor, parLeft, type Origin } from './origins';
 import { inheritedPresidents } from './presidents';
@@ -47,6 +48,8 @@ export interface Job {
   /** What $1 with you became, and with the rivals. */
   you: number;
   peers: number;
+  /** The same for market cap growth, with stock issued, buybacks and spin-offs set aside (missing in jobs finished before it was kept). */
+  built?: { you: number; peers: number };
   /** Points a year the company itself was expected to add (the first job only). */
   par?: number;
   end: JobEnd;
@@ -115,6 +118,20 @@ export function careerReturn(s: Session): { you: number; peers: number; edge: nu
   const here = 100 * parLeft(s.start?.origin, 0, s.quarter);
   const allowed = (jobs.reduce((a, j) => a + (j.par ?? 0) * j.quarters, 0) + here * Math.max(4, s.quarter)) / Math.max(4, quarters);
   return { you, peers, edge: edgeOf(you, peers, quarters) - allowed, quarters, allowed };
+}
+
+/**
+ * How fast market cap grew against the rivals over the whole career, points a year. Only growth counts, so a big company earns nothing;
+ * stock issued, buybacks and spin-offs are set aside (investors.ts), and the starting company's allowance comes off as it does above.
+ */
+export function careerGrowth(s: Session): { you: number; peers: number; edge: number } {
+  // A job finished before growth was kept counts at its return: the two differ only by dividends.
+  const jobs = (s.career?.jobs ?? []).map((j) => j.built ?? j);
+  const here = builtSince(s);
+  const you = jobs.reduce((a, j) => a * j.you, 1) * here.you;
+  const peers = jobs.reduce((a, j) => a * j.peers, 1) * here.peers;
+  const { quarters, allowed } = careerReturn(s);
+  return { you, peers, edge: edgeOf(you, peers, quarters) - allowed };
 }
 
 /** What other boards think of you, 0 to 100. */
@@ -276,6 +293,7 @@ function jobOf(s: Session, end: JobEnd): Job {
     quarters: s.quarter,
     you: yours(s, 0),
     peers: theirs(s, 0),
+    built: builtSince(s),
     ...(s.start?.origin ? { par: 100 * parLeft(s.start.origin, 0, s.quarter) } : {}),
     end,
     ...(best && best.value > 0.005 ? { best: { title: best.title, value: best.value } } : {}),
@@ -320,7 +338,7 @@ export function handOver(state: CompanyState): CompanyState {
 const asRival = (id: string, state0: CompanyState, last?: RivalState['last']): RivalState => {
   // A rival's debt all floats (rivals.ts), so its bonds go into the pile.
   const { bonds: _bonds, ...state } = handOver(state0);
-  return { id, state, prices: [state.street.price], tsrUnits: [1], moves: [], ...(last ? { last } : {}), startEps: ttmAdjustedEps(state) };
+  return { id, state, prices: [state.street.price], tsrUnits: [1], shares: [state.sharesOutstanding], moves: [], ...(last ? { last } : {}), startEps: ttmAdjustedEps(state) };
 };
 
 /** Someone who would leave with you: your most loyal executive, if anyone is. */
@@ -417,13 +435,15 @@ const TITLES: [number, string][] = [
 export function careerView(s: Session): CareerView {
   const c = s.career!;
   const r = careerReturn(s);
+  const g = careerGrowth(s);
   const judged = judgedOf(s);
   const hits = c.hits + judged.filter((t) => t.hit).length;
   const misses = c.misses + judged.filter((t) => !t.hit).length;
   const trust = Math.round(100 * s.state.street.credibility);
   const pts = (x: number, lo: number, hi: number) => Math.round(clamp(x, lo, hi));
   const lines: BoardLine[] = [
-    { label: 'Return against your rivals', text: `${signedTenths(r.edge)} points a year${Math.abs(r.allowed) >= 0.05 ? `, after taking off ${signedTenths(r.allowed)} for the company you started at` : ''}`, points: pts(2.5 * r.edge, -40, 36) },
+    { label: 'Total return against your rivals', text: `${signedTenths(r.edge)} points a year${Math.abs(r.allowed) >= 0.05 ? `, after taking off ${signedTenths(r.allowed)} for the company you started at` : ''}`, points: pts(2 * r.edge, -32, 29) },
+    { label: 'Market cap growth against your rivals', text: `${signedTenths(g.edge)} points a year, not counting stock issued, buybacks or spin-offs`, points: pts(0.5 * g.edge, -8, 7) },
     { label: 'Contracts', text: [c.renewed || !(c.fired || c.quit) ? `${c.renewed} renewed` : '', c.fired ? `let go ${times(c.fired)}` : '', c.quit ? `walked out ${times(c.quit)}` : ''].filter(Boolean).join(', '), points: pts(4 * c.renewed - 10 * c.fired - 3 * c.quit, -20, 8) },
     { label: 'Promises to investors', text: hits + misses ? `${hits} of ${hits + misses} kept` : 'None judged', points: pts(2 * (hits - misses), -6, 6) },
     { label: 'The Street’s trust', text: `Credibility ${trust} of 100`, points: pts(0.2 * (trust - 60), -8, 8) },

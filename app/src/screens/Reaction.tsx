@@ -12,6 +12,7 @@ import { valuationView } from '../../../game/valuation';
 import { guideResultText } from '../../../game/yearguide';
 import { GoalTable, Meter, Points } from '../components/BoardBits';
 import { CredibilityCauses } from '../components/Credibility';
+import { CapWhy, MarketCap, RankNote } from '../components/Investors';
 import { PathTable, StackedFall } from '../components/StackedFall';
 import { PeBars } from '../components/Valuation';
 import { Fold, Header, Icon, Voice } from '../components/bits';
@@ -133,6 +134,7 @@ export function Reaction({ session: s, deck, skipped, onSlides, onChoices, onNex
             {flat ? '' : 'to '}
             {dollars(r.price)}
           </h1>
+          <MarketCap session={s} />
           <div className="price-split" data-testid="price-split">
             <div>
               <span>EPS did this</span>
@@ -166,6 +168,9 @@ export function Reaction({ session: s, deck, skipped, onSlides, onChoices, onNex
               {guideResultText(year)}
             </p>
           ) : null}
+          <Fold title="Why your market cap changed" note="This quarter" testid="cap-fold">
+            <CapWhy session={s} from={s.quarter - 1} start="A quarter ago" />
+          </Fold>
           <Fold title="What moved the P/E" testid="stock-more">
             <StackedFall
               testid="move"
@@ -193,6 +198,7 @@ export function Reaction({ session: s, deck, skipped, onSlides, onChoices, onNex
           </Fold>
         </section>
         <section className="react-part" aria-label="Against your rivals">
+          <RankNote session={s} />
           {val ? (
             <>
               <h2>Your P/E against your rivals’</h2>

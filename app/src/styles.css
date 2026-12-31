@@ -132,12 +132,6 @@ p {
   flex-direction: column;
   gap: 2px;
 }
-.price-row {
-  display: flex;
-  align-items: baseline;
-  gap: 12px;
-  flex-wrap: wrap;
-}
 .price {
   font-size: 56px;
   font-weight: 800;
@@ -154,6 +148,82 @@ p {
 }
 .loss {
   color: var(--loss);
+}
+.price-pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 14px;
+}
+.price-pair .price {
+  font-size: 46px;
+}
+.price-pair .change,
+.cap-changes {
+  margin-top: 4px;
+  font-size: 13.5px;
+}
+.cap-now {
+  font-size: 34px;
+  font-weight: 800;
+  font-stretch: 75%;
+  letter-spacing: -0.5px;
+  line-height: 46px;
+}
+.cap-changes {
+  display: grid;
+  gap: 2px;
+  color: var(--muted);
+}
+.page .cap-line {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 14px;
+  margin: 0;
+  font-size: 15px;
+  color: var(--muted);
+}
+.cap-line strong {
+  color: var(--ink);
+}
+.rank {
+  display: grid;
+  gap: 10px;
+  margin-top: 8px;
+}
+.rank > :is(h2, h3, p) {
+  margin: 0;
+}
+.rank > h3 {
+  margin-top: 8px;
+}
+.rank-span {
+  grid-template-columns: 1fr 1fr;
+}
+.rank-table small {
+  display: block;
+  font-size: 12px;
+  color: var(--muted);
+}
+.rank-table th {
+  vertical-align: bottom;
+  padding-left: 6px;
+}
+.rank-table td {
+  vertical-align: top;
+  padding-left: 6px;
+}
+.rank-table td:first-child,
+.rank-table th:first-child {
+  padding-left: 0;
+}
+.rank-table .me td {
+  font-weight: 700;
+}
+.rank-table .me small {
+  font-weight: 600;
+}
+.measures {
+  margin-bottom: 4px;
 }
 .chart-panel {
   margin-top: 10px;

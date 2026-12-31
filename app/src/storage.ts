@@ -3,6 +3,7 @@
  * nothing at all, where storage is blocked: the game still plays, it just can't resume.
  */
 import { deserialize, serialize, type Session } from '../../game/session';
+import { withShareHistory } from '../../game/investors';
 
 const DB = 'the-street';
 const STORE = 'saves';
@@ -32,7 +33,13 @@ async function idb<T>(mode: IDBTransactionMode, run: (s: IDBObjectStore) => IDBR
   }
 }
 
+/** The saved game, brought up to date. */
 export async function loadGame(): Promise<Session | null> {
+  const s = await read();
+  return s && withShareHistory(s);
+}
+
+async function read(): Promise<Session | null> {
   try {
     const json = await idb<string | undefined>('readonly', (s) => s.get(KEY));
     if (json) return deserialize(json);

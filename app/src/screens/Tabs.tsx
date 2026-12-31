@@ -7,10 +7,11 @@ import { STREET, lengthOf, isPlanQuarter, planCalls, rivalMoves, tenureTsr } fro
 import { equityPosition, headcountOf, planSummary } from '../../../game/workforce';
 import { agencyNote, capitalView } from '../../../game/capital';
 import { capitalSummary, yearView } from '../../../game/allocation';
+import { MarketCap, RankTable } from '../components/Investors';
 import { TalentNote } from '../components/Talent';
 import { Agency, BuybackScore } from '../components/Capital';
 import { ttmOf } from '../../../game/kpis';
-import { rivalSpec, rivalTsr } from '../../../game/rivals';
+import { rivalSpec } from '../../../game/rivals';
 import { moveText } from '../../../game/news';
 import { ANALYSTS } from '../../../game/people';
 import { dollars, grade, money, multiple, pct, pctDelta, quarterLabel, quarterTag } from '../../../game/format';
@@ -256,8 +257,10 @@ export function StreetTab({ session }: { session: Session }) {
       <div className="page">
         <h1>
           {s.state.config.ticker} at {dollars(s.state.street.price)}
-          {s.quarter ? <span className="h1-note">{t.annualized ? `${pctDelta(t.player)} a year with you, rivals ${pctDelta(t.peers)}` : `${pctDelta(t.player)} with you, rivals ${pctDelta(t.peers)}`}</span> : null}
+          {s.quarter ? <span className="h1-note">{t.annualized ? `Total return ${pctDelta(t.player)} a year with you, rivals’ average ${pctDelta(t.peers)}` : `Total return ${pctDelta(t.player)} with you, rivals’ average ${pctDelta(t.peers)}`}</span> : null}
         </h1>
+        <MarketCap session={s} />
+        <RankTable session={s} />
         <Valuation session={s} />
         {coverage ? (
           <Fold title="What analysts say" note={`${coverage.counts.Buy} Buy, ${coverage.counts.Hold} Hold, ${coverage.counts.Sell} Sell`} value={`$${Math.round(coverage.target)}`} testid="analysts-fold">
@@ -276,8 +279,8 @@ export function StreetTab({ session }: { session: Session }) {
               {credScore(s.state.street.credibility)} of 100 ({grade(s.state.street.credibility)})
             </span>
           </Row>
-          <Row label={t.annualized ? 'Your TSR, per year' : 'Your TSR so far'}>{s.quarter ? pctDelta(t.player) : '—'}</Row>
-          <Row label={t.annualized ? 'Peers, per year' : 'Peers so far'}>{s.quarter ? pctDelta(t.peers) : '—'}</Row>
+          <Row label={t.annualized ? 'Your total return, a year' : 'Your total return so far'}>{s.quarter ? pctDelta(t.player) : '—'}</Row>
+          <Row label={t.annualized ? 'Rivals’ average, a year' : 'Rivals’ average so far'}>{s.quarter ? pctDelta(t.peers) : '—'}</Row>
         </div>
         <p className="small muted">Street multiples range {STREET.regimeMultiple.recession}x to {STREET.regimeMultiple.expansion}x EBITDA over the cycle, before growth, leverage and credibility.</p>
         </Fold>
@@ -292,7 +295,6 @@ export function StreetTab({ session }: { session: Session }) {
                 <th>Company</th>
                 <th>Price</th>
                 <th>Last qtr</th>
-                <th>{t.annualized ? 'TSR/yr' : 'TSR'}</th>
               </tr>
             </thead>
             <tbody>
@@ -302,11 +304,8 @@ export function StreetTab({ session }: { session: Session }) {
                 </td>
                 <td>{dollars(s.state.street.price)}</td>
                 <td className={(s.records.at(-1)?.priceReturn ?? 0) >= 0 ? 'gain' : 'loss'}>{s.quarter ? pctDelta(s.records.at(-1)!.priceReturn) : '—'}</td>
-                <td>{s.quarter ? pctDelta(t.player) : '—'}</td>
               </tr>
               {s.rivals.map((r) => {
-                const m = rivalTsr(r, s.quarter);
-                const tsr = t.annualized ? Math.pow(m, 1 / t.years) - 1 : m - 1;
                 const ret = r.last?.priceReturn ?? 0;
                 return (
                   <tr key={r.id}>
@@ -316,7 +315,6 @@ export function StreetTab({ session }: { session: Session }) {
                     </td>
                     <td>{dollars(r.state.street.price)}</td>
                     <td className={ret >= 0 ? 'gain' : 'loss'}>{s.quarter ? pctDelta(ret) : '—'}</td>
-                    <td>{s.quarter ? pctDelta(tsr) : '—'}</td>
                   </tr>
                 );
               })}

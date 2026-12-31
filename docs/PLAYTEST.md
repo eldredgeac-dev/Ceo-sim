@@ -3,6 +3,24 @@
 Newest first. Alex's words stay as he said them; the fix list under them is Claude's reading.
 Tick an item when it's merged, with the PR number. Don't delete old entries.
 
+## 2026-12-31: market cap and an industry ranking
+
+> Add a tracker for market cap, and make it one of the ranking determinations. It shouldn't just be stock price return, but total return to investors and the market cap of the company.
+
+- [x] Market cap beside the share price, with its change since last quarter and since I took over.
+- [x] The stock chart switches between share price, total return and market cap, with the rivals on each.
+- [x] Total return to investors is the main measure, split into price and dividends.
+- [x] An industry ranking on the Street tab, and one line of it on the reaction page.
+- [x] Why market cap changed: share price, shares issued, shares bought back, with spin-offs shown fairly.
+- [x] Both count in the career score: total return most, market cap growth against rivals a smaller part.
+      Over 120 ten-year careers each, the average score stays 49.8 for careful play and goes from 31.3 to 31.0 for autopilot.
+
+Found by the fresh critic while checking these screens (there before, not Alex):
+- [ ] Reaction page: "what your choices added, 4.2% less value" contradicts itself.
+- [ ] Briefing: an Investor Day target already beaten today (85%, target 75%) can say "Could go either way" with no reason.
+- [ ] Briefing, unfolded: the left column ends early and leaves a gap.
+- [ ] Street tab: "Why you trade where you do +2.0" doesn't say it is against the rivals.
+
 ## 2026-12-30: rivals should feel a slump too
 
 > Make rivals feel a market slump as much as my own company does, to bring the link between careful play's and autopilot's results from 0.73 toward 0.6, and bring big-debt firings back to about 15%.

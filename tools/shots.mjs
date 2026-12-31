@@ -179,6 +179,10 @@ try {
     }
     await results(false); // Year 2, Q2: a game with some history
     await snap('briefing');
+    for (const [name, label] of [['chart-return', 'Total return'], ['chart-cap', 'Market cap']]) {
+      await page.getByRole('group', { name: 'Chart shows' }).getByRole('button', { name: label }).click();
+      await snap(name);
+    }
     await unfold('markets-fold');
     await tap('markets-open');
     await snap('markets-year2');
@@ -197,6 +201,11 @@ try {
     for (const t of ['Decisions', 'Company', 'Street', 'Team']) {
       await tab(t);
       await snap(t.toLowerCase());
+      if (t !== 'Street') continue;
+      await page.getByRole('group', { name: 'Rank over' }).getByRole('button').first().click();
+      await unfold('cap-fold');
+      await page.getByTestId('cap-why-row').nth(1).click();
+      await snap('street-year');
     }
     await tab('Briefing');
     await results(true);
