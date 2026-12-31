@@ -18,14 +18,14 @@ Tick an item when it's merged, with the PR number. Don't delete old entries.
 >
 > Use a fresh-critic review on the new screens. Leave out the ethical gray zone and CEO skills.
 
-- [x] Someone shows up for a reason, with a "How exposed are you?" meter: the top reasons and what would lower each. (PR #NN)
-- [x] Five funds with different styles, demands from my numbers, two to four quarters, and a vote if they aren't satisfied. (PR #NN)
-- [x] The vote: rough odds, the big holders' views, and seats, confidence and my job at stake. (PR #NN)
-- [x] Takeover bids: negotiate, reject, find a friendlier buyer or accept. A good price turned down is judged a year later. (PR #NN)
-- [x] The CFO, General Counsel and a group president weigh in, and often disagree. (PR #NN)
-- [x] One at a time, no extra decision, no new tab. Briefing, reaction page and one slide. (PR #NN)
-- [x] Fair: none in the first year, and no single answer is best. (PR #NN)
-- [x] Tested and reported: GAME_DESIGN.md §16. (PR #NN)
+- [x] Someone shows up for a reason, with a "How exposed are you?" meter: the top reasons and what would lower each. (PR #61)
+- [x] Five funds with different styles, demands from my numbers, two to four quarters, and a vote if they aren't satisfied. (PR #61)
+- [x] The vote: rough odds, the big holders' views, and seats, confidence and my job at stake. (PR #61)
+- [x] Takeover bids: negotiate, reject, find a friendlier buyer or accept. A good price turned down is judged a year later. (PR #61)
+- [x] The CFO, General Counsel and a group president weigh in, and often disagree. (PR #61)
+- [x] One at a time, no extra decision, no new tab. Briefing, reaction page and one slide. (PR #61)
+- [x] Fair: none in the first year, and no single answer is best. (PR #61)
+- [x] Tested and reported: GAME_DESIGN.md §16. (PR #61)
 
 ## 2026-12-31: market cap and an industry ranking
 

@@ -1339,10 +1339,27 @@ story: firings hardly moved, and the company mattered more.
 
 `npm run campaigns` plays 100 ten-year careers each for careful play and autopilot, then replays every campaign careful play met with each answer.
 
-@@NUMBERS@@
+| Per ten-year career | Careful play | Autopilot |
+|---|---|---|
+| Campaigns | 1.6 (none in 8% of careers, one or two in 81%) | 1.8 (one or two in 72%) |
+| Fired, before → now (same 100 careers) | 0.65 → 0.68 | 1.48 → 1.50 |
+| Career score, before → now | 55.0 → 53.6 | 31.5 → 32.3 |
 
-**Left.** The two answers "ask for more" and "find another" come out behind on average, inside a wide margin (36 bids). Autopilot is let go more often than before, as the brief wanted
-real stakes. Judging each activist scores no better than always offering part: a bot that follows its team is not a sharp player.
+The least exposed third of all careers meet 1.3 campaigns in ten years, the middle 1.75, the most exposed 2.1. About a quarter of campaigns are bids.
+
+| Answer to every activist (121 campaigns) | Career score | Fired | Answer to every bid (36 bids) | Career score | Fired |
+|---|---|---|---|---|---|
+| Always settle | 51.0 | 0.79 | Always sell | 54.7 | 0.58 |
+| Always offer part | 52.6 | 0.76 | Ask for more, then sell | 51.1 | 0.61 |
+| Always fight | 49.5 | 0.86 | Find another, then sell | 49.4 | 0.64 |
+| Never answer | 51.2 | 0.80 | Always say no | 52.9 | 0.69 |
+| Judge each one | 51.7 | 0.75 | Judge each one | 56.1 | 0.61 |
+
+No fixed answer is best or tied for best in more than 38% of campaigns. The gaps have a margin of about 1.2 points for activists and 3 for bids. No tuning rounds were needed after the first full run.
+
+**Left.** The quick balance put two checks just outside their targets: careful play beats the rivals in 72.5% of 40 games (limit 70%; main was at 70.0%), and one answer on the opening R&D card
+looks dominant. The full report is what settles both. The two answers "ask for more" and "find another" come out behind on average, inside a wide margin (36 bids). Firings hardly rose:
+most campaigns end in a kept promise, a won vote or a sale, and lost votes are rare (about 1 in 22 for careful play). Judging each activist scores no better than always offering part: a bot that follows its team is not a sharp player.
 
 ### Earnings slides and a new look (Dec 2026)
 
