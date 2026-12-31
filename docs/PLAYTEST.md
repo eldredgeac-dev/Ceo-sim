@@ -14,7 +14,7 @@ Build 1 (#67) (his brief: costs, saves and two bugs only, no balance changes):
 - [x] Updates keep old saves working where possible. One that can't be continued says so clearly, and is kept.
 - [x] The two open bugs below: the freeze in `roundToSum` and the crash in `gradeOf`, with tests.
 
-Build 2A (#PRNUM) (his brief: make it clear how strategies align and boost each other; leave the decision cards for the next session):
+Build 2A (#68) (his brief: make it clear how strategies align and boost each other; leave the decision cards for the next session):
 - [x] Pick a main strategy each year (innovation leader, low-cost producer, premium brand, growth by acquisition, cash machine) in an existing yearly screen, with no new step.
 - [x] Programs, unit directions, leaders, R&D, pricing and capital plans each say "Works with" or "Works against", and why, in plain words.
 - [x] One simple picture of how my plan fits together: the strongest link, the biggest conflict and what would fix it.
