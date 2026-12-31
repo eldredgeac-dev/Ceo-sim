@@ -1357,8 +1357,9 @@ The least exposed third of all careers meet 1.3 campaigns in ten years, the midd
 
 No fixed answer is best or tied for best in more than 38% of campaigns. The gaps have a margin of about 1.2 points for activists and 3 for bids. No tuning rounds were needed after the first full run.
 
-**Left.** The quick balance put two checks just outside their targets: careful play beats the rivals in 72.5% of 40 games (limit 70%; main was at 70.0%), and one answer on the opening R&D card
-looks dominant. The full report is what settles both. The two answers "ask for more" and "find another" come out behind on average, inside a wide margin (36 bids). Firings hardly rose:
+**Left.** The full balance report has no new misses: careful play beats the rivals in 67.7% of games (was 69.5%), and no answer on the opening R&D card dominates. Firings in the first
+contract rose from 4.5% to 5.9% for careful play and from 23.5% to 28.9% on autopilot, both inside their targets. Two old misses remain: small share price swings, and one fixed plan for the units
+that does as well as judging each. The two answers "ask for more" and "find another" come out behind on average, inside a wide margin (36 bids). Firings hardly rose:
 most campaigns end in a kept promise, a won vote or a sale, and lost votes are rare (about 1 in 22 for careful play). Judging each activist scores no better than always offering part: a bot that follows its team is not a sharp player.
 
 ### Earnings slides and a new look (Dec 2026)
