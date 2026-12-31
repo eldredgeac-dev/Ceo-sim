@@ -33,8 +33,8 @@ import { closePresidents, inheritedPresidents, lifts, presidentPosture } from '.
 import { teamAhead, type Target } from './raids';
 import { applyBook, bookNow, isReviewQuarter, newBook, openBook, posturesOf, withPostures, type BuBook, type Postures } from './bu';
 import type { CashMove } from './treasury';
-import { NO_AUTH, adopt, closeAuth, coverFor, planRoom, type AuthAsk, type BuybackAuth } from './authorization';
-import { NOTHING_USED, ON_PLAN, applyCapital, cashPath, cfoPlan, fit, isCapitalQuarter, movedPath, planPart, usedAfter, withFlex, type CapitalCheck, type CapitalPlan, type CapitalUsed, type Flows } from './allocation';
+import { MOST, NO_AUTH, SALE_MOST, adopt, closeAuth, coverFor, planRoom, type AuthAsk, type BuybackAuth } from './authorization';
+import { NOTHING_USED, ON_PLAN, applyCapital, cashPath, cfoPlan, fit, isCapitalQuarter, marketCap, movedPath, planPart, usedAfter, withFlex, type CapitalCheck, type CapitalPlan, type CapitalUsed, type Flows } from './allocation';
 import { planNeeds, defaultPlan, newWorkforce, workforceQuarter, type AnnualPlan, type QuarterResult, type Workforce, type WorkforceStats } from './workforce';
 import { momentum, stockYear } from './stock';
 import { addMarkets, cmoBets, isBetQuarter, newMarkets, stepMarkets, withBets, withMarkets, MAX_BETS, type MarketBook, type MarketId, type MarketStep } from './markets';
@@ -631,18 +631,20 @@ export function resolveCards(s0: Session, cards: CardState[] = s0.cards, preview
   if (s.offer && s.dealPick) mark(n0, `Buying ${s.offer.name}`, `Bought ${s.offer.name} for ${pickText(s.offer, s.dealPick).replace(': ', ', ')}`);
   booked(decisions, 'deals', () => digestDeals(fx));
   const n1 = fx.later.length;
-  const agreed = decisions.buyback;
   applyExits(fx);
-  const fromExits = decisions.buyback - agreed;
+  // A unit can sell for more than the whole company is priced at, so the board stops at half the company.
+  if (s.auth) decisions.buyback = Math.min(decisions.buyback, SALE_MOST * marketCap(s.state));
+  const agreed = decisions.buyback;
   mark(n1, 'Unit review', 'Exit');
   let flows!: Flows;
   booked(decisions, 'upkeep', () => (flows = applyCapital(fx)));
   if (s.cash?.action === 'buyback') decisions.buyback += s.cash.amount;
   if (s.auth) {
-    // Sale money and spare cash buy stock only as far as the board has authorized it. The rest stays in the bank.
-    const extra = fromExits + (s.cash?.action === 'buyback' ? s.cash.amount : 0);
+    // Spare cash buys stock only as far as the board has authorized it. What a settlement or a sale is for was approved with it.
+    const extra = s.cash?.action === 'buyback' ? s.cash.amount : 0;
     const kept = Math.max(0, extra - Math.max(0, planRoom(s) - flows.buyback));
     decisions.buyback -= kept;
+    flows.approved = agreed;
     flows.outside = agreed + extra - kept;
   }
   if (s.cash?.action === 'paydown') decisions.debtChange -= s.cash.amount;
@@ -1200,6 +1202,8 @@ export function forecast(s0: Session, cards: CardState[], opts: { programs?: Ini
     if (isCapitalQuarter(quarter)) {
       auth = undefined;
       capital = cfoPlan({ ...s, state, quarter, policy, book, auth, authCover: undefined });
+      // A business just sold can leave more cash than the company is worth: no board would spend it all on stock.
+      if (s.auth) capital = { ...capital, buyback: Math.min(capital.buyback, MOST * marketCap(state)) };
     }
     const budgets = withCapex(withBets(withPostures(policy, book), state, markets, s.bets), capital.capex);
     decisions = autopilotDecisions(state, budgets);

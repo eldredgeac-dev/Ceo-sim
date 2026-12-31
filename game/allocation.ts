@@ -179,6 +179,8 @@ export interface Flows {
   repay: number;
   /** Buybacks on top of the plan's: from cards, a business sold and spare cash. */
   outside?: number;
+  /** Of that, what the board approved along with a settlement or a sale. */
+  approved?: number;
   /** How far the stock stood above its fair value (0.1 = 10%). */
   premium?: number;
 }

@@ -44,6 +44,10 @@ const floorTo = (x: number, step = STEP) => Math.floor(Math.max(0, x) / step + 1
 const MEMORY = { asks: 4, paid: 8 };
 /** An announcement this big against the company is remembered, and you should use at least this share of it within a year. */
 export const PROMISE = { big: 0.05, use: 0.2, quarters: 4, credibility: -0.02 };
+/** The board never sizes one past this share of the company. */
+export const MOST = 0.25;
+/** The most it approves along with a sale, as a share of the company. */
+export const SALE_MOST = 0.5;
 /** Above this over fair value, stock counts as overpaid for. */
 export const DEAR = 0.12;
 
@@ -72,7 +76,9 @@ function boardLimit(s: Session, mood: number): { most: number; why: string; good
   const free = operations - capex - dividendAt(s.state, 0).cost;
   const lev = openingLeverageOf(s.state);
   const spare = s.state.balance.cash - minOperatingCash(s.state);
-  const base = Math.min(0.25 * marketCap(s.state), 2.5 * Math.max(0, free) + 0.6 * Math.max(0, 2 * ttmEbitda(s.state) - netDebt(s.state)) + Math.max(0, spare - 150));
+  const base = Math.min(MOST * marketCap(s.state), 2.5 * Math.max(0, free) + 0.6 * Math.max(0, 2 * ttmEbitda(s.state) - netDebt(s.state)) + Math.max(0, spare - 150));
+  // In a year that brings in nothing, only cash well past two years of that will do.
+  const pile = clamp(spare - 150 + 2 * free, 0, MOST * marketCap(s.state));
   const confidence = s.board?.confidence ?? START_CONFIDENCE;
   const dear = premium(s);
   const asks = (s.auth?.asked ?? []).filter((q) => s.quarter - q < MEMORY.asks).length;
@@ -94,9 +100,9 @@ function boardLimit(s: Session, mood: number): { most: number; why: string; good
     { f: spent > 0 ? 1 - 0.6 * (over / spent) : 1, why: `You paid well over fair value for ${money(over)} of stock` },
   ];
   const worst = [...parts].sort((a, b) => a.f - b.f)[0]!;
-  const why = free <= 0 && worst.f > 0 ? 'The business has no cash left after the dividend' : worst.f < 0.93 ? worst.why : `The business brings in about ${money(Math.max(0, free))} a year after the dividend. We size it on that`;
+  const why = free <= 0 && pile <= 0 && worst.f > 0 ? 'The business has no cash left after the dividend' : worst.f < 0.93 ? worst.why : free <= 0 ? 'The business brings in nothing after the dividend, so it comes out of the bank' : `The business brings in about ${money(Math.max(0, free))} a year after the dividend. We size it on that`;
   const good = push > 1 ? 'With an activist asking for one, we would rather lead than follow' : dear < -0.03 ? `The stock is ${pct(-dear)} below fair value, and we can afford it` : lev < 1.5 ? 'Debt is low and the business can pay for it' : 'The business can pay for it';
-  return { most: parts.reduce((a, p) => a * p.f, (free <= 0 ? 0 : base) * push) * (1 + 0.1 * mood), why, good };
+  return { most: parts.reduce((a, p) => a * p.f, (free <= 0 ? pile : base) * push) * (1 + 0.1 * mood), why, good };
 }
 
 const readAt = (s: Session, ask: number, limit: ReturnType<typeof boardLimit>): BoardRead => {
@@ -194,7 +200,9 @@ export function closeAuth(s: Session, flows: Flows, executed: number): { auth?: 
   if (!s.auth) return {};
   const cover = isCapitalQuarter(s.quarter) && s.authCover && Math.max(s.capital.buyback, executed) > authLeft(s.auth) ? s.authCover : undefined;
   let auth = cover ? grant(s.auth, s.quarter, cover.granted) : s.auth;
-  // Buying agreed with an activist or against a bid comes with the board's approval for it.
+  // Buying agreed with an activist, against a bid or with the money from a sale comes with the board's approval for it.
+  const own = Math.min(flows.approved ?? 0, executed);
+  if (own > 0) auth = { ...auth, size: auth.size + own };
   const over = executed - authLeft(auth);
   if (over > 0) auth = { ...auth, size: auth.size + over };
   const late = !!auth.promise && s.quarter >= auth.promise.quarter + PROMISE.quarters;

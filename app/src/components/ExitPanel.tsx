@@ -2,7 +2,8 @@ import { useMemo } from 'react';
 import type { Session } from '../../../game/session';
 import { IPO_SHARE, ROUTES, USES, exitBlocked, exitRead, exitTerms, type ExitPlan } from '../../../game/exits';
 import { conglomerateNote, exitAdvice } from '../../../game/exits';
-import { planRoom } from '../../../game/authorization';
+import { SALE_MOST } from '../../../game/authorization';
+import { marketCap } from '../../../game/allocation';
 import { spanText } from '../../../game/mna';
 import { dollarsDelta, money, multiple, pct, pctDelta } from '../../../game/format';
 import { Row, Voice } from './bits';
@@ -18,7 +19,6 @@ export function ExitPanel({ session, unitId, name, onExit }: { session: Session;
   const blocked = ROUTES.map((r) => ({ id: r.id, why: exitBlocked(s, unitId, r.id) }));
   const why = [...new Set(blocked.flatMap((b) => (b.why ? [b.why] : [])))];
   const leaves = x && x.route !== 'ipo';
-  const board = Math.max(0, planRoom(s) - s.capital.buyback);
   const cash = x && x.route !== 'spin';
   return (
     <div className="exit-panel" data-testid="exit-panel">
@@ -80,7 +80,7 @@ export function ExitPanel({ session, unitId, name, onExit }: { session: Session;
                   </button>
                 ))}
               </div>
-              {x.use === 'buyback' && t.net > board + 1 ? <p className="small muted">The board lets you buy {board >= 1 ? `only ${money(board)}` : 'nothing'} beyond this year’s plan. Ask for more on the capital plan, or the rest stays in the bank.</p> : null}
+              {x.use === 'buyback' ? <p className="small muted">{t.net > SALE_MOST * marketCap(s.state) ? `The board approves up to half the company, ${money(SALE_MOST * marketCap(s.state))}, along with the sale. The rest stays in the bank.` : 'The board approves this buyback along with the sale.'}</p> : null}
             </>
           ) : null}
           {read ? (

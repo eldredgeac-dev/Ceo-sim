@@ -1,5 +1,6 @@
 /** Build 1 of the playtest rework: the business first, big moves re-rate the P/E, and the stock feeds back. */
 import { beforeAll, describe, expect, it } from 'vitest';
+import { NO_AUTH } from '../game/authorization';
 import { deliberate, upgradeTeam } from '../bots/players';
 import { ENGINE, closeQuarter, newSession, type CardState, type Session } from '../game/session';
 import { cardView } from '../game/cards';
@@ -55,10 +56,11 @@ describe('reported to adjusted EPS', () => {
   });
 });
 
+const APPROVED = { ...NO_AUTH, size: 5000 };
 describe('only big moves re-rate the P/E', () => {
   it('an ordinary card carries no news', () => {
     const opening = newSession(7);
-    const s = { ...opening, capital: { ...opening.capital, dividend: 0 } }; // a raise in the CFO's plan is news of its own
+    const s = { ...opening, auth: APPROVED, capital: { ...opening.capital, dividend: 0 } }; // a raise in the CFO's plan and a new authorization are news of their own
     for (const kind of ['pricing', 'activist']) {
       const card = { ...s.cards[0]!, kind } as CardState;
       for (const choice of ['pass', ...cardView(s, card).options.map((o) => o.id)]) expect(closeQuarter({ ...s, cards: [{ ...card, choice }] }).history.at(-1)!.newsOwn, `${kind} ${choice}`).toBeUndefined();

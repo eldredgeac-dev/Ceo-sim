@@ -39,6 +39,8 @@ export function roundToSum(values: number[], total: number, unit: number): numbe
   const goal = Math.round(total / unit);
   const out = values.map((v) => Math.round(v / unit));
   let gap = goal - out.reduce((a, x) => a + x, 0);
+  // Nothing to share out: a missing number would never close the gap.
+  if (!Number.isFinite(gap) || !values.length) return values.map((v) => (Number.isFinite(v) ? Math.round(v / unit) * unit + 0 : 0));
   const order = values.map((v, i) => ({ i, rest: v / unit - out[i]! }));
   while (gap !== 0) {
     const dir = Math.sign(gap);

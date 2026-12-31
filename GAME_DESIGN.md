@@ -748,7 +748,7 @@ you see include it. Replays are exact.
     program folds in what was left and restarts the bar.
   - **Investors notice.** A new program lifts the price up to 0.8%, or not at all if the stock is dear. Announce one worth 5% of the company
     or more, use under a fifth of it in a year, and you lose a little credibility. An activist who wants buybacks makes the board more willing,
-    and settling with one brings its own authorization.
+    and settling with one brings its own authorization. So does selling a unit to buy back stock, up to half the company; the rest stays in the bank.
   - **The quarterly check (Q2 to Q4)** is a few lines on the briefing: cash against the plan, the bar, and one tap to keep the plan. Ignore it
     and the CFO follows the plan. "Change it" opens the capital screen: put spare cash into buybacks (up to what is authorized), debt, plants
     or deals, or cut one of them back, one use a quarter; wait or buy faster; pause a stock sale. No new borrowing mid-year.

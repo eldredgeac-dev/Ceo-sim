@@ -3,7 +3,9 @@ import { describe, expect, it } from 'vitest';
 import { STEP, cashGap, cashRead, flexLimit, isCapitalQuarter, premium, repayTarget, restOf, withFlex, type Flex } from '../game/allocation';
 import { DEAR, PROMISE, announceMove, askBoard, authLeft, authText, likelyAnswer, planRoom, tightMove, tooTight, type BuybackAuth } from '../game/authorization';
 import { recapTargets, replayFrom } from '../game/recap';
-import { closeQuarter, dayOne, deserialize, newSession, report, serialize, setCapital, setCheck, startNextQuarter, type Session } from '../game/session';
+import { roundToSum } from '../game/bridges';
+import { setExit } from '../game/exits';
+import { closeQuarter, dayOne, deserialize, forecast, newSession, report, serialize, setCapital, setCheck, setPosture, startNextQuarter, type Session } from '../game/session';
 
 const bought = (s: Session, from = 0) => s.records.slice(from).reduce((a, r) => a + r.buybackExecuted, 0);
 /** The bar, the cash flow statement, the share count and the year's plan tell one story. */
@@ -220,6 +222,36 @@ describe('a game saved before the board had to authorize it', () => {
         agree(s);
       }
       expect(replayFrom(dayOne(s), s.history, s.quarter).state.street.price).toBe(s.state.street.price);
+    }
+  });
+});
+
+describe('a forecast after selling most of the company', () => {
+  it('never plans to buy back all the stock with the money', () => {
+    const s = at(newSession(4), 8);
+    const rich = { ...s, state: { ...s.state, balance: { ...s.state.balance, cash: s.state.balance.cash + 12_000 } } };
+    const rows: number[] = [];
+    forecast(rich, rich.cards, { each: (r) => rows.push(r.sharesOutstanding) });
+    expect(rows.every(Number.isFinite)).toBe(true);
+    expect(Math.min(...rows)).toBeGreaterThan(0.4 * s.state.sharesOutstanding);
+  });
+
+  it('and a missing number can’t freeze the game', () => {
+    expect(roundToSum([NaN, 0.31], NaN, 0.1)).toEqual([0, expect.closeTo(0.3)]);
+    expect(roundToSum([], 1, 0.1)).toEqual([]);
+  });
+});
+
+describe('selling a business to buy back stock', () => {
+  it('comes with the board’s approval, and never takes more than half the company', () => {
+    const s = at(newSession(7), 8);
+    for (const u of s.state.units) {
+      const done = report(setExit(setPosture(s, u.id, 'exit'), u.id, { route: 'sell', cut: true, use: 'buyback' }));
+      const r = done.records.at(-1)!;
+      expect(r.buybackExecuted).toBeGreaterThan(s.auth!.size);
+      expect(r.sharesOutstanding).toBeGreaterThan(0.4 * s.state.sharesOutstanding);
+      expect(authLeft(done.auth)).toBeGreaterThanOrEqual(0);
+      agree(done);
     }
   });
 });
