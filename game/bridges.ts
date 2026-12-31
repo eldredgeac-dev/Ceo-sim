@@ -17,8 +17,8 @@ export const PERIODS: { id: BridgePeriod; label: string }[] = [
 ];
 
 /** A quarter by index; the four before you took over are −4 to −1. */
-const pointAt = (s: Session, q: number): PeriodPoint => (q >= 0 ? s.records[q]!.point : s.before.at(q)!);
-const pointLabel = (q: number) => (q >= 0 ? quarterTag(q) : `Q${q + 5} before you`);
+export const pointAt = (s: Session, q: number): PeriodPoint => (q >= 0 ? s.records[q]!.point : s.before.at(q)!);
+export const pointLabel = (q: number) => (q >= 0 ? quarterTag(q) : `Q${q + 5} before you`);
 
 export interface BridgeEnds {
   from: PeriodPoint;
@@ -41,6 +41,13 @@ export function roundToSum(values: number[], total: number, unit: number): numbe
   let gap = goal - out.reduce((a, x) => a + x, 0);
   // Nothing to share out: a missing number would never close the gap.
   if (!Number.isFinite(gap) || !values.length) return values.map((v) => (Number.isFinite(v) ? Math.round(v / unit) * unit + 0 : 0));
+  // A gap far past rounding (the parts don't belong to the total): share out the bulk evenly, or the loop below runs for ages.
+  if (Math.abs(gap) > 100 * values.length) {
+    const each = Math.trunc(gap / values.length);
+    for (let i = 0; i < out.length; i++) out[i]! += each;
+    gap = goal - out.reduce((a, x) => a + x, 0);
+    if (Math.abs(gap) > values.length) return out.map((x) => x * unit + 0); // past what a number can hold exactly
+  }
   const order = values.map((v, i) => ({ i, rest: v / unit - out[i]! }));
   while (gap !== 0) {
     const dir = Math.sign(gap);
@@ -282,7 +289,7 @@ export function revenueView(s: Session, period: BridgePeriod): RevenueView {
   };
 }
 
-const SPECIAL: Record<SpecialId, [label: string, note: string]> = {
+export const SPECIAL: Record<SpecialId, [label: string, note: string]> = {
   deal: ['Deal costs', 'Bankers, lawyers and claims that came with a business.'],
   integration: ['Integration costs', 'Folding in the businesses you bought.'],
   exit: ['Exit costs', 'Splitting off a business and cutting what it leaves behind.'],

@@ -1,11 +1,13 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { choose, report, serialize, deserialize, setAutoCash, setAutoStrategy, setCapital, setCheck, setOrders, setPlan, setPosture, setTeamOrders, startNextQuarter, type Session } from '../../game/session';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { choose, report, serialize, setAutoCash, setAutoStrategy, setCapital, setCheck, setOrders, setPlan, setPosture, setTeamOrders, startNextQuarter, type Session } from '../../game/session';
 import type { Role } from '../../game/execs';
 import { careerMoment, finishCareer, newCareer, retire, stay, takeJob } from '../../game/career';
 import { lengthOf } from '../../game/length';
 import { withLedger } from '../../game/ledger';
-import { loadGame, saveGame } from './storage';
-import { BrandContext, Nav, TeamContext, type Tab } from './components/bits';
+import { loadGame, saveGame, type Slot } from './storage';
+import { readSave } from '../../game/saves';
+import { BrandContext, Nav, SavesContext, TeamContext, type Tab } from './components/bits';
+import { Broken, Guard, Replace, Saves } from './screens/Saves';
 import { Briefing } from './screens/Briefing';
 import { Decision } from './screens/Decision';
 import { BusinessResults, DecisionResults } from './screens/Results';
@@ -14,6 +16,7 @@ import { Year } from './screens/Year';
 import { setAsk } from '../../game/board';
 import { setGuide } from '../../game/yearguide';
 import { BridgeScreen } from './screens/Bridges';
+import { Costs } from './screens/Costs';
 import { Deck } from './screens/Deck';
 import { brandOf, wear } from './brand';
 import { buildDeck, withDeck } from '../../game/deck';
@@ -44,6 +47,9 @@ type View =
   | { kind: 'loading' }
   | { kind: 'start' }
   | { kind: 'offer' }
+  | { kind: 'replace' }
+  | { kind: 'saves'; from: Tab | 'start' }
+  | { kind: 'broken' }
   | { kind: 'main'; tab: Tab }
   | { kind: 'decision'; cardId: string; from: Tab }
   | { kind: 'strategy'; from: Tab }
@@ -56,6 +62,7 @@ type View =
   | { kind: 'review'; from: 'board' | 'end' }
   | { kind: 'year'; from: Tab }
   | { kind: 'bridges' }
+  | { kind: 'costs' }
   | { kind: 'units'; from: Tab }
   | { kind: 'markets'; from: Tab }
   | { kind: 'day'; from: Tab }
@@ -94,13 +101,16 @@ export function App() {
   const latest = useRef<Session | null>(null);
   /** The job on offer: nothing is saved until you take it. */
   const [offer, setOffer] = useState<Session | null>(null);
+  /** The autosave an update could not open: set aside, never lost. */
+  const [lost, setLost] = useState<Slot | null>(null);
 
   useEffect(() => {
     hot()?.snapshot?.(() => ({ save: latest.current ? serialize(latest.current) : undefined }));
-    void loadGame().then((s) => {
-      const fromHot = hot()?.data?.save ? deserialize(hot()!.data!.save!) : null;
-      const found = s ?? fromHot;
+    void loadGame().then(({ game, lost: gone }) => {
+      const live = hot()?.data?.save ? readSave(hot()!.data!.save!) : null;
+      const found = game ?? (live?.ok ? live.session : null);
       setSaved(found);
+      setLost(gone ?? null);
       // A finished tenure reopens on its review, until a new game starts.
       if (found?.phase === 'ended') {
         latest.current = found;
@@ -121,10 +131,24 @@ export function App() {
     window.scrollTo(0, 0);
   };
 
+  const accept = () => {
+    update(offer!);
+    setOffer(null);
+    go({ kind: 'main', tab: 'briefing' });
+  };
+
   // The whole game wears the colors of the company you run, or the one on offer.
-  const company = view.kind === 'offer' ? offer : view.kind === 'start' ? null : session;
+  const company = view.kind === 'offer' || view.kind === 'replace' ? offer : view.kind === 'start' ? null : session;
   const brand = company ? brandOf(company.state.config) : null;
   useLayoutEffect(() => wear(brand), [brand?.brand]);
+
+  /** Back to the start screen. The game stays saved until another one takes its place. */
+  const toStart = () => {
+    setSaved(latest.current ?? saved);
+    setSession(null);
+    latest.current = null;
+    go({ kind: 'start' });
+  };
 
   if (view.kind === 'loading') return <div className="screen" aria-busy="true" />;
 
@@ -138,10 +162,33 @@ export function App() {
             setOffer(newCareer(nextOffer(offer.seed)));
             window.scrollTo(0, 0);
           }}
-          onAccept={() => {
-            update(offer);
-            setOffer(null);
-            go({ kind: 'main', tab: 'briefing' });
+          onAccept={() => (saved && saved.phase !== 'ended' ? go({ kind: 'replace' }) : accept())}
+        />
+      </div>
+    );
+  }
+
+  if (view.kind === 'broken') return <Broken onHome={toStart} onSaves={() => go({ kind: 'saves', from: 'start' })} />;
+
+  if (view.kind === 'replace' && offer && saved) {
+    return (
+      <div className="screen">
+        <Replace saved={saved} onBack={() => go({ kind: 'offer' })} onGo={accept} onSaves={() => go({ kind: 'saves', from: 'start' })} />
+      </div>
+    );
+  }
+
+  if (view.kind === 'saves') {
+    const { from } = view;
+    return (
+      <div className="screen">
+        <Saves
+          session={session ?? saved}
+          onBack={() => go(from === 'start' ? { kind: 'start' } : { kind: 'main', tab: from })}
+          onLoad={(g) => {
+            setLost(null);
+            update(g);
+            go(resumeView(g));
           }}
         />
       </div>
@@ -153,6 +200,8 @@ export function App() {
       <div className="screen">
         <Start
           saved={saved}
+          lost={lost}
+          onSaves={() => go({ kind: 'saves', from: 'start' })}
           onContinue={() => {
             if (!saved) return;
             update(saved);
@@ -168,22 +217,36 @@ export function App() {
   }
 
   const s = session;
-  const newGame = () => {
-    // The last tenure review stays until the next game's first save replaces it.
-    const keep = s.phase === 'ended' ? s : null;
-    if (!keep) void saveGame(null);
-    setSaved(keep);
-    setSession(null);
-    latest.current = null;
-    go({ kind: 'start' });
-  };
   /** The next quarter, the next job, or the end. */
-  const begin = (next: Session) => {
+  const begin = (make: () => Session) => {
+    const next = safely(make);
+    if (!next) return;
     update(next);
     go(next.phase === 'ended' ? { kind: 'end' } : { kind: 'main', tab: 'briefing' });
   };
+  /** Nothing is saved over a game that can't take its next step. */
+  const safely = (make: () => Session): Session | null => {
+    try {
+      return make();
+    } catch (e) {
+      console.error(e);
+      go({ kind: 'broken' });
+      return null;
+    }
+  };
   const closeTheQuarter = () => {
-    update(withDeck(withLedger(report(s))));
+    const done = safely(() => report(s));
+    if (!done) return;
+    // What explains the quarter is worked out by playing it again. If an older game trips that up, the quarter still counts.
+    let told = done;
+    for (const add of [withLedger, withDeck]) {
+      try {
+        told = add(told);
+      } catch (e) {
+        console.error(e);
+      }
+    }
+    update(told);
     go({ kind: 'deck' });
   };
 
@@ -195,7 +258,13 @@ export function App() {
 
   return (
     <TeamContext.Provider value={s.team}>
-      <BrandContext.Provider value={brand!}>{screen()}</BrandContext.Provider>
+      <BrandContext.Provider value={brand!}>
+        <SavesContext.Provider value={view.kind === 'main' ? () => go({ kind: 'saves', from: view.tab }) : null}>
+          <Guard at={view} fallback={<Broken onHome={toStart} onSaves={() => go({ kind: 'saves', from: 'start' })} />}>
+            <Screen draw={screen} />
+          </Guard>
+        </SavesContext.Provider>
+      </BrandContext.Provider>
     </TeamContext.Provider>
   );
 
@@ -243,6 +312,12 @@ export function App() {
       return (
         <div className="screen">
           <BridgeScreen session={s} onBack={() => go({ kind: 'main', tab: 'company' })} />
+        </div>
+      );
+    case 'costs':
+      return (
+        <div className="screen">
+          <Costs session={s} onBack={() => go({ kind: 'main', tab: 'company' })} />
         </div>
       );
     case 'units':
@@ -370,9 +445,9 @@ export function App() {
             onSlides={() => go({ kind: 'deck' })}
             onChoices={() => go({ kind: 'choices', from: 'reaction' })}
             onNext={() => {
-              if (s.career && s.quarter >= lengthOf(s)) return begin(finishCareer(s));
+              if (s.career && s.quarter >= lengthOf(s)) return begin(() => finishCareer(s));
               if (careerMoment(s)) return go({ kind: 'board' });
-              begin(startNextQuarter(s));
+              begin(() => startNextQuarter(s));
             }}
           />
         </div>
@@ -380,19 +455,19 @@ export function App() {
     case 'end':
       return (
         <div className="screen">
-          {s.career ? <CareerEnd session={s} onNew={newGame} onReview={() => go({ kind: 'review', from: 'end' })} /> : <TenureReview session={s} onNew={newGame} />}
+          {s.career ? <CareerEnd session={s} onNew={toStart} onReview={() => go({ kind: 'review', from: 'end' })} /> : <TenureReview session={s} onNew={toStart} />}
         </div>
       );
     case 'review':
       return (
         <div className="screen">
-          <TenureReview session={s} onNew={newGame} onBack={() => go({ kind: view.from })} />
+          <TenureReview session={s} onNew={toStart} onBack={() => go({ kind: view.from })} />
         </div>
       );
     case 'board':
       return (
         <div className="screen">
-          <Board session={s} onStay={() => begin(stay(s))} onTake={(id) => begin(takeJob(s, id))} onRetire={() => begin(retire(s))} onReview={() => go({ kind: 'review', from: 'board' })} />
+          <Board session={s} onStay={() => begin(() => stay(s))} onTake={(id) => begin(() => takeJob(s, id))} onRetire={() => begin(() => retire(s))} onReview={() => go({ kind: 'review', from: 'board' })} />
         </div>
       );
     case 'career':
@@ -437,7 +512,7 @@ export function App() {
         <div className="screen">
           {view.tab === 'briefing' && <Briefing session={s} on={on} onOpenCareer={() => go({ kind: 'career', from })} onClose={closeTheQuarter} />}
           {view.tab === 'decisions' && <DecisionsTab session={s} on={on} />}
-          {view.tab === 'company' && <CompanyTab session={s} onOpenUnits={on.onOpenUnits} onOpenBridges={() => go({ kind: 'bridges' })} onOpenChoices={() => go({ kind: 'choices', from: 'company' })} onOpenNumbers={() => go({ kind: 'numbers' })} onOpenDeck={(index) => go({ kind: 'pastDeck', index })} />}
+          {view.tab === 'company' && <CompanyTab session={s} onOpenUnits={on.onOpenUnits} onOpenBridges={() => go({ kind: 'bridges' })} onOpenCosts={() => go({ kind: 'costs' })} onOpenChoices={() => go({ kind: 'choices', from: 'company' })} onOpenNumbers={() => go({ kind: 'numbers' })} onOpenDeck={(index) => go({ kind: 'pastDeck', index })} />}
           {view.tab === 'street' && <StreetTab session={s} />}
           {view.tab === 'team' && (
             <TeamTab
@@ -447,7 +522,7 @@ export function App() {
               onAutoCash={(on) => update(setAutoCash(s, on))}
               onHire={(role) => go({ kind: 'hire', role })}
               onHirePresident={(unitId) => go({ kind: 'president', unitId })}
-              onNewGame={newGame}
+              onNewGame={toStart}
             />
           )}
           <div className="spacer" />
@@ -458,3 +533,6 @@ export function App() {
   }
   }
 }
+
+/** Drawn inside the guard, so that a screen that can't even be put together is caught too. */
+const Screen = ({ draw }: { draw: () => ReactNode }) => <>{draw()}</>;

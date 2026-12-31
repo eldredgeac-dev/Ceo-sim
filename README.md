@@ -112,6 +112,8 @@ game/     the playable session on top of the engine (no DOM)
   payback.ts       when a program should pay back, and what it has earned so far
   kpis.ts          the operating scoreboard and its benchmark flags
   recap.ts         exact replay of a logged game; "Your decisions at work" by counterfactual
+  costs.ts         where the money goes: the income statement, and what is behind each line
+  saves.ts         opening saved games: old versions brought up to date, reasons when one can't be, files in and out
   ledger.ts        every choice's effect on every quarter, by replaying without it
   choices.ts       EPS by choice, each bar's path, and each choice's mark on the company
   consequences.ts  delayed effects of past choices: cards and headlines

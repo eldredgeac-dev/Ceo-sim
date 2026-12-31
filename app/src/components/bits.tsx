@@ -1,4 +1,5 @@
 import { createContext, useContext, type ReactNode } from 'react';
+import { SavedAt } from './SavedAt';
 import { brandOf, Mark, type Brand } from '../brand';
 import { PEOPLE, type PersonId } from '../../../game/people';
 import { ROLES, ROLE_INFO, type Exec, type Role, type Team } from '../../../game/execs';
@@ -7,6 +8,8 @@ import { ROLES, ROLE_INFO, type Exec, type Role, type Team } from '../../../game
 export const TeamContext = createContext<Team | null>(null);
 
 /** The company whose colors the screen wears. */
+/** Opens the saved games from a main screen's header. */
+export const SavesContext = createContext<(() => void) | null>(null);
 export const BrandContext = createContext<Brand>(brandOf({ name: '', ticker: '' }));
 
 /** The bar at the top of a main screen, in the company's colors with its mark. */
@@ -18,12 +21,19 @@ export function Header({ title, when, testid }: { title: ReactNode; when?: React
         <Mark brand={brand} size={22} on="dark" />
         {title}
       </div>
-      {when ? (
-        <div className="when" data-testid={testid}>
-          {when}
-        </div>
-      ) : null}
+      <WhenSaved when={when} testid={testid} />
     </header>
+  );
+}
+
+/** The right of a header: the quarter, and when the game was last saved. */
+export function WhenSaved({ when, testid }: { when?: ReactNode; testid?: string | undefined }) {
+  const open = useContext(SavesContext);
+  return (
+    <div className="when">
+      {when ? <div data-testid={testid}>{when}</div> : null}
+      {open ? <SavedAt onOpen={open} /> : null}
+    </div>
   );
 }
 

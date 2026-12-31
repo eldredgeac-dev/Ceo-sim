@@ -16,7 +16,7 @@ import { buStats } from '../../../game/bu';
 import { rivalSpec } from '../../../game/rivals';
 import { MarketCap } from '../components/Investors';
 import { PriceChart } from '../components/PriceChart';
-import { Fold } from '../components/bits';
+import { Fold, WhenSaved } from '../components/bits';
 import { DecisionList, type Openers } from '../components/DecisionList';
 import { Logo, brandOf } from '../brand';
 import { readyVenture } from '../../../game/ventures';
@@ -97,9 +97,7 @@ export function Briefing({ session, on, onOpenCareer, onClose }: { session: Sess
     <>
       <header className="topbar home">
         <Logo brand={brandOf(s.state.config)} size={32} on="dark" />
-        <div className="when" data-testid="quarter-label">
-          {quarterLabel(s.quarter)}
-        </div>
+        <WhenSaved when={quarterLabel(s.quarter)} testid="quarter-label" />
       </header>
 
       {s.quarter === 0 && s.start?.origin ? (

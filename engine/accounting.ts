@@ -645,6 +645,7 @@ export function operateQuarter(
     ...(extras.dealCharges ? { dealCharges: extras.dealCharges } : {}),
     sbc,
     oneOffOpex: extras.opex ?? 0,
+    detail: { corporate, leftover: (state.stranded ?? 0) / 4, programs: investment, people: wf.opex ?? 0, plantPay: wf.cogs ?? 0, usualTax: cfg.taxRate, interest: owed.bill },
     taxRate,
     ebit,
     interestExpense,

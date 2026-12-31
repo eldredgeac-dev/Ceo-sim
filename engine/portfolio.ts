@@ -1,4 +1,4 @@
-import type { BusinessUnitState, CompanyState, DealOrder, DecisionExtras, EngineParams, ExitOrder, LaunchOrder, TrailingPoint } from './types';
+import type { BusinessUnitState, CompanyState, DealOrder, DecisionExtras, EngineParams, ExitOrder, InterestBill, LaunchOrder, TrailingPoint } from './types';
 import { creditSpread } from './accounting';
 import { clamp, netDebtToEbitda, ttmEbitda } from './metrics';
 
@@ -39,14 +39,17 @@ export function coreUnits(s: CompanyState): BusinessUnitState[] {
 }
 
 /** Interest for a quarter, net of interest on cash, on the balance sheet as it stands. */
-export function quarterInterest(s: CompanyState, p: EngineParams): { expense: number; income: number } {
+export function quarterInterest(s: CompanyState, p: EngineParams): { expense: number; income: number; bill: InterestBill } {
   const bonds = s.bonds ?? [];
   const fixed = bonds.reduce((a, b) => a + b.amount, 0);
   const coupons = bonds.reduce((a, b) => a + b.amount * b.rate, 0);
   const lev = netDebtToEbitda(s.balance.debt, s.balance.cash, ttmEbitda(s));
+  const loans = { amount: Math.max(0, s.balance.debt - fixed), rate: s.riskFreeRate + creditSpread(lev, p, s.regime) };
+  const cash = { amount: s.balance.cash, rate: Math.max(0, s.riskFreeRate - p.cashYieldDiscount) };
   return {
-    expense: (Math.max(0, s.balance.debt - fixed) * (s.riskFreeRate + creditSpread(lev, p, s.regime)) + coupons) / 4,
-    income: (s.balance.cash * Math.max(0, s.riskFreeRate - p.cashYieldDiscount)) / 4,
+    expense: (loans.amount * loans.rate + coupons) / 4,
+    income: (cash.amount * cash.rate) / 4,
+    bill: { bonds, loans, cash },
   };
 }
 

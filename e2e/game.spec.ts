@@ -356,9 +356,15 @@ test('tabs open, and Team can start a new game', async ({ page }) => {
     await noSideways(page);
   }
   await page.getByTestId('new-game').click();
-  await expect(page.getByTestId('new-game')).toContainText('Tap again');
-  await page.getByTestId('new-game').click();
-  await expect(page.getByTestId('start')).toHaveText('See the job on offer');
+  // The game stays until another takes its place, and that asks first.
+  await expect(page.getByTestId('continue')).toHaveText('Continue: Year 1, Q1');
+  await page.getByTestId('start').click();
+  await page.getByTestId('accept-job').click();
+  await expect(page.getByTestId('replace')).toContainText('You have a game under way');
+  await page.getByTestId('keep-and-start').click();
+  await expect(page.getByTestId('quarter-label')).toHaveText('Year 1, Q1');
+  await page.getByTestId('saved-at').click();
+  await expect(page.locator('[data-slot="slot-1"]')).toContainText('Year 1, Q1');
 });
 
 test('touch targets are at least 44px', async ({ page }) => {

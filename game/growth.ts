@@ -59,7 +59,9 @@ export function resultsFor(state: CompanyState, rivals: RivalState[], unitId?: s
   const mine = grew(state, unitId);
   const theirs = rivals.map((r) => grew(r.state, unitId)).filter((x): x is number => x !== null);
   if (mine === null || !theirs.length) return 0;
-  return clamp((mine - mean(theirs)) / 0.05, -1, 1);
+  const ahead = (mine - mean(theirs)) / 0.05;
+  // A company with no valid sales growth taught nobody anything: NaN here would spoil every skill for good.
+  return Number.isFinite(ahead) ? clamp(ahead, -1, 1) : 0;
 }
 
 export interface Growing {
