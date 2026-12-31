@@ -67,6 +67,7 @@ function named(s: Session, unitId: string, id: string, up: boolean): Omit<Volume
     answers: { kind: 'rivals', label: up ? 'Rivals matching your prices' : 'Rivals undercutting your prices' },
     salesForce: { kind: 'choice', label: up ? 'A bigger sales force' : 'A smaller sales force' },
     focus: { kind: 'choice', label: 'Attention moved to your bets' },
+    strategy: { kind: 'choice', label: up ? 'A plan that fits your main strategy' : 'Your main strategy: poor fit, or a bad market for it' },
     deals: { kind: 'choice', label: 'Folding in what you bought' },
     posture: run ? { kind: 'choice', label: `Running it on ${run}` } : { kind: 'leader', label: boss ? `${boss.name}’s leadership` : 'How the group is led' },
     recall: { kind: 'event', label: up ? 'Customers back after a recall' : 'A product recall' },

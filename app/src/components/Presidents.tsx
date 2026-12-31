@@ -11,6 +11,8 @@ import { SKILL_KEYS, blocked, cameUp } from '../../../game/skills';
 import { Candor, CoachButton, Flag, LeaderCard, LeaderHead, coachingNow, Skills, TraitChips, range } from './Leaders';
 import { STYLE, SETTLING, employer, hiredPresident, liftOf, presidentMarket, promotedTo, signingFee, type President } from '../../../game/presidents';
 import { isReviewQuarter, postureDef } from '../../../game/bu';
+import { leaderFit, strategyNow } from '../../../game/strategy';
+import { FitTag } from './MainStrategy';
 import { ExecAvatar, Icon } from './bits';
 
 const firstName = (p: President) => p.name.split(' ')[0]!;
@@ -92,6 +94,7 @@ export function PresidentCards({ session, orders, onReplace, onOrders }: { sessi
                 {hire.name} takes over next quarter. {firstName(p)} leaves with {salary(SEVERANCE_YEARS * p.pay)} severance.
               </div>
             ) : null}
+            <FitTag session={s} read={leaderFit(strategyNow(s), p.traits, p.style)} quiet />
             </>}>
             <Skills s={s} e={p} />
             <TraitChips traits={p.traits} />

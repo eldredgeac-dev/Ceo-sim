@@ -38,6 +38,7 @@ import { NOTHING_USED, ON_PLAN, applyCapital, cashPath, cfoPlan, fit, isCapitalQ
 import { planNeeds, defaultPlan, newWorkforce, workforceQuarter, type AnnualPlan, type QuarterResult, type Workforce, type WorkforceStats } from './workforce';
 import { momentum, stockYear } from './stock';
 import { addMarkets, cmoBets, isBetQuarter, newMarkets, stepMarkets, withBets, withMarkets, MAX_BETS, type MarketBook, type MarketId, type MarketStep } from './markets';
+import { applyStrategy, playStrategy, strategyNow, type StrategyBook, type StrategyId } from './strategy';
 import { luckNow, silentTrouble } from './surprises';
 import { booked } from './margins';
 import { scatter } from './scatter';
@@ -156,6 +157,8 @@ export interface QuarterLog {
   /** The markets bet on this year, and the CMO's draft (first quarters only). */
   bets?: MarketId[];
   betsDefault?: MarketId[];
+  /** The main strategy for the year (first quarters only; missing: none, and none before it). */
+  strategy?: StrategyId;
   /** Each president's forecast of their unit's sales, and what happened. */
   unitForecasts?: UnitForecast[];
   /** Team orders given this quarter (hires, firings, retention grants, settled clashes). */
@@ -269,6 +272,10 @@ export interface Session {
   /** You set this year's bets yourself. */
   betsSet?: boolean;
   markets: MarketBook;
+  /** The main strategy and how far the company has lined up behind it (strategy.ts). Missing: no single strategy. */
+  strategy?: StrategyBook;
+  /** This year's pick, when it changes the strategy. */
+  strategyPick?: StrategyId;
   /** The four quarters before you took over, for the growth bridges. */
   before: PeriodPoint[];
   /** The executive team (M4). */
@@ -504,6 +511,8 @@ export interface Resolved {
   flows: Flows;
   /** What the end markets do this quarter. */
   markets: MarketStep;
+  /** The main strategy after this quarter. */
+  strategy?: StrategyBook;
 }
 
 /** An annual plan is set in each first quarter. */
@@ -648,11 +657,13 @@ export function resolveCards(s0: Session, cards: CardState[] = s0.cards, preview
     flows.outside = agreed + extra - kept;
   }
   if (s.cash?.action === 'paydown') decisions.debtChange -= s.cash.amount;
+  let strategy: StrategyBook | undefined;
+  booked(decisions, 'strategy', () => (strategy = playStrategy(fx, cards)));
   const people = applyPeople(s, decisions, fx, s.workforce, s.quarter, {
     plan: isPlanQuarter(s.quarter) ? s.plan : undefined,
     running: running(withOrders(s)).length,
   });
-  return { decisions, policy, book, fx, people, flows, markets };
+  return { decisions, policy, book, fx, people, flows, markets, ...(strategy ? { strategy } : {}) };
 }
 
 /** A card and what was chosen on it, as a cause: "Raise prices?: Raise 3%" reads "Raise prices: Raise 3%". */
@@ -751,7 +762,7 @@ export function closeQuarter(s: Session, call?: CallLog, played?: Played): Sessi
   }
   if (settled || judged) out = street(day, told.credibility + (settled?.credibility ?? 0));
   const missed: Record<string, number> = settled?.targets.some((t) => !t.hit) ? { activistUntil: s.quarter + ACTIVIST_QUARTERS } : {};
-  const { dayBy: _dayBy, offer, dealPick, dealSeen: _seen, cutLeftover, guidePick: _said, goalAsks: _asks, goalsAgreed, asks, authCover, cashPlan: _path, ...kept } = s;
+  const { dayBy: _dayBy, offer, dealPick, dealSeen: _seen, cutLeftover, guidePick: _said, goalAsks: _asks, goalsAgreed, asks, authCover, cashPlan: _path, strategy: _strategy, strategyPick: _pick, ...kept } = s;
   const trust = [
     ...fx.trust,
     ...(told.credibility ? [{ name: 'Investor Day reset', v: told.credibility }] : []),
@@ -816,6 +827,7 @@ export function closeQuarter(s: Session, call?: CallLog, played?: Played): Sessi
     people: [...s.people, people.stats],
     book: openBook(book, out.state, s.quarter),
     markets: resolved.markets.book,
+    ...(resolved.strategy ? { strategy: resolved.strategy } : {}),
     team: develop(s, { ...closeTeam(s, s.cards), ...(who && !who.interim ? { hidden: [...(s.team.hidden ?? []), { id: who.id, name: who.name, quarter: s.quarter, out: silent!.fireAt }] } : {}), presidents: closePresidents(s, out.state, (id) => book[id]?.posture), bench: closeBench(s) }, out.state, rivals),
     teamOrders: emptyTeamOrders(),
     capital: beside ? { ...capital, buyback: capital.buyback + beside } : capital,
@@ -848,6 +860,7 @@ export function closeQuarter(s: Session, call?: CallLog, played?: Played): Sessi
         ...(auth ? { asks: asks ?? [], ...(cfoAsk ? { authCover: cfoAsk } : {}) } : {}),
         ...(isReviewQuarter(s.quarter) ? { postures: s.postures, ...(s.drafts ? { drafts: s.drafts } : {}) } : {}),
         ...(isBetQuarter(s.quarter) ? { bets: s.bets, betsDefault: s.betsDefault } : {}),
+        ...(isReviewQuarter(s.quarter) && (s.strategy || strategyNow(s) !== 'mixed') ? { strategy: strategyNow(s) } : {}),
         unitForecasts,
         team: s.teamOrders,
         ...(hasTeamOrders(s.teamOrders) ? { teamText: ordersText(s) } : {}),
@@ -1147,6 +1160,7 @@ export function forecast(s0: Session, cards: CardState[], opts: { programs?: Ini
   const resolved = resolveCards(s, cards, true);
   let { decisions, people, book } = resolved;
   let markets = resolved.markets.book;
+  let strategy = resolved.strategy;
   const span = opts.quarters ?? LONG_QUARTERS;
   let capital = s.capital;
   let used = s.capitalUsed;
@@ -1220,6 +1234,8 @@ export function forecast(s0: Session, cards: CardState[], opts: { programs?: Ini
     if (opts.programs) applyInitiatives(drag, opts.programs);
     integrationDrag(drag);
     digestDeals(drag);
+    // The plan stays as it is, so the fit goes on toward where it is heading.
+    strategy = applyStrategy(drag, strategy, state, strategy?.aim ?? 0, strategy?.suit ?? 0);
     const plan = isPlanQuarter(quarter) ? defaultPlan(wf, state, quarter, craft(s.team.seats.chro)) : undefined;
     wf = applyPeople({ ...s, state, team }, decisions, drag, wf, quarter, { plan, running: run }).wf;
   }

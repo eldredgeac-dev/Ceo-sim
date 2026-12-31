@@ -71,6 +71,49 @@ try {
       await tap('next-quarter');
     };
 
+    // Other games: a fresh page on another seed.
+    const open = async (seed) => {
+      const p = await (await browser.newContext({ viewport, deviceScaleFactor: 2, hasTouch: true })).newPage();
+      p.setDefaultTimeout(10_000);
+      p.on('pageerror', (e) => errors.push(`${size}: ${e.message}`));
+      await page.close();
+      page = p;
+      await page.goto(`http://localhost:${PORT}/?seed=${seed}`);
+      await tap('start');
+      await tap('accept-job');
+    };
+    if (!only.length || only.some((n) => n.startsWith('fit-'))) {
+      // Game 9 run as a low-cost producer: the pick, a tag on each kind of choice, the picture as it builds, and a change of mind.
+      await open(9);
+      await tap('year-card');
+      await tap('strategy-lowCost');
+      await snap('fit-year');
+      await tap('year-done');
+      await snap('fit-briefing');
+      await tap('units-card');
+      await snap('fit-units');
+      await tap('review-done');
+      await tap('capital-card');
+      await snap('fit-capital');
+      await page.getByRole('button', { name: /back/i }).first().click();
+      await tap('strategy-card');
+      await snap('fit-programs');
+      await page.getByRole('button', { name: /back/i }).first().click();
+      await tab('Team');
+      for (const id of ['exec-card', 'president-card']) for (const b of await page.getByTestId(id).getByTestId('open-card').all()) if ((await b.getAttribute('aria-expanded')) !== 'true') await b.click();
+      await snap('fit-team');
+      await tab('Briefing');
+      for (let q = 0; q < 3; q++) await results(false);
+      await results(true, 'fit-');
+      await tab('Company');
+      await unfold('plan-pieces');
+      await snap('fit-company');
+      await tab('Briefing');
+      await tap('year-card');
+      await tap('strategy-innovation');
+      await snap('fit-switch');
+    } else seen.add('fit-');
+    if (only.length && only.every((n) => n.startsWith('fit-'))) return;
     await page.goto(url);
     await snap('start');
     await tap('start');
@@ -249,17 +292,6 @@ try {
       await snap('review');
       await tap('review-back');
     } else for (const n of ['review', 'sold-briefing']) seen.add(n);
-    // Other games: a fresh page on another seed.
-    const open = async (seed) => {
-      const p = await (await browser.newContext({ viewport, deviceScaleFactor: 2, hasTouch: true })).newPage();
-      p.setDefaultTimeout(10_000);
-      p.on('pageerror', (e) => errors.push(`${size}: ${e.message}`));
-      await page.close();
-      page = p;
-      await page.goto(`http://localhost:${PORT}/?seed=${seed}`);
-      await tap('start');
-      await tap('accept-job');
-    };
     const openIf = async (id) => {
       const b = page.getByTestId(id).first().getByTestId('open-card');
       if ((await b.getAttribute('aria-expanded')) !== 'true') await b.click();

@@ -27,6 +27,8 @@ import { Logo, Mark, brandOf } from '../brand';
 import { postureDef } from '../../../game/bu';
 import { ChoiceScoreboard } from './Choices';
 import { UnitCards } from './Units';
+import { strategyDef, strategyNow } from '../../../game/strategy';
+import { PlanPicture } from '../components/MainStrategy';
 import { Scoreboard } from '../components/Scoreboard';
 import { DayPanel } from '../components/DayTrack';
 
@@ -77,6 +79,7 @@ export function DecisionsTab({ session, on }: { session: Session; on: Openers })
             </div>
           ))}
           <div className="unit-head">Company</div>
+          <Row label="Main strategy">{strategyDef(strategyNow(s)).label}</Row>
           <Row label="Capital plan">
             <span style={{ textAlign: 'right' }}>{capitalSummary(s.capital)}</span>
           </Row>
@@ -109,6 +112,12 @@ export function CompanyTab({ session, onOpenUnits, onOpenBridges, onOpenCosts, o
         <h1 className="company-name">
           <Logo brand={brandOf(s.state.config)} size={44} />
         </h1>
+        {strategyNow(s) === 'mixed' ? null : (
+          <>
+            <h2>How your plan fits together</h2>
+            <PlanPicture session={s} />
+          </>
+        )}
         <UnitCards session={s} onReview={onOpenUnits} />
         {s.records.length ? (
           <>

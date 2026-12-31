@@ -34,6 +34,8 @@ import { CASH_LINE, cfoCashCall } from '../../../game/treasury';
 import { creditRating, dollars, money, pct, quarterLabel } from '../../../game/format';
 import { Icon, Voice } from '../components/bits';
 import { Agency, AuthBar, BuyCaseView, BuybackScore, CashCheck, MaturityLadder, SourcesAndUses, changed, coverText, saleTerms } from '../components/Capital';
+import { capitalFit, dealsLately, strategyNow } from '../../../game/strategy';
+import { FitTag } from '../components/MainStrategy';
 import { Stepper } from './Plan';
 
 const cash = (x: number) => (x === 0 ? 'None' : money(x));
@@ -88,6 +90,7 @@ export function Capital({ session, onBack, onSet, onCheck, onAsk }: { session: S
   const steps = DIVIDEND_STEPS;
   const at = steps.findIndex((x) => Math.abs(x - plan.dividend) < 1e-9);
   const rating = creditRating(view.leverage);
+  const works = capitalFit(strategyNow(s), plan, s.state, dealsLately(s.deals, s.quarter));
   const net = (read?.dilution ?? 0) - (plan.buyback - view.short) / marketCap(s.state);
   const c = capitalView(s.state);
 
@@ -167,6 +170,7 @@ export function Capital({ session, onBack, onSet, onCheck, onAsk }: { session: S
                   <div className="s">{plan.buyback ? `About ${pct(plan.buyback / marketCap(s.state), 1)} of your shares, a quarter at a time` : 'None this year'}</div>
                 </div>
                 <Stepper label="buybacks" testId="cap-buyback" value={cash(plan.buyback)} canDown={plan.buyback > 0} canUp={plan.buyback < room - 0.5} onDown={() => set({ buyback: Math.max(0, down(plan.buyback)) })} onUp={() => set({ buyback: up(plan.buyback) })} />
+                {works.payout ? <div className="plan-note"><FitTag session={s} read={works.payout} /></div> : null}
                 {coverText(s, plan) ? <div className="plan-note small muted" data-testid="cover-note">{coverText(s, plan)}</div> : null}
                 {view.short > 25 ? (
                   <div className="plan-note small loss" data-testid="buyback-short">
@@ -198,6 +202,7 @@ export function Capital({ session, onBack, onSet, onCheck, onAsk }: { session: S
                     </button>
                   ))}
                 </div>
+                <FitTag session={s} read={works.capex} quiet />
               </div>
               <div className="plan-row">
                 <div className="plan-label">
@@ -205,6 +210,7 @@ export function Capital({ session, onBack, onSet, onCheck, onAsk }: { session: S
                   <div className="s">{plan.deals ? 'The CFO won’t spend it. Bids still go up one company at a time.' : `Spare cash above ${money(CASH_LINE)} repays debt when the year starts`}</div>
                 </div>
                 <Stepper label="acquisition cash" testId="cap-deals" value={cash(plan.deals)} canDown={plan.deals > 0} canUp={plan.deals < 5000} onDown={() => set({ deals: Math.max(0, down(plan.deals)) })} onUp={() => set({ deals: up(plan.deals) })} />
+                {works.deals ? <div className="plan-note"><FitTag session={s} read={works.deals} /></div> : null}
               </div>
             </div>
           </>

@@ -6,6 +6,7 @@
  */
 import { MARKETS, bestBets, isBetQuarter, lastYear, outlookOf, salesIn, type MarketId } from '../game/markets';
 import { setBets } from '../game/session';
+import { setStrategy, type StrategyId } from '../game/strategy';
 import { Rng } from '../engine/rng';
 import { mean, percentile } from '../engine/metrics';
 import { defaultStreetParams } from '../data/industrial';
@@ -64,6 +65,8 @@ export interface Player {
   postures?(s: Session, rng: Rng): Postures;
   /** Up to three end markets to bet on, each first quarter (default: the CMO's draft). */
   bets?(s: Session, rng: Rng): MarketId[];
+  /** The main strategy, each first quarter (default: keep what it is, which is none until one is picked). */
+  strategy?(s: Session, rng: Rng): StrategyId;
   /** The strategy slot: programs to start, scale or kill this quarter. */
   orders(s: Session, rng: Rng): Orders;
   /** The full-year guide: a level in the first quarter, then keep, raise or cut (default: the CFO's cautious one, kept). */
@@ -150,6 +153,7 @@ export function playPortfolio(s: Session, p: Player): Session {
 
 /** One quarter of a bot's play, from the briefing to the results. */
 export function playOne(s: Session, p: Player, rng: Rng): Session {
+  if (p.strategy && isReviewQuarter(s.quarter)) s = setStrategy(s, p.strategy(s, rng));
   if (p.team) s = setTeamOrders(s, p.team(s, rng));
   if (p.plan && isPlanQuarter(s.quarter)) s = setPlan(s, p.plan(s, rng));
   if (p.capital && isCapitalQuarter(s.quarter)) {

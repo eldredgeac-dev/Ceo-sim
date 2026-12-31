@@ -5138,3 +5138,272 @@ button.line-row:focus-visible {
 .due-now {
   color: var(--loss);
 }
+
+/* ---------- The main strategy: the pick, the tags and the picture ---------- */
+.fit-tag {
+  display: flex;
+  gap: 6px;
+  margin: 6px 0 0;
+  text-align: left;
+}
+.fit-tag.with strong,
+.fit-tag.with .fit-mark {
+  color: var(--gain);
+}
+.fit-tag.against strong,
+.fit-tag.against .fit-mark {
+  color: var(--loss);
+}
+.fit-mark {
+  font-weight: 800;
+  flex: none;
+}
+.strategies {
+  display: grid;
+  gap: 8px;
+}
+.strategy-pick {
+  display: grid;
+  gap: 3px;
+  text-align: left;
+  padding: 11px 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--card);
+  color: var(--ink);
+}
+.strategy-pick[aria-pressed='true'] {
+  border: 2px solid var(--brand);
+  background: var(--tint);
+  padding: 10px 13px;
+}
+.strategy-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 10px;
+}
+.strategy-top strong {
+  font-size: 16px;
+}
+.strategy-top .small {
+  font-weight: 700;
+  flex: none;
+}
+.strategy-more {
+  display: grid;
+  gap: 5px;
+  margin-top: 6px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+}
+.strategy-more > span {
+  display: grid;
+  grid-template-columns: 52px 1fr;
+}
+.strategy-switch {
+  font-weight: 600;
+}
+.plan-picture {
+  padding: 14px;
+}
+.plan-name {
+  text-align: center;
+  font-weight: 800;
+  font-size: 17px;
+  margin-bottom: 6px;
+}
+.plan-wheel {
+  display: block;
+  width: 100%;
+  max-width: 440px;
+  margin: 0 auto;
+}
+.plan-wheel text {
+  font-family: var(--sans);
+  text-anchor: middle;
+}
+.plan-wheel .tie.with {
+  stroke: var(--gain);
+}
+.plan-wheel .tie.against {
+  stroke: var(--loss);
+  stroke-dasharray: 7 6;
+}
+.plan-wheel .tie.none {
+  stroke: var(--axis);
+  stroke-dasharray: 2 4;
+}
+.plan-wheel .hub {
+  fill: var(--brand);
+}
+.plan-wheel .hub.bad {
+  fill: var(--loss);
+}
+.plan-wheel .hub-num {
+  fill: #ffffff;
+  font-size: 25px;
+  font-weight: 800;
+}
+.plan-wheel .hub-text {
+  fill: #ffffff;
+  font-size: 12px;
+  font-weight: 600;
+}
+.plan-wheel .node rect {
+  fill: var(--card);
+  stroke: var(--line);
+  stroke-width: 1.5;
+}
+.plan-wheel .node.with rect {
+  stroke: var(--gain);
+}
+.plan-wheel .node.against rect {
+  stroke: var(--loss);
+}
+.plan-wheel .node-name {
+  fill: var(--ink);
+  font-size: 14px;
+  font-weight: 800;
+}
+.plan-wheel .node-say {
+  fill: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+.plan-wheel .with .node-say {
+  fill: var(--gain);
+}
+.plan-wheel .against .node-say {
+  fill: var(--loss);
+}
+.built {
+  margin-top: 14px;
+  display: grid;
+  gap: 6px;
+}
+.built-track {
+  position: relative;
+  height: 10px;
+  border-radius: 5px;
+  background: var(--row);
+}
+.built-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: 5px;
+  background: var(--brand);
+}
+.built-aim {
+  position: absolute;
+  top: -4px;
+  width: 3px;
+  height: 18px;
+  margin-left: -1px;
+  border-radius: 2px;
+  background: var(--ink);
+}
+.plan-reads {
+  margin: 12px 0 4px;
+  display: grid;
+}
+.plan-reads > div {
+  padding: 9px 0;
+  border-top: 1px solid var(--row);
+  font-size: 14px;
+  line-height: 1.4;
+}
+.plan-reads dt {
+  font-weight: 800;
+}
+.plan-reads dd {
+  margin: 2px 0 0;
+}
+.plan-picture .fold {
+  padding-left: 0;
+  padding-right: 0;
+}
+.piece {
+  display: flex;
+  gap: 8px;
+  padding: 7px 0;
+  border-top: 1px solid var(--row);
+  text-align: left;
+}
+.piece > span:last-child {
+  display: grid;
+}
+.strategy-effect {
+  padding: 12px 14px;
+  display: grid;
+  gap: 4px;
+}
+.earn-fit {
+  display: grid;
+  gap: 2px;
+  margin: 8px 0 4px;
+  padding: 10px 12px;
+  border-left: 4px solid var(--gain);
+  background: var(--card);
+  border-radius: 0 10px 10px 0;
+  font-size: 14px;
+  line-height: 1.35;
+}
+.earn-fit.bad {
+  border-left-color: var(--loss);
+}
+@media (min-width: 700px) {
+  .strategies {
+    grid-template-columns: 1fr 1fr;
+    align-items: stretch;
+  }
+  .strategy-pick {
+    align-content: start;
+  }
+  .strategy-pick[aria-pressed='true'] {
+    grid-column: 1 / -1;
+  }
+  .strategies {
+    grid-auto-flow: dense;
+  }
+  .plan-picture {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    column-gap: 28px;
+    align-items: start;
+  }
+  .plan-reads {
+    margin-top: 0;
+  }
+  .plan-reads > div:first-child {
+    border-top: 0;
+  }
+  .plan-picture .fold {
+    grid-column: 1 / -1;
+  }
+}
+.earn-fit.flat {
+  border-left-color: var(--axis);
+}
+.slide .earn-fit strong {
+  white-space: normal;
+}
+.strategy-had {
+  margin-left: 8px;
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: var(--brand);
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 700;
+}
+.fit-most {
+  margin: 4px 0 0 18px;
+  font-weight: 700;
+  color: var(--brand);
+}
+.plan-picture .fold h3 {
+  margin: 12px 0 4px;
+  font-size: 14px;
+}

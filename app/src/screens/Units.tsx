@@ -9,6 +9,8 @@ import { RunBy } from '../components/Presidents';
 import { presidentAdvice } from '../../../game/presidents';
 import { isHidden } from '../../../game/unitread';
 import { UnitClues } from './Offer';
+import { postureStrategyFit, strategyNow } from '../../../game/strategy';
+import { FitTag } from '../components/MainStrategy';
 import { ExitPanel } from '../components/ExitPanel';
 import { ExecAvatar, Icon, Voice } from '../components/bits';
 
@@ -61,6 +63,7 @@ export function UnitCards({ session, onReview }: { session: Session; onReview: (
             </div>
             <Stats b={b} />
             <RunBy session={s} unitId={b.id} posture={posture} />
+            <FitTag session={s} read={postureStrategyFit(strategyNow(s), posture, stage)} quiet />
             <div className="small muted bu-foot">
               {pct(b.share)} of revenue. {Math.abs(prices) < 0.0005 ? 'Prices are where you found them.' : `Prices ${pctDelta(prices)} since you started.`} Posture: <strong data-testid="bu-posture">{postureDef(posture).label}</strong>
               {book.since >= 0 && posture === book.posture ? ` since ${quarterTag(book.since)}` : ''}
@@ -168,6 +171,7 @@ export function UnitReview({ session, onBack, onSet, onSession }: { session: Ses
                 ))}
               </div>
               <p className="small">{posture === 'maintain' && b.growth === null ? 'Keeps to the launch plan: it grows, and its losses shrink as it does.' : def.blurb}</p>
+              <FitTag session={s} read={postureStrategyFit(strategyNow(s), posture, stageNow(s, b.id))} />
               {posture === 'exit' ? null : <RunBy session={s} unitId={b.id} posture={posture} />}
               {posture === 'exit' ? <ExitPanel session={s} unitId={b.id} name={b.name} onExit={(x: ExitPlan | undefined) => onSession(setExit(s, b.id, x))} /> : null}
               {fit && posture !== 'exit' ? (

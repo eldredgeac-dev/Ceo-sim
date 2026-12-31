@@ -37,6 +37,8 @@ import { rivalSpec } from '../../../game/rivals';
 import { PresidentCards } from '../components/Presidents';
 import { QUARTER_METRIC, trackRecord } from '../../../game/forecasts';
 import { money, pct, quarterLabel } from '../../../game/format';
+import { leaderFit, strategyNow } from '../../../game/strategy';
+import { FitTag } from '../components/MainStrategy';
 import { Header, Icon, SavesContext } from '../components/bits';
 
 /** The parts are rounded so they add up to the total shown. */
@@ -89,6 +91,7 @@ function ExecCard({
       {hire ? <div className="small exec-note gain" data-testid="pending-hire">{hire.unitId || hire.bench ? 'Promoting' : 'Hiring'} {hire.name}: joins next quarter{e.interim ? '' : `, ${firstName(e)} leaves with ${money(SEVERANCE_YEARS * payOf(e))} severance`}.</div> : null}
       {fired ? <div className="small exec-note loss">Firing {firstName(e)}: {money(SEVERANCE_YEARS * payOf(e))} severance and an acting {ROLE_INFO[role].title} until you hire.</div> : null}
       {retained ? <div className="small exec-note gain">Retention grant: {money(RETENTION_YEARS * payOf(e))}, loyalty up 25, and rivals mostly leave them alone for two years.</div> : null}
+      {e.interim ? null : <FitTag session={s} read={leaderFit(strategyNow(s), e.traits)} quiet />}
       </>}>
       <div className="small muted exec-area">{ROLE_INFO[role].area}</div>
       {e.interim ? null : (

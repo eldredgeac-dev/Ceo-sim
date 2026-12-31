@@ -11,6 +11,7 @@
  * On situations, part of how each option turns out can't be seen on paper by anyone (TUNE.unknown).
  * Every draw is fixed by the seed, the card, the option and the exec, so a reload shows the same.
  */
+import { programFit, strategyNow } from './strategy';
 import { craft } from './skills';
 import { clamp, netDebt, ttmEbitda } from '../engine/metrics';
 import { zeroShocks } from '../engine/macro';
@@ -535,7 +536,11 @@ export function autoOrders(s: Session): Orders {
   const coo = seat(s, 'coo');
   const left = lengthOf(s) - s.quarter;
   const late = s.state.regime === 'late' || s.state.regime === 'recession';
+  // The COO knows the main strategy: nothing that works against it, and a nod to what works with it.
+  const strategy = strategyNow(s);
+  const fits = (defId: string) => programFit(strategy, defId)?.score ?? 0;
   const ranked = menu()
+    .filter((m) => fits(m.defId) >= 0)
     .filter((m) => initiativeDef(m.defId).duration + 4 <= left)
     .map((m) => {
       const r = programRead(s, m.defId, m.unitId);
@@ -543,7 +548,7 @@ export function autoOrders(s: Session): Orders {
       const cycle = late && COST_PROGRAMS.has(m.defId) ? 0.15 : 0;
       // The COO's own judgment of the menu: a weak COO ranks it with noise.
       const noise = 0.5 * skillOf(coo) * normalOf(`${s.seed}|coo-rank|${s.quarter}|${m.defId}|${m.unitId ?? ''}|${coo.id}`);
-      return { m, v: PROGRAM_VALUE[m.defId]! * freshness(s.initiatives, m.defId, m.unitId, s.quarter).now * r.payoff.mid - 0.8 * risk + cycle + noise };
+      return { m, v: PROGRAM_VALUE[m.defId]! * freshness(s.initiatives, m.defId, m.unitId, s.quarter).now * r.payoff.mid - 0.8 * risk + cycle + noise + 0.15 * fits(m.defId) };
     })
     .sort((a, b) => b.v - a.v);
   for (const { m, v } of ranked) {

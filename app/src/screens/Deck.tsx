@@ -619,6 +619,12 @@ function EarningsBridge({ v }: { v: EarningsSlide }) {
   return (
     <>
       <h1>{v.title}</h1>
+      {v.fit ? (
+        <div className={`earn-fit ${v.fit.flat ? 'flat' : v.fit.good ? 'good' : 'bad'}`} data-testid="earn-fit">
+          <strong>{v.fit.title}</strong>
+          <span>{v.fit.text} Sales effect this quarter: {v.fit.sales}.</span>
+        </div>
+      ) : null}
       <section className="earn" data-testid="earnings-bridge">
         <div className="earn-row earn-head">
           <span />

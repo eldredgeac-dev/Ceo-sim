@@ -421,6 +421,28 @@ electrification, energy & grid, industrial automation, worker safety, general in
   orders for your bets and your biggest markets.
 - **Balance:** a careful pick is worth about a point a year over no bets. No fixed list beats reading the numbers in most games.
 
+### 5.5 The main strategy (as built)
+
+`game/strategy.ts`; the pick is the first thing on the year-ahead screen each Q1 (no extra step), `components/MainStrategy.tsx` draws it.
+
+- **The pick:** innovation leader, low-cost producer, premium brand, growth by acquisition, cash machine, or no single strategy. No single
+  strategy is the default, costs nothing and gains nothing, so a mixed plan plays exactly as it did before. Old saves open on it.
+- **Works with, works against:** every program, unit posture, leader (traits, and a president's style), the R&D level, prices against a year ago, and each part of
+  the capital plan has a score for each strategy and a reason in plain words. The tag shows wherever you make that choice. The COO never
+  starts a program that works against the strategy.
+- **The picture:** six kinds of choice tied to the strategy (green, thicker is stronger) or pulling against it (red, dashed), with the
+  strongest link, the biggest conflict and what would fix it. It is on the year-ahead screen and the Company tab.
+- **Building it:** the six kinds, weighted for each strategy, give the fit your plan is heading for. What the company really has built moves toward it by
+  at most 11 points a quarter up or 18 down. Sales volume and gross margin follow, about half the gap each quarter.
+- **The cost:** 0.2% of sales a quarter from day one, whatever the fit. Below zero fit, volume and margin are lost too.
+- **Changing it** keeps a quarter of what was built. Going back to no single strategy keeps none.
+- **All in** (more than 50% built) you are exposed in one part of the cycle: a recession for innovation, premium and acquisition; late
+  in a boom for low cost; the recovery for cash.
+- **The company matters:** each strategy earns 0.45 to 1.4 times its usual gain, on things the player can see: growing units (innovation, and
+  the reverse for cash), EBITDA margin (premium high, low cost low), debt (acquisition). The picker says "Suits you well", "Could work" or "A hard fit here", and why.
+- **Measured, not estimated:** the strategy is a choice in the ledger like any other, so the earnings slide and "Are your decisions paying
+  off?" show the EPS and sales it really added or cost, against the same game without it.
+
 ## 6. Workforce, morale and retention
 
 ### 6.1 One people plan (as built, build 2)

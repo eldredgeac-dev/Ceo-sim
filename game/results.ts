@@ -9,7 +9,8 @@ import type { PeriodPoint } from '../engine/types';
 import { roundToSum } from './bridges';
 import { creditRating, epsDelta, money, moneyDelta, pct, pctDelta, points, ptsDelta, dollars, quarterTag } from './format';
 import type { Kpi } from './kpis';
-import { epsOf, grossProfit, operatingProfit } from './ledger';
+import { dollarsOf, epsOf, grossProfit, operatingProfit } from './ledger';
+import { ALL_IN, planFit, strategyDef } from './strategy';
 import type { Posture } from './bu';
 import { causesText, marginCauses } from './margins';
 import { cashChange, type Marks, type RecapItem } from './recap';
@@ -272,9 +273,52 @@ export interface DecisionsView {
   groups: { id: Verdict; label: string; note: string; rows: DecisionRow[] }[];
   /** This quarter's `you`, added up: the choices on this screen, older ones that left it, and what they do to each other. Empty when there is nothing to add up. */
   sum: SumLine[];
+  /** The main strategy, when there is one. */
+  strategy?: StrategyEffect;
   /** All your choices together this quarter, on the business (missing in older saves). */
   total?: MarkRow;
 }
+
+/** What the main strategy did to the quarter just played, its cost taken off: measured, like every other choice. */
+export interface StrategyEffect {
+  label: string;
+  /** This quarter, and since it was picked. */
+  eps: Delta;
+  sales: Delta;
+  soFar: Delta;
+  good: boolean;
+  /** "Good fit added $0.04 a share this quarter". */
+  title: string;
+  /** How far it is built, and what holds it back. */
+  text: string;
+}
+
+export function strategyEffect(s: Session): StrategyEffect | null {
+  const b = s.strategy;
+  const item = b && s.ledger?.items.find((i) => i.id === `strategy-${b.since}`);
+  if (!b || !item || b.id === 'mixed' || !item.effects.length) return null;
+  const last = item.effects.at(-1)!;
+  const eps = epsOf(last);
+  const label = strategyDef(b.id).label;
+  const fit = planFit(s);
+  const hit = strategyDef(b.id).exposed.includes(s.records.at(-1)!.regime) && b.built > ALL_IN;
+  const money2 = dollars(Math.abs(eps));
+  const flat = Math.abs(eps) < CENT;
+  const up = eps > 0;
+  const title = flat
+    ? `${label}: the fit just covers its cost${b.aim > b.built + 0.02 ? ', and is still building' : ' this quarter'}`
+    : up ? `${label}: good fit added ${money2} a share`
+      : hit ? `${label}: being all in cost ${money2} a share in this market`
+        : b.built < 0 ? `${label}: poor fit cost ${money2} a share`
+          : b.aim < FAIR ? `${label}: weak fit cost ${money2} a share`
+            : `${label}: getting started cost ${money2} a share`;
+  const heading = b.built < -0.02 ? 'Your plan works against it.' : `${pct(Math.max(0, b.built))} built${b.aim > b.built + 0.02 ? `, heading for ${pct(b.aim)}` : b.aim < b.built - 0.02 ? `, slipping to ${pct(Math.max(0, b.aim))}` : ''}.`;
+  const why = hit ? ` ${strategyDef(b.id).risk}` : fit.worst && fit.worst.points < -0.02 ? ` Holding it back: ${midLabel(fit.worst.label)}.` : fit.best ? ` Helping most: ${midLabel(fit.best.label)}.` : '';
+  return { label, eps: delta(eps, epsDelta), sales: delta(dollarsOf(last, 'revenue'), moneyDelta), soFar: delta(item.effects.reduce((a, e) => a + epsOf(e), 0), epsDelta), good: eps >= 0, title, text: `${heading}${why}` };
+}
+/** Under this, there isn't enough lined up to pay for running to one strategy. */
+const FAIR = 0.25;
+const midLabel = (x: string) => (/^(R&D|EBITDA)/.test(x) ? x : /^(Prices|Buybacks|Payouts|Plant spending|Cash|Companies|No money|The dividend)/.test(x) ? x[0]!.toLowerCase() + x.slice(1) : x);
 
 export interface SumLine {
   id: 'listed' | 'older' | 'overlap';
@@ -331,9 +375,11 @@ export function decisionsView(s: Session): DecisionsView {
       return { item: i, verdict: verdict(i, q), soFar: delta(i.eps, epsDelta), now: i.epsNow === undefined ? null : delta(i.epsNow, centsNow), faded: verdict(i, q) === 'paying' && i.quarters > 1 && i.epsNow !== undefined && i.epsNow < (0.3 * i.eps) / i.quarters, effects, marks: i.marks ? [markRow('This qtr', i.marks.now), ...(i.quarters > 1 ? [markRow('So far', i.marks.all)] : [])] : [], ...(i.credibilityWhy && q - (i.credibilityAt ?? q) < 4 ? { trust: i.credibilityWhy } : {}), ...(plan ? { plan } : {}) };
     })
     .sort((a, b) => Math.abs(b.item.eps) - Math.abs(a.item.eps));
+  const strategy = strategyEffect(s);
   return {
     eps,
     without,
+    ...(strategy ? { strategy } : {}),
     you: delta(cents(eps - without), epsDelta),
     groups: VERDICTS.map((v) => ({ ...v, rows: rows.filter((r) => r.verdict === v.id) })).filter((g) => g.rows.length > 0),
     sum: sumLines(s, cents(eps - without)),
