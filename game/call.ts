@@ -16,7 +16,7 @@ import { industrialCompany as COMPANY } from '../data/industrial';
 import { ANALYSTS, type AnalystId } from './people';
 import { dollars, midSentence, money, pct, quarterTag } from './format';
 import { initiativeTitle, programOf, quarterCost, type Initiative } from './initiatives';
-import { rivalSpec } from './rivals';
+import { rivalMean, rivalSpec } from './rivals';
 import { unitRevenue, type PromiseKind, type SpinKind } from './promises';
 import { lengthOf } from './length';
 import { type Session } from './session';
@@ -642,7 +642,7 @@ const QUESTIONS: QuestionDef[] = [
     analysts: ['tom', 'priya'],
     priority: (c) => {
       const me = c.s.state.tsrUnits * c.s.state.street.price / c.s.state.initialPrice;
-      const peers = c.s.rivals.reduce((a, r) => a + (r.prices[c.q + 1] ?? r.prices.at(-1)!) / r.prices[0]!, 0) / Math.max(1, c.s.rivals.length);
+      const peers = rivalMean(c.s.rivals, (r) => (r.prices[c.q + 1] ?? r.prices.at(-1)!) / r.prices[0]!);
       return c.q >= 3 && me < peers * 0.9 ? 2 : 0;
     },
     build: (c, a) => ({

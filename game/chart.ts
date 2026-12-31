@@ -6,6 +6,7 @@
  */
 import { Rng } from '../engine/rng';
 import { openingShares, sharesAt } from './investors';
+import { rivalMean } from './rivals';
 import type { Session } from './session';
 
 export const DAYS_PER_QUARTER = 63;
@@ -126,18 +127,18 @@ function sample(days: Day[], n: number): Day[] {
 }
 
 /** You and the rivals over a window. For the price, the rivals are the average of their moves since it opened, from the same start as yours. */
-function against(days: Day[], measure: Measure): ChartPoint[] {
+function against(s: Session, days: Day[], measure: Measure): ChartPoint[] {
   const first = days[0];
   if (!first) return [];
   if (measure !== 'price') {
     return days.map((d) => {
       const [you, ...each] = measure === 'cap' ? d.caps : d.held.map((x, k) => x / first.held[k]! - 1);
-      return { price: you!, rivals: each.reduce((a, x) => a + x, 0) / each.length, each, earnings: d.earnings };
+      return { price: you!, rivals: rivalMean(s.rivals, (_, k) => each[k]!), each, earnings: d.earnings };
     });
   }
   return days.map((d) => ({
     price: d.c,
-    rivals: (first.c * d.rivals.reduce((a, x, k) => a + x / first.rivals[k]!, 0)) / d.rivals.length,
+    rivals: first.c * rivalMean(s.rivals, (_, k) => d.rivals[k]! / first.rivals[k]!),
     each: [],
     earnings: d.earnings,
   }));
@@ -145,18 +146,18 @@ function against(days: Day[], measure: Measure): ChartPoint[] {
 
 export function chartData(s: Session, range: Range, measure: Measure = 'price'): ChartData {
   const days = tradingDays(s);
-  if (range === '1M') return { points: against(sample(days, 1).slice(-21), measure), period: 'Daily' };
+  if (range === '1M') return { points: against(s, sample(days, 1).slice(-21), measure), period: 'Daily' };
   if (range !== 'Tenure') {
     // Two or four whole quarters, opening on the last close before them, so "past year" is the same year as everywhere else.
     const n = (range === '6M' ? 2 : 4) * DAYS_PER_QUARTER;
     const before = days[days.length - n - 1];
-    return { points: against([...(before ? [{ ...before, earnings: false }] : []), ...sample(days.slice(-n), 5)], measure), period: 'Weekly' };
+    return { points: against(s, [...(before ? [{ ...before, earnings: false }] : []), ...sample(days.slice(-n), 5)], measure), period: 'Weekly' };
   }
   // The tenure starts from the price on the day you took over.
   const tenure = days.filter((d) => d.quarter >= 0);
   const n = tenure.length <= 300 ? 5 : 21;
   const opening = { ...days[days.length - tenure.length - 1]!, earnings: false };
-  return { points: tenure.length ? against([opening, ...sample(tenure, n)], measure) : [], period: n === 5 ? 'Weekly' : 'Monthly' };
+  return { points: tenure.length ? against(s, [opening, ...sample(tenure, n)], measure) : [], period: n === 5 ? 'Weekly' : 'Monthly' };
 }
 
 /** Round tick values for the price axis. */

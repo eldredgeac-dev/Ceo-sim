@@ -7,7 +7,7 @@ import { creditRating } from '../engine/street';
 import { clamp, mean } from '../engine/metrics';
 import { averageOf, standingParts } from '../engine/standing';
 import { dollars, pct, pctDelta } from './format';
-import { performanceOf, rivalTsr } from './rivals';
+import { performanceOf, rivalMean, rivalTsr } from './rivals';
 import { peOf } from './valuation';
 import { STREET, type Session } from './session';
 
@@ -78,7 +78,7 @@ function readings(s: Session): Record<Look, Reading> {
   const earned = last.reduce((a, r) => a + r.income.adjustedEps * r.income.avgShares, 0);
   const share = earned > 0 ? cash / earned : 0;
   const misses = last.filter((r) => r.surprise < -0.01).length;
-  const tsr = n ? s.records.slice(-n).reduce((a, r) => a * (1 + r.totalReturn), 1) - mean(s.rivals.map((r) => rivalTsr(r, r.prices.length - 1) / rivalTsr(r, r.prices.length - 1 - n))) : 0;
+  const tsr = n ? s.records.slice(-n).reduce((a, r) => a * (1 + r.totalReturn), 1) - rivalMean(s.rivals, (r) => rivalTsr(r, r.prices.length - 1) / rivalTsr(r, r.prices.length - 1 - n)) : 0;
   const eps = s.state.trailing.map((t) => t.adjEps + (t.pf?.eps ?? 0));
   const trend = eps.length >= 5 && eps.at(-5)! > 0.1 ? eps.at(-1)! / eps.at(-5)! - 1 : 0;
   const gap = (mine: number, theirs: number, what: string) => `${what} ${pct(mine, 1)}, against ${pct(theirs, 1)} at rivals`;

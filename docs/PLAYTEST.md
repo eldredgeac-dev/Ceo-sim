@@ -3,6 +3,18 @@
 Newest first. Alex's words stay as he said them; the fix list under them is Claude's reading.
 Tick an item when it's merged, with the PR number. Don't delete old entries.
 
+## 2026-12-31: the rivals' average and wrecked companies
+
+> Fix the rivals' average so a company I wrecked and left doesn't inflate it (item 1 of the three-careers list in docs/PLAYTEST.md), and check career scores before and after.
+
+- [x] A company you wrecked and left counts only for what was left of it, everywhere the rivals' stocks are averaged (PR #65). In 267 bot careers, the 75 that left a company
+  at under half its value saw $100 in the rivals average $195 instead of $981. Career scores barely moved: careful play 40.2 to 41.1 when it takes jobs and 63.0 to 63.2 when it stays.
+  In the aggressive career played here, $1,025 becomes $836: the rest was real growth at rivals Claude hadn't wrecked.
+
+Found on the way, still open (old bugs, both hit by bots):
+- [ ] The game can freeze. When a P/E comparison has no valid number, `roundToSum` (`game/bridges.ts`) loops forever. Seen from `valuationView` (seed 7, random play).
+- [ ] A card crashed one career: `gradeOf` (`game/skills.ts`) found no grade for an executive's potential, from `game/events3.ts:144`.
+
 ## 2026-12-31: three full careers through the screens
 
 > Play three full ten-year careers through the real screens at phone size: one careful, one aggressive, one careless. Find bugs, confusing wording, numbers that don't agree between screens, repeated cards and dull stretches. Fix clear bugs and wording. Don't change balance or add features. List everything else worst first, with screenshots.
@@ -16,7 +28,7 @@ Fixed (PR #64):
 - [x] Old deals came back as "$20M: 100% stock", with no company named. "a industrial", card titles loose in headlines, and squeezed labels.
 
 Still open, worst first (found by Claude, not Alex):
-- [ ] A company you wrecked and left counts as a rival. Its rebound inflates your rivals' return: $100 became $1,025 with them in the aggressive career.
+- [x] A company you wrecked and left counts as a rival. Its rebound inflates your rivals' return: $100 became $1,025 with them in the aggressive career. (PR #65)
 - [ ] Dull stretches: the results cover gave the same reason, "the recession", 6 quarters running in one career and 7 in another.
 - [ ] The same few cards keep coming: "Raise Consumer prices?" 7 times in one career, "Cut overhead?" 6 in another, "Resize the Consumer sales team" 5 in the third.
 - [ ] "33 smaller causes" and "Choices working on each other" can be among the biggest lines on a slide.

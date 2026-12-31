@@ -7,6 +7,7 @@ import { organicGrowth } from '../engine/bridge';
 import { mean } from '../engine/metrics';
 import { operatingProfit } from './ledger';
 import { pctDelta, points, ptsDelta } from './format';
+import { rivalMean } from './rivals';
 import type { Session } from './session';
 
 export interface PeerRow {
@@ -64,9 +65,9 @@ export function peerView(s: Session): PeerView | null {
 
 /** The stock's quarter against the rivals' average, for the stock panel. */
 export function stockAgainst(s: Session): PeerRow | null {
-  const theirs = s.rivals.flatMap((r) => (r.last ? [r.last.priceReturn] : []));
+  const theirs = s.rivals.filter((r) => r.last);
   if (!theirs.length || !s.records.length) return null;
-  return row('price', 'Stock this quarter', s.records.at(-1)!.priceReturn, mean(theirs), pctDelta);
+  return row('price', 'Stock this quarter', s.records.at(-1)!.priceReturn, rivalMean(theirs, (r) => r.last!.priceReturn), pctDelta);
 }
 
 const bare = (x: string) => x.replace(/^[+−]/, '');

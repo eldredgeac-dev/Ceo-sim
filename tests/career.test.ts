@@ -1,16 +1,19 @@
 import { describe, expect, it } from 'vitest';
 import { deliberate, playCareer } from '../bots/players';
 import { ttmEbitda } from '../engine/metrics';
-import { CAREER_QUARTERS, RENEW_BAR, careerMoment, careerView, finishCareer, newCareer, retire, stay, takeJob } from '../game/career';
+import { CAREER_QUARTERS, RENEW_BAR, careerMoment, careerReturn, careerView, finishCareer, newCareer, retire, stay, takeJob } from '../game/career';
 import { cardView } from '../game/cards';
 import { ROLES, emptyTeamOrders, execSigning, market, shownOvr } from '../game/execs';
 import { withLedger } from '../game/ledger';
+import { averageNote, builtSince } from '../game/investors';
 import { lengthOf } from '../game/length';
+import { peerTsr } from '../game/rivals';
+import { rivalYear } from '../game/stock';
 import { STYLE, SETTLING, deputyOf, liftOf, presidentMarket, type President } from '../game/presidents';
 import { MATCH_RAISE, RAID_GAP, raidOutcome } from '../game/raids';
 import { atCraft } from '../game/skills';
 import { replayFrom } from '../game/recap';
-import { choose, closeQuarter, dayOne, deserialize, openCall, finishCall, serialize, setPosture, setTeamOrders, startNextQuarter, type Session } from '../game/session';
+import { choose, closeQuarter, dayOne, deserialize, openCall, finishCall, serialize, setPosture, setTeamOrders, startNextQuarter, tenureTsr, type Session } from '../game/session';
 import { defaultCall } from '../game/call';
 
 /** One quarter on autopilot, up to the results. */
@@ -92,6 +95,46 @@ describe('a ten-year career', () => {
     expect(replayFrom(dayOne(x), x.history, x.quarter).state).toEqual(x.state);
     expect(x.review).toBeDefined();
     expect(serialize(deserialize(serialize(x))!)).toBe(serialize(x));
+  });
+
+  it('a company you wrecked and left counts in the rivals’ average only for what was left of it', () => {
+    const s = find((x) => careerMoment(x)!.offers.length > 0);
+    // The same career, with a stock that lost 70% in the last quarter.
+    const fallen = (x: Session, by: number): Session => ({ ...x, records: x.records.map((r, i) => (i === x.records.length - 1 ? { ...r, priceReturn: (1 + r.priceReturn) * by - 1, totalReturn: (1 + r.totalReturn) * by - 1 } : r)) });
+    const home = s.career!.companyId;
+    const go = (x: Session) => takeJob(x, careerMoment(s)!.offers[0]!.rivalId);
+    const wreckAt = (x: Session) => x.rivals.find((r) => r.id === home)!;
+    const [you, peers] = [builtSince(s).you, builtSince(s).peers];
+    const n = go(fallen(s, 0.3));
+    const w = wreckAt(n).weight!;
+    expect(w).toBeCloseTo((0.3 * you) / Math.min(1, peers), 9);
+    // Nobody else weighs less, and a company left in good shape counts in full.
+    expect(n.rivals.filter((r) => r.weight !== undefined)).toHaveLength(1);
+    expect(go(fallen(s, 3)).rivals.every((r) => r.weight === undefined)).toBe(true);
+
+    // It triples while the others stand still: every average hears of it, faintly and equally.
+    const x: Session = { ...n, quarter: 4, records: s.records.slice(0, 4), rivals: n.rivals.map((r) => ({ ...r, tsrUnits: [1, 1, 1, 1, 1], prices: [1, 1, 1, 1, r.id === home ? 3 : 1].map((k) => k * r.prices[0]!) })) };
+    const avg = (2 + 3 * w) / (2 + w);
+    expect(avg).toBeLessThan(1.45);
+    expect(tenureTsr(x).peers).toBeCloseTo(avg - 1, 9);
+    expect(builtSince(x).peers).toBeCloseTo(avg, 9);
+    expect(rivalYear(x)).toBeCloseTo(avg - 1, 9);
+    expect(careerReturn(x).peers / n.career!.jobs[0]!.peers).toBeCloseTo(avg, 9);
+    expect(averageNote(x.rivals)).toContain(`${Math.round(100 * w)}% as much`);
+    // Left with next to nothing, it doesn't count at all, unless that is all there is.
+    const [gone, all] = [x.rivals.map((r) => (r.id === home ? { ...r, weight: 0.03 } : r)), x.rivals.map((r) => ({ ...r, weight: 0.03 }))];
+    expect(peerTsr(gone, 4)).toBeCloseTo(1, 6);
+    expect(peerTsr(all, 4)).toBeCloseTo(5 / 3, 6);
+    expect(averageNote(gone)).toContain('counts for nothing.');
+    // Its weight comes back as it recovers, and going back to it doesn't wipe the slate.
+    const last = s.quarter;
+    const run = (r: Session['rivals'][number], by: number) => ({ ...r, tsrUnits: Array(last + 1).fill(1) as number[], prices: Array.from({ length: last + 1 }, (_, q) => r.prices[0]! * (q === last ? by : 1)) });
+    const later: Session = { ...s, quarter: last, career: { ...n.career!, before: 0 }, board: { ...s.board!, stage: 'fired' }, rivals: n.rivals.map((r) => run(r, r.id === home ? 3 : 9)) };
+    const elsewhere = takeJob({ ...later, rivals: later.rivals.map((r) => (r.id === home ? run(r, 3) : run(r, 2))) }, later.rivals.find((r) => r.id !== home)!.id);
+    expect(elsewhere.rivals.find((r) => r.id === home)!.weight).toBeCloseTo(3 * w, 9);
+    const back = takeJob(later, home);
+    expect(back.career!.companyId).toBe(home);
+    expect(back.career!.weight).toBeCloseTo(3 * w, 9);
   });
 
   it('the return follows you from job to job into one score', () => {

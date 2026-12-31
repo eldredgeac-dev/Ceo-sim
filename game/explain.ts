@@ -7,7 +7,7 @@ import { STREET, type OwnNews, type Session } from './session';
 import { ANALYSTS } from './people';
 import { roundToSum } from './bridges';
 import { dollars, grade, midSentence, money, pctDelta, points } from './format';
-import { mean } from '../engine/metrics';
+import { rivalMean, type RivalState } from './rivals';
 import { nameIn } from './execs';
 
 /** The finer P/E causes, with the news your choices made apart from the rest, and last quarter's reactions to you fading. */
@@ -218,10 +218,10 @@ export function peRows(r: QuarterRecord, total: number, news?: string, exec?: st
 
 /** What the rivals' stocks did this quarter, on average: in all, and from the market and rates. */
 function sectorMove(s: Session): { ret: number; market: number } | null {
-  const xs = s.rivals.flatMap((r) => (r.last?.fromMarket !== undefined ? [{ ret: r.last.priceReturn, market: r.last.fromMarket }] : []));
+  const xs = s.rivals.filter((r) => r.last?.fromMarket !== undefined);
   if (!xs.length) return null;
-  const avg = (f: (x: (typeof xs)[number]) => number) => Math.round(mean(xs.map(f)) / POINT) * POINT + 0;
-  return { ret: avg((x) => x.ret), market: avg((x) => x.market) };
+  const avg = (f: (r: RivalState) => number) => Math.round(rivalMean(xs, f) / POINT) * POINT + 0;
+  return { ret: avg((r) => r.last!.priceReturn), market: avg((r) => r.last!.fromMarket!) };
 }
 
 /** The part of your market move that hit the rivals too: as much of it as theirs went the same way. */

@@ -14,7 +14,7 @@ import { AGENCY } from './capital';
 import { SYNERGY_QUARTERS, priceOf } from './mna';
 import { exitLines } from './exits';
 import { unitShort } from './events';
-import { rivalSpec, type RivalMove, type RivalState } from './rivals';
+import { rivalMean, rivalSpec, type RivalMove, type RivalState } from './rivals';
 import { COMPANY, currentNotes, dayOne, type Session } from './session';
 import { openingBrief } from './cards';
 import { ROLES, ROLE_INFO, UNHAPPY, clashNews } from './execs';
@@ -234,7 +234,7 @@ function sector(s: Session, rng: Rng): Headline {
     return { tag: 'Sector', text: `Analysts expect ${g} in industrial earnings this year`, tone: s.state.regime === 'recession' ? 'bad' : 'neutral' };
   }
   const growth = s.rivals.reduce((a, r) => a + (r.last?.revenueGrowth ?? 0), 0) / Math.max(1, s.rivals.length);
-  const ret = s.rivals.reduce((a, r) => a + (r.last?.priceReturn ?? 0), 0) / Math.max(1, s.rivals.length);
+  const ret = rivalMean(s.rivals, (r) => r.last?.priceReturn ?? 0);
   if (growth > 0.012) return { tag: 'Sector', text: `Industrial demand is strong: peers’ sales rose ${pctAbs(growth)} last quarter`, tone: 'good' };
   if (growth < -0.012) return { tag: 'Sector', text: `Peers’ sales fell ${pctAbs(growth)} last quarter as customers cut inventory`, tone: 'bad' };
   const reasons = ret >= 0 ? ['on hopes for steady demand', 'as margins hold up', 'after solid earnings'] : ['on margin worries', 'as rate fears weigh', 'after cautious guidance'];

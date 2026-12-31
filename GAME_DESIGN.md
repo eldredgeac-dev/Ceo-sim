@@ -243,6 +243,9 @@ Every game is a ten-year career (`game/career.ts`, `app/src/screens/Career.tsx`)
   company earns nothing for its size. Stock issued, buybacks and spin-offs are set aside: paying with stock adds nothing, overpaying costs you through the
   share price, and making the company smaller isn't punished. The allowance for the company you started at (§4.1) comes off both. Then contracts (+4 renewed, −10 let go, −3 walked out), promises kept and the Street's trust. The last page
   shows the sum, what $100 became, and a résumé with the best and worst call in each job. Each job's full review (§3c) is one tap away.
+- **A company you wrecked and left** counts in the rivals' average only for what was left of it (`RivalState.weight`). Left at 30% of its value, it weighs 30% as much
+  as the others; under 10%, nothing. What the rivals lost over the same job isn't held against you. It earns its weight back as its price recovers, checked each time you
+  change jobs. This holds for every average of the rivals' stocks (`rivalMean`): score, board, chart, analysts, news and review. The averages of their sales, margins and EPS are unchanged.
 - **How it is built.** Each job is a game of its own that starts from a real company instead of the opening one, so replays and the
   measured effect of each choice work in every job.
 

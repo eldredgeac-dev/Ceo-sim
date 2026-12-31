@@ -13,7 +13,7 @@ import type { PeriodPoint, QuarterRecord } from '../engine/types';
 import { dollars, money, pct, pctDelta, quarterShort } from './format';
 import { storyOf, parLeft } from './origins';
 import { epsOf, growthOf, industryYear, marginOf, shortfall, type Shortfall } from './industry';
-import { rivalTsr, type RivalState } from './rivals';
+import { rivalMean, rivalTsr, type RivalState } from './rivals';
 import { seatsNow, type CampClose } from './campaign';
 import { forecast, startNextQuarter, type Session } from './session';
 import { restOfYear, type GuideResult } from './yearguide';
@@ -347,7 +347,7 @@ export function probationRow(s: Session, p = s.board?.probation): { now: number 
 function stockGap(s: Session): { gap: number; quarters: number; allowed: number } {
   const n = Math.min(STOCK_QUARTERS, s.quarter);
   const you = s.records.slice(-n).reduce((a, r) => a * (1 + r.totalReturn), 1);
-  const them = mean(s.rivals.map((r: RivalState) => rivalTsr(r, r.prices.length - 1) / rivalTsr(r, r.prices.length - 1 - n)));
+  const them = rivalMean(s.rivals, (r) => rivalTsr(r, r.prices.length - 1) / rivalTsr(r, r.prices.length - 1 - n));
   const yearly = (x: number) => (n > 4 ? Math.pow(x, 4 / n) : x);
   const allowed = parLeft(s.start?.origin, s.quarter - n, s.quarter);
   return { gap: s.rivals.length ? yearly(you) - yearly(them) - allowed : 0, quarters: n, allowed };

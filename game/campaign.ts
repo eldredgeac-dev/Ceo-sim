@@ -18,7 +18,7 @@ import { exitTerms } from './exits';
 import { dollars, money, pct } from './format';
 import { marginOf, shortfall } from './industry';
 import { lengthOf } from './length';
-import { rivalSpec } from './rivals';
+import { rivalMean, rivalSpec } from './rivals';
 import { STREET, type CardState, type Session } from './session';
 import { spareCashOf } from './treasury';
 import { shortOf } from './units';
@@ -468,7 +468,7 @@ export function pledgeRead(s: Session, p: Pledge): { now: string | null; ok: boo
     }
     case 'ceo': {
       const you = rs.reduce((a, r) => a * (1 + r.totalReturn), 1);
-      const them = mean(s.rivals.map((r) => r.prices[p.from + n]! / r.prices[p.from]!));
+      const them = rivalMean(s.rivals, (r) => r.prices[p.from + n]! / r.prices[p.from]!);
       return { now: `${Math.abs(Math.round(100 * (you - them)))} points ${you >= them ? 'ahead' : 'behind'} so far`, ok: you - them >= p.aim };
     }
     case 'breakup': {
