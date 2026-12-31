@@ -350,6 +350,17 @@ quarter, the same quarter last year, or tenure to date (the quarter before you t
 - **Tax** now varies a little each quarter, and a finance card offers a patent structure that cuts the rate by about 3 points,
   with a 45% chance the authority strikes it down.
 
+### 5.2a Where the money goes (as built)
+`game/costs.ts`, `app/src/screens/Costs.tsx`, opened from the Company tab after the first quarter.
+- **The statement:** sales, cost of goods, gross profit, SG&A, R&D, depreciation, operating profit, special items, interest, taxes, profit and EPS,
+  in $M and as a share of sales, against last quarter, last year or the rivals' average (shares only: companies of different sizes). On top, each $1 of sales in cents.
+- **It is the slides' numbers.** Operating profit is the slides' adjusted one, and EPS shows adjusted first, then reported. SG&A includes one-time decision costs, as on the
+  scoreboard. Cost of goods leaves depreciation out, on its own line. Results are rounded on their own; costs take the rounding difference, so every column adds up as read.
+- **Tap a line:** what is in it, what moved it, which decisions reach it (from the choice ledger, against never making them), and what the player can do about it.
+- **Interest** lists each bond (rate, due date, cost) and the floating bank loans, less what cash earned, then next quarter's bill on today's debt.
+- The engine keeps what each quarter's costs were made of (`IncomeStatement.detail`). It only explains: no result reads it. Quarters from before it open with less detail and say so.
+- R&D, depreciation and taxes are never colored good or bad.
+
 ### 5.3 R&D into new units (as built, M6)
 
 **New ventures** on the Strategy screen: pay R&D to invent a business you don't have yet. Six ideas in `data/ventures.ts`; each game
@@ -833,6 +844,11 @@ Channel stuffing, aggressive accounting estimates, deferred maintenance capex, c
 ## 14. Tech approach
 
 - TypeScript + React + Vite, installable PWA; saves in IndexedDB.
+- **Saves (as built):** one autosave after every choice, with "Saved" and the time in the header; three named slots; export to a file and import (`game/saves.ts`, `app/src/storage.ts`,
+  `app/src/screens/Saves.tsx`). Anything that would replace or delete a game asks first, a new career included.
+- **Updates keep games.** When you change `SAVE_VERSION`, add the step from the old version to `UPGRADES` in `game/saves.ts` and a save to `tests/fixtures/`. A save from another build plays one
+  quarter on a copy before it opens. One that can't go on is set aside under Saved games with the reason, never overwritten. Version 20 and later carry on; older ones can't.
+- **Past quarters may replay differently under new rules.** The choice ledger then measures every choice inside the replay, and what the update did goes to luck.
 - `/engine`: pure TypeScript, deterministic with a seeded RNG, no UI dependencies.
 - `/data`: sectors, companies, BUs, execs, analysts and events as config files.
 - **Automated checks:** accounting-identity unit tests (balance sheet balances, cash flow ties), bot balance runs with summary stats, and Playwright tests at phone viewport (390×844).

@@ -1264,7 +1264,15 @@ function oldLeaders(s: Session) {
 
 export function deserialize(json: string): Session | null {
   try {
-    const s = JSON.parse(json) as Session;
+    return revive(JSON.parse(json) as Session);
+  } catch {
+    return null;
+  }
+}
+
+/** A parsed save, brought up to date, or null when this version can't read it. saves.ts says why. */
+export function revive(s: Session): Session | null {
+  try {
     // A finished game is only read (the tenure review), so an older one still opens.
     const readable = s.version === SAVE_VERSION || (s.phase === 'ended' && s.version >= OLDEST_REVIEW);
     if (!readable || typeof s.seed !== 'number' || !s.state || !Array.isArray(s.rivals) || !Array.isArray(s.initiatives) || (s.version === SAVE_VERSION && (!Array.isArray(s.deals) || !s.day || !s.exits)) || !s.workforce || !s.plan || (s.version === SAVE_VERSION && (!s.board || !s.guideResults)) || (s.version === SAVE_VERSION && (!s.capital || !s.capitalUsed)) || !s.team || !s.teamOrders || (s.version === SAVE_VERSION && !s.markets) || !s.book || !s.postures || !Array.isArray(s.before)) return null;

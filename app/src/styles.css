@@ -4736,3 +4736,405 @@ button.rating.idle {
 .ask-board .btn {
   white-space: nowrap;
 }
+
+/* ---------- Where the money goes ---------- */
+.page.costs h1 {
+  font-size: 26px;
+  line-height: 1.15;
+}
+.each-dollar {
+  display: grid;
+  gap: 8px;
+}
+.dollar-bar {
+  display: flex;
+  height: 44px;
+  gap: 2px;
+  border-radius: 10px;
+  overflow: hidden;
+}
+.slice {
+  font: 700 14px var(--sans);
+  color: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-basis: 0;
+}
+.s-cogs {
+  background: var(--night);
+}
+.s-sga {
+  background: #35608f;
+}
+.s-rd {
+  background: #7a5aa6;
+}
+.s-depreciation {
+  background: #7d8490;
+}
+.s-interest {
+  background: #b4602c;
+}
+.s-tax {
+  background: #a8892c;
+}
+.s-special {
+  background: #a43b52;
+}
+.s-minority {
+  background: #4d8a94;
+}
+.s-profit {
+  background: var(--gain);
+}
+.dollar-key {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 14px;
+}
+.dollar-key button {
+  all: unset;
+  cursor: pointer;
+  min-height: 32px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+}
+.dollar-key button:focus-visible {
+  outline: 3px solid var(--gold);
+}
+.dollar-key i {
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+  flex: none;
+}
+.dollar-key strong {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}
+.statement {
+  background: var(--card);
+  border-radius: 12px;
+  overflow: hidden;
+}
+.line-row {
+  all: unset;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 52px;
+  padding: 7px 12px;
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) repeat(3, minmax(0, 1fr));
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+}
+button.line-row {
+  cursor: pointer;
+}
+button.line-row:focus-visible {
+  outline: 3px solid var(--gold);
+  outline-offset: -3px;
+}
+.line-row > span:not(:first-child) {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.line-row b {
+  font-weight: 600;
+}
+.line-row small {
+  display: block;
+  font-size: 12px;
+  color: var(--muted);
+}
+.line-row small.solo {
+  font-size: 14px;
+}
+.line-then b {
+  color: var(--muted);
+  font-weight: 400;
+}
+.line-change small:not(.gain, .loss, .muted) {
+  color: inherit;
+}
+.line-change small.gain {
+  color: var(--gain);
+}
+.line-change small.loss {
+  color: var(--loss);
+}
+.line-change b.plain {
+  color: var(--ink);
+  font-weight: 400;
+}
+.line-change.muted b {
+  font-weight: 400;
+}
+.line-head {
+  min-height: 0;
+  padding: 9px 12px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.line-head > span:not(:first-child) {
+  white-space: normal;
+}
+.line {
+  border-top: 1px solid var(--row);
+}
+.line-name {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.line-name > svg {
+  flex: none;
+  width: 14px;
+  color: var(--axis);
+  transition: transform 0.15s;
+}
+.line.is-result {
+  background: color-mix(in srgb, var(--tint) 55%, #ffffff);
+}
+.line.is-result .line-name,
+.line.is-result .line-now b {
+  font-weight: 800;
+}
+.line.is-result .line-name small {
+  font-weight: 400;
+}
+.line.open > .line-row {
+  background: var(--tint);
+}
+.line-detail {
+  padding: 10px 12px 14px;
+  background: var(--card);
+  display: grid;
+  gap: 8px;
+  font-size: 14px;
+}
+.line-detail h3 {
+  margin: 8px 0 0;
+  font-size: 14px;
+  font-weight: 800;
+}
+.line-detail .table {
+  font-size: 14px;
+}
+.line-detail .table th {
+  padding: 2px 0 4px;
+}
+.line-detail .table td {
+  padding: 7px 0 7px 10px;
+  vertical-align: top;
+}
+.line-detail .table :is(th, td):first-child {
+  padding-left: 0;
+}
+.line-detail .parts td:not(:first-child) {
+  white-space: nowrap;
+}
+.line-detail td small {
+  display: block;
+  font-size: 12px;
+  color: var(--muted);
+}
+.line-detail .sum-row td {
+  font-weight: 800;
+  border-top: 2px solid var(--line);
+}
+.line-detail .debt td {
+  white-space: nowrap;
+}
+.line-detail .debt td[colspan] {
+  white-space: normal;
+}
+.line-detail .lever {
+  background: var(--tint);
+  border-radius: 10px;
+  padding: 10px 12px;
+}
+.line-detail .lever strong {
+  display: block;
+}
+.detail-side {
+  background: var(--card);
+  border-radius: 12px;
+  overflow: hidden;
+}
+.detail-side h2 {
+  padding: 12px 12px 0;
+}
+@media (min-width: 700px) {
+  .statement-wrap {
+    display: grid;
+    grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr);
+    gap: 14px;
+    align-items: start;
+  }
+  .statement {
+    position: sticky;
+    top: 12px;
+  }
+  .dollar-key {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .line.open > .line-row .line-name > svg {
+    color: var(--brand);
+  }
+}
+@media (max-width: 699px) {
+  .line.open .line-name > svg {
+    transform: rotate(90deg);
+  }
+}
+
+/* ---------- Saved games ---------- */
+.saved-at {
+  all: unset;
+  cursor: pointer;
+  display: block;
+  margin-left: auto;
+  width: fit-content;
+  padding: 12px 0 14px 16px;
+  margin-block: -9px -14px;
+  font-size: 12px;
+  text-decoration: underline;
+  text-decoration-style: dotted;
+  text-underline-offset: 3px;
+  white-space: nowrap;
+}
+.saved-at.failed {
+  color: var(--loss);
+  font-weight: 700;
+}
+.home .saved-at.failed {
+  color: #ffb4ab;
+}
+.saved-at:focus-visible {
+  outline: 3px solid var(--gold);
+  outline-offset: -4px;
+}
+.topbar .when {
+  text-align: right;
+  white-space: nowrap;
+}
+.page.saves h1 {
+  font-size: 26px;
+}
+.save-said {
+  background: var(--tint);
+  border-left: 4px solid var(--brand);
+  border-radius: 8px;
+  padding: 10px 12px;
+  font-size: 14px;
+}
+.save-said.bad {
+  border-left-color: var(--loss);
+  background: color-mix(in srgb, var(--loss) 8%, #ffffff);
+}
+.panel.slot {
+  padding: 12px 14px;
+  display: grid;
+  gap: 8px;
+}
+.panel.slot small {
+  display: block;
+  font-size: 13px;
+  color: var(--muted);
+}
+.panel.slot.empty {
+  padding-block: 4px;
+  background: none;
+  border: 1.5px dashed var(--line);
+}
+.slot-name {
+  font-size: 16px;
+}
+.slot-line {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  min-height: 44px;
+  font-size: 14px;
+}
+.slot-acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 20px;
+  border-top: 1px solid var(--row);
+}
+.slot-acts button,
+.slot-save {
+  all: unset;
+  cursor: pointer;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--brand);
+}
+.slot-acts button.loss {
+  color: var(--loss);
+  margin-left: auto;
+}
+:is(.slot-acts button, .slot-save):focus-visible {
+  outline: 3px solid var(--gold);
+}
+.slot-ask {
+  display: grid;
+  gap: 10px;
+  font-size: 14px;
+}
+.slot-ask .btn-row {
+  padding: 0;
+  grid-template-columns: 1fr 1fr;
+}
+.slot-ask .btn {
+  min-height: 46px;
+  font-size: 15px;
+}
+.slot-ask input,
+.paste textarea {
+  width: 100%;
+  min-height: 46px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 8px 12px;
+  font: 400 16px var(--sans);
+  color: var(--ink);
+  background: #ffffff;
+}
+.btn-danger {
+  background: var(--loss);
+  color: #ffffff;
+}
+.btn-ghost {
+  color: var(--muted);
+}
+.paste > summary {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+  font-size: 14px;
+  color: var(--muted);
+  text-decoration: underline;
+}
+.panel.lost {
+  padding: 12px 14px;
+  display: grid;
+  gap: 6px;
+  font-size: 14px;
+  border-left: 4px solid var(--amber);
+}
+
+.due-now {
+  color: var(--loss);
+}

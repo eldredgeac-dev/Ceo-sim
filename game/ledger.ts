@@ -169,6 +169,10 @@ export function withLedger(s: Session): Session {
   const key = (m: Mutation) => JSON.stringify('to' in m ? { ...m, to: undefined } : m);
   const run = (from: number, m: Mutation) => advance(r, s, key(m), from, m);
   const quarters = Array.from({ length: s.quarter }, (_, q) => q);
+  // A quarter played before an update can replay differently under today's rules. Then every choice is measured inside
+  // the replay, so none is blamed for what the update did: that goes with luck, and the parts still add up.
+  const drift = quarters.some((q) => Math.abs(pointOf(r.actual, q).adjustedEps - pointOf(s, q).adjustedEps) > 1e-6 || Math.abs(pointOf(r.actual, q).revenue - pointOf(s, q).revenue) > 1e-3);
+  const me = drift ? r.actual : s;
   const nothing = run(0, { everything: true });
   const world = run(0, { worldOnly: true });
   const review: TenureEffect[] = [];
@@ -178,10 +182,10 @@ export function withLedger(s: Session): Session {
     const cf = run(t.quarter, t.m);
     const { m: _m, title, ...rest } = t;
     // Card titles are often questions: "Cut overhead?: Cut 25%".
-    const item = { ...rest, title: title.replace('?: ', ': '), effects: quarters.slice(t.quarter).map((q) => effectBetween(pointOf(cf, q), pointOf(s, q))) };
+    const item = { ...rest, title: title.replace('?: ', ': '), effects: quarters.slice(t.quarter).map((q) => effectBetween(pointOf(cf, q), pointOf(me, q))) };
     // Only the review shows the reason, and it is only measured there.
-    const why = judged ? stockCause(s, cf) : undefined;
-    review.push({ id: t.id, quarter: t.quarter, kind: t.kind, title: item.title, ...(t.by ? { by: t.by } : {}), eps: item.effects.reduce((a, e) => a + epsOf(e), 0), value: shareValue(s) - shareValue(cf), ...(why ? { why: causeText(why, 'through') } : {}) });
+    const why = judged ? stockCause(me, cf) : undefined;
+    review.push({ id: t.id, quarter: t.quarter, kind: t.kind, title: item.title, ...(t.by ? { by: t.by } : {}), eps: item.effects.reduce((a, e) => a + epsOf(e), 0), value: shareValue(me) - shareValue(cf), ...(why ? { why: causeText(why, 'through') } : {}) });
     return item;
   });
   // An old choice that still moves EPS a lot keeps its place beside the recent ones.
@@ -194,7 +198,7 @@ export function withLedger(s: Session): Session {
     .map((i) => i.id);
   const recap = [...recent, ...ledgerTargets(s).filter((t) => strong.includes(t.id))].map((t): RecapItem => {
     const { m, ...rest } = t;
-    return { ...rest, ...measure(s, run(t.quarter, m), t.quarter, t.unitId), ...(t.kind === 'initiative' ? { plan: planOf(r, s, t.id) } : {}) };
+    return { ...rest, ...measure(me, run(t.quarter, m), t.quarter, t.unitId), ...(t.kind === 'initiative' ? { plan: planOf(r, s, t.id) } : {}) };
   });
   runs = r;
   return {
@@ -205,9 +209,9 @@ export function withLedger(s: Session): Session {
       quarters: s.quarter,
       items,
       world: quarters.map((q) => pointOf(world, q)),
-      luck: quarters.map((q) => effectBetween(pointOf(world, q), pointOf(nothing, q))),
-      choices: quarters.map((q) => effectBetween(pointOf(nothing, q), pointOf(s, q))),
-      base: { point: pointOf(nothing, s.quarter - 1), kpi: nothing.kpis.at(-1)!, cash: cashChange(nothing) },
+      luck: quarters.map((q) => plus(effectBetween(pointOf(world, q), pointOf(nothing, q)), drift ? effectBetween(pointOf(me, q), pointOf(s, q)) : noEffect())),
+      choices: quarters.map((q) => effectBetween(pointOf(nothing, q), pointOf(me, q))),
+      ...(drift ? {} : { base: { point: pointOf(nothing, s.quarter - 1), kpi: nothing.kpis.at(-1)!, cash: cashChange(nothing) } }),
     },
   };
 }

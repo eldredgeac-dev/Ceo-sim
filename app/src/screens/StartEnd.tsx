@@ -6,12 +6,13 @@ import { capAt, capText } from '../../../game/investors';
 import { RIVAL_SPECS, rivalSpec, rivalTsr } from '../../../game/rivals';
 import { capitalize, dollars, dollarsDelta, grade, pctDelta, quarterLabel, quarterTag } from '../../../game/format';
 import { reviewView, type TenureEffect } from '../../../game/review';
+import type { Kept } from '../storage';
 import { ExecAvatar, Row } from '../components/bits';
 import { signed } from '../components/Credibility';
 
 const COUNT = ['no', 'one', 'two', 'three', 'four', 'five', 'six'];
 
-export function Start({ saved, onNew, onContinue }: { saved: Session | null; onNew: () => void; onContinue: () => void }) {
+export function Start({ saved, lost, onNew, onContinue, onSaves }: { saved: Session | null; lost: Kept | null; onNew: () => void; onContinue: () => void; onSaves: () => void }) {
   return (
     <>
       <section className="title-block">
@@ -22,6 +23,15 @@ export function Start({ saved, onNew, onContinue }: { saved: Session | null; onN
         </p>
       </section>
       <div className="page">
+        {lost ? (
+          <section className="panel lost" role="status" data-testid="lost-save">
+            <h2>Your last game can’t be continued</h2>
+            <p>
+              {lost.name}. {lost.why}
+            </p>
+            <p>It isn’t gone: it’s kept under Saved games, where you can export or delete it.</p>
+          </section>
+        ) : null}
         <div className="panel">
           <Row label="Company">New every time, with {COUNT[COMPANY.units.length]} business units</Row>
           <Row label="Each quarter">Strategy, one core lever and one situation</Row>
@@ -44,6 +54,9 @@ export function Start({ saved, onNew, onContinue }: { saved: Session | null; onN
             {saved.career ? 'Your last career' : 'Your last tenure review'}
           </button>
         ) : null}
+        <button className="btn btn-outline" onClick={onSaves} data-testid="open-saves">
+          Saved games
+        </button>
       </div>
       <p className="version-note" data-testid="version">
         {__VERSION_NOTE__}

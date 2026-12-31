@@ -106,4 +106,5 @@ export const GRADES: { grade: Grade; from: number; text: string }[] = [
   { grade: 'C', from: 65, text: 'could be solid (65 to 74)' },
   { grade: 'D', from: 0, text: 'is likely to stay below 65' },
 ];
-export const gradeOf = (potential: number): Grade => GRADES.find((g) => potential >= g.from)!.grade;
+/** The lowest grade when nothing fits: a number that isn't one (NaN) must not end a career. */
+export const gradeOf = (potential: number): Grade => (GRADES.find((g) => potential >= g.from) ?? GRADES.at(-1)!).grade;

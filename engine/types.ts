@@ -461,7 +461,30 @@ export interface DealCharges {
   exit?: number;
 }
 
+/** What a quarter's interest was charged and earned on: opening balances, at annual rates. */
+export interface InterestBill {
+  bonds: Bond[];
+  loans: { amount: number; rate: number };
+  cash: { amount: number; rate: number };
+}
+
+/** What a quarter's costs were made of, $M. Only for explaining (game/costs.ts). */
+export interface CostDetail {
+  /** Inside SG&A, besides each unit's own: head office, overhead left by units sold, announced programs, and pay against the market. */
+  corporate: number;
+  leftover: number;
+  programs: number;
+  people: number;
+  /** Plant pay against the market, inside cost of goods. */
+  plantPay: number;
+  /** The tax rate before this quarter's own ups and downs. */
+  usualTax: number;
+  interest: InterestBill;
+}
+
 export interface IncomeStatement {
+  /** Missing in quarters played before it was recorded. */
+  detail?: CostDetail;
   revenue: number;
   cogs: number;
   grossProfit: number;

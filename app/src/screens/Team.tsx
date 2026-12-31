@@ -1,6 +1,6 @@
 import { TrackRecord } from '../components/TrackRecord';
 import { CASH_LINE } from '../../../game/treasury';
-import { Fragment, useState } from 'react';
+import { Fragment, useContext, useState } from 'react';
 import type { Session } from '../../../game/session';
 import {
   BASE_TEAM_COST,
@@ -37,7 +37,7 @@ import { rivalSpec } from '../../../game/rivals';
 import { PresidentCards } from '../components/Presidents';
 import { QUARTER_METRIC, trackRecord } from '../../../game/forecasts';
 import { money, pct, quarterLabel } from '../../../game/format';
-import { Header, Icon } from '../components/bits';
+import { Header, Icon, SavesContext } from '../components/bits';
 
 /** The parts are rounded so they add up to the total shown. */
 const payText = (e: Exec) => {
@@ -148,7 +148,7 @@ export function TeamTab({
   onHirePresident: (unitId: string) => void;
   onNewGame: () => void;
 }) {
-  const [confirm, setConfirm] = useState(false);
+  const saves = useContext(SavesContext);
   const s = session;
   const orders = s.teamOrders;
   const last = s.history.at(-1)?.forecasts;
@@ -265,8 +265,13 @@ export function TeamTab({
         ) : null}
 
         <div className="spacer" />
-        <button className="btn btn-outline" onClick={() => (confirm ? onNewGame() : setConfirm(true))} data-testid="new-game">
-          {confirm ? 'Tap again to erase this game and start over' : 'Start a new game'}
+        {saves ? (
+          <button className="btn btn-outline" onClick={saves} data-testid="open-saves">
+            Saved games
+          </button>
+        ) : null}
+        <button className="btn btn-outline" onClick={onNewGame} data-testid="new-game">
+          Start a new game
         </button>
       </div>
     </>

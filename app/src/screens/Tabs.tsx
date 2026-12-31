@@ -95,7 +95,7 @@ export function DecisionsTab({ session, on }: { session: Session; on: Openers })
   );
 }
 
-export function CompanyTab({ session, onOpenUnits, onOpenBridges, onOpenChoices, onOpenNumbers, onOpenDeck }: { session: Session; onOpenUnits: () => void; onOpenBridges: () => void; onOpenChoices: () => void; onOpenNumbers: () => void; onOpenDeck: (i: number) => void }) {
+export function CompanyTab({ session, onOpenUnits, onOpenBridges, onOpenCosts, onOpenChoices, onOpenNumbers, onOpenDeck }: { session: Session; onOpenUnits: () => void; onOpenBridges: () => void; onOpenCosts: () => void; onOpenChoices: () => void; onOpenNumbers: () => void; onOpenDeck: (i: number) => void }) {
   const s = session;
   const ttm = lastN(s, 4);
   const ebitdaTtm = s.state.trailing.slice(-4).reduce((a, t) => a + t.adjEbitda, 0);
@@ -113,6 +113,7 @@ export function CompanyTab({ session, onOpenUnits, onOpenBridges, onOpenChoices,
         {s.records.length ? (
           <>
             <h2>Last quarter</h2>
+            <LinkRow title="Where the money goes" note="Sales, costs, interest, taxes and profit, line by line" onClick={onOpenCosts} testid="costs-link" />
             <LinkRow title="Are your decisions paying off?" note="What each choice has earned so far" onClick={onOpenChoices} testid="choices-link" />
             <LinkRow title="Where growth came from" note="EPS by choice and by source, sales by unit" onClick={onOpenBridges} testid="bridges-link" />
             <LinkRow title="The numbers, and your effect on them" note="Against last year, and what comes next" onClick={onOpenNumbers} testid="numbers-link" />

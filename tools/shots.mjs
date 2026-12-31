@@ -207,6 +207,16 @@ try {
     for (const t of ['Decisions', 'Company', 'Street', 'Team']) {
       await tab(t);
       await snap(t.toLowerCase());
+      if (t === 'Company') {
+        await tap('costs-link');
+        await snap('costs');
+        for (const [id, against] of [['sga', 'year'], ['interest', 'quarter'], ['cogs', 'rivals']]) {
+          await tap(`against-${against}`);
+          if ((await page.getByTestId(`line-${id}`).getAttribute('aria-expanded')) !== 'true') await tap(`line-${id}`);
+          await snap(`costs-${id}`);
+        }
+        await page.getByRole('button', { name: /back/i }).first().click();
+      }
       if (t !== 'Street') continue;
       await page.getByRole('group', { name: 'Rank over' }).getByRole('button').first().click();
       await unfold('cap-fold');
@@ -214,6 +224,12 @@ try {
       await snap('street-year');
     }
     await tab('Briefing');
+    await tap('saved-at');
+    await tap('slot-save');
+    await page.getByTestId('slot-yes').click();
+    await tap('slot-over');
+    await snap('saves');
+    await page.getByRole('button', { name: /back/i }).first().click();
     await results(true);
     if (!only.length || only.some((n) => n === 'review' || n.startsWith('sold-'))) {
       // Sell Consumer in Year 3, then play on without it to the end.
