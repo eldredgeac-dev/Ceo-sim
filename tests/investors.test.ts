@@ -6,6 +6,7 @@ import { builtSince, capAt, capChange, capRows, capText, multiples, openingShare
 import { setExit } from '../game/exits';
 import { returnBridge } from '../game/review';
 import { rivalTsr } from '../game/rivals';
+import { askBoard } from '../game/authorization';
 import { deserialize, newSession, report, serialize, setCapital, setPosture, startNextQuarter, tenureTsr, type Session } from '../game/session';
 import type { QuarterRecord } from '../engine/types';
 
@@ -19,7 +20,8 @@ const issue = () => {
   return on(setCapital(s, { ...s.capital, equity: 800, sale: 'offering', buyback: 0 }), 5);
 };
 const buyback = () => {
-  const s = newSession(3);
+  // A recession: the CFO asks for nothing, so you do.
+  const s = askBoard(newSession(3), 1000);
   return on(setCapital(s, { ...s.capital, equity: 0, buyback: 900 }), 5);
 };
 const spin = () => {

@@ -14,11 +14,12 @@ import {
   yearView,
   type CapitalPlan,
 } from '../game/allocation';
+import { askBoard } from '../game/authorization';
 import { agencyNote } from '../game/capital';
 import { closeQuarter, deserialize, newSession, serialize, setCapital, setCheck, startNextQuarter, type Session } from '../game/session';
 import { recap, recapTargets, replay } from '../game/recap';
 import { creditMove } from '../engine/street';
-import { CAPITAL_RULES, capitalPlayer, dominantOf, timingPlayer } from '../bots/players';
+import { CAPITAL_RULES, FLEX_RULES, capitalPlayer, dominantOf, flexPlayer, timingPlayer } from '../bots/players';
 import { playAll } from './play';
 import { mean } from '../engine/metrics';
 import { breathe } from './breathe';
@@ -36,7 +37,7 @@ const total = (s: Session, f: (r: Session['records'][number]) => number) => s.re
 
 describe('the yearly plan', () => {
   it('does what it says: buybacks a quarter at a time, new bonds up front, stock sold, and the books balance', () => {
-    const s = year(plan(newSession(3), { buyback: 400, debt: 500, equity: 200, deals: 200, sale: 'atm' }));
+    const s = year(plan(askBoard(newSession(3), 500), { buyback: 400, debt: 500, equity: 200, deals: 200, sale: 'atm' }));
     expect(total(s, (r) => r.buybackExecuted)).toBeCloseTo(400, 0);
     expect(s.records[0]!.cashFlow.debtIssued).toBeGreaterThanOrEqual(500);
     expect(s.state.bonds!.some((b) => b.amount === 500)).toBe(true);
@@ -154,7 +155,7 @@ describe('no capital strategy dominates (bots)', () => {
   it('and buying cheap beats buying dear', async () => {
     const seeds = Array.from({ length: 40 }, (_, i) => 500 + i);
     const set: Parameters<typeof dominantOf>[0] = [];
-    for (const p of [capitalPlayer('The CFO’s plan', null), ...Object.entries(CAPITAL_RULES).map(([n, r]) => capitalPlayer(n, r))]) {
+    for (const p of [capitalPlayer('The CFO’s plan', null), ...Object.entries(CAPITAL_RULES).map(([n, r]) => capitalPlayer(n, r)), ...Object.entries(FLEX_RULES).map(([n, to]) => flexPlayer(n, to))]) {
       set.push({ name: p.name, rs: await playAll(p, seeds) });
       await breathe();
     }

@@ -80,7 +80,7 @@ export function campView(s: Session, card: CardState): CardView {
     title: TITLE(c),
     subtitle: pressed ? 'They want an answer this quarter.' : `An activist fund has bought ${pct(c.stake, 1)} of you.`,
     headline: pressed ? `${w} publishes its letter to your board` : TITLE(c),
-    body: `${pressed ? `“We were patient.” ` : `${fund.name} owns ${pct(c.stake, 1)} of the company. `}It wants ${askText(c)}. ${a.because}${a.style === 'breakup' && a.part ? ` You would keep about ${money(a.part)} after tax.` : ''}`,
+    body: `${pressed ? `“We were patient.” ` : `${fund.name} owns ${pct(c.stake, 1)} of the company. `}It wants ${askText(c)}. ${a.because}${a.style === 'breakup' && a.part ? ` You would keep about ${money(a.part)} after tax.` : ''}${a.style === 'buyback' && s.auth ? ' If you agree, your board authorizes it. While they are here, the board is also readier to say yes to a bigger one.' : ''}`,
     question: 'Your answer',
     options: [
       opt('settle', 'Settle', `Settle: a board seat and ${settleText(c)}`, `They always accept this. It costs you a seat, and you have to deliver.`),

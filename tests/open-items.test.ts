@@ -5,13 +5,14 @@ import { rivalMoveText } from '../game/news';
 import { tradeoff } from '../game/tradeoff';
 import { withLedger } from '../game/ledger';
 import type { OptionRead } from '../game/forecasts';
+import { NO_AUTH } from '../game/authorization';
 import { closeQuarter, finishCall, newSession, setCapital, openCall, startNextQuarter, type CardState, type Session } from '../game/session';
 
 describe('news your choices made is yours', () => {
   const close = (kind: string, choice: string): Session => {
     const s = newSession(7);
-    // The CFO's plan raises the dividend, which is news of its own.
-    return closeQuarter({ ...s, capital: { ...s.capital, dividend: 0 }, cards: [{ ...s.cards[0]!, kind, choice } as CardState] });
+    // The CFO's plan raises the dividend and needs the board's yes for buybacks, which are news of their own.
+    return closeQuarter({ ...s, auth: { ...NO_AUTH, size: 5000 }, capital: { ...s.capital, dividend: 0 }, cards: [{ ...s.cards[0]!, kind, choice } as CardState] });
   };
 
   it('a dividend raise re-rates the P/E as your own big move, and fighting the activist doesn’t', () => {

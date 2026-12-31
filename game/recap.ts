@@ -18,6 +18,7 @@ import { defaultCall, guideDef, type CallLog } from './call';
 import { ANALYSTS } from './people';
 import { guideMoveText, type YearPick } from './yearguide';
 import { cashMoveText } from './treasury';
+import { adopt, applyAsk } from './authorization';
 import { betsText } from './markets';
 import { ON_PLAN, capitalSummary, checkText, sameCapital } from './allocation';
 import { isDayQuarter, pickLabel } from './investorday';
@@ -43,6 +44,8 @@ export type Mutation =
   /** The year's capital plan (back to the CFO's draft), or one quarter's change of pace. */
   | { capitalQuarter: number }
   | { checkQuarter: number }
+  /** What you asked the board to authorize in a quarter: you never asked. */
+  | { askQuarter: number }
   /** The company bought in a quarter, or the overhead cut in one. */
   | { dealQuarter: number }
   | { cutQuarter: number }
@@ -86,15 +89,27 @@ function mutateOrders(orders: Orders, quarter: number, m?: Mutation): Orders {
   };
 }
 
+/** The board's authorization as it stood: a quarter from before there was one plays without it, and what was asked and answered since is repeated. */
+function authFor(s: Session, log: QuarterLog, m: { all: boolean; mine: boolean; plan: boolean }): Session {
+  if (!log.asks) return { ...s, auth: undefined, asks: undefined, authCover: undefined };
+  const { authCover: draft, ...rest } = adopt(s);
+  // The CFO's request as answered, or (for the CFO's own draft) as this run's board would answer it.
+  const cover = m.all || m.plan ? draft : log.authCover;
+  const start: Session = { ...rest, asks: [], ...(cover ? { authCover: cover } : {}) };
+  return m.all || m.mine ? start : log.asks.reduce(applyAsk, start);
+}
+const pickAuth = (s: Session) => (s.auth ? { auth: s.auth, asks: s.asks ?? [], ...(s.authCover ? { authCover: s.authCover } : {}) } : {});
+
 /** Play one logged quarter from its briefing to its results, optionally taking one choice back. */
 export function playLogged(s: Session, log: QuarterLog, m?: Mutation): Session {
   const all = takesAll(m);
   let cards = s.cards;
   if (all) cards = m && 'worldOnly' in m ? [] : cards.map((c) => ({ ...c, choice: 'pass' }));
   else if (m && 'cardId' in m) cards = cards.map((c) => (c.id === m.cardId ? { ...c, choice: 'pass' } : c));
+  const auth = authFor(s, log, { all, mine: !!m && 'askQuarter' in m && m.askQuarter === s.quarter, plan: !!m && 'capitalQuarter' in m && m.capitalQuarter === s.quarter });
   // The annual plan as logged, or (when it is the choice taken back) the CHRO's default for that briefing.
   const plan = all || (m && 'planQuarter' in m && m.planQuarter === s.quarter) ? s.planDefault : (log.plan ?? s.plan);
-  const capital = all || (m && 'capitalQuarter' in m && m.capitalQuarter === s.quarter) ? s.capitalDefault : (log.capital ?? s.capital);
+  const capital = all || (m && 'capitalQuarter' in m && m.capitalQuarter === s.quarter) ? s.capitalDefault : (log.capital ?? auth.capital);
   const capitalCheck = all || (m && 'checkQuarter' in m && m.checkQuarter === s.quarter) ? ON_PLAN : (log.check ?? ON_PLAN);
   // The unit postures as reviewed, or (when one is taken back) that unit on Maintain while it was in force.
   let postures = log.postures ?? s.postures;
@@ -117,11 +132,11 @@ export function playLogged(s: Session, log: QuarterLog, m?: Mutation): Session {
   const takeBack = all || (m && 'guideQuarter' in m && m.guideQuarter === s.quarter);
   const kept = usual === 'keep' && s.guide ? s.guide.eps : said?.base;
   const guidePick = !said ? undefined : takeBack || said.pick === usual ? { pick: usual as YearPick, eps: kept!, base: kept! } : said;
-  const { dealPick: _pick, cutLeftover: _cut, board: _board, analysts: _analysts, goalAsks: _asks, guidePick: _said, ...rest } = s;
+  const { dealPick: _pick, cutLeftover: _cut, board: _board, analysts: _analysts, goalAsks: _asks, guidePick: _said, auth: _auth, asks: _mine, authCover: _cover, ...rest } = auth;
   const bid = all || (m && 'dealQuarter' in m && m.dealQuarter === s.quarter) || !log.dealPick ? {} : { dealPick: log.dealPick };
   const bets = all || (m && 'betQuarter' in m && m.betQuarter === s.quarter) ? s.betsDefault : (log.bets ?? s.bets);
   const cut = all || (m && 'cutQuarter' in m && m.cutQuarter === s.quarter) || !log.cutLeftover ? {} : { cutLeftover: true };
-  return closeQuarter({ ...rest, ...(guidePick ? { guidePick } : {}), ...bid, ...cut, exits, bets, ...neutral, ...calm, cash, dayPicks, cards, plan, capital, capitalCheck, postures, teamOrders, orders: mutateOrders(log.orders, s.quarter, m) }, mutateCall(log.call, s.quarter, m));
+  return closeQuarter({ ...rest, ...pickAuth(auth), ...(guidePick ? { guidePick } : {}), ...bid, ...cut, exits, bets, ...neutral, ...calm, cash, dayPicks, cards, plan, capital, capitalCheck, postures, teamOrders, orders: mutateOrders(log.orders, s.quarter, m) }, mutateCall(log.call, s.quarter, m));
 }
 
 /**
@@ -281,6 +296,9 @@ export function quarterTargets(log: QuarterLog): Target[] {
   // The capital plan, if it departs from the CFO's draft, and a quarter you changed its pace.
   if (log.capital && log.capitalDefault && !sameCapital(log.capital, log.capitalDefault)) out.push({ id: `capital-${log.quarter}`, quarter: log.quarter, kind: 'capital', title: `Capital plan: ${capitalSummary(log.capital, log.capitalDefault)}`, m: { capitalQuarter: log.quarter } });
   if (log.check) out.push({ id: `check-${log.quarter}`, quarter: log.quarter, kind: 'capital', title: `Capital check: ${checkText(log.check, log.checkBuyback ?? 0)}`, m: { checkQuarter: log.quarter } });
+  // What the board authorized at your request: without it, you could have bought less.
+  const got = (log.asks ?? []).reduce((a, x) => a + x.granted, 0);
+  if (got) out.push({ id: `ask-${log.quarter}`, quarter: log.quarter, kind: 'capital', title: `Board authorization: ${money(got)} of buybacks`, m: { askQuarter: log.quarter } });
   // Bets on end markets, if they aren't the CMO's.
   if (log.bets && log.betsDefault && [...log.bets].sort().join() !== [...log.betsDefault].sort().join()) out.push({ id: `bets-${log.quarter}`, quarter: log.quarter, kind: 'bets', title: `Priority markets: ${betsText(log.bets)}`, m: { betQuarter: log.quarter } });
   // What the CFO did with spare cash on autopilot.

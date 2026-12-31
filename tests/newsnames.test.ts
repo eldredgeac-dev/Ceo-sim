@@ -5,11 +5,13 @@ import { midSentence } from '../game/format';
 import { cardRead, metricText } from '../game/forecasts';
 import { newFx, type Note } from '../game/fx';
 import { choiceNews, newsTitle, returnNews } from '../game/newsnames';
+import { NO_AUTH } from '../game/authorization';
 import { closeQuarter, forecast, newSession, resolveCards, startNextQuarter, type CardState } from '../game/session';
 
-// The dividend held: a raise in the CFO's plan is news of its own.
+// The dividend held and buybacks already authorized: both are news of their own.
+const APPROVED = { ...NO_AUTH, size: 5000 };
 const opening = newSession(7);
-const s = { ...opening, capital: { ...opening.capital, dividend: 0 } };
+const s = { ...opening, auth: APPROVED, capital: { ...opening.capital, dividend: 0 } };
 const fresh = () => newFx(s, resolveCards(s).decisions, { ...s.policy });
 const moved = (fx: ReturnType<typeof fresh>) => (fx.d.extras?.sentiment ?? 0) !== 0;
 /** Reads inside a sentence: starts in lower case, quotes nothing, asks nothing. */

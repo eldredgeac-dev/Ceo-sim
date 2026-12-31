@@ -336,6 +336,7 @@ export function App() {
             session={s}
             onBack={() => go({ kind: 'main', tab: view.from })}
             onCheck={(c) => update(setCheck(s, c))}
+            onAsk={update}
             onSet={(p) => {
               update(setCapital(s, p));
               go({ kind: 'main', tab: view.from });

@@ -2,6 +2,8 @@ import { useMemo } from 'react';
 import type { Session } from '../../../game/session';
 import { IPO_SHARE, ROUTES, USES, exitBlocked, exitRead, exitTerms, type ExitPlan } from '../../../game/exits';
 import { conglomerateNote, exitAdvice } from '../../../game/exits';
+import { SALE_MOST } from '../../../game/authorization';
+import { marketCap } from '../../../game/allocation';
 import { spanText } from '../../../game/mna';
 import { dollarsDelta, money, multiple, pct, pctDelta } from '../../../game/format';
 import { Row, Voice } from './bits';
@@ -78,6 +80,7 @@ export function ExitPanel({ session, unitId, name, onExit }: { session: Session;
                   </button>
                 ))}
               </div>
+              {x.use === 'buyback' ? <p className="small muted">{t.net > SALE_MOST * marketCap(s.state) ? `The board approves up to half the company, ${money(SALE_MOST * marketCap(s.state))}, along with the sale. The rest stays in the bank.` : 'The board approves this buyback along with the sale.'}</p> : null}
             </>
           ) : null}
           {read ? (

@@ -4674,3 +4674,65 @@ button.rating.idle {
   grid-column: 1 / -1;
   padding-top: 16px;
 }
+
+/* ---- The board's buyback authorization and the cash check (components/Capital.tsx) */
+.flex-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+}
+.textbtn {
+  all: unset;
+  cursor: pointer;
+  min-height: 44px;
+  margin: -8px 0;
+  display: inline-flex;
+  align-items: center;
+  color: var(--brand);
+  font-size: 14px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.textbtn:focus-visible {
+  outline: 3px solid var(--gold);
+}
+.capital-check .plan-row.flex-row,
+.ask-board .plan-row {
+  border: 0;
+  padding: 4px 0;
+}
+.capital-check .stepper,
+.auth .stepper {
+  grid-template-columns: 44px 64px 44px;
+}
+.btn-row.check-row {
+  padding: 0 0 8px;
+  grid-template-columns: 1fr 1fr;
+}
+.check-row [aria-pressed='true'] {
+  background: var(--tint);
+}
+.buy-case {
+  display: grid;
+  grid-template-columns: 1.4fr 1.2fr 1fr;
+  gap: 8px;
+}
+.buy-case strong {
+  display: block;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.ask-board {
+  display: grid;
+  gap: 8px;
+}
+.sale-read.mixed {
+  border-left-color: var(--amber);
+}
+.ask-board .btn-row {
+  padding: 0;
+}
+.ask-board .btn {
+  white-space: nowrap;
+}

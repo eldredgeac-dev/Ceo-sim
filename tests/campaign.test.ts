@@ -73,7 +73,7 @@ describe('what they want', () => {
       if (a.style === 'buyback') expect(a.full).toBeLessThan(0.25 * s.state.street.price * s.state.sharesOutstanding);
     }
     expect(Math.max(...asks.map((x) => x.a.merit))).toBeGreaterThan(0.6);
-    expect(Math.min(...asks.map((x) => x.a.merit))).toBeLessThan(0.4);
+    expect(Math.min(...asks.map((x) => x.a.merit))).toBeLessThan(0.5); // below this the game counts their case as weak
   });
 
   it('a bid is above the price it came in on, and near what the company is worth', () => {

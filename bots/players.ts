@@ -17,7 +17,8 @@ import { ctoTrial, oddsShown, trialCase } from '../game/launch';
 import { type LaunchHow, INITIATIVES, cannotStart, freeSlots, freshness, initiativeDef, running, type Orders } from '../game/initiatives';
 import { DAY_LEVELS, DAY_METRICS, MAX_TARGETS, canReset, cfoOdds, dayOpen, pickAt, setDayPicks, worth, type DayLevel, type DayMetric } from '../game/investorday';
 import { MARKET_RAISE, SBC_BENCHMARK, nearest, RAISE_STEPS, type AnnualPlan } from '../game/workforce';
-import { STEP, isCapitalQuarter, limits, marketCap, stockValue, type CapitalCheck, type CapitalPlan } from '../game/allocation';
+import { askBoard, authLeft, planRoom } from '../game/authorization';
+import { STEP, cashRead, flexLimit, isCapitalQuarter, limits, marketCap, stockValue, type FlexTo, type CapitalCheck, type CapitalPlan } from '../game/allocation';
 import { START_CONFIDENCE, setAsk, type Ask, type GoalId } from '../game/board';
 import { openingLeverageOf } from '../engine/accounting';
 import { DEBT_FIRST } from '../game/treasury';
@@ -151,7 +152,12 @@ export function playPortfolio(s: Session, p: Player): Session {
 export function playOne(s: Session, p: Player, rng: Rng): Session {
   if (p.team) s = setTeamOrders(s, p.team(s, rng));
   if (p.plan && isPlanQuarter(s.quarter)) s = setPlan(s, p.plan(s, rng));
-  if (p.capital && isCapitalQuarter(s.quarter)) s = setCapital(s, p.capital(s, rng));
+  if (p.capital && isCapitalQuarter(s.quarter)) {
+    const want = p.capital(s, rng);
+    // More than the board has authorized: ask first, as a player would.
+    if (want.buyback > planRoom(s) + STEP) s = askBoard(s, want.buyback - authLeft(s.auth));
+    s = setCapital(s, want);
+  }
   if (p.check) s = setCheck(s, p.check(s, rng));
   if (p.postures && isReviewQuarter(s.quarter)) for (const [id, x] of Object.entries(p.postures(s, rng))) s = setPosture(s, id, x);
   if (p.bets && isBetQuarter(s.quarter)) s = setBets(s, p.bets(s, rng));
@@ -841,11 +847,22 @@ export const deliberateCapital: CapitalRule = (s, p) => {
   const extra = v.read === 'cheap' && calm ? Math.min(400, limits(s.state, 'A').borrow) : 0;
   return { ...plan, debt: extra, buyback: floorStep(spend) + extra };
 };
-/** The quarterly check: double up when the stock is cheap, wait when it is dear. */
+/** Put all the cash the plan has no use for into one thing, as far as it goes. */
+const putAll = (s: Session, to: FlexTo): Pick<CapitalCheck, 'flex'> => {
+  const amount = floorStep(Math.min(cashRead(s).free, flexLimit(s, to).add));
+  return amount >= STEP ? { flex: { to, amount } } : {};
+};
+/** The quarterly check: double up when the stock is cheap, wait when it is dear. Extra cash buys cheap stock, and otherwise repays debt or waits for the next plan. */
 export const deliberateCheck = (s: Session): CapitalCheck => {
   const { premium } = stockValue(s);
-  return { buyback: premium < -0.02 ? 'double' : premium > 0.15 ? 'skip' : 'plan' };
+  const pace = { buyback: premium < -0.02 ? 'double' : premium > 0.15 ? 'skip' : 'plan' } as const;
+  if (isCapitalQuarter(s.quarter)) return pace;
+  const lev = openingLeverageOf(s.state);
+  return { ...pace, ...(premium < 0 && lev < 1.6 ? putAll(s, 'buyback') : lev > 1.6 ? putAll(s, 'debt') : {}) };
 };
+/** Extra cash during the year goes to the same place every quarter, whatever the price or the debt. */
+export const flexPlayer = (name: string, to: FlexTo): Player => deliberate({ name, capital: null, check: (s) => ({ buyback: 'plan', ...(isCapitalQuarter(s.quarter) ? {} : putAll(s, to)) }) });
+export const FLEX_RULES: Record<string, FlexTo> = { 'Extra cash to buybacks': 'buyback', 'Extra cash to debt': 'debt', 'Extra cash to plants': 'capex' };
 
 /** The CFO's yearly plan, with each quarter's buyback timed on the stock's price against fair value: with it, or against it. */
 export function timingPlayer(name: string, against: boolean): Player {
@@ -854,7 +871,7 @@ export function timingPlayer(name: string, against: boolean): Player {
     name,
     capital: null,
     check: (s) => {
-      const c = deliberateCheck(s);
+      const { flex: _flex, ...c } = deliberateCheck(s);
       return against ? { ...c, buyback: flip[c.buyback] } : c;
     },
   });

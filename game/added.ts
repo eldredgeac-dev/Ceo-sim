@@ -26,6 +26,7 @@ export function leftToTeam(s: Session, played: Session): Session {
     plan: s.planDefault,
     capital: s.capitalDefault,
     capitalCheck: ON_PLAN,
+    asks: [],
     bets: s.betsDefault,
     teamOrders: emptyTeamOrders(),
     exits: {},

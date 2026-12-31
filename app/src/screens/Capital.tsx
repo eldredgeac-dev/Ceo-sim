@@ -4,6 +4,7 @@ import {
   CAPEX_STEPS,
   DIVIDEND_STEPS,
   OFFERING_EXTRA,
+  ON_PLAN,
   RATING_TARGETS,
   STEP,
   capitalSummary,
@@ -18,6 +19,7 @@ import {
   runRate,
   sameCapital,
   unitCapex,
+  withFlex,
   saleRead,
   yearView,
   type CapitalCheck,
@@ -25,12 +27,13 @@ import {
   type YearView,
 } from '../../../game/allocation';
 import { agencyNote, capitalView } from '../../../game/capital';
+import { planRoom } from '../../../game/authorization';
 import { fullYear } from '../../../game/yearguide';
 import { stockDiscount } from '../../../game/mna';
 import { CASH_LINE, cfoCashCall } from '../../../game/treasury';
 import { creditRating, dollars, money, pct, quarterLabel } from '../../../game/format';
-import { Icon, Row, Voice } from '../components/bits';
-import { Agency, BuybackScore, CheckControls, MaturityLadder, SourcesAndUses, ValueLine, saleTerms } from '../components/Capital';
+import { Icon, Voice } from '../components/bits';
+import { Agency, AuthBar, BuyCaseView, BuybackScore, CashCheck, MaturityLadder, SourcesAndUses, changed, coverText, saleTerms } from '../components/Capital';
 import { Stepper } from './Plan';
 
 const cash = (x: number) => (x === 0 ? 'None' : money(x));
@@ -46,21 +49,31 @@ function brief(s: Session, draft: YearView): string {
   const left = v('operations') - v('capex') - v('dividends');
   const call = cfoCashCall(s);
   const p = s.capitalDefault;
+  const had = capitalView(s.state).rating;
+  const worse = draft.leverage > capitalView(s.state).leverage && creditRating(draft.leverage) !== had;
   const next =
     call === 'buyback'
       ? `Debt is comfortable, so my draft ${p.buyback > left + 25 ? 'adds some of the cash we hold and ' : ''}buys back ${money(p.buyback)} of stock.`
       : call === 'paydown'
         ? `Debt comes first, so my draft repays ${money(-p.debt)}.`
         : 'With the economy this weak, my draft keeps it as cash.';
-  return `The business should bring in about ${money(v('operations'))} this year. The plants take ${money(v('capex'))} and the dividend ${money(v('dividends'))}, which leaves ${money(Math.max(0, left))}. ${next}`;
+  return `The business should bring in about ${money(v('operations'))} this year. The plants take ${money(v('capex'))} and the dividend ${money(v('dividends'))}, which leaves ${money(Math.max(0, left))}. ${next}${worse ? ` It would likely cost us our ${had} rating.` : ''}`;
 }
 
-export function Capital({ session, onBack, onSet, onCheck }: { session: Session; onBack: () => void; onSet: (p: CapitalPlan) => void; onCheck: (c: CapitalCheck) => void }) {
+export function Capital({ session, onBack, onSet, onCheck, onAsk }: { session: Session; onBack: () => void; onSet: (p: CapitalPlan) => void; onCheck: (c: CapitalCheck) => void; onAsk: (next: Session) => void }) {
   const s = session;
   const open = isCapitalQuarter(s.quarter);
   const [draft, setDraft] = useState<CapitalPlan>(s.capital);
   const plan = open ? draft : s.capital;
-  const set = (p: Partial<CapitalPlan>) => setDraft(fit(s.state, { ...draft, ...p }));
+  const set = (p: Partial<CapitalPlan>) => setDraft(fit(s.state, { ...draft, ...p }, planRoom(s)));
+  const room = planRoom(s);
+  /** The CFO redrafts on what the board said; a plan of your own stays, inside the new limit. */
+  const asked = (next: Session) => {
+    onAsk(next);
+    setDraft(sameCapital(draft, s.capitalDefault) ? next.capitalDefault : fit(next.state, draft, planRoom(next)));
+  };
+  const drafted = useMemo(() => ({ ...s, capital: plan }), [s, plan]);
+  const now = withFlex(s);
   const view = useMemo(() => yearView(s, plan), [s, plan]);
   const base = useMemo(() => yearView(s, s.capitalDefault), [s]);
   // The CFO's full-year number, as on the guidance page.
@@ -83,7 +96,7 @@ export function Capital({ session, onBack, onSet, onCheck }: { session: Session;
       <div>
         <span className="stat-label">Year-end debt</span>
         <strong>
-          {view.leverage.toFixed(1)}x <span className={rating === c.rating ? 'muted' : view.leverage > c.leverage ? 'loss' : 'gain'}>{rating}</span>
+          {view.leverage.toFixed(1)}x <span className={rating === c.rating ? 'muted' : view.leverage > c.leverage ? 'loss' : 'gain'}>{rating === c.rating ? rating : `${c.rating} → ${rating}`}</span>
         </strong>
       </div>
       <div>
@@ -117,11 +130,14 @@ export function Capital({ session, onBack, onSet, onCheck }: { session: Session;
             <Voice who="cfo">{brief(s, base)}</Voice>
           </section>
         ) : null}
-        <ValueLine session={s} />
+        {open ? <BuyCaseView session={drafted} view={view} /> : null}
 
-        <h2>{open ? 'The year on this plan' : 'The year so far, and the rest of it on plan'}</h2>
+        {open ? null : <CashCheck session={s} view={view} onCheck={onCheck} onAsk={onAsk} />}
+
+        <h2>{open ? 'The year on this plan' : 'The year so far, and what is left'}</h2>
+        {open ? null : <p className="small muted" data-testid="plan-now">The plan now: {capitalSummary(now.capital)}.</p>}
         <SourcesAndUses view={view} />
-        {!open && view.short > 25 ? <p className="small loss">{shortText(plan, view)}</p> : null}
+        {!open && view.short > 25 ? <p className="small loss">{shortText(now.capital, view)}</p> : null}
 
         {open ? (
           <>
@@ -150,13 +166,15 @@ export function Capital({ session, onBack, onSet, onCheck }: { session: Session;
                   <div className="t">Buybacks</div>
                   <div className="s">{plan.buyback ? `About ${pct(plan.buyback / marketCap(s.state), 1)} of your shares, a quarter at a time` : 'None this year'}</div>
                 </div>
-                <Stepper label="buybacks" testId="cap-buyback" value={cash(plan.buyback)} canDown={plan.buyback > 0} canUp={plan.buyback < 6000} onDown={() => set({ buyback: Math.max(0, down(plan.buyback)) })} onUp={() => set({ buyback: up(plan.buyback) })} />
+                <Stepper label="buybacks" testId="cap-buyback" value={cash(plan.buyback)} canDown={plan.buyback > 0} canUp={plan.buyback < room - 0.5} onDown={() => set({ buyback: Math.max(0, down(plan.buyback)) })} onUp={() => set({ buyback: up(plan.buyback) })} />
+                {coverText(s, plan) ? <div className="plan-note small muted" data-testid="cover-note">{coverText(s, plan)}</div> : null}
                 {view.short > 25 ? (
                   <div className="plan-note small loss" data-testid="buyback-short">
                     {shortText(plan, view)}
                   </div>
                 ) : null}
               </div>
+              <AuthBar session={s} onAsk={asked} />
             </div>
             <BuybackScore session={s} />
 
@@ -184,21 +202,15 @@ export function Capital({ session, onBack, onSet, onCheck }: { session: Session;
               <div className="plan-row">
                 <div className="plan-label">
                   <div className="t">Kept for acquisitions</div>
-                  <div className="s">{plan.deals ? 'The CFO won’t spend it. Bids still go up one company at a time.' : `Spare cash above ${money(CASH_LINE)} goes to buybacks or debt`}</div>
+                  <div className="s">{plan.deals ? 'The CFO won’t spend it. Bids still go up one company at a time.' : `Spare cash above ${money(CASH_LINE)} repays debt when the year starts`}</div>
                 </div>
                 <Stepper label="acquisition cash" testId="cap-deals" value={cash(plan.deals)} canDown={plan.deals > 0} canUp={plan.deals < 5000} onDown={() => set({ deals: Math.max(0, down(plan.deals)) })} onUp={() => set({ deals: up(plan.deals) })} />
               </div>
             </div>
           </>
         ) : (
-          <div className="panel">
-            <Row label="Plan for the year">
-              <span style={{ textAlign: 'right' }}>{capitalSummary(s.capital)}</span>
-            </Row>
-            <CheckControls session={s} onCheck={onCheck} />
-          </div>
+          <BuybackScore session={s} />
         )}
-        {open ? null : <BuybackScore session={s} />}
 
         <h2>Debt and your credit rating</h2>
         <div className="panel">
@@ -275,15 +287,18 @@ export function Capital({ session, onBack, onSet, onCheck }: { session: Session;
         {open ? (
           <div className="btn-row">
             <button className="btn btn-outline" onClick={() => setDraft(s.capitalDefault)} disabled={sameCapital(plan, s.capitalDefault)} data-testid="capital-default">
-              CFO’s plan
+              {sameCapital(plan, s.capitalDefault) ? 'On CFO’s plan' : 'CFO’s plan'}
             </button>
             <button className="btn btn-primary" onClick={() => onSet(plan)} data-testid="capital-lock">
               Set the plan
             </button>
           </div>
         ) : (
-          <div className="btn-single">
-            <button className="btn btn-primary" style={{ width: '100%' }} onClick={onBack} data-testid="capital-done">
+          <div className="btn-row">
+            <button className="btn btn-outline" onClick={() => { onCheck({ ...ON_PLAN, kept: true }); if (!changed(s.capitalCheck)) onBack(); }} data-testid="check-keep">
+              {changed(s.capitalCheck) ? 'Undo changes' : 'Keep the plan'}
+            </button>
+            <button className="btn btn-primary" onClick={onBack} data-testid="capital-done">
               Done
             </button>
           </div>

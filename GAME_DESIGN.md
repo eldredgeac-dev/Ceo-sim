@@ -740,8 +740,20 @@ you see include it. Replays are exact.
   the center of the financial game.
   - **The yearly plan (Q1).** Free cash flow in, then the uses: dividend, buybacks, debt paydown (or new bonds), capital spending, and cash kept
     for deals. A **sources-and-uses chart** redraws as you change it. The CFO drafts a plan and runs it if you leave it.
-  - **The quarterly check (Q2 to Q4)** is one line on the briefing: keep the pace, skip this quarter's buyback or double it, and pause a stock
-    sale. It moves money between quarters and never past the year's plan.
+  - **Board authorization (`game/authorization.ts`).** The board authorizes buybacks as a total, such as $2B. It lasts until it's used up,
+    carries over years and commits you to nothing. The year's buyback must fit inside it. You can ask in any quarter, and the likely answer
+    shows first: yes, less, or no, with the reason. The board weighs its confidence in you, debt, cash flow, whether the stock is cheap or
+    dear, the economy, bonds coming due, recent asks and stock you overpaid for. If the Q1 plan needs more and you never asked, the CFO asks
+    for about two years' worth with it. The bar ("$1.2B used of $2B") is always the dollars really spent since the program began; a new
+    program folds in what was left and restarts the bar.
+  - **Investors notice.** A new program lifts the price up to 0.8%, or not at all if the stock is dear. Announce one worth 5% of the company
+    or more, use under a fifth of it in a year, and you lose a little credibility. An activist who wants buybacks makes the board more willing,
+    and settling with one brings its own authorization. So does selling a unit to buy back stock, up to half the company; the rest stays in the bank.
+  - **The quarterly check (Q2 to Q4)** is a few lines on the briefing: cash against the plan, the bar, and one tap to keep the plan. Ignore it
+    and the CFO follows the plan. "Change it" opens the capital screen: put spare cash into buybacks (up to what is authorized), debt, plants
+    or deals, or cut one of them back, one use a quarter; wait or buy faster; pause a stock sale. No new borrowing mid-year.
+  - **Buying at the wrong time.** Buying with debt at 2.2x EBITDA or more, or with cash the business needs to run, costs 0.3% to 2% of the price
+    in that quarter. Overpaying is bad news and makes the board less willing next time.
   - **Buybacks** pay only through the shares they retire, so the price is what matters. The screen shows your P/E against the fair P/E (above).
     Buying well under it is read as good news, and buying more than 10% over it as bad. The review scores what you paid against today's price.
   - **The dividend.** A raise helps a little. A cut costs 4% of the price plus a fifth of the size of the cut, and credibility. If cash runs
@@ -754,8 +766,8 @@ you see include it. Replays are exact.
     screen shows what defending it costs. Harbor Ratings, the agency, writes a short note each quarter with an outlook.
   - **The maturity ladder** shows each bond, its rate, when it's due, and what refinancing it would cost today.
   - **Capital spending** above baseline adds a little margin for good, with less for each extra dollar. Below it, plants age.
-  - **Balance:** the bots find no dominant rule among always buy back, never borrow, max leverage, always raise equity and always raise the
-    dividend (BENCHMARKS.md). Max leverage loses badly; never borrowing is the safest and gives up some return.
+  - **Balance:** the bots find no dominant rule among always buy back, never borrow, max leverage, always raise equity, always raise the
+    dividend, and always putting extra cash into buybacks, debt or plants (BENCHMARKS.md). Max leverage loses badly; never borrowing is the safest and gives up some return.
 - **Capital structure (as built in M5, `game/capital.ts`, `engine/accounting.ts`):** bonds, rates and the rating. What to do with the cash is the capital plan, above.
   - **You inherit three bonds** at fixed rates, $2.1B of your $3B of debt: $800M at 4.25% due Y2 Q2, $700M at 5% due Y3 Q4 and $600M
     at 5.5% due Y5 Q2. The rest is bank loans, whose rate follows the Fed and your debt every quarter.
@@ -1390,6 +1402,20 @@ Alex asked for careful play to lose about 1 activist campaign in 8.
   simulated careers end on the same share price and sales as before.
 - **Left:** a deck is 8 or 9 slides with three groups, one more when a venture has news. On a short phone the earnings slide can scroll.
 - ~~A first-year board goal can sit a hair under today's figure on the job offer.~~ The offer now says so, and why.
+
+### Board-authorized buybacks and a plan you can change (build 1B, Dec 2026)
+
+- **What changed:** the board authorizes buybacks, and the yearly plan can change in Q2 to Q4 (§10). This replaces the rule that a year's
+  buybacks can't go past the Q1 plan.
+- **The CFO's spare cash rule** no longer buys stock. In Q1 it can repay debt; after that, extra cash waits for you.
+- **Old saves** load with this year's plan as already approved, and their past quarters replay as they were played.
+- **Fixed on the way:** a unit sold for more than the company's market value could buy back every share, and a missing number could freeze
+  the game (`roundToSum`).
+- **Balance (40 games, mean yearly return over the rivals):** no tuning was needed.
+
+| The CFO's plan | Extra cash to buybacks | to debt | to plants | Buys when cheap | Buys when dear |
+|---|---|---|---|---|---|
+| +2.7 points | +1.7 | +2.8 | +2.4 | +3.1 | +2.1 |
 
 ## 17. Open questions
 - Working title: *The Street*, *Beat & Raise* or *Consensus*?

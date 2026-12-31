@@ -243,7 +243,7 @@ export function TeamTab({
           <label className="impact-row toggle-row">
             <span>
               Let the CFO use spare cash
-              <div className="small muted">Above {money(CASH_LINE)}, the CFO repays debt, buys back stock or holds it. Money your capital plan has a use for is left alone.</div>
+              <div className="small muted">When a year’s plan leaves more than {money(CASH_LINE)} with no use, the CFO repays debt with it, or holds it in a recession. Buying stock past the plan is always your call.</div>
             </span>
             <input type="checkbox" checked={s.autoCash !== false} onChange={(ev) => onAutoCash(ev.target.checked)} data-testid="auto-cash" />
           </label>

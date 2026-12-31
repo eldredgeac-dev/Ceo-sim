@@ -3,6 +3,21 @@
 Newest first. Alex's words stay as he said them; the fix list under them is Claude's reading.
 Tick an item when it's merged, with the PR number. Don't delete old entries.
 
+## 2026-12-31: board-authorized buybacks and a flexible capital plan (build 1B)
+
+> You need authorization from the board to do buyback programs. We set buyback targets for the year, but if the stock or cash is doing better through the year, I should be able to increase buybacks within what the board has authorized. I still like setting my capital allocation, but I want to flex it when new cash comes in.
+
+What he asked for with it:
+- [x] (#66) Ask the board for a total ($2B, say). It lasts until used, carries over years, and commits you to nothing.
+- [x] (#66) The board says yes, less or no, with a reason, and the likely answer shows before you ask.
+- [x] (#66) The Q1 plan stays. Its buyback is the year's target, inside the authorization.
+- [x] (#66) In Q2 to Q4, see cash against the plan, and put extra to work or cut back.
+- [x] (#66) See whether it's a good time: P/E against fair, shares retired, EPS effect, debt afterward. Buying dear or with tight cash is a real mistake.
+- [x] (#66) Ask again mid-year. Asking too often, or overpaying, makes the board less willing.
+- [x] (#66) Investors notice: a small reaction to a new one, a little credibility lost for a big one barely used. Activists can push for more.
+- [x] (#66) Light: the same screen and check, a bar ("$1.2B used of $2B"), one tap keeps the plan, and the CFO follows the plan if it's ignored.
+- [x] (#66) Rating limits stay. Always putting extra cash into buybacks isn't the best plan.
+
 ## 2026-12-31: the rivals' average and wrecked companies
 
 > Fix the rivals' average so a company I wrecked and left doesn't inflate it (item 1 of the three-careers list in docs/PLAYTEST.md), and check career scores before and after.
@@ -12,7 +27,7 @@ Tick an item when it's merged, with the PR number. Don't delete old entries.
   In the aggressive career played here, $1,025 becomes $836: the rest was real growth at rivals Claude hadn't wrecked.
 
 Found on the way, still open (old bugs, both hit by bots):
-- [ ] The game can freeze. When a P/E comparison has no valid number, `roundToSum` (`game/bridges.ts`) loops forever. Seen from `valuationView` (seed 7, random play).
+- [x] (#66) The game can freeze. When a P/E comparison has no valid number, `roundToSum` (`game/bridges.ts`) looped forever. Seen from `valuationView` (seed 7, random play).
 - [ ] A card crashed one career: `gradeOf` (`game/skills.ts`) found no grade for an executive's potential, from `game/events3.ts:144`.
 
 ## 2026-12-31: three full careers through the screens

@@ -219,7 +219,8 @@ culture) and lean and mean (75% bonus, lean culture). The CHRO's default plan is
 Same games. The fixed capital rules play everything else deliberately and apply one rule to the CFO's yearly draft: always buy back (all free
 cash), never borrow (free cash repays debt first), max leverage (borrow to the limit and buy back), always raise equity, and always
 raise the dividend. The timing pair follows the CFO's draft and doubles or skips each quarter's buyback on the price against fair
-value, one with it and one against it.
+value, one with it and one against it. Since build 1B the unit test (`tests/allocation.test.ts`, not the report) adds three rules that put all
+spare cash in Q2 to Q4 into buybacks, debt or plants.
 
 | Metric | Target | Source |
 |---|---|---|
