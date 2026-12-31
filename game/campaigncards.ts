@@ -4,7 +4,7 @@
  */
 import { BID, BOARD, FUNDS } from '../data/campaigns';
 import { clamp } from '../engine/metrics';
-import { SWAY, isRivalBuyer, loseOdds, nameOf, pledgeFor, shortNameOf, type CampCard } from './campaign';
+import { PER_POINT, SWAY, isRivalBuyer, loseOdds, nameOf, pledgeFor, shortNameOf, type CampCard } from './campaign';
 import type { CardOption, CardView } from './cards';
 import { heldUnits } from '../engine/portfolio';
 import { amt, opt, unitShort, view } from './events';
@@ -67,7 +67,7 @@ export function campView(s: Session, card: CardState): CardView {
       options: [
         opt('rally', 'Rally holders', 'Visit the big holders in person', `${money(amt(s, 20))} and most of your time. Wins some of them over.`),
         opt('attack', 'Attack them', `Go after ${w}’s record`, `${money(amt(s, 12))} of ads and letters. It works if their case is weak, and backfires if it isn’t.`),
-        opt('deal', 'Late deal', 'Make a deal before the vote', `${a.style === 'ceo' ? 'Two seats' : `Two seats and ${askText(c)}`}. No vote, and no doubt about who won.`),
+        opt('deal', 'Late deal', 'Make a deal before the vote', `${a.style === 'ceo' ? 'Two seats' : `Two seats and ${askText(c)}`}. ${c.broke ? 'They took your word once, and may refuse. You carry out the plan either way.' : 'No vote, and no doubt about who won.'}`),
       ],
       pass: ['Let results speak', 'Let the results speak'],
     });
@@ -198,8 +198,7 @@ export function voteRead(s: Session, c: CampCard, sway = 0): Span2 & { exec: Exe
   const e = seat(s, 'gc');
   const sd = 0.015 + 0.14 * skillOf(e);
   const lean = hasTrait(e, 'riskAverse') ? 0.03 * leanOf(e) : 0;
-  // Leaning points move an even split by about a fiftieth each.
-  const mid = c.against + lean + sd * noise(s, c, e, 'count') + sway * 0.019;
+  const mid = c.against + lean + sd * noise(s, c, e, 'count') + sway * PER_POINT;
   const odds = (x: number) => clamp(Math.round(20 * loseOdds(x)) / 20, 0.05, 0.95);
   return { exec: e, lo: odds(mid - 0.6 * sd - 0.01), mid: loseOdds(mid), hi: odds(mid + 0.6 * sd + 0.01) };
 }
@@ -237,7 +236,7 @@ function worthTo(s: Session, card: CardState, e: Exec, as: Voice, choice: string
   if (c.side === 'activist') {
     const a = c.ask!;
     const against = c.against + 0.14 * skillOf(e) * noise(s, c, e, 'count');
-    const P = (sway: number) => loseOdds(against + 0.019 * sway);
+    const P = (sway: number) => loseOdds(against + PER_POINT * sway);
     const M = 2 * (clamp(a.merit + 0.6 * skillOf(e) * noise(s, c, e, 'merit'), 0, 1) - 0.5);
     const stake = a.style === 'ceo' ? 1.2 : 0.9;
     const own = (own: Partial<Record<string, number>>) => own[choice] ?? 0;
@@ -257,7 +256,7 @@ function worthTo(s: Session, card: CardState, e: Exec, as: Voice, choice: string
       fight: -0.12 - stake * P(SWAY.fight) + 0.2 * (1 - P(SWAY.fight)) - 0.12 * M,
       rally: -0.05 - stake * P(SWAY.rally),
       attack: -0.03 - stake * P(M > 0 ? SWAY.attackGood : SWAY.attackWeak),
-      deal: -0.62 + 0.4 * M,
+      deal: (c.takes ?? 1) * (-0.62 + 0.4 * M) + (1 - (c.takes ?? 1)) * (-0.05 - stake * P(0)),
       pass: c.step === 'vote' ? -stake * P(0) : c.step === 'press' ? -0.05 - stake * P(SWAY.silent) : -0.02 - 0.75 * stake * P(SWAY.meet) + (as === 'gc' ? 0.05 : 0),
     }[choice] ?? 0;
     return base + lean + err;
@@ -271,8 +270,8 @@ function worthTo(s: Session, card: CardState, e: Exec, as: Voice, choice: string
     accept: 2.4 * (G - BID.good + 1),
     negotiate: 0.04 + 1.2 * Math.max(-0.1, G - 0.1),
     knight: 0.02 + 1.1 * Math.max(-0.1, G - 0.1),
-    rally: -0.05 - 0.6 * loseOdds(c.against - 0.09),
-    buyback: -0.08 - 0.6 * loseOdds(c.against - 0.13),
+    rally: -0.05 - 0.6 * loseOdds(c.against + PER_POINT * SWAY.rally),
+    buyback: -0.08 - 0.6 * loseOdds(c.against + PER_POINT * SWAY.buyback),
     pass: c.step === 'vote' ? -0.6 * loseOdds(c.against) : 0.03 - 0.9 * Math.max(0, G - 0.12),
   }[choice] ?? 0;
   return base + lean + 0.5 * err;
@@ -431,8 +430,13 @@ export function campMeans(s: Session, card: CardState, choice: string): Meaning[
       if (choice === 'fight') conf(BOARD.fight);
       odds(choice === 'fight' ? SWAY.fight : SWAY.silent);
     } else if (choice === 'deal') {
+      if (c.broke) out.push({ label: 'Odds they take it', value: `About ${pct(c.takes ?? 1, 0)}` });
       out.push({ label: 'They get', value: 'Two board seats for two years' });
-      conf(BOARD.lateDeal);
+      conf(BOARD.lateDeal, c.broke ? ' if they do' : '');
+      if (c.broke) {
+        out.push({ label: 'If they refuse', value: 'The holders vote this quarter' });
+        odds(0);
+      }
     } else if (c.step === 'vote') {
       if (choice === 'attack') out.push({ label: 'Odds you lose', value: 'Lower if their case is weak, higher if it isn’t' });
       else odds(choice === 'rally' ? SWAY.rally : 0);

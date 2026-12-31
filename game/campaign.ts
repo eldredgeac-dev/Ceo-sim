@@ -382,7 +382,7 @@ export function campCard(s: Session, c: Campaign): CardState | null {
     step: c.step,
     since: c.since,
     stake: c.stake,
-    ...(c.ask ? { ask: c.ask, takes: takesOdds(c, lose) } : {}),
+    ...(c.ask ? { ask: c.ask, takes: c.step === 'vote' ? (c.broke ? VOTE.trustAgain : 1) : takesOdds(c, lose) } : {}),
     ...(c.offer ? { offer: c.offer } : {}),
     ...(c.broke ? { broke: true as const } : {}),
     price: s.state.street.price,
@@ -498,8 +498,11 @@ export interface CampClose {
 /** Seats a fund holds on your board now. */
 export const seatsNow = (s: Pick<Session, 'seats' | 'quarter'>): number => (s.seats && s.seats.until >= s.quarter ? s.seats.n : 0);
 
+/** What a leaning point is worth in votes, near an even split. */
+export const PER_POINT = 0.225 / VOTE.scale;
+
 /** Leaning points each answer adds, on the way to a vote. */
-export const SWAY = { meet: -2, silent: 3, part: -7, fight: 1, broke: 9, rally: -5, attackGood: 6, attackWeak: -8, buyback: -7, refusedGood: 4 };
+export const SWAY = { meet: -2, silent: 3, part: -7, fight: 1, broke: 6, rally: -5, attackGood: 6, attackWeak: -8, buyback: -7, refusedGood: 4 };
 
 /** Move the campaign on: `s` is the briefing with your answer, `closed` the same quarter with its results in. */
 export function closeCampaign(s: Session, closed: Session): CampClose {
@@ -540,7 +543,7 @@ export function closeCampaign(s: Session, closed: Session): CampClose {
     const pts = (x: number) => Math.round(100 * x);
     const [own, rest] = [pts(was - moved), pts(1 - against) - pts(1 - was) - pts(was - moved)];
     const side = (n: number) => (n ? `${n > 0 ? 'won you' : 'cost you'} ${Math.abs(n)} point${Math.abs(n) === 1 ? '' : 's'}` : 'changed nothing');
-    const how = `You went in with ${pct(1 - was, 0)}. ${choice === 'pass' ? '' : `${{ rally: 'Your visits', attack: 'Your attack', buyback: 'Your buyback' }[choice] ?? 'Your move'} ${side(own)}. `}This quarter’s results and the day itself ${side(choice === 'pass' ? own + rest : rest)}.`;
+    const how = `You went in with ${pct(1 - was, 0)}. ${choice === 'deal' ? `${who} turned down your late deal. ` : choice === 'pass' ? '' : `${{ rally: 'Your visits', attack: 'Your attack', buyback: 'Your buyback' }[choice] ?? 'Your move'} ${side(own)}. `}This quarter’s results and the day itself ${side(choice === 'pass' || choice === 'deal' ? own + rest : rest)}.`;
     return { how, lost: against > 0.5, vote: { against, blocks: v.blocks.map((b) => ({ ...b, against: clamp(b.against * k, 0, 1) })) } };
   };
 
@@ -596,7 +599,8 @@ export function closeCampaign(s: Session, closed: Session): CampClose {
       return out;
     }
     // The vote.
-    if (choice === 'deal') {
+    const refused = choice === 'deal' && roll('late') >= (card!.camp!.takes ?? 1);
+    if (choice === 'deal' && !refused) {
       lines.push({ label: `A late deal with ${who}`, text: 'Two seats and their plan, on the eve of the vote', points: BOARD.lateDeal });
       return end('settled', { title: `A deal on the eve of the vote`, text: `${who} gets two seats and its plan. You keep your job, and everybody knows why.`, tone: 'neutral' }, SEATS.lateDeal), out;
     }

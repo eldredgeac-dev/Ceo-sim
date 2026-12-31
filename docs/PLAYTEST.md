@@ -3,6 +3,12 @@
 Newest first. Alex's words stay as he said them; the fix list under them is Claude's reading.
 Tick an item when it's merged, with the PR number. Don't delete old entries.
 
+## 2026-12-31: closer activist votes
+
+> Make activist votes closer, so careful play loses about 1 in 8
+
+- [x] Careful play lost about 1 activist campaign in 21. Now about 1 in 8, and firings barely moved (PR #63).
+
 ## 2026-12-31: activist investors and takeover fights
 
 > Build activist investors and takeover fights (the activist and takeover part of M9 in GAME_DESIGN.md). Goal: make the middle and later years of a career tense, with real stakes for my job. Expand the existing activist and takeover rumor cards instead of adding a second system beside them.

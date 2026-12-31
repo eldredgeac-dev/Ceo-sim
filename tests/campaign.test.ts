@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { BOARD, FUNDS, ODDS, SEATS, type Style } from '../data/campaigns';
 import { cardView } from '../game/cards';
-import { campBlocked, closeCampaign, countVotes, loseOdds, seatsNow, worthOf } from '../game/campaign';
+import { campBlocked, campCard, closeCampaign, countVotes, loseOdds, seatsNow, worthOf } from '../game/campaign';
 import { careerMoment, newCareer, retire, stay, takeJob } from '../game/career';
 import { buildDeck } from '../game/deck';
 import { exposure, stockGap } from '../game/exposure';
@@ -131,6 +131,24 @@ describe('the vote', () => {
     expect(won.campNews!.end).toBe('won');
     expect(won.camp).toBeUndefined();
     expect(won.lines.reduce((a, l) => a + l.points, 0)).toBeGreaterThan(0);
+  });
+
+  it('a late deal always works, unless you broke your word to them: then they often refuse, and the vote goes ahead', () => {
+    const late = (broke: boolean) =>
+      at('activist').map((s) => {
+        const camp = { ...s.camp!, step: 'vote' as const, broke: broke || undefined };
+        const v = { ...s, camp, cards: [...s.cards.filter((x) => !x.camp), { ...campCard(s, camp)!, choice: 'deal' }] };
+        return closeCampaign(v, closeQuarter(v)).campNews!;
+      });
+    expect(new Set(late(false).map((e) => e.end))).toEqual(new Set(['settled']));
+    const ends = late(true);
+    const refused = ends.filter((e) => e.end !== 'settled');
+    expect(refused.length).toBeGreaterThan(0);
+    expect(refused.length).toBeLessThan(ends.length);
+    for (const e of refused) {
+      expect(e.vote).toBeDefined();
+      expect(e.text).toMatch(/turned down your late deal/);
+    }
   });
 
   it('is harder to win with a worse stock and a doubting board', () => {

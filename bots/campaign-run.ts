@@ -126,10 +126,12 @@ export function reportText(rows: Row[]): string {
     const camps = xs.map((x) => x.camps.length);
     const share = (test: (n: number) => boolean) => `${Math.round((100 * camps.filter(test).length) / xs.length)}%`;
     const perTen = (10 * camps.reduce((a, x) => a + x, 0)) / xs.reduce((a, x) => a + x.years, 0);
-    const ends: Record<string, number> = {};
-    for (const x of xs) for (const c of x.camps) ends[c.end ?? 'open'] = (ends[c.end ?? 'open'] ?? 0) + 1;
     out.push(`${name}: ${f(perTen, 2)} campaigns per ten years (none ${share((n) => n === 0)}, one ${share((n) => n === 1)}, two ${share((n) => n === 2)}, more ${share((n) => n > 2)}); bids ${xs.flatMap((x) => x.camps).filter((c) => c.side === 'bid').length} of ${xs.flatMap((x) => x.camps).length}; exposure ${f(mean(xs.map((x) => x.exposed)))}; career score ${f(mean(xs.map((x) => x.score)))}; edge ${f(mean(xs.map((x) => x.edge)), 2)}; fired ${f(mean(xs.map((x) => x.fired)), 2)} times a career`);
-    out.push(`  how they ended: ${Object.entries(ends).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${k} ${n}`).join(', ')}`);
+    for (const side of ['activist', 'bid']) {
+      const ends: Record<string, number> = {};
+      for (const c of xs.flatMap((x) => x.camps).filter((c) => c.side === side)) ends[c.end ?? 'open'] = (ends[c.end ?? 'open'] ?? 0) + 1;
+      out.push(`  how ${side === 'bid' ? 'bids' : 'activists'} ended: ${Object.entries(ends).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${k} ${n}`).join(', ')}`);
+    }
   };
   who('Careful', (r) => r.careful);
   who('Autopilot', (r) => r.auto);

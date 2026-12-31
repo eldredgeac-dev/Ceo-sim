@@ -210,7 +210,7 @@
   "ok": true
  },
  "Deliberate play beats the same play with no strategic programs, the COO’s included (same seeds)": {
-  "value": "87.5%",
+  "value": "90.0%",
   "target": ">= 60.0%",
   "ok": true
  },
@@ -220,17 +220,17 @@
   "ok": true
  },
  "About one deal a year against none: mean TSR edge gained": {
-  "value": "+1.5 pts/yr",
+  "value": "+1.4 pts/yr",
   "target": ">= −0.5 pts/yr",
   "ok": true
  },
  "Stacking deals beats about one a year (same seeds)": {
-  "value": "0.0%",
+  "value": "2.5%",
   "target": "<= 40.0%",
   "ok": true
  },
  "Stacking deals against none: mean TSR edge gained": {
-  "value": "−25.4 pts/yr",
+  "value": "−25.5 pts/yr",
   "target": "<= +0.0 pts/yr",
   "ok": true
  },
@@ -255,7 +255,7 @@
   "ok": true
  },
  "New ventures with a strong team, against none: mean TSR edge gained": {
-  "value": "+1.5 pts/yr",
+  "value": "+1.6 pts/yr",
   "target": ">= +0.5 pts/yr",
   "ok": true
  },
@@ -320,7 +320,7 @@
   "ok": true
  },
  "Buybacks timed when the stock is cheap vs dear: mean TSR edge gained": {
-  "value": "+0.6 pts/yr",
+  "value": "+0.5 pts/yr",
   "target": ">= +0.0 pts/yr",
   "ok": true
  },
@@ -330,7 +330,7 @@
   "ok": true
  },
  "Autopilot with a weak team: mean TSR edge over the rivals": {
-  "value": "−8.8 pts/yr",
+  "value": "−8.9 pts/yr",
   "target": "−7.0 pts/yr to −3.0 pts/yr",
   "ok": false
  },
@@ -340,17 +340,17 @@
   "ok": true
  },
  "Coaching, promoting and hiring as needed, against leaving the team alone: mean TSR edge gained": {
-  "value": "+2.0 pts/yr",
+  "value": "+2.1 pts/yr",
   "target": ">= +0.3 pts/yr",
   "ok": true
  },
  "Always hiring stars, against developing and hiring: mean TSR edge gained": {
-  "value": "−0.0 pts/yr",
+  "value": "−0.4 pts/yr",
   "target": "<= +0.3 pts/yr",
   "ok": true
  },
  "Always promoting, against developing and hiring: mean TSR edge gained": {
-  "value": "−0.7 pts/yr",
+  "value": "−0.8 pts/yr",
   "target": "<= +0.3 pts/yr",
   "ok": true
  },

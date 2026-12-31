@@ -392,7 +392,7 @@ try {
         await page.goto(`http://localhost:${PORT}/`);
         await tap('continue');
       };
-      for (const name of ['letter', 'press', 'vote', 'offer', 'final']) {
+      for (const name of ['letter', 'press', 'vote', 'again', 'offer', 'final']) {
         await load(name);
         if (name === 'letter' || name === 'offer') await snap(`camp-${name}-briefing`);
         await page.getByTestId('decision-card').first().click();
@@ -408,7 +408,7 @@ try {
       await snap('camp-exposed');
       await load('promise');
       await snap('camp-promise');
-      for (const name of ['voted', 'sold']) {
+      for (const name of ['voted', 'refused', 'sold']) {
         await load(name);
         await page.locator('[data-testid="slide"][data-id="campaign"]').scrollIntoViewIfNeeded();
         await page.waitForTimeout(500);

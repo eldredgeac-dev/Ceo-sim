@@ -780,7 +780,8 @@ you see include it. Replays are exact.
   - **Five funds:** break-up, cost cutter, buyback, replace the CEO, and a patient builder who wants more research. Each asks for something sized on your numbers, with a hidden mark for how right it is.
     Break-up funds come in Q2 or Q3, so the sale can be made at the yearly unit review.
   - **Two to four quarters:** a letter, a public letter, then a vote or a promise. You can hear them out, offer part, settle (a board seat and the whole plan) or fight. A deal leaves a promise with a
-    date. Keep it and they go home; break it and your holders vote.
+    date. Keep it and they go home; break it and your holders vote. On the eve of a vote you can still buy a deal for two seats, but a fund you broke your word to
+    refuses about half the time, and then the vote goes ahead.
   - **The vote:** five groups of holders lean on your stock, results, board confidence, how right the fund is and your record on promises, plus what you did in the campaign. The General Counsel gives the odds as
     a range. Losing costs two seats (three if they came for your job) and a lot of confidence, and under a bar it is the sack. Fund seats weigh a lagging stock more for two years.
   - **Bids:** a rival or a buyout firm offers a price built on fair value. Accept, ask for more (they may walk), look for a friendlier buyer, or reject. Reject a good price and they may go to your
@@ -1361,6 +1362,23 @@ No fixed answer is best or tied for best in more than 38% of campaigns. The gaps
 contract rose from 4.5% to 5.9% for careful play and from 23.5% to 28.9% on autopilot, both inside their targets. Two old misses remain: small share price swings, and one fixed plan for the units
 that does as well as judging each. The two answers "ask for more" and "find another" come out behind on average, inside a wide margin (36 bids). Firings hardly rose:
 most campaigns end in a kept promise, a won vote or a sale, and lost votes are rare (about 1 in 22 for careful play). Judging each activist scores no better than always offering part: a bot that follows its team is not a sharp player.
+
+#### Closer votes (Dec 2026)
+
+Alex asked for careful play to lose about 1 activist campaign in 8.
+
+| Careful play, 200 careers | Before | Now |
+|---|---|---|
+| Activist campaigns lost | 11 of 228 (1 in 21) | 30 of 229 (1 in 8) |
+| Campaigns that reach a vote | 77 | 96 |
+| Bought off on the eve of the vote | 39 | 17 |
+| Fired in a career | 0.67 | 0.70 |
+
+- **What changed:** a fund you broke your word to takes a late deal only half the time (it always did). Holders split more evenly (`VOTE.scale` 12 to 16), and a broken promise costs a little less in the vote (9 to 6).
+- **Tried and dropped:** making every fund stronger. Losses didn't move (9 to 12 of about 225), because careful play saw the worse odds and settled.
+- **Answers still balanced** (`npm run campaigns`, 100 careers): settling scores 50.7, offering part 52.8, fighting 50.0, never answering 51.6. No fixed answer is best or tied in more than 38% of campaigns. Autopilot is
+  fired 1.54 times a career (was 1.50).
+- **Left:** about half the lost votes are heavy defeats: a weak company that also broke its promise. The table above this section is from before the change.
 
 ### Earnings slides and a new look (Dec 2026)
 
