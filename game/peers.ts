@@ -35,6 +35,8 @@ const row = (id: PeerRow['id'], label: string, you: number, rivals: number, fmt:
   return { id, label, you: fmt(you), rivals: fmt(rivals), gap, gapText: points(gap) };
 };
 
+const cents = (x: number) => Math.round(100 * x) / 100;
+
 /** This quarter against a year ago, for you and the rivals. Null when a save has no rivals' history. */
 export function peerView(s: Session): PeerView | null {
   const q = s.records.length - 1;
@@ -56,7 +58,7 @@ export function peerView(s: Session): PeerView | null {
   // The rivals' average EPS, then and now: one rival near zero can't swamp the average.
   const eps = { now: mean(theirs.map((p) => p.now.adjustedEps)), ago: mean(theirs.map((p) => p.ago.adjustedEps)) };
   const meaningful = mine.ago.adjustedEps >= EPS_BASE && eps.ago >= EPS_BASE;
-  if (meaningful) rows.push(row('eps', 'EPS growth', mine.now.adjustedEps / mine.ago.adjustedEps - 1, eps.now / eps.ago - 1, pctDelta));
+  if (meaningful) rows.push(row('eps', 'EPS growth', cents(mine.now.adjustedEps) / cents(mine.ago.adjustedEps) - 1, eps.now / eps.ago - 1, pctDelta));
   return { rows, story: story(rows.at(-1)!.id === 'eps' ? rows.at(-1)! : rows[0]!, s.records[q]!.regime === 'recession') };
 }
 

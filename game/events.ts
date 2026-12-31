@@ -15,7 +15,7 @@ import { add, flag, later, morale, price, shock, toRival, type Fx } from './fx';
 import type { PersonId } from './people';
 import { mainRival, mainUnit, moveIn, peerTsr, rivalSpec } from './rivals';
 import type { CardState, Session } from './session';
-import { money } from './format';
+import { an, money } from './format';
 import { strain } from './workforce';
 import { nameIn, possessive } from './execs';
 
@@ -138,7 +138,7 @@ export const EVENT_DEFS: Record<string, EventDef> = {
       return view({
         title: `${customer(c)} may walk`,
         subtitle: `${r} is offering them 8% off.`,
-        headline: `${customer(c)} is shopping its ${unitShort(c.unitId).toLowerCase()} business`,
+        headline: `${customer(c)} is shopping its ${unitShort(c.unitId).toLowerCase()} orders around`,
         body: `${customer(c)} buys about ${money(c.amount ?? 0)} a year from ${unitName(c.unitId)}. ${r} has offered a three-year deal at 8% below your price${raised ? ', and your recent price rises gave them the opening' : ''}.`,
         question: 'How to respond',
         options: [
@@ -917,7 +917,7 @@ export const EVENT_DEFS: Record<string, EventDef> = {
       view({
         title: `${rivalName(s, c)} copied your patent`,
         subtitle: 'Counsel says the case is strong.',
-        headline: `${rivalSpec(c.rivalId!).name} is infringing a ${unitShort(c.unitId).toLowerCase()} patent`,
+        headline: `${rivalSpec(c.rivalId!).name} is infringing ${an(unitShort(c.unitId))} ${unitShort(c.unitId).toLowerCase()} patent`,
         body: `${rivalName(s, c)}’s new product uses a process you patented. They’ve offered a license deal now. A trial could pay far more, or nothing, in about a year.`,
         question: 'Settle or fight',
         options: [

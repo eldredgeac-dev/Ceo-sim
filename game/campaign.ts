@@ -277,8 +277,8 @@ export function countVotes(s: Session, c: Campaign | CampCard, sway: number): { 
     const dir = against >= 0.5 ? 1 : -1;
     const push = (d: number) => Object.entries(parts).map(([k, x]) => ({ k: k as keyof typeof parts, x: d * x })).sort((a, z) => z.x - a.x)[0]!;
     const [top, back] = [push(dir), push(-dir)];
-    const why = top.x > 1.5 ? WHY[top.k](dir > 0, s, gap, c) : LEAN[b.id]![dir > 0 ? 1 : 0];
-    const but = against > 0.36 && against < 0.64 ? (back.x > 1.5 ? WHY[back.k](dir < 0, s, gap, c) : dir < 0 && sway > 3 ? (c.offer ? 'They dislike that you refused a good price' : c.broke ? 'You broke your word' : 'They dislike how you answered') : '') : '';
+    const why = top.x > 1.5 ? WHY[top.k](dir > 0, s, stockGap(s), c) : LEAN[b.id]![dir > 0 ? 1 : 0];
+    const but = against > 0.36 && against < 0.64 ? (back.x > 1.5 ? WHY[back.k](dir < 0, s, stockGap(s), c) : dir < 0 && sway > 3 ? (c.offer ? 'They dislike that you refused a good price' : c.broke ? 'You broke your word' : 'They dislike how you answered') : '') : '';
     return { id: b.id, label: b.label, share: b.share, against, why: but ? `${why}. But ${/^(Your?|They|Too)/.test(but) ? but[0]!.toLowerCase() + but.slice(1) : but}` : why };
   });
   return { against: blocks.reduce((a, b) => a + b.share * b.against, 0), blocks };
@@ -290,8 +290,10 @@ const LEAN: Record<string, [forYou: string, against: string]> = {
   fast: ['See no quick gain in it', 'In it for a quick gain'],
   own: ['Loyal to the company', 'Losing patience'],
 };
+/** How far the stock trails or leads, in full: the vote itself caps the gap, the words don't. */
+export const WHY_STOCK = (against: boolean, gap: number) => (against ? `Your stock trails rivals by ${Math.max(1, Math.round(-100 * gap))} points a year` : `Your stock is ${Math.max(1, Math.round(100 * gap))} points a year ahead of rivals`);
 const WHY: Record<'stock' | 'results' | 'board' | 'merit' | 'trust' | 'price', (against: boolean, s: Session, gap: number, c: Campaign | CampCard) => string> = {
-  stock: (a, _s, gap) => (a ? `Your stock trails rivals by ${Math.max(1, Math.round(-100 * gap))} points a year` : `Your stock is ${Math.max(1, Math.round(100 * gap))} points a year ahead of rivals`),
+  stock: (a, _s, gap) => WHY_STOCK(a, gap),
   results: (a, s) => (a ? `${misses(s)} miss${misses(s) === 1 ? '' : 'es'} in the last four quarters` : `${beats(s)} beat${beats(s) === 1 ? '' : 's'} in the last four quarters`),
   board: (a) => (a ? 'They hear your own board has doubts' : 'Your board stands behind you'),
   merit: (a, _s, _g, c) => (a ? `They think ${shortNameOf(c.who)} has a point` : `They don’t buy ${shortNameOf(c.who)}’s plan`),

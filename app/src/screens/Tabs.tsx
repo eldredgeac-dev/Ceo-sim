@@ -5,7 +5,7 @@ import { ownedUnits } from '../../../game/units';
 import type { QuarterRecord } from '../../../engine/types';
 import type { Session } from '../../../game/session';
 import { STREET, lengthOf, isPlanQuarter, planCalls, rivalMoves, tenureTsr } from '../../../game/session';
-import { equityPosition, headcountOf, planSummary } from '../../../game/workforce';
+import { equityPosition, headcountNow, planSummary } from '../../../game/workforce';
 import { agencyNote, capitalView } from '../../../game/capital';
 import { capitalSummary, yearView } from '../../../game/allocation';
 import { MarketCap, RankTable } from '../components/Investors';
@@ -15,7 +15,7 @@ import { ttmOf } from '../../../game/kpis';
 import { rivalSpec } from '../../../game/rivals';
 import { moveText } from '../../../game/news';
 import { ANALYSTS } from '../../../game/people';
-import { dollars, grade, money, multiple, pct, pctDelta, quarterLabel, quarterTag } from '../../../game/format';
+import { debtMultiple, dollars, grade, money, multiple, pct, pctDelta, quarterLabel, quarterTag } from '../../../game/format';
 import { openCommitments } from '../../../game/promises';
 import { cashPolicyText } from '../../../game/treasury';
 import { CALL_QA } from '../../../game/call';
@@ -129,7 +129,7 @@ export function CompanyTab({ session, onOpenUnits, onOpenBridges, onOpenChoices,
         <Fold title="Operating scoreboard" testid="scoreboard-fold">
           <Scoreboard session={s} />
         </Fold>
-        <Fold title="People" value={`${(headcountOf(s.state) / 1000).toFixed(1)}k`}>
+        <Fold title="People" value={`${(headcountNow(s) / 1000).toFixed(1)}k`}>
           <People session={s} />
         </Fold>
         <Fold title="Last four quarters" value={money(revTtm)}>
@@ -138,7 +138,7 @@ export function CompanyTab({ session, onOpenUnits, onOpenBridges, onOpenChoices,
           <Row label="Adjusted EPS">{dollars(epsTtm)}</Row>
           <Row label="Free cash flow">{ttm.length ? money(fcf) : 'After your first quarter'}</Row>
         </Fold>
-        <Fold title="Debt and dividend" value={multiple(capitalView(s.state).leverage)} testid="capital-detail">
+        <Fold title="Debt and dividend" value={debtMultiple(capitalView(s.state).leverage)} testid="capital-detail">
           <Capital session={s} />
         </Fold>
       </div>
@@ -176,7 +176,7 @@ function Capital({ session }: { session: Session }) {
     <>
       <div className="panel" data-testid="capital">
         <Agency note={agencyNote(s, yearView(session).leverage)} />
-        <Row label="Net debt / EBITDA">{multiple(c.leverage)}</Row>
+        <Row label="Net debt / EBITDA">{debtMultiple(c.leverage)}</Row>
         <Row label={c.room > 0 ? 'Room to borrow before a junk rating' : 'Investment grade'}>{c.room > 0 ? money(c.room) : 'Lost: every loan and bond costs far more'}</Row>
         <Row label="A new 10-year bond today">{rate(c.newBond)}</Row>
         {last ? <Row label="Interest last quarter">{money(last.income.interestExpense)}</Row> : null}
@@ -234,7 +234,7 @@ function People({ session }: { session: Session }) {
   return (
     <>
       <div className="panel" data-testid="workforce">
-        <Row label="People">{(headcountOf(s.state) / 1000).toFixed(1)}k</Row>
+        <Row label="People">{(headcountNow(s) / 1000).toFixed(1)}k</Row>
         <Row label="Leaving a year"><span className={w.attrition > 0.16 ? 'loss' : ''}>{pct(w.attrition)}</span></Row>
         <TalentNote session={s} />
         <Row label="Company morale">{Math.round(w.morale)} of 100</Row>

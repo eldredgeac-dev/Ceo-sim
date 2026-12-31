@@ -25,6 +25,7 @@ import {
   type YearView,
 } from '../../../game/allocation';
 import { agencyNote, capitalView } from '../../../game/capital';
+import { fullYear } from '../../../game/yearguide';
 import { stockDiscount } from '../../../game/mna';
 import { CASH_LINE, cfoCashCall } from '../../../game/treasury';
 import { creditRating, dollars, money, pct, quarterLabel } from '../../../game/format';
@@ -62,6 +63,9 @@ export function Capital({ session, onBack, onSet, onCheck }: { session: Session;
   const set = (p: Partial<CapitalPlan>) => setDraft(fit(s.state, { ...draft, ...p }));
   const view = useMemo(() => yearView(s, plan), [s, plan]);
   const base = useMemo(() => yearView(s, s.capitalDefault), [s]);
+  // The CFO's full-year number, as on the guidance page.
+  const eps = useMemo(() => fullYear({ ...s, capital: plan }).mid, [s, plan]);
+  const baseEps = useMemo(() => fullYear({ ...s, capital: s.capitalDefault }).mid, [s]);
   const max = limits(s.state, plan.rating);
   const note = agencyNote(s.state, view.leverage);
   const d = dividendAt(s.state, plan.dividend);
@@ -89,8 +93,8 @@ export function Capital({ session, onBack, onSet, onCheck }: { session: Session;
       <div>
         <span className="stat-label">EPS this year</span>
         <strong>
-          {dollars(view.eps)}
-          {open && Math.abs(view.eps - base.eps) >= 0.005 ? <span className={view.eps > base.eps ? 'gain' : 'loss'}> {view.eps > base.eps ? '+' : '−'}{dollars(Math.abs(view.eps - base.eps)).slice(1)}</span> : null}
+          {dollars(eps)}
+          {open && Math.abs(eps - baseEps) >= 0.005 ? <span className={eps > baseEps ? 'gain' : 'loss'}> {eps > baseEps ? '+' : '−'}{dollars(Math.abs(eps - baseEps)).slice(1)}</span> : null}
         </strong>
       </div>
     </div>

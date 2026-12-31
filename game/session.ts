@@ -609,7 +609,7 @@ export function resolveCards(s: Session, cards: CardState[] = s.cards, preview =
   };
   const n0 = fx.later.length;
   booked(decisions, 'deals', () => applyDeal(fx));
-  if (s.offer && s.dealPick) mark(n0, `Buying ${s.offer.name}`, pickText(s.offer, s.dealPick));
+  if (s.offer && s.dealPick) mark(n0, `Buying ${s.offer.name}`, `Bought ${s.offer.name} for ${pickText(s.offer, s.dealPick).replace(': ', ', ')}`);
   booked(decisions, 'deals', () => digestDeals(fx));
   const n1 = fx.later.length;
   applyExits(fx);

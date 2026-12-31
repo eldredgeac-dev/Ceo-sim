@@ -8,7 +8,7 @@ import { sourcesAndUses, type FlowId } from './allocation';
 import { GOAL_LABEL, goalRows, goalText } from './board';
 import { changeParts, choiceRows, pathOf, type ChoiceKind, type ChoiceRow } from './choices';
 import { bridgeEnds, epsView, revenueView, roundToSum } from './bridges';
-import { dollars, epsDelta, money, moneyDelta, pct, pctDelta, ptsDelta, quarterShort } from './format';
+import { dollars, epsDelta, money, moneyDelta, multiple, pct, pctDelta, ptsDelta, quarterShort } from './format';
 import { grossCauses, marginCauses, type MarginCause } from './margins';
 import { lastYear, marketDef, type MarketId } from './markets';
 import { dollarsOf, type Effect } from './ledger';
@@ -25,8 +25,10 @@ const toneOf = (text: string, x: number): Tone => (!/[1-9]/.test(text) ? 'muted'
 const whole = (x: number) => (Math.round(100 * x) ? pctDelta(x, 0) : '0%');
 const cents = (x: number) => Math.round(100 * x) / 100;
 const margin = (p: PeriodPoint) => operatingProfit(p) / p.revenue;
+/** A decision's "question: answer" in the middle of a sentence: your call on it, by name. */
+const sentenceCause = (t: string) => (/: /.test(t) ? `your call on “${t.split(': ')[0]!.replace(/\?$/, '')}”` : t);
 /** A cause in the middle of a sentence: programs and people keep their capital. */
-const inSentence = (c: VolumeCause) => (c.kind === 'program' || c.kind === 'leader' ? c.label : c.label[0]!.toLowerCase() + c.label.slice(1));
+const inSentence = (c: VolumeCause) => (/: /.test(c.label) ? sentenceCause(c.label) : c.kind === 'program' || c.kind === 'leader' ? c.label : c.label[0]!.toLowerCase() + c.label.slice(1));
 
 /** The part of the change that did most in its direction, by its real name. */
 function epsCause(s: Session, up: boolean): string {
@@ -40,7 +42,7 @@ function epsCause(s: Session, up: boolean): string {
   }
   if (top.id === 'grossMargin') {
     const c = grossCauses(e.from, e.to).filter((x) => x.dollars * dir > 0)[0];
-    return c?.text ?? (up ? 'cheaper production' : 'dearer production');
+    return c ? sentenceCause(c.text) : (up ? 'cheaper production' : 'dearer production');
   }
   const words: Record<string, [string, string]> = {
     price: ['higher prices', 'lower prices'],
@@ -69,11 +71,14 @@ export function coverSlide(s: Session): Cover {
   const change = cents(v.to - v.from);
   const beat = cents(cents(r.point.adjustedEps) - cents(r.consensus));
   const cause = change ? epsCause(s, change > 0) : '';
+  // Below zero, "earnings fell 171%" says nothing: say what was lost.
+  const share = (x: number) => dollars(Math.abs(x));
+  const loss = v.to < 0 ? (v.from >= 0 ? `Lost ${share(v.to)} a share, against a profit of ${share(v.from)} a year ago` : change ? `The loss ${change > 0 ? 'narrowed' : 'widened'} to ${share(v.to)} a share` : 'The loss held level with last year') : v.from < 0 ? `Back in profit at ${share(v.to)} a share` : '';
   const size = v.from >= 0.1 ? pctDelta(Math.abs(change / v.from), 0).slice(1) : dollars(Math.abs(change));
   return {
     year: Math.floor(q / 4) + 1,
     quarter: ['First', 'Second', 'Third', 'Fourth'][q % 4]!,
-    headline: change ? `Earnings ${change > 0 ? 'rose' : 'fell'} ${size}${cause ? `, ${change > 0 ? 'led' : 'driven'} by ${cause}` : ''}` : 'Earnings held level with last year',
+    headline: loss || change ? `${loss || `Earnings ${change > 0 ? 'rose' : 'fell'} ${size}`}${cause ? `, ${change > 0 ? 'led' : 'driven'} by ${cause}` : ''}` : 'Earnings held level with last year',
     eps: dollars(v.to),
     street: beat === 0 ? 'Right on the Street’s estimate' : `${dollars(Math.abs(beat))} ${beat > 0 ? 'above' : 'below'} the Street’s estimate`,
   };
@@ -91,8 +96,12 @@ export interface Metric {
 export interface GuideTrack {
   guide: string;
   soFar: string;
-  /** Each quarter of the year so far, as a share of the guide. */
-  quarters: { label: string; eps: string; share: number }[];
+  /** The year is over, so `soFar` is the whole of it. */
+  done: boolean;
+  /** The year so far, as a share of the guide. */
+  share: number;
+  /** Each quarter of the year so far, as a share of the guide. A losing quarter has none. */
+  quarters: { label: string; eps: string; share: number; lost: boolean }[];
   /** Whether the rest of the year is likely to get there. Empty when `text` says how the year ended. */
   verdict: string;
   text: string;
@@ -129,7 +138,7 @@ function guideTrack(s: Session): GuideTrack | null {
       : need <= 0
         ? ['Already there.', `${left} quarter${left > 1 ? 's' : ''} still to go.`, 'gain']
         : need <= likely ? ['On track.', ahead, 'gain'] : ['Behind.', ahead, 'loss'];
-  return { guide: dollars(guide), soFar: dollars(done), quarters: shown.map((x, i) => ({ label: quarterShort(i), eps: dollars(x), share: Math.max(0, x) / Math.max(guide, done, 0.01) })), verdict, text, tone };
+  return { guide: dollars(guide), soFar: dollars(done), done: left === 0, share: Math.max(0, done) / Math.max(guide, done, 0.01), quarters: shown.map((x, i) => ({ label: quarterShort(i), eps: dollars(x), share: Math.max(0, x) / Math.max(guide, done, 0.01), lost: x < -0.005 })), verdict, text, tone };
 }
 
 export function highlightsSlide(s: Session): Highlights {
@@ -233,7 +242,7 @@ export function unitSlide(s: Session, id: string): UnitSlide | null {
     metrics: [
       metric('sales', 'Sales', money(b.revenue), growth.total, pctDelta(growth.total), 'vs last year'),
       metric('organic', 'Organic growth', pctDelta(growth.organic), growth.organic, '', 'volume and price'),
-      metric('margin', 'Operating margin', pct(m(b), 1), op, ptsDelta(op), 'vs last year'),
+      metric('margin', 'Operating margin', pct(m(b), 1), op, ptsDelta(op), 'before corporate costs'),
     ],
     causes,
     rest,
@@ -292,7 +301,7 @@ export function salesSlide(s: Session): SalesSlide {
   // Your price choices, where they moved a price; otherwise what each group's prices did.
   const calls = s.ledger ? changeParts(s, q - 4, q).filter((p) => p.kind === 'choice').map((p) => ({ text: p.label.replace('?: ', ': '), x: dollarsOf(p.effect, 'priceRevenue') })).filter((p) => Math.abs(p.x) >= 1).sort((a, b) => Math.abs(b.x) - Math.abs(a.x)) : [];
   const byGroup = v.table.filter((r) => r.price).sort((a, b) => Math.abs(b.price) - Math.abs(a.price)).map((r) => ({ text: `${unitDef(r.id)!.name} prices`, x: r.price }));
-  const priceNotes = notesTo(price, calls.length ? calls : byGroup, () => 'Smaller price moves');
+  const priceNotes = !Math.round(price) ? [] : notesTo(price, calls.length ? calls : byGroup, () => 'Smaller price moves');
   const names = (id: string) => s.deals.filter((d) => d.unitId === id && d.quarter > q - 4 && d.quarter <= q).map((d) => d.whole?.name).filter(Boolean).join(' and ');
   const dealNotes = v.table.filter((r) => r.acquisitions).map((r) => note(r.acquisitions > 0 ? `${names(r.id) || 'Bolt-on deals'}, bought for ${unitDef(r.id)!.short}` : `${unitDef(r.id)!.name}, which you left`, r.acquisitions));
   const all = v.growth.at(-1)!;
@@ -433,8 +442,8 @@ export function cashSlide(s: Session): CashSlide {
     title: `${ops >= 0 ? `The business brought in ${money(ops)}` : `The business used ${money(-ops)}`}${top ? `. ${2 * top.value > total ? 'Most' : 'The biggest share'} of the cash went to ${USED[top.id] ?? top.label.toLowerCase()}` : ''}`,
     metrics: [
       m('fcf', 'Free cash flow', money(k.fcf), then ? moneyDelta(d) : '', toneOf(moneyDelta(d), d), then ? 'vs last year' : 'after plants'),
-      m('debt', 'Net debt', money(debt), '', 'muted', 'debt less cash'),
-      m('leverage', 'Debt / EBITDA', `${lev.toFixed(1)}x`, Math.abs(moved) > 0.04 ? `${moved > 0 ? '+' : '−'}${Math.abs(moved).toFixed(1)}` : '', toneOf(moved.toFixed(1), -moved), Math.abs(moved) > 0.04 ? 'vs last quarter' : 'same as last quarter'),
+      m('debt', debt < 0 ? 'Net cash' : 'Net debt', money(Math.abs(debt)), '', 'muted', debt < 0 ? 'cash less debt' : 'debt less cash'),
+      m('leverage', 'Debt / EBITDA', debt < 0 ? 'None' : multiple(lev), debt >= 0 && Math.abs(moved) > 0.04 ? `${moved > 0 ? '+' : '−'}${Math.abs(moved).toFixed(1)}` : '', toneOf(moved.toFixed(1), debt < 0 ? 0 : -moved), debt < 0 ? 'more cash than debt' : Math.abs(moved) > 0.04 ? 'vs last quarter' : 'same as last quarter'),
     ],
     sources: rows([...sources].sort((a, b) => b.v - a.v)),
     uses: out,
@@ -463,7 +472,7 @@ export function outlookSlide(s: Session): OutlookSlide {
   });
   const close = goals.some((g) => g.read === 'short');
   const behind = goals.filter((g) => g.read === 'behind');
-  const board = !goals.length ? '' : !behind.length ? (done ? `You met ${close ? 'or came close to ' : ''}every goal the board set` : `You are ${close ? 'on or close to pace on' : 'keeping up with'} every board goal`) : behind.length === 1 ? `You ${done ? 'fell short' : 'are behind'} on one board goal: ${behind[0]!.label.toLowerCase().replace('eps', 'EPS')}` : `You ${done ? 'fell short' : 'are behind'} on ${behind.length} of ${goals.length} board goals`;
+  const board = !goals.length ? '' : !behind.length ? (done ? `You met ${close ? 'or came close to ' : ''}every goal the board set` : `You are ${close ? 'on or close to pace on' : 'keeping up with'} every board goal`) : behind.length === 1 ? `You ${done ? 'fell short' : 'are behind'} on one board goal: ${behind[0]!.label.toLowerCase().replace('eps', 'EPS')}` : `You ${done ? 'fell short' : 'are behind'} on ${behind.length === goals.length ? (goals.length === 2 ? 'both' : `all ${goals.length}`) : `${behind.length} of ${goals.length}`} board goals`;
   return { title: board || guide?.text || 'The year so far', guide, goals, done };
 }
 

@@ -457,7 +457,7 @@ export function careerView(s: Session): CareerView {
   const trust = Math.round(100 * s.state.street.credibility);
   const pts = (x: number, lo: number, hi: number) => Math.round(clamp(x, lo, hi));
   const lines: BoardLine[] = [
-    { label: 'Total return against your rivals', text: `${signedTenths(r.edge)} points a year${Math.abs(r.allowed) >= 0.05 ? `, after taking off ${signedTenths(r.allowed)} for the company you started at` : ''}`, points: pts(2 * r.edge, -32, 29) },
+    { label: 'Total return against your rivals', text: `${signedTenths(r.edge)} points a year${Math.abs(r.allowed) >= 0.05 ? `, after ${r.allowed > 0 ? 'taking off' : 'adding back'} ${Math.abs(r.allowed).toFixed(1)} for the company you started at` : ''}`, points: pts(2 * r.edge, -32, 29) },
     { label: 'Market cap growth against your rivals', text: `${signedTenths(g.edge)} points a year, not counting stock issued, buybacks or spin-offs`, points: pts(0.5 * g.edge, -8, 7) },
     { label: 'Contracts', text: [c.renewed || !(c.fired || c.quit) ? `${c.renewed} renewed` : '', c.fired ? `let go ${times(c.fired)}` : '', c.quit ? `walked out ${times(c.quit)}` : ''].filter(Boolean).join(', '), points: pts(4 * c.renewed - 10 * c.fired - 3 * c.quit, -20, 8) },
     { label: 'Promises to investors', text: hits + misses ? `${hits} of ${hits + misses} kept` : 'None judged', points: pts(2 * (hits - misses), -6, 6) },

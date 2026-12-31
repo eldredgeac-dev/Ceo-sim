@@ -3,6 +3,29 @@
 Newest first. Alex's words stay as he said them; the fix list under them is Claude's reading.
 Tick an item when it's merged, with the PR number. Don't delete old entries.
 
+## 2026-12-31: three full careers through the screens
+
+> Play three full ten-year careers through the real screens at phone size: one careful, one aggressive, one careless. Find bugs, confusing wording, numbers that don't agree between screens, repeated cards and dull stretches. Fix clear bugs and wording. Don't change balance or add features. List everything else worst first, with screenshots.
+
+Fixed (PR #64):
+- [x] "Are your decisions paying off?" and the job review blamed "the deal" for every choice, whenever a deal had closed that quarter.
+- [x] Losses read as nonsense: "Earnings fell 171%", "Earn at least −$0.15 a share", a P/E worked out on no earnings, and "Debt / EBITDA −16.2x" with cash in the bank.
+- [x] The guide bar left out losing quarters.
+- [x] Numbers that differed between screens: headcount, EPS growth, EPS this year on the capital plan, points behind rivals, and the P/E after a deal (now explained).
+- [x] A raise in R&D to −20% said it would lift EPS now. It costs EPS.
+- [x] Old deals came back as "$20M: 100% stock", with no company named. "a industrial", card titles loose in headlines, and squeezed labels.
+
+Still open, worst first (found by Claude, not Alex):
+- [ ] A company you wrecked and left counts as a rival. Its rebound inflates your rivals' return: $100 became $1,025 with them in the aggressive career.
+- [ ] Dull stretches: the results cover gave the same reason, "the recession", 6 quarters running in one career and 7 in another.
+- [ ] The same few cards keep coming: "Raise Consumer prices?" 7 times in one career, "Cut overhead?" 6 in another, "Resize the Consumer sales team" 5 in the third.
+- [ ] "33 smaller causes" and "Choices working on each other" can be among the biggest lines on a slide.
+- [ ] The guidance panel offers "Keep $0.50" and "Raise to $0.55" at 2% odds while the CFO expects a loss.
+- [ ] Changing jobs forgets which cards you have seen: the same short seller came back 6 quarters later. Investor Day also starts over at each job.
+- [ ] "X is unhappy. Rivals may call." can repeat 9 quarters in a row.
+- [ ] A failed venture gets a nearly empty slide.
+- [ ] An analyst can give a reason that isn't what the firm says it looks at, and two firms can give the same one word for word.
+
 ## 2026-12-31: closer activist votes
 
 > Make activist votes closer, so careful play loses about 1 in 8

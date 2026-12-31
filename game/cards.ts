@@ -94,6 +94,9 @@ function rivalHabits(s: Session, unitId: string, cut: boolean): string {
   return `${habit(a)}; ${habit(b)}.`;
 }
 
+/** "Cut R&D to −20%". From a deeper cut, the same level is a raise, and "raise to −20%" would read as a slip. */
+const moveTo = (current: number, l: number, what: string) => `${l > current ? 'Raise' : 'Cut'} ${what} to ${l > current && l < 1 ? `${pctLabel(l - 1).slice(1)} below baseline` : pctLabel(l - 1)}`;
+
 /** Levels a standing order can be set to, as multiples of baseline, minus the current one. */
 function levelOptions(current: number, levels: number[], verb: (x: number) => string, note: (x: number) => string): CardOption[] {
   return levels
@@ -258,8 +261,8 @@ export const CARD_DEFS: Record<CardKind, CardDef> = {
         headline: `Resize the ${unitName(c.unitId)} sales team`,
         body: 'More reps win orders within a quarter or two, but they add SG&A from day one. Bookings move first, then revenue.',
         question: 'Sales spend vs baseline',
-        options: levelOptions(current, [0.85, 1.15, 1.3, 1.5], (l) => `${l > current ? 'Raise' : 'Cut'} sales spend to ${pctLabel(l - 1)}`, (l) =>
-          l >= 1.5 ? 'Hiring this fast dilutes quality. Returns fall off.' : l < 1 ? 'Saves SG&A. Bookings soften within a quarter.' : 'Reps ramp within a quarter.',
+        options: levelOptions(current, [0.85, 1.15, 1.3, 1.5], (l) => moveTo(current, l, 'sales spend'), (l) =>
+          l < current ? 'Saves SG&A. Bookings soften within a quarter.' : l >= 1.5 ? 'Hiring this fast dilutes quality. Returns fall off.' : 'Reps ramp within a quarter.',
         ),
         passLabel: 'Keep',
         passSummary: `Sales team kept ${levelText(current)}`,
@@ -289,8 +292,8 @@ export const CARD_DEFS: Record<CardKind, CardDef> = {
         headline: `Set the ${unitName(c.unitId)} R&D budget`,
         body: 'The pipeline value moves within a quarter, but revenue only after a year or more. The Street gives partial credit for a visible pipeline, more if it trusts you.',
         question: 'R&D vs baseline',
-        options: levelOptions(current, [0.8, 1.25, 1.5, 2], (l) => `${l > current ? 'Raise' : 'Cut'} R&D to ${pctLabel(l - 1)}`, (l) =>
-          l >= 2 ? 'Big bets: more hits, and more failed programs.' : l < 1 ? 'Lifts EPS now. Growth fades in a year or two.' : 'Costs EPS now, adds growth later.',
+        options: levelOptions(current, [0.8, 1.25, 1.5, 2], (l) => moveTo(current, l, 'R&D'), (l) =>
+          l < current ? 'Lifts EPS now. Growth fades in a year or two.' : l >= 2 ? 'Big bets: more hits, and more failed programs.' : 'Costs EPS now, adds growth later.',
         ),
         passLabel: 'Keep',
         passSummary: `R&D kept ${levelText(current)}`,
