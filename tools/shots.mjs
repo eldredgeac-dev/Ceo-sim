@@ -103,9 +103,13 @@ try {
     await snap('leaders');
     await tab('Briefing');
     // The year's capital plan: the CFO's draft, a stock sale to fund deals, and a year that goes too far.
-    const more = (id, n, less = false) => (async () => { for (let i = 0; i < n; i++) await page.getByTestId(id).locator('.seg').nth(less ? 0 : 1).click(); })();
+    const more = (id, n, less = false) => (async () => { const b = page.getByTestId(id).locator('.seg').nth(less ? 0 : 1); for (let i = 0; i < n && (await b.isEnabled()); i++) await b.click(); })();
     await tap('capital-card');
     await snap('capital');
+    await tap('ask-open');
+    await snap('board-ask');
+    await tap('ask-send');
+    await snap('board-answer');
     await more('cap-deals', 8);
     await more('cap-equity', 8);
     await snap('capital-raise');
@@ -120,9 +124,10 @@ try {
     for (let q = 0; q < 4; q++) {
       if (q === 1) {
         await unfold('capital-fold');
-        await tap('check-double');
         await snap('check-briefing');
         await tap('capital-open');
+        if (await page.getByTestId('flex-buyback').isEnabled().catch(() => false)) await tap('flex-buyback');
+        await tap('check-double');
         await snap('capital-check');
         await tap('capital-done');
       }

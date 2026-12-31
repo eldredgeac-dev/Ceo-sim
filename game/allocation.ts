@@ -7,6 +7,9 @@
  * (`Decisions.buyback`, `debtChange`, `dividendPerShare`, `stockSale`). Only the big moves re-rate the
  * stock: a dividend change, a stock sale, and a rating change (engine). A buyback pays only through the
  * shares it retires, so its price is what matters. The CFO drafts a plan every year; leave it and it runs.
+ *
+ * The buyback is a target for the year, inside what the board has authorized (authorization.ts). In the other quarters
+ * you may put cash the plan has no use for to work, or cut back (`Flex`): that changes the plan for the rest of the year.
  */
 import { openingLeverageOf } from '../engine/accounting';
 import { creditRating } from '../engine/street';
@@ -20,6 +23,7 @@ import { stockDiscount } from './mna';
 import { CASH_CUSHION, cfoCashCall } from './treasury';
 import { ENGINE, forecast, type Policy, type Session } from './session';
 import { valuationView } from './valuation';
+import { DEAR, announceMove, authLeft, barelyUsed, PROMISE, planRoom, tightMove, tooTight, type AuthAsk } from './authorization';
 
 export type RatingTarget = 'A' | 'BBB' | 'none';
 
@@ -39,6 +43,15 @@ export interface CapitalPlan {
   sale: 'atm' | 'offering';
   /** The credit rating you tell everyone you will keep. Buybacks stop before it is lost. */
   rating: RatingTarget;
+  /** Debt repaid on top of (or, below 0, less than) what the plan said, decided during the year. */
+  repay?: number;
+}
+
+export type FlexTo = 'buyback' | 'debt' | 'capex' | 'deals';
+/** Money moved into one use during the year, or taken out of it (below 0), $M over the rest of the year. */
+export interface Flex {
+  to: FlexTo;
+  amount: number;
 }
 
 /** This quarter's change of pace. */
@@ -46,6 +59,10 @@ export interface CapitalCheck {
   buyback: 'plan' | 'skip' | 'double';
   /** Hold off selling stock at the market this quarter. */
   pause?: boolean;
+  /** Extra cash put to work, or a cut (never in a first quarter: that is the plan itself). */
+  flex?: Flex;
+  /** You looked, and the plan stands. */
+  kept?: boolean;
 }
 export const ON_PLAN: CapitalCheck = { buyback: 'plan' };
 
@@ -53,8 +70,10 @@ export const ON_PLAN: CapitalCheck = { buyback: 'plan' };
 export interface CapitalUsed {
   bought: number;
   sold: number;
+  /** Debt repaid by the plan (missing in games from before the plan could change during the year). */
+  repaid?: number;
 }
-export const NOTHING_USED: CapitalUsed = { bought: 0, sold: 0 };
+export const NOTHING_USED: CapitalUsed = { bought: 0, sold: 0, repaid: 0 };
 
 export const DIVIDEND_STEPS = [-1, -0.5, -0.25, 0, 0.05, 0.1, 0.2] as const;
 export const CAPEX_STEPS = [0.8, 1, 1.2, 1.4] as const;
@@ -107,20 +126,22 @@ export function drawnRaise(s: CompanyState, payout: number): number {
 /** Each unit's capital budget, with its posture. */
 export const unitCapex = (s: Pick<Session, 'policy' | 'book'>) => withPostures(s.policy, s.book).capex;
 
-type Draftable = Pick<Session, 'state' | 'team' | 'policy' | 'quarter' | 'flags' | 'book'>;
+type Draftable = Pick<Session, 'state' | 'team' | 'policy' | 'quarter' | 'flags' | 'book' | 'auth' | 'authCover'>;
 
-/** The CFO's plan: baseline capex, a dividend that grows with earnings, and what is left to buybacks (or to debt, above 2x). */
+/** The CFO's plan: baseline capex, a dividend that grows with earnings, and what is left to buybacks (or to debt, above 2x). What the board won't authorize repays debt. */
 export function cfoPlan(s: Draftable): CapitalPlan {
   const { operations, capex } = runRate(s.state, unitCapex(s));
   const dividend = drawnRaise(s.state, s.policy.payout);
   const spare = s.state.balance.cash - minOperatingCash(s.state) - CASH_CUSHION;
   const free = floorTo(0.95 * operations - capex - dividendAt(s.state, dividend).cost + spare);
   const call = cfoCashCall(s as Session);
+  const buyback = call === 'buyback' ? Math.min(free, floorTo(planRoom(s))) : 0;
+  const repay = call === 'paydown' ? free : call === 'buyback' ? free - buyback : 0;
   return {
     dividend,
     capex: 1,
-    buyback: call === 'buyback' ? free : 0,
-    debt: call === 'paydown' ? -Math.min(free, floorTo(s.state.balance.debt)) : 0,
+    buyback,
+    debt: repay > 0 ? -Math.min(repay, floorTo(s.state.balance.debt)) : 0,
     deals: 0,
     equity: 0,
     sale: 'atm',
@@ -139,10 +160,10 @@ export function limits(s: CompanyState, rating: RatingTarget): { borrow: number;
   };
 }
 
-/** A plan inside its limits. */
-export function fit(s: CompanyState, p: CapitalPlan): CapitalPlan {
+/** A plan inside its limits. `room` is the most the board lets you buy back (planRoom). */
+export function fit(s: CompanyState, p: CapitalPlan, room = Infinity): CapitalPlan {
   const m = limits(s, p.rating);
-  return { ...p, debt: clamp(p.debt, -m.repay, m.borrow), equity: clamp(p.equity, 0, m.equity), buyback: Math.max(0, p.buyback), deals: Math.max(0, p.deals) };
+  return { ...p, debt: clamp(p.debt, -m.repay, m.borrow), equity: clamp(p.equity, 0, m.equity), buyback: clamp(p.buyback, 0, room), deals: Math.max(0, p.deals) };
 }
 
 // ------------------------------------------------------------------ one quarter
@@ -154,24 +175,124 @@ export interface Flows {
   /** New bonds (+) or repayment (−). */
   debt: number;
   sale?: { amount: number; discount: number };
+  /** Of `debt`, what the plan repays. */
+  repay: number;
+  /** Buybacks on top of the plan's: from cards, a business sold and spare cash. */
+  outside?: number;
+  /** How far the stock stood above its fair value (0.1 = 10%). */
+  premium?: number;
 }
 
+/** What the plan repays over the year. */
+export const repayTarget = (p: CapitalPlan) => Math.max(0, Math.max(0, -p.debt) + (p.repay ?? 0));
+
 /** What the plan does in one quarter, at the pace you set for it. */
-export function quarterFlows(state: CompanyState, plan: CapitalPlan, used: CapitalUsed, check: CapitalCheck, discount: number, hold = false): Flows {
+export function quarterFlows(state: CompanyState, plan: CapitalPlan, used: CapitalUsed, check: CapitalCheck, discount: number, hold = false, room = Infinity): Flows {
   const q = state.quarter % 4;
   const left = 4 - q;
   const budget = Math.max(0, plan.buyback - used.bought);
   const pace = budget / left;
-  const want = check.buyback === 'skip' ? 0 : check.buyback === 'double' ? Math.min(budget, 2 * pace) : pace;
+  const want = Math.min(room, check.buyback === 'skip' ? 0 : check.buyback === 'double' ? Math.min(budget, 2 * pace) : pace);
   // Close to the line, defending the rating comes before buying stock; so does a promise to the agencies.
   const stop = hold || openingLeverageOf(state) >= CEILING[plan.rating];
-  const debt = plan.debt < 0 ? plan.debt / 4 : q === 0 ? plan.debt : 0;
-  const out: Flows = { buyback: stop ? 0 : want, diverted: stop ? want : 0, debt: debt - (stop ? want : 0) };
+  const repay = used.repaid === undefined ? repayTarget(plan) / 4 : Math.max(0, repayTarget(plan) - used.repaid) / left;
+  const debt = (q === 0 ? Math.max(0, plan.debt) : 0) - repay;
+  const out: Flows = { buyback: stop ? 0 : want, diverted: stop ? want : 0, debt: debt - (stop ? want : 0), repay };
   if (plan.equity > 0) {
     const due = plan.sale === 'offering' ? (q === 0 ? plan.equity : 0) : check.pause ? 0 : Math.max(0, plan.equity - used.sold) / left;
     if (due > 0) out.sale = { amount: due, discount: plan.sale === 'offering' ? discount + OFFERING_EXTRA : ATM_DISCOUNT };
   }
   return out;
+}
+
+/** This quarter's part of the plan at a pace, with everything that limits it. */
+export const flowsNow = (s: Session, check: CapitalCheck = s.capitalCheck): Flows =>
+  quarterFlows(s.state, s.capital, s.capitalUsed, check, stockDiscount(s), (s.flags.deleverUntil ?? -1) > s.quarter, planRoom(s));
+
+// ------------------------------------------------------------------ changing the plan during the year
+
+/** A year of capital spending at the baseline. */
+const capexYear = (s: Session) => runRate(s.state, unitCapex(s)).capex;
+/** What the plan still has for each use this year. */
+export function restOf(s: Session): Record<FlexTo, number> {
+  const left = 4 - (s.quarter % 4);
+  return {
+    buyback: Math.max(0, s.capital.buyback - s.capitalUsed.bought),
+    debt: Math.max(0, repayTarget(s.capital) - (s.capitalUsed.repaid ?? ((4 - left) * repayTarget(s.capital)) / 4)),
+    capex: (s.capital.capex * capexYear(s) * left) / 4,
+    deals: s.capital.deals,
+  };
+}
+
+/** The most you can add to a use or take out of it now, before asking whether the cash is there. */
+export function flexLimit(s: Session, to: FlexTo): { add: number; cut: number } {
+  const rest = restOf(s);
+  const span = (capexYear(s) * (4 - (s.quarter % 4))) / 4;
+  switch (to) {
+    case 'buyback':
+      return { add: floorTo(authLeft(s.auth) - rest.buyback), cut: rest.buyback };
+    case 'debt':
+      return { add: floorTo(s.state.balance.debt - rest.debt), cut: rest.debt };
+    case 'capex':
+      return { add: floorTo((CAPEX_STEPS.at(-1)! - s.capital.capex) * span), cut: floorTo((s.capital.capex - CAPEX_STEPS[0]) * span) };
+    case 'deals':
+      return { add: 5000, cut: rest.deals };
+  }
+}
+
+/** The session with this quarter's change made to its plan. */
+export function withFlex(s: Session): Session {
+  const f = s.capitalCheck.flex;
+  if (!f) return s;
+  const { flex: _f, ...check } = s.capitalCheck;
+  const p = s.capital;
+  const max = flexLimit(s, f.to);
+  const x = clamp(f.amount, -max.cut, max.add);
+  const capital: CapitalPlan =
+    f.to === 'buyback' ? { ...p, buyback: p.buyback + x } : f.to === 'debt' ? { ...p, repay: (p.repay ?? 0) + x } : f.to === 'deals' ? { ...p, deals: p.deals + x } : { ...p, capex: p.capex + x / Math.max(1, (capexYear(s) * (4 - (s.quarter % 4))) / 4) };
+  return { ...s, capital, capitalCheck: check };
+}
+
+/** Cash the business brought in: from operations and businesses sold, less plants and dividends. Buybacks, debt and deals are what you do with it. */
+const brought = (r: Pick<QuarterRecord, 'cashFlow'>) => r.cashFlow.cashFromOperations + r.cashFlow.capex + r.cashFlow.dividends + (r.cashFlow.divestitures ?? 0) + (r.cashFlow.minorityIssued ?? 0);
+
+/** What a year's plan expects the business to have brought in by the end of each quarter. */
+export function cashPath(s: Session): number[] {
+  const rows: QuarterRecord[] = [];
+  forecast(s, s.cards.map((c) => ({ ...c, choice: c.choice ?? 'pass' })), { quarters: 4, each: (r) => rows.push(r) });
+  let sum = 0;
+  return rows.map((r) => (sum += brought(r)));
+}
+/** The same path once capital spending has been changed for the rest of the year. */
+export function movedPath(s: Session): number[] | undefined {
+  const f = s.capitalCheck.flex;
+  if (!s.cashPlan || f?.to !== 'capex') return s.cashPlan;
+  const q = s.quarter % 4;
+  return s.cashPlan.map((x, i) => (i < q ? x : x - (f.amount * (i - q + 1)) / (4 - q)));
+}
+
+export interface CashRead {
+  /** What the business has brought in this year so far, and what the plan expected by now. Null: no plan on record. */
+  now: number;
+  plan: number | null;
+  gap: number;
+  read: 'ahead' | 'on' | 'behind';
+  /** Cash above what operations need that the plan has no use for by year-end. */
+  free: number;
+  /** The same before rounding down to a step, to show next to what is left. */
+  spare: number;
+}
+/** How the year's cash compares with the plan, and what there is to put to work. `view` is the year on the plan as it stands. */
+export function cashRead(s: Session, view: YearView = yearView({ ...s, capitalCheck: ON_PLAN })): CashRead {
+  const spare = view.spare - s.capital.deals;
+  return { ...cashGap(s), free: floorTo(spare), spare };
+}
+export function cashGap(s: Session): Omit<CashRead, 'free' | 'spare'> {
+  const done = s.quarter % 4;
+  const now = s.records.slice(s.quarter - done).reduce((a, r) => a + brought(r), 0);
+  const plan = done && s.cashPlan ? s.cashPlan[done - 1]! : null;
+  const gap = plan === null ? 0 : now - plan;
+  return { now, plan, gap, read: gap >= STEP ? 'ahead' : gap <= -STEP ? 'behind' : 'on' };
 }
 
 /** What extra capital spending earns: a little margin for good, less per dollar the more you spend ($106M a year at 1.2x). */
@@ -272,7 +393,7 @@ export function applyCapital(fx: Fx): Flows {
     add(fx, 'credibility', v);
     fx.trust.push({ name, v });
   };
-  const flows = quarterFlows(s.state, plan, s.capitalUsed, s.capitalCheck, stockDiscount(s), (s.flags.deleverUntil ?? -1) > s.quarter);
+  const flows = flowsNow(s);
   d.buybackCeiling = CEILING[plan.rating];
   d.buyback += flows.buyback;
   d.debtChange += flows.debt;
@@ -308,8 +429,20 @@ export function applyCapital(fx: Fx): Flows {
     }
   }
   // The price you pay for your own shares is news too, when it is far from what they are worth.
-  const signal = buybackMove(flows.buyback, marketCap(s.state), premium(s));
+  const dear = (flows.premium = premium(s));
+  const signal = buybackMove(flows.buyback, marketCap(s.state), dear);
   if (Math.abs(signal) >= 0.0005) news(signal > 0 ? 'the buyback at a low price' : 'the buyback at a high price', signal);
+  if (s.auth) {
+    if (tooTight(s, flows.buyback, flows.debt)) {
+      news('the buyback you couldn’t afford', tightMove(flows.buyback, marketCap(s.state)));
+      trust('Bought stock with money the company needed', -0.01);
+    }
+    // The board's yes is news too, a little. The CFO's yearly request counts the same as yours.
+    const asked = [...(s.asks ?? []), ...(isCapitalQuarter(s.quarter) && s.authCover && plan.buyback > authLeft(s.auth) ? [s.authCover] : [])];
+    const granted = asked.reduce((a: number, x: AuthAsk) => a + x.granted, 0);
+    news('the new buyback authorization', announceMove(granted, marketCap(s.state), dear));
+    if (barelyUsed(s)) trust('Announced a big buyback and barely used it', PROMISE.credibility);
+  }
   if (brokePromise(s)) trust(`Lost the ${s.capital.rating} rating you promised to keep`, -0.05);
   return flows;
 }
@@ -320,11 +453,15 @@ function marginGain(fx: Fx, id: string, v: number) {
   u.marginGain = (u.marginGain ?? 0) + v;
 }
 
-/** The year's running total after a quarter. */
-export function usedAfter(s: Session, flows: Flows): CapitalUsed {
+/** The year's running total after a quarter. A buyback that cash or lenders stopped stays in the plan for later. */
+export function usedAfter(s: Session, flows: Flows, executed: number): CapitalUsed {
   if (s.quarter % 4 === 3) return NOTHING_USED;
-  return { bought: s.capitalUsed.bought + flows.buyback + flows.diverted, sold: s.capitalUsed.sold + (flows.sale?.amount ?? 0) };
+  const sold = s.capitalUsed.sold + (flows.sale?.amount ?? 0);
+  if (s.auth) return { bought: s.capitalUsed.bought + planPart(flows, executed) + flows.diverted, sold, repaid: (s.capitalUsed.repaid ?? 0) + flows.repay };
+  return { bought: s.capitalUsed.bought + flows.buyback + flows.diverted, sold };
 }
+/** Of the stock bought, what the plan bought: money meant for something else goes first. */
+export const planPart = (flows: Flows, executed: number) => clamp(executed - (flows.outside ?? 0), 0, flows.buyback);
 
 // ------------------------------------------------------------------ the screen
 
@@ -378,6 +515,7 @@ export function sourcesAndUses(rs: Pick<QuarterRecord, 'cashFlow'>[]): Pick<Year
 
 /** This year with a plan: the quarters already reported, and management's forecast of the rest. */
 export function yearView(s: Session, plan: CapitalPlan = s.capital, check: CapitalCheck = s.capitalCheck): YearView {
+  const target = withFlex({ ...s, capital: plan, capitalCheck: check }).capital.buyback;
   const done = s.quarter % 4;
   const rows: QuarterRecord[] = [];
   const cards = s.cards.map((c) => ({ ...c, choice: c.choice ?? 'pass' }));
@@ -391,7 +529,7 @@ export function yearView(s: Session, plan: CapitalPlan = s.capital, check: Capit
     leverage: end.netDebtToEbitda,
     spare: Math.max(0, end.balance.cash - s.state.config.minCashRatio * end.income.revenue * 4),
     eps: year.reduce((a, r) => a + r.income.adjustedEps, 0),
-    short: Math.max(0, plan.buyback - bought),
+    short: Math.max(0, target - bought),
   };
 }
 
@@ -430,7 +568,8 @@ export function capitalSummary(p: CapitalPlan, base?: CapitalPlan): string {
   const differs = (k: keyof CapitalPlan) => !base || p[k] !== base[k];
   if (differs('dividend')) out.push(p.dividend === 0 ? 'dividend held' : p.dividend < 0 ? `dividend cut ${pct(-p.dividend)}` : `dividend up ${pct(p.dividend)}`);
   if (differs('buyback')) out.push(p.buyback ? `${money(p.buyback)} of buybacks` : 'no buybacks');
-  if (differs('debt')) out.push(p.debt > 0 ? `borrow ${money(p.debt)}` : p.debt < 0 ? `repay ${money(-p.debt)}` : 'no change in debt');
+  const debt = Math.max(0, p.debt) - repayTarget(p);
+  if (differs('debt') || differs('repay')) out.push(debt > 0 ? `borrow ${money(debt)}` : debt < 0 ? `repay ${money(-debt)}` : 'no change in debt');
   if (base ? differs('capex') : p.capex !== 1) out.push(p.capex === 1 ? 'normal capex' : `capex ${p.capex > 1 ? 'up' : 'down'} ${pct(Math.abs(p.capex - 1))}`);
   if (base ? differs('deals') : p.deals > 0) out.push(p.deals ? `${money(p.deals)} kept for deals` : 'nothing kept for deals');
   if (base ? differs('equity') : p.equity > 0) out.push(p.equity ? `sell ${money(p.equity)} of stock` : 'no stock sale');
@@ -438,7 +577,49 @@ export function capitalSummary(p: CapitalPlan, base?: CapitalPlan): string {
   return out.join(', ');
 }
 
+const FLEX_NAME: Record<FlexTo, string> = { buyback: 'buybacks', debt: 'debt', capex: 'capital spending', deals: 'cash for deals' };
+export const flexText = (f: Flex): string => {
+  const x = money(Math.abs(f.amount));
+  if (f.to === 'debt') return f.amount > 0 ? `repaid ${x} more debt` : `repaid ${x} less debt`;
+  if (f.to === 'deals') return f.amount > 0 ? `kept ${x} more for deals` : `took ${x} back from cash for deals`;
+  return f.amount > 0 ? `put ${x} more into ${FLEX_NAME[f.to]}` : `cut ${x} from ${FLEX_NAME[f.to]}`;
+};
 export const checkText = (c: CapitalCheck, amount: number): string =>
-  [c.buyback === 'skip' ? 'skipped the buyback' : c.buyback === 'double' ? `doubled the buyback to ${money(amount)}` : '', c.pause ? 'paused the stock sale' : ''].filter(Boolean).join(', ');
+  [c.flex ? flexText(c.flex) : '', c.buyback === 'skip' ? 'skipped the buyback' : c.buyback === 'double' ? `doubled the buyback to ${money(amount)}` : '', c.pause ? 'paused the stock sale' : ''].filter(Boolean).join(', ');
+
+export interface BuyCase {
+  spend: number;
+  /** Shares retired, in millions and as a share of all, at today's price. */
+  shares: number;
+  share: number;
+  /** What it does to EPS over the next four quarters, against not buying. */
+  eps: number;
+  /** Net debt / EBITDA at year-end with it. */
+  leverage: number;
+  read: ValueRead;
+  premium: number;
+  tight: 'debt' | 'cash' | null;
+}
+/** Is it a good time? The rest of the year's buyback, against keeping the money. */
+export function buyCase(s0: Session, view?: YearView): BuyCase | null {
+  const s = withFlex(s0);
+  const v = view ?? yearView(s);
+  const spend = Math.max(0, restOf(s).buyback - v.short);
+  if (spend < 1) return null;
+  const eps4 = (x: Session) => forecast(x, x.cards.map((c) => ({ ...c, choice: c.choice ?? 'pass' })), { quarters: 4 }).eps4;
+  const none = { ...s, capital: { ...s.capital, buyback: s.capitalUsed.bought } };
+  const value = stockValue(s);
+  const flows = flowsNow(s);
+  return {
+    spend,
+    shares: spend / s.state.street.price,
+    share: spend / marketCap(s.state),
+    eps: eps4(s) - eps4(none),
+    leverage: v.leverage,
+    read: value.premium > DEAR ? 'dear' : value.read,
+    premium: value.premium,
+    tight: tooTight(s, flows.buyback, flows.debt),
+  };
+}
 
 export const ratingNow = (s: CompanyState) => creditRating(openingLeverageOf(s));

@@ -665,9 +665,19 @@ test('the capital plan opens on the CFO’s draft, shows where the cash goes, an
   await expect(page.getByTestId('capital-card')).toContainText('Your plan');
   await playQuarter(page);
   await openAll(page);
+  // One tap keeps the plan. Changing it happens on its own screen.
+  await expect(page.getByTestId('auth-text')).toContainText(/used of \$/);
+  await page.getByTestId('check-keep').click();
+  await expect(page.getByTestId('check-keep')).toHaveAttribute('aria-pressed', 'true');
+  await page.getByTestId('capital-open').click();
   await page.getByTestId('check-skip').click();
   await expect(page.getByTestId('check-skip')).toHaveAttribute('aria-pressed', 'true');
-  await page.getByTestId('capital-open').click();
+  // More from the board: the likely answer first, then the answer itself, and the bar follows.
+  await page.getByTestId('ask-open').click();
+  await expect(page.getByTestId('ask-likely')).toBeVisible();
+  await page.getByTestId('ask-send').click();
+  await expect(page.getByTestId('auth-answer')).toContainText('The board');
+  await noSideways(page);
   await expect(page.getByTestId('agency-note')).toContainText('Harbor Ratings');
   await page.getByTestId('capital-done').click();
   await page.getByTestId('close-quarter').click();

@@ -30,7 +30,7 @@ The detail is on the Company tab: **what drove growth** (`engine/bridge.ts`, `ap
 
 **Rivals** (`game/rivals.ts`): Vantrell (matches price moves), Ostrander (opportunist: picks off customers and engineers), Bramwell (leveraged discounter). Each is a full engine company in the same macro world with its own luck. They answer your price moves (match, hold or undercut), start price cuts, court your customers, poach engineers and bid for the same deals. They bet on end markets every year, as you do. They are the peer group for TSR, averaged on the chart and one by one on the Street tab. They follow your price raises only by matching them (a visible move), and their managements run improvement programs of their own, so running programs keeps pace and running them well gets ahead. Over 1,000 bot tenures, deliberate play beats the rivals by a median 3.2 pts/yr and in about 61% of games; autopilot and random play lose.
 
-**Capital allocation** (`game/allocation.ts`, `app/src/screens/Capital.tsx`): each Q1, one screen decides where the year's cash goes (dividend, buybacks, debt, capital spending, deals) and whether to sell stock or bonds, with a sources-and-uses chart; Q2 to Q4 bring a light check on the pace. The CFO drafts and runs it. Your P/E against fair value decides whether buybacks and stock sales read well, a dividend cut or losing investment grade hurts, and a rating agency comments (`game/capital.ts`).
+**Capital allocation** (`game/allocation.ts`, `app/src/screens/Capital.tsx`): each Q1, one screen decides where the year's cash goes (dividend, buybacks, debt, capital spending, deals) and whether to sell stock or bonds, with a sources-and-uses chart; Q2 to Q4 bring a light check, where extra cash can go to buybacks, debt, plants or deals. Buybacks need the board's authorization (`game/authorization.ts`). The CFO drafts and runs it. Your P/E against fair value decides whether buybacks and stock sales read well, a dividend cut or losing investment grade hurts, and a rating agency comments (`game/capital.ts`).
 
 **Workforce** (`game/workforce.ts`, `app/src/screens/Plan.tsx`): one people plan a year (raise, bonus, equity pool, culture), drafted and run by the HR chief; it comes to you only when something needs you. It moves morale, attrition and talent for the whole company. Equity grants hold people but add stock-based comp and dilution, and lose their hold when underwater. People cards (`game/events3.ts`) react to all of it.
 
@@ -71,6 +71,7 @@ game/     the playable session on top of the engine (no DOM)
   advice.ts        a line for each choice an adviser could back, argued from their job
   forecasts.ts     exec reads of cards and programs (ranges, bias, hidden risks), delegation, track record (M4)
   treasury.ts      what the CFO does with spare cash on autopilot
+  authorization.ts the board's buyback authorization: asking, the answer, and what is used
   allocation.ts    the yearly capital plan, the quarterly check, stock sales, and how the Street reads them
   capital.ts       bonds, what comes due when, what your credit rating costs, and the agency's notes
   workforce.ts     morale, attrition, talent, pay, equity grants, SBC and dilution; the annual people plan
@@ -130,7 +131,7 @@ bots/     4 engine strategies + 2 lever probes, batch harness, benchmarks check,
           players.ts: game-level players (deliberate, autopilot, random, fixed positions, simple rules,
           fixed workforce and capital plans, hiring strategies, unit postures)
 tests/    unit tests: accounting identities, engine levers, attribution, game session, chart, core pass 2, M2 call,
-          the playtest fixes (known-issues.test.ts), capital plan (allocation.test.ts), M3 workforce (workforce.test.ts; the long bot checks are in *-bots.test.ts),
+          the playtest fixes (known-issues.test.ts), capital plan (allocation.test.ts), buyback authorization (authorization.test.ts), M3 workforce (workforce.test.ts; the long bot checks are in *-bots.test.ts),
           M4 executive team (execs.test.ts), business units and bridges (bu.test.ts),
           choices to EPS to the stock (choices.test.ts), the core pass before M5 (core-pass.test.ts),
           R&D into new units (ventures.test.ts), freshness, integration load and Investor Day (strategy-depth.test.ts),

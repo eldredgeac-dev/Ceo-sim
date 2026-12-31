@@ -12,10 +12,10 @@ import { isVenture } from '../../../game/ventures';
 import { pickLabel } from '../../../game/investorday';
 import { planSummary, samePlan } from '../../../game/workforce';
 import { guideNow, type YearPick } from '../../../game/yearguide';
-import type { CapitalCheck } from '../../../game/allocation';
+import { cashGap, type CapitalCheck } from '../../../game/allocation';
 import { YearLink } from '../screens/Year';
 import { MarketLink } from '../screens/Markets';
-import { CapitalLink } from './Capital';
+import { CapitalLink, cashHead, changed } from './Capital';
 import { DealLink } from './DealLink';
 import { LaunchLink } from './LaunchLink';
 import { oddsText } from './Ventures';
@@ -95,13 +95,13 @@ function One({ s, x, team, on }: { s: Session; x: Listed; team: boolean; on: Ope
     case 'capital': {
       const link = <CapitalLink session={s} onOpen={on.onOpenCapital} onCheck={on.onCheck} />;
       if (first || !team) return link;
-      const own = s.capitalCheck.buyback !== 'plan' || s.capitalCheck.pause;
+      const own = changed(s.capitalCheck);
       return (
         <details className="team-fold" data-testid="capital-fold">
           <summary>
             <span>
               Buybacks and debt
-              <small>{own ? 'You changed the pace this quarter' : 'Follow the year’s capital plan'}</small>
+              <small>{own ? 'You changed the plan this quarter' : s.capitalCheck.kept ? 'You kept the year’s plan' : `${cashHead(cashGap(s))}. The CFO follows it.`}</small>
             </span>
             {Icon.chevron}
           </summary>

@@ -8,7 +8,7 @@ import { money, pct, span } from '../game/format';
 import { quarterCost } from '../game/initiatives';
 import { PRODUCT_NAMES, rdProjects } from '../game/kpis';
 import { recapTargets, replay } from '../game/recap';
-import { SAVE_VERSION, closeQuarter, decisionPlace, planCalls, deserialize, newSession, openCall, serialize, setAutoCash, setOrders, startNextQuarter, tenureTsr, type Session } from '../game/session';
+import { SAVE_VERSION, setCapital, report, closeQuarter, decisionPlace, planCalls, deserialize, newSession, openCall, serialize, setAutoCash, setOrders, startNextQuarter, tenureTsr, type Session } from '../game/session';
 import { CASH_LINE, KEEP_QUARTERS, cashMove, cfoCashCall, spareCashOf } from '../game/treasury';
 
 const step = (s: Session) => startNextQuarter(closeQuarter(openCall(s).call!.from));
@@ -23,7 +23,6 @@ function tenure(seed: number, tweak: (s: Session) => Session = (s) => s): { brie
   return { briefings, end: s };
 }
 const TENURES = [1, 2, 3, 4, 5, 6].map((x) => tenure(x));
-const MORE = [7, 8, 9, 10, 11, 12].map((x) => tenure(x));
 
 describe('2: the EPS summary names the bars that did it', () => {
   const row = (id: string, value: number): BridgeRow => ({ id, label: id, value });
@@ -109,7 +108,8 @@ describe('6: a finished tenure reloads', () => {
 
 describe('7: the CFO acts on spare cash', () => {
   const rich = (s: Session, extra: number): Session => ({ ...s, capital: { ...s.capital, buyback: 0, debt: 0 }, state: { ...s.state, balance: { ...s.state.balance, cash: s.state.balance.cash + extra } } });
-  const mid = { ...TENURES[0]!.briefings[6]! };
+  // A first quarter: during the year the plan runs as it is, and extra cash is the player's call.
+  const mid = { ...TENURES[0]!.briefings[4]! };
   const calm = { ...mid, history: [], state: { ...mid.state, regime: 'expansion' as const } };
 
   it('only past the line, and never when you switched it off', () => {
@@ -119,6 +119,8 @@ describe('7: the CFO acts on spare cash', () => {
     expect(cashMove(setAutoCash(s, false))).toBeUndefined();
     const lean = rich(calm, CASH_LINE - 50 - spareCashOf(calm.state));
     expect(cashMove(lean)).toBeUndefined();
+    const later = { ...rich({ ...calm, quarter: 5 }, 950) };
+    expect(cashMove(later)).toBeUndefined();
   });
 
   it('pays down debt when leverage is high, holds in a recession, buys back otherwise', () => {
@@ -136,19 +138,30 @@ describe('7: the CFO acts on spare cash', () => {
 
   it('cash no longer piles up on autopilot; the moves are logged, measured and replay exactly', () => {
     let moves = 0;
+    // The CFO's own draft leaves little idle: a plan that keeps the cash and says nothing about it is what they act on.
+    const keeper = (s0: Session, sweep: boolean): Session => {
+      let s = setAutoCash(s0, sweep);
+      while (s.phase !== 'ended') {
+        if (s.quarter % 4 === 0) s = setCapital(s, { ...s.capital, buyback: 0, debt: 0 });
+        s = startNextQuarter(report(s));
+      }
+      return s;
+    };
+    const kept = [1, 2, 3, 4, 5, 6].map((x) => keeper(newSession(x), true));
     for (const { end } of TENURES) {
       expect(spareCashOf(end.state)).toBeLessThan(1500);
-      moves += end.history.filter((h) => h.cash).length;
       expect(replay(end.seed, end.history).state.street.price).toBe(end.state.street.price);
     }
-    // About one move every two games, so count them over enough games that one quiet stretch doesn't matter.
-    for (const { end } of MORE) moves += end.history.filter((h) => h.cash).length;
+    for (const end of kept) {
+      moves += end.history.filter((h) => h.cash).length;
+      expect(end.history.every((h) => !h.cash || h.quarter % 4 === 0)).toBe(true);
+      expect(replay(end.seed, end.history).state.street.price).toBe(end.state.street.price);
+    }
     expect(moves).toBeGreaterThan(3);
-    // With the CFO's sweeps off, the same games have more cash idle on average (the last day alone is mostly luck).
-    const idle = (games: typeof TENURES) => games.reduce((t, g) => t + g.briefings.reduce((a, x) => a + spareCashOf(x.state), 0), 0);
-    const hoards = TENURES.map((_, i) => tenure(i + 1, (s) => setAutoCash(s, false)));
-    expect(idle(hoards)).toBeGreaterThan(idle(TENURES));
-    const s = TENURES.find((t) => t.end.history.some((h) => h.cash))!.end;
+    // With the CFO's sweeps off, the same games have more cash idle.
+    const idle = (games: Session[]) => games.reduce((t, g) => t + g.records.reduce((a, r) => a + r.balance.cash, 0), 0);
+    expect(idle([1, 2, 3, 4, 5, 6].map((x) => keeper(newSession(x), false)))).toBeGreaterThan(idle(kept));
+    const s = kept.find((t) => t.history.some((h) => h.cash))!;
     const last = s.history.filter((h) => h.cash).at(-1)!;
     const shown = recapTargets({ ...s, quarter: last.quarter + 1, history: s.history.slice(0, last.quarter + 1) }).find((t) => t.id === `cash-${last.quarter}`)!;
     expect(shown.title).toMatch(/^Spare cash: (repaid|bought back) \$/);

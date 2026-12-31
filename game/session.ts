@@ -33,7 +33,8 @@ import { closePresidents, inheritedPresidents, lifts, presidentPosture } from '.
 import { teamAhead, type Target } from './raids';
 import { applyBook, bookNow, isReviewQuarter, newBook, openBook, posturesOf, withPostures, type BuBook, type Postures } from './bu';
 import type { CashMove } from './treasury';
-import { NOTHING_USED, ON_PLAN, applyCapital, cfoPlan, fit, isCapitalQuarter, usedAfter, type CapitalCheck, type CapitalPlan, type CapitalUsed, type Flows } from './allocation';
+import { NO_AUTH, adopt, closeAuth, coverFor, planRoom, type AuthAsk, type BuybackAuth } from './authorization';
+import { NOTHING_USED, ON_PLAN, applyCapital, cashPath, cfoPlan, fit, isCapitalQuarter, movedPath, planPart, usedAfter, withFlex, type CapitalCheck, type CapitalPlan, type CapitalUsed, type Flows } from './allocation';
 import { planNeeds, defaultPlan, newWorkforce, workforceQuarter, type AnnualPlan, type QuarterResult, type Workforce, type WorkforceStats } from './workforce';
 import { momentum, stockYear } from './stock';
 import { addMarkets, cmoBets, isBetQuarter, newMarkets, stepMarkets, withBets, withMarkets, MAX_BETS, type MarketBook, type MarketId, type MarketStep } from './markets';
@@ -145,6 +146,9 @@ export interface QuarterLog {
   /** A change of pace this quarter, and what was then bought back ($M). */
   check?: CapitalCheck;
   checkBuyback?: number;
+  /** What you asked the board to authorize this quarter and what it said, and what the CFO asked for with the plan (missing before authorizations existed). */
+  asks?: AuthAsk[];
+  authCover?: AuthAsk;
   /** The postures set at the annual business-unit review (first quarters only). */
   postures?: Postures;
   /** What each unit's president drafted for that review. */
@@ -243,6 +247,14 @@ export interface Session {
   capitalDefault: CapitalPlan;
   capitalCheck: CapitalCheck;
   capitalUsed: CapitalUsed;
+  /** What the board lets you buy back (authorization.ts). Missing in a game from before it, until loaded. */
+  auth?: BuybackAuth;
+  /** Your requests this quarter. */
+  asks?: AuthAsk[];
+  /** In a first quarter: what the CFO will ask for if the plan needs more than is left. */
+  authCover?: AuthAsk;
+  /** What the plan expected the business to have brought in by the end of each quarter this year, $M. */
+  cashPlan?: number[];
   /** Workforce snapshot, one per played quarter. */
   people: WorkforceStats[];
   /** Each business unit's posture and what it has done to growth and margin so far (bu.ts). */
@@ -393,6 +405,8 @@ export function newSession(seed: number, forced?: CardState[], opts: SessionOpti
     capitalDefault: undefined as unknown as CapitalPlan,
     capitalCheck: ON_PLAN,
     capitalUsed: NOTHING_USED,
+    auth: NO_AUTH,
+    asks: [],
     people: [],
     book: newBook(state),
     postures: posturesOf(newBook(state)),
@@ -409,6 +423,8 @@ export function newSession(seed: number, forced?: CardState[], opts: SessionOpti
   };
   s.planDefault = defaultPlan(s.workforce, state, 0, craft(s.team.seats.chro));
   s.plan = s.planDefault;
+  const request = coverFor(s);
+  if (request) s.authCover = request;
   s.capitalDefault = cfoPlan(s);
   s.capital = s.capitalDefault;
   s.betsDefault = cmoBets(s);
@@ -493,6 +509,8 @@ export interface Resolved {
 /** An annual plan is set in each first quarter. */
 export const isPlanQuarter = (q: number) => q % 4 === 0;
 
+const addBought = (u: CapitalUsed, x: number): CapitalUsed => (x ? { ...u, bought: u.bought + x } : u);
+
 /** Milestones hit minus gates failed and programs killed last quarter. */
 function initiativeNews(s: Session): number {
   let n = 0;
@@ -548,7 +566,8 @@ function ownNews(news: { name?: string; v: number; yours: boolean }[]): { newsOw
  * Resolve a quarter: standing orders change the policy, the autopilot builds the quarter from it,
  * then cards and consequences due this quarter add their one-off effects.
  */
-export function resolveCards(s: Session, cards: CardState[] = s.cards, preview = false): Resolved {
+export function resolveCards(s0: Session, cards: CardState[] = s0.cards, preview = false): Resolved {
+  const s = withFlex(s0);
   const policy: Policy = { ...s.policy, rd: { ...s.policy.rd }, capex: { ...s.policy.capex }, sales: { ...s.policy.sales } };
   for (const c of cards) applyCardPolicy(s, c, policy);
   // Each unit's posture scales the budgets for the year, on top of the standing orders.
@@ -612,11 +631,20 @@ export function resolveCards(s: Session, cards: CardState[] = s.cards, preview =
   if (s.offer && s.dealPick) mark(n0, `Buying ${s.offer.name}`, `Bought ${s.offer.name} for ${pickText(s.offer, s.dealPick).replace(': ', ', ')}`);
   booked(decisions, 'deals', () => digestDeals(fx));
   const n1 = fx.later.length;
+  const agreed = decisions.buyback;
   applyExits(fx);
+  const fromExits = decisions.buyback - agreed;
   mark(n1, 'Unit review', 'Exit');
   let flows!: Flows;
   booked(decisions, 'upkeep', () => (flows = applyCapital(fx)));
   if (s.cash?.action === 'buyback') decisions.buyback += s.cash.amount;
+  if (s.auth) {
+    // Sale money and spare cash buy stock only as far as the board has authorized it. The rest stays in the bank.
+    const extra = fromExits + (s.cash?.action === 'buyback' ? s.cash.amount : 0);
+    const kept = Math.max(0, extra - Math.max(0, planRoom(s) - flows.buyback));
+    decisions.buyback -= kept;
+    flows.outside = agreed + extra - kept;
+  }
   if (s.cash?.action === 'paydown') decisions.debtChange -= s.cash.amount;
   const people = applyPeople(s, decisions, fx, s.workforce, s.quarter, {
     plan: isPlanQuarter(s.quarter) ? s.plan : undefined,
@@ -699,6 +727,8 @@ export function closeQuarter(s: Session, call?: CallLog, played?: Played): Sessi
   const { resolved, revenueEstimate, rivals, sector, shocks, told, reported } = played ?? playedBeforeCall(s);
   const { book, fx, people, flows } = resolved;
   const said = sayGuide(s);
+  // Cards have been played by now, so the plan as changed this quarter is the plan.
+  const { capital, capitalCheck } = withFlex(s);
   const callLog: CallLog = { ...(call ?? defaultCall(resolved.policy.sandbag)), year: { sentiment: said.sentiment, credibility: said.credibility } };
   // Copies: `played` is shared by every guide the call offers.
   const decisions: Decisions = { ...resolved.decisions, call: callInput(callLog) };
@@ -719,13 +749,18 @@ export function closeQuarter(s: Session, call?: CallLog, played?: Played): Sessi
   }
   if (settled || judged) out = street(day, told.credibility + (settled?.credibility ?? 0));
   const missed: Record<string, number> = settled?.targets.some((t) => !t.hit) ? { activistUntil: s.quarter + ACTIVIST_QUARTERS } : {};
-  const { dayBy: _dayBy, offer, dealPick, dealSeen: _seen, cutLeftover, guidePick: _said, goalAsks: _asks, goalsAgreed, ...kept } = s;
+  const { dayBy: _dayBy, offer, dealPick, dealSeen: _seen, cutLeftover, guidePick: _said, goalAsks: _asks, goalsAgreed, asks, authCover, cashPlan: _path, ...kept } = s;
   const trust = [
     ...fx.trust,
     ...(told.credibility ? [{ name: 'Investor Day reset', v: told.credibility }] : []),
     ...(settled?.credibility ? [{ name: `Investor Day targets ${settled.targets.every((t) => t.hit) ? 'hit' : settled.targets.some((t) => t.hit) ? 'judged, some missed' : 'missed'}`, v: settled.credibility }] : []),
   ];
   const r = out.record;
+  const bought = r.buybackExecuted;
+  const { auth, cover: cfoAsk } = closeAuth({ ...s, capital, capitalCheck }, flows, bought);
+  // Stock bought outside the plan raises the year's target with it, so the target and what was bought still read together.
+  const beside = auth ? bought - planPart(flows, bought) : 0;
+  const cashPlan = !s.board || s.quarter % 4 === 3 ? undefined : isCapitalQuarter(s.quarter) ? cashPath(s) : movedPath(s);
   const forecasts = quarterForecasts(s, decisions, metricValues(r, people.stats.attrition));
   const unitForecasts = presidentForecasts(s, decisions, out.state);
   // Trouble somebody knows about and hasn't told you.
@@ -781,7 +816,11 @@ export function closeQuarter(s: Session, call?: CallLog, played?: Played): Sessi
     markets: resolved.markets.book,
     team: develop(s, { ...closeTeam(s, s.cards), ...(who && !who.interim ? { hidden: [...(s.team.hidden ?? []), { id: who.id, name: who.name, quarter: s.quarter, out: silent!.fireAt }] } : {}), presidents: closePresidents(s, out.state, (id) => book[id]?.posture), bench: closeBench(s) }, out.state, rivals),
     teamOrders: emptyTeamOrders(),
-    capitalUsed: usedAfter(s, flows),
+    capital: beside ? { ...capital, buyback: capital.buyback + beside } : capital,
+    capitalDefault: beside ? { ...s.capitalDefault, buyback: s.capitalDefault.buyback + beside } : s.capitalDefault,
+    capitalUsed: addBought(usedAfter(s, flows, bought), s.quarter % 4 === 3 ? 0 : beside),
+    ...(auth ? { auth, asks: [] } : {}),
+    ...(cashPlan ? { cashPlan } : {}),
     capitalCheck: ON_PLAN,
     cash: undefined,
     recap: undefined,
@@ -803,7 +842,8 @@ export function closeQuarter(s: Session, call?: CallLog, played?: Played): Sessi
         orders: s.orders,
         call: callLog,
         ...(isPlanQuarter(s.quarter) ? { plan: s.plan, planDefault: s.planDefault, capital: s.capital, capitalDefault: s.capitalDefault } : {}),
-        ...(s.capitalCheck.buyback !== 'plan' || s.capitalCheck.pause ? { check: s.capitalCheck, checkBuyback: flows.buyback } : {}),
+        ...(s.capitalCheck.buyback !== 'plan' || s.capitalCheck.pause || s.capitalCheck.flex ? { check: s.capitalCheck, checkBuyback: flows.buyback } : {}),
+        ...(auth ? { asks: asks ?? [], ...(cfoAsk ? { authCover: cfoAsk } : {}) } : {}),
         ...(isReviewQuarter(s.quarter) ? { postures: s.postures, ...(s.drafts ? { drafts: s.drafts } : {}) } : {}),
         ...(isBetQuarter(s.quarter) ? { bets: s.bets, betsDefault: s.betsDefault } : {}),
         unitForecasts,
@@ -954,6 +994,8 @@ export function startNextQuarter(s: Session, logged?: Pick<QuarterLog, 'cards' |
   if (isPlanQuarter(s.quarter)) {
     next.planDefault = defaultPlan(s.workforce, s.state, s.quarter, craft(team.seats.chro));
     next.plan = next.planDefault;
+    const request = coverFor(next);
+    if (request) next.authCover = request;
     next.capitalDefault = cfoPlan(next);
     next.capital = next.capitalDefault;
   }
@@ -1004,12 +1046,14 @@ export function setPlan(s: Session, plan: AnnualPlan): Session {
 /** Set this year's capital plan (first quarters only, before the quarter is reported). */
 export function setCapital(s: Session, plan: CapitalPlan): Session {
   if (s.phase !== 'briefing' || !isCapitalQuarter(s.quarter)) return s;
-  return { ...s, capital: fit(s.state, plan) };
+  return { ...s, capital: fit(s.state, plan, planRoom(s)) };
 }
 
-/** Change the pace of the plan for this quarter. */
-export function setCheck(s: Session, capitalCheck: CapitalCheck): Session {
-  return s.phase === 'briefing' ? { ...s, capitalCheck } : s;
+/** Change the pace of the plan for this quarter, or (after the first quarter) put cash to work or cut back. */
+export function setCheck(s: Session, check: CapitalCheck): Session {
+  if (s.phase !== 'briefing') return s;
+  const { flex, ...rest } = check;
+  return { ...s, capitalCheck: flex && flex.amount && !isCapitalQuarter(s.quarter) ? check : rest };
 }
 
 /** What makes this year's people plan a decision for you (none: the CHRO's plan simply runs). */
@@ -1096,13 +1140,18 @@ export const LONG_QUARTERS = 12;
  * choices: this quarter as chosen, the rest on autopilot under the resulting policy. `programs` also
  * plays those programs through the later quarters (the Investor Day outlook) in a given `world`; `each` sees every quarter.
  */
-export function forecast(s: Session, cards: CardState[], opts: { programs?: Initiative[]; each?: (r: QuarterRecord) => void; world?: (q: number) => QuarterShocks; quarters?: number } = {}): Preview {
+export function forecast(s0: Session, cards: CardState[], opts: { programs?: Initiative[]; each?: (r: QuarterRecord) => void; world?: (q: number) => QuarterShocks; quarters?: number } = {}): Preview {
+  const s = withFlex(s0);
   const resolved = resolveCards(s, cards, true);
   let { decisions, people, book } = resolved;
   let markets = resolved.markets.book;
   const span = opts.quarters ?? LONG_QUARTERS;
   let capital = s.capital;
-  let used = usedAfter(s, resolved.flows);
+  let used = s.capitalUsed;
+  let flows = resolved.flows;
+  // Past this year the CFO's drafts run with whatever the board has to approve for them.
+  let auth = s.auth;
+  let ahead: Session = s;
   const { policy, fx } = resolved;
   // Later quarters run with the team as this quarter's choices leave it.
   const team = teamAhead(s, cards);
@@ -1125,6 +1174,8 @@ export function forecast(s: Session, cards: CardState[], opts: { programs?: Init
   for (let q = 0; q < span; q++) {
     const out = playQuarter(state, decisions, opts.world?.(q) ?? quiet, ENGINE, STREET);
     opts.each?.(out.record);
+    used = usedAfter(ahead, flows, out.record.buybackExecuted);
+    auth = auth && closeAuth(ahead, flows, out.record.buybackExecuted).auth;
     const { adjustedEps, revenue } = out.record.income;
     if (q < 4) {
       eps4 += adjustedEps;
@@ -1146,7 +1197,10 @@ export function forecast(s: Session, cards: CardState[], opts: { programs?: Init
     const quarter = s.quarter + q + 1;
     book = bookNow({ book, postures: {}, quarter, state });
     // This year's capital plan runs on; after it, whatever the CFO would draft.
-    if (isCapitalQuarter(quarter)) capital = cfoPlan({ ...s, state, quarter, policy, book });
+    if (isCapitalQuarter(quarter)) {
+      auth = undefined;
+      capital = cfoPlan({ ...s, state, quarter, policy, book, auth, authCover: undefined });
+    }
     const budgets = withCapex(withBets(withPostures(policy, book), state, markets, s.bets), capital.capex);
     decisions = autopilotDecisions(state, budgets);
     const step = stepMarkets(s.seed, state, markets, s.bets, quarter, s.quarter - 1);
@@ -1155,10 +1209,10 @@ export function forecast(s: Session, cards: CardState[], opts: { programs?: Init
     addPressure(decisions, state);
     const postures = book;
     book = applyBook(book, state, decisions, quarter, s.neutralTeam ? {} : lifts(team, (id) => postures[id]?.posture, quarter));
-    const ahead = { ...s, state, quarter, deals, capital, capitalUsed: used, capitalCheck: ON_PLAN, exits: {}, records: [] };
+    ahead = { ...s, asks: [], authCover: undefined, auth, state, quarter, deals, capital, capitalUsed: used, capitalCheck: ON_PLAN, exits: {}, records: [] };
     // A team over its capacity keeps paying for it until the deals are integrated.
     const drag = newFx(ahead, decisions, policy, true);
-    used = usedAfter(ahead, applyCapital(drag));
+    flows = applyCapital(drag);
     if (opts.programs) applyInitiatives(drag, opts.programs);
     integrationDrag(drag);
     digestDeals(drag);
@@ -1212,7 +1266,8 @@ export function deserialize(json: string): Session | null {
     if (!readable || typeof s.seed !== 'number' || !s.state || !Array.isArray(s.rivals) || !Array.isArray(s.initiatives) || (s.version === SAVE_VERSION && (!Array.isArray(s.deals) || !s.day || !s.exits)) || !s.workforce || !s.plan || (s.version === SAVE_VERSION && (!s.board || !s.guideResults)) || (s.version === SAVE_VERSION && (!s.capital || !s.capitalUsed)) || !s.team || !s.teamOrders || (s.version === SAVE_VERSION && !s.markets) || !s.book || !s.postures || !Array.isArray(s.before)) return null;
     if (s.phase === 'call' && !s.call) return null;
     if (s.version < 21) oldLeaders(s);
-    return s;
+    // Saved before the board had to authorize buybacks: it approved this year's plan.
+    return s.version === SAVE_VERSION ? adopt(s) : s;
   } catch {
     return null;
   }

@@ -10,7 +10,7 @@ import { agencyNote, capitalView } from '../../../game/capital';
 import { capitalSummary, yearView } from '../../../game/allocation';
 import { MarketCap, RankTable } from '../components/Investors';
 import { TalentNote } from '../components/Talent';
-import { Agency, BuybackScore } from '../components/Capital';
+import { Agency, AuthBar, BuybackScore } from '../components/Capital';
 import { ttmOf } from '../../../game/kpis';
 import { rivalSpec } from '../../../game/rivals';
 import { moveText } from '../../../game/news';
@@ -215,6 +215,7 @@ function Capital({ session }: { session: Session }) {
         </Row>
         <Row label="Share of earnings paid out">{pct(c.payout)}</Row>
         <Row label="Shares outstanding">{s.sharesOutstanding.toFixed(0)}M</Row>
+        <AuthBar session={session} />
       </div>
       <BuybackScore session={session} />
     </>

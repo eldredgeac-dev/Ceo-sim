@@ -4,7 +4,7 @@
  * changes what a decision does or who makes it.
  */
 import { isBetQuarter } from './markets';
-import { isCapitalQuarter } from './allocation';
+import { cashGap, isCapitalQuarter } from './allocation';
 import { isReviewQuarter } from './bu';
 import { choiceSummary } from './cards';
 import { ROLE_INFO, candidates, firstName, seat, type Role } from './execs';
@@ -52,7 +52,9 @@ function weigh(now: Session): Listed[] {
   if (s.offer) add('deal', { tuckIn: 58, midSize: 76, transform: 92 }[s.offer.size]);
   if (isReviewQuarter(s.quarter)) add('units', 64);
   if (isBetQuarter(s.quarter)) add('markets', 46);
-  add('capital', isCapitalQuarter(s.quarter) ? 57 : 20);
+  // During the year the capital plan needs you only when cash has come in well above or below it.
+  const cash = cashGap(s);
+  add('capital', isCapitalQuarter(s.quarter) ? 57 : Math.abs(cash.gap) >= Math.max(100, 0.2 * Math.abs(cash.plan ?? 0)) ? 58 : 20);
   if (planCalls(s).length) add('plan', 40);
   const active = running(s.initiatives);
   const trial = active.some((a) => isVenture(a.defId) && programOf(a).milestones.some((m) => m.gate && a.start + m.at === s.quarter));
