@@ -36,6 +36,8 @@ export interface Leader {
   traits: Trait[];
   /** 0–100: falls when you overrule them, rises when you back them. Unhappy high performers get poached. */
   loyalty: number;
+  /** The quarter they turned unhappy, while they still are. */
+  sour?: number;
   /** Quarter they started in this job (negative: before your tenure). */
   since: number;
   /** Quarter you got to know them, if it was in an earlier job here. */

@@ -209,16 +209,16 @@ const CAMP = new Set(['activist', 'takeoverRumor']);
 describe('situational cards', () => {
   const games = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(randomTenure);
 
-  it('deal one core lever and one situation every quarter, and only the situation in Y1 Q1', () => {
+  it('deal two cards every quarter, at most one of them a core lever, and only a situation in Y1 Q1', () => {
     for (const { dealt } of games)
       dealt.forEach((kinds, q) => {
         expect(kinds).toHaveLength(q === 0 ? 1 : 2);
-        // Someone with bad news gets in ahead of a routine lever.
-        if (!kinds.includes('earlyWarning')) expect(kinds.filter((k) => isCore(k))).toHaveLength(q === 0 ? 0 : 1);
+        // A lever you pulled lately makes way for a second situation, and so does someone with bad news.
+        expect(kinds.filter((k) => isCore(k)).length).toBeLessThanOrEqual(q === 0 ? 0 : 1);
       });
   });
 
-  it('never repeat a situation within 8 quarters', () => {
+  it('never repeat a situation within 14 quarters', () => {
     for (const { dealt } of games) {
       const last: Record<string, number> = {};
       dealt.forEach((kinds, q) => {

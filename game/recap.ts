@@ -22,7 +22,7 @@ import { cashMoveText } from './treasury';
 import { adopt, applyAsk } from './authorization';
 import { betsText } from './markets';
 import { ON_PLAN, capitalSummary, checkText, sameCapital } from './allocation';
-import { isDayQuarter, pickLabel } from './investorday';
+import { FIRST_DAY, dayFrom, isDayQuarter, pickLabel } from './investorday';
 import { planSummary, samePlan } from './workforce';
 import { fillSeats } from './forecasts';
 import { ROLE_INFO, emptyTeamOrders, hasTeamOrders, type TeamOrders } from './execs';
@@ -271,10 +271,10 @@ export function recapTargets(s: Session): Target[] {
   for (const log of s.history) {
     if (log.quarter < s.quarter - 4) {
       // Standing Investor Day targets stay in view until they are settled.
-      if (s.day.now && log.quarter >= s.day.now.quarter) out.push(...quarterTargets(log).filter((t) => t.kind === 'day'));
+      if (s.day.now && log.quarter >= s.day.now.quarter) out.push(...quarterTargets(log, dayFrom(s)).filter((t) => t.kind === 'day'));
       continue;
     }
-    out.push(...quarterTargets(log));
+    out.push(...quarterTargets(log, dayFrom(s)));
   }
   return out;
 }
@@ -298,7 +298,7 @@ export const draftedBy = (log: QuarterLog | undefined, unitId: string): { by?: s
 };
 
 /** Every non-default choice made in one quarter, besides initiatives and postures. */
-export function quarterTargets(log: QuarterLog): Target[] {
+export function quarterTargets(log: QuarterLog, firstDay = FIRST_DAY): Target[] {
   const out: Target[] = [];
   for (const c of log.cards) {
     if (!c.choice || c.choice === 'pass') continue;
@@ -324,7 +324,7 @@ export function quarterTargets(log: QuarterLog): Target[] {
   if (log.cash) out.push({ id: `cash-${log.quarter}`, quarter: log.quarter, kind: 'card', title: `Spare cash: ${cashMoveText(log.cash)}`, by: ROLE_INFO.cfo.title, m: { cashQuarter: log.quarter } });
   // Investor Day targets, or a reset of them.
   if (log.dayPicks?.length) {
-    out.push({ id: `day-${log.quarter}`, quarter: log.quarter, kind: 'day', title: `${isDayQuarter(log.quarter) ? 'Investor Day' : 'Investor Day reset'}: ${pickLabel(log.dayPicks)}`, m: { dayQuarter: log.quarter }, ...(log.dayBy ? { by: ROLE_INFO[log.dayBy].title } : {}) });
+    out.push({ id: `day-${log.quarter}`, quarter: log.quarter, kind: 'day', title: `${isDayQuarter(log.quarter, firstDay) ? 'Investor Day' : 'Investor Day reset'}: ${pickLabel(log.dayPicks)}`, m: { dayQuarter: log.quarter }, ...(log.dayBy ? { by: ROLE_INFO[log.dayBy].title } : {}) });
   }
   // The annual plan, if it departs from the CHRO's default.
   if (log.plan && log.planDefault && !samePlan(log.plan, log.planDefault)) {

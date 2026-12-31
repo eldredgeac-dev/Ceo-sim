@@ -8,6 +8,8 @@ import type { CardView } from './cards';
 import { MORE_CONSEQUENCES, MORE_EVENTS } from './events2';
 import { CALL_CONSEQUENCES } from './promises';
 import { PEOPLE_CONSEQUENCES, PEOPLE_EVENTS } from './events3';
+import { CUSTOMER_COMEBACKS, CUSTOMER_EVENTS } from './events4';
+import { COMPANY_COMEBACKS, COMPANY_EVENTS } from './events5';
 import { EVENT_DEFS, ebitdaMargin, unitName, unitShort, type EventDef } from './events';
 import { add, dealCharge, shock, toRival, type Fx, type Note, type Pending } from './fx';
 import { an, money } from './format';
@@ -64,7 +66,7 @@ export const CONSEQUENCES: Record<string, ConsequenceDef> = {
     resolve: (_s, p, f) =>
       f ? note(`The second supplier is qualified. ${u(p.unitId)} margins recover.`, 'good') : note('Qualifying a second supplier failed. You’re still paying the higher price.', 'bad', false),
     apply: (fx, n) => {
-      if (n.fired) shock(fx, n.unitId!, 'margin', 0.009);
+      if (n.fired) shock(fx, n.unitId!, 'margin', 0.006);
     },
   },
   costsEase: {
@@ -100,7 +102,7 @@ export const CONSEQUENCES: Record<string, ConsequenceDef> = {
   launchSlips: {
     resolve: (_s, _p, f) => (f ? note('The hiring freeze left the Electronics launch team short. The launch slipped a year.', 'bad') : null),
     apply: (fx, n) => {
-      shock(fx, n.unitId!, 'trend', -0.006);
+      shock(fx, n.unitId!, 'trend', -0.003);
       shock(fx, n.unitId!, 'pipeline', -0.08);
     },
   },
@@ -118,7 +120,7 @@ export const CONSEQUENCES: Record<string, ConsequenceDef> = {
   },
   upgradePays: {
     resolve: (_s, p) => note(`The upgraded ${u(p.unitId)} lines are running cheaper.`, 'good'),
-    apply: (fx, n) => shock(fx, n.unitId!, 'margin', 0.004),
+    apply: (fx, n) => shock(fx, n.unitId!, 'margin', 0.0025),
   },
   cyberRepeat: {
     resolve: (_s, _p, f) => (f ? note('The ransomware gang came back. Ordering went down again.', 'bad') : null),
@@ -138,8 +140,8 @@ export const CONSEQUENCES: Record<string, ConsequenceDef> = {
     },
   },
   reshoreOnline: {
-    resolve: (_s, p) => note(`Onshore supply is running. ${u(p.unitId)} margins recover, and then some.`, 'good'),
-    apply: (fx, n) => shock(fx, n.unitId!, 'margin', 0.012),
+    resolve: (_s, p) => note(`Onshore supply is running. ${u(p.unitId)} margins recover.`, 'good'),
+    apply: (fx, n) => shock(fx, n.unitId!, 'margin', 0.005),
   },
   suitResult: {
     resolve: (_s, p, f) => (f ? note(`${rival(p.rivalId)} settled the poaching suit.`, 'good') : note(`The court sided with ${rival(p.rivalId)} on the poaching suit.`, 'bad', false)),
@@ -147,11 +149,11 @@ export const CONSEQUENCES: Record<string, ConsequenceDef> = {
   },
   directPays: {
     resolve: (_s, p, f) => (f ? note(`Direct sales are paying off at ${u(p.unitId)}.`, 'good') : note(`Direct sales are off to a slow start at ${u(p.unitId)}.`, 'neutral', false)),
-    apply: (fx, n) => shock(fx, n.unitId!, 'volume', n.fired ? 0.035 : 0.01),
+    apply: (fx, n) => shock(fx, n.unitId!, 'volume', n.fired ? 0.02 : 0.005),
   },
   lineOnline: {
     resolve: (_s, p) => note(`The new ${u(p.unitId)} line is running.`, 'good'),
-    apply: (fx, n) => shock(fx, n.unitId!, 'volume', 0.03),
+    apply: (fx, n) => shock(fx, n.unitId!, 'volume', 0.017),
   },
   esgDelivers: {
     resolve: () => note('Holders backed your climate plan at the annual meeting.', 'good'),
@@ -184,8 +186,8 @@ export const CONSEQUENCES: Record<string, ConsequenceDef> = {
   rivalsPassThrough: {
     resolve: (_s, p, f) => (f ? note(`${rival(p.rivalId)} passed its raw-material savings on and took some of your accounts.`, 'bad') : null),
     apply: (fx, n) => {
-      shock(fx, n.unitId!, 'shareLoss', 0.015);
-      toRival(fx, n.rivalId, n.unitId!, 0.015 * ua(fx.s, n.unitId), 'wonBusiness');
+      shock(fx, n.unitId!, 'shareLoss', 0.02);
+      toRival(fx, n.rivalId, n.unitId!, 0.02 * ua(fx.s, n.unitId), 'wonBusiness');
     },
   },
   bankruptcyLoss: {
@@ -194,7 +196,7 @@ export const CONSEQUENCES: Record<string, ConsequenceDef> = {
     apply: (fx, n) => {
       if (!n.fired) return;
       add(fx, 'charge', amt(fx.s, 30));
-      shock(fx, n.unitId!, 'volume', -0.02);
+      shock(fx, n.unitId!, 'volume', -0.015);
     },
   },
   promiseDue: {
@@ -429,9 +431,15 @@ export const CONSEQUENCE_CARDS: Record<string, EventDef> = {
   },
 };
 
+const NEWER = { ...CUSTOMER_EVENTS, ...COMPANY_EVENTS };
+function only(group: EventDef['group']): Record<string, EventDef> {
+  return Object.fromEntries(Object.entries(NEWER).filter(([, d]) => d.group === group));
+}
+Object.assign(CONSEQUENCE_CARDS, only('consequence'));
+
 /** Every situational card: dealt events plus consequence cards. */
 /** Every situation that can be dealt by weight. */
-const EVERY_EVENT: Record<string, EventDef> = { ...EVENT_DEFS, ...MORE_EVENTS, ...PEOPLE_EVENTS };
+const EVERY_EVENT: Record<string, EventDef> = { ...EVENT_DEFS, ...MORE_EVENTS, ...PEOPLE_EVENTS, ...only('event') };
 /**
  * Situations taken out of the deck in the core pass: whatever you chose, they moved neither EPS nor the
  * stock. The debt and pension ones come back with M5, where they will matter.
@@ -441,7 +449,7 @@ const EVERY_EVENT: Record<string, EventDef> = { ...EVENT_DEFS, ...MORE_EVENTS, .
 export const BENCHED = new Set(['pension', 'refinancing', 'taxAudit', 'patentSuit', 'chiefChemist', 'investorDay', 'activist', 'takeoverRumor']);
 export const DRAWABLE: Record<string, EventDef> = Object.fromEntries(Object.entries(EVERY_EVENT).filter(([k]) => !BENCHED.has(k)));
 export const SITUATION_DEFS: Record<string, EventDef> = { ...EVERY_EVENT, ...CONSEQUENCE_CARDS };
-Object.assign(CONSEQUENCES, MORE_CONSEQUENCES, CALL_CONSEQUENCES, PEOPLE_CONSEQUENCES);
+Object.assign(CONSEQUENCES, MORE_CONSEQUENCES, CALL_CONSEQUENCES, PEOPLE_CONSEQUENCES, CUSTOMER_COMEBACKS, COMPANY_COMEBACKS);
 
 /** Units the rest of the game may want by name. */
 export const UNIT_IDS = COMPANY.units.map((x) => x.id);

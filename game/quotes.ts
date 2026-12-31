@@ -14,6 +14,8 @@ import { ROLES, hashOf, type Role } from './execs';
 import { cardView, type CardView } from './cards';
 import { dollarsDelta, pct } from './format';
 import type { PersonId } from './people';
+import { CUSTOMER_STANCE } from './events4';
+import { COMPANY_STANCE } from './events5';
 import { campLine } from './campaigncards';
 import type { CardState, Session } from './session';
 
@@ -106,6 +108,8 @@ export const STANCE: Record<string, Partial<Record<Role, Stance>>> = {
   plantOutage: { coo: ['expedite'], cmo: ['expedite'] },
   promiseMissed: { cfo: ['own'] },
   integration: { coo: ['invest'], chro: ['invest', 'pass'] },
+  ...CUSTOMER_STANCE,
+  ...COMPANY_STANCE,
 };
 
 /** Does the authored line of `who` on this card support `choice`? Unlisted lines support nothing. */

@@ -26,7 +26,7 @@ The risk is building something too deep to actually play. These rules prevent th
 | **Cadence** | Quarterly: decision cards, the results, a word from the board. **Annual:** goals with the board and guidance for the year (§4, §10), the capital plan, the people plan (raise, bonus, equity pool, culture), BU strategy review, bets on end markets (§5.4), board review. Most heavy planning happens 1 out of 4 turns. |
 | **Abstraction** | No individual employees and no headcount plan: the company has one morale and one talent level. Individuals exist only in the C-suite, as one president per business and as a bench of four (§9.4). |
 | **Card cap** | Three slots a quarter (an Investor Day, §10, comes on top, once every three years): the **strategy slot** (initiatives, §3a), **one core lever** (pricing, budgets, a bond coming due; capital returns moved to the yearly capital plan in build 2; guidance and the board's goals are one yearly screen) and **one situation**. The yearly bets are drafted for you and run unless you change them. An early warning (§9.4) takes the situation slot. Later milestones may raise this, never above 5. Everything else is "Ops Room" (optional). |
-| **What matters first** | The briefing puts the two or three decisions with the most at stake first (`game/priorities.ts`). The rest wait under "Your team can handle these", each showing what your team will do if you leave it. This only sets the order: no choice is removed or changed. |
+| **What matters first** | The briefing puts the two or three decisions with the most at stake first (`game/priorities.ts`). The rest wait under "Your team can handle these", each showing who handles it if you leave it. This only sets the order: no choice is removed or changed. |
 | **One point a screen** | Each screen leads with one thing, and details open on a tap. The company you work for sets the logo and colors everywhere. At 760 px wide, screens use two columns. |
 | **Progressive unlock** | Startup/small cap: 1–2 BUs, no bonds, no activists. Mid cap: bond market, tuck-in M&A, credit rating. Large cap: activists, big M&A, spin-offs, the full analyst roster. |
 | **Kill test** | If playtesting shows a system rarely changes decisions, it gets merged or cut. |
@@ -92,12 +92,30 @@ cards, same everything else. The results screens (§3b) show what came out.
 
 ### A bigger, balanced situational deck
 
-- **About 50 situational cards** (five that moved nothing were taken out of the deck in the core pass, §16) in 8 categories: customers, supply chain, people, product & R&D, competitors,
-  regulatory & legal, finance & capital, and opportunities & good news. Each has 2–3 real choices and a default.
+- **About 85 situational cards** in 8 categories: customers, supply chain, people, product & R&D, competitors, regulatory & legal, finance &
+  capital, and opportunities & good news. Each has 2–3 real choices and a default, and some lead to a follow-up card later.
 - **Caps:** union and labor cards at most once every 6 quarters; bids (acquisition targets, contract bids,
-  takeover approaches, supplier buyouts) at most once every 4. **Never the same category two quarters running**,
-  at most 2 of a category in any 6 quarters, and no card repeats within 8 quarters.
+  takeover approaches, supplier buyouts) at most once every 4. **Never the same category twice in a quarter or two quarters running**,
+  and at most 2 of a category in any 6 quarters.
+- **Repeats:** no situation comes back within 14 quarters, and one you have seen is a third as likely as one you haven't. The core levers wait
+  too: pricing 2 quarters, R&D 3, sales 4, overhead 9, and 11 before the same question about the same unit. A lever that comes
+  back says when you last decided it and what you chose. A freed slot goes to a second situation, so there are never more than two cards.
+- **All of it goes with you to a new job** (`StartState.seen`), and so does the wait between Investor Days (at least 8 quarters).
 - Consequences of past choices still come back as their own cards (taking the situation slot) or as headlines.
+
+## 3d. No obvious answers (as built, build 2B)
+
+- **What it turns on** (`game/angles.ts`, `game/turns.ts`). Every situation, and the pricing and sales levers, turns on two to five facts: a clue
+  that reads one of two ways each time the card comes up, your main strategy, and some of debt, orders, morale, who would run it, the plants, recent
+  prices, how busy the team is, what the rival can afford, how the business is growing, and how far investors trust you. Each makes some answers turn out better and others
+  worse. The card lists them in plain words. It doesn't say how much each one counts.
+- **Leaders have blind spots.** Each role leaves some facts out of its numbers (the CFO: morale, plants, growth, who runs it), and one of the two advisers
+  misses the clue unless they are very good. The card says what each leaves out, and their ranges really do leave it out.
+- **The team's pick waits behind a tap.** The card shows each leader's reasons, the ranges, and what nobody knows. "See what the team would do"
+  opens the picks. The briefing says who decides if you don't, not what they would choose.
+- **Forecasts look ahead.** An executive who can see the hidden risks counts what a choice may bring back, by its odds (`game/expected.ts`).
+- **New situations** are written in one place each (`game/situations.ts`, `events4.ts`, `events5.ts`).
+- **Measured with** `npm run cards`: the likely best answer to every card at 32 companies and eight moments. No card should have one answer best more than 75% of the time.
 
 ## 3b. Choices → company → EPS → stock (as built)
 
@@ -608,8 +626,8 @@ looks best on paper is best only about 60% of the time. It shows as wider ranges
 card. A second opinion doesn't remove it. Core levers, programs and the CFO's guidance read don't have it. An exec left to decide
 acts as the situation unfolds, without the unknown but with their own error, and only when the case is clear.
 
-**Recommendations and drama.** Each card shows the lead exec's pick and a second voice (usually the CFO; the COO on
-CFO cards), and they can disagree. Each exec picks by their own agenda (the CFO weighs EPS, the CMO revenue, the GC
+**Recommendations and drama.** Each card shows the lead exec's view and a second voice (usually the CFO; the COO on
+CFO cards), what each leaves out, and their picks behind a tap (§3d). Each exec picks by their own agenda (the CFO weighs EPS, the CMO revenue, the GC
 risk, the CHRO morale), and a weak exec pushes their silo harder. Following a recommendation adds 3 loyalty;
 overruling costs 7 (Loyal execs 3, Empire Builders 9). Loyalty drifts back toward 65. Rivals make offers for
 your people (§9.3). A departure is announced at the next briefing and moves
@@ -1481,6 +1499,26 @@ the same for every player, 9 minutes). A company's figure is good to about ±3 p
 - **Chasing a new one every year** is the worst way to play: −4.8.
 - **One tuning round of two:** acquisition was best at 5 of 8 companies and got less; innovation and premium got more and lose less in a recession.
 - **Left:** low cost leads at no company on average (it is close behind at two). Innovation and premium still get you fired in 1 game in 5, mostly at companies they don't suit, where they lose 6 to 10 points a year.
+
+### More variety, fewer obvious answers (build 2B, Dec 2026)
+
+How it works: §3a (the deck) and §3d (what a card turns on). Measured with `npm run cards` (32 companies, eight moments each):
+
+| | Before | After |
+|---|---|---|
+| The most common best answer on a card is best | 76% of the time | 50% |
+| Cards where one answer is best more than 75% of the time | 30 | 0 of 89 |
+| Following the team's pick is right | 41% | 40% |
+| Reading the ranges carefully is right | 41% | 38% |
+| Guessing is right | 32% | 30% |
+| The two advisers agree | 85% | 81% |
+
+- **Closest to obvious now:** underwater grants 67% (cash), top workplace 62% (recruit on it), free machines 61% (match the offer), wage war 61% (match), the ban ruling
+  60% (rush the new recipe). Underwater grants, wage war and top workplace are rare, so theirs rest on 18 to 45 looks.
+- **Not measured:** refinancing, viral reviews and the union drive never came up in the sample. Campaigns and early warnings aren't in the tool.
+- "Best" is the likely value in three years, before luck. Many answers are within about 1% of a share, so a wrong one is rarely a disaster.
+- **Tuning:** one round, of the two allowed.
+- **A side effect:** an adviser who misses the clue gives a range that is too narrow, so a weak executive's ranges are now 1.5 times as wide as a strong one's, not 1.8.
 
 ## 17. Open questions
 - Working title: *The Street*, *Beat & Raise* or *Consensus*?

@@ -2,9 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { deliberate, playOne } from '../bots/players';
 import { Rng } from '../engine/rng';
 import { newCareer } from '../game/career';
-import { choiceSummary } from '../game/cards';
-import { delegate } from '../game/forecasts';
-import { cardPick, decisionsNow } from '../game/priorities';
+import { firstName } from '../game/execs';
+import { cardRead, delegate } from '../game/forecasts';
+import { cardDecider, decisionsNow } from '../game/priorities';
 import { startNextQuarter, type Session } from '../game/session';
 
 /** The first nine briefings of a carefully played career. */
@@ -34,10 +34,15 @@ describe('which decisions come first', () => {
     }
   });
 
-  it('fills in the pick your team really makes if you leave a card alone', () => {
+  it('names who really decides if you leave a card alone, and does what the card says they would', () => {
     for (const s of all) {
       const done = delegate(s);
-      for (const c of s.cards) expect(cardPick(s, c).what).toBe(choiceSummary(s, done.cards.find((x) => x.id === c.id)!));
+      for (const c of s.cards) {
+        const r = cardRead(s, c.id);
+        const who = (c.camp ? undefined : r.president) ?? r.lead;
+        expect(done.cards.find((x) => x.id === c.id)!.choice).toBe(who.autoPick);
+        if (!who.exec.interim) expect(cardDecider(s, c)).toBe(firstName(who.exec));
+      }
     }
   });
 

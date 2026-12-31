@@ -1600,6 +1600,7 @@ tr.is-init td:first-child {
   padding: 2px 7px;
   border-radius: 4px;
   white-space: nowrap;
+  flex: none;
 }
 .conf.high {
   background: #dcefe3;
@@ -1633,6 +1634,32 @@ tr.is-init td:first-child {
 }
 .risk.hidden,
 .risk.none {
+  color: var(--muted);
+}
+.facts {
+  margin: 14px 20px 0;
+}
+.facts h2 {
+  font-size: 15px;
+  font-weight: 800;
+  margin: 0 0 6px;
+}
+.facts ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.facts li {
+  display: grid;
+  grid-template-columns: 104px 1fr;
+  gap: 10px;
+  padding: 7px 0;
+  border-top: 1px solid var(--row);
+  font-size: 14px;
+  line-height: 1.35;
+}
+.rec-blind {
+  margin-top: 6px;
   color: var(--muted);
 }
 .recs {

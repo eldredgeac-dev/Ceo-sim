@@ -87,6 +87,11 @@ export interface Brewing {
 
 const heldUnits = (s: Session) => s.state.units.filter((u) => !u.gone);
 
+/** Quarters before the same trouble can come back, in the next job too. */
+const TROUBLE_GAP = 20;
+/** How `dealt` remembers a trouble somebody told you about. */
+export const troubleKey = (data = 0) => `trouble|${Math.floor(data) % TROUBLES.length}`;
+
 /** The trouble that starts in a quarter, if any. */
 export function brewing(s: Session, quarter = s.quarter): Brewing | null {
   if (quarter < 1) return null;
@@ -94,7 +99,12 @@ export function brewing(s: Session, quarter = s.quarter): Brewing | null {
   rng.next();
   const units = heldUnits(s);
   if (rng.next() >= TROUBLE_ODDS || !units.length) return null;
-  return { data: Math.floor(rng.next() * TROUBLES.length), unitId: units[Math.floor(rng.next() * units.length)]!.id, roll: rng.next() };
+  const drawn = Math.floor(rng.next() * TROUBLES.length);
+  // The same trouble doesn't come twice in a few years: the next one on the list does.
+  const old = (d: number) => { const last = s.dealt[troubleKey(d)]; return (last !== undefined && last < quarter && quarter - last <= TROUBLE_GAP) || s.pending.some((p) => p.kind === 'trouble' && p.data === d && p.fireAt - BREWING < quarter); };
+  let data = drawn;
+  for (let i = 0; i < TROUBLES.length && old(data); i++) data = (data + 1) % TROUBLES.length;
+  return { data, unitId: units[Math.floor(rng.next() * units.length)]!.id, roll: rng.next() };
 }
 
 /** The luck that lands in a quarter, if any, as a headline. */

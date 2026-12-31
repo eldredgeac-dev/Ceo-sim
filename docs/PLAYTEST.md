@@ -23,9 +23,24 @@ Build 2A (#68) (his brief: make it clear how strategies align and boost each oth
 - [x] No one strategy is best at every company, a mixed plan still works, and old saves keep working.
 - [x] Report how each does by starting company, and whether careful play wins too easily: GAME_DESIGN.md §16.
 
+Build 2B (#PR), his brief:
+
+> Build 2B: more variety, and less obvious right answers. Work from Alex's December 31 notes in docs/PLAYTEST.md.
+> 1. Hide the easy answer: don't show the team's pick up front. Show each leader's view with their reasons and blind spots, and put the team's overall pick behind a tap. Show ranges and what isn't known, not one clear winner.
+> 2. Real trade-offs: check every card. Where one option wins most of the time, rework it so the best answer depends on my company, main strategy, cash, leaders and timing.
+> 3. About 25 new situations across customers, products, competitors, people, supply, regulation and deals. Some should have 3–4 options or lead to a follow-up later. Don't add more decisions per quarter.
+> 4. Fewer repeats: fix the repeated cards and messages listed in docs/PLAYTEST.md, including cards that return after a job change.
+> 5. Report how often the best option on each card changes, how often following the team's pick is right, and which cards still have an obvious answer. Two tuning rounds at most.
+
+- [x] The team's pick waits behind a tap. Each leader gives their reasons and what they leave out, and the card says what nobody knows.
+- [x] Every card lists what it turns on, and no card has one answer best more than 75% of the time.
+- [x] 27 new situations and 4 follow-up cards. Still two cards a quarter.
+- [x] Fewer repeats, in the same job and the next one.
+- [x] The report: GAME_DESIGN.md §16.
+
 Still to build, in later sessions:
 - [ ] Slides: more dynamic, logos of the quarter's hit products, more color, more kinds of charts (tables and graphs, not only waterfalls).
-- [ ] More variety of choices, and make the right decision less obvious.
+- [x] (#PR) More variety of choices, and make the right decision less obvious.
 
 ## 2026-12-31: board-authorized buybacks and a flexible capital plan (build 1B)
 
@@ -68,14 +83,14 @@ Fixed (PR #64):
 
 Still open, worst first (found by Claude, not Alex):
 - [x] A company you wrecked and left counts as a rival. Its rebound inflates your rivals' return: $100 became $1,025 with them in the aggressive career. (PR #65)
-- [ ] Dull stretches: the results cover gave the same reason, "the recession", 6 quarters running in one career and 7 in another.
-- [ ] The same few cards keep coming: "Raise Consumer prices?" 7 times in one career, "Cut overhead?" 6 in another, "Resize the Consumer sales team" 5 in the third.
+- [x] (#PR) Dull stretches: the results cover gave the same reason, "the recession", 6 quarters running in one career and 7 in another.
+- [x] (#PR) The same few cards keep coming: "Raise Consumer prices?" 7 times in one career, "Cut overhead?" 6 in another, "Resize the Consumer sales team" 5 in the third.
 - [ ] "33 smaller causes" and "Choices working on each other" can be among the biggest lines on a slide.
 - [ ] The guidance panel offers "Keep $0.50" and "Raise to $0.55" at 2% odds while the CFO expects a loss.
-- [ ] Changing jobs forgets which cards you have seen: the same short seller came back 6 quarters later. Investor Day also starts over at each job.
-- [ ] "X is unhappy. Rivals may call." can repeat 9 quarters in a row.
+- [x] (#PR) Changing jobs forgets which cards you have seen: the same short seller came back 6 quarters later. Investor Day also starts over at each job.
+- [x] (#PR) "X is unhappy. Rivals may call." can repeat 9 quarters in a row.
 - [ ] A failed venture gets a nearly empty slide.
-- [ ] An analyst can give a reason that isn't what the firm says it looks at, and two firms can give the same one word for word.
+- [x] (#PR) An analyst can give a reason that isn't what the firm says it looks at, and two firms can give the same one word for word.
 
 ## 2026-12-31: closer activist votes
 

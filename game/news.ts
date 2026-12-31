@@ -30,6 +30,8 @@ export interface Headline {
   tone: 'good' | 'bad' | 'neutral';
 }
 
+/** Quarters before the briefing mentions again that the same leader is unhappy. */
+const SOUR_EVERY = 6;
 const rate = (r: number) => `${(r * 100).toFixed(2).replace(/0$/, '').replace(/\.0$/, '')}%`;
 const pick = <T,>(rng: Rng, xs: T[]): T => xs[Math.floor(rng.next() * xs.length)]!;
 const pctAbs = (x: number) => `${Math.abs(x * 100).toFixed(Math.abs(x) < 0.1 ? 1 : 0)}%`;
@@ -324,7 +326,7 @@ export function briefingNews(s: Session): NewsLine[] {
     if (e.interim) {
       if (!s.teamOrders.hire[e.role] && !s.team.news.some((n) => n.quarter === s.quarter && n.role === e.role)) push(1.2, { tag: 'Team', text: `No ${ROLE_INFO[e.role].title}: the seat is empty. Hire on the Team tab.`, tone: 'bad' });
     } else if (e.since === s.quarter && s.quarter > 0) push(3.5, { tag: 'Team', text: `${e.name} joined as ${ROLE_INFO[e.role].title}.`, tone: 'good' });
-    else if (e.loyalty < UNHAPPY && ovr(e) >= 60) push(5, { tag: 'Team', text: `${e.name} is unhappy. Rivals may call.`, tone: 'neutral' });
+    else if (e.loyalty < UNHAPPY && ovr(e) >= 60 && (s.quarter - (e.sour ?? 0)) % SOUR_EVERY === 0) push(5, { tag: 'Team', text: `${e.name} is unhappy. Rivals may call.`, tone: 'neutral' });
   }
   // The year's report card on your people, each first quarter.
   if (s.quarter > 0 && s.quarter % 4 === 0) {

@@ -1,4 +1,3 @@
-import { unitDef } from '../../../game/units';
 import { useMemo, useState, type ReactNode } from 'react';
 import { decisionPlace, type Session } from '../../../game/session';
 import { cardView } from '../../../game/cards';
@@ -7,6 +6,8 @@ import { tradeoff } from '../../../game/tradeoff';
 import { cardQuotes } from '../../../game/quotes';
 import { ROLE_INFO, firstName } from '../../../game/execs';
 import { creditRating, dollars, dollarsDelta, multiple, pctDelta } from '../../../game/format';
+import { shownFacts, unknownOf } from '../../../game/angles';
+import { TeamPick, TeamViews } from '../components/TeamViews';
 import { CampaignDecision } from '../components/Campaign';
 import { cardDeal } from '../../../game/integration';
 import { answerFit } from '../../../game/strategy';
@@ -53,11 +54,10 @@ export function Decision({
   const o: OptionRead = lead.options[passing ? v.options[0]!.id : selected]!;
   const r0 = creditRating(o.leverageNow);
   const r1 = creditRating(o.leverage.mid);
-  const labelOf = (choice: string) => (choice === 'pass' ? v.passLabel : (v.options.find((x) => x.id === choice)?.label ?? choice));
-  const recs = [read.lead, read.second].filter((x): x is NonNullable<typeof x> => !!x);
+  const facts = shownFacts(session, card);
+  const unknown = unknownOf(session, card);
   // What the forecast compares with, in the words on the button.
   const against = v.versus ?? (v.passLabel === 'Pass' ? 'passing' : `“${v.passLabel}”`);
-  const disagree = recs.length === 2 && recs[0]!.pick !== recs[1]!.pick;
 
   const ask = (
     <section className="block">
@@ -91,6 +91,20 @@ export function Decision({
         <h1 className="headline">{v.headline}</h1>
         <p className="body">{v.body}</p>
       </section>
+
+      {facts.length ? (
+        <section className="facts" aria-label="What it turns on" data-testid="facts">
+          <h2>What it turns on</h2>
+          <ul>
+            {facts.map((f) => (
+              <li key={f.axis}>
+                <strong>{f.label}</strong>
+                <span>{f.text}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
 
       {card.camp ? <CampaignDecision session={session} card={card} view={v} read={read} quotes={quotes.recs} selected={selected} answers={ask} /> : ask}
 
@@ -174,6 +188,11 @@ export function Decision({
           </Row>
         ) : null}
         <div className="risks" data-testid="risks">
+          {unknown ? (
+            <div className="risk hidden" data-testid="unknown">
+              <strong>Nobody knows:</strong> {unknown[0]!.toLowerCase() + unknown.slice(1)}
+            </div>
+          ) : null}
           {v.plainRisk?.[selected] ? (
             <div className="risk bad">{v.plainRisk[selected]}.</div>
           ) : read.riskSeen ? (
@@ -196,29 +215,8 @@ export function Decision({
         )}
       </section>
 
-      <section className="recs" aria-label="Recommendations" data-testid="recs">
-        <h2>{disagree ? 'Your team disagrees' : recs.length > 1 ? `Your team says: ${labelOf(recs[0]!.pick)}` : 'Recommendation'}</h2>
-        {recs.map((x, i) => (
-          <div className="rec" key={x.exec.role}>
-            <div className="rec-top">
-              <ExecAvatar e={x.exec} size={28} />
-              <span>
-                <strong>{firstName(x.exec)}</strong> <span className="muted">{x.exec.interim ? '' : ROLE_INFO[x.exec.role].title}</span>
-              </span>
-              <span className="rec-pick">{labelOf(x.pick)}</span>
-            </div>
-            <div className="rec-quote" data-testid="rec-quote">
-              {quotes.recs[i]!.text}
-            </div>
-          </div>
-        ))}
-        {read.president ? (
-          <div className="small" data-testid="president-pick">
-            <strong>{read.president.exec.name}</strong> runs {unitDef(card.unitId!)!.short} and would choose <strong>{labelOf(read.president.pick)}</strong>.
-          </div>
-        ) : null}
-        <div className="small muted">Leave it undecided and {firstName((read.president ?? lead).exec)} {read.situation ? 'makes the call as it unfolds, and acts only if the case is clear.' : 'makes the call when you report.'}</div>
-      </section>
+      <TeamViews session={session} card={card} read={read} quotes={quotes.recs} />
+      <TeamPick card={card} view={v} read={read} leave={`Leave it undecided and ${firstName((read.president ?? lead).exec)} ${read.situation ? 'makes the call as it unfolds, and acts only if the case is clear.' : 'makes the call when you report.'}`} />
         </>
       )}
 

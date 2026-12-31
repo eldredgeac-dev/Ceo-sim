@@ -163,9 +163,13 @@ export function restateDay(b: DayBook, before: CompanyState, after: CompanyState
 
 // ------------------------------------------------------------------ the calendar
 
-export const isDayQuarter = (q: number) => q >= FIRST_DAY && (q - FIRST_DAY) % DAY_QUARTERS === 0;
+export const isDayQuarter = (q: number, from = FIRST_DAY) => q >= from && (q - from) % DAY_QUARTERS === 0;
+/** Your first Investor Day in this job: a year in, or later if you held one shortly before you changed jobs. */
+export const dayFrom = (s: Pick<Session, 'start'>) => s.start?.dayFrom ?? FIRST_DAY;
+/** Quarters you must have between two Investor Days, whoever you work for. */
+export const DAY_GAP = 8;
 /** Holding an Investor Day this quarter. */
-export const dayOpen = (s: Session) => s.phase === 'briefing' && isDayQuarter(s.quarter);
+export const dayOpen = (s: Session) => s.phase === 'briefing' && isDayQuarter(s.quarter, dayFrom(s));
 /** Midway through, the targets can be reset once. */
 export const resetFrom = (d: InvestorDay) => d.quarter + 4;
 export const resetUntil = (d: InvestorDay) => d.due - 4;
@@ -174,7 +178,7 @@ export const canReset = (s: Session) => {
   return s.phase === 'briefing' && !!d && d.resetAt === undefined && s.quarter >= resetFrom(d) && s.quarter <= resetUntil(d);
 };
 const dueOf = (q: number, length: number) => Math.min(q + DAY_QUARTERS, length) - 1;
-const dueNow = (s: Session) => (isDayQuarter(s.quarter) ? dueOf(s.quarter, lengthOf(s)) : s.day.now!.due);
+const dueNow = (s: Session) => (isDayQuarter(s.quarter, dayFrom(s)) ? dueOf(s.quarter, lengthOf(s)) : s.day.now!.due);
 
 // ------------------------------------------------------------------ the levels and the odds
 
@@ -186,7 +190,7 @@ export function pickAt(s: Session, metric: DayMetric, level: DayLevel): DayPick 
   const now = metricsNow(s)[metric];
   const due = dueNow(s);
   const left = due - s.quarter + 1;
-  const years = (isDayQuarter(s.quarter) ? DAY_QUARTERS : left) / 4;
+  const years = (isDayQuarter(s.quarter, dayFrom(s)) ? DAY_QUARTERS : left) / 4;
   const from = metric === 'fcf' ? 0.5 * (now + NORMAL_FCF) : now;
   const step = d.steps[level];
   let aim: number;
@@ -265,18 +269,18 @@ export const LATE_WORTH = 0.5;
 /** What a point of credibility (0 to 1) is worth in turns, for weighing one target against another. */
 const TRUST_TURNS = 2;
 /** Turns the Street adds on the day, at the trust you have. */
-export const announceTurns = (s: Session, level: DayLevel) => STAKES[level].announce * (dueNow(s) - s.quarter + 1 < 8 && isDayQuarter(s.quarter) ? LATE_WORTH : 1) * Math.min(1.5, Math.max(0.3, s.state.street.credibility / FULL_TRUST)) * (isDayQuarter(s.quarter) ? 1 : RESET_WORTH);
+export const announceTurns = (s: Session, level: DayLevel) => STAKES[level].announce * (dueNow(s) - s.quarter + 1 < 8 && isDayQuarter(s.quarter, dayFrom(s)) ? LATE_WORTH : 1) * Math.min(1.5, Math.max(0.3, s.state.street.credibility / FULL_TRUST)) * (isDayQuarter(s.quarter, dayFrom(s)) ? 1 : RESET_WORTH);
 /** What a target is worth on the CFO's odds, in turns: the day's re-rating kept or lost, the bonus or the penalty. */
 export function worth(s: Session, level: DayLevel, odds: number): number {
   const k = STAKES[level];
-  const stake = stakeOf(dueNow(s), isDayQuarter(s.quarter) ? s.quarter : s.day.now!.quarter);
+  const stake = stakeOf(dueNow(s), isDayQuarter(s.quarter, dayFrom(s)) ? s.quarter : s.day.now!.quarter);
   return odds * (announceTurns(s, level) + stake * (k.hit + TRUST_TURNS * k.trust)) - (1 - odds) * stake * (k.miss + TRUST_TURNS * k.distrust);
 }
 const stakeOf = (due: number, held: number) => (due - held + 1) / DAY_QUARTERS;
 
-export const stakeNow = (s: Session) => stakeOf(dueNow(s), isDayQuarter(s.quarter) ? s.quarter : s.day.now!.quarter);
+export const stakeNow = (s: Session) => stakeOf(dueNow(s), isDayQuarter(s.quarter, dayFrom(s)) ? s.quarter : s.day.now!.quarter);
 /** Years a new target's aim runs over. */
-export const yearsLeft = (s: Session) => (isDayQuarter(s.quarter) ? DAY_QUARTERS : dueNow(s) - s.quarter + 1) / 4;
+export const yearsLeft = (s: Session) => (isDayQuarter(s.quarter, dayFrom(s)) ? DAY_QUARTERS : dueNow(s) - s.quarter + 1) / 4;
 /** What a change in the multiple does to the stock. */
 export const turnsToReturn = (s: Session, turns: number) => (turns * Math.max(0, ttmEbitda(s.state)) * Math.exp(s.state.street.marketFactor)) / s.state.sharesOutstanding / s.state.street.price;
 
@@ -303,9 +307,9 @@ export function announce(s: Session): { day: DayBook; credibility: number } {
   const picks = s.dayPicks;
   const old = s.day.now;
   // Also when a replay takes the announcement back: there is nothing left to reset.
-  if (!picks.length || (!isDayQuarter(s.quarter) && !canReset(s))) return { day: s.day, credibility: 0 };
+  if (!picks.length || (!isDayQuarter(s.quarter, dayFrom(s)) && !canReset(s))) return { day: s.day, credibility: 0 };
   const targets = picks.map((p) => ({ ...p, turns: announceTurns(s, p.level) }));
-  if (isDayQuarter(s.quarter)) {
+  if (isDayQuarter(s.quarter, dayFrom(s))) {
     const due = dueOf(s.quarter, lengthOf(s));
     return { day: { ...s.day, now: { quarter: s.quarter, due, stake: stakeOf(due, s.quarter), start: metricsNow(s), targets } }, credibility: 0 };
   }
@@ -392,7 +396,7 @@ export function track(s: Session): TrackRow[] {
   });
 }
 
-export const nextDay = (q: number) => FIRST_DAY + DAY_QUARTERS * Math.max(0, Math.ceil((q - FIRST_DAY) / DAY_QUARTERS));
+export const nextDay = (q: number, from = FIRST_DAY) => from + DAY_QUARTERS * Math.max(0, Math.ceil((q - from) / DAY_QUARTERS));
 export const pickLabel = (picks: DayPick[]) => picks.map((p) => `${DAY[p.metric].label} (${LEVEL_LABEL[p.level].toLowerCase()})`).join(', ');
 /** The result in a sentence, for the briefing. */
 export function resultText(r: DayResult): string {

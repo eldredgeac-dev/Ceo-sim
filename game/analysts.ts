@@ -125,12 +125,11 @@ export function cover(s: Session): Coverage {
     const fresh = base * Math.exp(view);
     const target = Math.round(prev ? 0.3 * prev.target + 0.7 * fresh : fresh);
     const rating = rate(target / price - 1, prev?.rating);
-    // The reason is the thing they look at that argues hardest for the rating they gave.
+    // The reason is always the thing they say they look at, so no two firms give the same one. When it argues the other way, the price made up the difference.
     const side = rating === 'Buy' ? 1 : rating === 'Sell' ? -1 : 0;
-    const ranked = [...looks].sort((a, b) => (side ? side * (b[1] * x[b[0]].score - a[1] * x[a[0]].score) : b[1] - a[1]));
-    const top = x[ranked[0]![0]];
+    const top = x[[...looks].sort((a, b) => b[1] - a[1])[0]![0]];
     const fits = side === 0 || side * top.score > 0.05;
-    const reason = fits ? top.text : side > 0 ? `The price has fallen further than the business: worth ${dollars(target).replace(/\.00$/, '')} on its numbers` : 'The price has run ahead of the business';
+    const reason = fits ? top.text : `${top.text}. ${side > 0 ? 'But the price has fallen further than that' : 'But the price already allows for more'}`;
     return { id: f.id, rating, target, reason, ...(prev && prev.rating !== rating ? { was: prev.rating } : {}) };
   });
   return { quarter: s.quarter, calls, ...(old ? { before: averageTarget(old) } : {}) };

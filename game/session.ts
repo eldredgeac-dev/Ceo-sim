@@ -14,7 +14,8 @@ import { formConsensus, guideRead } from '../engine/street';
 import { Rng } from '../engine/rng';
 import type { CompanyState, Decisions, PeriodPoint, QuarterRecord, QuarterShocks } from '../engine/types';
 import { callInput, defaultCall, guideDef, type CallLog, type CallState, type GuideOption } from './call';
-import { applyCardPolicy, applyCardQuarter, choiceLabel, cardView, drawCards, EVENT_COOLDOWN } from './cards';
+import { bringBack } from './expected';
+import { applyCardPolicy, applyCardQuarter, choiceLabel, cardView, drawCards, isCore, unitKey } from './cards';
 import { CONSEQUENCES } from './consequences';
 import { add, newFx, type Cause, type Fx, type Note, type Pending } from './fx';
 import { transact } from '../engine/portfolio';
@@ -39,7 +40,7 @@ import { planNeeds, defaultPlan, newWorkforce, workforceQuarter, type AnnualPlan
 import { momentum, stockYear } from './stock';
 import { addMarkets, cmoBets, isBetQuarter, newMarkets, stepMarkets, withBets, withMarkets, MAX_BETS, type MarketBook, type MarketId, type MarketStep } from './markets';
 import { applyStrategy, playStrategy, strategyNow, type StrategyBook, type StrategyId } from './strategy';
-import { luckNow, silentTrouble } from './surprises';
+import { WARNING, luckNow, silentTrouble, troubleKey } from './surprises';
 import { booked } from './margins';
 import { scatter } from './scatter';
 import { presidentForecasts, type UnitForecast } from './unitplan';
@@ -104,6 +105,8 @@ export interface CardState {
   cause?: Cause;
   /** Chosen option id; 'pass' takes the default; null = not decided yet (the lead exec decides it on autopilot). */
   choice: string | null;
+  /** Only in a forecast: a step added to how the answer turns out, to measure what one is worth (angles.ts). */
+  nudge?: number;
   /** What your team would choose on it, recorded when the quarter is reported. */
   team?: string;
   /** The execs' recommendations, recorded when the quarter is reported (for loyalty). */
@@ -207,7 +210,7 @@ export interface Session {
   pending: Pending[];
   /** Consequences that came back as headlines, newest last (the current quarter's show on the briefing). */
   notes: Note[];
-  /** Quarter each card kind was last dealt (no repeats within EVENT_COOLDOWN quarters). */
+  /** Quarter each card kind was last dealt (no repeats within EVENT_COOLDOWN quarters). Below zero: in your last job. */
   dealt: Record<string, number>;
   /** Lasting state from past choices (e.g. a hiring freeze in force until a quarter). */
   flags: Record<string, number>;
@@ -339,6 +342,10 @@ export interface StartState {
   people?: { morale: number; talent: number };
   /** The story behind the company your career started at (origins.ts). Missing: you were hired away to it. */
   origin?: Origin;
+  /** The cards you saw in your last job, by quarter counted back from the first day here: they stay away as long as they would have there. */
+  seen?: Record<string, number>;
+  /** Your first Investor Day here, when the last one was too recent for the usual quarter. */
+  dayFrom?: number;
 }
 
 /** Worlds are drawn this far ahead. A longer world starts exactly like a shorter one. */
@@ -395,7 +402,7 @@ export function newSession(seed: number, forced?: CardState[], opts: SessionOpti
     rivals: start ? start.rivals : newRivals(world.startRegime),
     pending: [],
     notes: [],
-    dealt: {},
+    dealt: { ...start?.seen },
     flags: {},
     history: [],
     initiatives: [],
@@ -471,7 +478,11 @@ function forcedDeal(due: CardState[], forced: CardState[]): CardState[] {
 function deal(s: Session, due: CardState[], forced?: CardState[]): Session {
   const cards = forced ? forcedDeal(due, forced) : drawCards(s, due);
   const dealt = { ...s.dealt };
-  for (const c of cards) dealt[c.kind] = s.quarter;
+  for (const c of cards) {
+    dealt[c.kind] = s.quarter;
+    if (c.unitId && isCore(c.kind)) dealt[unitKey(c.kind, c.unitId)] = s.quarter;
+    if (c.kind === WARNING) dealt[troubleKey(c.data)] = s.quarter;
+  }
   return { ...s, cards, dealt };
 }
 
@@ -954,6 +965,9 @@ export function finishCall(s: Session, call: CallLog): Session {
   return closeQuarter(s.call.from, call, playedAtCall.get(s.call.from));
 }
 
+/** Quarters before the same follow-up card can come back. */
+const RETURN_COOLDOWN = 8;
+
 /** Consequences that come due this quarter: cards to deal, headlines to show, the rest kept waiting. */
 function resolveDue(s: Session, taken = false): { due: CardState[]; notes: Note[]; pending: Pending[] } {
   const due: CardState[] = [];
@@ -971,7 +985,7 @@ function resolveDue(s: Session, taken = false): { due: CardState[]; notes: Note[
     if (!res) continue;
     if ('card' in res) {
       const last = s.dealt[res.card];
-      const busy = taken || due.length >= 1 || due.some((c) => c.kind === res.card) || (last !== undefined && s.quarter - last <= EVENT_COOLDOWN);
+      const busy = taken || due.length >= 1 || due.some((c) => c.kind === res.card) || (last !== undefined && s.quarter - last <= RETURN_COOLDOWN);
       if (busy) {
         pending.push({ ...p, fireAt: s.quarter + 1 }); // comes back a quarter later
         continue;
@@ -1155,7 +1169,7 @@ export const LONG_QUARTERS = 12;
  * choices: this quarter as chosen, the rest on autopilot under the resulting policy. `programs` also
  * plays those programs through the later quarters (the Investor Day outlook) in a given `world`; `each` sees every quarter.
  */
-export function forecast(s0: Session, cards: CardState[], opts: { programs?: Initiative[]; each?: (r: QuarterRecord) => void; world?: (q: number) => QuarterShocks; quarters?: number } = {}): Preview {
+export function forecast(s0: Session, cards: CardState[], opts: { programs?: Initiative[]; each?: (r: QuarterRecord) => void; world?: (q: number) => QuarterShocks; quarters?: number; ahead?: boolean } = {}): Preview {
   const s = withFlex(s0);
   const resolved = resolveCards(s, cards, true);
   let { decisions, people, book } = resolved;
@@ -1234,6 +1248,7 @@ export function forecast(s0: Session, cards: CardState[], opts: { programs?: Ini
     if (opts.programs) applyInitiatives(drag, opts.programs);
     integrationDrag(drag);
     digestDeals(drag);
+    if (opts.ahead) bringBack(drag, fx.later);
     // The plan stays as it is, so the fit goes on toward where it is heading.
     strategy = applyStrategy(drag, strategy, state, strategy?.aim ?? 0, strategy?.suit ?? 0);
     const plan = isPlanQuarter(quarter) ? defaultPlan(wf, state, quarter, craft(s.team.seats.chro)) : undefined;

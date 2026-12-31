@@ -106,8 +106,11 @@ export function integrationDrag(fx: Fx): void {
 /** What a card's option would buy, for the meter on the decision screen. */
 export function cardDeal(c: CardState, choice: string): number | null {
   if (c.kind === 'supplierDistress' && choice === 'buy') return SUPPLIER_LOAD;
+  if (c.kind === 'founderSells' && (choice === 'all' || choice === 'stay')) return FAMILY_LOAD;
   return null;
 }
+/** A small family business to fold in: about the load `buy` gives it. */
+export const FAMILY_LOAD = 20;
 /** Taking over a small supplier: no customers to win over, but still people and plants to fold in. */
 export const SUPPLIER_LOAD = 30;
 

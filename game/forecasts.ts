@@ -14,6 +14,7 @@
 import { programFit, strategyNow } from './strategy';
 import { craft } from './skills';
 import { clamp, netDebt, ttmEbitda } from '../engine/metrics';
+import { factsOf, misses, tiltOf } from './angles';
 import { zeroShocks } from '../engine/macro';
 import { PROGRAM_ROLE, RISK_SIGHT, TUNE, biasFlag, confidenceOf, leanOf, skillOf, traitPull, type Confidence } from './reads';
 import { TURN } from './scatter';
@@ -22,6 +23,8 @@ import { operateQuarter } from '../engine/accounting';
 import type { Decisions, QuarterRecord } from '../engine/types';
 import { CAP_GROUPS, cardView, categoryOf, isCore, type CardKind } from './cards';
 import type { Category } from './events';
+import { CUSTOMER_RISKS } from './events4';
+import { COMPANY_RISKS } from './events5';
 import { campPick, campPresident } from './campaigncards';
 import { ROLES, ROLE_INFO, TRAITS, firstName, hasTrait, market, normalOf, seat, settleStale, shownOvr, type Exec, type Rec, type Role, type Team, type TeamOrders, type Trait } from './execs';
 import { delegateLaunch } from './launch';
@@ -146,6 +149,8 @@ export const RISK_TEXT: Record<string, { good: boolean; text: string }> = {
   jvPays: { good: true, text: 'the joint venture pays off' },
   materialWeakness: { good: false, text: 'a material weakness in the 10-K' },
   trouble: { good: false, text: 'it goes wrong anyway' },
+  ...CUSTOMER_RISKS,
+  ...COMPANY_RISKS,
 };
 
 export interface RiskRead {
@@ -167,24 +172,27 @@ interface Truth {
 }
 const truthCache = new WeakMap<object, { reads: Map<string, Truth>; pass: Map<string, Preview> }>();
 
-function truthOf(s: Session, card: CardState, options: string[]): Truth {
+/** The likely result of each answer: with what it may bring back counted in by its odds, for someone who can see that. */
+export function truthOf(s: Session, card: CardState, options: string[], ahead = true): Truth {
   let byState = truthCache.get(s.state);
   if (!byState) {
     byState = { reads: new Map(), pass: new Map() };
     truthCache.set(s.state, byState);
   }
   const briefing = `${JSON.stringify(s.orders)}|${JSON.stringify(s.plan)}|${JSON.stringify([s.capital, s.capitalCheck])}|${JSON.stringify(s.postures)}|${s.bets.join()}|${ROLES.map((r) => s.team.seats[r].id).join(',')}|${JSON.stringify(s.teamOrders)}|${s.cards.map((c) => c.id).join(',')}`;
-  const key = `${card.id}|${briefing}`;
+  const key = `${card.id}|${ahead}|${briefing}`;
   const hit = byState.reads.get(key);
   if (hit) return hit;
   // Other cards as dealt: the read of one card doesn't move when you decide another.
   const dealt = s.cards.map((c) => (c.id === card.id ? c : { ...c, choice: null, by: undefined }));
   const set = (choice: string) => dealt.map((c) => (c.id === card.id ? { ...c, choice } : c));
   // An undecided card plays as a pass, so passing on this one is the same quarter whichever card you read.
-  let pass = byState.pass.get(briefing);
-  if (!pass) byState.pass.set(briefing, (pass = forecast(s, set('pass'))));
+  // (Not quite, for a situation: letting it ride can bring something back too, so each card has its own.)
+  const passKey = isCore(card.kind) ? briefing : key;
+  let pass = byState.pass.get(passKey);
+  if (!pass) byState.pass.set(passKey, (pass = forecast(s, set('pass'), { ahead })));
   const t: Truth = { pass, with: {} };
-  for (const o of options) t.with[o] = forecast(s, set(o));
+  for (const o of options) t.with[o] = forecast(s, set(o), { ahead });
   byState.reads.set(key, t);
   return t;
 }
@@ -257,6 +265,9 @@ export const NEUTRAL_AGENDA = { reaction: 1, eps: 1, revenue: 1, morale: 1, risk
 /** Weight of the 3-year value in a pick: enough to matter for a long bet, not enough to excuse a bad year. */
 export const LONG_WEIGHT = 0.15;
 
+/** How much an executive marks an answer down for a bad thing that may come back, beyond what it would cost: nobody likes having to explain it. */
+const DREAD = 0.004;
+
 /**
  * Score an option the way the decision screen invites you to: the Street reaction most, then a
  * year of EPS and revenue, some for where value stands in 3 years, a little for morale, steering clear of leverage above 3x and weighing
@@ -265,7 +276,7 @@ export const LONG_WEIGHT = 0.15;
 export function scoreOption(o: OptionRead, baseEps4: number, w = NEUTRAL_AGENDA): number {
   const eps = baseEps4 !== 0 ? o.eps.mid / Math.abs(baseEps4) : 0;
   const lev = Math.max(0, o.leverage.mid - Math.max(3, o.leverageNow)) * 0.05;
-  const risk = o.risks.reduce((a, r) => a + (r.good ? 0.006 : -0.012) * r.odds.mid, 0);
+  const risk = o.risks.reduce((a, r) => a - (r.good ? 0 : DREAD) * r.odds.mid, 0);
   return w.reaction * o.reaction.mid + 0.4 * w.eps * eps + 0.4 * w.revenue * o.revenue.mid + LONG_WEIGHT * w.long * o.valueY3.mid - lev + 0.001 * w.morale * o.morale.mid + w.risk * risk;
 }
 /** An option has to beat passing by this much to be worth doing. */
@@ -285,6 +296,29 @@ const effectOf = (w: Preview, o: Preview) => ({
   valueY3: w.valueY3 / o.valueY3 - 1,
 });
 
+type Effect = ReturnType<typeof effectOf>;
+
+/** What one step in how an answer turns out is worth on this card (angles.ts), measured once a card. Null where nothing turns on facts. */
+function stepOf(s: Session, card: CardState, t: Truth, ahead: boolean): Effect | null {
+  if (!factsOf(s, card).length) return null;
+  const nudged = s.cards.map((c) => (c.id === card.id ? { ...c, choice: 'pass', nudge: 2 } : { ...c, choice: null, by: undefined }));
+  // Two steps, halved: one is close to where cents round.
+  const x = effectOf(forecast(s, nudged, { ahead }), t.pass);
+  return Object.fromEntries(Object.entries(x).map(([k, v]) => [k, v / 2])) as Effect;
+}
+
+/** What each answer does as one executive counts it: the likely effect, without the facts they leave out. */
+function countedBy(s: Session, card: CardState, e: Exec, t: Truth, step: Effect | null, options: string[]): Record<string, Effect> {
+  const off = step ? tiltOf(s, card, 'pass', (f) => misses(s, card, e, f)) : 0;
+  return Object.fromEntries(
+    options.map((o) => {
+      const d = effectOf(t.with[o]!, t.pass);
+      const x = step ? tiltOf(s, card, o, (f) => misses(s, card, e, f)) - off : 0;
+      return [o, x ? (Object.fromEntries(Object.entries(d).map(([k, v]) => [k, v - x * step![k as keyof Effect]])) as Effect) : d];
+    }),
+  );
+}
+
 function stakesOf(t: Truth, options: string[]): Stakes {
   const ds = options.map((o) => effectOf(t.with[o]!, t.pass));
   const size = (m: keyof Stakes) => ds.reduce((a, d) => a + Math.abs(d[m]), 0) / Math.max(1, ds.length);
@@ -294,7 +328,7 @@ function stakesOf(t: Truth, options: string[]): Stakes {
 /** How much wider an exec's 3-year ranges are than their one-year ones. */
 const FAR_SIGHT = 1.5;
 
-function readOption(s: Session, card: CardState, choice: string, t: Truth, e: Exec, riskExec: Exec, stakes: Stakes | null): OptionRead {
+function readOption(s: Session, card: CardState, choice: string, d: Effect, t: Truth, e: Exec, riskExec: Exec, stakes: Stakes | null): OptionRead {
   const w = t.with[choice]!;
   const o = t.pass;
   const k = skillOf(e);
@@ -302,7 +336,6 @@ function readOption(s: Session, card: CardState, choice: string, t: Truth, e: Ex
   // Part of a fund's plan and all of it are the same plan, so a misreading of one is a misreading of both.
   const luckOf = card.camp ? 'plan' : choice;
   const z = (m: string) => normalOf(`${s.seed}|${card.id}|${luckOf}|${e.id}|${m}`);
-  const d = effectOf(w, o);
   // The unknown is the same whoever reads the card: a second opinion doesn't remove it.
   const turn = normalOf(`${s.seed}|${card.id}|${luckOf}|unknown`);
   const floor = { epsY3: 0.004 * Math.abs(o.epsY3), revenueY3: 0.002, valueY3: 0.004, eps: 0.004 * Math.abs(o.eps4), revenue: 0.002, reaction: 0.004, morale: 1, leverage: 0.05 };
@@ -401,8 +434,9 @@ function pickOf(e: Exec, reads: Record<string, OptionRead>, baseEps4: number): {
   return { pick, score };
 }
 
-function execRead(s: Session, card: CardState, options: string[], t: Truth, e: Exec, riskExec: Exec): ExecRead {
-  const readAll = (stakes: Stakes | null) => Object.fromEntries(options.map((o) => [o, readOption(s, card, o, t, e, riskExec, stakes)]));
+function execRead(s: Session, card: CardState, options: string[], t: Truth, step: Effect | null, e: Exec, riskExec: Exec): ExecRead {
+  const counted = countedBy(s, card, e, t, step, options);
+  const readAll = (stakes: Stakes | null) => Object.fromEntries(options.map((o) => [o, readOption(s, card, o, counted[o]!, t, e, riskExec, stakes)]));
   const situation = !isCore(card.kind);
   const reads = readAll(situation ? stakesOf(t, options) : null);
   const { pick, score } = pickOf(e, reads, t.pass.eps4);
@@ -417,10 +451,12 @@ const VIEW: Record<President['style'], Role> = { grower: 'cmo', operator: 'coo',
 export function cardRead(s: Session, cardId: string): CardRead {
   const card = s.cards.find((c) => c.id === cardId)!;
   const options = cardView(s, card).options.map((o) => o.id);
-  const t = truthOf(s, card, options);
   const riskExec = seat(s, riskRole(card.kind));
+  // Someone who can't see what may come back leaves it out of the numbers too.
+  const t = truthOf(s, card, options, seesRisks(riskExec));
+  const step = stepOf(s, card, t, seesRisks(riskExec));
   // A forecast can't see a vote or a price for the company, so on a campaign's cards they weigh those instead.
-  const read = (e: Exec): ExecRead => ({ ...execRead(s, card, options, t, e, riskExec), ...(card.camp ? campPick(s, card, e, options) : {}) });
+  const read = (e: Exec): ExecRead => ({ ...execRead(s, card, options, t, step, e, riskExec), ...(card.camp ? campPick(s, card, e, options) : {}) });
   const lead = read(seat(s, leadRole(card.kind)));
   const second2 = seat(s, secondRole(card.kind, card.person?.role));
   const best = Object.values(lead.options);

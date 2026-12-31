@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { emptySeats, planCalls, type Session } from '../../../game/session';
-import { cardPick, decisionsNow, hirePick, strategyPick, type Listed } from '../../../game/priorities';
+import { cardDecider, decisionsNow, hirePick, strategyPick, type Listed } from '../../../game/priorities';
 import { cardView, categoryOf, choiceSummary, isCore } from '../../../game/cards';
 import { CATEGORY_LABEL } from '../../../game/events';
 import { bandwidth, initiativeDef, initiativeTitle, programOf, running, withOrders } from '../../../game/initiatives';
@@ -138,9 +138,9 @@ function One({ s, x, team, on }: { s: Session; x: Listed; team: boolean; on: Ope
       const c = s.cards.find((y) => y.id === x.cardId)!;
       const v = cardView(s, c);
       const done = c.choice !== null;
-      const pick = team && !done ? cardPick(s, c) : null;
+      const pick = team && !done ? cardDecider(s, c) : null;
       const tag = c.camp ? (c.camp.side === 'bid' ? 'Takeover' : 'Activist') : c.cause ? 'Comes back' : isCore(c.kind) ? undefined : CATEGORY_LABEL[categoryOf(c.kind)!];
-      return <Item tag={tag} tone={c.cause || c.camp ? 'back' : ''} title={v.title} sub={done ? choiceSummary(s, c) : pick ? `${pick.who}’s pick: ${pick.what}` : c.cause ? `From ${quarterLabel(c.cause.quarter)}: ${c.cause.choice}` : v.subtitle} done={done} onOpen={() => on.onOpenCard(c.id)} testid="decision-card" />;
+      return <Item tag={tag} tone={c.cause || c.camp ? 'back' : ''} title={v.title} sub={done ? choiceSummary(s, c) : pick ? `${pick} decides unless you do` : c.cause ? `From ${quarterLabel(c.cause.quarter)}: ${c.cause.choice}` : v.subtitle} done={done} onOpen={() => on.onOpenCard(c.id)} testid="decision-card" />;
     }
   }
 }
@@ -163,7 +163,7 @@ export function DecisionList({ session: s, on }: { session: Session; on: Openers
           <div className="section-head">
             <h2>Your team can handle these</h2>
           </div>
-          <p className="small muted">This is what they’ll do. Tap one to decide it yourself.</p>
+          <p className="small muted">Leave these and they’ll handle them. Tap one to decide it yourself.</p>
           <div className="team-list">
             {rest.map((x) => (
               <One key={x.key} s={s} x={x} team on={on} />
