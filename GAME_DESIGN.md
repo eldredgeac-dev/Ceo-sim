@@ -1409,6 +1409,8 @@ Alex asked for careful play to lose about 1 activist campaign in 8.
   buybacks can't go past the Q1 plan.
 - **The CFO's spare cash rule** no longer buys stock. In Q1 it can repay debt; after that, extra cash waits for you.
 - **Old saves** load with this year's plan as already approved, and their past quarters replay as they were played.
+- **Fixed on the way:** a unit sold for more than the company's market value could buy back every share, and a missing number could freeze
+  the game (`roundToSum`).
 - **Balance (40 games, mean yearly return over the rivals):** no tuning was needed.
 
 | The CFO's plan | Extra cash to buybacks | to debt | to plants | Buys when cheap | Buys when dear |
