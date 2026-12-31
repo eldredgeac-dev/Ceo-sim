@@ -7,7 +7,7 @@ Tick an item when it's merged, with the PR number. Don't delete old entries.
 
 > Need somewhere about costs and SG&A and interest etc. Save game. Need it more clear how strategies align, so they boost each other. Slides need a UI update to make them more dynamic: add logos of hit products for the quarter, more color and more types of charts. They are all waterfalls; we can have tables and graphs too. Make more variety of choices, and make it not so obvious what the right decision is.
 
-Build 1 (his brief: costs, saves and two bugs only, no balance changes):
+Build 1 (#67) (his brief: costs, saves and two bugs only, no balance changes):
 - [x] A "Where the money goes" page on the Company tab: an income statement in dollars and as a percent of sales, against last quarter, last year and rivals.
 - [x] Tap a line to see what's in it, what moved it and which of my choices affect it. Interest by bond and floating debt, with rates and due dates. Every number matches the slides.
 - [x] Autosave shows "Saved" with the time. Three named save slots: load, delete, and a warning before overwriting. Export to a file and import.
@@ -44,7 +44,7 @@ What he asked for with it:
 
 Found on the way, still open (old bugs, both hit by bots):
 - [x] (#66) The game can freeze. When a P/E comparison has no valid number, `roundToSum` (`game/bridges.ts`) looped forever. Seen from `valuationView` (seed 7, random play).
-- [x] A card crashed one career: `gradeOf` (`game/skills.ts`) found no grade for an executive's potential, from `game/events3.ts:144`.
+- [x] (#67) A card crashed one career: `gradeOf` (`game/skills.ts`) found no grade for an executive's potential, from `game/events3.ts:144`.
 
 ## 2026-12-31: three full careers through the screens
 

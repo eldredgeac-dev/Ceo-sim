@@ -4859,8 +4859,14 @@ button.line-row:focus-visible {
   color: var(--muted);
   font-weight: 400;
 }
-.line-change small {
+.line-change small:not(.gain, .loss, .muted) {
   color: inherit;
+}
+.line-change small.gain {
+  color: var(--gain);
+}
+.line-change small.loss {
+  color: var(--loss);
 }
 .line-change b.plain {
   color: var(--ink);
