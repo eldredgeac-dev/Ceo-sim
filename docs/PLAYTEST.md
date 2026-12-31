@@ -3,6 +3,30 @@
 Newest first. Alex's words stay as he said them; the fix list under them is Claude's reading.
 Tick an item when it's merged, with the PR number. Don't delete old entries.
 
+## 2026-12-31: activist investors and takeover fights
+
+> Build activist investors and takeover fights (the activist and takeover part of M9 in GAME_DESIGN.md). Goal: make the middle and later years of a career tense, with real stakes for my job. Expand the existing activist and takeover rumor cards instead of adding a second system beside them.
+>
+> 1. Someone shows up for a reason. The odds depend on my real weak spots: stock behind rivals, idle cash, low margins, a unit worth more on its own, or a cheap P/E. Show a simple "How exposed are you?" meter with the top reasons and what would lower it.
+> 2. Activist campaigns last 2–4 quarters. Create about 5 fictional funds with different styles: break-up, cost cutter, buyback, replace the CEO, and patient builder. Each makes a specific demand based on my actual numbers, and sometimes they're right. I can meet, settle, adopt part of the plan, or fight. If they aren't satisfied, it goes to a shareholder vote.
+> 3. The vote: show rough odds and the big holders' views. My results, promises kept, board confidence and choices during the campaign decide it. Losing costs board seats and confidence, and can get me fired.
+> 4. Takeover bids: a rival or buyout firm offers a real price based on my company's value. I can negotiate, reject, look for a friendlier buyer, or accept. Turning down a good price has consequences if my stock then lags. Accepting ends the job with a payout and moves me to the next part of my career.
+> 5. My team weighs in. The CFO, General Counsel and group presidents disagree for believable reasons, and better leaders give better reads.
+> 6. Keep it light: one campaign at a time, at most one extra decision a quarter, no new tab. Show it in the briefing, on the reaction page and as one slide in the earnings deck while it's active.
+> 7. Keep it fair: no attacks in my first year, usually one or two campaigns in a ten-year career for an average player, fewer if I run the company well. No single response, including always settling, always fighting or always selling, should be best.
+> 8. Test and report: how often campaigns happen, how each response does, and firing rates for careful play and autopilot. Two tuning rounds at most.
+>
+> Use a fresh-critic review on the new screens. Leave out the ethical gray zone and CEO skills.
+
+- [x] Someone shows up for a reason, with a "How exposed are you?" meter: the top reasons and what would lower each. (PR #NN)
+- [x] Five funds with different styles, demands from my numbers, two to four quarters, and a vote if they aren't satisfied. (PR #NN)
+- [x] The vote: rough odds, the big holders' views, and seats, confidence and my job at stake. (PR #NN)
+- [x] Takeover bids: negotiate, reject, find a friendlier buyer or accept. A good price turned down is judged a year later. (PR #NN)
+- [x] The CFO, General Counsel and a group president weigh in, and often disagree. (PR #NN)
+- [x] One at a time, no extra decision, no new tab. Briefing, reaction page and one slide. (PR #NN)
+- [x] Fair: none in the first year, and no single answer is best. (PR #NN)
+- [x] Tested and reported: GAME_DESIGN.md §16. (PR #NN)
+
 ## 2026-12-31: market cap and an industry ranking
 
 > Add a tracker for market cap, and make it one of the ranking determinations. It shouldn't just be stock price return, but total return to investors and the market cap of the company.

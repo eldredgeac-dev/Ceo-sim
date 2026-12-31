@@ -7,7 +7,9 @@ import { openingLeverageOf } from '../engine/accounting';
 import { initialRegime, nextPolicyRate, START_RATE } from '../engine/macro';
 import { Rng } from '../engine/rng';
 import type { MacroRegime } from '../engine/types';
-import { money, quarterLabel, creditRating } from './format';
+import { dollars, money, pct, quarterLabel, creditRating } from './format';
+import { nameOf } from './campaign';
+import { askText } from './campaigncards';
 import { AGENCY } from './capital';
 import { SYNERGY_QUARTERS, priceOf } from './mna';
 import { exitLines } from './exits';
@@ -246,7 +248,7 @@ export function headlines(s: Session): Headline[] {
 
 /** One line in the briefing's news box. */
 export interface NewsLine {
-  tag: Headline['tag'] | 'Opening' | 'Strategy' | 'Team' | 'Comes back' | 'Investor Day' | 'Deals' | 'Capital' | 'Board' | 'Markets' | 'Luck';
+  tag: Headline['tag'] | 'Opening' | 'Strategy' | 'Team' | 'Comes back' | 'Investor Day' | 'Deals' | 'Capital' | 'Board' | 'Markets' | 'Luck' | 'Activist' | 'Takeover';
   text: string;
   tone: Headline['tone'];
   /** The earlier decision it came from. */
@@ -270,6 +272,13 @@ export function briefingNews(s: Session): NewsLine[] {
   for (const n of currentNotes(s).filter((x) => x.kind === 'luck')) push(1.2, { tag: 'Luck', text: n.text, tone: n.tone });
   for (const n of currentNotes(s).filter((x) => x.kind === 'turn')) push(0.8, { tag: 'Markets', text: n.text, tone: n.tone });
   for (const n of currentNotes(s).filter((x) => x.kind !== 'luck' && x.kind !== 'turn')) push(0, { tag: 'Comes back', text: n.text, tone: n.tone, cause: `From ${quarterLabel(n.cause.quarter)}: ${n.cause.choice}` });
+  // An activist or a bid: how it stands, or how it ended last quarter.
+  const camp = s.cards.find((x) => x.camp);
+  const last = s.campNews?.quarter === s.quarter - 1 ? s.campNews : undefined;
+  if (camp?.camp && camp.camp.since === s.quarter) {
+    const c = camp.camp;
+    push(-0.5, c.side === 'bid' ? { tag: 'Takeover', text: `${nameOf(c.who)} bids ${dollars(c.offer!.price)} a share for the whole company.`, tone: 'neutral' } : { tag: 'Activist', text: `${nameOf(c.who)} discloses a ${pct(c.stake, 1)} stake in you. It wants ${askText(c)}.`, tone: 'bad' });
+  } else if (last && s.quarter) push(-0.5, { tag: last.side === 'bid' ? 'Takeover' : 'Activist', text: `${last.title}. ${last.text}`, tone: last.tone });
   // A shock in a market that matters to you: one you bet on, or a big slice of your sales.
   const shock = marketNews(s).find((m) => s.bets.includes(m.id) || salesIn(s, m.id) >= 0.05 * s.state.units.reduce((a, u) => a + 4 * u.quarterlyRevenue, 0));
   if (shock) push(1.4, { tag: 'Markets', text: shock.text, tone: shock.good ? 'good' : 'bad' });

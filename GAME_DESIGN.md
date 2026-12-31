@@ -773,8 +773,21 @@ you see include it. Replays are exact.
   recoveries. **In a market slump investors run from debt first** (`slumpFear`): past 1x, each turn costs 0.4 of a turn of EV/EBITDA when the
   market is 10% under its usual level, and it comes back with the market. The Street is slow to notice new debt (2% of the gap a quarter) and slow to forgive it, so much of the bill lands on the
   next CEO. Anything past 3.5x is priced at once. Lenders block buybacks above 2.4x.
-- **Activists:** appear when the stock lags and cash sits idle. They push for spin-offs, buybacks or board seats. Proxy fights are a mini-game.
-- **Inbound takeover bids:** accept, reject or find a white knight.
+- **Activists and bids** (*built*; rules in `game/campaign.ts`, numbers in `data/campaigns.ts`):
+  - **Why someone comes** (`game/exposure.ts`): a score from 0 to 100, made of the stock against the rivals, idle cash, margins below theirs, a unit worth more on its own, a cheap P/E and missed targets.
+    "How exposed are you?" on the Street tab and the briefing shows the top three with what would lower each. The odds each quarter rise with it. Nobody comes in a job's first year or its last, there is one
+    campaign at a time, and after one ends you get two quiet years.
+  - **Five funds:** break-up, cost cutter, buyback, replace the CEO, and a patient builder who wants more research. Each asks for something sized on your numbers, with a hidden mark for how right it is.
+    Break-up funds come in Q2 or Q3, so the sale can be made at the yearly unit review.
+  - **Two to four quarters:** a letter, a public letter, then a vote or a promise. You can hear them out, offer part, settle (a board seat and the whole plan) or fight. A deal leaves a promise with a
+    date. Keep it and they go home; break it and your holders vote.
+  - **The vote:** five groups of holders lean on your stock, results, board confidence, how right the fund is and your record on promises, plus what you did in the campaign. The General Counsel gives the odds as
+    a range. Losing costs two seats (three if they came for your job) and a lot of confidence, and under a bar it is the sack. Fund seats weigh a lagging stock more for two years.
+  - **Bids:** a rival or a buyout firm offers a price built on fair value. Accept, ask for more (they may walk), look for a friendlier buyer, or reject. Reject a good price and they may go to your
+    holders. A year later the board compares your stock with the price you turned down. Selling pays out your stock and ends the job, and rivals may call (§4).
+  - **Your team:** the CFO judges the plan or the price, the General Counsel counts votes, and the president with most to lose speaks for the unit. Better leaders are nearer the truth. Left alone, the CFO
+    decides, but nobody sells the company except you.
+  - **It takes the quarter's situation slot,** so it never adds a decision. It shows in the briefing, on the reaction page and as one slide.
 
 ## 11. Ethical gray zone
 
@@ -827,7 +840,7 @@ Channel stuffing, aggressive accounting estimates, deferred maintenance capex, c
 | **M6** | R&D → new BU | *Built* (§5.3). Divestitures came with M7 (§7.4) |
 | **M7** | M&A (3 tiers, financing mix, integration, goodwill) and divestitures | *Built* (§7) |
 | M8 | Tech, staples and bank sectors | |
-| M9 | Activists, takeovers, gray zone | |
+| M9 | Activists, takeovers, gray zone | Activists and takeovers *built* (§10). The gray zone is not |
 | **Build 3** | Career, group presidents, poaching | *Built* (§4, §9.2, §9.3) |
 | **Business first 3** | Presidents who lead, end markets, more doubt | *Built* (§5.4, §9.2 to §9.4) |
 | M10 | Persistent skills + Founder mode | |
@@ -1321,6 +1334,15 @@ story: firings hardly moved, and the company mattered more.
 (was 62.9%; the limit is 70%). The three misses were there before: daily share price swings are too small, one fixed workforce rule and one fixed plan for the units each do as well as careful play or slightly better.
 
 **Left.** With no market swings at all the link was still 0.54, so most of what is left is the company and its own luck. Autopilot is let go in about half of big-debt games.
+
+### Activists and takeover fights (Dec 2026)
+
+`npm run campaigns` plays 100 ten-year careers each for careful play and autopilot, then replays every campaign careful play met with each answer.
+
+@@NUMBERS@@
+
+**Left.** The two answers "ask for more" and "find another" come out behind on average, inside a wide margin (36 bids). Autopilot is let go more often than before, as the brief wanted
+real stakes. Judging each activist scores no better than always offering part: a bot that follows its team is not a sharp player.
 
 ### Earnings slides and a new look (Dec 2026)
 

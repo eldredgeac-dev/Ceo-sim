@@ -203,6 +203,9 @@ function randomTenure(seed: number): { s: Session; dealt: string[][] } {
   return { s, dealt };
 }
 
+/** An activist or a bid: each quarter of one is a different decision. */
+const CAMP = new Set(['activist', 'takeoverRumor']);
+
 describe('situational cards', () => {
   const games = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(randomTenure);
 
@@ -221,7 +224,8 @@ describe('situational cards', () => {
       dealt.forEach((kinds, q) => {
         for (const k of kinds) {
           // Each early warning is a different trouble.
-          if (isCore(k) || k === 'earlyWarning') continue;
+          // Nor is a campaign one card: it comes back until it is settled.
+          if (isCore(k) || k === 'earlyWarning' || CAMP.has(k)) continue;
           if (last[k] !== undefined) {
             // A raid is after someone else each time, so it can come round a little sooner.
             if (k === 'raid') expect(q - last[k]!).toBeGreaterThanOrEqual(RAID_GAP);
@@ -237,7 +241,7 @@ describe('situational cards', () => {
     for (const { dealt } of games) {
       // Every early warning is about something else.
       const all = dealt.flat().filter((k) => !isCore(k));
-      const situations = { size: new Set(all.filter((k) => k !== 'earlyWarning')).size + all.filter((k) => k === 'earlyWarning').length };
+      const situations = { size: new Set(all.filter((k) => k !== 'earlyWarning' && !CAMP.has(k))).size + all.filter((k) => k === 'earlyWarning' || CAMP.has(k)).length };
       expect(situations.size).toBeGreaterThanOrEqual(15);
       const cores = new Set(dealt.flat().filter((k) => isCore(k)));
       expect(cores.size).toBeGreaterThanOrEqual(5);

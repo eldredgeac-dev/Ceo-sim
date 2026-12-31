@@ -14,6 +14,7 @@ import { ROLES, hashOf, type Role } from './execs';
 import { cardView, type CardView } from './cards';
 import { dollarsDelta, pct } from './format';
 import type { PersonId } from './people';
+import { campLine } from './campaigncards';
 import type { CardState, Session } from './session';
 
 /** The choices a line supports: option ids ('pass' = leave it), or a rule for the sliding scales. */
@@ -195,6 +196,7 @@ export function cardQuotes(s: Session, cardId: string, read: CardRead = cardRead
   const card = s.cards.find((c) => c.id === cardId)!;
   const v = cardView(s, card);
   const authored = (role: Role) => v.voices.find((x) => x.who === role)?.text;
+  if (card.camp) return { recs: [read.lead, read.second, read.president].filter((x): x is ExecRead => !!x).map((r) => ({ who: r.exec.role, text: campLine(s, card, r.exec, r.pick), pick: r.pick, own: true })), others: [] };
   const recs = [read.lead, read.second].filter((x): x is ExecRead => !!x).map((r): Quote => {
     const line = authored(r.exec.role);
     if (line && !r.exec.interim && supports(card.kind, r.exec.role, r.pick, v)) {

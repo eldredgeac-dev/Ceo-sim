@@ -50,6 +50,7 @@ import { averageOf, performance, pointsOf, standingParts } from '../engine/stand
 import { boardMeets, goalDraft, newBoard, type Ask, type BoardState, type Goal, type GoalId } from './board';
 import { cover, type Coverage } from './analysts';
 import { addedBy } from './added';
+import { campCard, closeCampaign, openCampaign, pledgedExit, type CampCard, type CampEvent, type CampPast, type Campaign, type Refusal, type Sale } from './campaign';
 import { guideNow, judgeGuide, sayGuide, type GuideResult, type YearGuide, type YearPick } from './yearguide';
 import { delegate, metricValues, quarterForecasts, type QuarterForecast } from './forecasts';
 import { addPressure, mainUnit, newRivals, peerSurprise, peerTsr, performanceOf, reactToPrices, rivalInitiatives, rivalUnitRevenue, stepRivals, type RivalMove, type RivalState } from './rivals';
@@ -111,6 +112,8 @@ export interface CardState {
   byName?: string;
   /** What the unit's president would do, recorded with the execs' recommendations. */
   gpRec?: { id: string; choice: string };
+  /** An activist campaign or a bid (campaign.ts), as it stood when the card was dealt. */
+  camp?: CampCard;
 }
 
 export interface OwnNews {
@@ -296,6 +299,16 @@ export interface Session {
   career?: Career;
   /** The company as you found it, when you moved to it from another job. */
   start?: StartState;
+  /** The activist or buyer at the door now (campaign.ts), those before them in this job, and the last thing that happened with them. */
+  camp?: Campaign;
+  campLog?: CampPast[];
+  campNews?: CampEvent;
+  /** Board seats a fund holds, and until when. */
+  seats?: { n: number; until: number };
+  /** The last bid you turned down. */
+  turned?: Refusal;
+  /** The company has been sold. */
+  sold?: Sale;
 }
 
 /** A company you take over part-way through a career, on your first day. */
@@ -812,7 +825,19 @@ export function closeQuarter(s: Session, call?: CallLog, played?: Played): Sessi
   // The board and the analysts only watch, so a replay (which has no board) skips them.
   if (!s.board) return closed;
   const agreed = goalsAgreed ?? (isPlanQuarter(s.quarter) || !s.board.goals.length ? goalDraft(s) : s.board.goals);
-  return { ...closed, board: boardMeets(closed, agreed, judged?.result), analysts: cover(closed) };
+  const c = closeCampaign(s, closed);
+  const { camp: _camp, seats: _seats, turned: _turned, campNews: _news, ...rest } = closed;
+  const after: Session = {
+    ...rest,
+    ...(c.camp ? { camp: c.camp } : {}),
+    ...(c.campLog ? { campLog: c.campLog } : {}),
+    ...(c.campNews ? { campNews: c.campNews } : {}),
+    ...(c.seats ? { seats: c.seats } : {}),
+    ...(c.turned ? { turned: c.turned } : {}),
+    ...(c.sold ? { sold: c.sold } : {}),
+    ...(c.flags ? { flags: { ...closed.flags, ...c.flags } } : {}),
+  };
+  return { ...after, board: boardMeets(after, agreed, judged?.result, c), analysts: cover(after) };
 }
 
 /** Standing orders for a unit that has just opened. */
@@ -875,7 +900,7 @@ export function finishCall(s: Session, call: CallLog): Session {
 }
 
 /** Consequences that come due this quarter: cards to deal, headlines to show, the rest kept waiting. */
-function resolveDue(s: Session): { due: CardState[]; notes: Note[]; pending: Pending[] } {
+function resolveDue(s: Session, taken = false): { due: CardState[]; notes: Note[]; pending: Pending[] } {
   const due: CardState[] = [];
   const notes: Note[] = [];
   const pending: Pending[] = [];
@@ -891,7 +916,7 @@ function resolveDue(s: Session): { due: CardState[]; notes: Note[]; pending: Pen
     if (!res) continue;
     if ('card' in res) {
       const last = s.dealt[res.card];
-      const busy = due.length >= 1 || due.some((c) => c.kind === res.card) || (last !== undefined && s.quarter - last <= EVENT_COOLDOWN);
+      const busy = taken || due.length >= 1 || due.some((c) => c.kind === res.card) || (last !== undefined && s.quarter - last <= EVENT_COOLDOWN);
       if (busy) {
         pending.push({ ...p, fireAt: s.quarter + 1 }); // comes back a quarter later
         continue;
@@ -916,7 +941,9 @@ function resolveDue(s: Session): { due: CardState[]; notes: Note[]; pending: Pen
 export function startNextQuarter(s: Session, logged?: Pick<QuarterLog, 'cards' | 'offer'>): Session {
   if (s.phase !== 'results') return s;
   if (s.quarter >= lengthOf(s)) return { ...s, phase: 'ended', cards: [] };
-  const { due, notes, pending } = resolveDue(s);
+  // While a campaign has a card this quarter, other matters wait for the next one.
+  const taken = logged ? logged.cards.some((c) => c.camp) : !!s.camp && s.camp.step !== 'watch';
+  const { due, notes, pending } = resolveDue(s, taken);
   const flags = { ...s.flags };
   for (const [k, v] of Object.entries(flags)) if (k.endsWith('Until') && v < s.quarter) delete flags[k];
   const team = stepClash(seatIncoming(s.team, s.quarter), s.quarter);
@@ -945,7 +972,14 @@ export function startNextQuarter(s: Session, logged?: Pick<QuarterLog, 'cards' |
   // A replay gets the offer as it was made, whatever the company has become without the choice taken back.
   const offer = logged ? logged.offer : offerFor(next);
   if (offer) next.offer = offer;
-  return deal(next, due, logged?.cards);
+  if (logged || !next.board) return deal(next, due, logged?.cards);
+  // An activist or a buyer: one at a time, in the situation slot. News that is already on its way comes first.
+  if (!next.camp && !due.length) {
+    const camp = openCampaign(next);
+    if (camp) next.camp = camp;
+  }
+  const card = next.camp ? campCard(next, next.camp) : null;
+  return deal(pledgedExit(next), card ? [card] : due);
 }
 
 /** This quarter's consequence headlines. */

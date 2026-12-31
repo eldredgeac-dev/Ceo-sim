@@ -336,6 +336,11 @@ export function positional(pos: number, name: string): Player {
  * above 3x. It passes unless an option clearly helps.
  */
 export function readCard(s: Session, cardId: string, options: string[]): string {
+  // A forecast can't see a vote: on an activist or a bid, careful play goes by the CFO, unless the General Counsel and the president agree on something else.
+  if (s.cards.find((c) => c.id === cardId)!.camp) {
+    const r = cardRead(s, cardId);
+    return r.second && r.second.pick === r.president?.pick ? r.second.pick : r.lead.pick;
+  }
   // The screen shows the lead exec's ranges (M4): a careful reader goes by their midpoints and the risks they flag.
   const r = cardRead(s, cardId);
   let best = 'pass';

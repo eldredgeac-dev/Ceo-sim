@@ -436,8 +436,9 @@ const EVERY_EVENT: Record<string, EventDef> = { ...EVENT_DEFS, ...MORE_EVENTS, .
  * Situations taken out of the deck in the core pass: whatever you chose, they moved neither EPS nor the
  * stock. The debt and pension ones come back with M5, where they will matter.
  * The one-year margin promise at an investor day gave way to the real Investor Day (investorday.ts).
+ * Activists and bids aren't drawn like the rest: they come for a reason, and stay (campaign.ts).
  */
-export const BENCHED = new Set(['pension', 'refinancing', 'taxAudit', 'patentSuit', 'chiefChemist', 'investorDay']);
+export const BENCHED = new Set(['pension', 'refinancing', 'taxAudit', 'patentSuit', 'chiefChemist', 'investorDay', 'activist', 'takeoverRumor']);
 export const DRAWABLE: Record<string, EventDef> = Object.fromEntries(Object.entries(EVERY_EVENT).filter(([k]) => !BENCHED.has(k)));
 export const SITUATION_DEFS: Record<string, EventDef> = { ...EVERY_EVENT, ...CONSEQUENCE_CARDS };
 Object.assign(CONSEQUENCES, MORE_CONSEQUENCES, CALL_CONSEQUENCES, PEOPLE_CONSEQUENCES);

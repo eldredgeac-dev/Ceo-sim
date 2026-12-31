@@ -6,7 +6,8 @@ import { cardView } from '../game/cards';
 import { withLedger } from '../game/ledger';
 import { gaapView, revenueView } from '../game/bridges';
 import { creditMove } from '../engine/street';
-import { activistWeight, investorPressure, momentum, stockCurrency, stockMorale, stockPoaching, stockRecruiting } from '../game/stock';
+import { exposure } from '../game/exposure';
+import { momentum, stockCurrency, stockMorale, stockPoaching, stockRecruiting } from '../game/stock';
 import { valuationView } from '../game/valuation';
 import { revenueBridge } from '../engine/bridge';
 import { playTo } from './play';
@@ -84,8 +85,7 @@ describe('the stock feeds back', () => {
     expect(stockRecruiting(momentum(bad))).toBeLessThan(stockRecruiting(momentum(good)));
     expect(stockPoaching(momentum(bad))).toBeGreaterThan(stockPoaching(momentum(good)));
     expect(stockCurrency(momentum(bad))).toBeGreaterThan(stockCurrency(momentum(good)));
-    expect(investorPressure(bad)).toBeGreaterThan(investorPressure(good));
-    expect(activistWeight(bad)).toBeGreaterThan(activistWeight(good));
+    expect(exposure(bad).score).toBeGreaterThan(exposure(good).score);
   });
 });
 

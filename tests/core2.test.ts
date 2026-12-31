@@ -19,12 +19,12 @@ import {
 import { breathe } from './breathe';
 
 /** A seeded tenure with random choices; returns the session and the cards dealt each quarter. */
-function randomTenure(seed: number): { s: Session; dealt: { kind: string; drawn: boolean }[][] } {
+function randomTenure(seed: number): { s: Session; dealt: { kind: string; drawn: boolean; camp: boolean }[][] } {
   const rng = new Rng(seed * 7 + 1);
   let s = newSession(seed);
-  const dealt: { kind: string; drawn: boolean }[][] = [];
+  const dealt: { kind: string; drawn: boolean; camp: boolean }[][] = [];
   for (let q = 0; q < TENURE_QUARTERS; q++) {
-    dealt.push(s.cards.map((c) => ({ kind: c.kind, drawn: !c.cause })));
+    dealt.push(s.cards.map((c) => ({ kind: c.kind, drawn: !c.cause && !c.camp, camp: !!c.camp })));
     for (const c of s.cards) {
       const ids = [...cardView(s, c).options.map((o) => o.id), 'pass'];
       s = choose(s, c.id, ids[Math.floor(rng.next() * ids.length)]!);
@@ -49,7 +49,7 @@ const wealth = (s: Session) => s.state.tsrUnits * s.state.street.price;
 
 describe('situational deck: variety and caps', () => {
   const games = Array.from({ length: 30 }, (_, i) => randomTenure(100 + i));
-  const situations = (d: { kind: string; drawn: boolean }[]) => d.filter((c) => !isCore(c.kind) && c.kind !== 'earlyWarning'); // a warning comes when it comes, outside the deck's caps
+  const situations = (d: { kind: string; drawn: boolean; camp: boolean }[]) => d.filter((c) => !isCore(c.kind) && c.kind !== 'earlyWarning'); // a warning comes when it comes, outside the deck's caps
 
   it('has about 50 situational cards across 8 balanced categories', () => {
     const kinds = Object.keys(DRAWABLE);
@@ -58,7 +58,8 @@ describe('situational deck: variety and caps', () => {
     for (const k of kinds) byCat[categoryOf(k)!] = (byCat[categoryOf(k)!] ?? 0) + 1;
     expect(Object.keys(byCat)).toHaveLength(8);
     for (const [cat, n] of Object.entries(byCat)) {
-      expect(n).toBeGreaterThanOrEqual(5);
+      // Finance lent two of its cards to campaigns, which come for a reason and are not drawn.
+      expect(n).toBeGreaterThanOrEqual(cat === 'finance' ? 3 : 5);
       // People grew in M3 with reactive cards that only fire on low morale,
       // underwater equity or neglected IT and G&A.
       expect(n).toBeLessThanOrEqual(cat === 'people' ? 13 : 8);
@@ -83,7 +84,7 @@ describe('situational deck: variety and caps', () => {
   it('never deals the same category two quarters running, nor more than 2 in any 6 quarters', () => {
     let checked = 0;
     for (const { dealt } of games) {
-      const cats = dealt.map((cards) => situations(cards).map((c) => ({ cat: categoryOf(c.kind), drawn: c.drawn })));
+      const cats = dealt.map((cards) => situations(cards).filter((c) => !c.camp).map((c) => ({ cat: categoryOf(c.kind), drawn: c.drawn }))); // a campaign runs on its own clock
       cats.forEach((now, q) => {
         for (const c of now) {
           if (!c.drawn) continue;

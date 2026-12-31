@@ -41,7 +41,7 @@ function briefings(seed: number): Session[] {
 describe('1. option order: shuffled, so no fixed position is a strategy', () => {
   const shown = Array.from({ length: 12 }, (_, i) => briefings(300 + i))
     .flat()
-    .flatMap((s) => s.cards.filter((c) => !isCore(c.kind)).map((c) => ({ s, c })));
+    .flatMap((s) => s.cards.filter((c) => !isCore(c.kind) && !c.camp).map((c) => ({ s, c })));
 
   it('shows each situation’s options in a per-card order: the same set, the same every time', () => {
     expect(shown.length).toBeGreaterThan(150);

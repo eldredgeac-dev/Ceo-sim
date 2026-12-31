@@ -21,6 +21,7 @@ import { operateQuarter } from '../engine/accounting';
 import type { Decisions, QuarterRecord } from '../engine/types';
 import { CAP_GROUPS, cardView, categoryOf, isCore, type CardKind } from './cards';
 import type { Category } from './events';
+import { campPick, campPresident } from './campaigncards';
 import { ROLES, ROLE_INFO, TRAITS, firstName, hasTrait, market, normalOf, seat, settleStale, shownOvr, type Exec, type Rec, type Role, type Team, type TeamOrders, type Trait } from './execs';
 import { delegateLaunch } from './launch';
 import { isVenture } from './ventures';
@@ -66,7 +67,7 @@ export function leadRole(kind: string): Role {
 
 /** The exec who reads the hidden risks: the General Counsel on legal cards and deals, else the lead. */
 export function riskRole(kind: string): Role {
-  if (isBid(kind) || categoryOf(kind) === 'legal') return 'gc';
+  if (isBid(kind) || kind === 'activist' || categoryOf(kind) === 'legal') return 'gc';
   return leadRole(kind);
 }
 
@@ -76,7 +77,7 @@ export function secondRole(kind: string, about?: Role): Role {
   // Nobody advises you on their own offer.
   if (about === 'cfo') return 'coo';
   if (lead !== 'cfo') return 'cfo';
-  return isBid(kind) ? 'gc' : 'coo';
+  return isBid(kind) || kind === 'activist' ? 'gc' : 'coo';
 }
 
 // ------------------------------------------------------------------ the error model
@@ -297,10 +298,12 @@ function readOption(s: Session, card: CardState, choice: string, t: Truth, e: Ex
   const o = t.pass;
   const k = skillOf(e);
   const lean = leanOf(e);
-  const z = (m: string) => normalOf(`${s.seed}|${card.id}|${choice}|${e.id}|${m}`);
+  // Part of a fund's plan and all of it are the same plan, so a misreading of one is a misreading of both.
+  const luckOf = card.camp ? 'plan' : choice;
+  const z = (m: string) => normalOf(`${s.seed}|${card.id}|${luckOf}|${e.id}|${m}`);
   const d = effectOf(w, o);
   // The unknown is the same whoever reads the card: a second opinion doesn't remove it.
-  const turn = normalOf(`${s.seed}|${card.id}|${choice}|unknown`);
+  const turn = normalOf(`${s.seed}|${card.id}|${luckOf}|unknown`);
   const floor = { epsY3: 0.004 * Math.abs(o.epsY3), revenueY3: 0.002, valueY3: 0.004, eps: 0.004 * Math.abs(o.eps4), revenue: 0.002, reaction: 0.004, morale: 1, leverage: 0.05 };
   // Trait and agenda: which way this exec's numbers lean on this option.
   const bias = { epsY3: 0, revenueY3: 0, valueY3: 0, eps: 0, revenue: 0, reaction: 0, morale: 0, leverage: 0 };
@@ -415,13 +418,19 @@ export function cardRead(s: Session, cardId: string): CardRead {
   const options = cardView(s, card).options.map((o) => o.id);
   const t = truthOf(s, card, options);
   const riskExec = seat(s, riskRole(card.kind));
-  const read = (e: Exec) => execRead(s, card, options, t, e, riskExec);
+  // A forecast can't see a vote or a price for the company, so on a campaign's cards they weigh those instead.
+  const read = (e: Exec): ExecRead => ({ ...execRead(s, card, options, t, e, riskExec), ...(card.camp ? campPick(s, card, e, options) : {}) });
   const lead = read(seat(s, leadRole(card.kind)));
   const second2 = seat(s, secondRole(card.kind, card.person?.role));
   const best = Object.values(lead.options);
   const bias = biasFlag(lead.exec, { growth: best.some((o) => o.revenue.mid > 0.002), cost: best.some((o) => o.eps.mid > 0 && o.revenue.mid <= 0), stock: best.some((o) => o.reaction.mid > 0.002) });
   const out: CardRead = { bias, situation: !isCore(card.kind), lead, readBy: (role) => read(seat(s, role)), riskExec, riskSeen: seesRisks(riskExec), baseEps4: t.pass.eps4 };
   if (!second2.interim) out.second = read(second2);
+  if (card.camp) {
+    const p = campPresident(s, card.camp);
+    if (p) out.president = read(p);
+    return out;
+  }
   const p = card.unitId && card.kind !== 'raid' ? s.team.presidents?.[card.unitId] : undefined;
   if (p) out.president = read({ ...asExec(p, VIEW[p.style]), track: 'president' });
   return out;
@@ -570,7 +579,8 @@ export function fillSeats(s: Session, o: TeamOrders): TeamOrders['hire'] {
 export function delegate(s: Session): Session {
   const cards = s.cards.map((c) => {
     const r = cardRead(s, c.id);
-    const p = r.president;
+    // A president has a view on an activist or a bid, but it is the CFO's to run.
+    const p = c.camp ? undefined : r.president;
     const team = (p ?? r.lead).autoPick;
     const read = { team, recs: recsOf(r), ...(p ? { gpRec: { id: p.exec.id, choice: p.pick } } : {}) };
     if (c.choice !== null) return { ...c, ...read };

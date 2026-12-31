@@ -4575,3 +4575,98 @@ button.rating.idle {
   font-size: 14px;
   font-weight: 600;
 }
+
+/* ---------- Activists and takeover bids ---------- */
+.exposed {
+  display: grid;
+  gap: 14px;
+  padding: 4px 0 8px;
+}
+.exposed p,
+.camp-strip p,
+.camp-about {
+  margin: 2px 0 0;
+}
+.weak-top,
+.holder-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+}
+.weak-top > span,
+.holder-top > strong:last-child {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+.camp-strip,
+.home-grid > .home-decisions > .camp-strip {
+  padding: 12px 14px;
+}
+.camp-strip {
+  margin: 12px 20px 0;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.camp-strip.late {
+  border: 2px solid var(--amber);
+}
+.impact-row .wraps {
+  white-space: normal;
+  text-align: right;
+}
+.camp-about {
+  padding: 10px 0 2px;
+}
+.camp-leave {
+  margin-top: 14px;
+  padding-inline: 20px;
+}
+.holders {
+  display: grid;
+  gap: 12px;
+  padding: 6px 0 4px;
+}
+.holder-top {
+  font-size: 14px;
+}
+.holder-bar {
+  position: relative;
+  height: 8px;
+  margin: 5px 0 4px;
+  border-radius: 4px;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--loss) 55%, #ffffff);
+}
+.holder-bar i {
+  position: absolute;
+  inset: 0 auto 0 0;
+  background: var(--brand);
+  border-right: 2px solid #ffffff;
+}
+.holder.total {
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+.holder.total .holder-bar {
+  height: 14px;
+}
+.holder-bar.half::after {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 50%;
+  width: 2px;
+  background: var(--ink);
+}
+.card-link .s.loss {
+  color: var(--loss);
+  font-weight: 600;
+}
+[data-testid='recs'] .rec-pick {
+  flex: none;
+}
+.react-part.camp-part:nth-child(n) {
+  grid-column: 1 / -1;
+  padding-top: 16px;
+}

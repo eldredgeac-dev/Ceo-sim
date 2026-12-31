@@ -236,7 +236,7 @@ describe('(4) what an exec says matches what they recommend', () => {
   }, 360_000);
 
   it('and on the cards as dealt over whole tenures', () => {
-    for (const { briefings } of TENURES.slice(0, 6)) for (const s of briefings) for (const c of s.cards) check(s, c);
+    for (const { briefings } of TENURES.slice(0, 6)) for (const s of briefings) for (const c of s.cards) if (!c.camp) check(s, c); // campaigns speak for themselves (campaign.test.ts)
   }, 360_000);
 });
 
@@ -341,10 +341,10 @@ describe('(8) the first briefing', () => {
     let back = 0;
     for (const { briefings } of TENURES)
       for (const s of briefings) {
-        // Only a warning from the board comes first: your job is at stake.
+        // Only a warning from the board, an activist or a bid comes first: your job is at stake.
         const all = briefingNews(s);
         expect(all.length).toBeGreaterThanOrEqual(NEWS_LINES);
-        const news = all[0]!.tag === 'Board' ? all.slice(1) : all;
+        const news = all.filter((n, i) => !(i < 2 && ['Board', 'Activist', 'Takeover'].includes(n.tag)));
         const n = news.filter((x) => x.tag === 'Comes back').length;
         back += n;
         for (let i = 0; i < n; i++) expect(news[i]!.tag).toBe('Comes back');

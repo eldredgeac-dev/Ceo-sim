@@ -2,6 +2,7 @@
  * Decision cards (design doc §3: at most 5 a quarter; M1 deals 3). Each card maps to an engine
  * lever. Standing orders change the autopilot's policy; one-offs change only this quarter.
  */
+import { campApply, campView } from './campaigncards';
 import { earlyWarning } from './surprises';
 import { ownedUnits, unitDef } from './units';
 import { spareCashOf } from './treasury';
@@ -469,7 +470,7 @@ export function cardView(s: Session, c: CardState): CardView {
   if (!isCore(c.kind)) {
     const def = SITUATION_DEFS[c.kind];
     if (!def) throw new Error(`Unknown card ${c.kind}`);
-    const v = def.view(s, c);
+    const v = c.camp ? campView(s, c) : def.view(s, c);
     if (c.cause) v.context = `Comes back from ${quarterLabel(c.cause.quarter)}: “${c.cause.choice}”`;
     v.options = shuffleOptions(s, c, v.options);
     if (!v.suggested) v.suggested = v.options[0]?.id;
@@ -500,7 +501,8 @@ export function applyCardQuarter(fx: Fx, c: CardState): void {
     if (c.choice && c.choice !== 'pass') CARD_DEFS[c.kind].applyQuarter?.(c, c.choice, fx.d, fx.s.state, fx.s);
     return;
   }
-  SITUATION_DEFS[c.kind]!.apply(fx, c, c.choice ?? 'pass');
+  if (c.camp) campApply(fx, c, c.choice ?? 'pass');
+  else SITUATION_DEFS[c.kind]!.apply(fx, c, c.choice ?? 'pass');
 }
 
 /** Quarters a dealt event card sits out before it can come again. */
