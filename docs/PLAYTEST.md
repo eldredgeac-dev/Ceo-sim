@@ -23,7 +23,7 @@ Build 2A (#68) (his brief: make it clear how strategies align and boost each oth
 - [x] No one strategy is best at every company, a mixed plan still works, and old saves keep working.
 - [x] Report how each does by starting company, and whether careful play wins too easily: GAME_DESIGN.md §16.
 
-Build 2B (#PR), his brief:
+Build 2B (#69), his brief:
 
 > Build 2B: more variety, and less obvious right answers. Work from Alex's December 31 notes in docs/PLAYTEST.md.
 > 1. Hide the easy answer: don't show the team's pick up front. Show each leader's view with their reasons and blind spots, and put the team's overall pick behind a tap. Show ranges and what isn't known, not one clear winner.
@@ -40,7 +40,7 @@ Build 2B (#PR), his brief:
 
 Still to build, in later sessions:
 - [ ] Slides: more dynamic, logos of the quarter's hit products, more color, more kinds of charts (tables and graphs, not only waterfalls).
-- [x] (#PR) More variety of choices, and make the right decision less obvious.
+- [x] (#69) More variety of choices, and make the right decision less obvious.
 
 ## 2026-12-31: board-authorized buybacks and a flexible capital plan (build 1B)
 
@@ -83,14 +83,14 @@ Fixed (PR #64):
 
 Still open, worst first (found by Claude, not Alex):
 - [x] A company you wrecked and left counts as a rival. Its rebound inflates your rivals' return: $100 became $1,025 with them in the aggressive career. (PR #65)
-- [x] (#PR) Dull stretches: the results cover gave the same reason, "the recession", 6 quarters running in one career and 7 in another.
-- [x] (#PR) The same few cards keep coming: "Raise Consumer prices?" 7 times in one career, "Cut overhead?" 6 in another, "Resize the Consumer sales team" 5 in the third.
+- [x] (#69) Dull stretches: the results cover gave the same reason, "the recession", 6 quarters running in one career and 7 in another.
+- [x] (#69) The same few cards keep coming: "Raise Consumer prices?" 7 times in one career, "Cut overhead?" 6 in another, "Resize the Consumer sales team" 5 in the third.
 - [ ] "33 smaller causes" and "Choices working on each other" can be among the biggest lines on a slide.
 - [ ] The guidance panel offers "Keep $0.50" and "Raise to $0.55" at 2% odds while the CFO expects a loss.
-- [x] (#PR) Changing jobs forgets which cards you have seen: the same short seller came back 6 quarters later. Investor Day also starts over at each job.
-- [x] (#PR) "X is unhappy. Rivals may call." can repeat 9 quarters in a row.
+- [x] (#69) Changing jobs forgets which cards you have seen: the same short seller came back 6 quarters later. Investor Day also starts over at each job.
+- [x] (#69) "X is unhappy. Rivals may call." can repeat 9 quarters in a row.
 - [ ] A failed venture gets a nearly empty slide.
-- [x] (#PR) An analyst can give a reason that isn't what the firm says it looks at, and two firms can give the same one word for word.
+- [x] (#69) An analyst can give a reason that isn't what the firm says it looks at, and two firms can give the same one word for word.
 
 ## 2026-12-31: closer activist votes
 
