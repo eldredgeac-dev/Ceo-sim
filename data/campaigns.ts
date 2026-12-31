@@ -52,7 +52,7 @@ export const ODDS = {
 /** Where the exposure meter turns: under `some` is Low, from `high` is High. */
 export const BARS = { some: 20, high: 40 };
 
-/** The holders' vote. Leaning points: 0 is an even split, each 10 points moves about a quarter of the votes left to win. */
+/** The holders' vote. Leaning points: 0 is an even split, and near it each 10 points moves about 15% of the votes. */
 export const VOTE = {
   /** Size of each group of holders (they add up to 1), and how much each thing moves it. */
   blocks: [
@@ -62,10 +62,12 @@ export const VOTE = {
     { id: 'fast', label: 'Hedge funds', share: 0.13, base: 11, lag: 34, results: 1.2, board: 0, merit: 12, trust: 0.4 },
     { id: 'own', label: 'Staff and small holders', share: 0.16, base: -13, lag: 16, results: 0.4, board: 0.1, merit: 6, trust: 1 },
   ],
-  /** Leaning points that turn an even split into about 73%. */
-  scale: 12,
+  /** Leaning points that turn an even split into about 73%. Higher keeps votes closer: few are safe or hopeless. */
+  scale: 16,
   /** How far the day itself can move the total, one standard deviation. */
   luck: 0.06,
+  /** The odds a fund you broke your word to takes a deal on the eve of the vote. Anyone else always does. */
+  trustAgain: 0.5,
 };
 
 /** What each way out costs or earns you with the board, in points of confidence. */

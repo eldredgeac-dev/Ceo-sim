@@ -10,7 +10,7 @@ import { withDeck } from '../game/deck';
 import { choose, lengthOf, report, serialize, startNextQuarter, type Session } from '../game/session';
 
 const scenes: Record<string, string> = {};
-const WANT = ['letter', 'press', 'vote', 'promise', 'voted', 'offer', 'final', 'sold'];
+const WANT = ['letter', 'press', 'vote', 'again', 'refused', 'promise', 'voted', 'offer', 'final', 'sold'];
 const keep = (name: string, s: Session) => {
   scenes[name] ??= serialize(s);
 };
@@ -31,6 +31,11 @@ for (let seed = 1; seed <= 60 && WANT.some((w) => !scenes[w]); seed++) {
       if (c.step === 'press') keep('press', s);
       if (c.step === 'vote') {
         keep('vote', s);
+        if (c.broke) {
+          keep('again', s);
+          const no = scenes.refused ? null : answer(s, 'deal');
+          if (no?.campNews?.vote) keep('refused', no);
+        }
         const r = answer(s, 'pass') ?? withDeck(report(s));
         if (r.campNews?.vote) keep('voted', r);
       }
