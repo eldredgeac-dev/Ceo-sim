@@ -1218,7 +1218,7 @@
 }
 .slide summary > span:first-child .cause-label::after,
 .slide summary > span:first-child:not(.earn-text)::after {
-  content: ' ▾';
+  content: '\00a0▾';
 }
 .sum {
   display: flex;

@@ -93,6 +93,6 @@ describe('earnings slides', () => {
     }
     expect(s.decks!.map((d) => d.quarter)).toEqual([0, 1, 2, 3, 4, 5]);
     expect(s.decks!.at(-1)).toEqual(JSON.parse(JSON.stringify(buildDeck(s))));
-    expect(JSON.stringify(s.decks!.at(-1)).length).toBeLessThan(20000);
+    expect(JSON.stringify(s.decks!.at(-1)).length).toBeLessThan(32000);
   });
 });

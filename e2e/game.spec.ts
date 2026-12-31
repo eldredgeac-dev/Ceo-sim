@@ -258,10 +258,10 @@ test('the board warns you, puts you on probation with a number to hit, then fire
 test('the results are slides you can swipe or skip, then one page on how it was taken', async ({ page }) => {
   await start(page);
   await page.getByTestId('close-quarter').click();
-  // Cover, highlights, sales, earnings, one per group, cash, the year.
+  // As many as before; the three groups share one slide, which makes room for the products and the costs.
   const slides = page.getByTestId('slide');
   const ids = await slides.evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset.id));
-  expect(ids).toEqual(['cover', 'highlights', 'sales', 'earnings', 'industrial', 'electronics', 'consumer', 'cash', 'outlook']);
+  expect(ids).toEqual(['cover', 'highlights', 'sales', 'products', 'groups', 'earnings', 'costs', 'cash', 'outlook']);
   const cents = (s: string | null) => Math.round(100 * Number(s!.replace(/[$+]/g, '').replace('−', '-')));
   for (const id of ids) {
     const slide = page.locator(`[data-testid=slide][data-id=${id}]`);

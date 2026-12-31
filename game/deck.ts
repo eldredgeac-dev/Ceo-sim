@@ -17,6 +17,7 @@ import { askText } from './campaigncards';
 import { marginGap, stockGap } from './exposure';
 import { strategyEffect } from './results';
 import type { Session } from './session';
+import { deckShow, type DeckShow } from './show';
 import { ownedUnits, unitDef } from './units';
 import { ventureMoments, type VentureMoment } from './venture-news';
 import { KIND_LABEL, companyVolumeCauses, leadCause, topVolumeCause, volumeCauses, type VolumeCause } from './volume';
@@ -49,7 +50,7 @@ function epsCause(s: Session, up: boolean): string {
   let other: string | undefined;
   run.forEach((texts, i) => (other = i ? texts.slice(1).find((t) => t !== other) : undefined));
   const lead = up ? 'led by' : 'driven by';
-  if (other) return `${lead} ${other} on top of ${top}`;
+  if (other) return `${lead} ${top} and ${other}`;
   return run.length === 1 ? `${lead} ${top}` : run.length === 2 ? `still ${lead} ${top}` : `${lead} ${top} for the ${ordinal(run.length)} quarter running`;
 }
 const ordinal = (n: number) => `${n}${n % 100 > 10 && n % 100 < 14 ? 'th' : (['th', 'st', 'nd', 'rd'][n % 10] ?? 'th')}`;
@@ -128,6 +129,8 @@ export interface GuideTrack {
   done: boolean;
   /** The year so far, as a share of the guide. */
   share: number;
+  /** Where the year would be by now if it goes like last year, as a share of the guide. */
+  pace?: number;
   /** Each quarter of the year so far, as a share of the guide. A losing quarter has none. */
   quarters: { label: string; eps: string; share: number; lost: boolean }[];
   /** Whether the rest of the year is likely to get there. Empty when `text` says how the year ended. */
@@ -166,7 +169,8 @@ function guideTrack(s: Session): GuideTrack | null {
       : need <= 0
         ? ['Already there.', `${left} quarter${left > 1 ? 's' : ''} still to go.`, 'gain']
         : need <= likely ? ['On track.', ahead, 'gain'] : ['Behind.', ahead, 'loss'];
-  return { guide: dollars(guide), soFar: dollars(done), done: left === 0, share: Math.max(0, done) / Math.max(guide, done, 0.01), quarters: shown.map((x, i) => ({ label: quarterShort(i), eps: dollars(x), share: Math.max(0, x) / Math.max(guide, done, 0.01), lost: x < -0.005 })), verdict, text, tone };
+  const pace = left && lastSoFar > 0 && before > 0 ? lastSoFar / (lastSoFar + before) : undefined;
+  return { ...(pace !== undefined ? { pace } : {}), guide: dollars(guide), soFar: dollars(done), done: left === 0, share: Math.max(0, done) / Math.max(guide, done, 0.01), quarters: shown.map((x, i) => ({ label: quarterShort(i), eps: dollars(x), share: Math.max(0, x) / Math.max(guide, done, 0.01), lost: x < -0.005 })), verdict, text, tone };
 }
 
 export function highlightsSlide(s: Session): Highlights {
@@ -214,17 +218,29 @@ export interface UnitSlide {
   causes: CauseRow[];
   rest: CauseRow[];
   restValue: number;
+  /** What the rest is, by its biggest name (missing in older decks). */
+  restLabel?: string;
   volume: number;
   /** Volume, price and deals, and the change in sales they add up to, $M. */
   bridge: { label: string; value: number }[];
   change: number;
   /** Why the margin moved, in points: the biggest causes, then the rest in one line. They add up to `total`. */
-  margin: { text: string; total: number; causes: { text: string; note?: string; value: number }[]; more: number; rest: number } | null;
+  margin: { text: string; total: number; causes: { text: string; note?: string; value: number }[]; more: number; rest: number; restLabel?: string } | null;
   /** Where the group sells: its share of sales by end market, and how much each whole market grew in a year. */
   markets: { id: string; name: string; share: string; growth: string; tone: Tone }[];
 }
 const SHOWN = 3;
 const MARGIN_SHOWN = 3;
+
+/** "Better morale and 4 smaller causes": the biggest by name, never only a count. */
+const andMore = (first: string, n: number, what = 'cause') => (n > 1 ? `${n} smaller ${what}s, led by ${first}` : first);
+/** How many of a list to name: at least `n`, and more until what is left is smaller than the last one named. */
+function enough(values: number[], n: number, most = n + 7): number {
+  if (values.length <= n + 1) return values.length;
+  let k = n;
+  while (k < Math.min(most, values.length) && Math.abs(values.slice(k).reduce((a, x) => a + x, 0)) > Math.abs(values[k - 1]!)) k++;
+  return k;
+}
 
 /** "The question: what you chose" on two lines. */
 const titled = (t: string) => {
@@ -235,9 +251,9 @@ const titled = (t: string) => {
 function marginNote(all: MarginCause[], op: number, unit: string, boss?: string): UnitSlide['margin'] {
   const shown = roundToSum(all.map((c) => c.points), op, 0.001);
   const rows = all.map((c, i) => ({ ...(c.id === 'by:posture' && boss ? { text: `How ${boss} runs it` } : titled(c.text[0]!.toUpperCase() + c.text.slice(1).replace(`: ${unit}`, ''))), value: shown[i]! })).filter((r) => Math.abs(r.value) > 1e-6);
-  const causes = rows.length <= MARGIN_SHOWN + 1 ? rows : rows.slice(0, MARGIN_SHOWN);
+  const causes = rows.slice(0, enough(rows.map((r) => r.value), MARGIN_SHOWN));
   const rest = rows.slice(causes.length);
-  return { text: Math.abs(op) < 0.0005 ? 'Margin held' : `Margin ${op > 0 ? 'rose' : 'fell'} ${ptsDelta(Math.abs(op)).slice(1)}`, total: op, causes, more: rest.length, rest: rest.reduce((a, r) => a + r.value, 0) };
+  return { text: Math.abs(op) < 0.0005 ? 'Margin held' : `Margin ${op > 0 ? 'rose' : 'fell'} ${ptsDelta(Math.abs(op)).slice(1)}`, total: op, causes, more: rest.length, rest: rest.reduce((a, r) => a + r.value, 0), ...(rest.length ? { restLabel: andMore(rest[0]!.text, rest.length) } : {}) };
 }
 
 export function unitSlide(s: Session, id: string): UnitSlide | null {
@@ -251,7 +267,7 @@ export function unitSlide(s: Session, id: string): UnitSlide | null {
   const all = volumeCauses(s, a, b);
   const shown = roundToSum(all.map((c) => c.value), row.volume, 1);
   const rows: CauseRow[] = all.map((c, i) => ({ id: c.id, label: titled(c.label).text, kind: KIND_LABEL[c.kind], value: shown[i]!, text: moneyDelta(shown[i]!), ...(c.note ? { note: c.note } : titled(c.label).note ? { note: titled(c.label).note } : {}) })).filter((r) => r.value !== 0);
-  const causes = rows.length <= SHOWN + 1 ? rows : rows.slice(0, SHOWN);
+  const causes = rows.slice(0, enough(rows.map((r) => r.value), SHOWN));
   const rest = rows.slice(causes.length);
   const m = (u: typeof a) => u.ebit / u.revenue;
   const op = Math.round(1000 * m(b)) / 1000 - Math.round(1000 * m(a)) / 1000;
@@ -275,6 +291,7 @@ export function unitSlide(s: Session, id: string): UnitSlide | null {
     causes,
     rest,
     restValue: rest.reduce((x, r) => x + r.value, 0),
+    ...(rest.length ? { restLabel: andMore(cap(rest[0]!.label), rest.length) } : {}),
     volume: row.volume,
     bridge: [{ label: 'Volume', value: row.volume }, { label: 'Price', value: row.price }, ...(row.acquisitions ? [{ label: 'Deals', value: row.acquisitions }] : [])],
     change: row.total,
@@ -325,7 +342,7 @@ export function salesSlide(s: Session): SalesSlide {
   const sum = (k: 'volume' | 'price' | 'acquisitions') => v.table.reduce((a, r) => a + r[k], 0);
   const [volume, price, deals] = [sum('volume'), sum('price'), sum('acquisitions')];
   const opened = v.table.filter((r) => (from.units.find((u) => u.id === r.id)?.revenue ?? 0) <= 0 && r.volume > 0);
-  const volumeNotes = notesTo(volume, [...opened.map((r) => ({ text: `${unitDef(r.id)!.name} opened`, x: r.volume })), ...companyVolumeCauses(s, from, to).map((c) => ({ text: titled(c.label).text, x: c.value }))], (n) => `${n} smaller cause${n === 1 ? '' : 's'}`);
+  const volumeNotes = notesTo(volume, [...opened.map((r) => ({ text: `${unitDef(r.id)!.name} opened`, x: r.volume })), ...companyVolumeCauses(s, from, to).map((c) => ({ text: titled(c.label).text, x: c.value }))], () => 'Everything smaller');
   // Your price choices, where they moved a price; otherwise what each group's prices did.
   const calls = s.ledger ? changeParts(s, q - 4, q).filter((p) => p.kind === 'choice').map((p) => ({ text: p.label.replace('?: ', ': '), x: dollarsOf(p.effect, 'priceRevenue') })).filter((p) => Math.abs(p.x) >= 1).sort((a, b) => Math.abs(b.x) - Math.abs(a.x)) : [];
   const byGroup = v.table.filter((r) => r.price).sort((a, b) => Math.abs(b.price) - Math.abs(a.price)).map((r) => ({ text: `${unitDef(r.id)!.name} prices`, x: r.price }));
@@ -380,6 +397,7 @@ export interface EarningsSlide {
   fit?: { title: string; text: string; eps: number; sales: string; good: boolean; flat?: boolean };
 }
 const EARN_SHOWN = 4;
+const OVERLAP = 'Where your choices overlap';
 
 /** Adjusted EPS and operating margin against last year, split by what you chose and what you didn't. Both columns add up. */
 export function earningsSlide(s: Session): EarningsSlide | null {
@@ -388,7 +406,11 @@ export function earningsSlide(s: Session): EarningsSlide | null {
   const { from, to } = bridgeEnds(s, 'year');
   const eps: [number, number] = [cents(from.adjustedEps), cents(to.adjustedEps)];
   const m: [number, number] = [Math.round(1000 * margin(from)) / 1000, Math.round(1000 * margin(to)) / 1000];
-  const rows = choiceRows(changeParts(s, q - 4, q), cents(eps[1] - eps[0]), 0.01, 1, EARN_SHOWN);
+  const cut = (n: number) => choiceRows(changeParts(s, q - 4, q), cents(eps[1] - eps[0]), 0.01, 1, n);
+  // Name more of them until the small ones together are smaller than the smallest one named.
+  const tooBig = (rs: ChoiceRow[]) => Math.abs(rs.find((r) => r.kind === 'smaller')?.value ?? 0) > Math.min(...rs.filter((r) => r.kind === 'choice').map((r) => Math.abs(r.value)));
+  let rows = cut(EARN_SHOWN);
+  for (let n = EARN_SHOWN + 1; n <= EARN_SHOWN + 1 && tooBig(rows); n++) rows = cut(n);
   // A part's margin points: the profit it added, less what its sales would have earned at last year's margin.
   const pts = (e: Effect) => (dollarsOf(e, 'operatingProfit') - margin(from) * dollarsOf(e, 'revenue')) / to.revenue;
   // Overlap too small for a bar of its own still has a margin: it goes with the smaller choices, or the market.
@@ -407,13 +429,18 @@ export function earningsSlide(s: Session): EarningsSlide | null {
     if (r.kind === 'choice') return { ...base, tag: r.by ? `${r.by}’s call` : 'Your call', label: t.text, ...('note' in t && t.note ? { note: r.by ? t.note.replace('You chose: ', 'Chose: ') : t.note } : {}) };
     if (r.kind === 'market') return { ...base, tag: 'Not you', label: 'Your markets and the economy' };
     if (r.kind === 'luck') return { ...base, tag: 'Not you', label: 'Luck in orders and costs' };
-    if (r.kind === 'overlap') return { ...base, tag: 'Your calls', label: 'Choices working on each other' };
+    if (r.kind === 'overlap') return { ...base, tag: 'Your calls', label: OVERLAP, note: r.value > 0 ? 'Together they did more than each would alone.' : 'Two choices can win the same gain. It counts once.' };
     const inside = r.inside ?? [];
     const im = roundToSum([...inside.map((x) => pts(x.effect)), missing], mg, 0.001);
     const seen = inside.map((x, i) => row(x, im[i]!)).filter((x) => x.eps || Math.abs(x.margin) > 1e-6);
-    return { ...base, tag: 'Your calls', label: seen.length ? `${seen.length} smaller choice${seen.length === 1 ? '' : 's'}` : cap(r.label), inside: [...seen, ...(im.at(-1) ? [{ id: 'overlap', kind: 'overlap' as const, tag: 'Your calls', label: 'Choices working on each other', eps: 0, margin: im.at(-1)! }] : [])] };
+    return { ...base, tag: 'Your calls', label: seen.length ? andMore(seen[0]!.label, seen.length, 'choice') : cap(r.label), inside: [...seen, ...(im.at(-1) ? [{ id: 'overlap', kind: 'overlap' as const, tag: 'Your calls', label: OVERLAP, eps: 0, margin: im.at(-1)! }] : [])] };
   };
-  const out = rows.map((r, i) => row(r, shown[i]!));
+  let out = rows.map((r, i) => row(r, shown[i]!));
+  // A small overlap goes with the smaller choices. Only one as big as a choice gets a line.
+  const [over, small] = [out.find((r) => r.kind === 'overlap'), out.find((r) => r.kind === 'smaller')];
+  if (over && small?.inside && Math.abs(over.eps) < Math.max(...out.filter((r) => r.kind === 'choice').map((r) => Math.abs(r.eps)))) {
+    out = out.filter((r) => r !== over).map((r) => (r === small ? { ...r, eps: cents(r.eps + over.eps), margin: r.margin + over.margin, inside: [...r.inside!.filter((x) => x.id !== 'overlap'), { ...over, margin: over.margin + (r.inside!.find((x) => x.id === 'overlap')?.margin ?? 0) }] } : r));
+  }
   const yours = cents(out.filter((r) => ['choice', 'smaller', 'overlap'].includes(r.kind)).reduce((a, r) => a + r.eps, 0));
   const rest = cents(eps[1] - eps[0] - yours);
   const side = (x: number, up: string, down: string) => `${x > 0 ? up : down} ${dollars(Math.abs(x))}`;
@@ -523,6 +550,8 @@ export interface DeckData {
   news: VentureMoment[];
   cash: CashSlide;
   outlook: OutlookSlide;
+  /** What the livelier slides draw (show.ts). Missing in decks from before them, which keep the look they had. */
+  show?: DeckShow;
 }
 
 /** The slides for the quarter just reported. */
@@ -577,7 +606,7 @@ export function campaignSlide(s: Session): CampaignSlide | null {
 export function buildDeck(s: Session): DeckData {
   const { name, ticker } = s.state.config;
   const camp = campaignSlide(s);
-  return {
+  const d: DeckData = {
     ...(camp ? { campaign: camp } : {}),
     company: { name, ticker },
     quarter: s.quarter - 1,
@@ -590,6 +619,7 @@ export function buildDeck(s: Session): DeckData {
     cash: cashSlide(s),
     outlook: outlookSlide(s),
   };
+  return { ...d, show: deckShow(s, d) };
 }
 
 /** Keep this quarter's slides, so they can be opened again. */

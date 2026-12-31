@@ -1,0 +1,1002 @@
+/* The livelier earnings slides (screens/Show.tsx). Color comes from the company (brand.tsx, vivid). */
+.lively {
+  --band: linear-gradient(115deg, var(--v-from), var(--v-to));
+  background: var(--b-page);
+}
+.lively.mood-miss {
+  --band: linear-gradient(115deg, #14161f, var(--v-from) 80%);
+}
+.deck.lively header.header-dark {
+  background: var(--v-from);
+}
+.deck.lively.mood-miss header.header-dark {
+  background: #14161f;
+}
+.deck.lively header.header-dark button {
+  color: #fff;
+}
+.lively footer .next {
+  background: var(--v-to);
+}
+.lively.mood-miss footer .next {
+  background: var(--v-from);
+}
+/* The title band, edge to edge, in every company's style. */
+.deck.lively .slide:not(.is-cover) {
+  padding-top: 0;
+}
+.deck.lively .slide-name,
+.deck.lively .slide:not(.is-cover) > h1 {
+  --edge: max(20px, calc(50vw - 460px));
+  margin-inline: calc(-1 * var(--edge));
+  padding-inline: var(--edge);
+  color: #fff;
+  background: var(--band) fixed;
+}
+.deck.lively .mc h1 {
+  margin-inline: 0;
+  padding: 0;
+  background: none;
+}
+.deck.lively .slide-name {
+  border: 0;
+  margin-block: 0;
+  padding-block: 8px 0;
+  font-size: 12.5px;
+  font-style: normal;
+}
+.deck.lively .slide-name span {
+  color: rgb(255 255 255 / 0.82);
+}
+.deck.lively .slide:not(.is-cover) > h1 {
+  margin-block: -1px 14px;
+  padding-block: 6px 15px;
+  font-size: 23px;
+  border-bottom: 5px solid var(--v-hot);
+}
+.lively .card {
+  background: #fff;
+  border-radius: 14px;
+  padding: 12px 14px;
+  border: 1px solid var(--b-line);
+}
+.lively.style-letter .card,
+.lively.style-industrial .card,
+.lively.style-holding .card {
+  border-radius: 6px;
+}
+.lively .card svg {
+  display: block;
+  width: 100%;
+}
+.lively .card svg.p-logo,
+.lively .card svg.pic {
+  display: inline-block;
+  width: auto;
+}
+.lively .chart-name {
+  font-size: 13.5px;
+  font-weight: 700;
+  margin: 0 0 8px;
+}
+.lively svg text {
+  font-family: var(--sans);
+  font-size: 12px;
+  fill: #3b3f4c;
+}
+.lively svg .tick,
+.lively svg .axis-name {
+  fill: var(--muted);
+}
+.lively svg .axis {
+  stroke: #c9ccd4;
+}
+.lively svg .grid {
+  stroke: #e8eaee;
+}
+.lively svg .zero {
+  stroke: #9a9dab;
+  stroke-width: 1.5;
+}
+.lively .dot {
+  display: inline-block;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  margin-right: 8px;
+  flex: none;
+}
+.lively .pic {
+  color: var(--v-to);
+  flex: none;
+}
+
+/* Cover */
+.deck.lively.on-cover,
+.deck.lively .is-cover {
+  background: linear-gradient(165deg, var(--v-from) 0%, var(--v-to) 100%);
+  color: #fff;
+}
+.deck.lively.mood-miss.on-cover,
+.deck.lively.mood-miss .is-cover {
+  background: linear-gradient(170deg, #14161f 0%, var(--v-from) 90%);
+}
+.deck.lively.on-cover header.header-dark {
+  background: none;
+}
+.deck.lively .is-cover,
+.deck.lively.on-cover header {
+  background: none;
+}
+.deck.lively.on-cover footer,
+.deck.lively.on-cover footer button:not(.next) {
+  color: #fff;
+  border-color: rgb(255 255 255 / 0.22);
+}
+.deck.lively.on-cover footer .next {
+  background: var(--v-hot);
+  color: #14161f;
+}
+.lively .is-cover {
+  padding-block: 0;
+}
+.mc {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+  gap: 14px;
+  padding: 10px 0 18px;
+}
+.mc > :not(.scene) {
+  position: relative;
+}
+.deck.lively .is-cover {
+  overflow-x: clip;
+}
+.mc {
+  overflow: visible;
+}
+.mc .scene {
+  overflow: visible;
+  position: absolute;
+  left: 50%;
+  translate: -50%;
+  top: 12%;
+  width: 100vw;
+  height: 66%;
+}
+.mc-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.mc-mid {
+  flex: 1;
+  min-height: 300px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding-top: 26px;
+}
+.mc-tag {
+  background: var(--v-hot);
+  color: #14161f;
+  font-weight: 800;
+  font-size: 14px;
+  padding: 5px 13px;
+  border-radius: 99px;
+}
+.mc-eps span {
+  display: block;
+  margin-top: 16px;
+  font-size: 15px;
+  font-weight: 600;
+}
+.mc-eps strong {
+  display: block;
+  font-size: 96px;
+  line-height: 1;
+  font-weight: 800;
+  letter-spacing: -0.04em;
+}
+.mc-launch {
+  align-self: center;
+  margin: auto;
+  text-align: center;
+}
+.mc-launch strong {
+  display: block;
+  font-size: 44px;
+  line-height: 1.1;
+  margin-top: 10px;
+}
+.mc-launch > span {
+  font-size: 17px;
+}
+.mc-foot p {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+.deck.lively .mc h1 {
+  font-size: 28px;
+  line-height: 1.14;
+  margin: 6px 0 12px;
+  color: #fff;
+}
+.mc-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.mc-chips span {
+  font-size: 13.5px;
+  padding: 6px 11px;
+  border-radius: 8px;
+  background: rgb(0 0 0 / 0.3);
+  border: 1px solid rgb(255 255 255 / 0.28);
+}
+
+/* Trends */
+.lively .two {
+  display: grid;
+  gap: 10px;
+}
+.lively .tr-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.lively .tr-name {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-weight: 700;
+  font-size: 14.5px;
+}
+.lively .big {
+  display: block;
+  font-size: 42px;
+  line-height: 1.02;
+  letter-spacing: -0.03em;
+  font-weight: 800;
+  color: var(--v-from);
+}
+.lively .pill {
+  font-size: 14px;
+  font-weight: 800;
+  padding: 3px 10px;
+  border-radius: 99px;
+  background: #eceef2;
+}
+.lively .pill.gain {
+  background: #dcf3e4;
+}
+.lively .pill.loss {
+  background: #fbe3e0;
+}
+.lively .ln {
+  margin-top: -14px;
+}
+.lively .ln-area {
+  fill: var(--v-to);
+  opacity: 0.12;
+}
+.lively .ln-line {
+  fill: none;
+  stroke: var(--v-to);
+  stroke-width: 3;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.lively .ln-dot {
+  fill: var(--v-to);
+  stroke: #fff;
+  stroke-width: 2;
+}
+.lively .ln-dot.then {
+  fill: #fff;
+  stroke: var(--v-to);
+}
+.lively .star {
+  fill: var(--v-hot);
+  stroke: #fff;
+  stroke-width: 1.5;
+}
+.lively svg .ln-now {
+  stroke: none;
+  font-size: 14px;
+  font-weight: 800;
+  fill: #14161f;
+}
+.lively .tiles {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 10px;
+}
+.lively .tiles > div {
+  background: color-mix(in srgb, var(--v-to) 11%, #fff);
+  border-radius: 12px;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.lively .tiles strong {
+  font-size: 23px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+.lively .tiles span {
+  font-size: 12.5px;
+  line-height: 1.25;
+  color: #4a4e5a;
+}
+.lively .tiles b {
+  font-size: 13px;
+}
+
+/* Products */
+.lively .prods {
+  display: grid;
+  gap: 10px;
+}
+.lively .prod {
+  position: relative;
+  border-left: 6px solid var(--c);
+}
+.lively .prod header {
+  all: unset;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.lively .prod h2 {
+  font-size: 21px;
+  line-height: 1.15;
+  margin: 3px 0 0;
+}
+.lively .prod.lead h2 {
+  font-size: 27px;
+}
+.lively .prod small {
+  font-size: 13px;
+  color: var(--muted);
+}
+.lively .prod-tag {
+  display: inline-block;
+  font-size: 12px;
+  font-weight: 800;
+  padding: 2px 9px;
+  border-radius: 99px;
+  background: color-mix(in srgb, var(--c) 18%, #fff);
+  color: #22252f;
+}
+.lively .prod.launch .prod-tag {
+  background: var(--v-hot);
+}
+.lively .prod.flop {
+  border-left-color: var(--loss);
+  background: #fdf5f4;
+}
+.lively .prod.flop .prod-tag {
+  background: var(--loss);
+  color: #fff;
+}
+.lively .prod-num {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin: 8px 0 0;
+  font-size: 13.5px;
+  line-height: 1.3;
+}
+.lively .prod-num strong {
+  font-size: 28px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  flex: none;
+}
+.lively .prod.lead .prod-num strong {
+  font-size: 42px;
+  line-height: 1.05;
+}
+.lively .prod-line {
+  margin: 6px 0 0;
+  font-size: 14px;
+  line-height: 1.4;
+}
+.lively .prod-steps {
+  list-style: none;
+  margin: 12px 0 8px;
+  padding: 0;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+}
+.lively .prod-steps li {
+  position: relative;
+  font-size: 12.5px;
+  line-height: 1.25;
+  text-align: center;
+  padding: 0 4px;
+}
+.lively .prod-steps li + li::before {
+  content: '';
+  position: absolute;
+  top: 12px;
+  right: calc(50% + 15px);
+  left: calc(-50% + 15px);
+  height: 3px;
+  background: var(--c);
+}
+.lively .prod-steps i {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  margin: 0 auto 5px;
+  border-radius: 50%;
+  font-style: normal;
+  font-weight: 800;
+  color: #fff;
+  background: var(--c);
+}
+.lively .prod-steps .failed i {
+  background: var(--loss);
+}
+.lively .prod-steps .never {
+  color: var(--muted);
+}
+.lively .prod-steps .never i {
+  background: #fff;
+  border: 2px dashed #a9adb8;
+}
+.lively .prod-steps li.never::before {
+  background: #d3d6dd;
+}
+
+.lively .prod-line-chart {
+  margin: 8px 0 0;
+}
+.lively .prod-line-chart figcaption {
+  font-size: 12.5px;
+  color: var(--muted);
+}
+.lively .prod .ln {
+  margin-top: -6px;
+}
+.lively .prod :is(.ln-line, .ln-dot.then) {
+  stroke: var(--c);
+}
+.lively .prod :is(.ln-area, .ln-dot:not(.then)) {
+  fill: var(--c);
+}
+
+/* Tables */
+.lively .tidy {
+  width: 100%;
+  border-collapse: collapse;
+  background: #fff;
+  border-radius: 12px;
+  overflow: hidden;
+  font-variant-numeric: lining-nums tabular-nums;
+}
+.lively .tidy th {
+  font-size: 12.5px;
+  font-weight: 700;
+  text-align: right;
+  padding: 8px 10px;
+  color: #fff;
+  background: var(--v-from);
+}
+.lively .tidy td {
+  font-size: 15px;
+  text-align: right;
+  padding: 9px 10px;
+  border-bottom: 1px solid var(--b-line);
+}
+.lively .tidy :is(th, td):first-child {
+  white-space: nowrap;
+  text-align: left;
+}
+.lively .tidy .sum-row td {
+  font-weight: 800;
+  background: color-mix(in srgb, var(--v-hot) 20%, #fff);
+}
+
+/* Sales mix */
+.lively .donut {
+  display: block;
+  width: min(100%, 230px);
+  margin: 0 auto 12px;
+}
+.lively .donut .arc text {
+  fill: #fff;
+  font-weight: 800;
+  font-size: 15px;
+}
+.lively .donut .donut-total {
+  font-size: 29px;
+  font-weight: 800;
+  fill: #14161f;
+}
+.lively .why {
+  margin-top: 12px;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+.lively .why p {
+  margin: 0;
+  background: #fff;
+  border-radius: 12px;
+  padding: 9px 12px;
+  border: 1px solid var(--b-line);
+  font-size: 13px;
+}
+.lively .why strong {
+  display: block;
+  font-size: 22px;
+}
+.lively .why small {
+  font-size: 12.5px;
+  line-height: 1.25;
+  display: block;
+  color: #4a4e5a;
+}
+
+/* Groups */
+.lively .bub .grow-zone {
+  fill: var(--v-to);
+  opacity: 0.06;
+}
+.lively .bubble {
+  stroke: #fff;
+  stroke-width: 2;
+}
+.lively svg .bub-name,
+.lively svg .ln-then {
+  paint-order: stroke;
+  stroke: #fff;
+  stroke-width: 3px;
+}
+.lively svg .bub-name {
+  font-weight: 800;
+  font-size: 13.5px;
+  fill: #14161f;
+  paint-order: stroke;
+  stroke: #fff;
+  stroke-width: 3px;
+}
+.lively .key {
+  margin: 2px 0 0;
+  font-size: 12.5px;
+  color: var(--muted);
+}
+.lively .folds {
+  margin-top: 10px;
+}
+.lively .fold-head,
+.deck.lively .unit-fold > summary {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 66px 66px;
+  align-items: center;
+  text-align: right;
+}
+.lively .fold-head {
+  font-size: 12.5px;
+  color: var(--muted);
+  padding: 0 12px 4px;
+}
+.lively .fold-head span:first-child {
+  text-align: left;
+}
+.lively .unit-fold {
+  background: #fff;
+  border: 1px solid var(--b-line);
+  border-radius: 10px;
+  margin-bottom: 6px;
+  padding: 0 12px;
+}
+.deck.lively .unit-fold > summary {
+  color: #1b1d26;
+  font-size: 15.5px;
+  border: 0;
+}
+.lively .uf-name {
+  display: flex;
+  align-items: center;
+  font-weight: 700;
+  text-align: left;
+}
+.lively .uf-title {
+  margin: 0 0 8px;
+  font-size: 14.5px;
+}
+.lively .unit-fold .split {
+  display: block;
+}
+
+/* Costs: the costs in one hue, what is left in the bright one. */
+.lively .c-operating {
+  fill: var(--v-hot);
+  background: var(--v-hot);
+}
+.lively .c-cogs {
+  fill: var(--v-from);
+  background: var(--v-from);
+}
+.lively .c-sga {
+  fill: color-mix(in srgb, var(--v-to) 88%, #fff);
+  background: color-mix(in srgb, var(--v-to) 88%, #fff);
+}
+.lively .c-rd {
+  fill: color-mix(in srgb, var(--v-to) 52%, #fff);
+  background: color-mix(in srgb, var(--v-to) 52%, #fff);
+}
+.lively .c-depreciation {
+  fill: #b9bdc8;
+  background: #b9bdc8;
+}
+.lively .stack g:not(.now) > .rise {
+  opacity: 0.62;
+}
+.lively svg .kept {
+  font-weight: 800;
+  font-size: 13.5px;
+  fill: #14161f;
+}
+.lively .chart-name span {
+  font-weight: 400;
+  white-space: nowrap;
+}
+.lively svg .on-hot {
+  font-weight: 800;
+  fill: #14161f;
+}
+.lively svg .hot {
+  font-weight: 800;
+  fill: var(--v-hot);
+}
+.lively .donut .arc .dark {
+  fill: #14161f;
+}
+.lively svg .on-dark {
+  font-weight: 700;
+  fill: #fff;
+}
+.lively svg .now .tick {
+  fill: #14161f;
+  font-weight: 800;
+}
+.lively .split > .tidy {
+  margin-top: 10px;
+}
+
+/* Strategy */
+.lively .cols .pos {
+  fill: color-mix(in srgb, var(--v-to) 45%, #fff);
+}
+.lively .cols .now .pos {
+  fill: var(--v-to);
+}
+.lively .cols .neg {
+  fill: var(--loss);
+}
+.lively .cols .val {
+  font-weight: 700;
+}
+.lively .cols .tick {
+  font-size: 11.5px;
+}
+.lively .with-pic {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.lively .meter-card {
+  margin-top: 10px;
+}
+.lively .meter-top {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0;
+  font-size: 14.5px;
+}
+.lively .meter-top span {
+  color: var(--muted);
+}
+.lively .meter {
+  position: relative;
+  height: 20px;
+  border-radius: 99px;
+  background: color-mix(in srgb, var(--v-to) 16%, #fff);
+  margin: 8px 0 10px;
+}
+.lively .meter i {
+  display: block;
+  height: 100%;
+  border-radius: 99px;
+  background: linear-gradient(90deg, var(--v-to), var(--v-hot));
+}
+.lively .meter u {
+  position: absolute;
+  top: -4px;
+  bottom: -4px;
+  width: 3px;
+  background: #14161f;
+}
+.lively .meter-card dl {
+  margin: 0;
+  display: grid;
+  gap: 5px;
+  font-size: 14px;
+}
+.lively .meter-card dl div {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+}
+.lively .meter-card dt {
+  font-weight: 700;
+  white-space: nowrap;
+}
+.lively .meter-card dd {
+  margin: 0;
+  text-align: right;
+}
+
+/* The one waterfall, with room for its bars */
+.deck.lively .earn-row {
+  grid-template-columns: minmax(0, 1fr) 46px 48px 52px;
+  padding-block: 5px;
+}
+.lively .earn .step {
+  height: 22px;
+  background: color-mix(in srgb, var(--v-to) 6%, #fff);
+}
+.lively .earn .earn-row .cause-label {
+  font-size: 14px;
+  line-height: 1.25;
+}
+.lively .unit-fold summary > .uf-name::after {
+  margin-left: 6px;
+}
+/* A cash table: the bar on top is the picture. */
+.lively .cash-bar {
+  display: none;
+}
+.lively .cash-stack ~ ul li > span:first-child {
+  position: relative;
+  padding-left: 20px;
+}
+.lively .cash-stack ~ ul li > span:first-child::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 4px;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: var(--seg);
+}
+.lively .seg-0 { --seg: var(--v-from); }
+.lively .seg-1 { --seg: var(--v-to); }
+.lively .seg-2 { --seg: var(--v-hot); }
+.lively .seg-3 { --seg: #8c95a6; }
+.lively .seg-4 { --seg: color-mix(in srgb, var(--v-to) 45%, #fff); }
+.lively .cash-stack [class^='seg'] {
+  background: var(--seg);
+}
+
+/* Gauge */
+.lively .gauge {
+  font-size: 14px;
+  line-height: 1.4;
+  margin-top: 12px;
+}
+.lively .gauge svg {
+  max-width: 250px;
+  margin: 0 auto;
+}
+.lively .g-track,
+.lively .g-fill {
+  fill: none;
+  stroke-width: 28;
+}
+.lively .g-track {
+  stroke: color-mix(in srgb, var(--v-to) 15%, #fff);
+}
+.lively .g-fill {
+  stroke: var(--v-to);
+}
+.lively .g-pace {
+  stroke: #14161f;
+  stroke-width: 4;
+}
+.lively svg .g-num {
+  font-size: 42px;
+  font-weight: 800;
+  fill: #14161f;
+}
+.lively svg .g-of {
+  font-size: 13.5px;
+}
+.lively svg .g-end {
+  font-weight: 800;
+  font-size: 14px;
+}
+.lively .gauge p:last-child {
+  margin: 8px 0 0;
+}
+
+/* The slides that stay as they were get the new colors. */
+.lively .earn,
+.lively [data-testid='deck-goals'],
+.lively .cash-side {
+  background: #fff;
+  border: 1px solid var(--b-line);
+  border-radius: 12px;
+  padding: 10px 12px;
+}
+.lively .step i {
+  border-radius: 3px;
+}
+.lively .cash-stack {
+  height: 26px;
+  border-radius: 6px;
+}
+@media (max-width: 639.98px) {
+  .lively .earn .earn-text small {
+    display: none;
+  }
+}
+
+@media (min-width: 640px) {
+  .deck.lively .earn-row {
+    grid-template-columns: minmax(0, 1fr) 240px 70px 80px;
+  }
+  .deck.lively .slide-name,
+  .deck.lively .slide:not(.is-cover) > h1 {
+    --edge: max(32px, calc(50vw - 460px));
+  }
+  .deck.lively .slide:not(.is-cover) > h1 {
+    font-size: 30px;
+    margin-bottom: 20px;
+  }
+  .lively .two {
+    grid-template-columns: 1fr 1fr;
+  }
+  .lively .split {
+    gap: 16px;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+  .lively .tidy :is(th, td) {
+    padding: 15px 7px;
+    font-size: 14.5px;
+  }
+  /* The open phone has room: bigger text, and cards side by side end level. */
+  .deck.lively .slide:is([data-id='products'], [data-id='outlook'], [data-id='campaign'], [data-id='cash'], [data-id='strategy'], [data-id='groups']) > :not(.slide-name, h1) {
+    zoom: 1.15;
+  }
+  .lively :is(.split, .two, .prods.n2) {
+    align-items: stretch;
+  }
+  .lively .split > :is(.tidy, .donut, .cash-side, .card) {
+    align-self: start;
+  }
+  .lively .unit-fold summary {
+    padding-block: 18px;
+  }
+  .lively .scene .fall {
+    transform: translateY(174px) scaleY(0.55);
+  }
+  .lively .big {
+    font-size: 54px;
+  }
+  .lively .tiles > div {
+    padding: 14px;
+  }
+  .lively .tiles strong {
+    font-size: 28px;
+  }
+  .lively .tiles.strat {
+    margin-top: 0;
+  }
+  .lively .tiles.strat > div {
+    padding: 12px 10px;
+  }
+  .lively .tiles.strat strong {
+    font-size: 20px;
+  }
+  .lively .prods.n2 {
+    grid-template-columns: 1fr 1fr;
+  }
+  .lively .prods.n2 .prod-num {
+    flex-wrap: wrap;
+  }
+  .lively .folds,
+  .lively .gauge,
+  .lively .split > .tidy {
+    margin-top: 0;
+  }
+  .lively .donut {
+    width: 100%;
+    max-width: 330px;
+  }
+  .lively .prods.n3 {
+    grid-template-columns: 1fr 1fr;
+  }
+  .lively .prods.n3 .lead {
+    grid-column: 1 / -1;
+  }
+  .mc-eps strong {
+    font-size: 150px;
+  }
+  .deck.lively .mc h1 {
+    font-size: 40px;
+  }
+  .mc-launch strong {
+    font-size: 60px;
+  }
+}
+
+/* Charts come in once, the first time a slide is up. Nothing moves for someone who asked for less motion. */
+@media (prefers-reduced-motion: no-preference) {
+  .lively .slide:not(.seen) :is(.draw, .rise, .bubble, .arc, .late, .grow-x, .hill, .flag, .prod) {
+    opacity: 0;
+  }
+  .lively .seen .draw {
+    stroke-dasharray: 1;
+    animation: show-draw 0.9s ease-out both;
+  }
+  .lively .seen .late {
+    animation: show-fade 0.3s 0.75s both;
+  }
+  .lively .seen .rise {
+    animation: show-rise 0.5s calc(var(--i) * 0.07s) cubic-bezier(0.2, 0.8, 0.3, 1) both;
+  }
+  .lively .seen :is(.bubble, .flag) {
+    animation: show-pop 0.45s calc(0.15s + var(--i) * 0.12s) cubic-bezier(0.3, 1.5, 0.5, 1) both;
+  }
+  .lively .flag {
+    transform-origin: 250px 172px;
+  }
+  .lively .seen .arc {
+    animation: show-fade 0.35s calc(var(--i) * 0.16s) both;
+  }
+  .lively .seen .grow-x {
+    transform-origin: left;
+    animation: show-wide 0.7s ease-out both;
+  }
+  .lively .seen :is(.hill, .prod) {
+    animation: show-up 0.5s calc(var(--i) * 0.12s) ease-out both;
+  }
+  .lively .confetti rect {
+    animation: show-fade 0.4s calc(0.2s + var(--i) * 0.12s) both;
+  }
+}
+@keyframes show-draw {
+  from { stroke-dashoffset: 1; }
+  to { stroke-dashoffset: 0; }
+}
+@keyframes show-fade {
+  from { opacity: 0; }
+}
+@keyframes show-rise {
+  from { transform: scaleY(0); }
+}
+@keyframes show-wide {
+  from { transform: scaleX(0); }
+}
+@keyframes show-pop {
+  from { transform: scale(0); }
+}
+@keyframes show-up {
+  from { opacity: 0; transform: translateY(24px); }
+}

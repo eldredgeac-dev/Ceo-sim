@@ -22,6 +22,14 @@ export type LogoLockup =
   | 'stencil'
   | 'plain';
 
+export interface Vivid {
+  from: string;
+  to: string;
+  /** Highlights on the band and what stands out in a chart. Never small text on white. */
+  hot: string;
+  groups: string[];
+}
+
 export interface Brand {
   /** Two lines, as the wordmark sets them. */
   words: [string, string];
@@ -43,6 +51,8 @@ export interface Brand {
   lockup: LogoLockup;
   /** Full two-color mark on a 32 by 32 grid. */
   mark: (main: string, accent: string) => ReactNode;
+  /** The slides' louder colors: the title band's two ends, the highlight, and one for each group. Missing: made from the ones above. */
+  vivid?: Vivid;
   /** Single-color mark on a 32 by 32 grid for 22px and monochrome contexts. */
   mono: (color: string) => ReactNode;
 }
@@ -59,6 +69,7 @@ const BRANDS: Record<string, Brand> = {
     line: '#DCD3C6',
     type: 'serif',
     report: 'letter',
+    vivid: { from: '#3A1450', to: '#8A2FA6', hot: '#F5B92E', groups: ['#8C3BA8', '#D9981B', '#1F86A8'] },
     lockup: 'crest',
     mark: (main, accent) => (
       <>
@@ -164,6 +175,7 @@ const BRANDS: Record<string, Brand> = {
     line: '#D4D6E0',
     type: 'wide',
     report: 'tech',
+    vivid: { from: '#15173A', to: '#3F3BD1', hot: '#2FD3F5', groups: ['#4B56E0', '#E8871E', '#0FA3B8'] },
     lockup: 'kinetic',
     mark: (main, accent) => (
       <>
@@ -298,6 +310,7 @@ const BRANDS: Record<string, Brand> = {
     line: '#CBE0EE',
     type: 'plain',
     report: 'consumer',
+    vivid: { from: '#0A3A6B', to: '#1486D4', hot: '#FFB62E', groups: ['#1479C9', '#F0941A', '#C2408F'] },
     lockup: 'peak',
     mark: (main, accent) => (
       <>
@@ -440,6 +453,13 @@ const vars = (b: Brand): Record<string, string> => ({
   '--b-page': b.page,
   '--b-line': b.line,
 });
+
+/** Groups beyond the first three: units your own labs open. */
+const MORE = ['#C2528B', '#5E7A2E', '#6B7280'];
+export function vividOf(b: Brand): Vivid {
+  const v = b.vivid ?? { from: b.deep, to: b.brand, hot: b.accent, groups: ['#2F6BDE', '#E08A1E', '#8B4FCF'] };
+  return { ...v, groups: [...v.groups, ...MORE] };
+}
 
 export const themeOf = (b: Brand): CSSProperties => vars(b) as CSSProperties;
 

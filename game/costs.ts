@@ -200,6 +200,15 @@ export function costView(s: Session, against: Against): CostView | null {
   };
 }
 
+/** Each $1 of sales over the last quarters (to 0.1¢), as the slides draw it: the same shares of sales the page shows. */
+export function costColumns(s: Session, n = 5): { q: number; shares: Record<'cogs' | 'sga' | 'rd' | 'depreciation' | 'operating', number> }[] {
+  const last = s.records.length - 1;
+  return Array.from({ length: n }, (_, i) => last - n + 1 + i).filter((q) => q >= -4).map((q) => {
+    const x = rounded(shares(linesOf(pointAt(s, q))), 0.001);
+    return { q, shares: { cogs: x.cogs, sga: x.sga, rd: x.rd, depreciation: x.depreciation, operating: x.operating } };
+  });
+}
+
 /** What changed most as a share of sales, for the worse and for the better. */
 function story(lines: CostLine[], against: Against, when: string): string {
   const costs = lines.filter((l) => !l.result && l.id !== 'tax' && Math.abs(l.change.share) >= 0.0015).sort((a, b) => Math.abs(b.change.share) - Math.abs(a.change.share));

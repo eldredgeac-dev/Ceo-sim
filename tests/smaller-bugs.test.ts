@@ -6,7 +6,8 @@ import { priceStory } from '../game/explain';
 import { CLASH_PAIRS, DARLING_FAME, ROLES, contradicts, inheritedTeam, market, fame, presetTeam } from '../game/execs';
 import { money, pct, span } from '../game/format';
 import { quarterCost } from '../game/initiatives';
-import { PRODUCT_NAMES, rdProjects } from '../game/kpis';
+import { shelfOf } from '../data/products';
+import { rdProjects } from '../game/kpis';
 import { recapTargets, replay } from '../game/recap';
 import { SAVE_VERSION, setCapital, report, closeQuarter, decisionPlace, planCalls, deserialize, newSession, openCall, serialize, setAutoCash, setOrders, startNextQuarter, tenureTsr, type Session } from '../game/session';
 import { CASH_LINE, KEEP_QUARTERS, cashMove, cfoCashCall, spareCashOf } from '../game/treasury';
@@ -177,7 +178,7 @@ describe('8: R&D programs have product names', () => {
       const ps = rdProjects(state, q, []);
       expect(new Set(ps.map((p) => p.name)).size).toBe(ps.length);
       for (const p of ps) {
-        expect(PRODUCT_NAMES[p.unitId]).toContain(p.name);
+        expect(shelfOf(state.config.ticker, p.unitId)!.labs.some(([name]) => p.name.startsWith(name))).toBe(true);
         expect(p.launchQuarter).toBeGreaterThan(q);
         (seen[p.name] ??= []).push({ stage: p.stage, launch: p.launchQuarter });
       }
