@@ -118,6 +118,8 @@ export interface PlayResult {
   firedAt: number | null;
   warned: number;
   probations: number;
+  /** Let go because the holders voted for an activist (campaign.ts), which can come without a probation. */
+  votedOut: boolean;
   /** Where the board's confidence ended, and years guided and hit. */
   confidence: number;
   guides: number;
@@ -249,6 +251,7 @@ export function playGame(seed: number, p: Player): PlayResult {
     firedAt: s.board!.firedAt === undefined ? null : s.board!.firedAt + 1,
     warned,
     probations,
+    votedOut: s.board!.firedAt !== undefined && !!s.campLog?.some((c) => c.end === 'lost' && c.until === s.board!.firedAt),
     confidence: s.board!.confidence,
     guides: s.guideResults.length,
     guidesHit: s.guideResults.filter((g) => g.hit >= 0).length,
@@ -880,6 +883,8 @@ export interface PlayStats {
   /** Share let go by the board within one four-year contract, and within the whole game; share ever warned or on probation. */
   firedContract: number;
   firedEver: number;
+  /** Fired by the board on its own account, with no lost vote behind it. */
+  firedByBoard: number;
   warnedEver: number;
   probationEver: number;
   confidence: number;
@@ -916,6 +921,7 @@ export function playStats(name: string, rs: PlayResult[]): PlayStats {
     credibility: mean(rs.map((r) => r.credibility)),
     firedContract: share((r) => r.firedAt !== null && r.firedAt <= CONTRACT_QUARTERS),
     firedEver: share((r) => r.firedAt !== null),
+    firedByBoard: share((r) => r.firedAt !== null && !r.votedOut),
     warnedEver: share((r) => r.warned > 0),
     probationEver: share((r) => r.probations > 0),
     confidence: mean(rs.map((r) => r.confidence)),

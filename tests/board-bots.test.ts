@@ -13,8 +13,8 @@ describe('who the board fires within one contract', () => {
     expect(auto.firedContract).toBeLessThan(0.35);
     expect((any.firedContract + last.firedContract) / 2).toBeGreaterThan(0.4);
     expect((any.firedContract + last.firedContract) / 2).toBeGreaterThan(2 * careful.firedContract);
-    // The other half of the rule: nobody is fired without a warning and a probation first.
-    for (const x of [careful, auto, any, last]) expect(x.firedEver).toBeLessThanOrEqual(x.probationEver);
+    // The other half of the rule: nobody is fired without a warning and a probation first, unless their holders voted for an activist.
+    for (const x of [careful, auto, any, last]) expect(x.firedByBoard).toBeLessThanOrEqual(x.probationEver);
   }, 900_000);
 
   it('how you guide the year hardly changes what holders earn', async () => {
