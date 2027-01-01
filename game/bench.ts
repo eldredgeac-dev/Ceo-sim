@@ -86,7 +86,7 @@ export const movingTo = (s: Pick<Session, 'teamOrders'>, id: string): { role?: R
 export const benchInsiders = (s: Session, role: Role): Exec[] =>
   (s.team.bench ?? [])
     .filter((b) => !blocked(b, role) && [undefined, role].includes(movingTo(s, b.id)?.role) && !movingTo(s, b.id)?.unitId)
-    .map((b) => ({ ...asExec(b, role), id: BENCH_ID + b.id, bench: true, loyalty: clamp(b.loyalty + 15, 0, 100) }));
+    .map((b) => ({ ...asExec(b, role, s.team.pay), id: BENCH_ID + b.id, bench: true, loyalty: clamp(b.loyalty + 15, 0, 100) }));
 
 /** Up-and-comers who could run a unit. */
 export const benchPresidents = (s: Session, unitId: string): President[] =>
@@ -167,7 +167,7 @@ export function develop(s: Session, t: Team, after: CompanyState, rivals: RivalS
       rng.next();
       const open = TRACKS.filter((x) => !bench.some((b) => b.track === x));
       const track = bench.filter((b) => b.track === 'president').length < 2 ? 'president' : open[Math.floor(rng.next() * open.length)]!;
-      bench.push(spot(s.seed, `${q + 1}-${i}`, track, q + 1, taken, craft(t.seats.chro)));
+      bench.push(spot(s.seed, `${q + 1}-${i}`, track, q + 1, taken, craft(t.seats.chro), t.pay));
     }
   }
   return out;

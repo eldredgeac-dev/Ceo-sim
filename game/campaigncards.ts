@@ -224,7 +224,7 @@ export function campPresident(s: Session, c: CampCard): Exec | undefined {
   const biggest = [...heldUnits(s.state)].sort((a, b) => b.quarterlyRevenue - a.quarterlyRevenue)[0]?.id;
   const id = c.ask?.unitId ?? biggest;
   const p = id ? s.team.presidents?.[id] : undefined;
-  return p ? { ...asExec(p, p.style === 'grower' ? 'cmo' : p.style === 'operator' ? 'coo' : 'cfo'), track: 'president' } : undefined;
+  return p ? { ...asExec(p, p.style === 'grower' ? 'cmo' : p.style === 'operator' ? 'coo' : 'cfo', s.team.pay), track: 'president' } : undefined;
 }
 
 type Voice = 'cfo' | 'gc' | 'president';

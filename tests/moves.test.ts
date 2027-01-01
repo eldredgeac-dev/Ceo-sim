@@ -1,18 +1,19 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { BENCH_ID, benchStyle, movingTo } from '../game/bench';
+import { BENCH_ID, LOYAL_ASK, benchStyle, movingTo } from '../game/bench';
 import { AGAINST, costView, lineDetail } from '../game/costs';
 import { buildDeck } from '../game/deck';
-import { ROLES, SEVERANCE_YEARS, emptyTeamOrders, orderEffects, ordersText, payOf, type Role } from '../game/execs';
+import { ROLES, SEVERANCE_YEARS, candidates, emptyTeamOrders, marketPay, orderEffects, ordersText, payOf, type Role } from '../game/execs';
 import { exact, exactDelta, money, moneyDelta, setTenths } from '../game/format';
 import { INITIATIVES, planCost } from '../game/initiatives';
 import { cancelChain, chainFrom, chains, field, fitFor, hrPick, idFor, leavesBehind, put, sourceOf, withOrders, without } from '../game/moves';
 import { originFor } from '../game/origins';
 import { newCareer } from '../game/career';
 import { deputyOf, presidentMarket, signingFee } from '../game/presidents';
-import { closeQuarter, newSession, startNextQuarter, type Session } from '../game/session';
+import { readSave } from '../game/saves';
+import { closeQuarter, newSession, serialize, startNextQuarter, type Session } from '../game/session';
 import { showFor, type Size } from '../game/size';
 import { fixCost } from '../game/surprises';
-import { blocked } from '../game/skills';
+import { blocked, ovrIn } from '../game/skills';
 
 afterEach(() => setTenths(false));
 const start = (seed: number, size: Size): Session => newCareer(seed, originFor(seed, size));
@@ -67,6 +68,46 @@ describe('small amounts', () => {
       for (const side of [d.cash.sources, d.cash.uses]) expect(side.reduce((x, r) => x + millions(r.text), 0)).toBeCloseTo(millions(d.cash.total), 6);
     }
     expect(buildDeck(closeQuarter(newSession(4))).tenths).toBeUndefined();
+  });
+});
+
+describe('pay for your own people', () => {
+  it('a promotion asks for pay that fits the company, whatever its size', () => {
+    for (const size of ['small', 'mid', 'large'] as Size[]) for (const seed of [1, 2, 3]) {
+      const s = start(seed, size);
+      const scale = s.team.pay ?? 1;
+      if (size === 'small') expect(scale).toBeLessThan(0.6);
+      const now = new Map([...Object.values(s.team.presidents ?? {}).map((p) => [`promote-${p.unitId}`, p.pay] as const), ...(s.team.bench ?? []).map((b) => [BENCH_ID + b.id, b.pay] as const)]);
+      let seen = 0;
+      for (const role of ROLES) for (const c of candidates(s, role)) {
+        if (!now.has(c.id)) continue;
+        seen++;
+        // 15% under the market here, or a 15% raise if that is more. Salary and equity each round to a tenth.
+        const ask = Math.max(LOYAL_ASK * scale * marketPay(role, ovrIn(c, role)), 1.15 * now.get(c.id)!);
+        expect(Math.abs(payOf(c) - ask), `${size} ${seed} ${c.id} ${role}`).toBeLessThanOrEqual(0.101);
+      }
+      expect(seen).toBeGreaterThan(0);
+    }
+  });
+
+  it('the scale lasts past the first quarter, and a save that lost it gets it back', () => {
+    const from = start(2, 'small');
+    const s = next(next(from));
+    expect(from.team.pay).toBeLessThan(0.6);
+    expect(s.team.pay).toBe(from.team.pay);
+    const { pay: _lost, ...team } = s.team;
+    const read = readSave(serialize({ ...s, team }));
+    expect(read.ok && read.session.team.pay).toBe(from.team.pay);
+    const large = next(newSession(2));
+    expect('pay' in large.team).toBe(false);
+  });
+
+  it('people who join the bench later are paid for the size of the company too', () => {
+    let s = start(2, 'small');
+    s = { ...s, team: { ...s.team, bench: [] } };
+    for (let q = 0; q < 4; q++) s = next(s);
+    expect(s.team.bench!.length).toBeGreaterThan(0);
+    for (const b of s.team.bench!) expect(b.pay).toBeLessThanOrEqual(0.9 * s.team.pay! + 0.1);
   });
 });
 
