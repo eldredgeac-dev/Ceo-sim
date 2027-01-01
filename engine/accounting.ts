@@ -12,7 +12,7 @@ import type {
   PeriodPoint,
   QuarterShocks,
 } from './types';
-import { REGIME_DEMAND, nextPolicyRate, nextRegime } from './macro';
+import { demandNow, nextEconomy, nextPolicyRate, type Economy } from './macro';
 import { clamp, lifecycleGrowth, netDebtToEbitda, ttmEbitda } from './metrics';
 import { addIntangibles, coreUnits, quarterInterest, transact, type Portfolio } from './portfolio';
 
@@ -20,6 +20,7 @@ const DAYS_PER_QUARTER = 91.25;
 
 export interface OperateResult {
   regime: MacroRegime;
+  cycle: Economy;
   riskFreeRate: number;
   units: BusinessUnitState[];
   income: IncomeStatement;
@@ -205,7 +206,9 @@ export function operateQuarter(
   const portfolio = transact(opening, decisions.extras, p);
   const state = portfolio.state;
   const cfg = state.config;
-  const regime = nextRegime(state.regime, shocks.regimeDraw);
+  const cycle = nextEconomy(state, shocks.regimeDraw);
+  const regime = cycle.regime;
+  const demand = demandNow(cycle);
   const riskFreeRate = nextPolicyRate(state.riskFreeRate, regime);
   const quarter = state.quarter; // 0-based index of the quarter being played
   const isFirstQuarterOfYear = quarter % 4 === 0;
@@ -318,13 +321,13 @@ export function operateQuarter(
     let rdBoost = rdGrowthBoost(u.capability, uc.rdRatio, p);
     if (rdBoost > 0) rdBoost *= u.pipelineLuck;
     const healthDrag = -p.healthGrowthPenalty * (1 - u.health);
-    const annualGrowth = lifecycle + u.trendDrift + uc.macroBeta * (REGIME_DEMAND[regime] + 4 * economy) + rdBoost + healthDrag + debtDrag;
+    const annualGrowth = lifecycle + u.trendDrift + uc.macroBeta * (demand + 4 * economy) + rdBoost + healthDrag + debtDrag;
     u.volume = u0.volume * Math.max(0.5, 1 + annualGrowth / 4 + uc.revenueVol * (shocks.unitRevenue[i] ?? 0));
 
     if (!plain) split(u.volume - u0.volume, u0.volume, [
       ...Object.entries(trendBy).map(([k, v]): [string, number] => [k, v / 4]),
       ...Object.entries(shocks.unitRevenueBy?.[i] ?? {}),
-      ['economy', uc.macroBeta * (REGIME_DEMAND[regime] / 4 + economy)],
+      ['economy', uc.macroBeta * (demand / 4 + economy)],
       ['products', rdBoost / 4],
       ['health', healthDrag / 4],
       ['debt', debtDrag / 4],
@@ -476,7 +479,7 @@ export function operateQuarter(
     // Bookings: this quarter's orders at the momentum the unit carries into next quarter.
     let leadBoost = rdGrowthBoost(u.capability, uc.rdRatio, p);
     if (leadBoost > 0) leadBoost *= u.pipelineLuck;
-    const leadGrowth = lifecycle + u.trendDrift + uc.macroBeta * REGIME_DEMAND[regime] + leadBoost + healthDrag + debtDrag;
+    const leadGrowth = lifecycle + u.trendDrift + uc.macroBeta * demand + leadBoost + healthDrag + debtDrag;
     const nextSales = u.salesCapacity + p.salesSmoothing * (salesMultiplier - u.salesCapacity);
     bookings +=
       rev *
@@ -749,6 +752,7 @@ export function operateQuarter(
 
   return {
     regime,
+    cycle,
     riskFreeRate,
     units: units.map((u, i) => {
       const bought = dealGoodwill[u.id] ?? 0;

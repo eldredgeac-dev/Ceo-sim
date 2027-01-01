@@ -4,7 +4,7 @@ import { ovr } from './skills';
 import { RENEW_BAR, boardView } from './career';
 import { MOOD, moodOf, probationText } from './board';
 import { openingLeverageOf } from '../engine/accounting';
-import { initialRegime, nextPolicyRate, START_RATE } from '../engine/macro';
+import { nextPolicyRate, oldInitialRegime, START_RATE } from '../engine/macro';
 import { Rng } from '../engine/rng';
 import type { MacroRegime } from '../engine/types';
 import { dollars, money, pct, quarterLabel, creditRating } from './format';
@@ -36,9 +36,13 @@ const rate = (r: number) => `${(r * 100).toFixed(2).replace(/0$/, '').replace(/\
 const pick = <T,>(rng: Rng, xs: T[]): T => xs[Math.floor(rng.next() * xs.length)]!;
 const pctAbs = (x: number) => `${Math.abs(x * 100).toFixed(Math.abs(x) < 0.1 ? 1 : 0)}%`;
 
+type Opened = Pick<Session, 'seed' | 'records'> & { state?: Pick<Session['state'], 'startRegime'> };
+/** The phase of the economy this company's story opened in. */
+const openedIn = (s: Opened): MacroRegime => s.state?.startRegime ?? oldInitialRegime(new Rng(s.seed).next());
+
 /** The policy rate at the start and after each played quarter (the Fed's path is fixed by the regimes). */
-export function ratePath(s: Pick<Session, 'seed' | 'records'>): number[] {
-  const start = initialRegime(new Rng(s.seed).next());
+export function ratePath(s: Opened): number[] {
+  const start = openedIn(s);
   const out = [START_RATE[start]];
   for (const r of s.records) out.push(nextPolicyRate(out.at(-1)!, r.regime));
   return out;
@@ -142,9 +146,9 @@ const REGIMES: MacroRegime[] = ['expansion', 'late', 'recession', 'recovery'];
  * The economy's headline for each briefing so far. A turn in the cycle leads; then a Fed move, unless
  * the last headline was one too; then the regime's own news, in a per-world order without repeats.
  */
-export function economyHeadlines(s: Pick<Session, 'seed' | 'records'>): Headline[] {
+export function economyHeadlines(s: Opened): Headline[] {
   const rates = ratePath(s);
-  const start = initialRegime(new Rng(s.seed).next());
+  const start = openedIn(s);
   const regimes = [start, ...s.records.map((r) => r.regime)];
   const steady = Object.fromEntries(REGIMES.map((r, i) => [r, order(STEADY[r].length, s.seed * 31 + i)])) as Record<MacroRegime, number[]>;
   const moves = { up: order(HIKES.length, s.seed * 37 + 1), down: order(CUTS.length, s.seed * 37 + 2) };
@@ -268,7 +272,7 @@ export const NEWS_LINES = 3;
 export function briefingNews(s: Session): NewsLine[] {
   const out: (NewsLine & { rank: number })[] = [];
   const push = (rank: number, x: NewsLine) => out.push({ ...x, rank });
-  const before = s.records.at(-2)?.regime ?? (s.records.length === 1 ? initialRegime(new Rng(s.seed).next()) : undefined);
+  const before = s.records.at(-2)?.regime ?? (s.records.length === 1 ? openedIn(s) : undefined);
   const turned = s.quarter > 0 && before !== undefined && before !== s.state.regime;
   headlines(s).forEach((h, i) => push(h.tag === 'Economy' && turned ? 2 : 4 + 0.1 * i, h));
   for (const n of currentNotes(s).filter((x) => x.kind === 'luck')) push(1.2, { tag: 'Luck', text: n.text, tone: n.tone });

@@ -3,6 +3,16 @@
 Newest first. Alex's words stay as he said them; the fix list under them is Claude's reading.
 Tick an item when it's merged, with the PR number. Don't delete old entries.
 
+## 2027-01-01: too many recessions
+
+> I think the economy goes into recession too much. Research average economic growth, how long a recession lasts, average growth per quarter, and break it up by sector too, so it can be realistic, and then build that into the game. Right now the economy goes into recession and it kills your company too much, or it just goes on a rip and you're great, and that's fine. The economy can grow a lot because we have 10 year stretches of growth, but we don't have five year stretches of recession often.
+
+- [x] (#PR) Recessions last 2 to 6 quarters, never more. Before, one in nine ran past 6 and the longest ran 27.
+- [x] (#PR) Good times last 6.6 years on average, up from 4.7, and sometimes over 12.
+- [x] (#PR) Most recessions are mild, and one in ten is deep.
+- [x] (#PR) Each end market falls and recovers the way its real industry did.
+- [x] (#PR) The research and where it came from: BENCHMARKS.md, "The economy".
+
 ## 2027-01-01: bug hunt
 
 His words, unedited:

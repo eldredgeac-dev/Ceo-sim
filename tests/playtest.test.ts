@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { industrialCompany, defaultEngineParams as P, defaultStreetParams as SP } from '../data/industrial';
 import { DEFAULT_SANDBAG, baselineDecisions, createCompany, playQuarter } from '../engine/sim';
-import { FED_STEP, POLICY_TARGET, generateShockPath, nextPolicyRate, nextRegime } from '../engine/macro';
+import { FED_STEP, POLICY_TARGET, generateShockPath, nextEconomy, nextPolicyRate, type Economy } from '../engine/macro';
 import { addCredibility, guideRead, nextCushion, updateCredibility } from '../engine/street';
 import { percentile } from '../engine/metrics';
 import { Rng } from '../engine/rng';
@@ -57,19 +57,19 @@ describe('(1) guidance: the Street anchors on your habit', () => {
 });
 
 describe('(2) macro: a real cycle', () => {
-  it('most 5-year tenures see a slowdown or recession, and the Fed moves both ways', () => {
+  it('most 5-year tenures see a slowdown or recession, about half a recession, and the Fed moves both ways', () => {
     const worlds = Array.from({ length: 300 }, (_, i) => {
       const w = generateShockPath(i + 1, TENURE_QUARTERS, 3);
-      let regime = w.startRegime;
-      const regimes = w.shocks.map((x) => (regime = nextRegime(regime, x.regimeDraw)));
-      const rates = ratePath({ seed: i + 1, records: regimes.map((r) => ({ regime: r }) as QuarterRecord) });
+      let now: Economy = { regime: w.startRegime };
+      const regimes = w.shocks.map((x) => (now = nextEconomy(now, x.regimeDraw)).regime);
+      const rates = ratePath({ seed: i + 1, records: regimes.map((r) => ({ regime: r }) as QuarterRecord), state: { startRegime: w.startRegime } });
       const moves = rates.slice(1).map((x, k) => x - rates[k]!);
       return { slow: regimes.some((r) => r === 'late' || r === 'recession'), recession: regimes.includes('recession'), both: moves.some((x) => x > 0) && moves.some((x) => x < 0) };
     });
     const share = (f: (w: (typeof worlds)[number]) => boolean) => worlds.filter(f).length / worlds.length;
     expect(share((w) => w.slow)).toBeGreaterThan(0.75);
-    expect(share((w) => w.recession)).toBeGreaterThan(0.5);
-    expect(share((w) => w.recession)).toBeLessThan(0.95);
+    expect(share((w) => w.recession)).toBeGreaterThan(0.35);
+    expect(share((w) => w.recession)).toBeLessThan(0.7);
     expect(share((w) => w.both)).toBeGreaterThan(0.75);
   });
 
@@ -86,9 +86,9 @@ describe('(2) macro: a real cycle', () => {
   });
 
   it('the late cycle can end in a soft landing or a recession', () => {
-    expect(nextRegime('late', 0.5)).toBe('late');
-    expect(nextRegime('late', 0.78)).toBe('expansion');
-    expect(nextRegime('late', 0.99)).toBe('recession');
+    expect(nextEconomy({ regime: 'late' }, 0.5).regime).toBe('late');
+    expect(nextEconomy({ regime: 'late' }, 0.82).regime).toBe('expansion');
+    expect(nextEconomy({ regime: 'late' }, 0.99).regime).toBe('recession');
   });
 
   it('the news path matches the engine’s rate', () => {

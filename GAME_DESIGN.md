@@ -901,7 +901,7 @@ you see include it. Replays are exact.
   So a slump first costs you P/E, then sales and EPS, and the reaction page says how much of it your rivals shared. Luck of your own stays small.
   **The rivals feel a slump much as you do** (`game/rivals.ts`): each keeps a normal amount of debt and buys back stock with the rest, builds the plants its orders need,
   and loses a little margin to competition every quarter.
-- **Macro cycle and rates:** a hidden expansion → late → recession → recovery cycle, with some soft landings. Most 5-year tenures see a slowdown or a recession. The Fed steps toward a target rate for each phase, up and down. Rates drive borrowing costs, multiples and bank interest income.
+- **Macro cycle and rates:** a hidden expansion → late → recession → recovery cycle, set from US history since 1945 (BENCHMARKS.md, "The economy"). A recession lasts two to six quarters, never more. Seven in ten are mild, two ordinary and one deep, and a deep one drags on longer. Growth runs 6 to 7 years between them, sometimes over 12, and 3 slowdowns in 10 end in a soft landing. In a ten-year career, about 1 in 6 players see no recession and 1 in 3 see two or more. How hard one hits each end market follows the same research (`data/markets.ts`). The Fed steps toward a target rate for each phase, up and down. Rates drive borrowing costs, multiples and bank interest income.
 - **Capital allocation (as built, build 2; `game/allocation.ts`, `app/src/screens/Capital.tsx`):** where the cash goes is one yearly screen, and
   the center of the financial game.
   - **The yearly plan (Q1).** Free cash flow in, then the uses: dividend, buybacks, debt paydown (or new bonds), capital spending, and cash kept

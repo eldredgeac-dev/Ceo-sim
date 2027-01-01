@@ -761,6 +761,11 @@ export interface CompanyState {
   config: CompanyConfig;
   quarter: number; // number of quarters completed
   regime: MacroRegime;
+  /** How long the phase has lasted and how deep a recession is (engine/macro.ts `Economy`). Missing in old saves. */
+  regimeAge?: number;
+  slump?: number;
+  /** The phase the game opened in. Missing in old saves. */
+  startRegime?: MacroRegime;
   riskFreeRate: number;
   units: BusinessUnitState[];
   balance: BalanceSheet;
