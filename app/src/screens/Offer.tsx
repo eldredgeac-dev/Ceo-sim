@@ -103,7 +103,7 @@ export function Offer({ session: s, onAccept, onAnother, onBack, onSize }: { ses
           {goal ? (
             <>
               First year, above all: <strong>{midSentence(GOAL_LABEL[goal.id])} of {goalText(goal.id, goal.aim)}{goal.id === 'debt' ? ' or less' : ''}</strong>.{' '}
-              {softer ? `That is ${softer}: they expect it to get worse before you turn it. ` : null}
+              {softer ? `That is ${softer}, so holding the line is enough: they expect it to get worse before you turn it. ` : null}
             </>
           ) : null}
           {expectation(origin)}

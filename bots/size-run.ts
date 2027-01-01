@@ -1,6 +1,6 @@
 /**
  * Whole careers from each starting size (design doc §4.4). A small company should be a different game, not an easy big score.
- *   node tools/fast.mjs bots/size-run.ts [careers] [small,mid,large] [which,which]
+ *   node tools/fast.mjs bots/size-run.ts [careers] [small,mid,large] [players, 0 to 5] [first seed]
  */
 import { salesOf, type Size } from '../game/size';
 import { autopilot, buyOnRead, deliberate, playCareer, random, type Mover, type Player } from './players';
@@ -29,18 +29,17 @@ for (const size of sizes)
   for (const [i, [p, mover]] of PLAYERS.entries()) {
     if (only && !only.includes(i)) continue;
     const rows = Array.from({ length: games }, (_, g) => {
-      let [first, last, steps, decisions, n, low] = [0, 0, 0, 0, 0, Infinity];
+      let [first, last, steps, decisions, n] = [0, 0, 0, 0, 0];
       const r = playCareer(BASE + g, p, mover, size, (s) => {
         if (!s.start) return;
         const sales = salesOf(s.state);
         if (!first) first = sales;
         last = sales;
-        low = Math.min(low, sales);
         steps = s.steps ?? 5;
         n++;
         decisions += s.cards.length;
         const off = s.records.at(-1)!.balance;
-        if (!Number.isFinite(s.state.street.price) || !Number.isFinite(off.debt)) throw new Error(`${s.state.street.price} ${off.debt} ${JSON.stringify(s.history.at(-1)!.dealPick)} ${JSON.stringify(s.history.at(-1)!.offer)} ${size} ${BASE + g}: numbers broke in quarter ${s.quarter}`);
+        if (!Number.isFinite(s.state.street.price) || !Number.isFinite(off.debt)) throw new Error(`${size}, seed ${BASE + g}: numbers broke in quarter ${s.quarter}`);
       });
       return { ...r, first, last, steps, cards: decisions / Math.max(1, n) };
     });

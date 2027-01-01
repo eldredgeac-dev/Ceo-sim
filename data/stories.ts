@@ -322,7 +322,7 @@ export const SMALL_STORIES: Story[] = [
     fixable: 0.6,
     focus: 'debt',
     money: 'debt',
-    board: 'Our old parent left us its bills. Pay them down, then we can talk about plans.',
+    board: 'Our old parent left us its bills. Don’t add to them.',
   },
   {
     id: 'familyFirm',
@@ -344,6 +344,6 @@ export const SMALL_STORIES: Story[] = [
     fixable: 0.7,
     focus: 'margin',
     money: 'cash',
-    board: 'The family never looked at the margins. We do.',
+    board: 'The family never looked at the margins. We will, every quarter.',
   },
 ];

@@ -6,6 +6,7 @@ import { clamp } from '../engine/metrics';
 import { craft } from './skills';
 import { uniformOf } from './execs';
 import { shock, type Fx, type Note } from './fx';
+import type { Posture } from './bu';
 import type { Session } from './session';
 import { shortOf } from './units';
 
@@ -31,8 +32,7 @@ export const ofCompany = (s: Session, c: Customer) => clamp(c.sales / Math.max(1
 export const MATTERS = 0.06;
 
 /** Odds it signs again on today's terms. */
-export function renewalOdds(s: Session, c: Customer): number {
-  const posture = s.book[c.unitId]?.posture;
+export function renewalOdds(s: Session, c: Customer, posture: Posture | undefined = s.book[c.unitId]?.posture): number {
   const p = s.team.presidents?.[c.unitId];
   const health = s.state.units.find((u) => u.id === c.unitId)?.health ?? 1;
   return clamp(0.74 + (posture === 'invest' ? 0.12 : posture === 'harvest' ? -0.2 : posture === 'fix' ? -0.04 : 0) + (p && !s.neutralTeam ? 0.004 * (craft(p) - 60) : 0) + 0.8 * (health - 1), 0.25, 0.95);

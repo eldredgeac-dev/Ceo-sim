@@ -262,6 +262,26 @@ the rest, and invest then harvest the last two years. Always Exit is left out: i
 | A fixed posture pattern dominates (best mean, median and p10 edge, and wins ≥ 60% of same-seed games against every other pattern) | none | Unsourced: design target (GAME_DESIGN.md §5) |
 | Unit-by-unit review vs each fixed pattern: lowest same-seed win rate | ≥ 50% | Unsourced: design target (§5) |
 
+## Company size (build 4C)
+
+Target: no size is an easy big score. Careful play from small and mid-size averages no more than a few points above large, and small on autopilot does worse than large.
+`node tools/fast.mjs bots/size-run.ts 32`, seeds 3000 to 3031, ten-year careers. With 32 careers an average score is good to about ±5.
+
+| Start | Player | Score (10th to 90th) | Points a year against rivals | Sales, start to end | Sold |
+|---|---|---|---|---|---|
+| Small | Careful, stays | 46 (4 to 79) | +1.3 | $0.66B to $1.1B | 13 |
+| Small | Careful, takes every better job | 53 (9 to 82) | +5.4 | to $2.2B | 11 |
+| Small | Careful, buys at a fair price | 54 (16 to 95) | +2.9 | to $1.4B | 12 |
+| Small | Sells when it can | 45 (1 to 82) | +0.6 | to $1.2B | 16 |
+| Small | Autopilot | 17 (0 to 39) | −7.9 | to $0.9B | 2 |
+| Small | Guesses | 2 (0 to 5) | −24.7 | to $0.8B | 9 |
+| Mid-size | Careful, stays | 46 (11 to 74) | +0.9 | $2.8B to $4.2B | 8 |
+| Mid-size | Careful, takes every better job | 35 (2 to 59) | −0.8 | to $4.9B | 7 |
+| Mid-size | Careful, buys at a fair price | 46 (2 to 79) | +0.6 | to $4.0B | 9 |
+| Mid-size | Autopilot | 33 (0 to 65) | −3.0 | to $3.4B | 1 |
+| Large | Careful, stays | 50 (25 to 78) | +2.1 | $9.7B to $11.5B | 9 |
+| Large | Careful, buys at a fair price | 48 (18 to 76) | +1.7 | to $12.2B | 8 |
+
 ## Conflicts with the research
 
 These are places where a target departs from the research or the research is not used as written.

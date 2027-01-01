@@ -1,7 +1,8 @@
 import { currentNotes, type Session } from '../../../game/session';
 import { isRenewal, nextRenewal, ofCompany, ofUnit, renewalOdds, MATTERS } from '../../../game/customer';
 import { SIZES, STEPS, nextStep, salesOf, wayThere, type Size } from '../../../game/size';
-import { money, pct, quarterLabel } from '../../../game/format';
+import { postureDef, type Posture } from '../../../game/bu';
+import { midSentence, money, pct, quarterLabel } from '../../../game/format';
 import { shortOf } from '../../../game/units';
 import { lengthOf } from '../../../game/length';
 import { Row } from './bits';
@@ -46,6 +47,17 @@ export function CustomerPanel({ session: s }: { session: Session }) {
   );
 }
 
+/** In the unit review: what this choice does to the contract. */
+export function CustomerNote({ session: s, unitId, posture }: { session: Session; unitId: string; posture: Posture }) {
+  const c = s.customer;
+  if (!c || c.unitId !== unitId || ofCompany(s, c) < MATTERS) return null;
+  return (
+    <p className="small customer-note" data-testid="customer-note">
+      {c.name} buys {pct(ofUnit(s, c))} of it: <strong>{pct(renewalOdds(s, c, posture))} odds</strong> on {postureDef(posture).label} that it signs again in {quarterLabel(nextRenewal(s.quarter))}.
+    </p>
+  );
+}
+
 /** What growing has opened, and what it opens next. */
 export function GrowthLadder({ session: s }: { session: Session }) {
   const next = nextStep(s);
@@ -54,7 +66,7 @@ export function GrowthLadder({ session: s }: { session: Session }) {
     <div className="panel size-ladder" data-testid="size-ladder">
       {next ? (
         <>
-          <Row label={`${money(Math.round(salesOf(s.state)))} in sales. Next step at ${money(next.at)}`}>{pct(wayThere(s))}</Row>
+          <Row label={`${money(Math.round(salesOf(s.state)))} a year at today’s pace. Next step at ${money(next.at)}`}>{pct(wayThere(s))}</Row>
           <div className="meter-track" aria-hidden="true">
             <div className="meter-fill" style={{ width: pct(wayThere(s)) }} />
           </div>
@@ -82,10 +94,10 @@ export function Grew({ session: s }: { session: Session }) {
   if (!notes.length) return null;
   return (
     <section className="grew" aria-label="You have grown" data-testid="grew">
-      <div className="small">Your company has grown</div>
+      <div className="small">You have passed {money(Math.max(...STEPS.filter((x) => notes.some((n) => n.cause.choice === x.name)).map((x) => x.at)))} in sales</div>
       {notes.map((n) => (
         <div key={n.cause.choice}>
-          <h2>{n.cause.choice}</h2>
+          <h2>New: {midSentence(n.cause.choice)}</h2>
           <p>{n.text}</p>
         </div>
       ))}
