@@ -109,7 +109,6 @@ export type PeDetail =
   | Exclude<MoveCause, 'earnings' | 'balanceSheet'>
   | 'momentum' // the latest quarter running ahead of (or behind) the trailing year
   | 'dealReaction' // the announcement itself, beyond the numbers
-  | 'dealEps' // EPS a deal or an exit adds or takes, which the price already had
   | 'research' // R&D and program spend the Street treats as investment
   | 'cashEarnings' // EPS that moved more (or less) than cash earnings per share
   | 'cap'; // a very big move, spread over the next quarters
@@ -168,19 +167,19 @@ export function splitPrice(r: QuarterRecord, sp: StreetParams): PriceSplit {
   const total = Math.log(1 + r.priceReturn);
   const price = r.price;
   const before = price / (1 + r.priceReturn);
-  const eps = Math.log(Math.max(PE_FLOOR, r.ttmEps) / Math.max(PE_FLOOR, r.ttmEpsBefore));
-  // The same change on a like-for-like basis. The rest of it came with a deal or an exit, whose price move is its own bar.
-  const like = r.ttmEpsRestated ? Math.log(Math.max(PE_FLOOR, r.ttmEpsRestated[1]) / Math.max(PE_FLOOR, r.ttmEpsRestated[0])) : eps;
+  // Like for like, as the P/E on every other screen: EPS that came or went with a deal or an exit is in neither end, and its price move is its own bar.
+  const [epsBefore, epsAfter] = r.ttmEpsRestated ?? [r.ttmEpsBefore, r.ttmEps];
+  const eps = Math.log(Math.max(PE_FLOOR, epsAfter) / Math.max(PE_FLOOR, epsBefore));
   const m = r.sentimentMove;
   const details: PriceSplit['details'] = {
-    deal: [['deal', step.deal], ['exit', step.exit], ['dealReaction', m.deal ?? 0], ['dealEps', like - eps]],
+    deal: [['deal', step.deal], ['exit', step.exit], ['dealReaction', m.deal ?? 0]],
     financing: [['financing', step.financing + (m.financing ?? 0)]],
     credit: [['credit', m.credit ?? 0]],
     growth: [['growth', growth], ['ventures', ventures], ['mix', mix], ['momentum', momentum], ['research', research]],
     standing: [['standing', standing]],
     credibility: [['surprise', m.surprise], ['guidance', m.guidance ?? 0], ['credibility', credibility], ['call', m.call ?? 0], ['exec', m.exec ?? 0]],
     investorDay: [['investorDay', investorDay]],
-    quality: [['quality', quality], ['cashEarnings', cash + balanceSheet - like]],
+    quality: [['quality', quality], ['cashEarnings', cash + balanceSheet - eps]],
     market: [['market', market]],
     // What the cap holds back stays in sentiment (sim.ts), so it belongs here.
     sentiment: [['events', m.events], ['news', m.news ?? 0], ['reversion', m.reversion + (m.rerateFade ?? 0)], ['noise', m.noise], ['cap', total - r.rawLogMove]],
@@ -188,10 +187,10 @@ export function splitPrice(r: QuarterRecord, sp: StreetParams): PriceSplit {
   const causes = Object.fromEntries(PE_CAUSES.map((k) => [k, details[k].reduce((s, [, x]) => s + x, 0)])) as Record<PeCause, number>;
   return {
     total,
-    epsBefore: r.ttmEpsBefore,
-    epsAfter: r.ttmEps,
-    peBefore: before / Math.max(PE_FLOOR, r.ttmEpsBefore),
-    peAfter: price / Math.max(PE_FLOOR, r.ttmEps),
+    epsBefore,
+    epsAfter,
+    peBefore: before / Math.max(PE_FLOOR, epsBefore),
+    peAfter: price / Math.max(PE_FLOOR, epsAfter),
     eps,
     pe: total - eps,
     causes,

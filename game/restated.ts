@@ -25,7 +25,8 @@ export function kpisSoFar(s: Session): Kpi[] {
   if (!s.state.changes?.length) return s.kpis;
   return s.kpis.map((k, q) => {
     const [was, now] = [reportedAt(s, q), pointAt(s, q)];
-    if (was === now) return k;
+    // The quarter a deal closes in needs no restating itself, but the one it is compared with does.
+    if (was === now && !(q && changesIn(s.state, q - 1, q).length)) return k;
     const f = was.revenue > 0 ? now.revenue / was.revenue : 1;
     const earned = (operatingProfit(now) - operatingProfit(was)) * (1 - was.taxRate) - (now.interest - was.interest) * (1 - was.taxRate);
     const sga = now.sga + now.oneOffOpex;
@@ -64,7 +65,9 @@ export function reportedLine(s: Session, from: number): string | null {
   });
   const bought = changes.filter((c) => c.kind === 'buy').map(nameOf);
   const what = and([...did, ...(bought.length ? [`bought ${and(bought)}`] : [])]);
-  return `Reported sales ${verb(told)} ${Math.abs(told) < 0.005 ? 'after' : 'because'} you ${what}. ${changes.length === 1 ? 'Without it' : 'Without that'}, they ${verb(like)}.`;
+  const without = `${changes.length === 1 ? 'Without it' : 'Without that'}, they ${verb(like)}.`;
+  // "Fell 1% because you bought X" when X was what held them up: say it in two sentences.
+  return Math.abs(told) >= 0.005 && told * (told - like) < 0 ? `Reported sales ${verb(told)}. You ${what}. ${without}` : `Reported sales ${verb(told)} ${Math.abs(told) < 0.005 ? 'after' : 'because'} you ${what}. ${without}`;
 }
 
 /** The past quarters taken out of (or put into) the numbers, in a few words, for a screen that only has room for a note. */

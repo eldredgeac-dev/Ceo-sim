@@ -17,13 +17,18 @@ export const salary = (m: number): string => (Math.abs(m) >= 20 ? money(m) : `$$
 export const midSentence = (x: string) => x.replace(/\b[A-Z][a-z]+/g, (w) => w.toLowerCase());
 
 export function dollars(x: number): string {
-  return `${x < 0 ? '−' : ''}$${Math.abs(x).toFixed(2)}`;
+  return `${x < 0 ? '−' : ''}$${twoPlaces(x)}`;
+}
+
+/** 1051.8 as "1,051.80". */
+function twoPlaces(x: number): string {
+  return Math.abs(x).toFixed(2).replace(/\B(?=(\d{3})+\.)/g, ',');
 }
 
 /** Signed dollar change, e.g. +$0.06. */
 export function dollarsDelta(x: number): string {
   if (Math.abs(x) < 0.005) return '$0.00';
-  return `${x > 0 ? '+' : '−'}$${Math.abs(x).toFixed(2)}`;
+  return `${x > 0 ? '+' : '−'}$${twoPlaces(x)}`;
 }
 
 /** Signed percent, e.g. +2.1% or −3.4%. */
@@ -58,6 +63,8 @@ export function multiple(x: number): string {
 
 /** Net debt against EBITDA. With more cash than debt there is no debt to measure. */
 export const debtMultiple = (x: number): string => (x < -0.05 ? 'Net cash' : multiple(x));
+/** Debt before and after: "1.2x → 0.8x", "Net cash, before and after". */
+export const debtMove = (a: number, b: number): string => (debtMultiple(a) === debtMultiple(b) && a < -0.05 ? 'Net cash, before and after' : `${debtMultiple(a)} → ${debtMultiple(b)}`);
 
 /** "a" or "an" for the word that follows. */
 export const an = (word: string): string => (/^[aeiou]/i.test(word) ? 'an' : 'a');

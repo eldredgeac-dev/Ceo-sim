@@ -33,7 +33,7 @@ import { planRoom } from '../../../game/authorization';
 import { fullYear } from '../../../game/yearguide';
 import { stockDiscount } from '../../../game/mna';
 import { CASH_LINE, cfoCashCall } from '../../../game/treasury';
-import { creditRating, dollars, money, pct, quarterLabel } from '../../../game/format';
+import { creditRating, debtMultiple, dollars, money, pct, quarterLabel } from '../../../game/format';
 import { Icon, Voice } from '../components/bits';
 import { Agency, AuthBar, BuyCaseView, BuybackScore, CashCheck, MaturityLadder, SourcesAndUses, changed, coverText, saleTerms } from '../components/Capital';
 import { capitalFit, dealsLately, strategyNow } from '../../../game/strategy';
@@ -106,7 +106,7 @@ export function Capital({ session, onBack, onSet, onCheck, onAsk }: { session: S
       <div>
         <span className="stat-label">Year-end debt</span>
         <strong>
-          {view.leverage.toFixed(1)}x <span className={rating === c.rating ? 'muted' : view.leverage > c.leverage ? 'loss' : 'gain'}>{rating === c.rating ? rating : `${c.rating} → ${rating}`}</span>
+          {debtMultiple(view.leverage)} <span className={rating === c.rating ? 'muted' : view.leverage > c.leverage ? 'loss' : 'gain'}>{rating === c.rating ? rating : `${c.rating} → ${rating}`}</span>
         </strong>
       </div>
       <div>

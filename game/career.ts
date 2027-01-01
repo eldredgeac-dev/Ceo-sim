@@ -12,6 +12,7 @@ import { smallness } from '../engine/accounting';
 import { BID } from '../data/campaigns';
 import { industrialCompany as COMPANY } from '../data/industrial';
 import { clamp, ttmAdjustedEps } from '../engine/metrics';
+import { settled } from '../engine/restate';
 import type { Bond, CompanyState } from '../engine/types';
 import { OPENING_BONDS } from './capital';
 import { hashOf, inheritedTeam, ROLES, type Exec, type Role, type Team } from './execs';
@@ -353,7 +354,8 @@ export function retire(s: Session): Session {
 export const finishCareer = (s: Session): Session => (s.career && !s.career.end && s.phase === 'results' && s.quarter >= lengthOf(s) ? finish(s, s.sold ? 'sold' : boardView(s)?.fired ? 'fired' : 'finished') : s);
 
 /** A company with its clock set back to day one, for a new job or a new place among your rivals. */
-export function handOver(state: CompanyState): CompanyState {
+export function handOver(was: CompanyState): CompanyState {
+  const state = settled(was);
   const q = state.quarter;
   return {
     ...state,

@@ -86,7 +86,9 @@ export function agencyNote(s: CompanyState, ahead: number): AgencyNote {
   const floor = LADDER[LADDER.findIndex(([r]) => r === rating) - 1]?.[1] ?? (rating === 'B' ? 4 : 0);
   const soon = maturingSoon(s);
   const x = (n: number) => `${n.toFixed(1)}x`;
-  const at = `Net debt is ${x(now)} EBITDA`;
+  // More cash than debt: a multiple says nothing then, and there is no better limit to head for.
+  if (now < -0.05 && ahead <= 0) return { rating, outlook: 'stable', text: 'You have more cash than debt. No rating problem here.' };
+  const at = now < -0.05 ? 'You have more cash than debt' : `Net debt is ${x(now)} EBITDA`;
   const cliff = rating === 'BBB' ? ' Below BBB, many funds have to sell your bonds and stock.' : '';
   if (ahead > top) return { rating, outlook: 'negative', text: `${at}, and on your plan it passes the ${x(top)} we allow for ${rating} within the year.${cliff}` };
   if (now > top - 0.2 && ahead >= now - 0.05) return { rating, outlook: 'negative', text: `${at}, close to the ${x(top)} limit for ${rating}. One weak quarter would cost the rating.${cliff}` };

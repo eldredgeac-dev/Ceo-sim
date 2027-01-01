@@ -413,7 +413,7 @@ quarter, the same quarter last year, or tenure to date (the quarter before you t
 ### 5.2a Where the money goes (as built)
 `game/costs.ts`, `app/src/screens/Costs.tsx`, opened from the Company tab after the first quarter.
 - **The statement:** sales, cost of goods, gross profit, SG&A, R&D, depreciation, operating profit, special items, interest, taxes, profit and EPS,
-  in $M and as a share of sales, against last quarter, last year or the rivals' average (shares only: companies of different sizes). On top, each $1 of sales in cents.
+  in $M and as a share of sales, against last quarter, last year or the rivals' average (shares only: companies of different sizes). On top, each $1 of sales in cents, without the gain or loss on a business you sold: a line under it says how much that was.
 - **It is the slides' numbers.** Operating profit is the slides' adjusted one, and EPS shows adjusted first, then reported. SG&A includes one-time decision costs, as on the
   scoreboard. Cost of goods leaves depreciation out, on its own line. Results are rounded on their own; costs take the rounding difference, so every column adds up as read.
 - **Tap a line:** what is in it, what moved it, which decisions reach it (from the choice ledger, against never making them), and what the player can do about it.
@@ -607,10 +607,13 @@ gains on sales, restructuring, legal charges and write-offs. The bridge from GAA
 
 ### 7.3b Results adjusted for deals (build 4A, `game/restated.ts`, `engine/restate.ts`)
 - **Like for like is the headline.** Every comparison restates last year for the company as it is now: what you sold is taken out, what you bought is put in. One small
-  line says what was reported. It ends by itself after four quarters, when both years hold the same businesses.
+  line says what was reported. It ends by itself after four quarters, when both years hold the same businesses. The Company tab and the EPS × P/E story use the same adjusted four quarters, so the P/E is one number on every screen.
 - **The guide, board goals and estimates move** by what a deal does to the rest of the year, in the quarter it closes. Your own plan already had it if you set it that quarter.
 - **The deal slide** (`game/dealslide.ts`) stays for a year: sales and EPS gained or given up, cash after tax, where the cash went, and the net effect.
 - **Outside adjusted EPS:** gains and losses on a sale, deal and splitting costs, integration and write-offs. **Inside:** lost profit, leftover overhead, new interest, idle cash.
+- **A new job starts clean.** The deals your old boss or a rival made are settled into last year's numbers when you take over, so they never come back on your clock.
+- **A spin-off is never a fall in the stock.** Morale, stock grants, price targets, the price chart, the buyback record and the rivals' comparison all count the new stock holders got.
+- **The gain on a sale and its tax stay with the sale.** "Each $1 of sales", the analysts' cash reading and the cash conversion target leave them out.
 - **Old saves** (version 21 and before) get their past deals rebuilt from the history (`game/saves.ts`).
 
 ### 7.4 Divestitures

@@ -125,7 +125,8 @@ export function readMetrics(year: QuarterRecord[]): Record<DayMetric, number> {
     margin: op / Math.max(1, revenue),
     eps: sum(year, (r) => r.income.adjustedEps),
     leverage: last.netDebtToEbitda,
-    fcf: sum(year, (r) => r.cashFlow.cashFromOperations + r.cashFlow.capex) / Math.max(1, earned),
+    // The tax on a sale belongs to the sale, and the proceeds aren't in free cash flow either.
+    fcf: sum(year, (r) => r.cashFlow.cashFromOperations + r.cashFlow.capex + (r.income.gainTax ?? 0)) / Math.max(1, earned),
     roic: (op * (1 - COMPANY.taxRate)) / Math.max(1, b.debt + b.totalEquity - b.cash),
   };
 }

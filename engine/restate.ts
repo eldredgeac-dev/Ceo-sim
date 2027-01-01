@@ -83,6 +83,17 @@ export const restatePoint = (p: PeriodPoint, quarter: number, changes: Portfolio
 /** A company's last quarters, like for like. */
 export const pointsNow = (s: Pick<CompanyState, 'trailing' | 'quarter' | 'changes'>): PeriodPoint[] => s.trailing.map((t, k) => restatePoint(t.point, s.quarter - s.trailing.length + k, s.changes));
 
+/**
+ * A company with its past deals settled: the quarters it carries are like for like for good, and the log is empty. For a new
+ * boss, whose quarters count from zero: an old deal's quarter means nothing on the new clock.
+ */
+export function settled(s: CompanyState): CompanyState {
+  const { changes, ...rest } = s;
+  if (!changes?.length) return rest;
+  const points = pointsNow(s);
+  return { ...rest, trailing: s.trailing.map(({ pf, ...t }, k) => ({ ...t, point: points[k]!, adjEps: t.adjEps + (pf?.eps ?? 0) })) };
+}
+
 /** Adjusted EBITDA of a quarter from its lines. */
 export const ebitdaOf = (p: PeriodPoint) => p.revenue - p.cogs - p.rd - p.sga - p.oneOffOpex;
 

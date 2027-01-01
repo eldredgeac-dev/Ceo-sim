@@ -806,7 +806,7 @@ export function advanceInitiatives(s: Session, list: Initiative[]): Initiative[]
         return a;
       }
       const m = payoffMultiple(a);
-      const verdict = m >= 1.15 ? 'ahead of plan' : m >= 0.85 ? 'about to plan' : m >= 0.5 ? 'short of plan' : 'well short of plan';
+      const verdict = m >= 1.15 ? 'ahead of plan' : m >= 0.85 ? 'about as planned' : m >= 0.5 ? 'short of plan' : 'well short of plan';
       a.log.push({ quarter: q, text: `Done: paid off ${verdict} (${Math.round(m * 100)}% of plan).`, tone: m >= 0.85 ? 'good' : m >= 0.5 ? 'neutral' : 'bad' });
     }
     return a;

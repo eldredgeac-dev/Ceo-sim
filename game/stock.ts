@@ -8,11 +8,13 @@ import { clamp } from '../engine/metrics';
 import { pct, pctDelta } from './format';
 import { rivalMean, type RivalState } from './rivals';
 import type { Session } from './session';
+import { spunSince } from './spins';
 
 /** Price change over the last 4 quarters. */
 export function stockYear(s: Pick<Session, 'state' | 'records'>): number {
   const now = s.state.street.price;
-  const then = s.records.length >= 4 ? s.records[s.records.length - 4]!.price : s.state.initialPrice;
+  const q = s.records.length >= 4 ? s.records.length - 4 : -1;
+  const then = (q < 0 ? s.state.initialPrice : s.records[q]!.price) * spunSince(s, q);
   return then > 0 ? now / then - 1 : 0;
 }
 

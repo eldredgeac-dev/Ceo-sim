@@ -149,6 +149,7 @@ export function TenureReview({ session, onNew, onBack }: { session: Session; onN
   const v = useMemo(() => reviewView(session), [session]);
   const beats = session.records.filter((r) => r.surprise > 0).length;
   const team = v.team.effect;
+  const spun = session.records.reduce((a, r) => a + (r.spinValue ?? 0), 0);
   const left = [v.team.fired ? `You let ${v.team.fired} go.` : '', v.team.poached ? `Rivals hired away ${v.team.poached}.` : ''].filter(Boolean).join(' ');
   return (
     <>
@@ -208,7 +209,7 @@ export function TenureReview({ session, onNew, onBack }: { session: Session; onN
               </Row>
             ))}
             <Row label="Your share price">
-              {dollars(session.state.initialPrice)} to {dollars(session.state.street.price)}
+              {dollars(session.state.initialPrice)} to {dollars(session.state.street.price)}{spun > 0 ? `, and ${dollars(spun)} of spun-off stock` : ''}
             </Row>
             <Row label="Your market cap">
               {capText(capAt(session, 0))} to {capText(capAt(session))}

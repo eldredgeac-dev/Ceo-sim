@@ -4,7 +4,7 @@
  * Pure: where saves are kept is app/src/storage.ts.
  */
 import { applyChange, ebitdaOf, restatePoint, restateTrailing } from '../engine/restate';
-import type { PortfolioChange } from '../engine/types';
+import type { CompanyState, PortfolioChange } from '../engine/types';
 import { BENCH_ID, inheritedBench } from './bench';
 import { CUT_SHARE, IPO_SHARE, STRANDED } from './exits';
 import { quarterLabel } from './format';
@@ -138,6 +138,24 @@ const UPGRADES: Record<number, (s: Session) => void> = {
   21: rebuildChanges,
 };
 
+/**
+ * Until 2027 a new job kept the last boss's deals, dated on the last boss's clock, so they were counted again in your first
+ * quarters there. Yours are the ones after the log you started with.
+ */
+function dropOldDeals(s: Session): void {
+  const clean = (state: CompanyState, from: CompanyState | undefined) => {
+    const n = from?.changes?.length ?? 0;
+    if (!n) return;
+    const mine = state.changes?.slice(n) ?? [];
+    if (mine.length) state.changes = mine;
+    else delete state.changes;
+  };
+  if (!s.start) return;
+  clean(s.state, s.start.state);
+  for (const r of s.rivals) clean(r.state, s.start.rivals?.find((x) => x.id === r.id)?.state);
+  for (const x of [s.start.state, ...(s.start.rivals ?? []).map((r) => r.state)]) delete x.changes;
+}
+
 /** Play one quarter of a copy: a save that can't do that can't be continued. */
 function plays(s: Session): boolean {
   if (s.phase === 'ended') return true;
@@ -173,6 +191,7 @@ export function readSave(json: string, trial = true): SaveRead {
     }
     raw.version = SAVE_VERSION;
   }
+  if (raw.phase !== 'ended') dropOldDeals(raw);
   const s = revive(raw);
   if (!s) return no(from < SAVE_VERSION ? 'older' : 'damaged');
   try {

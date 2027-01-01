@@ -112,7 +112,7 @@ export function businessView(s: Session): BusinessView {
     ...(year.opened || you?.opened ? [salesRow('opened', 'from new units')] : []),
     { id: 'gross', label: 'Gross margin', now: pct(gross(now), 1), ...compare((a, b) => gross(b) - gross(a), ptsDelta) },
     { id: 'operating', label: 'Operating margin', now: pct(oper(now), 1), ...compare((a, b) => oper(b) - oper(a), ptsDelta) },
-    { id: 'eps', label: 'Adjusted EPS', now: dollars(now.adjustedEps), ...compare((a, b) => b.adjustedEps - a.adjustedEps, epsDelta) },
+    { id: 'eps', label: 'Adjusted EPS', now: dollars(now.adjustedEps), ...compare((a, b) => toCent(b.adjustedEps) - toCent(a.adjustedEps), epsDelta) },
   ];
 
   const k = s.kpis[q]!;
@@ -197,7 +197,7 @@ function businessStory(rows: BusinessRow[], growth: number, organic: number): st
   const did = (d: Delta, of: string) => (d.tone === 'muted' ? null : { up: d.raw > 0, text: `${d.raw > 0 ? 'added' : 'cost'} ${d.text.slice(1)} of ${of}` });
   const [a, b] = [you && did(you, 'sales'), eps && did(eps, 'EPS')];
   const mine = !you ? '' : a && b ? ` Your choices ${a.text} ${a.up === b.up ? `and ${b.text.replace(/^\w+ /, '')}` : `but ${b.text}`}.` : a || b ? ` Your choices ${(a ?? b)!.text}.` : ' Your choices made no difference to sales or EPS.';
-  const own = rows.some((r) => r.id === 'acquired') ? ` Without deals and exits they are ${/[1-9]/.test(pctDelta(organic)) ? `${organic > 0 ? 'up' : 'down'} ${pctDelta(Math.abs(organic)).slice(1)}` : 'level'}.` : '';
+  const own = rows.some((r) => r.id === 'acquired') && pctDelta(organic) !== pctDelta(growth) ? ` Without deals and exits they are ${/[1-9]/.test(pctDelta(organic)) ? `${organic > 0 ? 'up' : 'down'} ${pctDelta(Math.abs(organic)).slice(1)}` : 'level'}.` : '';
   return `${head}${why}.${own} ${margin}${mine}`;
 }
 
@@ -255,6 +255,8 @@ const EFFECTS: { get: (i: RecapItem) => number | undefined; size: number; text: 
   { get: (i) => i.shares, size: 0.01, text: (x) => `${pctDelta(Math.abs(x)).slice(1)} ${x < 0 ? 'fewer' : 'more'} shares`, neutral: true },
 ];
 const EFFECTS_SHOWN = 3;
+/** As shown, so a change is the difference of the two figures the player sees. */
+const toCent = (x: number) => Math.round(x * 100) / 100;
 /** A gain too small to show in cents still says it is there. */
 const centsNow = (x: number) => (x >= 0.001 && x < CENT ? 'under $0.01' : epsDelta(x));
 
@@ -359,10 +361,10 @@ const FOR_THE_STREET = new Set<RecapItem['kind']>(['guidance', 'call', 'day']);
 
 export function decisionsView(s: Session): DecisionsView {
   const q = s.records.length - 1;
-  const cents = (x: number) => Math.round(x * 100) / 100;
+  const cents = toCent;
   const eps = cents(s.records[q]!.point.adjustedEps);
   const mine = s.ledger ? epsOf(s.ledger.choices[q]!) : 0;
-  const without = cents(s.records[q]!.point.adjustedEps - mine);
+  const without = cents(eps - cents(mine));
   const all = s.recap ?? [];
   const now = s.records[q]!.point;
   const base = s.ledger?.base;

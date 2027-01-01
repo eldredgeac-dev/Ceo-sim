@@ -12,6 +12,9 @@ import { MarketCap, RankTable } from '../components/Investors';
 import { TalentNote } from '../components/Talent';
 import { Agency, AuthBar, BuybackScore } from '../components/Capital';
 import { ttmOf } from '../../../game/kpis';
+import { kpisSoFar } from '../../../game/restated';
+import { restatedEps } from '../../../engine/metrics';
+import { heldReturn } from '../../../game/spins';
 import { rivalSpec } from '../../../game/rivals';
 import { moveText } from '../../../game/news';
 import { ANALYSTS } from '../../../game/people';
@@ -105,8 +108,8 @@ export function CompanyTab({ session, onOpenUnits, onOpenBridges, onOpenCosts, o
   const ttm = lastN(s, 4);
   const ebitdaTtm = s.state.trailing.slice(-4).reduce((a, t) => a + t.adjEbitda, 0);
   const revTtm = s.state.trailing.slice(-4).reduce((a, t) => a + t.revenue, 0);
-  const epsTtm = s.state.trailing.slice(-4).reduce((a, t) => a + t.adjEps, 0);
-  const fcf = sum(ttm, (r) => r.cashFlow.cashFromOperations + r.cashFlow.capex);
+  const epsTtm = restatedEps(s.state);
+  const fcf = ttmOf(kpisSoFar(s), (k) => k.fcf);
   return (
     <>
       <Header title="Company" when={quarterLabel(s.quarter)} />
@@ -171,10 +174,10 @@ function PastDecks({ session: s, onOpen }: { session: Session; onOpen: (i: numbe
   return (
     <Fold title="Past earnings slides" value={decks.length} testid="past-decks">
       {decks.map(({ d, i }) => (
-        <button className="past-deck" key={`${d.company.ticker}-${d.quarter}`} onClick={() => onOpen(i)} data-testid="past-deck">
+        <button className="past-deck" key={i} onClick={() => onOpen(i)} data-testid="past-deck">
           <Mark brand={brandOf(d.company)} size={26} />
           <span>
-            <strong>{quarterLabel(d.quarter)}</strong>
+            <strong>{quarterLabel(d.quarter)}{d.company.ticker === s.state.config.ticker ? '' : ` at ${d.company.ticker}`}</strong>
             <small>{d.cover.headline}</small>
           </span>
           {Icon.chevron}
@@ -245,7 +248,7 @@ function People({ session }: { session: Session }) {
   const s = session;
   const w = s.workforce;
   const eq = equityPosition(w, s.state, s.quarter);
-  const k = s.kpis;
+  const k = kpisSoFar(s);
   const rev = ttmOf(k, (x) => x.revenue);
   const sbc = ttmOf(k, (x) => (x.sbcPct ?? 0) * x.revenue);
   const dil = ttmOf(k, (x) => x.dilution);
@@ -324,7 +327,7 @@ export function StreetTab({ session }: { session: Session }) {
                   <b>{s.state.config.ticker}</b> (you)
                 </td>
                 <td>{dollars(s.state.street.price)}</td>
-                <td className={(s.records.at(-1)?.priceReturn ?? 0) >= 0 ? 'gain' : 'loss'}>{s.quarter ? pctDelta(s.records.at(-1)!.priceReturn) : '—'}</td>
+                <td className={(s.records.at(-1)?.priceReturn ?? 0) >= 0 ? 'gain' : 'loss'}>{s.quarter ? pctDelta(heldReturn(s.records.at(-1)!)) : '—'}</td>
               </tr>
               {s.rivals.map((r) => {
                 const ret = r.last?.priceReturn ?? 0;
@@ -414,7 +417,7 @@ export function StreetTab({ session }: { session: Session }) {
                     <td>{quarterLabel(r.quarter - 1)}</td>
                     <td className={r.surprise > 0 ? 'gain' : r.surprise < 0 ? 'loss' : ''}>{dollars(r.income.adjustedEps)}</td>
                     <td>{dollars(r.consensus)}</td>
-                    <td className={r.priceReturn >= 0 ? 'gain' : 'loss'}>{pctDelta(r.priceReturn)}</td>
+                    <td className={heldReturn(r) >= 0 ? 'gain' : 'loss'}>{pctDelta(heldReturn(r))}</td>
                   </tr>
                 ))}
               </tbody>

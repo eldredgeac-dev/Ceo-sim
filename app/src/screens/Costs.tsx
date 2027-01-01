@@ -274,6 +274,7 @@ export function Costs({ session, onBack }: { session: Session; onBack: () => voi
           ))}
         </div>
         <p data-testid="costs-story">{v.story}</p>
+        {v.apart ? <p className="small muted" data-testid="costs-apart">{v.apart}</p> : null}
         <div className="statement-wrap">
           <div className="statement" ref={list} data-testid="statement">
             <div className="line-row line-head">

@@ -44,7 +44,7 @@ import {
 } from '../../../game/mna';
 import { unitShort } from '../../../game/events';
 import { firstName, seat } from '../../../game/execs';
-import { dollarsDelta, money, multiple, pct, pctDelta, quarterLabel, smallMoney } from '../../../game/format';
+import { debtMove, dollarsDelta, money, multiple, pct, pctDelta, quarterLabel, smallMoney } from '../../../game/format';
 import { IntegrationMeter } from '../components/Integration';
 import { Fold, Icon, Row, Voice } from '../components/bits';
 
@@ -241,7 +241,7 @@ export function Deal({ session, onBack, onPick }: { session: Session; onBack: ()
               <Row label="EPS, next 4 quarters"><span className={tone(r.eps4, 0.005)}>{Math.abs(r.eps4) < 0.005 ? 'no change' : dollarsDelta(r.eps4)}</span></Row>
               <Row label={<span>EPS in year 3, if it goes to plan{r.epsY3 < -0.005 ? <span className="small muted block-note">{pick.stock > 0.5 ? 'The new shares cost more than it earns' : 'The interest costs more than it earns'}</span> : null}</span>}><span className={tone(r.epsY3, 0.005)}>{Math.abs(r.epsY3) < 0.005 ? 'no change' : dollarsDelta(r.epsY3)}</span></Row>
               <Row label="Net debt / EBITDA">
-                {multiple(r.leverage.before)} → {multiple(r.leverage.after)}
+                {debtMove(r.leverage.before, r.leverage.after)}
                 <span className="small muted block-note">{r.rating.before === r.rating.after ? `Rating stays ${r.rating.after}` : `Rating ${r.rating.before} → ${r.rating.after}`}</span>
               </Row>
             </div>

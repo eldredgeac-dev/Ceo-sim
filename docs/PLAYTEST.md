@@ -3,6 +3,44 @@
 Newest first. Alex's words stay as he said them; the fix list under them is Claude's reading.
 Tick an item when it's merged, with the PR number. Don't delete old entries.
 
+## 2027-01-01: bug hunt
+
+His words, unedited:
+
+> Bug hunt, no new features or balance changes. Play four full careers through the real phone screens: a small company that grows large, a company that buys and sells often, one that enters three new industries, and one that gets into trouble. Check that sales, EPS, cash, debt, share count and market cap agree on every screen, especially in the year after a deal, split or spin-off. Test old saves and job changes. Fix clear bugs and confusing wording, with tests. List everything else in docs/PLAYTEST.md, worst first.
+
+How it was done: a robot player tapped through the real 390-pixel screens, in careers of up to ten years: small companies, a constant buyer and seller, one that entered aerospace, diagnostics and customer finance (across four jobs), and one that borrowed until it was fired. No small company grew large from day one this way, so one that had (about $0.7B to $6B a year in sales) was picked up from saved games in years 5 and 8 and played on. Four old saves went in through the import screen and were played for five quarters each.
+
+Market cap, share price, cash, debt, share count, sales, adjusted EPS, P/E and debt to EBITDA were read off the Briefing, Street, Company, scoreboard, costs, slides and reaction screens every quarter and compared with the saved game.
+
+Fixed, worst first:
+- [x] **Wrong sales and EPS after a job change.** Taking over a company whose old boss (or a rival) had just bought a business showed about 8% too much sales, and the deal came back months later as if you had made it. Old saves that already had it are cleaned up when they open. *(#76)*
+- [x] **A spin-off looked like a crash.** Morale, hiring, stock grants, analysts' targets, the price chart, the buyback record and the rivals' comparison all treated it as lost value. Your holders got the stock, so they now count it. *(#76)*
+- [x] **The Company tab's yearly EPS** was the old, unadjusted one for a year after a deal, and didn't match the slides. *(#76)*
+- [x] **Two P/Es in the same quarter** (5.2 on one line, 21.8 on the next) after a deal or spin-off. There is now one, on what you own today. *(#76)*
+- [x] **"Each $1 of sales" counted the gain on a sale,** so you seemed to keep more than you sold. The gain now has its own line. *(#76)*
+- [x] **Price, "Your choices" and the strategy track record** compared a split unit's prices with the unit from before the split. *(#76)*
+- [x] **The tax on a sale** made analysts say cash was weak, and gave a cash target of "−1763%". It stays with the sale. *(#76)*
+- [x] The deal slide's title mixed in last year's deals, and said "fell because you bought" when buying had helped. *(#76)*
+- [x] The by-business sales chart showed businesses you no longer own, at $0. *(#76)*
+- [x] EPS and its change on "Your choices" could be a cent apart from the slides. *(#76)*
+- [x] Wording: "−0.0x" debt now says "Net cash", "-0.0%" is gone, "paid off about to plan" is "about as planned", repaid bonds say so, prices over $1,000 have a comma, old slides name the company they came from. *(#76)*
+
+Everything else, worst first (not changed: each is a balance or design choice, or needs your call):
+- [ ] **The second company can sink with no way back.** One career took a job at a company whose stock then fell to $0.64, and the board's confidence still read 38.
+- [ ] **The year after a big sale looks weak on free cash flow.** The sale's tax is still in the scoreboard's and the board's free cash flow. The board moves its goal for it; the scoreboard only shows red.
+- [ ] **A poor, small company can promise silly targets.** Investor Day offers debt targets like "−4.5x or lower" when you have more cash than debt, at 5% odds.
+- [ ] **"Everything else +7.2"** is the biggest line in the P/E comparison after a spin-off, with no reason given.
+- [ ] Bets on a market stay open after you sell the unit that served it ("$0M of your sales").
+- [ ] Market cap "since you took over" falls by the whole spin-off (−78%). The reason is one tap away, not beside it.
+- [ ] A new boss's first slides say "We bought" and "Your" about things done before they arrived.
+- [ ] "4th of 4 in total return, 2nd in market cap" and "P/E is 24.9 above your rivals'" when EPS is close to zero: true, but not useful.
+- [ ] A share price can pass $1,000, because the company never splits its stock.
+- [ ] Net interest reads "−$24M, down from −$23M" when it is money coming in.
+- [ ] "About 1 quarter to 0%" for a plan that is fading.
+- [ ] A cause worth less than $0.5M still shows, as "(−$0M)".
+- [ ] "Payback was due Y1 Q1" on a program that was already running when you arrived.
+
 ## 2026-12-31: the build queue (4A, 4B, 4C, 5)
 
 **PROGRESS (read this first if you are taking over)**

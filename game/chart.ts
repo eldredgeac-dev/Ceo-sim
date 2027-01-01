@@ -7,6 +7,7 @@
 import { Rng } from '../engine/rng';
 import { openingShares, sharesAt } from './investors';
 import { rivalMean } from './rivals';
+import { spunSince } from './spins';
 import type { Session } from './session';
 
 export const DAYS_PER_QUARTER = 63;
@@ -77,6 +78,8 @@ export function tradingDays(s: Session): Day[] {
   // Per company, you first: shares, and what one share has become with dividends reinvested, at each quarter's end.
   const shares = [s.records.length ? [...s.records.keys(), s.records.length].map((q) => sharesAt(s, q)) : [openingShares(s)], ...s.rivals.map((r) => r.shares ?? r.prices.map(() => r.state.sharesOutstanding))];
   let mine = 1;
+  // Past prices on today's footing: a spin-off isn't a fall.
+  const footing = Array.from({ length: s.records.length + 2 }, (_, q) => spunSince(s, q - 1));
   const units = [[1, ...s.records.map((r) => (mine *= 1 + (r.dividendPerShare + (r.spinValue ?? 0)) / r.price))], ...s.rivals.map((r) => r.tsrUnits)];
   for (let i = 0; i + 1 < stock.length; i++) {
     const quarter = i - PRE_QUARTERS;
@@ -97,7 +100,7 @@ export function tradingDays(s: Session): Day[] {
       // Share counts move evenly through a quarter. So does stock spun off, as its fall in the price does here; dividends land on the last day.
       const spun = quarter >= 0 ? Math.pow(1 + (s.records[quarter]!.spinValue ?? 0) / p1, last ? 0 : t) : 1;
       days.push({
-        c,
+        c: c * (last ? footing[Math.max(0, quarter + 1)]! : spun * footing[at]!),
         earnings: last,
         rivals: theirs,
         held: closes.map((x, k) => x * (quarter < 0 ? 1 : units[k]![last ? at + 1 : at]!) * (k ? 1 : spun)),

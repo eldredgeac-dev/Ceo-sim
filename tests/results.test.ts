@@ -21,7 +21,9 @@ describe('how the business did', () => {
     const row = (id: string) => [...v.rows, ...v.next].find((r) => r.id === id)!.you!.raw;
     const [a, b] = [s.records.at(-1)!, none.records.at(-1)!];
     expect(row('total')).toBe(Math.round(a.point.revenue - b.point.revenue));
-    expect(row('eps')).toBeCloseTo(a.point.adjustedEps - b.point.adjustedEps, 9);
+    // To the cent, as both are shown, like sales to the million above.
+    const cent = (x: number) => Math.round(x * 100) / 100;
+    expect(row('eps')).toBeCloseTo(cent(a.point.adjustedEps) - cent(b.point.adjustedEps), 9);
     expect(row('morale')).toBeCloseTo(s.kpis.at(-1)!.morale! - none.kpis.at(-1)!.morale!, 9);
     expect(row('rdPipeline')).toBeCloseTo(a.pipelineValue / b.pipelineValue - 1, 9);
   });

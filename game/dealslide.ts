@@ -78,8 +78,9 @@ function used(s: Session, sales: PortfolioChange[], buys: PortfolioChange[]) {
 
 const WORDS = ['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine'];
 
-export function dealSlide(s: Session): DealSlide | null {
-  const changes = dealsToShow(s);
+export const dealSlide = (s: Session): DealSlide | null => slideOf(s, dealsToShow(s));
+
+function slideOf(s: Session, changes: PortfolioChange[]): DealSlide | null {
   if (!changes.length) return null;
   const q = s.records.length - 1;
   const fresh = changes.filter((c) => c.quarter === q);
@@ -155,14 +156,16 @@ export function dealSlide(s: Session): DealSlide | null {
   const more = (fresh.length ? fresh : changes).length - 1;
   const price = money(Math.abs(lead.cash) + (lead.kind === 'buy' ? lead.debt : 0));
   const did = lead.kind === 'buy' ? `We bought ${lead.name}` : lead.kind === 'split' ? `${unitDef(lead.into!)?.name ?? 'Part of it'} is now a group of its own, split from ${nameOf(lead)}` : lead.kind === 'list' ? `We listed part of ${nameOf(lead)} for ${price}` : lead.route === 'spin' ? `We spun off ${nameOf(lead)}` : `We sold ${nameOf(lead)} for ${price}`;
-  const effect = net ? `, which ${fresh.length ? 'takes' : 'so far takes'} ${dollars(Math.abs(net))} a year ${net > 0 ? 'onto' : 'off'} EPS` : ', and EPS comes out about even';
+  // The title is about what closed this quarter; the table adds up the year.
+  const own = fresh.length && fresh.length < changes.length ? slideOf(s, fresh)!.net.value : net;
+  const effect = own ? `, which ${fresh.length ? 'takes' : 'so far takes'} ${dollars(Math.abs(own))} a year ${own > 0 ? 'onto' : 'off'} EPS` : ', and EPS comes out about even';
   const splits = (fresh.length ? fresh : changes).filter((x) => x.kind === 'split').length;
-  const all = `${net > 0 ? 'adding' : 'taking'} ${dollars(Math.abs(net))} a year ${net > 0 ? 'to' : 'off'} EPS`;
+  const all = `${own > 0 ? 'adding' : 'taking'} ${dollars(Math.abs(own))} a year ${own > 0 ? 'to' : 'off'} EPS`;
   const title = more > 0
     ? splits === more + 1
       ? `${WORDS[splits] ?? splits} of our businesses are now ${WORDS[2 * splits]?.toLowerCase() ?? 2 * splits}, each with a team of its own`
-      : `${fresh.length ? '' : 'This year: '}${fresh.length ? WORDS[more + 1] : WORDS[more + 1]?.toLowerCase()} deals${net ? `, ${all}` : ''}`
-    : `${did}${net > 0 ? effect.replace('takes', 'adds').replace('onto', 'to') : effect}`;
+      : `${fresh.length ? '' : 'This year: '}${fresh.length ? WORDS[more + 1] : WORDS[more + 1]?.toLowerCase()} deals${own ? `, ${all}` : ''}`
+    : `${did}${own > 0 ? effect.replace('takes', 'adds').replace('onto', 'to') : effect}`;
   return {
     title,
     deals: deals.map(({ x: _x, ...d }) => d),

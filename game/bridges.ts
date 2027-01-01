@@ -273,7 +273,7 @@ export function revenueView(s: Session, period: BridgePeriod): RevenueView {
   const all = growthRow('all', 'Company', b.from, b.to, b.volume, b.price, b.acquisitions);
   const deals = b.units.some((u) => Math.abs(u.acquisitions) > 0.5);
   return {
-    byUnit: { ...ends, rows: table.map((r) => ({ id: r.id, label: r.label, value: r.total })) },
+    byUnit: { ...ends, rows: table.filter((_, i) => b.units[i]!.from > 0 || b.units[i]!.to > 0).map((r) => ({ id: r.id, label: r.label, value: r.total })) },
     byDriver: {
       ...ends,
       rows: [

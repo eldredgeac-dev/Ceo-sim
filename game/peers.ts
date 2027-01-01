@@ -9,6 +9,7 @@ import { operatingProfit } from './ledger';
 import { pctDelta, points, ptsDelta } from './format';
 import { rivalMean } from './rivals';
 import { pointAt } from './restated';
+import { heldReturn } from './spins';
 import type { Session } from './session';
 
 export interface PeerRow {
@@ -68,7 +69,8 @@ export function peerView(s: Session): PeerView | null {
 export function stockAgainst(s: Session): PeerRow | null {
   const theirs = s.rivals.filter((r) => r.last);
   if (!theirs.length || !s.records.length) return null;
-  return row('price', 'Stock this quarter', s.records.at(-1)!.priceReturn, rivalMean(theirs, (r) => r.last!.priceReturn), pctDelta);
+  const r = s.records.at(-1)!;
+  return row('price', r.spinValue ? 'Stock, and what you spun off' : 'Stock this quarter', heldReturn(r), rivalMean(theirs, (r) => r.last!.priceReturn), pctDelta);
 }
 
 const bare = (x: string) => x.replace(/^[+−]/, '');

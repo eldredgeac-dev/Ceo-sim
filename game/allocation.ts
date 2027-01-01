@@ -19,6 +19,7 @@ import type { CompanyState, QuarterRecord } from '../engine/types';
 import { withPostures } from './bu';
 import { add, type Fx } from './fx';
 import { money, pct } from './format';
+import { spunSince } from './spins';
 import { stockDiscount } from './mna';
 import { grain, open } from './size';
 import { CASH_CUSHION, cfoCashCall } from './treasury';
@@ -540,16 +541,19 @@ export function yearView(s: Session, plan: CapitalPlan = s.capital, check: Capit
 }
 
 /** Every share you have bought back: what you paid, against what your growth said they were worth. */
-export function buybackRecord(s: Session): { spent: number; shares: number; paid: number; now: number } | null {
+export function buybackRecord(s: Session): { spent: number; shares: number; paid: number; now: number; spun: boolean } | null {
   let spent = 0;
   let shares = 0;
+  let today = 0;
   s.records.forEach((r, i) => {
     if (r.buybackExecuted <= 0) return;
     const price = i ? s.records[i - 1]!.price : s.state.initialPrice;
     spent += r.buybackExecuted;
     shares += r.buybackExecuted / price;
+    // What was paid, less what a spin-off has taken out of the price since.
+    today += r.buybackExecuted * spunSince(s, i - 1);
   });
-  return shares > 0 ? { spent, shares, paid: spent / shares, now: s.state.street.price } : null;
+  return shares > 0 ? { spent, shares, paid: today / shares, now: s.state.street.price, spun: today < spent - 1e-6 } : null;
 }
 
 export type ValueRead = 'cheap' | 'fair' | 'dear';

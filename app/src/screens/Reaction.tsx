@@ -10,6 +10,7 @@ import { cfoMemo, priceView } from '../../../game/explain';
 import { dollars, pctDelta, points, quarterLabel, quarterShort } from '../../../game/format';
 import { resultText } from '../../../game/investorday';
 import { peerView, stockAgainst } from '../../../game/peers';
+import { heldReturn } from '../../../game/spins';
 import { valuationView } from '../../../game/valuation';
 import { guideResultText } from '../../../game/yearguide';
 import { CampaignPart } from '../components/Campaign';
@@ -140,6 +141,7 @@ export function Reaction({ session: s, deck, skipped, onSlides, onChoices, onNex
             {flat ? '' : 'to '}
             {dollars(r.price)}
           </h1>
+          {r.spinValue ? <p className="small" data-testid="spin-note">Your holders also got {dollars(r.spinValue)} a share of stock in the business you spun off. Counting it, they are {/[1-9]/.test(pctDelta(heldReturn(r))) ? `${heldReturn(r) > 0 ? 'up' : 'down'} ${pctDelta(heldReturn(r)).slice(1)}` : 'level'} on the quarter.</p> : null}
           <MarketCap session={s} />
           {v.noPe ? null : (
           <div className="price-split" data-testid="price-split">
@@ -183,7 +185,7 @@ export function Reaction({ session: s, deck, skipped, onSlides, onChoices, onNex
             <StackedFall
               testid="move"
               part="pe"
-              rows={[...(v.noPe && Math.abs(v.eps.pts) >= 0.0005 ? [{ id: 'eps', label: 'Earnings', value: v.eps.pts, detail: <p className="small muted">The part of the change in EPS above {dollars(PE_FLOOR)} a share.</p> }] : []), ...v.peRows.map((x) => ({
+              rows={[...(v.noPe && Math.abs(v.eps.pts) >= 0.0005 ? [{ id: 'eps', label: 'Earnings', value: v.eps.pts, detail: <p className="small muted">{r.spinValue ? 'The change in what is left of the company, over the last four quarters.' : <>The part of the change in EPS above {dollars(PE_FLOOR)} a share.</>}</p> }] : []), ...v.peRows.map((x) => ({
                 id: x.id,
                 label: x.label,
                 value: x.pts,
@@ -211,11 +213,6 @@ export function Reaction({ session: s, deck, skipped, onSlides, onChoices, onNex
             <>
               <Fold title="Your P/E against your rivals’" note={`${val.you.pe!.toFixed(1)}x, against ${val.rivals.toFixed(1)}x`} testid="pe-fold">
               <PeBars v={val} />
-              {!v.noPe && val.you.pe !== null && val.you.pe.toFixed(1) !== v.pe.after.toFixed(1) ? (
-                <p className="small muted" data-testid="pe-restated">
-                  Your {val.you.pe.toFixed(1)}x here counts only what you own now, for a full year. The {v.pe.after.toFixed(1)} above uses the earnings you reported.
-                </p>
-              ) : null}
               <p className="small" data-testid="pe-against">
                 {val.story}
               </p>
