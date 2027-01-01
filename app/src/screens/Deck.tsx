@@ -602,11 +602,12 @@ function EarnLine({ r, at }: { r: EarnRow; at?: { left: number; width: number } 
       <span className="earn-text">
         <span className="cause-label">{r.label}</span>
         {r.kind === 'choice' && !/^You/.test(r.tag) ? <small>{r.tag}</small> : null}
-        {r.note ? <small>{r.note}</small> : null}
+        {r.note && r.kind !== 'overlap' ? <small>{r.note}</small> : null}
       </span>
       {at ? <Step at={at} value={r.eps} /> : <span />}
       <strong className={`num ${tone(r.eps)}`}>{epsDelta(r.eps)}</strong>
       <strong className={`num pts ${tone(r.margin)}`}>{ptsDelta(r.margin)}</strong>
+      {r.note && r.kind === 'overlap' ? <small className="earn-wide">{r.note}</small> : null}
     </>
   );
 }

@@ -86,6 +86,7 @@ describe('earnings slides', () => {
         expect(sum(r.inside.map((x) => x.eps))).toBeCloseTo(r.eps, 6);
         expect(sum(r.inside.map((x) => x.margin))).toBeCloseTo(r.margin, 6);
       }
+      for (const r of e.rows.flatMap((x) => [x, ...(x.inside ?? [])])) if (r.kind === 'overlap') expect(r.note).toMatch(/Biggest in .+, moved most by .+ and .+\./);
       const cash = cashSlide(s);
       expect(sum(cash.sources.map((x) => x.value))).toBe(sum(cash.uses.map((x) => x.value)));
       expect(JSON.stringify(buildDeck(s))).not.toMatch(/undefined|NaN/);
