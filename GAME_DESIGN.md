@@ -1642,24 +1642,25 @@ reading speed, a second a tap and six a decision. Nobody has timed a person.
 
 The first quarter of a year, with its plans, went from about 5 minutes to 3.7.
 
-**Thinking against guessing.** The facts on a card now move the outcome 40% more (`STEP` in `game/angles.ts`), and what nobody can know blurs forecasts less (`TUNE.unknown` 1.9 to 1.2).
+**Thinking against guessing.** What nobody can know about a card blurs its forecasts less (`TUNE.unknown` 1.9 to 1.2), so weighing it well shows up in the result.
 `npm run cards` measures a new player, one who weighs the facts the forecaster leaves out, by direction only:
 
 | On 89 cards | Before | After |
 |---|---|---|
 | Right: a guess | 30% | 30% |
-| Right: the team's pick | 40% | 46% |
-| Right: reading the ranges | 38% | 43% |
+| Right: the team's pick | 40% | 43% |
+| Right: reading the ranges | 38% | 40% |
 | Right: reading the whole card | 57% | 63% |
 | Of what the best answer adds over a guess, reading the whole card gets | 59% | 69% |
-| The most common best answer is best | 50% | 49% |
+| The most common best answer is best | 50% | 50% |
 | Cards where one answer is best more than 75% of the time | 0 | 0 |
 
-Over a whole career at a large company (40 games, the same careful player apart from the cards, career score out of 100): guessing the cards 9 before and 7 after;
-reading the whole card 48 before and 58 after. The gap went from 39 points to 51. With 40 games, a few points of that could be luck.
+Over a whole career at a large company (40 games, the same careful player apart from the cards, career score out of 100): guessing the cards scores 9 before and after;
+reading the whole card 48 before and 52 after. With 40 games, a few points of that could be luck.
 
-- **Tuning:** two rounds, the most allowed.
-- **Left:** a small company gains less from it (43 to 46), because it gets about one card a quarter.
+- **Tuning:** two rounds, the most allowed, and the second was taken back. Making the facts on a card count 40% more (`STEP` in `game/angles.ts`) widened the gap to 51 points,
+  but helped autopilot just as much: over the full balance report it beat the rivals in 54% of games (at most 50% wanted), and careful play in 72% (60 to 70%).
+- **Left:** a small company gains less from it (43 to 44), because it gets about one card a quarter.
 
 ## 17. Open questions
 - Working title: *The Street*, *Beat & Raise* or *Consensus*?
