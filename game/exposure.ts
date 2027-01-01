@@ -101,9 +101,9 @@ export function exposure(s: Session): Exposure {
   if ((s.flags.spurnedUntil ?? -1) >= s.quarter && s.turned) push('bid', 'The bid you turned down', s.state.street.price < s.turned.price ? 10 : 3, 10, `You said no to ${dollars(s.turned.price)} a share. The stock is at ${dollars(s.state.street.price)}.`, 'Get the stock above the price you refused.');
   // What you are known for. It can help as well.
   const name = Math.round(levers(s).exposed);
-  if (name) out.push({ id: 'name', label: 'Your reputation', points: name, max: 15, text: name > 0 ? 'Funds have read your record, and they think holders would side with them.' : 'Holders trust you more than most, so funds look elsewhere first.', fix: name > 0 ? 'It fades as you build a better record.' : '' });
+  if (name) out.push({ id: 'name', label: 'Your reputation', points: name, max: 15, text: name > 0 ? 'Funds have read your record, and they think holders would side with them.' : 'Holders trust you more than most, so funds look elsewhere first.', fix: name > 0 ? 'Build a better record: what you did wrong counts for less each year.' : 'Keep doing what earned it. It fades if you stop.' });
   out.sort((a, b) => b.points - a.points);
-  const score = clamp( out.reduce((a, w) => a + w.points, 0), 0, 100);
+  const score = clamp(out.reduce((a, w) => a + w.points, 0), 0, 100);
   return { score, level: levelOf(score), reasons: out, safe: s.quarter < 4 };
 }
 

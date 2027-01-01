@@ -44,7 +44,7 @@ export function Exposed({ session: s }: { session: Session }) {
               <span className="muted">{w.points > 0 ? '+' : '−'}{Math.abs(w.points)}</span>
             </div>
             <p className="small">{w.text}</p>
-            {w.fix ? <p className="small muted">To lower it: {w.fix.charAt(0).toLowerCase() + w.fix.slice(1)}</p> : null}
+            <p className="small muted">{w.points > 0 ? `To lower it: ${w.fix.charAt(0).toLowerCase() + w.fix.slice(1)}` : w.fix}</p>
           </div>
         ))}
         <p className="small muted">{x.reasons.length ? `${x.score} of 100${x.reasons.length > 3 ? `, with ${x.reasons.length - 3} smaller reason${x.reasons.length > 4 ? 's' : ''}` : ''}. The higher it is, the likelier someone comes for you.` : 'Keep the stock with your rivals’ and your margins up, and nobody has a case.'}</p>
