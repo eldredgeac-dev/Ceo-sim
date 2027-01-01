@@ -106,7 +106,10 @@ function luckOf(seed: number, m: MarketDef, q: number, known: number): number {
   return sum;
 }
 
-type World = Pick<CompanyState, 'regime' | 'riskFreeRate'>;
+type World = Pick<CompanyState, 'regime' | 'slump' | 'riskFreeRate'>;
+
+/** What the economy adds to a market's growth now: a deep recession takes more than a mild one. */
+const cycleNow = (m: MarketDef, w: Pick<World, 'regime' | 'slump'>): number => m.cycle[w.regime] * (w.regime === 'recession' ? (w.slump ?? 1) : 1);
 
 /** What interest rates and a market's own long cycle add. */
 function swing(seed: number, m: MarketDef, q: number, w: World): number {
@@ -117,7 +120,7 @@ function swing(seed: number, m: MarketDef, q: number, w: World): number {
 /** A market's growth in quarter `q`, a year's rate, as far as the news up to `known` tells. */
 export function growthOf(seed: number, id: MarketId, q: number, w: World, known = q): number {
   const m = DEFS[id];
-  return clamp(m.trend + m.cycle[w.regime] + swing(seed, m, q, w) + luckOf(seed, m, q, known), -0.45, 0.6);
+  return clamp(m.trend + cycleNow(m, w) + swing(seed, m, q, w) + luckOf(seed, m, q, known), -0.45, 0.6);
 }
 
 /** The order books as the briefing shows them: most of what the coming quarter holds, through a fog. */
@@ -172,7 +175,7 @@ export function stepMarkets(seed: number, state: CompanyState, book: MarketBook,
   const growth = {} as Record<MarketId, number>;
   for (const m of MARKETS) {
     const real = growthOf(seed, m.id, q, state);
-    at[m.id] = { seen: growthOf(seed, m.id, q, state, known), real, usual: m.trend + m.cycle[state.regime] };
+    at[m.id] = { seen: growthOf(seed, m.id, q, state, known), real, usual: m.trend + cycleNow(m, state) };
     growth[m.id] = real;
   }
   const units: MarketStep['units'] = {};

@@ -91,6 +91,29 @@ business and big moves, not each quarter's print (GAME_DESIGN.md §3b).
 
 The beat rate target (65–80%, aim ~76%) is in the stock behavior table above.
 
+## The economy
+
+Researched January 1, 2027. Measured with `npm run economy 80` (the cycle alone over 4,000 worlds, then 80 careers of 5 years each).
+
+| | US history | Game before | Game now |
+|---|---|---|---|
+| Recession length, average | 10 months since 1945 (3.4 quarters) | 3.3 quarters | 3.3 quarters |
+| Longest recession | 18 months (2007-09) | 27 quarters | 6 quarters |
+| Growth between recessions, average | 5.4 years since 1945, 8.6 since 1982 | 4.7 years | 6.6 years |
+| Share of time in recession | 13% since 1945, 7% since 1982 | 14% | 10% |
+| Ten-year careers with two recessions or more | not looked up | 59% | 35% |
+| Slowdowns that end without a recession | about 1 in 4 (3 of 11 tightenings) | 25% | 30% |
+| Sales in a recession, careful play, median (worst tenth) | down 8% to 24% at three industrials in 2009, a deep one | −3.8% (−16.5%) | −4.9% (−11.9%) |
+| EPS in a recession, careful play, median (worst tenth) | down 9% to 46% at the same three in 2009 | −5.4% (−33.8%) | −10.4% (−45.5%) |
+
+- **The before and after hits aren't the same recessions.** Each rests on 31 of them, and the old count left out the longest, which ran past the end of the sample.
+- **End markets** (`data/markets.ts`) follow output and sales in 2001 and 2008-09: machinery −17% and −26%, electrical equipment −13% and −15%, factories
+  −6% and −13%, consumer goods −2% and −7%, power −4% and −3%, healthcare about flat. Aerospace and loan losses fall late, in the recovery. Usual growth rates, data
+  centers, software and safety rest partly on estimates.
+- **Not modeled:** stocks usually turn about a quarter before a recession ends. The market's mood has its own luck here.
+- **Sources:** NBER business cycle dates; Bordo and Haubrich (New York Fed, 2013); Romer and Romer (1994); Congressional Research Service IF10411 (December 2026); Taylor on Blinder's soft landings;
+  Federal Reserve G.17 revisions of 2003 and 2010; Rockwell 10-K 2010; 3M 10-K and Q4 release 2009; ITW 10-K 2011; Dover 10-K 2009; FRED CORBLACBS.
+
 ## The world and guidance over a tenure
 
 Measured on the same Quick Play games as the players below.

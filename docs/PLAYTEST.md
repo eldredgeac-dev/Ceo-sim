@@ -3,6 +3,21 @@
 Newest first. Alex's words stay as he said them; the fix list under them is Claude's reading.
 Tick an item when it's merged, with the PR number. Don't delete old entries.
 
+## 2027-01-01: too many recessions
+
+> I think the economy goes into recession too much. Research average economic growth, how long a recession lasts, average growth per quarter, and break it up by sector too, so it can be realistic, and then build that into the game. Right now the economy goes into recession and it kills your company too much, or it just goes on a rip and you're great, and that's fine. The economy can grow a lot because we have 10 year stretches of growth, but we don't have five year stretches of recession often.
+
+- [x] (#79) Recessions last 2 to 6 quarters, never more. Before, one in nine ran past 6 and the longest ran 27.
+- [x] (#79) Good times last 6.6 years on average, up from 4.7, and sometimes over 12.
+- [x] (#79) Most recessions are mild, and one in ten is deep.
+- [x] (#79) Each end market falls and recovers the way its real industry did.
+- [x] (#79) The research and where it came from: BENCHMARKS.md, "The economy".
+
+Found on the way:
+- [x] (#79) "Are your decisions paying off?" could count a big deal the board had voted down. A replay has no board, so it held the vote again and sometimes got another answer (3 of 60 games that buy everything). It now uses how the vote really went.
+- [x] (#79) Investing everywhere and harvesting the last two years beat the next best fixed plan in 61% of games once recessions were milder (limit 60%, 56% before). Harvesting a unit that isn't declining now costs up to half a point more margin: 57%. One tuning round of two.
+- [x] (#79) Milder recessions made careful play a little too safe: it beat the rivals in 72% of 450 games (limit 70%). Rivals now squeeze your margins slightly harder (0.285 points a quarter, was 0.27), and it wins 68%, by 3.1 points a year. Second and last round.
+
 ## 2027-01-01: bug hunt
 
 His words, unedited:

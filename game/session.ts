@@ -227,6 +227,8 @@ export interface Session {
   /** A company for sale this quarter (mna.ts), and your bid for it. */
   offer?: Offer;
   dealPick?: DealPick;
+  /** In a replay: how this quarter's bid really ended. A replay has no board, so it can't hold the vote again. Never kept. */
+  dealTold?: DealOutcome;
   /** You have looked at it and decided, bid or not. */
   dealSeen?: boolean;
   /** How each unit on Exit is to leave (exits.ts), for this quarter's review. */
@@ -788,7 +790,7 @@ export function closeQuarter(s: Session, call?: CallLog, played?: Played): Sessi
   }
   if (settled || judged) out = street(day, told.credibility + (settled?.credibility ?? 0));
   const missed: Record<string, number> = settled?.targets.some((t) => !t.hit) ? { activistUntil: s.quarter + ACTIVIST_QUARTERS } : {};
-  const { dayBy: _dayBy, offer, dealPick, dealSeen: _seen, cutLeftover, guidePick: _said, goalAsks: _asks, goalsAgreed, asks, authCover, cashPlan: _path, strategy: _strategy, strategyPick: _pick, ...kept } = s;
+  const { dayBy: _dayBy, offer, dealPick, dealTold: _told, dealSeen: _seen, cutLeftover, guidePick: _said, goalAsks: _asks, goalsAgreed, asks, authCover, cashPlan: _path, strategy: _strategy, strategyPick: _pick, ...kept } = s;
   const trust = [
     ...fx.trust,
     ...(told.credibility ? [{ name: 'Investor Day reset', v: told.credibility }] : []),

@@ -94,6 +94,8 @@ describe('the executive team: slots, market and cost', () => {
 
 describe('information quality: forecasts are ranges, and better execs give better ones', () => {
   const seeds = Array.from({ length: 12 }, (_, i) => 300 + i);
+  // Twelve openings say little about a ratio: 240 games give 1.55.
+  const many = Array.from({ length: 240 }, (_, i) => 300 + i);
 
   it('every card read is a range, from the exec whose area it is, with a stated confidence', () => {
     const s = newSession(301);
@@ -118,7 +120,7 @@ describe('information quality: forecasts are ranges, and better execs give bette
     let wWeak = 0;
     let eStrong = 0;
     let eWeak = 0;
-    for (const seed of seeds) {
+    for (const seed of many) {
       const strong = { ...newSession(seed, undefined, { team: 'strong' }), neutralTeam: true };
       const weak = { ...newSession(seed, undefined, { team: 'weak' }), neutralTeam: true };
       for (const c of strong.cards) {
