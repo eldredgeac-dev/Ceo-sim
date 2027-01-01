@@ -54,7 +54,7 @@ Every later system plugs into them.
   everything else (price, volume, share, margin, SG&A, working capital, pipeline, growth). The realized payoff
   varies around plan, so a completed program usually pays, but not always. Each row of the menu leads with that payoff in EPS, biggest first. The rivals run programs of their
   own (§16), so running programs keeps pace with the peer group; choosing and running them well gets ahead. As they improve, customers
-  expect more from you too: each unit you own loses 0.27 pt of gross margin a quarter, leveling off near 2.7 pts (`RIVAL_PRESSURE`).
+  expect more from you too: each unit you own loses 0.285 pt of gross margin a quarter, leveling off near 2.9 pts (`RIVAL_PRESSURE`).
 - **Gains last (core pass before M5).** A program's margin and SG&A gains stay in the cost structure instead of
   fading, so most programs earn their cost back within two to three years. The menu shows when each should pay
   back and what it adds to EPS by the end of your tenure, on its owner's read (`game/payback.ts`); running and

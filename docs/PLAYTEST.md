@@ -16,6 +16,7 @@ Tick an item when it's merged, with the PR number. Don't delete old entries.
 Found on the way:
 - [x] (#PR) "Are your decisions paying off?" could count a big deal the board had voted down. A replay has no board, so it held the vote again and sometimes got another answer (3 of 60 games that buy everything). It now uses how the vote really went.
 - [x] (#PR) Investing everywhere and harvesting the last two years beat the next best fixed plan in 61% of games once recessions were milder (limit 60%, 56% before). Harvesting a unit that isn't declining now costs up to half a point more margin: 57%. One tuning round of two.
+- [x] (#PR) Milder recessions made careful play a little too safe: it beat the rivals in 72% of 450 games (limit 70%). Rivals now squeeze your margins slightly harder (0.285 points a quarter, was 0.27), and it wins 68%, by 3.1 points a year. Second and last round.
 
 ## 2027-01-01: bug hunt
 
