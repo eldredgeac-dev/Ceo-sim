@@ -220,7 +220,7 @@
   "ok": true
  },
  "About one deal a year against none: mean TSR edge gained": {
-  "value": "+2.2 pts/yr",
+  "value": "+2.1 pts/yr",
   "target": ">= −0.5 pts/yr",
   "ok": true
  },
@@ -265,7 +265,7 @@
   "ok": true
  },
  "New ventures with a weak team that times its trials well, against none: mean TSR edge gained": {
-  "value": "+0.2 pts/yr",
+  "value": "+0.3 pts/yr",
   "target": "−1.0 pts/yr to +1.0 pts/yr",
   "ok": true
  },
@@ -330,9 +330,9 @@
   "ok": true
  },
  "Autopilot with a weak team: mean TSR edge over the rivals": {
-  "value": "−7.0 pts/yr",
+  "value": "−6.8 pts/yr",
   "target": "−7.0 pts/yr to −3.0 pts/yr",
-  "ok": false
+  "ok": true
  },
  "Hiring strategies that dominate (most expensive, cheapest, Street cred, ...)": {
   "value": "0",
