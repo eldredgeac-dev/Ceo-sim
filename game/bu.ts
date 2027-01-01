@@ -249,7 +249,7 @@ export function newBook(state: CompanyState): BuBook {
 export function openBook(book: BuBook, state: CompanyState, quarter: number): BuBook {
   const fresh = state.units.filter((u) => !(u.id in book));
   if (!fresh.length) return book;
-  return { ...book, ...Object.fromEntries(fresh.map((u) => [u.id, { posture: 'maintain' as const, since: -1, stage: 'emerging' as const, budget: { rd: 1, capex: 1, marketing: 1 }, trend: 0, margin: 0, opened: quarter }])) };
+  return { ...book, ...Object.fromEntries(fresh.map((u) => [u.id, { posture: 'maintain' as const, since: -1, stage: state.config.units.find((x) => x.id === u.id)?.joined ? stageOf(state, u.id) : ('emerging' as const), budget: { rd: 1, capex: 1, marketing: 1 }, trend: 0, margin: 0, opened: quarter }])) };
 }
 
 export const posturesOf = (book: BuBook): Postures => Object.fromEntries(Object.entries(book).map(([id, b]) => [id, b.posture]));

@@ -1,10 +1,10 @@
 /**
- * The ten end markets your units sell into (design doc §5.4): how fast each grows, how it takes the
+ * The eleven end markets your units sell into (design doc §5.4): how fast each grows, how it takes the
  * economy, and how much of each unit's sales it is. Growth rates are a year, 0.05 = 5%.
  */
 import type { MacroRegime } from '../engine/types';
 
-export type MarketId = 'dataCenters' | 'aerospace' | 'semis' | 'auto' | 'energy' | 'automation' | 'safety' | 'general' | 'consumer' | 'construction';
+export type MarketId = 'dataCenters' | 'aerospace' | 'semis' | 'auto' | 'energy' | 'automation' | 'safety' | 'general' | 'consumer' | 'construction' | 'health';
 
 export interface MarketDef {
   id: MarketId;
@@ -41,16 +41,17 @@ export const MARKETS: MarketDef[] = [
   { id: 'general', name: 'General industrial', short: 'General industrial', blurb: 'The economy itself: slow growth, a full share of every recession.', trend: 0.015, cycle: c(0.01, 0, -0.11, 0.07), rates: 0, vol: 0.025, win: 0.037, good: ['Factories bring production home and restock'], bad: ['Distributors run down their stocks of industrial supplies'] },
   { id: 'consumer', name: 'Consumer & home', short: 'Consumer & home', blurb: 'Hardly grows. High rates and moving house less both hurt it.', trend: 0.005, cycle: c(0.005, 0, -0.03, 0.02), rates: 1.2, vol: 0.022, win: 0.028, good: ['Home improvement booms as people stay put and renovate'], bad: ['Big retailers cut orders and push their own brands'] },
   { id: 'construction', name: 'Construction & roofing', short: 'Construction', blurb: 'Lives and dies by interest rates.', trend: 0.025, cycle: c(0.01, -0.01, -0.08, 0.04), rates: 2.5, vol: 0.04, win: 0.028, good: ['A storm season fills roofers’ order books'], bad: ['Housing starts drop to a five-year low'] },
+  { id: 'health', name: 'Healthcare', short: 'Healthcare', blurb: 'People get sick in every economy. Budgets and rules set the pace.', trend: 0.05, cycle: c(0, 0, -0.01, 0.005), rates: 0, vol: 0.025, win: 0.03, good: ['Hospitals catch up on delayed operations'], bad: ['Insurers cut what they pay hospitals'] },
 ];
 
-/** Where each unit's sales go when you take over. The ventures' are their own. */
+/** Where each unit's sales go when you take over. The ventures' are their own; businesses for sale bring theirs (data/targets.ts). */
 export const MIX: Record<string, Partial<Record<MarketId, number>>> = {
   industrial: { general: 0.28, construction: 0.17, safety: 0.17, automation: 0.13, energy: 0.13, aerospace: 0.12 },
   electronics: { semis: 0.32, auto: 0.3, dataCenters: 0.16, aerospace: 0.12, energy: 0.1 },
   consumer: { consumer: 0.78, construction: 0.22 },
   battery: { auto: 0.7, energy: 0.3 },
   filtration: { safety: 0.5, general: 0.3, semis: 0.2 },
-  medical: { safety: 0.6, consumer: 0.4 },
+  medical: { health: 0.85, consumer: 0.15 },
   films: { construction: 0.8, auto: 0.2 },
   sensors: { safety: 0.6, automation: 0.4 },
   packaging: { consumer: 1 },

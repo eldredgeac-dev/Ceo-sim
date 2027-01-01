@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import type { Session } from '../../../game/session';
 import { IPO_SHARE, ROUTES, USES, exitBlocked, exitRead, exitTerms, type ExitPlan } from '../../../game/exits';
-import { conglomerateNote, exitAdvice } from '../../../game/exits';
+import { HALVES_COST, conglomerateNote, exitAdvice, spinCase, splitOf } from '../../../game/exits';
 import { SALE_MOST } from '../../../game/authorization';
 import { marketCap } from '../../../game/allocation';
 import { spanText } from '../../../game/mna';
@@ -18,8 +18,10 @@ export function ExitPanel({ session, unitId, name, onExit }: { session: Session;
   const read = useMemo(() => (x ? exitRead(s, unitId) : null), [s, unitId, x]);
   const blocked = ROUTES.map((r) => ({ id: r.id, why: exitBlocked(s, unitId, r.id) }));
   const why = [...new Set(blocked.flatMap((b) => (b.why ? [b.why] : [])))];
-  const leaves = x && x.route !== 'ipo';
-  const cash = x && x.route !== 'spin';
+  const halves = x?.route === 'split' ? splitOf(unitId) : undefined;
+  const leaves = x && x.route !== 'ipo' && x.route !== 'split';
+  const cash = x && x.route !== 'spin' && x.route !== 'split';
+  const spin = useMemo(() => spinCase(s, unitId), [s, unitId]);
   return (
     <div className="exit-panel" data-testid="exit-panel">
       <div className="segmented exit-routes" role="group" aria-label={`How ${name} leaves`}>
@@ -33,7 +35,7 @@ export function ExitPanel({ session, unitId, name, onExit }: { session: Session;
         <p className="small muted" key={w}>{w}</p>
       ))}
       {!x ? (
-        <p className="small muted">Pick how it leaves. Until you do, it stays and runs as Maintain.</p>
+        <p className="small muted">Pick how it leaves, or split it and keep both halves. Until you do, it stays and runs as Maintain.</p>
       ) : (
         <>
           <p className="small">{ROUTES.find((r) => r.id === x.route)!.blurb}</p>
@@ -43,6 +45,12 @@ export function ExitPanel({ session, unitId, name, onExit }: { session: Session;
               <Row label="A buyer pays">{spanText(t.price)}</Row>
               <Row label="Tax on the gain">{t.tax > 0 ? `about ${money(t.tax)}` : 'none: it’s a loss'}</Row>
               <Row label="Cash to you, after tax and fees">about {money(t.net)}</Row>
+            </>
+          ) : halves ? (
+            <>
+              <Row label={<span>{halves.name}<span className="small muted block-note">{pct(halves.share)} of sales, with a president and budget of its own</span></span>}>{money(halves.share * t.revenue)}</Row>
+              <Row label={<span>{name}<span className="small muted block-note">What is left</span></span>}>{money((1 - halves.share) * t.revenue)}</Row>
+              <Row label="Cost of splitting it">{money(HALVES_COST * t.revenue)} this quarter</Row>
             </>
           ) : x.route === 'spin' ? (
             <>
@@ -88,6 +96,14 @@ export function ExitPanel({ session, unitId, name, onExit }: { session: Session;
               <Row label={x.route === 'spin' ? 'Your holders’ stake, both stocks' : 'Your stock on the news'}><span className={tone(read.holders)}>{pctDelta(read.holders)}</span></Row>
               <Row label="EPS, next 4 quarters"><span className={tone(read.eps4, 0.005)}>{dollarsDelta(read.eps4)}</span> <span className="muted">({pctDelta(read.epsPct)})</span></Row>
               <Row label="Net debt / EBITDA">{multiple(read.leverage.before)} → {multiple(read.leverage.after)}</Row>
+            </div>
+          ) : null}
+          {x.route === 'spin' || x.route === 'sell' ? (
+            <div className="exit-read" data-testid="spin-case">
+              <div className="stat-label">Does it belong outside? {spin.yes} of 3 say yes</div>
+              {spin.rows.map((w) => (
+                <Row key={w.id} label={<span>{w.label}<span className="small muted block-note">{w.text}</span></span>}><span className={w.yes ? 'gain' : 'muted'}>{w.yes ? 'Yes' : 'No'}</span></Row>
+              ))}
             </div>
           ) : null}
           <p className="small muted">{conglomerateNote(s, x.route)}</p>

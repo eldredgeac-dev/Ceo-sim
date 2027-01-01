@@ -5,6 +5,7 @@
  * through the same engine levers as everything else. Start, scale up or kill at the start of any
  * quarter. Everything is pre-drawn from the seed, so a replay without an initiative is exact.
  */
+import { hashOf } from './execs';
 import { industrialCompany as COMPANY } from '../data/industrial';
 import { Rng } from '../engine/rng';
 import { clamp, netDebt, ttmEbitda } from '../engine/metrics';
@@ -125,7 +126,6 @@ export const sized = (s: Session, base: number) => (base <= 0 ? 0 : Math.max(1, 
 const unitRev = (s: Session, id?: string) => 4 * (s.state.units.find((u) => u.id === id)?.quarterlyRevenue ?? 0);
 /** A unit program's cost scales with the unit it targets: a small unit is cheaper to change, but not in proportion. */
 export const unitCostScale = (s: Session, id?: string) => (id ? 0.25 + (0.75 * COMPANY.units.length * unitRev(s, id)) / Math.max(1, totalRevenue(s)) : 1);
-const units = (a: Initiative) => (a.unitId ? [a.unitId] : COMPANY.units.map((u) => u.id));
 /** The units a program reaches that you still own. */
 const held = (s: Session, a: Initiative) => (a.unitId ? [a.unitId] : s.state.units.filter((u) => !u.gone).map((u) => u.id));
 /** Integration load the offices of an international expansion add. */
@@ -154,7 +154,7 @@ export const INITIATIVES: InitiativeDef[] = [
     failure: 'Sales pushes back and the new lists never stick. The costs are sunk.',
     effects: (fx, a, k, m) => {
       if (k !== 3) return;
-      for (const u of units(a)) {
+      for (const u of held(fx.s, a)) {
         price(fx, u, 0.007 * m);
         shock(fx, u, 'marginGain', 0.0015 * m);
         // A clumsy rollout: key accounts take the new lists as a reason to re-bid.
@@ -179,7 +179,7 @@ export const INITIATIVES: InitiativeDef[] = [
     payoff: () => `Gives up about 3% of the unit’s volume, then adds a lasting ${pts(0.0115)} of gross margin and trims SG&A.`,
     failure: 'The tail is cut but the plants never get simpler. You lose the volume without the margin.',
     effects: (fx, a, k, m) => {
-      for (const u of units(a)) {
+      for (const u of held(fx.s, a)) {
         if (k === 3) {
           shock(fx, u, 'volume', -0.03);
           shock(fx, u, 'health', -0.04);
@@ -191,7 +191,7 @@ export const INITIATIVES: InitiativeDef[] = [
       }
     },
     onFail: (fx, a) => {
-      for (const u of units(a)) shock(fx, u, 'volume', -0.02);
+      for (const u of held(fx.s, a)) shock(fx, u, 'volume', -0.02);
     },
   },
   {
@@ -284,14 +284,14 @@ export const INITIATIVES: InitiativeDef[] = [
     failure: 'The ERP cutover goes badly: shipments slip for a quarter.',
     effects: (fx, a, k, m) => {
       if (k !== 7) return;
-      for (const u of units(a)) {
+      for (const u of held(fx.s, a)) {
         shock(fx, u, 'sgaGain', -0.0027 * m);
         shock(fx, u, 'marginGain', 0.0018 * m);
       }
     },
     ongoing: (fx, _a, m) => add(fx, 'wcDays', 3 * m),
     onFail: (fx, a) => {
-      for (const u of units(a)) shock(fx, u, 'tempVolume', 0.02);
+      for (const u of held(fx.s, a)) shock(fx, u, 'tempVolume', 0.02);
     },
   },
   {
@@ -314,7 +314,7 @@ export const INITIATIVES: InitiativeDef[] = [
       if (k === 0) fx.d.costCutProgram = Math.max(fx.d.costCutProgram, 0.1 * (a.fresh ?? 1));
     },
     onFail: (fx, a) => {
-      for (const u of units(a)) shock(fx, u, 'sga', 0.005);
+      for (const u of held(fx.s, a)) shock(fx, u, 'sga', 0.005);
     },
     blocked: (s) => (s.state.units.some((u, i) => !u.gone && u.sgaRatio > s.state.config.units[i]!.sgaFloor + 0.01) ? null : 'Overhead is already at the lean floor.'),
   },
@@ -336,7 +336,7 @@ export const INITIATIVES: InitiativeDef[] = [
     failure: 'Customers refuse the new terms. Nothing is freed.',
     effects: (fx, a, k, m) => {
       if (k !== 3) return;
-      for (const u of units(a)) {
+      for (const u of held(fx.s, a)) {
         shock(fx, u, 'volume', -0.003);
         shock(fx, u, 'marginGain', 0.0014 * m);
       }
@@ -439,7 +439,7 @@ export const INITIATIVES: InitiativeDef[] = [
     failure: 'Lead times don’t move. Customers notice the promise more than the change.',
     effects: (fx, a, k, m) => {
       if (k !== 3) return;
-      for (const u of units(a)) {
+      for (const u of held(fx.s, a)) {
         shock(fx, u, 'shareLoss', -0.015 * m);
         shock(fx, u, 'health', 0.02);
       }
@@ -588,7 +588,8 @@ function drawLuck(seed: number, quarter: number, defId: string, unitId?: string)
   const place = INITIATIVES.findIndex((d) => d.id === defId);
   const di = isVenture(defId) ? FIRST_PROGRAMS + VENTURES.findIndex((d) => d.id === defId) : place < FIRST_PROGRAMS ? place : 100 + place;
   const core = COMPANY.units.findIndex((u) => u.id === unitId);
-  const ui = !unitId ? 0 : core >= 0 ? core + 1 : 4 + VENTURES.findIndex((d) => d.id === `venture-${unitId}`);
+  const venture = VENTURES.findIndex((d) => d.id === `venture-${unitId}`);
+  const ui = !unitId ? 0 : core >= 0 ? core + 1 : venture >= 0 ? 4 + venture : 20 + (hashOf(unitId) % 97);
   const rng = new Rng(seed * 31337 + quarter * 1013 + di * 71 + ui * 7 + 3);
   rng.next(); // the first draw of nearby seeds is correlated
   const roll = rng.next();

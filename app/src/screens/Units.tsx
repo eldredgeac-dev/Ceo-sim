@@ -83,7 +83,7 @@ export function UnitCards({ session, onReview }: { session: Session; onReview: (
           ))}
         </div>
       ) : null}
-      <p className="small muted">Last four quarters; growth is the latest quarter against a year ago, deals included. Margin and ROIC are before corporate costs. Capital is plant per $1 of sales. “Street pays” is the EV/EBITDA multiple of the unit on its own, or a multiple of sales while a new unit is too young for profits.</p>
+      <p className="small muted">Last four quarters; growth is the latest quarter against a year ago, as if you had always owned what you own now. Margin and ROIC are before corporate costs. Capital is plant per $1 of sales. “Street pays” is the EV/EBITDA multiple of the unit on its own, or a multiple of sales while a new unit is too young for profits.</p>
       {open ? (
         <button className="card-link" onClick={onReview} data-testid="bu-review-link">
           <div>
@@ -101,7 +101,7 @@ export function UnitCards({ session, onReview }: { session: Session; onReview: (
 
 /** The exits about to happen, for the button: "sell Consumer". */
 function leaving(s: Session): string {
-  const verbs = { sell: 'sell', spin: 'spin off', ipo: 'list part of' } as const;
+  const verbs = { sell: 'sell', spin: 'spin off', ipo: 'list part of', split: 'split' } as const;
   return heldUnits(s.state)
     .flatMap((u) => (s.postures[u.id] === 'exit' && s.exits[u.id] ? [`${verbs[s.exits[u.id]!.route]} ${shortOf(u.id)}`] : []))
     .join(', ');

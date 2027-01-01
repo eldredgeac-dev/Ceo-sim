@@ -11,6 +11,7 @@
  * On situations, part of how each option turns out can't be seen on paper by anyone (TUNE.unknown).
  * Every draw is fixed by the seed, the card, the option and the exec, so a reload shows the same.
  */
+import { ownedUnits } from './units';
 import { programFit, strategyNow } from './strategy';
 import { craft } from './skills';
 import { clamp, netDebt, ttmEbitda } from '../engine/metrics';
@@ -555,8 +556,8 @@ export const PROGRAM_VALUE: Record<string, number> = {
   international: 0.5,
 };
 
-function menu(): { defId: string; unitId?: string }[] {
-  return INITIATIVES.flatMap((d) => (d.scope === 'unit' ? COMPANY.units.map((u) => ({ defId: d.id, unitId: u.id })) : [{ defId: d.id }]));
+function menu(s: Session): { defId: string; unitId?: string }[] {
+  return INITIATIVES.flatMap((d) => (d.scope === 'unit' ? ownedUnits(s.state).map((u) => ({ defId: d.id, unitId: u.id })) : [{ defId: d.id }]));
 }
 
 /**
@@ -575,7 +576,7 @@ export function autoOrders(s: Session): Orders {
   // The COO knows the main strategy: nothing that works against it, and a nod to what works with it.
   const strategy = strategyNow(s);
   const fits = (defId: string) => programFit(strategy, defId)?.score ?? 0;
-  const ranked = menu()
+  const ranked = menu(s)
     .filter((m) => fits(m.defId) >= 0)
     .filter((m) => initiativeDef(m.defId).duration + 4 <= left)
     .map((m) => {

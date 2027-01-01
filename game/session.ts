@@ -38,7 +38,7 @@ import { MOST, NO_AUTH, SALE_MOST, adopt, closeAuth, coverFor, planRoom, type Au
 import { NOTHING_USED, ON_PLAN, applyCapital, cashPath, cfoPlan, fit, isCapitalQuarter, marketCap, movedPath, planPart, usedAfter, withFlex, type CapitalCheck, type CapitalPlan, type CapitalUsed, type Flows } from './allocation';
 import { planNeeds, defaultPlan, newWorkforce, workforceQuarter, type AnnualPlan, type QuarterResult, type Workforce, type WorkforceStats } from './workforce';
 import { momentum, stockYear } from './stock';
-import { addMarkets, cmoBets, isBetQuarter, newMarkets, stepMarkets, withBets, withMarkets, MAX_BETS, type MarketBook, type MarketId, type MarketStep } from './markets';
+import { addMarkets, cmoBets, isBetQuarter, newMarkets, stepMarkets, withBets, withMarkets, MAX_BETS, type MarketBook, type MarketId, type MarketStep, openMix, splitMix } from './markets';
 import { applyStrategy, playStrategy, strategyNow, type StrategyBook, type StrategyId } from './strategy';
 import { WARNING, luckNow, silentTrouble, troubleKey } from './surprises';
 import { booked } from './margins';
@@ -839,7 +839,7 @@ export function closeQuarter(s: Session, call?: CallLog, played?: Played): Sessi
     workforce: people.wf,
     people: [...s.people, people.stats],
     book: openBook(book, out.state, s.quarter),
-    markets: resolved.markets.book,
+    markets: (changed ?? []).filter((c) => c.kind === 'split').reduce((b, c) => splitMix(b, c.unitId, { id: c.into!, share: c.parts!.revenue }), openMix(resolved.markets.book, out.state)),
     ...(resolved.strategy ? { strategy: resolved.strategy } : {}),
     team: develop(s, { ...closeTeam(s, s.cards), ...(who && !who.interim ? { hidden: [...(s.team.hidden ?? []), { id: who.id, name: who.name, quarter: s.quarter, out: silent!.fireAt }] } : {}), presidents: closePresidents(s, out.state, (id) => book[id]?.posture), bench: closeBench(s) }, out.state, rivals),
     teamOrders: emptyTeamOrders(),

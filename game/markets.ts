@@ -8,6 +8,7 @@
  * the CFO and the Street alike. Deterministic: every draw is fixed by the seed.
  */
 import { MARKETS, MIX, type MarketDef, type MarketId } from '../data/markets';
+import { SPLITS, TARGET_BY_ID } from '../data/targets';
 import { industrialCompany as COMPANY } from '../data/industrial';
 import { clamp } from '../engine/metrics';
 import type { CompanyState, Decisions, MacroRegime, QuarterShocks } from '../engine/types';
@@ -129,7 +130,17 @@ export function ordersOf(s: Pick<Session, 'seed' | 'quarter' | 'state'>, id: Mar
 // ------------------------------------------------------------------ your book
 
 export const newMarkets = (state: CompanyState): MarketBook => ({ tilt: {}, mix: Object.fromEntries(state.config.units.map((u) => [u.id, mixOf(u.id)])), past: [] });
-const mixOf = (unitId: string): Mix => MIX[unitId] ?? { general: 1 };
+const SPLIT_MIX = Object.fromEntries(SPLITS.map((x) => [x.id, x.mix]));
+const mixOf = (unitId: string): Mix => MIX[unitId] ?? TARGET_BY_ID[unitId]?.mix ?? SPLIT_MIX[unitId] ?? { general: 1 };
+/** A place in the book for a unit that has just joined, so its first results can say where it sells. */
+export const openMix = (book: MarketBook, state: CompanyState): MarketBook => (state.units.every((u) => book.mix[u.id]) ? book : { ...book, mix: { ...Object.fromEntries(state.units.map((u) => [u.id, mixOf(u.id)])), ...book.mix } });
+/** Where a unit's sales go once part of it has become a unit of its own. */
+export function splitMix(book: MarketBook, unitId: string, part: { id: string; share: number }): MarketBook {
+  const [all, two] = [book.mix[unitId] ?? mixOf(unitId), mixOf(part.id)];
+  const left = Object.fromEntries(ids(all).map((id) => [id, Math.max(0, all[id]! - part.share * (two[id] ?? 0))]).filter(([, x]) => (x as number) > 0.005)) as Mix;
+  const sum = ids(left).reduce((a, id) => a + left[id]!, 0) || 1;
+  return { ...book, mix: { ...book.mix, [part.id]: two, [unitId]: Object.fromEntries(ids(left).map((id) => [id, left[id]! / sum])) } };
+}
 const ids = (m: Mix) => Object.keys(m) as MarketId[];
 
 /** The pushes a quarter on, under this year's bets. */
@@ -213,7 +224,7 @@ export function addMarkets(d: Decisions, step: MarketStep): void {
 /** The quarter's luck with the markets' surprises in it. */
 export function withMarkets(shocks: QuarterShocks, state: CompanyState, step: Pick<MarketStep, 'units'>): QuarterShocks {
   const unitRevenueBy = state.config.units.map((u) => Object.fromEntries(Object.entries(step.units[u.id]?.by ?? {}).map(([k, v]) => [k, v.surprise])));
-  return { ...shocks, unitRevenueBy, unitRevenue: state.config.units.map((u, i) => (shocks.unitRevenue[i] ?? 0) + (step.units[u.id]?.surprise ?? 0) / Math.max(1e-6, u.revenueVol)) };
+  return { ...shocks, unitRevenueBy, unitRevenue: state.config.units.map((u, i) => (shocks.unitRevenue[i] ?? (u.joined && shocks.unitRevenue[0] ? normalOf(`${u.id}|${state.quarter}|${Math.round(1e6 * (shocks.unitRevenue[0] ?? 0))}`) : 0)) + (step.units[u.id]?.surprise ?? 0) / Math.max(1e-6, u.revenueVol)) };
 }
 
 const revenueOf = (state: CompanyState, id: string) => 4 * (state.units.find((u) => u.id === id && !u.gone)?.quarterlyRevenue ?? 0);
@@ -261,7 +272,7 @@ export function betNow(s: Pick<Session, 'state' | 'markets'>, id: MarketId): { p
 
 /** Growth over the last year, or as many quarters as there are. */
 export function lastYear(s: Pick<Session, 'markets'>, id: MarketId): number | null {
-  const xs = s.markets.past.slice(-4).map((p) => p.growth[id]);
+  const xs = s.markets.past.slice(-4).map((p) => p.growth[id] ?? DEFS[id].trend);
   return xs.length ? xs.reduce((a, x) => a + x, 0) / xs.length : null;
 }
 

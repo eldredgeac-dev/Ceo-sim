@@ -5,9 +5,11 @@ import { buStats } from '../game/bu';
 import { changeParts } from '../game/choices';
 import { withDeck } from '../game/deck';
 import { epsOf, withLedger } from '../game/ledger';
-import { cfoPick, dealCalendar, setDealPick } from '../game/mna';
+import { bidOdds, cfoPick, dealCalendar, diligence, setDealPick } from '../game/mna';
+import { INITIATIVES, cannotStart } from '../game/initiatives';
+import { capacity } from '../game/integration';
 import { pointAt, pointsSoFar, reportedLine } from '../game/restated';
-import { setExit, type ExitRoute } from '../game/exits';
+import { exitBlocked, setExit, spinCase, type ExitRoute } from '../game/exits';
 import { closeQuarter, newSession, setPosture, startNextQuarter, type Session } from '../game/session';
 
 const at = (seed: number, q: number) => {
@@ -126,4 +128,80 @@ describe('other deals', () => {
     agree(two);
     two.state.trailing.slice(-4).forEach((t, i) => expect(pointsSoFar(two).slice(-4)[i]!.adjustedEps).toBeCloseTo(t.adjEps + (t.pf?.eps ?? 0), 6));
   }, 60_000);
+});
+
+/** The first mid-size (or bigger) company that could stand alone, won. */
+function buyOwn(from = 1, own = true): { s: Session; before: Session; id: string } {
+  for (let seed = from; seed < from + 40; seed++) {
+    const q = dealCalendar(seed).findIndex((z, i) => z === 'midSize' && i < 10);
+    if (q < 0) continue;
+    const before = at(seed, q);
+    const o = { ...before.offer!, bidRoll: 0, voteRoll: 0 };
+    return { before, id: o.own!, s: withLedger(closeQuarter(setDealPick({ ...before, offer: o }, { ...cfoPick(before, o), own }))) };
+  }
+  throw new Error('no offer');
+}
+
+describe('a whole unit bought', () => {
+  it('kept apart it is a unit like any other from its first quarter: slide, president, direction, markets, programs', () => {
+    const { s, id } = buyOwn();
+    const first = withDeck(s);
+    expect(s.state.units.map((u) => u.id)).toContain(id);
+    expect(s.team.presidents![id]!.name).toBeTruthy();
+    expect(s.book[id]!.posture).toBe('maintain');
+    agree(first);
+    const slide = first.decks!.at(-1)!;
+    expect(slide.units.some((u) => u.id === id && u.markets.length > 0)).toBe(true);
+    expect(slide.show!.order).toContain(`unit:${id}`);
+    expect(INITIATIVES.some((d) => d.scope === 'unit' && cannotStart(startNextQuarter(s), d.id, id) === null)).toBe(true);
+    const later = withDeck(on(s, 5));
+    agree(later);
+    const u = later.records.at(-1)!.point.units.find((x) => x.id === id)!;
+    expect(u.ebitda / u.revenue).toBeGreaterThan(0.05);
+  }, 60_000);
+
+  it('folded in it joins the unit, and a poor fit saves less and loses customers', () => {
+    const { s, before, id } = buyOwn(1, false);
+    expect(s.state.units.map((u) => u.id)).not.toContain(id);
+    const o = before.offer!;
+    const worth = (fit: number, own = false) => diligence(before, { ...o, fit }, own).worth[1];
+    expect(worth(0.4)).toBeLessThan(worth(1));
+    // With nothing in common, leaving it alone beats forcing it in.
+    expect(worth(0.4, true)).toBeGreaterThan(worth(0.4));
+    expect(worth(1, true)).toBeLessThan(worth(1));
+    expect(bidOdds(cfoPick(before, o), { contested: true })).toBeLessThan(bidOdds(cfoPick(before, o), {}));
+  }, 60_000);
+});
+
+describe('a unit split in two', () => {
+  it('both halves add up to the one, on every screen, and either can be spun off a year later', () => {
+    const s = at(3, 4);
+    const two = withDeck(withLedger(leave(s, 'industrial', 'split')));
+    expect(two.state.units.filter((u) => !u.gone)).toHaveLength(4);
+    agree(two);
+    const kept = closeQuarter(s).records.at(-1)!;
+    const r = two.records.at(-1)!;
+    expect(Math.abs(r.income.revenue / kept.income.revenue - 1)).toBeLessThan(0.015);
+    expect(Math.abs(r.income.adjustedEps - kept.income.adjustedEps)).toBeLessThan(0.03);
+    expect(reportedLine(two, 0)).toBeNull();
+    expect(two.decks!.at(-1)!.show!.order).toContain('unit:safety');
+    const sum = Object.values(two.markets.mix.industrial!).reduce((a, x) => a + x, 0);
+    expect(sum).toBeCloseTo(1, 6);
+    let next = two;
+    while (next.quarter % 4) next = withLedger(closeQuarter(startNextQuarter(next)));
+    next = startNextQuarter(next);
+    expect(spinCase(next, 'safety').rows).toHaveLength(3);
+    const spun = withDeck(withLedger(leave(next, 'safety', 'spin')));
+    agree(spun);
+    expect(spun.state.units.find((u) => u.id === 'safety')!.gone).toBe('spun');
+  }, 60_000);
+
+  it('only once, never past six units, and only where there are natural halves', () => {
+    const s = at(3, 4);
+    expect(exitBlocked(s, 'industrial', 'split')).toBeNull();
+    const two = leave(s, 'industrial', 'split');
+    expect(exitBlocked(two, 'industrial', 'split')).toMatch(/already/);
+    expect(exitBlocked(two, 'safety', 'split')).toMatch(/halves/);
+    expect(capacity(two)).toBe(capacity({ ...two, state: s.state }) - 13);
+  });
 });

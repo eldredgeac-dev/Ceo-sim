@@ -955,12 +955,14 @@ function livelySlides(d: DeckData, show: DeckShow, brand: Brand): Slide[] {
   const rows = show.mood === 'miss' && sum(out) < sum(mine) ? [...out, ...mine] : rest.rows;
   // The main strategy has a slide of its own.
   const bridge = { ...rest, rows, ...(show.strategy || !fit ? {} : { fit }) } as EarningsSlide;
-  const all: Record<SlideId, () => Omit<Slide, 'id'>> = {
+  const solo = show.order.flatMap((id) => (id.startsWith('unit:') ? [id.slice(5)] : []));
+  const together = d.units.filter((u) => !solo.includes(u.id));
+  const all: Record<string, () => Omit<Slide, 'id'>> = {
     cover: () => ({ label: 'Cover', body: <MoodCover d={d} show={show} brand={brand} /> }),
     products: () => ({ label: 'Products', body: <Products show={show} /> }),
     highlights: () => ({ label: 'Highlights', body: <Trends h={d.highlights} show={show} /> }),
     sales: () => ({ label: 'Sales', body: <SalesMix v={d.sales} show={show} /> }),
-    groups: () => ({ label: 'Our groups', body: <Groups show={show} units={d.units} detail={(u) => <UnitDetail u={u} />} /> }),
+    groups: () => ({ label: 'Our groups', body: <Groups show={show} units={together} detail={(u) => <UnitDetail u={u} />} /> }),
     costs: () => ({ label: 'Costs', body: <Costs show={show} /> }),
     earnings: () => ({ label: show.mood === 'miss' ? 'What went wrong' : 'EPS and margin', body: <EarningsBridge v={bridge} /> }),
     strategy: () => ({ label: 'Main strategy', body: <Strategy v={show.strategy!} /> }),
@@ -969,7 +971,10 @@ function livelySlides(d: DeckData, show: DeckShow, brand: Brand): Slide[] {
     deal: () => ({ label: 'The deal', body: <DealPage v={d.deal!} /> }),
     outlook: () => ({ label: 'The year', body: <Outlook v={d.outlook} gauge /> }),
   };
-  return show.order.map((id) => ({ id, ...all[id]() }));
+  return show.order.map((id) => {
+    const u = id.startsWith('unit:') ? d.units.find((x) => `unit:${x.id}` === id) : undefined;
+    return { id, ...(u ? { label: u.name, body: <BusinessSlide u={u} /> } : all[id]!()) };
+  });
 }
 
 /** A quarter's results as slides you swipe through. `past`: opened again later. */

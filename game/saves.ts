@@ -88,6 +88,7 @@ function rebuildChanges(s: Session): void {
     }
     const out = Object.entries(h.exits ?? {});
     for (const [id, x] of out) {
+      if (x.route === 'split') continue;
       const u = unitAt(q - 1, id);
       if (!u || u.revenue <= 0) continue;
       const only = out.filter(([, y]) => y.route === x.route).length;
