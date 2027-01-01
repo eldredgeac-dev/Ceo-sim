@@ -3,11 +3,12 @@
 export function money(m: number): string {
   const a = Math.abs(m);
   const sign = m <= -0.5 ? '−' : '';
-  // At a small company, a few hundred thousand is money.
-  if (a >= 0.05 && a < 0.95) return `${m < 0 ? '−' : ''}$${a.toFixed(1)}M`;
   if (a >= 999.5) return `${sign}$${(a / 1000).toFixed(a >= 10000 ? 1 : 2).replace(/\.?0+$/, '')}B`;
   return `${sign}$${Math.round(a)}M`;
 }
+
+/** At a small company, a few hundred thousand is money: "$0.4M", where `money` would say $0M. */
+export const smallMoney = (m: number): string => (m >= 0.05 && m < 0.95 ? `$${m.toFixed(1)}M` : money(m));
 
 /** Someone's pay, to a tenth of a million: "$3.4M". */
 export const salary = (m: number): string => (Math.abs(m) >= 20 ? money(m) : `$${m.toFixed(1)}M`);
