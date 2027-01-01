@@ -1093,11 +1093,52 @@ test('leaders: tapping a rating or a trait explains it; a president can be promo
   // No law degree, no General Counsel: the seat is closed, and it says why.
   await expect(card.getByTestId('promote-seats').getByRole('button', { name: 'General Counsel' })).toHaveCount(0);
   await expect(card.getByTestId('why-blocked')).toContainText('General Counsel');
-  await card.getByRole('button', { name: /^COO/ }).click();
-  await expect(card.getByTestId('pending-promotion')).toContainText('becomes your COO');
-  await expect(page.locator('[data-testid=exec-card][data-role=coo]').getByTestId('pending-hire')).toContainText('Promoting');
+  const coo = page.locator('[data-testid=exec-card][data-role=coo]');
+  const promote = () => card.getByRole('button', { name: /^COO/ }).click();
+  await promote();
+  // Who takes over the old job comes straight away, with someone from each place to look.
+  await expect(page.getByTestId('move-screen')).toContainText('Who takes over');
+  for (const from of ['bench', 'leaders', 'outside']) expect(await page.locator(`[data-testid=backfill-candidate][data-source=${from}]`).count()).toBeGreaterThan(0);
+  await expect(page.getByTestId('backfill-candidate').first()).toContainText(/Grower|Operator|Fixer/);
+  await expect(page.getByTestId('backfill-candidate').first().getByTestId('job-fit')).toContainText(/(Good|Poor) fit/);
   await noSideways(page);
+  // Canceling here leaves everything as it was.
+  await page.getByTestId('cancel-moves').click();
+  await expect(coo.getByTestId('pending-hire')).toHaveCount(0);
+  await card.getByTestId('open-card').click();
+  await card.getByTestId('promote').click();
+  await promote();
+  await page.getByTestId('hr-pick').click();
+  await expect(page.getByTestId('move-row')).toHaveCount(2);
+  await noSideways(page);
+  await page.getByTestId('pick-again').click();
+  const pick = page.locator('[data-testid=backfill-candidate][data-source=outside]').first();
+  const name = (await pick.locator('.n').textContent())!;
+  await pick.getByTestId('backfill').click();
+  await page.getByTestId('confirm-moves').click();
+  await expect(page.getByTestId('moves-set')).toContainText(name);
+  await expect(coo.getByTestId('pending-hire')).toContainText('Promoting');
+  await noSideways(page);
+  // And one tap takes both back.
+  await page.getByTestId('cancel-chain').click();
+  await expect(page.getByTestId('moves-set')).toHaveCount(0);
+  await expect(coo.getByTestId('pending-hire')).toHaveCount(0);
 });
+
+for (const size of ['small', 'large'] as const) {
+  test(`amounts under $10M at a ${size} company show ${size === 'small' ? 'tenths of a million' : 'whole millions'}`, async ({ page }) => {
+    await page.goto('/?seed=3');
+    await page.getByTestId('start').click();
+    await page.getByTestId(`size-${size}`).click();
+    await page.getByTestId('accept-job').click();
+    await expect(page.getByTestId('quarter-label')).toBeVisible();
+    await openTeam(page);
+    await page.getByTestId('strategy-card').click();
+    const text = await page.locator('.page').innerText();
+    if (size === 'small') expect(text).toMatch(/\$\d\.\dM/);
+    else expect(text).not.toMatch(/\$\d\.\dM/);
+  });
+}
 
 test('the bench: coach two people, move one up, and see who grew at the year’s end', async ({ page }) => {
   await start(page);
@@ -1112,6 +1153,7 @@ test('the bench: coach two people, move one up, and see who grew at the year’s
   await expect(bench.nth(2).getByTestId('coach')).toBeDisabled();
   const name = (await bench.nth(0).locator('.n').textContent())!;
   await bench.nth(0).getByTestId('bench-move').getByRole('button').first().click();
+  await page.getByTestId('confirm-moves').click();
   await expect(bench.nth(0).getByTestId('pending-bench')).toContainText('next quarter');
   await noSideways(page);
   await page.getByRole('navigation', { name: 'Sections' }).getByRole('button', { name: 'Briefing' }).click();

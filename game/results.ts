@@ -7,7 +7,7 @@ import { unitDef } from './units';
 import { organicGrowth, revenueBridge } from '../engine/bridge';
 import type { PeriodPoint } from '../engine/types';
 import { roundToSum } from './bridges';
-import { creditRating, epsDelta, money, moneyDelta, pct, pctDelta, points, ptsDelta, dollars, quarterTag } from './format';
+import { creditRating, dollars, epsDelta, exact, exactDelta, money, moneyDelta, moneyUnit, nearest, pct, pctDelta, points, ptsDelta, quarterTag } from './format';
 import type { Kpi } from './kpis';
 import { dollarsOf, epsOf, grossProfit, operatingProfit } from './ledger';
 import { ALL_IN, planFit, strategyDef } from './strategy';
@@ -87,10 +87,10 @@ export function businessView(s: Session): BusinessView {
   /** Sales by volume, price, deals and units that weren't there before, rounded so that they add up to the sales line. */
   const sales = (from: PeriodPoint) => {
     const b = revenueBridge(from, now);
-    const total = Math.round(now.revenue - from.revenue) + 0; // no negative zeros
+    const total = nearest(now.revenue - from.revenue);
     const isNew = (id: string) => !((from.units.find((u) => u.id === id)?.revenue ?? 0) > 0);
     const fresh = b.units.filter((u) => isNew(u.id)).reduce((a, u) => a + u.volume, 0);
-    const [volume, price, acquired, opened] = roundToSum([b.volume - fresh, b.price, b.acquisitions, fresh], total, 1) as [number, number, number, number];
+    const [volume, price, acquired, opened] = roundToSum([b.volume - fresh, b.price, b.acquisitions, fresh], total, moneyUnit()) as [number, number, number, number];
     return { total, volume, price, acquired, opened };
   };
   const year = sales(ago);
@@ -98,9 +98,9 @@ export function businessView(s: Session): BusinessView {
   const salesRow = (id: keyof typeof year, label: string, part = true): BusinessRow => ({
     id,
     label,
-    ...(part ? { part } : { now: money(now.revenue) }),
-    year: delta(year[id], moneyDelta),
-    you: you ? delta(you[id], moneyDelta) : null,
+    ...(part ? { part } : { now: exact(now.revenue) }),
+    year: delta(year[id], exactDelta),
+    you: you ? delta(you[id], exactDelta) : null,
   });
   const gross = (p: PeriodPoint) => grossProfit(p) / p.revenue;
   const oper = (p: PeriodPoint) => operatingProfit(p) / p.revenue;

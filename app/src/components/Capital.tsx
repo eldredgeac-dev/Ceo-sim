@@ -5,7 +5,7 @@ import { lengthOf } from '../../../game/session';
 import { stepAt, ATM_DISCOUNT, ON_PLAN, buyCase, buybackRecord, capitalSummary, cashGap, cashRead, checkText, flexLimit, flowsNow, isCapitalQuarter, restOf, sameCapital, stockValue, withFlex, yearView, type BuyCase, type CapitalCheck, type CapitalPlan, type CashRead, type FlexTo, type FlowBar, type YearView } from '../../../game/allocation';
 import { askBoard, authLeft, authText, likelyAnswer, planRoom } from '../../../game/authorization';
 import { AGENCY, agencyNote, capitalView, type AgencyNote } from '../../../game/capital';
-import { creditRating, dollars, dollarsDelta, money, pct, quarterShort, quarterTag } from '../../../game/format';
+import { creditRating, dollars, dollarsDelta, money, moneyUnit, nearest, pct, quarterShort, quarterTag } from '../../../game/format';
 import { Icon } from './bits';
 
 /** Where the year's cash comes from and where it goes. Both sides share one scale and add up to the same. */
@@ -73,7 +73,7 @@ export function MaturityLadder({ session, issue = 0 }: { session: Session; issue
   const c = capitalView(s);
   const list = issue > 0 ? [...c.bonds, { amount: issue, rate: c.newBond, due: s.quarter + 40 }] : c.bonds;
   const top = Math.max(1, ...list.map((b) => b.amount));
-  if (!unlocked(session, 'bonds')) return <p className="small muted">{s.balance.debt >= 0.5 ? `${money(s.balance.debt)} in bank loans at ${pct(c.loans.rate, 1)}, a rate that floats. ` : 'You owe the bank nothing. '}The bond market opens at {money(STEPS[0]!.at)} in sales.</p>;
+  if (!unlocked(session, 'bonds')) return <p className="small muted">{s.balance.debt >= moneyUnit() / 2 ? `${money(s.balance.debt)} in bank loans at ${pct(c.loans.rate, 1)}, a rate that floats. ` : 'You owe the bank nothing. '}The bond market opens at {money(STEPS[0]!.at)} in sales.</p>;
   if (!list.length) return <p className="small muted">No bonds outstanding, so nothing comes due.</p>;
   return (
     <div className="ladder" data-testid="maturity-ladder">
@@ -89,7 +89,7 @@ export function MaturityLadder({ session, issue = 0 }: { session: Session; issue
         </div>
       ))}
       <div className="small muted">
-        A new 10-year bond costs you {pct(c.newBond, 1)} today.{c.loans.amount >= 0.5 ? ` Another ${money(c.loans.amount)} is in bank loans at ${pct(c.loans.rate, 1)}, a rate that floats.` : ''}
+        A new 10-year bond costs you {pct(c.newBond, 1)} today.{c.loans.amount >= moneyUnit() / 2 ? ` Another ${money(c.loans.amount)} is in bank loans at ${pct(c.loans.rate, 1)}, a rate that floats.` : ''}
       </div>
     </div>
   );
@@ -100,7 +100,7 @@ function paceNote(s: Session, now: number): string {
   const left = Math.max(0, restOf(withFlex(s)).buyback - now);
   const last = s.quarter % 4 === 3;
   const pick = s.capitalCheck.buyback;
-  const rest = left < 1 ? 'That finishes the year’s buybacks.' : last ? `${money(left)} of the year’s plan goes unspent and stays as cash.` : `Leaves ${money(left)} for later this year.`;
+  const rest = left < moneyUnit() ? 'That finishes the year’s buybacks.' : last ? `${money(left)} of the year’s plan goes unspent and stays as cash.` : `Leaves ${money(left)} for later this year.`;
   if (pick === 'double') return `Same yearly total, sooner. ${rest} Pays off if the stock rises from here.`;
   if (pick === 'skip') return `${rest} Pays off if the stock falls first.`;
   return rest;
@@ -206,8 +206,8 @@ export const changed = (c: CapitalCheck) => c.buyback !== 'plan' || !!c.pause ||
 /** The gap in whole millions, so it matches the two figures shown under it. */
 export const cashHead = (r: Omit<CashRead, 'free' | 'spare'>): string => {
   if (r.plan === null) return 'The plan so far';
-  const gap = Math.round(r.now) - Math.round(r.plan);
-  return Math.abs(gap) < 10 ? 'Cash is close to plan' : `Cash is ${money(Math.abs(gap))} ${gap > 0 ? 'ahead of' : 'behind'} plan`;
+  const gap = nearest(nearest(r.now) - nearest(r.plan));
+  return Math.abs(gap) < 10 * moneyUnit() ? 'Cash is close to plan' : `Cash is ${money(Math.abs(gap))} ${gap > 0 ? 'ahead of' : 'behind'} plan`;
 };
 
 /** Whether the year's cash is ahead of the plan or behind it. */
@@ -354,7 +354,7 @@ export function AuthBar({ session: s, onAsk }: { session: Session; onAsk?: (next
             <div className="plan-row">
               <div className="plan-label">
                 <div className="t">Ask for</div>
-                <div className="s">{left >= 1 ? `On top of the ${money(left)} you have left. ` : ''}It lasts until used and commits you to nothing.</div>
+                <div className="s">{left >= moneyUnit() ? `On top of the ${money(left)} you have left. ` : ''}It lasts until used and commits you to nothing.</div>
               </div>
               <div className="stepper" data-testid="ask-amount">
                 <button className="seg" aria-label="Ask for less" disabled={ask <= 250 * k} onClick={() => setAsk(ask - step(ask))}>−</button>

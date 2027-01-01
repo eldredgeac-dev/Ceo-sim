@@ -339,6 +339,7 @@ The job on offer has a size. **Large** is the company of §4.1, unchanged. Old s
   matter a quarter at $1.5B; big deals and new industries at $2B; activists at $3B; all eight analysts at $6B. The briefing announces each
   step, the Company tab has the ladder, and what has opened never closes.
 - **The problem to solve is relying on one business.** Deepen it (Invest), build (ventures), buy (deals are bigger against your size than at a large company), or take a bid for the whole company.
+- **Small amounts.** Below $4B in sales, every amount under $10M shows a tenth ($0.4M), and so do columns that have to add up. Costs are set to the tenth too. Large companies read in whole millions.
 - **Scale.** Amounts in cards, programs, deals and the capital plan follow your sales (`grain`). Rivals squeeze a small company's margin harder,
   less where the margin is already thin.
 - **Career score.** A small company's stock is easier to move, so up to 5 points a year come off its return, in the board's comparison too.
@@ -778,7 +779,10 @@ They have the same skills, potential and traits as executives (§9.4).
 - **They run the unit.** They draft its posture each year (it runs unless you change it), decide its cards when you leave them alone, and say
   what they would choose on the card. Each quarter they forecast the unit's sales as a range, and the Team tab keeps the score.
 - **They can be promoted** to a C-suite seat they have the background for (§9.4): always COO, sometimes CMO, now and then CFO. From the Team tab
-  or the hiring screen. No signing fee, a lower ask, you already know them, and it lifts their loyalty; whoever held the seat leaves, and the deputy takes over the unit.
+  or the hiring screen. No signing fee, a lower ask, you already know them, and it lifts their loyalty; whoever held the seat leaves.
+- **Promote and backfill in one go** (`game/moves.ts`). Pick the job, then who takes over the one they leave: the bench, your other leaders who fit, or outsiders,
+  each with OVR, style, cost and fit, or let the HR chief choose. If that opens another job, you fill it too. You see every move before you confirm, and one button cancels them all.
+  Executives can change seats and presidents can change businesses the same way, without severance. A unit you leave open gets its deputy; a top seat gets an acting executive.
 - **Retention grants** (a year's pay) lift loyalty by 25 and mostly keep rivals away for two years. Executives' grants do the same.
 - **Commercial skill** moves the unit's growth and **operations skill** its gross margin: each 10 points from 60 is worth about 0.15 points of growth a year
   and 0.1 of margin.
@@ -826,7 +830,8 @@ about a quarter of it before 40, a fifth to 45, a seventh to 50, then little, an
 - Each first quarter the Team tab lists who changed and why, and the news names the biggest move. Someone who improves gets half of it in a raise.
 
 **The bench** (`game/bench.ts`). Four up-and-comers in their thirties, rated for the job they are heading for: two who could run a business, two in
-corporate seats. Coach them, move them up into a unit or a top seat they fit, or lose them: rivals watch the ones with high potential, and from
+corporate seats. The two who could run a business show the style they would bring (§9.2),
+and each move says whether it suits that unit's direction. Coach them, move them up into a unit or a top seat they fit, or lose them: rivals watch the ones with high potential, and from
 OVR 66 they grow restless without a bigger job. A place that opens is filled at the year's end; a strong CHRO spots better people.
 
 **Hire or develop?** On the open market each point of OVR from 68 costs extra in pay, and outside stars are mostly past growing. Your own people ask 15% less. Hire an

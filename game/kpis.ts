@@ -10,7 +10,7 @@ import type { CompanyState, QuarterRecord } from '../engine/types';
 import { initiativeTitle, payoffMultiple, programOf, type Initiative } from './initiatives';
 import { ideaOf, isVenture } from './ventures';
 import { nth, shelfOf, type ProductName } from '../data/products';
-import { pct, quarterShort } from './format';
+import { nearest, pct, quarterShort } from './format';
 import type { WorkforceStats } from './workforce';
 
 export interface Kpi {
@@ -269,7 +269,7 @@ export function rdProjects(state: CompanyState, quarter: number, initiatives: In
         unitId: u.id,
         stage: st.stage,
         launchQuarter: (n + 1) * STAGE_QUARTERS,
-        revenue: Math.round(value * st.odds * 0.6),
+        revenue: nearest(value * st.odds * 0.6),
       });
     });
   }
@@ -277,7 +277,7 @@ export function rdProjects(state: CompanyState, quarter: number, initiatives: In
     if (a.status === 'running' && isVenture(a.defId)) {
       const def = programOf(a);
       const left = a.start + def.duration - 1 - quarter;
-      out.push({ name: def.name, unitId: 'new', stage: left > 2 ? 'Development' : 'Scale-up', launchQuarter: a.start + def.duration, revenue: Math.round((ideaOf(a.defId).unit.annualRevenue * state.units.reduce((t, u) => t + 4 * u.quarterlyRevenue, 0)) / 10000), initiative: true });
+      out.push({ name: def.name, unitId: 'new', stage: left > 2 ? 'Development' : 'Scale-up', launchQuarter: a.start + def.duration, revenue: nearest((ideaOf(a.defId).unit.annualRevenue * state.units.reduce((t, u) => t + 4 * u.quarterlyRevenue, 0)) / 10000), initiative: true });
       continue;
     }
     if (a.status !== 'running' || (a.defId !== 'product' && a.defId !== 'platform')) continue;
@@ -291,7 +291,7 @@ export function rdProjects(state: CompanyState, quarter: number, initiatives: In
       unitId: u.id,
       stage: left > def.duration / 2 ? 'Development' : 'Scale-up',
       launchQuarter: a.start + def.duration - 1,
-      revenue: Math.round(share * 4 * u.quarterlyRevenue * payoffMultiple({ ...a, luck: 1 })),
+      revenue: nearest(share * 4 * u.quarterlyRevenue * payoffMultiple({ ...a, luck: 1 })),
       initiative: true,
     });
   }

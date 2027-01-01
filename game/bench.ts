@@ -10,7 +10,7 @@ import type { CompanyState } from '../engine/types';
 import { PASSED_OVER, ROLES, ageFor, assessWidth, firstLook, freshName, hashOf, honestyTrait, inTeam, marketPay, normalOf, pickTraits, type Exec, type Role, type Team } from './execs';
 import { COACH_SLOTS, STRETCH_QUARTERS, aged, resultsFor } from './growth';
 import type { Leader } from './leaders';
-import { asExec, namesOf, presidentPay, styleFrom, type President } from './presidents';
+import { asExec, namesOf, presidentPay, styleFrom, type President, type Style } from './presidents';
 import { MATCH_RAISE, raidOutcome } from './raids';
 import type { RivalState } from './rivals';
 import type { Session } from './session';
@@ -99,6 +99,9 @@ export const benchPresidents = (s: Session, unitId: string): President[] =>
       const { track: _track, ...p } = b;
       return { ...p, id: BENCH_ID + b.id, unitId, style: styleFrom(b.background, b.id), from: 'bench', loyalty: clamp(b.loyalty + 15, 0, 100), pay: Math.round(10 * Math.max(LOYAL_ASK * (s.team.pay ?? 1) * presidentPay(craft(p)), 1.2 * b.pay)) / 10 };
     });
+
+/** How they would run a business, now and after a move up: none for someone who can't run one. */
+export const benchStyle = (b: Prospect): Style | null => (blocked(b, 'president') ? null : styleFrom(b.background, b.id));
 
 /** Who is asking for a bigger job. */
 export const restless = (b: Prospect) => ovr(b) >= READY;

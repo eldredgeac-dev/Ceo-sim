@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import type { Session } from '../../../game/session';
 import type { BridgePeriod } from '../../../game/bridges';
 import { choicesView, notYou, pathOf, revenueOf, scoreboard, type ChoiceRow, type ScoreGroup, type ScoreLine } from '../../../game/choices';
-import { dollars, epsDelta, moneyDelta, ptsDelta, quarterLabel, quarterTag } from '../../../game/format';
+import { dollars, epsDelta, moneyDelta, moneyUnit, ptsDelta, quarterLabel, quarterTag } from '../../../game/format';
 import { PathTable, StackedFall, type FallRow } from '../components/StackedFall';
 
 const metaOf = (r: { quarter?: number; by?: string }) => [r.quarter !== undefined ? quarterTag(r.quarter) : '', r.by ? `${r.by} on autopilot` : ''].filter(Boolean).join(' · ');
@@ -23,7 +23,7 @@ const WHY: Partial<Record<ChoiceRow['kind'], string>> = {
 export function ChoiceDetail({ row, unit, fmt, per, scale }: { row: ChoiceRow; unit: number; fmt: (x: number) => string; per: string; scale: number }) {
   if (row.inside) return <PathTable lines={row.inside.map((r) => ({ id: r.id, label: r.label, value: r.value, meta: metaOf(r) }))} fmt={fmt} />;
   const rev = revenueOf(row.effect);
-  const parts = [`volume ${moneyDelta(rev.volume)}`, `price ${moneyDelta(rev.price)}`, ...(Math.abs(rev.acquired) >= 0.5 ? [`acquired ${moneyDelta(rev.acquired)}`] : [])];
+  const parts = [`volume ${moneyDelta(rev.volume)}`, `price ${moneyDelta(rev.price)}`, ...(Math.abs(rev.acquired) >= moneyUnit() / 2 ? [`acquired ${moneyDelta(rev.acquired)}`] : [])];
   return (
     <>
       {WHY[row.kind] ? <p className="small muted">{WHY[row.kind]}</p> : null}
@@ -85,7 +85,7 @@ const tone = (x: number, floor: number) => (x >= floor ? 'gain' : x <= -floor ? 
 function Marks({ l }: { l: ScoreLine }) {
   return (
     <div className="marks">
-      <span className={tone(l.revenue, 0.5)}>{moneyDelta(l.revenue)}</span>
+      <span className={tone(l.revenue, moneyUnit() / 2)}>{moneyDelta(l.revenue)}</span>
       <span className={tone(l.grossMargin, 0.0005)}>{ptsDelta(l.grossMargin)}</span>
       <span className={tone(l.operatingMargin, 0.0005)}>{ptsDelta(l.operatingMargin)}</span>
       <span className={tone(l.eps, 0.005)}>{epsDelta(l.eps)}</span>

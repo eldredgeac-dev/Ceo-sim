@@ -14,7 +14,7 @@ import { Rng } from '../engine/rng';
 import { cfoPlan, dividendAt, isCapitalQuarter, marketCap, premium, runRate, sameCapital, unitCapex, type Flows } from './allocation';
 import { START_CONFIDENCE, hiredFor } from './board';
 import { maturingSoon } from './capital';
-import { money, pct } from './format';
+import { money, moneyUnit, pct } from './format';
 import type { Session } from './session';
 
 export interface BuybackAuth {
@@ -246,4 +246,4 @@ export function adopt(s: Session): Session {
 }
 
 /** "$1.2B used of $2B", as the bar says it everywhere. */
-export const authText = (a: BuybackAuth): string => (a.size < 1 ? 'Nothing authorized' : `${a.used < 0.5 ? '$0' : money(a.used)} used of ${money(a.size)}`);
+export const authText = (a: BuybackAuth): string => (a.size < moneyUnit() ? 'Nothing authorized' : `${a.used < moneyUnit() / 2 ? '$0' : money(a.used)} used of ${money(a.size)}`);

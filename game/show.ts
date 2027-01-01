@@ -8,7 +8,7 @@ import { operatingProfit } from '../engine/bridge';
 import { bridgeEnds, pointAt, revenueView } from './bridges';
 import { costColumns, costView, type CostLine } from './costs';
 import type { DeckData } from './deck';
-import { dollars, epsDelta, money, moneyDelta, pct, pctDelta, quarterShort } from './format';
+import { dollars, epsDelta, exact, money, moneyDelta, nearest, pct, pctDelta, quarterShort } from './format';
 import { initiativeDef, programOf, quarterCost, type Initiative } from './initiatives';
 import { STAGE_QUARTERS } from './kpis';
 import { dollarsOf, epsOf } from './ledger';
@@ -132,7 +132,7 @@ function steps(a: Initiative): NonNullable<ProductCard['steps']> {
 /** A group's sales over the last quarters, as far back as it has any. */
 const salesOf = (s: Session, unitId: string, n = 8): Point[] => {
   const q = s.records.length - 1;
-  return Array.from({ length: n }, (_, i) => q - n + 1 + i).filter((i) => i >= -4).map((i) => ({ i, v: pointAt(s, i).units.find((u) => u.id === unitId)?.revenue ?? 0 })).filter((x) => x.v > 0).map(({ i, v }) => ({ label: label(i), value: Math.round(v), text: money(v) }));
+  return Array.from({ length: n }, (_, i) => q - n + 1 + i).filter((i) => i >= -4).map((i) => ({ i, v: pointAt(s, i).units.find((u) => u.id === unitId)?.revenue ?? 0 })).filter((x) => x.v > 0).map(({ i, v }) => ({ label: label(i), value: nearest(v), text: money(v) }));
 };
 
 /** The one to three products worth a slide: what failed, what launched, what the labs brought out, and the best seller of the group growing fastest. */
@@ -152,7 +152,7 @@ export function productCards(s: Session): ProductCard[] {
       const eps = last ? cents(epsOf(last)) : 0;
       flops.push({ ...base, kind: 'flop', tag: 'Flop', value: money(spent(s, a)), label: venture ? 'written off, with the shutdown' : 'spent before it was stopped', line: `${FAILED[a.defId] ?? programOf(a).failure}${eps ? ` It cost ${dollars(Math.abs(eps))} a share this quarter.` : ''}`, steps: steps(a) });
     } else if (!venture && a.status === 'done' && a.ended === q) {
-      const added = last ? Math.round(dollarsOf(last, 'revenue')) : 0;
+      const added = last ? nearest(dollarsOf(last, 'revenue')) : 0;
       const verdict = a.log.find((e) => e.quarter === q && /^Done/.test(e.text))?.text.match(/\((\d+)% of plan\)/)?.[1];
       launches.push({ ...base, kind: 'launch', tag: 'Launched', value: moneyDelta(added), label: 'sales the program added this quarter', line: verdict ? `The launch reached ${verdict}% of what was planned.` : 'On the market this quarter.', steps: steps(a) });
     } else if (venture && a.launch?.quarter === q) {
@@ -166,7 +166,7 @@ export function productCards(s: Session): ProductCard[] {
     const did = ownedUnits(s.state).flatMap((u) => {
       const [a, b] = [from.units.find((x) => x.id === u.id), to.units.find((x) => x.id === u.id)];
       const shelf = shelfOf(s.state.config.ticker, u.id);
-      return a && b && shelf && a.revenue > 0 ? [{ u, shelf, v: Math.round(volumeParts(a, b).products ?? 0) }] : [];
+      return a && b && shelf && a.revenue > 0 ? [{ u, shelf, v: nearest(volumeParts(a, b).products ?? 0) }] : [];
     }).sort((a, b) => b.v - a.v)[0];
     if (did && did.v > 0) {
       const [name, what, glyph] = nth(did.shelf.labs, q / STAGE_QUARTERS - 1);
@@ -326,7 +326,7 @@ export function deckShow(s: Session, d: Omit<DeckData, 'show'>): DeckShow {
   const launch = products.find((p) => p.kind === 'launch');
   const mix = to.units.filter((u) => u.revenue > 0).map((u): MixRow => {
     const g = growth.find((r) => r.id === u.id);
-    return { id: u.id, name: unitDef(u.id)!.short, slot: slotOf(s, u.id), sales: Math.round(u.revenue), text: money(u.revenue), share: pct(u.revenue / to.revenue), growth: !g || g.note ? (g?.note ?? 'New') : pctDelta(g.total), tone: !g || g.note ? 'muted' : tone(Math.round(1000 * g.total)), ...(g && !g.note ? { organic: Math.round(1000 * g.organic) / 1000 } : {}), margin: Math.round((1000 * u.ebit) / u.revenue) / 1000 };
+    return { id: u.id, name: unitDef(u.id)!.short, slot: slotOf(s, u.id), sales: nearest(u.revenue), text: exact(u.revenue), share: pct(u.revenue / to.revenue), growth: !g || g.note ? (g?.note ?? 'New') : pctDelta(g.total), tone: !g || g.note ? 'muted' : tone(Math.round(1000 * g.total)), ...(g && !g.note ? { organic: Math.round(1000 * g.organic) / 1000 } : {}), margin: Math.round((1000 * u.ebit) / u.revenue) / 1000 };
   });
   return {
     mood,

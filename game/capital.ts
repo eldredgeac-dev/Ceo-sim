@@ -6,7 +6,7 @@ import { bondRate, loanRate, openingLeverageOf } from '../engine/accounting';
 import { netDebt, ttmAdjustedEps, ttmEbitda } from '../engine/metrics';
 import type { Bond, CompanyState } from '../engine/types';
 import { defaultEngineParams as ENGINE } from '../data/industrial';
-import { creditRating } from './format';
+import { creditRating, money } from './format';
 
 /** Your predecessor's bonds: cheap money that comes due on your watch. The rest of the debt is bank loans. */
 export const OPENING_BONDS: readonly Bond[] = [
@@ -97,6 +97,6 @@ export function agencyNote(s: CompanyState, ahead: number): AgencyNote {
   if (soon > s.balance.cash) return { rating, outlook: 'stable', text: `${at}. ${bonds(soon)} of bonds come due within a year, more than your cash, so you depend on the market being open.` };
   return { rating, outlook: 'stable', text: `${at}, inside the ${Number.isFinite(top) ? `${x(top)} limit` : 'range'} for ${rating}.` };
 }
-const bonds = (m: number) => (m >= 1000 ? `$${(m / 1000).toFixed(1)}B` : `$${Math.round(m)}M`);
+const bonds = (m: number) => (m >= 1000 ? `$${(m / 1000).toFixed(1)}B` : money(m));
 /** Bonds that come due in the next four quarters ($M). */
 export const maturingSoon = (s: CompanyState) => (s.bonds ?? []).filter((b) => b.due < s.quarter + 4).reduce((a, b) => a + b.amount, 0);

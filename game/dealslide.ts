@@ -5,7 +5,7 @@
  */
 import { applyChange } from '../engine/restate';
 import type { PortfolioChange } from '../engine/types';
-import { dollars, epsDelta, money, moneyDelta } from './format';
+import { dollars, epsDelta, exact, exactDelta, money, moneyDelta, moneyUnit, nearest } from './format';
 import { pointAt, reportedLine } from './restated';
 import type { Session } from './session';
 import { unitDef } from './units';
@@ -100,19 +100,19 @@ function slideOf(s: Session, changes: PortfolioChange[]): DealSlide | null {
   const deals = changes.map((c) => {
     const eps = cents(business(c));
     const what = c.kind === 'buy' ? 'Bought' : c.kind === 'split' ? `Split off ${unitDef(c.into!)?.name ?? 'part of it'}` : c.kind === 'list' ? 'Part listed' : c.route === 'spin' ? 'Spun off' : 'Sold';
-    return { id: `${c.unitId}-${c.quarter}-${c.kind}`, name: nameOf(c), what, sales: Math.abs(c.sales) < 0.5 ? 'same' : moneyDelta(4 * c.sales), eps: epsDelta(eps), tone: tone(eps), x: eps };
+    return { id: `${c.unitId}-${c.quarter}-${c.kind}`, name: nameOf(c), what, sales: Math.abs(c.sales) < moneyUnit() / 2 ? 'same' : moneyDelta(4 * c.sales), eps: epsDelta(eps), tone: tone(eps), x: eps };
   });
 
-  const line = (id: string, label: string, x: number, note?: string): DealLine => ({ id, label, ...(note ? { note } : {}), value: Math.round(x), text: moneyDelta(x), tone: tone(Math.round(x)) });
+  const line = (id: string, label: string, x: number, note?: string): DealLine => ({ id, label, ...(note ? { note } : {}), value: nearest(x), text: exactDelta(x), tone: tone(nearest(x)) });
   const cash: DealLine[] = [
     ...moneyIn.map((c) => line(`in-${c.unitId}`, `${nameOf(c)}, after fees`, c.cash)),
     ...(sum(moneyIn, (c) => c.tax) ? [line('tax', 'Tax on the gain', -sum(moneyIn, (c) => c.tax))] : []),
     ...buys.map((c) => line(`out-${c.unitId}-${c.quarter}`, `${c.name}, from cash on hand`, c.cash)).filter((x) => x.value),
-    ...buys.filter((c) => c.debt > 0.5).map((c) => ({ ...line(`debt-${c.unitId}-${c.quarter}`, `${c.name}, borrowed`, c.debt), text: money(c.debt), tone: 'muted' as Tone })),
+    ...buys.filter((c) => c.debt >= moneyUnit() / 2).map((c) => ({ ...line(`debt-${c.unitId}-${c.quarter}`, `${c.name}, borrowed`, c.debt), text: exact(c.debt), tone: 'muted' as Tone })),
     ...buys.filter((c) => c.shares > 0.005).map((c) => ({ id: `stock-${c.unitId}-${c.quarter}`, label: `${c.name}, paid in new stock`, value: 0, text: `${c.shares.toFixed(1)}M shares`, tone: 'muted' as Tone })),
-    ...spins.filter((c) => c.debt < 0).map((c) => ({ ...line(`debt-${c.unitId}`, `Debt that left with ${nameOf(c)}`, -c.debt), text: money(-c.debt) })),
+    ...spins.filter((c) => c.debt < 0).map((c) => ({ ...line(`debt-${c.unitId}`, `Debt that left with ${nameOf(c)}`, -c.debt), text: exact(-c.debt) })),
   ];
-  const plain = (id: string, label: string, x: number, note?: string): DealLine => ({ ...line(id, label, x, note), text: money(x), tone: 'muted' });
+  const plain = (id: string, label: string, x: number, note?: string): DealLine => ({ ...line(id, label, x, note), text: exact(x), tone: 'muted' });
   const uses = use
     ? [
         plain('debt', 'Paid down debt', use.debt),
@@ -137,7 +137,7 @@ function slideOf(s: Session, changes: PortfolioChange[]): DealSlide | null {
     ...(use ? [row('debt', 'Less debt', perShare(use.debt * loan)), row('shares', 'Fewer shares', year * (use.shares / r.sharesOutstanding)), row('idle', 'Interest on cash not used yet', perShare((use.total - use.debt - use.buyback) * idle))] : []),
     ...(buys.length ? [row('interest', 'Interest: new debt, less cash', interestOf(buys)), row('stock', 'New shares', -year * (newShares / Math.max(1, r.sharesOutstanding)))] : []),
     ...(spins.length ? [row('spin', 'Interest on the debt that left', interestOf(spins))] : []),
-    ...(Math.abs(savings) > 0.5 ? [row('savings', savings > 0 ? 'Savings in place so far' : 'Profit that turned out lower', perShare(savings))] : []),
+    ...(Math.abs(savings) > moneyUnit() / 2 ? [row('savings', savings > 0 ? 'Savings in place so far' : 'Profit that turned out lower', perShare(savings))] : []),
   ].filter((x) => x.id === 'business' || x.value);
   const net = cents(sum(eps, (x) => x.value));
 

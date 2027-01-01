@@ -44,7 +44,7 @@ import {
 } from '../../../game/mna';
 import { unitShort } from '../../../game/events';
 import { firstName, seat } from '../../../game/execs';
-import { debtMove, dollarsDelta, money, multiple, pct, pctDelta, quarterLabel, smallMoney } from '../../../game/format';
+import { debtMove, dollarsDelta, money, multiple, pct, pctDelta, quarterLabel } from '../../../game/format';
 import { IntegrationMeter } from '../components/Integration';
 import { Fold, Icon, Row, Voice } from '../components/bits';
 
@@ -252,7 +252,7 @@ export function Deal({ session, onBack, onPick }: { session: Session; onBack: ()
             <h2>Can the team take it on?</h2>
             <div className="panel deal-load">
               <IntegrationMeter session={s} extra={r.load} />
-              <p className="small muted">{pick.own ? 'Linking it to your books and banks' : 'Joining it up'} costs about {smallMoney((d.savings[0] + d.savings[1]) / 2)} over {COST_QUARTERS} quarters. The savings arrive over {SYNERGY_QUARTERS}. If it turns out worth much less than you paid, you write off the difference.</p>
+              <p className="small muted">{pick.own ? 'Linking it to your books and banks' : 'Joining it up'} costs about {money((d.savings[0] + d.savings[1]) / 2)} over {COST_QUARTERS} quarters. The savings arrive over {SYNERGY_QUARTERS}. If it turns out worth much less than you paid, you write off the difference.</p>
             </div>
 
             {build ? (

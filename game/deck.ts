@@ -2,13 +2,14 @@
  * The quarter's results as slides (docs/PLAYTEST.md, "earnings slides"). What each slide says, with numbers rounded so that what
  * you read adds up. The slides are drawn in app/src/screens/Deck.tsx.
  */
+import { showFor } from './size';
 import { operatingProfit, type EpsBarId } from '../engine/bridge';
 import type { PeriodPoint } from '../engine/types';
 import { sourcesAndUses, type FlowId } from './allocation';
 import { GOAL_LABEL, goalRows, goalText } from './board';
 import { changeParts, choiceRows, pathOf, type ChoiceKind, type ChoiceRow } from './choices';
 import { bridgeEnds, epsView, revenueView, roundToSum } from './bridges';
-import { dollars, epsDelta, money, moneyDelta, multiple, pct, pctDelta, ptsDelta, quarterShort, quarterTag } from './format';
+import { dollars, epsDelta, exact, exactDelta, money, moneyDelta, moneyUnit, multiple, nearest, pct, pctDelta, ptsDelta, quarterShort, quarterTag, showsTenths } from './format';
 import { grossCauses, marginCauses, type MarginCause } from './margins';
 import { lastYear, marketDef, type MarketId } from './markets';
 import { dollarsOf, epsOf, partOf, PARTS, type Effect } from './ledger';
@@ -194,7 +195,7 @@ export function highlightsSlide(s: Session): Highlights {
   // The change between the two margins as shown.
   const op = Math.round(1000 * margin(to)) / 1000 - Math.round(1000 * margin(from)) / 1000;
   const m = (id: string, label: string, now: string, x: number, change: string, than: string): Metric => ({ id, label, now, change, tone: toneOf(change, x), than });
-  const cash = then ? Math.round(k.fcf) - Math.round(then.fcf) : 0;
+  const cash = then ? nearest(nearest(k.fcf) - nearest(then.fcf)) : 0;
   const was = q >= 4 ? '' : ' before you';
   const metrics = [
     m('sales', 'Sales', money(to.revenue), all.total, pctDelta(all.total), `from ${money(from.revenue)}${was}`),
@@ -278,8 +279,8 @@ export function unitSlide(s: Session, id: string): UnitSlide | null {
   const row = view.table.find((r) => r.id === id)!;
   const growth = view.growth.find((r) => r.id === id)!;
   const all = volumeCauses(s, a, b);
-  const shown = roundToSum(all.map((c) => c.value), row.volume, 1);
-  const rows: CauseRow[] = all.map((c, i) => ({ id: c.id, label: titled(c.label).text, kind: KIND_LABEL[c.kind], value: shown[i]!, text: moneyDelta(shown[i]!), ...(c.note ? { note: c.note } : titled(c.label).note ? { note: titled(c.label).note } : {}) })).filter((r) => r.value !== 0);
+  const shown = roundToSum(all.map((c) => c.value), row.volume, moneyUnit());
+  const rows: CauseRow[] = all.map((c, i) => ({ id: c.id, label: titled(c.label).text, kind: KIND_LABEL[c.kind], value: shown[i]!, text: exactDelta(shown[i]!), ...(c.note ? { note: c.note } : titled(c.label).note ? { note: titled(c.label).note } : {}) })).filter((r) => r.value !== 0);
   const causes = rows.slice(0, enough(rows.map((r) => r.value), SHOWN));
   const rest = rows.slice(causes.length);
   const m = (u: typeof a) => u.ebit / u.revenue;
@@ -340,11 +341,11 @@ export interface SalesSlide {
   reported?: string;
 }
 
-const note = (text: string, x: number) => ({ text, value: moneyDelta(x), tone: toneOf(moneyDelta(x), x) });
+const note = (text: string, x: number) => ({ text, value: exactDelta(x), tone: toneOf(exactDelta(x), x) });
 /** The biggest few, and one line for the rest, so that they add up to the bar. */
 function notesTo(total: number, all: { text: string; x: number }[], rest: (n: number) => string, max = 3): Bar['notes'] {
-  const top = all.slice(0, max).map((n) => ({ ...n, x: Math.round(n.x) })).filter((n) => n.x);
-  const left = total - top.reduce((a, n) => a + n.x, 0);
+  const top = all.slice(0, max).map((n) => ({ ...n, x: nearest(n.x) })).filter((n) => n.x);
+  const left = nearest(total - top.reduce((a, n) => a + n.x, 0));
   return [...top.map((n) => note(n.text, n.x)), ...(left && top.length ? [note(rest(all.length - top.length), left)] : [])];
 }
 const cap = (x: string) => x[0]!.toUpperCase() + x.slice(1);
@@ -353,30 +354,30 @@ export function salesSlide(s: Session): SalesSlide {
   const q = s.records.length - 1;
   const { from, to } = bridgeEnds(s, 'year');
   const v = revenueView(s, 'year');
-  const sum = (k: 'volume' | 'price' | 'acquisitions') => v.table.reduce((a, r) => a + r[k], 0);
+  const sum = (k: 'volume' | 'price' | 'acquisitions') => nearest(v.table.reduce((a, r) => a + r[k], 0));
   const [volume, price, deals] = [sum('volume'), sum('price'), sum('acquisitions')];
   const opened = v.table.filter((r) => (from.units.find((u) => u.id === r.id)?.revenue ?? 0) <= 0 && r.volume > 0);
   const volumeNotes = notesTo(volume, [...opened.map((r) => ({ text: `${unitDef(r.id)!.name} opened`, x: r.volume })), ...companyVolumeCauses(s, from, to).map((c) => ({ text: titled(c.label).text, x: c.value }))], () => 'Everything smaller');
   // Your price choices, where they moved a price; otherwise what each group's prices did.
-  const calls = s.ledger ? changeParts(s, q - 4, q).filter((p) => p.kind === 'choice').map((p) => ({ text: p.label.replace('?: ', ': '), x: dollarsOf(p.effect, 'priceRevenue') })).filter((p) => Math.abs(p.x) >= 1).sort((a, b) => Math.abs(b.x) - Math.abs(a.x)) : [];
+  const calls = s.ledger ? changeParts(s, q - 4, q).filter((p) => p.kind === 'choice').map((p) => ({ text: p.label.replace('?: ', ': '), x: dollarsOf(p.effect, 'priceRevenue') })).filter((p) => Math.abs(p.x) >= moneyUnit()).sort((a, b) => Math.abs(b.x) - Math.abs(a.x)) : [];
   const byGroup = v.table.filter((r) => r.price).sort((a, b) => Math.abs(b.price) - Math.abs(a.price)).map((r) => ({ text: `${unitDef(r.id)!.name} prices`, x: r.price }));
-  const priceNotes = !Math.round(price) ? [] : notesTo(price, calls.length ? calls : byGroup, () => 'Smaller price moves');
+  const priceNotes = !price ? [] : notesTo(price, calls.length ? calls : byGroup, () => 'Smaller price moves');
   const names = (id: string) => s.deals.filter((d) => d.unitId === id && d.quarter > q - 4 && d.quarter <= q).map((d) => d.whole?.name).filter(Boolean).join(' and ');
   const dealNotes = v.table.filter((r) => r.acquisitions).map((r) => note(r.acquisitions > 0 ? `${names(r.id) || 'Bolt-on deals'}, bought for ${unitDef(r.id)!.short}` : `${unitDef(r.id)!.name}, which you left`, r.acquisitions));
   const all = v.growth.at(-1)!;
   const parts = [{ x: volume, up: 'higher volume', down: 'lower volume' }, { x: price, up: 'higher prices', down: 'lower prices' }, { x: deals, up: 'the businesses you bought', down: 'the business you left' }];
-  const change = volume + price + deals;
+  const change = nearest(volume + price + deals);
   const dir = change >= 0 ? 1 : -1;
   const lead = [...parts].sort((a, b) => dir * (b.x - a.x))[0]!;
   const against = parts.filter((p) => p.x * dir < 0).sort((a, b) => dir * (a.x - b.x))[0];
   const word = (p: (typeof parts)[number]) => (p.x > 0 ? p.up : p.down);
-  const title = change === 0 ? 'Sales held level with last year' : `${cap(word(lead))} ${dir > 0 ? 'added' : 'cost'} ${money(Math.abs(lead.x))}${against ? `, and ${word(against)} ${dir > 0 ? 'took back' : 'made up'} ${money(Math.abs(against.x))}` : ''}`;
-  const bar = (id: string, label: string, value: number, notes: Bar['notes']): Bar => ({ id, label, value, text: moneyDelta(value), notes });
+  const title = change === 0 ? 'Sales held level with last year' : `${cap(word(lead))} ${dir > 0 ? 'added' : 'cost'} ${exact(Math.abs(lead.x))}${against ? `, and ${word(against)} ${dir > 0 ? 'took back' : 'made up'} ${exact(Math.abs(against.x))}` : ''}`;
+  const bar = (id: string, label: string, value: number, notes: Bar['notes']): Bar => ({ id, label, value, text: exactDelta(value), notes });
   const rate = (x: number) => ({ text: pctDelta(x), tone: toneOf(pctDelta(x), x) });
   return {
     title,
-    from: { value: Math.round(from.revenue), text: money(from.revenue) },
-    to: { value: Math.round(to.revenue), text: money(to.revenue) },
+    from: { value: nearest(from.revenue), text: exact(from.revenue) },
+    to: { value: nearest(to.revenue), text: exact(to.revenue) },
     bars: [bar('volume', 'Volume', volume, volumeNotes), bar('price', 'Price', price, priceNotes), ...(deals || v.deals ? [bar('deals', 'Deals', deals, dealNotes)] : [])],
     groups: v.growth.filter((r) => r.id !== all.id || r === all).map((r) => ({
       id: r.id,
@@ -514,7 +515,7 @@ export function cashSlide(s: Session): CashSlide {
   const q = s.records.length - 1;
   const r = s.records[q]!;
   const { sources, uses } = sourcesAndUses([r]);
-  const total = Math.round(sources.reduce((a, x) => a + x.v, 0));
+  const total = nearest(sources.reduce((a, x) => a + x.v, 0));
   const bought = s.deals.filter((d) => d.quarter === q).map((d) => d.whole?.name).filter(Boolean).join(' and ');
   const notes: Partial<Record<FlowId, string>> = {
     capex: `${pct(-r.cashFlow.capex / r.income.revenue, 1)} of sales`,
@@ -525,14 +526,14 @@ export function cashSlide(s: Session): CashSlide {
     fromCash: `You now hold ${money(r.balance.cash)}`,
   };
   const rows = (xs: typeof uses): CashRow[] => {
-    const shown = roundToSum(xs.map((x) => x.v), total, 1);
-    return xs.map((x, i) => ({ id: x.id, label: x.id === 'capex' ? 'Plants and equipment' : x.id === 'toCash' ? 'Kept in the bank' : x.id === 'fromCash' ? 'Taken from the bank' : x.label, value: shown[i]!, text: money(shown[i]!), ...(notes[x.id] ? { note: notes[x.id] } : {}) }));
+    const shown = roundToSum(xs.map((x) => x.v), total, moneyUnit());
+    return xs.map((x, i) => ({ id: x.id, label: x.id === 'capex' ? 'Plants and equipment' : x.id === 'toCash' ? 'Kept in the bank' : x.id === 'fromCash' ? 'Taken from the bank' : x.label, value: shown[i]!, text: exact(shown[i]!), ...(notes[x.id] ? { note: notes[x.id] } : {}) }));
   };
   const came = rows([...sources].sort((a, b) => b.v - a.v));
   const out = rows([...uses].sort((a, b) => b.v - a.v));
   const top = out[0];
   const [k, then] = [s.kpis[q]!, kpisSoFar(s)[q - 4]];
-  const d = then ? Math.round(k.fcf) - Math.round(then.fcf) : 0;
+  const d = then ? nearest(nearest(k.fcf) - nearest(then.fcf)) : 0;
   const lev = r.netDebtToEbitda;
   const [prev, debt] = [s.records[q - 1], r.balance.debt - r.balance.cash];
   const moved = prev ? Number(lev.toFixed(1)) - Number(prev.netDebtToEbitda.toFixed(1)) : 0;
@@ -547,7 +548,7 @@ export function cashSlide(s: Session): CashSlide {
     ],
     sources: came,
     uses: out,
-    total: money(total),
+    total: exact(total),
   };
 }
 
@@ -584,6 +585,8 @@ export interface DeckData {
   /** What was bought or left lately, and what its cash did. */
   deal?: DealSlide;
   company: { name: string; ticker: string };
+  /** Its amounts are to a tenth of a million: a small company's slides. */
+  tenths?: boolean;
   /** 0-based quarter in that job. */
   quarter: number;
   cover: Cover;
@@ -651,6 +654,7 @@ export function campaignSlide(s: Session): CampaignSlide | null {
 }
 
 export function buildDeck(s: Session): DeckData {
+  showFor(s.state);
   const { name, ticker } = s.state.config;
   const camp = campaignSlide(s);
   const deal = dealSlide(s);
@@ -658,6 +662,7 @@ export function buildDeck(s: Session): DeckData {
     ...(camp ? { campaign: camp } : {}),
     ...(deal ? { deal } : {}),
     company: { name, ticker },
+    ...(showsTenths() ? { tenths: true } : {}),
     quarter: s.quarter - 1,
     cover: coverSlide(s),
     highlights: highlightsSlide(s),

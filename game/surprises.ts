@@ -6,6 +6,7 @@
  *
  * Trouble is a little more common than luck, but half of it can be stopped. Deterministic: every draw comes from the seed.
  */
+import { grain, tenthOr } from './size';
 import { ROLE_INFO, hashOf, type Role } from './execs';
 import { Rng } from '../engine/rng';
 import { candor, type Leader } from './leaders';
@@ -152,7 +153,7 @@ export function silentTrouble(s: Session): (Pending & { who: Leader }) | null {
 }
 
 /** The cost of a fix now. */
-export const fixCost = (s: Session, data: number, share = 1) => Math.max(1, Math.round((share * troubleOf(data).cost * s.state.units.reduce((a, u) => a + 4 * u.quarterlyRevenue, 0)) / 10000));
+export const fixCost = (s: Session, data: number, share = 1) => Math.max(grain(s.state), tenthOr((share * troubleOf(data).cost * s.state.units.reduce((a, u) => a + 4 * u.quarterlyRevenue, 0)) / 10000, grain(s.state)));
 
 /** What a leader who told you says on the card. */
 export function warningText(s: Session, c: CardState): { who: string; body: string } {

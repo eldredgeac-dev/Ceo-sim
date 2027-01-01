@@ -8,7 +8,7 @@ import type { PeriodPoint } from '../engine/types';
 import { pointAt } from './restated';
 import { COMPANY, type Session } from './session';
 import { grossCauses } from './margins';
-import { money, moneyDelta, pct, pctDelta, quarterTag } from './format';
+import { money, moneyDelta, moneyUnit, nearest, pct, pctDelta, quarterTag } from './format';
 
 export type BridgePeriod = 'quarter' | 'year' | 'tenure';
 export const PERIODS: { id: BridgePeriod; label: string }[] = [
@@ -129,7 +129,7 @@ function epsNotes(e: BridgeEnds, rev: RevenueBridge): Record<EpsBarId, string> {
   const bought = rev.units.filter((u) => u.acquisitions > 0.5);
   const left = rev.units.filter((u) => u.acquisitions < -0.5);
   const gm = (x: PeriodPoint) => pct(grossProfit(x) / x.revenue, 1);
-  const spend = (x: number, y: number) => `${money(y)}, ${Math.round(x) === Math.round(y) ? 'about the same' : `${y > x ? 'up' : 'down'} from ${money(x)}`}`;
+  const spend = (x: number, y: number) => `${money(y)}, ${nearest(x) === nearest(y) ? 'about the same' : `${y > x ? 'up' : 'down'} from ${money(x)}`}`;
   const shares = b.shares / a.shares - 1;
   const withDeals = bought.length ? ' That includes the businesses you bought, which the Deals bar counts.' : '';
   return {
@@ -260,14 +260,14 @@ function salesStory(all: GrowthRow, rows: GrowthRow[], deals: boolean): string {
 export function revenueView(s: Session, period: BridgePeriod): RevenueView {
   const e = bridgeEnds(s, period);
   const b = revenueBridge(e.from, e.to);
-  const from = Math.round(b.from);
-  const to = Math.round(b.to);
-  const cells = roundToSum(b.units.flatMap((u) => [u.volume, u.price, u.acquisitions]), to - from, 1);
+  const from = nearest(b.from);
+  const to = nearest(b.to);
+  const cells = roundToSum(b.units.flatMap((u) => [u.volume, u.price, u.acquisitions]), to - from, moneyUnit());
   const table = b.units.map((u, i) => {
     const [volume, price, acquisitions] = cells.slice(3 * i, 3 * i + 3) as [number, number, number];
-    return { id: u.id, label: unitShort(u.id), volume, price, acquisitions, total: volume + price + acquisitions };
+    return { id: u.id, label: unitShort(u.id), volume, price, acquisitions, total: nearest(volume + price + acquisitions) };
   });
-  const sum = (k: 'volume' | 'price' | 'acquisitions') => table.reduce((a, r) => a + r[k], 0);
+  const sum = (k: 'volume' | 'price' | 'acquisitions') => nearest(table.reduce((a, r) => a + r[k], 0));
   const ends = { from, to, fromLabel: e.fromLabel, toLabel: e.toLabel };
   const growth = b.units.filter((u) => u.from > 0 || u.to > 0).map((u) => growthRow(u.id, unitShort(u.id), u.from, u.to, u.volume, u.price, u.acquisitions));
   const all = growthRow('all', 'Company', b.from, b.to, b.volume, b.price, b.acquisitions);

@@ -20,7 +20,10 @@ import {
   execSigning,
   firstName,
   market,
-  candidates,
+  everyone,
+  isYours,
+  movedTo,
+  rangeText, shownOvr,
   payOf,
   expecting,
   poachChance,
@@ -29,6 +32,8 @@ import {
   type Role,
   type TeamOrders,
 } from '../../../game/execs';
+import { cancelChain, chains, idFor, without } from '../../../game/moves';
+import { MoveRow, cancelWords, type StartMove } from './Move';
 import { PAY_BASE } from '../../../game/presidents';
 import { isHeld } from '../../../game/raids';
 import { unitDef } from '../../../game/units';
@@ -38,15 +43,15 @@ import { JOB, blocked, cameUp } from '../../../game/skills';
 import { rivalSpec } from '../../../game/rivals';
 import { PresidentCards } from '../components/Presidents';
 import { QUARTER_METRIC, trackRecord } from '../../../game/forecasts';
-import { money, pct, quarterLabel } from '../../../game/format';
+import { salary, money, nearest, pct, quarterLabel } from '../../../game/format';
 import { leaderFit, strategyNow } from '../../../game/strategy';
 import { FitTag } from '../components/MainStrategy';
 import { Header, Icon, SavesContext } from '../components/bits';
 
 /** The parts are rounded so they add up to the total shown. */
 const payText = (e: Exec) => {
-  const [all, cash] = [Math.round(payOf(e)), Math.round(e.salary)];
-  return `${money(all)} a year (${money(cash)} cash, ${money(all - cash)} equity)`;
+  const [all, cash] = [nearest(payOf(e)), nearest(e.salary)];
+  return `${money(all)} a year (${money(cash)} cash, ${money(nearest(all - cash))} equity)`;
 };
 const fmtPay = (x: number) => `$${x.toFixed(1)}M`;
 
@@ -68,17 +73,22 @@ function ExecCard({
   orders,
   onOrders,
   onHire,
+  onMove,
 }: {
   s: Session;
   e: Exec;
   orders: TeamOrders;
   onOrders: (o: TeamOrders) => void;
   onHire: (role: Role) => void;
+  onMove: StartMove;
 }) {
   const role = e.role;
+  const [moving, setMoving] = useState(false);
+  const to = movedTo(s, role);
+  const jobs = e.interim ? [] : ROLES.filter((r) => r !== role && !blocked(e, r));
   const incoming = s.team.incoming[role];
   const hireId = orders.hire[role];
-  const hire = hireId ? candidates(s, role).find((x) => x.id === hireId) : undefined;
+  const hire = hireId ? everyone(s, role).find((x) => x.id === hireId) : undefined;
   const fired = orders.fire.includes(role);
   const retained = orders.retain.includes(role);
   const unhappy = !e.interim && e.loyalty < UNHAPPY;
@@ -90,8 +100,9 @@ function ExecCard({
         <div className="small exec-note loss">The seat is empty. An acting exec gives weak forecasts and runs a costly autopilot until you hire.</div>
       ) : null}
       {incoming ? <div className="small exec-note">Joining next quarter: {incoming.name}</div> : null}
-      {hire ? <div className="small exec-note gain" data-testid="pending-hire">{hire.unitId || hire.bench ? 'Promoting' : 'Hiring'} {hire.name}: joins next quarter{e.interim ? '' : `, ${firstName(e)} leaves with ${money(SEVERANCE_YEARS * payOf(e))} severance`}.</div> : null}
-      {fired ? <div className="small exec-note loss">Firing {firstName(e)}: {money(SEVERANCE_YEARS * payOf(e))} severance and an acting {ROLE_INFO[role].title} until you hire.</div> : null}
+      {to ? <div className="small exec-note gain" data-testid="pending-promotion">{firstName(e)} becomes your {ROLE_INFO[to].title} next quarter.</div> : null}
+      {hire ? <div className="small exec-note gain" data-testid="pending-hire">{hire.seat ? 'Moving' : isYours(hire) ? 'Promoting' : 'Hiring'} {hire.name}: {isYours(hire) ? 'starts' : 'joins'} next quarter{e.interim || to ? '' : `, ${firstName(e)} leaves with ${salary(SEVERANCE_YEARS * payOf(e))} severance`}.</div> : null}
+      {fired ? <div className="small exec-note loss">Firing {firstName(e)}: {salary(SEVERANCE_YEARS * payOf(e))} severance and an acting {ROLE_INFO[role].title} until you hire.</div> : null}
       {retained ? <div className="small exec-note gain">Retention grant: {money(RETENTION_YEARS * payOf(e))}, loyalty up 25, and rivals mostly leave them alone for two years.</div> : null}
       {e.interim ? null : <FitTag session={s} read={leaderFit(strategyNow(s), e.traits)} quiet />}
       </>}>
@@ -117,12 +128,17 @@ function ExecCard({
         <button className="btn btn-outline small-btn" onClick={() => onHire(role)} data-testid="replace">
           {e.interim ? 'Hire' : hire ? 'Change hire' : 'Replace'}
         </button>
+        {jobs.length ? (
+          <button className={`btn btn-outline small-btn${to ? ' on' : ''}`} aria-expanded={moving} onClick={() => setMoving(!moving)} data-testid="promote">
+            Change job
+          </button>
+        ) : null}
         <CoachButton s={s} e={e} orders={orders} onOrders={onOrders} />
         {!e.interim ? (
           <button
             className={`btn btn-outline small-btn${fired ? ' on' : ''}`}
             aria-pressed={fired}
-            onClick={() => onOrders({ ...orders, fire: toggle(orders.fire, fired), hire: Object.fromEntries(Object.entries(orders.hire).filter(([r]) => r !== role)) })}
+            onClick={() => { const o = without(to ? without(orders, { role: to }) : orders, { role }); onOrders({ ...o, fire: toggle(o.fire, fired) }); }}
           >
             {fired ? 'Keep' : 'Fire'}
           </button>
@@ -133,7 +149,41 @@ function ExecCard({
           </button>
         ) : null}
       </div>
+      {moving ? (
+        <div data-testid="promote-seats">
+          <div className="small muted">Which job? Next you pick who takes over as {ROLE_INFO[role].title}.</div>
+          <div className="fit-row">
+            {jobs.map((r) => (
+              <button className="seg fit-btn" key={r} aria-pressed={to === r} onClick={() => (to === r ? onOrders(without(orders, { role: r })) : onMove({ role: r }, idFor({ role }, { role: r })))}>
+                {ROLE_INFO[r].title}
+                <span className="seg-sub">OVR {rangeText(shownOvr(s, e, r))}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+      ) : null}
     </LeaderCard>
+  );
+}
+
+/** The moves set for next quarter. Ones that belong together are called off together. */
+function MovesSet({ s, onOrders }: { s: Session; onOrders: (o: TeamOrders) => void }) {
+  const all = chains(s);
+  if (!all.length) return null;
+  return (
+    <section className="panel moves" data-testid="moves-set" aria-label="Moves set for next quarter">
+      <h2 className="panel-title">Moves set for next quarter</h2>
+      {all.map((chain) => (
+        <div className="move-chain" key={chain.map((m) => m.who.id).join()} data-testid="move-chain">
+          {chain.map((m) => (
+            <MoveRow key={m.who.id} s={s} m={m} />
+          ))}
+          <button className="btn btn-outline small-btn" onClick={() => onOrders(cancelChain(s.teamOrders, chain))} data-testid="cancel-chain">
+            {cancelWords(chain.length)}
+          </button>
+        </div>
+      ))}
+    </section>
   );
 }
 
@@ -144,6 +194,7 @@ export function TeamTab({
   onAutoCash,
   onHire,
   onHirePresident,
+  onMove,
   onNewGame,
 }: {
   session: Session;
@@ -151,6 +202,7 @@ export function TeamTab({
   onAutoStrategy: (on: boolean) => void; onAutoCash: (on: boolean) => void;
   onHire: (role: Role) => void;
   onHirePresident: (unitId: string) => void;
+  onMove: StartMove;
   onNewGame: () => void;
 }) {
   const saves = useContext(SavesContext);
@@ -178,9 +230,10 @@ export function TeamTab({
             <strong className={gap > 0 ? 'loss' : gap < 0 ? 'gain' : ''}>{gap ? `${gap > 0 ? '+' : '−'}${fmtPay(Math.abs(gap))}` : 'The same'}</strong>
           </div>
         </div>
+        <MovesSet s={s} onOrders={onOrders} />
         <YearInPeople s={s} />
         <CoachingNote s={s} orders={orders} />
-        <PresidentCards session={s} orders={orders} onReplace={onHirePresident} onOrders={onOrders} />
+        <PresidentCards session={s} orders={orders} onReplace={onHirePresident} onOrders={onOrders} onMove={onMove} />
 
 
         {open.length ? (
@@ -216,10 +269,10 @@ export function TeamTab({
           Each exec forecasts the cards in their area and runs it on autopilot. OVR is how good they are at this job: a range at first, tighter the longer they work for you.
         </p>
         {ROLES.map((r) => (
-          <ExecCard key={r} s={s} e={s.team.seats[r]} orders={orders} onOrders={onOrders} onHire={onHire} />
+          <ExecCard key={r} s={s} e={s.team.seats[r]} orders={orders} onOrders={onOrders} onHire={onHire} onMove={onMove} />
         ))}
 
-        <BenchCards session={s} orders={orders} onOrders={onOrders} />
+        <BenchCards session={s} orders={orders} onOrders={onOrders} onMove={onMove} />
 
         {last?.length ? (
           <>
@@ -286,9 +339,6 @@ export function TeamTab({
 
 const listNames = (xs: string[]) => (xs.length > 1 ? `${xs.slice(0, -1).join(', ')} and ${xs.at(-1)}` : xs[0]!);
 
-/** Already works for you. */
-const yours = (c: Exec) => !!c.unitId || !!c.bench;
-
 /** The hiring market for one seat: three candidates, rated as your CHRO assesses them. */
 export function Hire({ session, role, onBack, onPick }: { session: Session; role: Role; onBack: () => void; onPick: (id: string | null) => void }) {
   const s = session;
@@ -309,29 +359,30 @@ export function Hire({ session, role, onBack, onPick }: { session: Session; role
         <h1>{now.interim ? `Hire a ${ROLE_INFO[role].title}` : `Replace ${firstName(now)}?`}</h1>
         <p className="small muted" style={{ margin: 0 }}>
           {firstName(chro)} assessed {market(s, role).length === 4 ? 'four' : 'three'} outsiders. {chro.interim ? 'An acting CHRO reads people poorly: the ranges are wide.' : 'A stronger CHRO reads people more tightly.'} A hire joins next quarter
-          {now.interim ? '.' : `; ${firstName(now)} leaves with ${money(SEVERANCE_YEARS * payOf(now))} severance, and the Street reacts${role === 'cfo' ? ' (a CFO exit most of all)' : ''}.`}
+          {now.interim ? '.' : `; ${firstName(now)} leaves with ${salary(SEVERANCE_YEARS * payOf(now))} severance, and the Street reacts${role === 'cfo' ? ' (a CFO exit most of all)' : ''}.`}
         </p>
         {hopeful.length ? <p className="small" data-testid="hopeful" style={{ margin: 0 }}><strong>{listNames(hopeful.map((x) => firstName(x)))} expect{hopeful.length > 1 ? '' : 's'} to be asked.</strong> Hire an outsider and their loyalty drops {PASSED_OVER} points.</p> : null}
         <h2>From outside</h2>
-        {candidates(s, role).map((c, i, all) => {
+        {everyone(s, role).map((c, i, all) => {
           const on = picked === c.id;
           return (
             <Fragment key={c.id}>
-            {yours(c) && !yours(all[i - 1]!) ? <h2>Your own people</h2> : null}
+            {isYours(c) && !isYours(all[i - 1]!) ? <h2>Your own people</h2> : null}
             <div className={`panel exec-card candidate${on ? ' picked' : ''}`} data-testid="candidate">
               <LeaderHead
                 s={s}
                 e={c}
-                at={yours(c) ? s.quarter : c.since}
-                sub={<>{c.from ? `${ROLE_INFO[role].title} at ${rivalSpec(c.from).short}. ` : c.unitId ? `Runs ${unitDef(c.unitId)!.short} for you. ` : c.bench ? 'On your bench. ' : ''}Asks {payText(c)}</>}
+                at={isYours(c) ? s.quarter : c.since}
+                sub={<>{c.from ? `${ROLE_INFO[role].title} at ${rivalSpec(c.from).short}. ` : c.unitId ? `Runs ${unitDef(c.unitId)!.short} for you. ` : c.bench ? 'On your bench. ' : c.seat ? `Your ${ROLE_INFO[c.seat].title}. ` : ''}Asks {payText(c)}</>}
               />
-              <Skills s={s} e={c} at={yours(c) ? s.quarter : c.since} />
+              <Skills s={s} e={c} at={isYours(c) ? s.quarter : c.since} />
               <TraitChips traits={c.traits} />
-              {c.unitId ? <div className="small" data-testid="promote-note">You already know {firstName(c)}: no signing fee, and the promotion lifts their loyalty. Their deputy takes over {unitDef(c.unitId)!.short}.</div> : null}
+              {c.unitId ? <div className="small" data-testid="promote-note">You already know {firstName(c)}: no signing fee, and the promotion lifts their loyalty. Next you pick who takes over {unitDef(c.unitId)!.short}.</div> : null}
+              {c.seat ? <div className="small" data-testid="promote-note">You already know {firstName(c)}: no signing fee. Next you pick a new {ROLE_INFO[c.seat].title}.</div> : null}
               {c.bench ? <div className="small" data-testid="promote-note">From your own bench: no signing fee, a lower ask, and the bigger job makes them learn faster for two years.</div> : null}
               {c.from ? <div className="small" data-testid="signing">{firstName(c)} has a job. Signing them costs {money(execSigning(c))} now, and {rivalSpec(c.from).short} will come after your people.</div> : null}
               <button className={`btn ${on ? 'btn-outline' : 'btn-primary'}`} onClick={() => onPick(on ? null : c.id)} data-testid="hire">
-                {on ? (yours(c) ? 'Cancel this promotion' : 'Cancel this hire') : `${yours(c) ? 'Promote' : 'Hire'} ${firstName(c)}`}
+                {on ? (isYours(c) ? 'Cancel this promotion' : 'Cancel this hire') : `${isYours(c) ? 'Promote' : 'Hire'} ${firstName(c)}`}
               </button>
             </div>
             </Fragment>

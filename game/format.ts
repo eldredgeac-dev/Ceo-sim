@@ -1,14 +1,30 @@
 /** Display helpers. Engine money is in $ millions; prices and EPS are in dollars. */
 
+/**
+ * At a small company a few hundred thousand dollars is money, so amounts under $10M show a tenth: "$0.4M". A big one shows
+ * whole millions. One setting for the whole page: the company on screen (`showFor` in size.ts) sets it.
+ */
+let tenths = false;
+export const setTenths = (on: boolean): void => {
+  tenths = on;
+};
+export const showsTenths = (): boolean => tenths;
+/** The smallest amount shown, $M: what parts are rounded to so that they add up as read. */
+export const moneyUnit = (): number => (tenths ? 0.1 : 1);
+/** An amount rounded as it is shown, with no negative zero. */
+export const nearest = (m: number): number => (tenths ? Math.round(m * 10) / 10 : Math.round(m)) + 0;
+
 export function money(m: number): string {
   const a = Math.abs(m);
+  if (tenths && a >= 0.05 && a < 9.95) return `${m < 0 ? '−' : ''}$${a.toFixed(1)}M`;
   const sign = m <= -0.5 ? '−' : '';
   if (a >= 999.5) return `${sign}$${(a / 1000).toFixed(a >= 10000 ? 1 : 2).replace(/\.?0+$/, '')}B`;
   return `${sign}$${Math.round(a)}M`;
 }
 
-/** At a small company, a few hundred thousand is money: "$0.4M", where `money` would say $0M. */
-export const smallMoney = (m: number): string => (m >= 0.05 && m < 0.95 ? `$${m.toFixed(1)}M` : money(m));
+/** An amount in a column that adds up. Where tenths show, the big ones show theirs too, or the sum would look wrong. */
+export const exact = (m: number): string => (tenths && Math.abs(m) >= 9.95 && Math.abs(m) < 999.5 ? `${m < 0 ? '−' : ''}$${Math.abs(m).toFixed(1)}M` : money(m));
+export const exactDelta = (m: number): string => (nearest(m) === 0 ? '$0M' : `${m > 0 ? '+' : '−'}${exact(Math.abs(m))}`);
 
 /** Someone's pay, to a tenth of a million: "$3.4M". */
 export const salary = (m: number): string => (Math.abs(m) >= 20 ? money(m) : `$${m.toFixed(1)}M`);
@@ -109,7 +125,7 @@ export function quarterTag(q: number): string {
 
 /** Signed money, e.g. +$38M or −$1.2B. */
 export function moneyDelta(m: number): string {
-  if (Math.abs(m) < 0.5) return '$0M';
+  if (Math.abs(m) < moneyUnit() / 2) return '$0M';
   return `${m > 0 ? '+' : '−'}${money(Math.abs(m))}`;
 }
 

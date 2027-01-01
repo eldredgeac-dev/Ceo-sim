@@ -4,7 +4,7 @@ import { useMemo } from 'react';
 import { shortOf } from '../../../game/units';
 import { forecast, type Session } from '../../../game/session';
 import { POSTURES, STAGE_LABEL, asRead, buAdvice, buStats, budgetShift, isReviewQuarter, postureDef, postureFit, stageNow, type BuStats, type Posture } from '../../../game/bu';
-import { money, moneyDelta, multiple, pct, pctDelta, quarterLabel, quarterTag } from '../../../game/format';
+import { money, moneyDelta, moneyUnit, multiple, pct, pctDelta, quarterLabel, quarterTag } from '../../../game/format';
 import { exitLines, leftover, leftoverCost, setExit, type ExitPlan } from '../../../game/exits';
 import { heldUnits } from '../../../engine/portfolio';
 import { RunBy } from '../components/Presidents';
@@ -111,7 +111,7 @@ function leaving(s: Session): string {
     .join(', ');
 }
 
-const plus = (x: number) => (Math.abs(x) < 0.5 ? 'no change' : moneyDelta(x));
+const plus = (x: number) => (Math.abs(x) < moneyUnit() / 2 ? 'no change' : moneyDelta(x));
 
 /** The annual business-unit review: a posture for each unit. */
 export function UnitReview({ session, onBack, onSet, onSession }: { session: Session; onBack: () => void; onSet: (unitId: string, p: Posture) => void; onSession: (s: Session) => void }) {

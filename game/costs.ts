@@ -11,7 +11,7 @@ import { SPECIAL, epsView, gaapView, pointAt, pointLabel, revenueView, roundToSu
 import type { SpecialId } from '../engine/bridge';
 import { dollarsOf, epsOf, grossProfit, operatingProfit, partOf, noEffect, type Effect } from './ledger';
 import { grossCauses } from './margins';
-import { money, pct, ptsDelta, quarterTag, capitalize } from './format';
+import { capitalize, money, moneyUnit, nearest, pct, ptsDelta, quarterTag } from './format';
 import { lengthOf } from './length';
 import { peerView, type PeerRow } from './peers';
 import { rivalSpec } from './rivals';
@@ -103,7 +103,7 @@ function rounded(x: Lines, unit: number): Lines {
 const shares = (x: Lines): Lines => Object.fromEntries((Object.keys(x) as LineId[]).map((k) => [k, x[k] / x.sales])) as Lines;
 
 export interface Cell {
-  /** $M, whole. Missing for the rivals' average, which is only a share. */
+  /** $M, as shown. Missing for the rivals' average, which is only a share. */
   dollars?: number;
   /** Share of sales, to a tenth of a point. */
   share: number;
@@ -165,16 +165,16 @@ export function costView(s: Session, against: Against): CostView | null {
   const q = s.records.length - 1;
   if (q < 0) return null;
   const me = s.records[q]!.point;
-  const [now, nowShare] = [rounded(linesOf(me), 1), rounded(shares(linesOf(me)), 0.001)];
+  const [now, nowShare] = [rounded(linesOf(me), moneyUnit()), rounded(shares(linesOf(me)), 0.001)];
   const rivals = against === 'rivals' ? rivalPoints(s).map((r) => shares(linesOf(r.point))) : [];
   const other = against === 'rivals' ? null : pointAt(s, back(s, against));
-  const then = other && rounded(linesOf(other), 1);
+  const then = other && rounded(linesOf(other), moneyUnit());
   const thenShare = other ? rounded(shares(linesOf(other)), 0.001) : rounded(Object.fromEntries((Object.keys(LABEL) as LineId[]).map((k) => [k, rivals.length ? mean(rivals.map((r) => r[k])) : 0])) as Lines, 0.001);
   const lines = (Object.keys(LABEL) as LineId[])
     .filter((id) => !['special', 'minority'].includes(id) || now[id] !== 0 || (then ? then[id] !== 0 : Math.abs(thenShare[id]) >= 0.0005))
     .map((id): CostLine => {
       const share = tenth(nowShare[id] - thenShare[id]);
-      const dollars = then ? now[id] - then[id] : undefined;
+      const dollars = then ? nearest(now[id] - then[id]) : undefined;
       return {
         id, label: LABEL[id], result: RESULTS.includes(id),
         now: { dollars: now[id], share: nowShare[id] },
@@ -188,7 +188,7 @@ export function costView(s: Session, against: Against): CostView | null {
   const plain = (p: PeriodPoint): PeriodPoint => ({ ...p, gain: 0 });
   const told = !gain ? lines : lines.map((l) => {
     const [a, b] = [rounded(shares(linesOf(plain(me))), 0.001)[l.id], other ? rounded(shares(linesOf(plain(other))), 0.001)[l.id] : l.then.share];
-    return { ...l, now: { dollars: rounded(linesOf(plain(me)), 1)[l.id], share: a }, then: { ...l.then, share: b }, change: { ...l.change, share: tenth(a - b) } };
+    return { ...l, now: { dollars: rounded(linesOf(plain(me)), moneyUnit())[l.id], share: a }, then: { ...l.then, share: b }, change: { ...l.change, share: tenth(a - b) } };
   });
   // Each $1 of sales: a line that earned money (interest on cash, a tax refund) isn't a slice.
   const paid = told.filter((l) => !l.result && l.now.dollars > 0);
@@ -535,7 +535,7 @@ function debtOf(s: Session): NonNullable<LineDetail['debt']> {
   const sum = (b: InterestBill) => b.bonds.reduce((a, x) => a + x.amount, 0) + b.loans.amount;
   const bill = was ?? next.bill;
   const raw: DebtRow[] = [...bill.bonds].sort((a, b) => a.due - b.due).map((b) => ({ label: 'Bond', amount: b.amount, rate: b.rate, floating: false, due: (s.state.bonds ?? []).some((x) => x.due === b.due) ? due(b.due) : 'Repaid since', ...(was ? { cost: (b.amount * b.rate) / 4 } : {}) }));
-  if (bill.loans.amount >= 0.5) raw.push({ label: 'Bank loans', amount: bill.loans.amount, rate: bill.loans.rate, floating: true, due: 'No set date', ...(was ? { cost: (bill.loans.amount * bill.loans.rate) / 4 } : {}) });
+  if (bill.loans.amount >= moneyUnit() / 2) raw.push({ label: 'Bank loans', amount: bill.loans.amount, rate: bill.loans.rate, floating: true, due: 'No set date', ...(was ? { cost: (bill.loans.amount * bill.loans.rate) / 4 } : {}) });
   let earned: Piece | null = null;
   if (was) {
     // To a tenth, so that small bonds still show, and adding up to the line in whole $M.
@@ -548,7 +548,7 @@ function debtOf(s: Session): NonNullable<LineDetail['debt']> {
   const gone = s.phase === 'results' ? '' : ' if nothing changes';
   const text = !was
     ? `Next quarter’s interest on this debt: about ${money(next.expense - next.income)}, after what your cash earns${gone}. What each part cost is recorded from the next quarter on.`
-    : `Your debt is now ${money(sum(next.bill))}${Math.abs(sum(next.bill) - sum(was)) >= 0.5 ? `, ${sum(next.bill) > sum(was) ? 'up' : 'down'} from the ${money(sum(was))} this quarter was charged on` : ''}. Next quarter’s interest: about ${money(next.expense - next.income)}${gone}.`;
+    : `Your debt is now ${money(sum(next.bill))}${Math.abs(sum(next.bill) - sum(was)) >= moneyUnit() / 2 ? `, ${sum(next.bill) > sum(was) ? 'up' : 'down'} from the ${money(sum(was))} this quarter was charged on` : ''}. Next quarter’s interest: about ${money(next.expense - next.income)}${gone}.`;
   return { rows: raw, earned, next: text };
 }
 
@@ -574,7 +574,7 @@ export function lineDetail(s: Session, id: LineId | 'eps', against: Against): Li
   if (!line) return null;
   const now = rawAt(s, q);
   const pieces = piecesOf(id, now);
-  let inside = fit(pieces, line.now.dollars, 1);
+  let inside = fit(pieces, line.now.dollars, moneyUnit());
   let moved: Piece[] = [];
   const from = FROM[id];
   if (from) {
@@ -589,8 +589,8 @@ export function lineDetail(s: Session, id: LineId | 'eps', against: Against): Li
     const comparable = old.length === pieces.length && old.every((o, i) => o.key === pieces[i]!.key);
     if (comparable && pieces.length > 1) {
       // Both quarters rounded to their own line, so the changes add up too. A part that has gone still shows.
-      const [x, y] = [roundToSum(old.map((o) => o.value), line.then.dollars!, 1), roundToSum(pieces.map((o) => o.value), line.now.dollars, 1)];
-      inside = pieces.map((p, i) => ({ label: p.label, value: y[i]!, change: y[i]! - x[i]! + 0, ...(p.note && y[i] ? { note: p.note } : {}) })).filter((p) => p.value !== 0 || p.change !== 0);
+      const [x, y] = [roundToSum(old.map((o) => o.value), line.then.dollars!, moneyUnit()), roundToSum(pieces.map((o) => o.value), line.now.dollars, moneyUnit())];
+      inside = pieces.map((p, i) => ({ label: p.label, value: y[i]!, change: nearest(y[i]! - x[i]!), ...(p.note && y[i] ? { note: p.note } : {}) })).filter((p) => p.value !== 0 || p.change !== 0);
     }
     const raw = movesOf(s, id, was, now, against);
     const real = linesOf(now.p)[id] - linesOf(was.p)[id];
@@ -600,17 +600,17 @@ export function lineDetail(s: Session, id: LineId | 'eps', against: Against): Li
     const named = [...all.slice(0, -1)].sort((a, b) => Math.abs(b.value) - Math.abs(a.value));
     const keep = named.slice(0, 5);
     const rest = named.slice(5).reduce((a, x) => a + x.value, 0) + left;
-    moved = fit([...keep, { label: 'Everything else', value: rest }], line.change.dollars!, 1);
+    moved = fit([...keep, { label: 'Everything else', value: rest }], line.change.dollars!, moneyUnit());
   }
   return {
     id, unit: 'money', meaning: MEANING[id], inside, moved,
     total: line.now.dollars, change: line.change.dollars ?? 0,
-    ...marksOf(s, id, 1),
+    ...marksOf(s, id, moneyUnit()),
     lever: LEVERS[id],
     ...(id === 'interest' ? { debt: debtOf(s) } : {}),
     rivals: rivalPoints(s).map((r) => {
       const x = linesOf(r.point);
-      return { name: r.name, dollars: Math.round(x[id]) + 0, share: rounded(shares(x), 0.001)[id] };
+      return { name: r.name, dollars: nearest(x[id]), share: rounded(shares(x), 0.001)[id] };
     }),
   };
 }

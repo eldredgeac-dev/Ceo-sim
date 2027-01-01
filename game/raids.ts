@@ -6,12 +6,13 @@
  * The card carries everything it needs (who, for whom, their pay, the odds, the luck), so a replay in which
  * that person has already left still reads the same and simply does nothing.
  */
+import { movedTo } from './execs';
 import { clamp } from '../engine/metrics';
 import type { Rng } from '../engine/rng';
 import { ROLES, ROLE_INFO, hasTrait, payOf, poachChance, type Exec, type Role, type Team } from './execs';
 import { movingTo, type Prospect } from './bench';
 import type { Leader } from './leaders';
-import { deputyOf, hiredPresident, promotedTo, type President } from './presidents';
+import { crossedTo, deputyOf, hiredPresident, promotedTo, type President } from './presidents';
 import { rivalUnitRevenue } from './rivals';
 import { momentum, stockPoaching } from './stock';
 import type { CardState, Session } from './session';
@@ -143,8 +144,8 @@ export function raidOutcome(s: Session): RaidResult | null {
   const choice = card.choice ?? 'pass';
   if (who.prospect && movingTo(s, who.prospect.id)) return null;
   // Someone you are replacing anyway doesn't need an answer.
-  if (who.exec && (s.teamOrders.fire.includes(who.exec.role) || s.teamOrders.hire[who.exec.role])) return null;
-  if (who.president && (hiredPresident(s, who.president.unitId) || promotedTo(s, who.president.unitId))) return null;
+  if (who.exec && (s.teamOrders.fire.includes(who.exec.role) || s.teamOrders.hire[who.exec.role] || movedTo(s, who.exec.role))) return null;
+  if (who.president && (hiredPresident(s, who.president.unitId) || promotedTo(s, who.president.unitId) || crossedTo(s, who.president.unitId))) return null;
   return { card, ...who, how: choice === 'match' ? 'matched' : leaves(card, choice, false) ? 'left' : 'stayed' };
 }
 
