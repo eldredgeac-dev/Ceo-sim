@@ -59,7 +59,7 @@ describe('new industries', () => {
     const far = forSale(s, 'tabula');
     const pick = cfoPick(far, far.offer!);
     expect(voteOdds(far, far.offer!, pick)).toBeGreaterThan(0.1);
-    const near = forSale(s, 'halvorsen');
+    const near = forSale(s, 'ravelin');
     expect(voteOdds(near, near.offer!, pick)).toBeNull();
     const cold = { ...s, board: { ...(s.board ?? {}), confidence: 20 } } as Session;
     expect(boardNo(cold, 3)).toMatch(/board/);
@@ -96,7 +96,7 @@ describe('new industries', () => {
   });
 
   it('each industry makes news of its own kind, and every game can find one', () => {
-    for (const [id, kinds] of Object.entries({ halvorsen: ['aeroLost', 'aeroWon'], ellery: ['healthHeld', 'healthYes'], tabula: ['softCopied'], northbank: ['cloudRush', 'cloudWar'], kestrel: ['powerDown', 'powerUp'], harborlight: ['creditCrunch'] })) {
+    for (const [id, kinds] of Object.entries({ ravelin: ['aeroLost', 'aeroWon'], ellery: ['healthHeld', 'healthYes'], tabula: ['softCopied'], northbank: ['cloudRush', 'cloudWar'], gustmark: ['powerDown', 'powerUp'], harborlight: ['creditCrunch'] })) {
       const s0 = buy(at(5, 5), id);
       const seen = new Set<string>();
       for (let seed = 1; seed < 9; seed++)
