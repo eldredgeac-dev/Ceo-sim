@@ -834,7 +834,7 @@ corporate seats. The two who could run a business show the style they would brin
 and each move says whether it suits that unit's direction. Coach them, move them up into a unit or a top seat they fit, or lose them: rivals watch the ones with high potential, and from
 OVR 66 they grow restless without a bigger job. A place that opens is filled at the year's end; a strong CHRO spots better people.
 
-**Hire or develop?** On the open market each point of OVR from 68 costs extra in pay, and outside stars are mostly past growing. Your own people ask 15% less. Hire an
+**Hire or develop?** On the open market each point of OVR from 68 costs extra in pay, and outside stars are mostly past growing. Your own people ask 15% less. Everyone's ask, inside or out, scales with the company's size when you took the job (`team.pay`). Hire an
 outsider for a job one of them could do (OVR 64 there) and that person loses 12 loyalty. The balance report checks that developing people beats leaving the
 team alone, and that neither always hiring stars nor always promoting does clearly better than mixing the two.
 

@@ -202,6 +202,12 @@ export function marketPay(role: Role, rating: number): number {
   return (1.5 + 9 * Math.pow(clamp((0.9 * rating + 6) / 100, 0, 1), 2.2)) * ROLE_INFO[role].pay;
 }
 
+/**
+ * The pay scale of the ordinary team that yours is measured against. From its second quarter a smaller company is measured against
+ * a $10B company's, so its small salaries count as savings: small careers are balanced with that in (docs/PLAYTEST.md, 2027-01-01).
+ */
+export const usualPay = (t: Pick<Team, 'pay'>, quarter: number): number => (quarter === 0 ? (t.pay ?? 1) : 1);
+
 export const payOf = (e: Exec) => e.salary + e.equity;
 export function teamCost(t: Team): number {
   return ROLES.reduce((a, r) => a + payOf(t.seats[r]), 0);
@@ -647,6 +653,7 @@ export const NEUTRAL_EFFECTS: ExecEffects = { volume: 1, grossMargin: 0, rd: 1, 
 export function execEffects(t: Team, quarter: number, neutral = false): ExecEffects {
   if (neutral) return NEUTRAL_EFFECTS;
   const c = (r: Role) => craft(t.seats[r]) / 100;
+  const usual = usualPay(t, quarter);
   const lead = leadershipOf(t);
   const k = EFFECT_SCALE;
   return {
@@ -656,7 +663,7 @@ export function execEffects(t: Team, quarter: number, neutral = false): ExecEffe
     recruiting: 1 + k * 0.25 * (c('chro') - 0.6),
     attrition: (1 - k * 0.2 * (c('chro') - 0.6)) * quitFactor(lead),
     morale: LEAD_MORALE * (lead - PAR) - CLASH_MORALE * clashes(t, quarter).length,
-    opex: (teamCost(t) - (t.pay ?? 1) * BASE_TEAM_COST + presidentsCost(t)) / 4,
+    opex: (teamCost(t) - usual * BASE_TEAM_COST + presidentsCost(t, usual)) / 4,
   };
 }
 
@@ -786,7 +793,7 @@ export function closeTeam(s: Session, cards: { recs?: Rec[]; choice: string | nu
   const o = s.teamOrders;
   const q = s.quarter;
   const seats = Object.fromEntries(ROLES.map((r) => [r, { ...s.team.seats[r] }])) as Record<Role, Exec>;
-  const t: Team = { seats, incoming: { ...s.team.incoming }, settled: { ...s.team.settled }, ...(s.team.hidden ? { hidden: s.team.hidden } : {}), coaching: o.coach ?? s.team.coaching ?? [], news: s.team.news.filter((n) => n.quarter > q), alumni: [...s.team.alumni] };
+  const t: Team = { seats, incoming: { ...s.team.incoming }, settled: { ...s.team.settled }, ...(s.team.hidden ? { hidden: s.team.hidden } : {}), ...(s.team.pay !== undefined ? { pay: s.team.pay } : {}), coaching: o.coach ?? s.team.coaching ?? [], news: s.team.news.filter((n) => n.quarter > q), alumni: [...s.team.alumni] };
   if (s.team.clash) t.clash = s.team.clash;
   if (s.team.calmUntil !== undefined) t.calmUntil = s.team.calmUntil;
   const bump = (e: Exec, x: number) => {

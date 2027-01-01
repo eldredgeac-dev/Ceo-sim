@@ -470,7 +470,7 @@ export function cardRead(s: Session, cardId: string): CardRead {
     return out;
   }
   const p = card.unitId && card.kind !== 'raid' ? s.team.presidents?.[card.unitId] : undefined;
-  if (p) out.president = read({ ...asExec(p, VIEW[p.style]), track: 'president' });
+  if (p) out.president = read({ ...asExec(p, VIEW[p.style], s.team.pay), track: 'president' });
   return out;
 }
 

@@ -203,8 +203,8 @@ export function lifts(t: Pick<Team, 'presidents'>, postureOf: (id: string) => Po
   );
 }
 
-/** The presidents' pay above (+) or below (−) an ordinary set, $M a year. */
-export const presidentsCost = (t: Pick<Team, 'presidents' | 'pay'>) => Object.values(t.presidents ?? {}).reduce((a, p) => a + p.pay - (t.pay ?? 1) * PAY_BASE, 0);
+/** The presidents' pay above (+) or below (−) an ordinary set at `usual` pay, $M a year. */
+export const presidentsCost = (t: Pick<Team, 'presidents'>, usual: number) => Object.values(t.presidents ?? {}).reduce((a, p) => a + p.pay - usual * PAY_BASE, 0);
 
 // ------------------------------------------------------------------ the quarter
 
@@ -279,9 +279,9 @@ const PROMOTED = 'promote-';
 /** The seat a president has been picked for this quarter, if any. */
 export const promotedTo = (s: Pick<Session, 'teamOrders'>, unitId: string): Role | undefined => ROLES.find((r) => s.teamOrders.hire[r] === PROMOTED + unitId);
 
-/** One of your own as an executive: the same person, at a top seat's pay. You already know them, so there is little to guess. */
-export function asExec(p: Leader & { initials: string; color: string; pay: number; held?: number }, role: Role, scale = 1): Exec {
-  const pay = Math.max(LOYAL_ASK * scale * marketPay(role, ovrIn(p, role)), 1.15 * p.pay);
+/** One of your own as an executive: the same person, at a top seat's pay for a company this size (`scale` is `team.pay`). You already know them, so there is little to guess. */
+export function asExec(p: Leader & { initials: string; color: string; pay: number; held?: number }, role: Role, scale: number | undefined): Exec {
+  const pay = Math.max(LOYAL_ASK * (scale ?? 1) * marketPay(role, ovrIn(p, role)), 1.15 * p.pay);
   return { id: p.id, role, name: p.name, initials: p.initials, color: p.color, skills: p.skills, seen: p.seen, assess: p.assess, background: p.background, age: p.age, potential: p.potential, seenPotential: p.seenPotential, traits: p.traits, loyalty: p.loyalty, since: p.since, ...(p.known !== undefined ? { known: p.known } : {}), ...(p.year ? { year: p.year } : {}), ...(p.coached ? { coached: p.coached } : {}), salary: r1(0.45 * pay), equity: r1(0.55 * pay), followed: 0, ignored: 0, ...(p.held !== undefined ? { held: p.held } : {}) };
 }
 
@@ -289,7 +289,7 @@ export function asExec(p: Leader & { initials: string; color: string; pay: numbe
 export const insiders = (s: Session, role: Role): Exec[] =>
   Object.values(s.team.presidents ?? {})
     .filter((p) => !blocked(p, role) && !crossedTo(s, p.unitId) && (!promotedTo(s, p.unitId) || promotedTo(s, p.unitId) === role))
-    .map((p) => ({ ...asExec(p, role), id: PROMOTED + p.unitId, loyalty: clamp(p.loyalty + 12, 0, 100), unitId: p.unitId }));
+    .map((p) => ({ ...asExec(p, role, s.team.pay), id: PROMOTED + p.unitId, loyalty: clamp(p.loyalty + 12, 0, 100), unitId: p.unitId }));
 
 // ------------------------------------------------------------------ the unit's plan
 

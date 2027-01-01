@@ -180,6 +180,12 @@ function taxOffFreeCash(s: Session): void {
   });
 }
 
+/** Until 2027 a smaller company's pay scale was lost at the end of its first quarter, and everyone asked for big-company pay. */
+function payForSize(s: Session): void {
+  const pay = s.start?.team?.pay;
+  if (pay !== undefined) s.team.pay ??= pay;
+}
+
 /** Play one quarter of a copy: a save that can't do that can't be continued. */
 function plays(s: Session): boolean {
   if (s.phase === 'ended') return true;
@@ -215,7 +221,10 @@ export function readSave(json: string, trial = true): SaveRead {
     }
     raw.version = SAVE_VERSION;
   }
-  if (raw.phase !== 'ended') dropOldDeals(raw);
+  if (raw.phase !== 'ended') {
+    dropOldDeals(raw);
+    payForSize(raw);
+  }
   taxOffFreeCash(raw);
   const s = revive(raw);
   if (!s) return no(from < SAVE_VERSION ? 'older' : 'damaged');

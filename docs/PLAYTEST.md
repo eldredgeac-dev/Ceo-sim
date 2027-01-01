@@ -3,6 +3,22 @@
 Newest first. Alex's words stay as he said them; the fix list under them is Claude's reading.
 Tick an item when it's merged, with the PR number. Don't delete old entries.
 
+## 2027-01-01: pay for promotions at small companies
+
+> At small companies, promoting my own people asks for big-company pay. Scale it to the company's size like outside hires, then run the quick balance check.
+
+- [x] (#81) Presidents and bench leaders moving up to a top job ask for pay that fits the company's size, 15% under the market, as they already did at large companies.
+- [x] (#81) People who join the bench later are paid for the company's size too. Only the first four were.
+
+Found on the way:
+- [x] (#81) A small or mid-size company forgot its pay scale at the end of its first quarter. From then on everyone asked for big-company pay,
+  outside hires too. The scale now lasts, and saves that lost it get it back.
+
+Left for Alex to decide:
+- [ ] From its second quarter, a small or mid-size company's leaders are compared with a big company's payroll, so their normal salaries count as savings
+  (about $5M to $6M a quarter at a small one). Taking it away is more correct but makes small careers much harder: over 32 careers on the same seeds, careful
+  play fell from 56 to 35 points and autopilot from 21 to 9. It would need its own balance pass.
+
 ## 2027-01-01: small amounts, promotions and the bench
 
 > For small companies the numbers need to be in hundreds of thousands of dollars. It's either 1M a quarter or 0 for initiatives and spend, so it needs decimals like 0.4M. When you promote someone, have a button for who to replace them with on that screen: promote, pick the job, then choose who backfills right away. And add style to the bench people so you know if they are a good fit for the business you promote them to.

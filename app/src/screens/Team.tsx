@@ -6,6 +6,7 @@ import { Fragment, useContext, useState } from 'react';
 import type { Session } from '../../../game/session';
 import {
   BASE_TEAM_COST,
+  usualPay,
   RETENTION_YEARS,
   ROLES,
   ROLE_INFO,
@@ -211,7 +212,7 @@ export function TeamTab({
   const last = s.history.at(-1)?.forecasts;
   const presidents = Object.values(s.team.presidents ?? {});
   const cost = teamCost(s.team) + presidents.reduce((a, p) => a + p.pay, 0);
-  const gap = Math.round(10 * (cost - (s.team.pay ?? 1) * (BASE_TEAM_COST + PAY_BASE * presidents.length))) / 10;
+  const gap = Math.round(10 * (cost - usualPay(s.team, s.quarter) * (BASE_TEAM_COST + PAY_BASE * presidents.length))) / 10;
   const open = clashes(s.team, s.quarter);
   const settle = (key: string, pick: 'a' | 'b' | 'split' | null) =>
     onOrders({ ...orders, settle: [...orders.settle.filter((x) => x.key !== key), ...(pick ? [{ key, pick }] : [])] });
