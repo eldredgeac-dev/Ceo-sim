@@ -109,8 +109,8 @@ describe('a ten-year career', () => {
   it('a company you wrecked and left counts in the rivals’ average only for what was left of it', () => {
     // The same career, with a stock that lost 70% in the last quarter.
     const fallen = (x: Session, by: number): Session => ({ ...x, records: x.records.map((r, i) => (i === x.records.length - 1 ? { ...r, priceReturn: (1 + r.priceReturn) * by - 1, totalReturn: (1 + r.totalReturn) * by - 1 } : r)) });
-    // One where the same rival still calls after the fall, and the fall leaves it worth less than it was.
-    const s = find((x) => careerMoment(x)!.offers.length > 0 && careerMoment(fallen(x, 0.3))?.offers.some((o) => o.rivalId === careerMoment(x)!.offers[0]!.rivalId) === true && builtSince(x).you / Math.min(1, builtSince(x).peers) < 2.5);
+    // One where the same rival still calls after the fall, and a stock that then triples is still short of what it was.
+    const s = find((x) => careerMoment(x)!.offers.length > 0 && careerMoment(fallen(x, 0.3))?.offers.some((o) => o.rivalId === careerMoment(x)!.offers[0]!.rivalId) === true && builtSince(x).you / Math.min(1, builtSince(x).peers) < 1.1);
     const home = s.career!.companyId;
     const go = (x: Session) => takeJob(x, careerMoment(s)!.offers[0]!.rivalId);
     const wreckAt = (x: Session) => x.rivals.find((r) => r.id === home)!;
