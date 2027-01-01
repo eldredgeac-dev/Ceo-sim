@@ -1,3 +1,4 @@
+import { money } from '../../../game/format';
 import { useState, type ReactNode } from 'react';
 import type { Session } from '../../../game/session';
 import { TRAITS, shownOvr, shownPotential, shownSkill, type Exec, type Seen, type Trait } from '../../../game/execs';
@@ -170,7 +171,7 @@ export function CoachButton({ s, e, orders, onOrders }: { s: Session; e: Leader;
     onOrders(same ? rest : { ...rest, coach: next });
   };
   return (
-    <button className={`btn btn-outline small-btn${on ? ' on' : ''}`} aria-pressed={on} disabled={full} onClick={() => set(on ? list.filter((x) => x !== e.id) : [...list, e.id])} data-testid="coach" title={`$${COACH_COST}M a year`}>
+    <button className={`btn btn-outline small-btn${on ? ' on' : ''}`} aria-pressed={on} disabled={full} onClick={() => set(on ? list.filter((x) => x !== e.id) : [...list, e.id])} data-testid="coach" title={`${money(COACH_COST)} a year`}>
       {on ? 'Coaching ✓' : full ? 'Coaching full' : 'Coach'}
     </button>
   );

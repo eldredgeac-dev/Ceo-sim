@@ -4,7 +4,7 @@
  * booking only explains; the numbers never depend on it.
  */
 import type { Decisions, PeriodPoint, UnitPoint, VolumeKey } from '../engine/types';
-import { money } from './format';
+import { money, moneyUnit } from './format';
 import { unitShort } from './events';
 
 const VOLUME_KEYS: VolumeKey[] = ['volume', 'tempVolume', 'shareLoss', 'trend'];
@@ -115,5 +115,5 @@ export function grossCauses(from: PeriodPoint, to: PeriodPoint): MarginCause[] {
   if (mix) mix.text = mix.dollars >= 0 ? 'more of your sales from richer groups' : 'more of your sales from thinner groups';
   const wear = (from.depreciation / from.revenue - to.depreciation / to.revenue) * to.revenue;
   put('plant', CAUSES.plant![wear >= 0 ? 0 : 1], wear);
-  return [...sums.values()].filter((c) => Math.abs(c.dollars) >= 0.5).sort((a, b) => Math.abs(b.dollars) - Math.abs(a.dollars));
+  return [...sums.values()].filter((c) => Math.abs(c.dollars) >= moneyUnit() / 2).sort((a, b) => Math.abs(b.dollars) - Math.abs(a.dollars));
 }

@@ -13,7 +13,7 @@
 import { clamp } from '../engine/metrics';
 import { Rng } from '../engine/rng';
 import type { CompanyState } from '../engine/types';
-import { buAdvice, type Lift, type Posture } from './bu';
+import { buAdvice, postureDef, type Lift, type Posture } from './bu';
 import { isHidden, readBy } from './unitread';
 import { RETENTION_YEARS, ROLES, SEVERANCE_YEARS, TRAIT_IDS, ageFor, assessWidth, contradicts, firstLook, freshName, hasTrait, hashOf, honestyTrait, inTeam, marketPay, normalOf, usedNames, potentialFor, shownCraft, starPremium, type Exec, type Role, type Team, type Trait } from './execs';
 import { BENCH_ID, LOYAL_ASK, benchPresidents } from './bench';
@@ -157,12 +157,32 @@ export function presidentMarket(s: Session, unitId: string): President[] {
   return [...out, ...benchPresidents(s, unitId)];
 }
 
+const CROSSED = 'unit-';
+/** The business a president is moving across to this quarter, if any. */
+export const crossedTo = (s: Pick<Session, 'teamOrders'>, unitId: string): string | undefined => Object.keys(s.teamOrders.gp ?? {}).find((u) => s.teamOrders.gp![u] === CROSSED + unitId);
+/** Gone to another job here: a top seat, or another business. */
+/** Leaving this unit for another job with you, so not leaving the company. */
+export const movedOn = (s: Pick<Session, 'teamOrders'>, unitId: string) => !!promotedTo(s, unitId) || !!crossedTo(s, unitId);
+/** Your other presidents, who could come across and run this unit. */
+export const crossers = (s: Session, unitId: string): President[] =>
+  Object.values(s.team.presidents ?? {})
+    .filter((p) => p.unitId !== unitId && !promotedTo(s, p.unitId) && [undefined, unitId].includes(crossedTo(s, p.unitId)))
+    .map((p) => ({ ...p, id: CROSSED + p.unitId, unitId, from: 'own' }));
+
+/** How a style goes with what a unit is set to do, in a line. */
+export function styleFit(style: Style, posture: Posture): { good: boolean; text: string } {
+  const { label, suits, best } = STYLE[style];
+  const good = suits.includes(posture);
+  const who = `${label === 'Operator' ? 'an' : 'a'} ${label}`;
+  return { good, text: good ? `Good fit: ${who}, and this unit is on ${postureDef(posture).label}.` : `Poor fit: ${who} is best on ${best}, and this unit is on ${postureDef(posture).label}.` };
+}
+
 /** Already yours: no signing fee, and no rival to offend. */
-const inside = (from?: string) => !from || from === 'deputy' || from === 'bench';
+const inside = (from?: string) => !from || from === 'deputy' || from === 'bench' || from === 'own';
 export const signingFee = (p: { pay: number; from?: string }) => (!inside(p.from) ? r1(SIGNING_YEARS * p.pay) : 0);
 
 /** Where a candidate works now. */
-export const employer = (from?: string, industry?: string): string => (from === 'deputy' ? 'The deputy here' : from === 'bench' ? 'On your bench' : from ? `Runs it at ${rivalSpec(from).short}` : industry ? `Has run ${industry.toLowerCase()} elsewhere` : 'From outside the industry');
+export const employer = (from?: string, industry?: string): string => (from === 'deputy' ? 'The deputy here' : from === 'bench' ? 'On your bench' : from === 'own' ? 'Runs another of your businesses' : from ? `Runs it at ${rivalSpec(from).short}` : industry ? `Has run ${industry.toLowerCase()} elsewhere` : 'From outside the industry');
 
 // ------------------------------------------------------------------ what they do
 
@@ -190,7 +210,7 @@ export const presidentsCost = (t: Pick<Team, 'presidents' | 'pay'>) => Object.va
 
 export const hiredPresident = (s: Session, unitId: string): President | undefined => {
   const id = s.teamOrders.gp?.[unitId];
-  return id ? presidentMarket(s, unitId).find((p) => p.id === id) : undefined;
+  return id ? [...presidentMarket(s, unitId), ...crossers(s, unitId)].find((p) => p.id === id) : undefined;
 };
 
 /** One-off cost of this quarter's changes ($M): severance as a charge, signing payments as an expense. */
@@ -198,12 +218,13 @@ export function presidentOrders(s: Session): { charge: number; opex: number; fro
   const out = { charge: 0, opex: 0, from: [] as { rivalId: string; unitId: string }[] };
   for (const unitId of s.teamOrders.keep ?? []) {
     const p = s.team.presidents?.[unitId];
-    if (p && !promotedTo(s, unitId) && !hiredPresident(s, unitId)) out.opex += RETENTION_YEARS * p.pay;
+    if (p && !movedOn(s, unitId) && !hiredPresident(s, unitId)) out.opex += RETENTION_YEARS * p.pay;
   }
   for (const unitId of Object.keys(s.teamOrders.gp ?? {})) {
     const [old, p] = [s.team.presidents?.[unitId], hiredPresident(s, unitId)];
-    if (!old || !p || promotedTo(s, unitId)) continue;
-    out.charge += SEVERANCE_YEARS * old.pay;
+    if (!old || !p) continue;
+    // Someone who moved on to another job here gets no severance. Whoever follows them still has to be signed.
+    if (!movedOn(s, unitId)) out.charge += SEVERANCE_YEARS * old.pay;
     out.opex += signingFee(p);
     if (p.from && !inside(p.from)) out.from.push({ rivalId: p.from, unitId });
   }
@@ -222,11 +243,16 @@ export function closePresidents(s: Session, state: CompanyState, postureOf: (id:
     if (p && mine === 'stayed') p = { ...p, loyalty: clamp(p.loyalty + 5, 0, 100) };
     const hire = hiredPresident(s, u.id);
     if (hire && p) {
+      if (hire.from === 'own') {
+        const was = s.team.presidents![hire.id.slice(CROSSED.length)]!;
+        out[u.id] = { ...was, unitId: u.id, known: was.known ?? was.since, since: s.quarter + 1 };
+        continue;
+      }
       out[u.id] = hire.from === 'bench' ? { ...hire, id: hire.id.slice(BENCH_ID.length), known: hire.known ?? hire.since, since: s.quarter + 1, stretchFrom: s.quarter + 1 } : { ...hire, since: s.quarter + 1 };
       continue;
     }
-    // Gone, or promoted to the top table: the deputy steps up.
-    if (!p || mine === 'left' || promotedTo(s, u.id)) {
+    // Gone, or moved on to another job: the deputy steps up.
+    if (!p || mine === 'left' || movedOn(s, u.id)) {
       out[u.id] = deputyOf(s, u.id, s.quarter + 1);
       continue;
     }
@@ -262,7 +288,7 @@ export function asExec(p: Leader & { initials: string; color: string; pay: numbe
 /** Your own presidents with the background for a top seat, as candidates. */
 export const insiders = (s: Session, role: Role): Exec[] =>
   Object.values(s.team.presidents ?? {})
-    .filter((p) => !blocked(p, role) && (!promotedTo(s, p.unitId) || promotedTo(s, p.unitId) === role))
+    .filter((p) => !blocked(p, role) && !crossedTo(s, p.unitId) && (!promotedTo(s, p.unitId) || promotedTo(s, p.unitId) === role))
     .map((p) => ({ ...asExec(p, role), id: PROMOTED + p.unitId, loyalty: clamp(p.loyalty + 12, 0, 100), unitId: p.unitId }));
 
 // ------------------------------------------------------------------ the unit's plan

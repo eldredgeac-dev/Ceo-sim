@@ -16,7 +16,7 @@ import {
   type AnnualPlan,
 } from '../../../game/workforce';
 import { execEffects } from '../../../game/execs';
-import { money, moneyDelta, pct, pctDelta, ptsDelta, quarterLabel } from '../../../game/format';
+import { money, moneyDelta, moneyUnit, pct, pctDelta, ptsDelta, quarterLabel } from '../../../game/format';
 import { TalentNote } from '../components/Talent';
 import { Icon, Row, Voice } from '../components/bits';
 
@@ -181,7 +181,7 @@ export function Plan({ session, onBack, onLock }: { session: Session; onBack: ()
             Morale {Math.round(out.morale)} and talent {Math.round(100 * out.quality)} would be worth <strong className={worth.sales >= 0 ? 'gain' : 'loss'}>{pctDelta(worth.sales)}</strong> of sales and <strong className={worth.margin >= 0 ? 'gain' : 'loss'}>{ptsDelta(worth.margin)}</strong> of gross margin against an ordinary company, with {pct(out.attrition)} of people quitting a year.
           </div>
           <Row label="Cash cost vs the CHRO’s plan">
-            <span className={cash > 0.5 ? 'loss' : cash < -0.5 ? 'gain' : ''}>{Math.abs(cash) < 0.5 ? 'Same' : `${moneyDelta(cash)} a year`}</span>
+            <span className={cash >= moneyUnit() / 2 ? 'loss' : cash <= -moneyUnit() / 2 ? 'gain' : ''}>{Math.abs(cash) < moneyUnit() / 2 ? 'Same' : `${moneyDelta(cash)} a year`}</span>
           </Row>
           <Row label="New grants (stock comp)">
             {money(cost.grants + cost.refresh)} · {pct1((cost.grants + cost.refresh) / revenue)} of revenue

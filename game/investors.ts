@@ -8,6 +8,7 @@
  * - Growth of the business in the market's eyes ("built"): market cap growth with stock issued, stock bought
  *   back and units spun off set aside. Selling shares doesn't raise it, and handing money back doesn't lower it.
  */
+import { exact, moneyUnit, nearest, showsTenths } from './format';
 import { roundToSum } from './bridges';
 import { dayOne, type Session } from './session';
 import { countsFor, rivalMean, rivalSpec, rivalTsr, type RivalState } from './rivals';
@@ -79,15 +80,15 @@ export interface CapRow {
 }
 
 const list = (xs: string[]) => (xs.length > 1 ? `${xs.slice(0, -1).join(', ')} and ${xs.at(-1)}` : xs[0]!);
-export const millions = (m: number): string => `$${Math.abs(Math.round(m)).toLocaleString('en-US')}M`;
-export const millionsDelta = (m: number): string => (Math.round(m) === 0 ? '$0M' : `${m > 0 ? '+' : '−'}${millions(m)}`);
+export const millions = (m: number): string => (showsTenths() && Math.abs(m) < 999.5 ? exact(Math.abs(m)) : `$${Math.abs(Math.round(m)).toLocaleString('en-US')}M`);
+export const millionsDelta = (m: number): string => (nearest(m) === 0 ? '$0M' : `${m > 0 ? '+' : '−'}${millions(m)}`);
 
 /** The same as rows for the screen, whole $M that add up. */
 export function capRows(s: Session, from = 0): { rows: CapRow[]; total: number; from: number; to: number } {
   const c = capChange(s, from);
-  const total = Math.round(c.to - c.from);
-  const [price, issued, bought, spun] = roundToSum([c.price, c.issued, c.bought, c.spun], total, 1) as [number, number, number, number];
-  const parts = ([['to staff', c.staff], ['sold for cash', c.sold], ['paid for companies', c.deals]] as const).filter(([, x]) => x >= 0.5);
+  const total = nearest(c.to - c.from);
+  const [price, issued, bought, spun] = roundToSum([c.price, c.issued, c.bought, c.spun], total, moneyUnit()) as [number, number, number, number];
+  const parts = ([['to staff', c.staff], ['sold for cash', c.sold], ['paid for companies', c.deals]] as const).filter(([, x]) => x >= moneyUnit() / 2);
   const rows: CapRow[] = [
     { id: 'price', label: 'Share price', value: price, detail: 'What the move in the share price did to the value of all the shares.' },
     { id: 'issued', label: 'New shares issued', value: issued, detail: parts.length ? `${list(parts.map(([k, x]) => `${millions(x)} ${k}`))}. A bigger company, but your holders own less of it.` : 'No new shares.' },

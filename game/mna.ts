@@ -15,7 +15,7 @@ import { coreUnits, transact, unitMargin } from '../engine/portfolio';
 import { Rng } from '../engine/rng';
 import { playQuarter } from '../engine/sim';
 import type { DealOrder } from '../engine/types';
-import { creditRating, money, smallMoney, multiple, pct } from './format';
+import { creditRating, money, multiple, pct } from './format';
 import { add, dealCharge, later, morale, shock, type Fx } from './fx';
 import { hasTrait, normalOf, seat, uniformOf } from './execs';
 import { skillOf } from './forecasts';
@@ -259,7 +259,7 @@ export interface Diligence {
   worth: Span;
 }
 
-const spanText = (x: Span) => (x[0] <= 0 ? `up to ${smallMoney(x[1])}` : smallMoney(x[0]) === smallMoney(x[1]) ? smallMoney(x[0]) : `${smallMoney(x[0])} to ${smallMoney(x[1])}`);
+const spanText = (x: Span) => (x[0] <= 0 ? `up to ${money(x[1])}` : money(x[0]) === money(x[1]) ? money(x[0]) : `${money(x[0])} to ${money(x[1])}`);
 export { spanText };
 
 /** The offer under a plan for it: kept apart it saves little, folded in it saves what the fit allows. */

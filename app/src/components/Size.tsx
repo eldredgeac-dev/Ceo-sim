@@ -39,7 +39,7 @@ export function CustomerPanel({ session: s }: { session: Session }) {
         <strong>{pct(ofCompany(s, c))} of sales</strong>
       </div>
       <p className="small">
-        It buys {money(Math.round(c.sales))} a year, {pct(ofUnit(s, c))} of what {unit} sells.{' '}
+        It buys {money(c.sales)} a year, {pct(ofUnit(s, c))} of what {unit} sells.{' '}
         {s.quarter === 0 || next < lengthOf(s) ? <>{isRenewal(s.quarter) ? 'The contract after this one' : 'Its contract'} comes up in {quarterLabel(next)}: <strong>{pct(renewalOdds(s, c))} odds</strong> today that it signs again at the same price or better.</> : null}
       </p>
       <p className="small muted">A strong president and money for {unit} raise the odds. Harvesting it lowers them. Every other sale you add makes it matter less.</p>

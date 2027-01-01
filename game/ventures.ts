@@ -3,7 +3,7 @@
  * their trial works, and what the Street pays for one in development. Launching is in launch.ts.
  * Nothing here may load initiatives.ts, which builds its list from this file.
  */
-import { open } from './size';
+import { grain, open, tenthOr } from './size';
 import { craft } from './skills';
 import { TARGET_BY_ID } from '../data/targets';
 import { ventureIdeas, type VentureIdea } from '../data/ventures';
@@ -80,7 +80,7 @@ const HOPE = { before: 0.25, after: 0.75 };
 /** Shutting a failed program down ($M at a $10B company). */
 export const WIND_DOWN = 100;
 
-export const windDown = (s: Session) => Math.round(WIND_DOWN * sizeOf(s));
+export const windDown = (s: Session) => tenthOr(WIND_DOWN * sizeOf(s), grain(s.state));
 
 /** What the Street puts on an idea in development, before its trial ($M at full credibility). */
 const hopeValue = (s: Session, v: VentureIdea, share: number) => share * STREET.youngTurns * v.unit.annualRevenue * sizeOf(s);

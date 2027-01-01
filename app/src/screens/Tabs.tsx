@@ -18,7 +18,7 @@ import { heldReturn } from '../../../game/spins';
 import { rivalSpec } from '../../../game/rivals';
 import { moveText } from '../../../game/news';
 import { ANALYSTS } from '../../../game/people';
-import { epsDelta, debtMultiple, dollars, grade, money, multiple, pct, pctDelta, quarterLabel, quarterTag } from '../../../game/format';
+import { debtMultiple, dollars, epsDelta, grade, money, moneyUnit, multiple, pct, pctDelta, quarterLabel, quarterTag } from '../../../game/format';
 import { openCommitments } from '../../../game/promises';
 import { cashPolicyText } from '../../../game/treasury';
 import { CALL_QA } from '../../../game/call';
@@ -220,7 +220,7 @@ function Capital({ session }: { session: Session }) {
                 <td>{x.due === s.quarter ? 'This quarter' : x.due < lengthOf(session) ? quarterTag(x.due) : 'After your term'}</td>
               </tr>
             ))}
-            {c.loans.amount >= 0.5 ? (
+            {c.loans.amount >= moneyUnit() / 2 ? (
               <tr>
                 <td>{money(c.loans.amount)} bank loans</td>
                 <td>{rate(c.loans.rate)} floating</td>

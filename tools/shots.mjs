@@ -208,6 +208,7 @@ try {
     await page.getByTestId('bench-card').first().getByTestId('open-card').click();
     await page.getByTestId('bench-card').first().getByTestId('skills-toggle').click();
     await page.getByTestId('bench-move').first().getByRole('button').first().click();
+    await tap('confirm-moves');
     await snap('leaders-year2');
     await page.locator('[data-testid=exec-card][data-role=coo]').getByTestId('open-card').click();
     await page.locator('[data-testid=exec-card][data-role=coo]').getByTestId('replace').click();
@@ -448,6 +449,45 @@ try {
       await results(true, 'venture-failed-');
       await snap('venture-failed-briefing');
     } else seen.add('venture-ideas');
+    if (!only.length || only.some((n) => n.startsWith('move'))) {
+      // Promote a president, fill the job they leave, and move someone up from the bench.
+      await open(7);
+      await tab('Team');
+      await openIf('president-card');
+      await tap('promote');
+      await page.getByTestId('promote-seats').getByRole('button', { name: /^COO/ }).click();
+      await snap('move-pick');
+      await tap('hr-pick');
+      await snap('move-confirm');
+      await tap('confirm-moves');
+      await snap('move-team');
+      await tap('cancel-chain');
+      await openIf('bench-card');
+      await page.getByTestId('bench-card').first().scrollIntoViewIfNeeded();
+      await snap('move-bench', false);
+      await tap('run-unit');
+      await snap('move-bench-confirm');
+    } else seen.add('move-');
+    if (!only.length || only.some((n) => n.startsWith('small'))) {
+      // A small company, where the amounts are in tenths of a million.
+      await open(3, false);
+      await tap('start');
+      await page.getByTestId('size-small').click();
+      await tap('accept-job');
+      await snap('small-briefing');
+      await tap('strategy-card');
+      await snap('small-programs');
+      await page.getByRole('button', { name: /back/i }).first().click();
+      for (let q = 0; q < 3; q++) await results(false);
+      await results(true, 'small-');
+      await tab('Company');
+      await snap('small-company');
+      await tap('costs-link');
+      await snap('small-costs');
+      await page.getByRole('button', { name: /back/i }).first().click();
+      await tab('Team');
+      await snap('small-team');
+    } else seen.add('small-');
     if (!only.length || only.some((n) => n.startsWith('camp'))) {
       // An activist and a bid at each step, from saved games that careful careers reached.
       const load = async (name) => {

@@ -36,6 +36,9 @@ import { Capital } from './screens/Capital';
 import { Plan } from './screens/Plan';
 import { CompanyTab, DecisionsTab, StreetTab } from './screens/Tabs';
 import { HirePresident } from './components/Presidents';
+import { MoveScreen } from './screens/Move';
+import { chainFrom, put, withOrders, without, type Job } from '../../game/moves';
+import { showFor } from '../../game/size';
 import { Board, CareerEnd, CareerPage } from './screens/Career';
 import { Hire, TeamTab } from './screens/Team';
 import { Markets } from './screens/Markets';
@@ -58,6 +61,7 @@ type View =
   | { kind: 'capital'; from: Tab }
   | { kind: 'hire'; role: Role; from?: Tab }
   | { kind: 'president'; unitId: string }
+  | { kind: 'move'; job: Job; id: string; from: Tab }
   | { kind: 'career'; from: Tab }
   | { kind: 'board' }
   | { kind: 'review'; from: 'board' | 'end' }
@@ -149,6 +153,7 @@ export function App() {
   // The whole game wears the colors of the company you run, or the one on offer.
   const company = view.kind === 'offer' || view.kind === 'replace' ? offer : view.kind === 'start' ? null : session;
   const brand = company ? brandOf(company.state.config) : null;
+  if (company) showFor(company.state);
   useLayoutEffect(() => wear(brand), [brand?.brand]);
 
   /** Back to the start screen. The game stays saved until another one takes its place. */
@@ -268,6 +273,14 @@ export function App() {
     return d && d.quarter === s.quarter - 1 && d.company.ticker === s.state.config.ticker ? d : buildDeck(s);
   };
 
+  /** Someone for a job, or nobody after all. If they already have a job here, who takes that one comes next. */
+  const fill = (job: Job, id: string | null, from: Tab) => {
+    const orders = id ? put(s.teamOrders, job, id) : without(s.teamOrders, job);
+    if (id && chainFrom(withOrders(s, orders), job).open) return go({ kind: 'move', job, id, from });
+    update(setTeamOrders(s, orders));
+    go({ kind: 'main', tab: from });
+  };
+
   return (
     <TeamContext.Provider value={s.team}>
       <BrandContext.Provider value={brand!}>
@@ -289,13 +302,7 @@ export function App() {
             session={s}
             role={view.role}
             onBack={() => go({ kind: 'main', tab: view.from ?? 'team' })}
-            onPick={(id) => {
-              const hire = { ...s.teamOrders.hire };
-              if (id) hire[view.role] = id;
-              else delete hire[view.role];
-              update(setTeamOrders(s, { ...s.teamOrders, hire, fire: s.teamOrders.fire.filter((r) => r !== view.role) }));
-              go({ kind: 'main', tab: view.from ?? 'team' });
-            }}
+            onPick={(id) => fill({ role: view.role }, id, view.from ?? 'team')}
           />
         </div>
       );
@@ -495,10 +502,21 @@ export function App() {
             session={s}
             unitId={view.unitId}
             onBack={() => go({ kind: 'main', tab: 'team' })}
-            onPick={(id) => {
-              const { [view.unitId]: _, ...gp } = s.teamOrders.gp ?? {};
-              update(setTeamOrders(s, { ...s.teamOrders, gp: id ? { ...gp, [view.unitId]: id } : gp }));
-              go({ kind: 'main', tab: 'team' });
+            onPick={(id) => fill({ unitId: view.unitId }, id, 'team')}
+          />
+        </div>
+      );
+    case 'move':
+      return (
+        <div className="screen">
+          <MoveScreen
+            session={s}
+            job={view.job}
+            id={view.id}
+            onCancel={() => go({ kind: 'main', tab: view.from })}
+            onDone={(o) => {
+              update(setTeamOrders(s, o));
+              go({ kind: 'main', tab: view.from });
             }}
           />
         </div>
@@ -534,6 +552,7 @@ export function App() {
               onAutoCash={(on) => update(setAutoCash(s, on))}
               onHire={(role) => go({ kind: 'hire', role })}
               onHirePresident={(unitId) => go({ kind: 'president', unitId })}
+              onMove={(job, id) => go({ kind: 'move', job, id, from })}
               onNewGame={toStart}
             />
           )}

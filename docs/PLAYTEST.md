@@ -3,6 +3,15 @@
 Newest first. Alex's words stay as he said them; the fix list under them is Claude's reading.
 Tick an item when it's merged, with the PR number. Don't delete old entries.
 
+## 2027-01-01: small amounts, promotions and the bench
+
+> For small companies the numbers need to be in hundreds of thousands of dollars. It's either 1M a quarter or 0 for initiatives and spend, so it needs decimals like 0.4M. When you promote someone, have a button for who to replace them with on that screen: promote, pick the job, then choose who backfills right away. And add style to the bench people so you know if they are a good fit for the business you promote them to.
+
+- [x] (#80) Small and mid-size companies show amounts under $10M to a tenth, such as $0.4M, on every screen. Totals still add up. Large companies keep whole millions.
+- [x] (#80) Two real costs were rounded too, not just shown that way: fixing a surprise, and winding down a new business. Both are now set to the tenth.
+- [x] (#80) Promote, pick the job, then choose who takes over the old one, from the bench, your other leaders or outside, or let the HR chief choose. You see every move before you confirm, and can cancel them all.
+- [x] (#80) Bench leaders who could run a business show their style, and each "Run" button says whether they fit what that business is doing now, and why. They keep that style after the move.
+
 ## 2027-01-01: too many recessions
 
 > I think the economy goes into recession too much. Research average economic growth, how long a recession lasts, average growth per quarter, and break it up by sector too, so it can be realistic, and then build that into the game. Right now the economy goes into recession and it kills your company too much, or it just goes on a rip and you're great, and that's fine. The economy can grow a lot because we have 10 year stretches of growth, but we don't have five year stretches of recession often.

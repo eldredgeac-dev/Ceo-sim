@@ -1,9 +1,12 @@
 import type { Session } from '../../../game/session';
-import { ROLES, ROLE_INFO, findLeader, shownOvr, type TeamOrders } from '../../../game/execs';
-import { BENCH_ID, READY, movingTo, restless, yearChanges, type Prospect } from '../../../game/bench';
+import { ROLES, ROLE_INFO, findLeader, movedTo, rangeText, shownOvr, type TeamOrders } from '../../../game/execs';
+import { READY, benchStyle, movingTo, restless, yearChanges, type Prospect } from '../../../game/bench';
 import { COACH_COST, COACH_SLOTS, SLOWED } from '../../../game/growth';
 import { JOB_TITLE, blocked } from '../../../game/skills';
-import { salary } from '../../../game/format';
+import { money, salary } from '../../../game/format';
+import { idFor, without, type Job } from '../../../game/moves';
+import { STYLE, movedOn, styleFit } from '../../../game/presidents';
+import type { StartMove } from '../screens/Move';
 import { Candor, CoachButton, Flag, LeaderCard, LeaderHead, Skills, TraitChips, coachingNow } from './Leaders';
 
 const cap = (x: string) => x.charAt(0).toUpperCase() + x.slice(1);
@@ -51,22 +54,17 @@ export function CoachingNote({ s, orders }: { s: Session; orders: TeamOrders }) 
     <div className="panel small coaching-note" data-testid="coaching">
       <strong>Your coaching: {names.length ? names.join(' and ') : 'nobody yet'}.</strong>{' '}
       {names.length < COACH_SLOTS ? `You have time for ${COACH_SLOTS === names.length + 1 ? 'one more' : 'two people'}. ` : ''}
-      <span className="muted">A coached leader closes the gap to their potential up to 2.5 times as fast. It costs ${COACH_COST}M a year each and carries on until you change it.</span>
+      <span className="muted">A coached leader closes the gap to their potential up to 2.5 times as fast. It costs {money(COACH_COST)} a year each and carries on until you change it.</span>
     </div>
   );
 }
 
 /** The up-and-comers: coach them, or move them up. */
-export function BenchCards({ session: s, orders, onOrders }: { session: Session; orders: TeamOrders; onOrders: (o: TeamOrders) => void }) {
+export function BenchCards({ session: s, orders, onOrders, onMove }: { session: Session; orders: TeamOrders; onOrders: (o: TeamOrders) => void; onMove: StartMove }) {
   const list = s.team.bench ?? [];
   if (!list.length) return null;
   const now = { teamOrders: orders };
-  const move = (b: Prospect, to: { role?: (typeof ROLES)[number]; unitId?: string } | null) => {
-    const id = BENCH_ID + b.id;
-    const hire = Object.fromEntries(Object.entries(orders.hire).filter(([r, x]) => x !== id && r !== to?.role));
-    const gp = Object.fromEntries(Object.entries(orders.gp ?? {}).filter(([u, x]) => x !== id && u !== to?.unitId));
-    onOrders({ ...orders, hire: to?.role ? { ...hire, [to.role]: id } : hire, gp: to?.unitId ? { ...gp, [to.unitId]: id } : gp, fire: orders.fire.filter((r) => r !== to?.role) });
-  };
+  const move = (b: Prospect, to: Job, on: boolean) => (on ? onOrders(without(orders, to)) : onMove(to, idFor(b, to)));
   const units = s.state.units.filter((u) => !u.gone && s.team.presidents?.[u.id]).map((u) => u.id);
   return (
     <section className="presidents" aria-label="Your bench">
@@ -75,13 +73,15 @@ export function BenchCards({ session: s, orders, onOrders }: { session: Session;
       {list.map((b) => {
         const to = movingTo(now, b.id);
         const seats = ROLES.filter((r) => !blocked(b, r));
+        const style = benchStyle(b);
         const inUnits = blocked(b, 'president') ? [] : units;
-        const old = to?.role ? s.team.seats[to.role] : to?.unitId ? s.team.presidents![to.unitId]! : null;
+        // Whoever they follow leaves, unless that person is changing jobs too.
+        const old = to?.role ? (movedTo(now, to.role) ? null : s.team.seats[to.role]) : to?.unitId && !movedOn(now, to.unitId) ? s.team.presidents![to.unitId]! : null;
         return (
           <LeaderCard
             key={b.id}
             data-testid="bench-card"
-            head={<LeaderHead s={s} e={b} sub={`Heading for ${b.track === 'president' ? 'group president' : JOB_TITLE[b.track]}`} flags={<><Flag on={coachingNow(s, orders).includes(b.id)}>Coaching</Flag><Flag on={restless(b)} tone="loss">Wants a bigger job</Flag></>} />}
+            head={<LeaderHead s={s} e={b} sub={`Heading for ${b.track === 'president' ? 'group president' : JOB_TITLE[b.track]}${style ? ` · ${STYLE[style].label}` : ''}`} flags={<><Flag on={coachingNow(s, orders).includes(b.id)}>Coaching</Flag><Flag on={restless(b)} tone="loss">Wants a bigger job</Flag></>} />}
             notes={
               to ? (
                 <div className="small exec-note gain" data-testid="pending-bench">
@@ -92,6 +92,11 @@ export function BenchCards({ session: s, orders, onOrders }: { session: Session;
           >
             <Skills s={s} e={b} />
             <TraitChips traits={b.traits} />
+            {style ? (
+              <div className="small" data-testid="bench-style">
+                <strong>Style: {STYLE[style].label}.</strong> {STYLE[style].blurb} They keep it after a move up.
+              </div>
+            ) : null}
             <Candor s={s} e={b} />
             <div className="small muted">
               {salary(b.pay)} a year · loyalty <span className={b.loyalty < 45 ? 'loss' : ''}>{Math.round(b.loyalty)}</span>
@@ -102,17 +107,28 @@ export function BenchCards({ session: s, orders, onOrders }: { session: Session;
             </div>
             <div data-testid="bench-move">
               <div className="small muted">Move up to</div>
+              <div className="run-list">
+                {inUnits.map((u) => {
+                  const fit = styleFit(style!, s.postures[u] ?? s.book[u]!.posture);
+                  return (
+                    <button className="seg run-btn" key={u} aria-pressed={to?.unitId === u} onClick={() => move(b, { unitId: u }, to?.unitId === u)} data-testid="run-unit">
+                      <span className="run-head">
+                        <strong>Run {nameOf(s, u)}</strong>
+                        <span>OVR {rangeText(shownOvr(s, b, 'president'))}</span>
+                      </span>
+                      <span className="small muted run-who">{movedOn(now, u) ? 'Fills the job' : 'Replaces'} {movedOn(now, u) ? `${s.team.presidents![u]!.name} is leaving` : `${s.team.presidents![u]!.name}, OVR ${rangeText(shownOvr(s, s.team.presidents![u]!))}`}</span>
+                      <span className={`job-fit ${fit.good ? 'good' : 'poor'}`}>
+                        <span aria-hidden="true">{fit.good ? '✓' : '✕'}</span> {fit.text}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
               <div className="fit-row">
-                {inUnits.map((u) => (
-                  <button className="seg fit-btn" key={u} aria-pressed={to?.unitId === u} onClick={() => move(b, to?.unitId === u ? null : { unitId: u })}>
-                    Run {nameOf(s, u)}
-                    <span className="seg-sub">OVR {shownOvr(s, b, 'president').mid}</span>
-                  </button>
-                ))}
                 {seats.map((r) => (
-                  <button className="seg fit-btn" key={r} aria-pressed={to?.role === r} onClick={() => move(b, to?.role === r ? null : { role: r })}>
+                  <button className="seg fit-btn" key={r} aria-pressed={to?.role === r} onClick={() => move(b, { role: r }, to?.role === r)}>
                     {ROLE_INFO[r].title}
-                    <span className="seg-sub">OVR {shownOvr(s, b, r).mid}</span>
+                    <span className="seg-sub">OVR {rangeText(shownOvr(s, b, r))}</span>
                   </button>
                 ))}
               </div>

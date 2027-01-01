@@ -1,5 +1,5 @@
 import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { dollars, epsDelta, moneyDelta, pct, ptsDelta, quarterLabel } from '../../../game/format';
+import { dollars, epsDelta, exactDelta, pct, ptsDelta, quarterLabel, setTenths } from '../../../game/format';
 import type {
   CashRow,
   CashSlide,
@@ -418,7 +418,7 @@ function UnitDetail({ u }: { u: UnitSlide }) {
       <div className="split">
         <section className="drivers">
           <h2>
-            What drove volume <strong className={`num ${tone(u.volume)}`}>{moneyDelta(u.volume)}</strong>
+            What drove volume <strong className={`num ${tone(u.volume)}`}>{exactDelta(u.volume)}</strong>
           </h2>
           <ul>
             {u.causes.map((c) => (
@@ -429,7 +429,7 @@ function UnitDetail({ u }: { u: UnitSlide }) {
             <details data-testid="volume-rest">
               <summary>
                 <span>{u.restLabel ?? `${u.rest.length} smaller causes`}</span>
-                <strong className={`num ${tone(u.restValue)}`}>{moneyDelta(u.restValue)}</strong>
+                <strong className={`num ${tone(u.restValue)}`}>{exactDelta(u.restValue)}</strong>
               </summary>
               <ul>
                 {u.rest.map((c) => (
@@ -442,11 +442,11 @@ function UnitDetail({ u }: { u: UnitSlide }) {
             {u.bridge.map((b, i) => (
               <span key={b.label}>
                 {i ? '+ ' : ''}
-                {b.label} <b className={tone(b.value)}>{moneyDelta(b.value)}</b>
+                {b.label} <b className={tone(b.value)}>{exactDelta(b.value)}</b>
               </span>
             ))}
             <span>
-              = Sales <b className={tone(u.change)}>{moneyDelta(u.change)}</b>
+              = Sales <b className={tone(u.change)}>{exactDelta(u.change)}</b>
             </span>
           </p>
         </section>
@@ -984,6 +984,7 @@ function livelySlides(d: DeckData, show: DeckShow, brand: Brand): Slide[] {
 
 /** A quarter's results as slides you swipe through. `past`: opened again later. */
 export function Deck({ data: d, onDone, past }: { data: DeckData; onDone: (skipped: boolean) => void; past?: boolean }) {
+  setTenths(!!d.tenths);
   const brand = brandOf(d.company);
   const [at, setAt] = useState(0);
   const track = useRef<HTMLDivElement>(null);

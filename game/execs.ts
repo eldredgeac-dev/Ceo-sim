@@ -10,6 +10,7 @@
  * poaching, clashes, direct effects on the business) and workforce.ts (the effects land there).
  * Deterministic: every draw comes from the seed.
  */
+import { money } from './format';
 import { momentum, stockCandidates } from './stock';
 import { Rng } from '../engine/rng';
 import { clamp } from '../engine/metrics';
@@ -17,7 +18,7 @@ import { PEOPLE } from './people';
 import { BENCH_ID, benchInsiders, type Prospect } from './bench';
 import { COACH_COST } from './growth';
 import { JOB, blocked, craft, craftIn, jobOf, ovr, ovrIn, skillsFor, type Field, type Job, type SkillKey, type Skills } from './skills';
-import { HOLD_QUARTERS, insiders, namesOf, presidentOrders, presidentsCost, presidentsText, type Presidents } from './presidents';
+import { HOLD_QUARTERS, asExec, insiders, namesOf, presidentOrders, presidentsCost, presidentsText, type Presidents } from './presidents';
 import { LEAD_MORALE, PAR, leadershipOf, presidentExit, quitFactor, type Leader } from './leaders';
 import { MATCH_RAISE, raidOutcome } from './raids';
 import { rivalSpec } from './rivals';
@@ -73,6 +74,8 @@ export interface Exec extends Leader {
   unitId?: string;
   /** One of your up-and-comers, up for a top seat. */
   bench?: boolean;
+  /** One of your own executives, up for another top seat: the one they hold now. */
+  seat?: Role;
   /** A retention grant holds them until this quarter. */
   held?: number;
   /** Recommendations of theirs you followed and overruled. */
@@ -466,7 +469,19 @@ export function market(s: Session, role: Role): Exec[] {
 
 /** Everyone you could put in a seat this quarter: the market, and your own people with the background for it. */
 export const candidates = (s: Session, role: Role): Exec[] => [...market(s, role), ...insiders(s, role), ...benchInsiders(s, role)];
-const picked = (s: Session, role: Role, id: string): Exec | undefined => candidates(s, role).find((x) => x.id === id);
+const MOVED = 'seat-';
+/** The top seat an executive is moving to this quarter, if any. */
+export const movedTo = (s: Pick<Session, 'teamOrders'>, role: Role): Role | undefined => ROLES.find((r) => s.teamOrders.hire[r] === MOVED + role);
+/** Your other executives with the background for a top seat, as candidates. */
+export const movers = (s: Session, role: Role): Exec[] =>
+  ROLES.map((r) => s.team.seats[r])
+    .filter((e) => e.role !== role && !e.interim && !blocked(e, role) && [undefined, role].includes(movedTo(s, e.role)))
+    .map((e) => ({ ...asExec({ ...e, pay: payOf(e) }, role, s.team.pay), id: MOVED + e.role, loyalty: clamp(e.loyalty + 12, 0, 100), seat: e.role }));
+/** Everyone you could put in a seat, your other executives included. */
+export const everyone = (s: Session, role: Role): Exec[] => [...candidates(s, role), ...movers(s, role)];
+const picked = (s: Session, role: Role, id: string): Exec | undefined => everyone(s, role).find((x) => x.id === id);
+/** Already works for you. */
+export const isYours = (e: Exec) => !!e.unitId || !!e.bench || !!e.seat;
 
 // ------------------------------------------------------------------ what you can see
 
@@ -497,6 +512,8 @@ const guess = (s: Pick<Session, 'quarter'>, e: Leader): { skills: Skills } => {
 };
 /** OVR in a job, as you can see it. */
 export const shownOvr = (s: Pick<Session, 'quarter'>, e: Leader, job: Job = jobOf(e)): Seen => span(ovrIn(guess(s, e), job), 0.75 * blur(s, e));
+/** That range in words, such as "51–61", or one number once you know them well. */
+export const rangeText = (x: Seen) => (x.lo === x.hi ? `${x.mid}` : `${x.lo}–${x.hi}`);
 /** The job's own skills, leadership aside, as you can see them. */
 export const shownCraft = (s: Pick<Session, 'quarter'>, e: Leader, job: Job = jobOf(e)): Seen => span(craftIn(guess(s, e), job), blur(s, e));
 /** Potential as you can see it: a guess at first that gets clearer as you watch them, and never below what they already are. */
@@ -671,7 +688,8 @@ export function orderEffects(s: Session): { charge: number; opex: number; news: 
   const departing = new Set<Role>([...o.fire, ...(Object.keys(o.hire) as Role[])]);
   for (const role of departing) {
     const e = t.seats[role];
-    if (e.interim) continue;
+    // Someone who takes another seat hasn't left.
+    if (e.interim || movedTo(s, role)) continue;
     charge += SEVERANCE_YEARS * payOf(e);
     const successor = !!o.hire[role];
     news.push({
@@ -703,7 +721,7 @@ export function ordersText(s: Session): string {
   for (const [role, id] of Object.entries(o.hire) as [Role, string][]) {
     const e = picked(s, role, id);
     const old = t.seats[role];
-    if (e?.unitId || e?.bench) parts.push(`promoted ${e.name} to ${ROLE_INFO[role].title}${old.interim ? '' : ` in place of ${old.name}`}`);
+    if (e && isYours(e)) parts.push(`${e.seat ? 'moved' : 'promoted'} ${e.name} to ${ROLE_INFO[role].title}${old.interim ? '' : ` in place of ${old.name}`}`);
     else parts.push(old.interim ? `hired ${e?.name ?? 'a new'} as ${ROLE_INFO[role].title}` : `replaced ${ROLE_INFO[role].title} ${old.name} with ${e?.name ?? 'a new hire'}`);
   }
   for (const role of o.fire) parts.push(`fired ${ROLE_INFO[role].title} ${t.seats[role].name}`);
@@ -733,7 +751,7 @@ export function passedOver(s: Session): Leader[] {
   const out = new Map<string, Leader>();
   for (const [role, id] of Object.entries(s.teamOrders.hire) as [Role, string][]) {
     const e = picked(s, role, id);
-    if (e && !e.unitId && !e.bench) for (const x of expecting(s.team, role)) out.set(x.id, x);
+    if (e && !isYours(e)) for (const x of expecting(s.team, role)) out.set(x.id, x);
   }
   return [...out.values()];
 }
@@ -799,7 +817,7 @@ export function closeTeam(s: Session, cards: { recs?: Rec[]; choice: string | nu
     const c = clashes(s.team, q).find((k) => k.key === x.key);
     if (!c) continue;
     t.settled[c.key] = q + 8;
-    if (x.by) t.peace = { quarter: q + 1, text: `${nameIn(s, x.by)} settled it between ${firstName(c.a)} and ${firstName(c.b)}: their turf is split. Cost: $${SPLIT_COST}M and a little goodwill.` };
+    if (x.by) t.peace = { quarter: q + 1, text: `${nameIn(s, x.by)} settled it between ${firstName(c.a)} and ${firstName(c.b)}: their turf is split. Cost: ${money(splitCost(s.team))} and a little goodwill.` };
     if (x.pick === 'split') {
       bump(seats[c.a.role], -5);
       bump(seats[c.b.role], -5);
@@ -824,7 +842,7 @@ export function closeTeam(s: Session, cards: { recs?: Rec[]; choice: string | nu
   // Departures you ordered, and hires who join next quarter.
   const leave = (role: Role, why: Departure['why'], rival?: string) => {
     const e = seats[role];
-    if (!e.interim) t.alumni.push(rival ? { exec: e, quarter: q, why, rival } : { exec: e, quarter: q, why });
+    if (!e.interim && !movedTo(s, role)) t.alumni.push(rival ? { exec: e, quarter: q, why, rival } : { exec: e, quarter: q, why });
     seats[role] = interimExec(role, q + 1);
   };
   for (const role of o.fire) leave(role, 'fired');
@@ -833,9 +851,12 @@ export function closeTeam(s: Session, cards: { recs?: Rec[]; choice: string | nu
     if (!e) continue;
     leave(role, 'fired');
     // Someone promoted keeps their history with you: you know them as well as you did. The bigger job stretches them.
-    const { unitId, bench, track: _track, ...person } = e;
-    t.incoming[role] = unitId || bench ? { ...person, id: unitId ? s.team.presidents![unitId]!.id : e.id.slice(BENCH_ID.length), known: e.known ?? e.since, since: q + 1, stretchFrom: q + 1 } : { ...e, since: q + 1 };
+    const { unitId, bench, seat: from, track: _track, ...person } = e;
+    t.incoming[role] = isYours(e) ? { ...person, id: unitId ? s.team.presidents![unitId]!.id : from ? s.team.seats[from].id : e.id.slice(BENCH_ID.length), known: e.known ?? e.since, since: q + 1, stretchFrom: q + 1 } : { ...e, since: q + 1 };
   }
+
+  // A seat someone moved out of, with nobody named for it yet.
+  for (const role of ROLES) if (movedTo(s, role)) leave(role, 'fired');
 
   // An outsider in a job one of your own could have had: they take it hard.
   t.sore = passedOver(s).map((e) => e.id);

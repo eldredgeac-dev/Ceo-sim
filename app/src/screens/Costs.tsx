@@ -2,12 +2,12 @@ import { reportedLine } from '../../../game/restated';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Session } from '../../../game/session';
 import { AGAINST, costView, lineDetail, type Against, type CostLine, type CostView, type LineDetail, type LineId } from '../../../game/costs';
-import { capitalize, dollars, epsDelta, money, pct, points, quarterLabel, quarterTag, sign } from '../../../game/format';
+import { capitalize, dollars, epsDelta, exact, money, nearest, pct, points, quarterLabel, quarterTag, showsTenths, sign } from '../../../game/format';
 import { Icon } from '../components/bits';
 
 type Open = LineId | 'eps' | null;
-const mil = (x: number) => `${x < 0 ? '−' : ''}$${Math.abs(Math.round(x)).toLocaleString('en-US')}M`;
-const milDelta = (x: number) => (Math.round(x) === 0 ? '$0M' : `${sign(x)}$${Math.abs(Math.round(x)).toLocaleString('en-US')}M`);
+const mil = (x: number) => (showsTenths() && Math.abs(x) < 999.5 ? exact(x) : `${x < 0 ? '−' : ''}$${Math.abs(Math.round(x)).toLocaleString('en-US')}M`);
+const milDelta = (x: number) => (nearest(x) === 0 ? '$0M' : `${sign(x)}${mil(Math.abs(x))}`);
 const tenthMil = (x: number) => `${x < 0 ? '−' : ''}$${Math.abs(x).toFixed(1)}M`;
 
 /** Unfolded there is room for the statement and the line you tapped side by side. */

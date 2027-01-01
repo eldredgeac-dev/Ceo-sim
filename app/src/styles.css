@@ -5635,3 +5635,102 @@ button.init-empty {
 .home-more {
   padding-bottom: 14px;
 }
+
+/* Promote and fill the job they leave, in one go */
+.job-fit {
+  font-weight: 600;
+}
+.job-fit.good {
+  color: var(--gain);
+}
+.job-fit.poor {
+  color: var(--muted);
+}
+.moves {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-block: 14px;
+}
+.moves > .job-fit {
+  margin: -8px 0 4px;
+}
+.move-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+.move-row.waiting {
+  align-items: center;
+}
+.move-n {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  margin-top: 5px;
+  border-radius: 50%;
+  background: var(--row);
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 22px;
+  text-align: center;
+}
+.move-row.waiting .move-n {
+  margin-top: 0;
+}
+.move-why {
+  display: block;
+}
+.move-chain {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.move-chain + .move-chain {
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+.move-chain .small-btn {
+  flex: none;
+}
+.hr-note {
+  margin: 0;
+}
+.backfills h2 {
+  margin: 8px 0;
+}
+.backfill-grid,
+.run-list {
+  display: grid;
+  gap: 10px;
+}
+.run-list {
+  gap: 6px;
+  margin: 4px 0 8px;
+}
+.run-btn {
+  display: block;
+  width: 100%;
+  height: auto;
+  min-height: 52px;
+  padding: 8px 12px;
+  text-align: left;
+}
+.run-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+.run-who {
+  display: block;
+}
+.run-btn .job-fit {
+  display: block;
+  font-size: 13px;
+}
+@media (min-width: 700px) {
+  .backfill-grid {
+    grid-template-columns: 1fr 1fr;
+    align-items: start;
+  }
+}

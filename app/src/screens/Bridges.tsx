@@ -2,13 +2,13 @@ import { reportedLine } from '../../../game/restated';
 import { useMemo, useState } from 'react';
 import type { Session } from '../../../game/session';
 import { PERIODS, epsView, gaapView, revenueView, type BridgePeriod } from '../../../game/bridges';
-import { epsDelta, sign, dollars, pctDelta, quarterLabel } from '../../../game/format';
+import { dollars, epsDelta, exact, nearest, pctDelta, quarterLabel, showsTenths, sign } from '../../../game/format';
 import { Waterfall } from '../components/Waterfall';
 import { Icon } from '../components/bits';
 import { EpsByChoice } from './Choices';
 
-const mil = (x: number) => `$${Math.abs(Math.round(x)).toLocaleString('en-US')}M`;
-const milDelta = (x: number) => `${sign(Math.round(x))}${mil(x)}`;
+const mil = (x: number) => (showsTenths() && Math.abs(x) < 999.5 ? exact(Math.abs(x)) : `$${Math.abs(Math.round(x)).toLocaleString('en-US')}M`);
+const milDelta = (x: number) => `${sign(nearest(x))}${mil(x)}`;
 
 const growthText = (x: number) => pctDelta(x);
 const growthTone = (x: number) => (Math.abs(x) < 0.0005 ? 'muted' : x > 0 ? 'gain' : 'loss');
