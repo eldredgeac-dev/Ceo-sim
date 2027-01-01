@@ -83,7 +83,7 @@ export function Year({ session: s, onStrategy, onAsk, onGuide, onBack }: { sessi
           The CFO expects about {dollars(plan.mid)} a share. You can change it later in the year.
         </p>
         <GuideOptions choices={choices} pick={pick} onGuide={onGuide} />
-        <p className="small muted">Make it and the board’s confidence rises by that many points at year-end. Miss it and you lose {MISS_POINTS.near} to {MISS_POINTS.far}.</p>
+        <p className="small muted">Make it and the board’s confidence rises by that many points at year-end. Just miss it and you lose {MISS_POINTS.near}; miss by a lot, {MISS_POINTS.far}.</p>
       </div>
       <div className="close-quarter">
         <button className="btn btn-primary" style={{ width: '100%' }} onClick={onBack} data-testid="year-done">

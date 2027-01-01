@@ -126,7 +126,7 @@ function One({ s, x, team, on }: { s: Session; x: Listed; team: boolean; on: Ope
         <Item
           tag="Strategy"
           tone="strategy"
-          title="Start, scale or kill an initiative"
+          title={active.length ? 'Start, scale or kill an initiative' : 'Start an initiative'}
           sub={ordered.length ? ordered.join('; ') : trial ? `${initiativeDef(trial.defId).name} faces its trial this quarter: ${oddsText(s, trial)} odds it works` : team ? `${pick!.who}’s pick: ${midSentence(pick!.what)}` : slots}
           done={!!ordered.length}
           onOpen={on.onOpenStrategy}

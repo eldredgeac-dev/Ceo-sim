@@ -424,7 +424,7 @@ function linesOf(s: Session, goals: Goal[], opening: number, guide: GuideResult 
     const size = Math.abs(100 * sum).toFixed(Math.abs(sum) < 0.0995 ? 1 : 0);
     out.push({
       label: sum <= -0.0005 ? 'What your choices cost' : sum < 0.0005 ? 'Your choices changed little' : 'What your choices added',
-      text: Math.abs(sum) < 0.0005 ? `your team would have got here without you ${year}` : `${size}% of the company’s value in three years, against your team’s own plan, from your choices ${year}`,
+      text: Math.abs(sum) < 0.0005 ? `your team would have got here without you ${year}` : `${size}% of the company’s value in three years, against what your team would have done ${year}`,
       points: clamp(ADDED.points * (sum - (ADDED.due * recent.length) / 4), ADDED.low, ADDED.high),
     });
   }

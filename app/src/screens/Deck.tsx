@@ -602,7 +602,7 @@ function EarnLine({ r, at }: { r: EarnRow; at?: { left: number; width: number } 
     <>
       <span className="earn-text">
         <span className="cause-label">{r.label}</span>
-        {r.kind === 'choice' && !/^You/.test(r.tag) ? <small>{r.tag}</small> : null}
+        {r.kind === 'choice' && !/^You/.test(r.tag) ? <small className="by">{r.tag}</small> : null}
         {r.note && r.kind !== 'overlap' ? <small>{r.note}</small> : null}
       </span>
       {at ? <Step at={at} value={r.eps} /> : <span />}
@@ -654,7 +654,7 @@ function EarningsBridge({ v }: { v: EarningsSlide }) {
         {v.rows.map((r, i) => [
           i === 0 || notYou(r) !== notYou(v.rows[i - 1]!) ? (
             <h2 className="earn-group" key={`${r.id}-head`}>
-              {notYou(r) ? 'Not you' : 'Your choices, change since last year'}
+              {notYou(r) ? 'Not you' : 'You and your team, change since last year'}
             </h2>
           ) : null,
           r.inside?.length ? (

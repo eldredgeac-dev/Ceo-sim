@@ -2294,6 +2294,7 @@ tr.is-init td:first-child {
   text-align: left;
   cursor: pointer;
 }
+.init-empty .link,
 .quiet-link .link {
   color: var(--brand);
   font-weight: 700;
@@ -4553,24 +4554,24 @@ button.rating.idle {
 }
 @media (min-width: 700px) {
   .home-grid {
-    display: grid;
-    grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr);
-    grid-template-rows: auto 1fr;
-    column-gap: 20px;
+    display: flow-root;
     padding: 0 20px;
   }
-  .home-decisions {
-    grid-column: 1;
-    grid-row: 1 / span 2;
+  /* Two columns that each run as long as they need: the last block takes the room under the decisions. */
+  .home-decisions,
+  .home-more {
+    float: left;
+    clear: left;
+    width: calc(52.8% - 10px);
+  }
+  .home-board,
+  .home-rest {
+    float: right;
+    clear: right;
+    width: calc(47.2% - 10px);
   }
   .home-board {
-    grid-column: 2;
-    grid-row: 1;
     padding-top: 14px;
-  }
-  .home-rest {
-    grid-column: 2;
-    grid-row: 2;
   }
   .home-grid > div > * {
     margin-inline: 0;
@@ -5630,4 +5631,7 @@ button.init-empty {
   font-style: normal;
   font-weight: 600;
   color: var(--amber);
+}
+.home-more {
+  padding-bottom: 14px;
 }

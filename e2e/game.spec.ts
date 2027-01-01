@@ -602,7 +602,7 @@ test('the strategy slot starts an initiative, the briefing tracks it, and the re
   await expect(page.getByTestId('strategy-menu-item')).toHaveCount(16);
   // Each row leads with what the program should earn.
   await expect(page.getByTestId('program-payoff')).toHaveCount(16);
-  await expect(page.getByTestId('program-payoff').first()).toHaveText(/^[+−]?\$\d+\.\d\d EPS if it works/);
+  await expect(page.getByTestId('program-payoff').first()).toHaveText(/^[+−]?\$\d+\.\d\d EPS in all, if it works/);
   await expect(page.getByTestId('program-case')).toHaveCount(16);
   await expect(page.getByTestId('program-case').first()).toContainText(/By |Not within your tenure/);
   await openPrograms(page);

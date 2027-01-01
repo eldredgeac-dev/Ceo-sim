@@ -186,7 +186,7 @@ export function Briefing({ session, on, onOpenCareer, onClose }: { session: Sess
 
       <section className="stats" aria-label="The Street's view">
         <div>
-          <div className="stat-label">EPS this quarter</div>
+          <div className="stat-label">EPS expected</div>
           <div className="stat-value" data-testid="street-eps">
             {dollars(setup.consensus)}
           </div>
@@ -204,34 +204,6 @@ export function Briefing({ session, on, onOpenCareer, onClose }: { session: Sess
           </div>
         </div>
       </section>
-
-      <div className="decisions folds">
-        <Fold title="Your people" note="Morale, out of 100" value={Math.round(s.workforce.morale)} tone={s.workforce.morale < 50 ? 'loss' : ''} testid="people-fold">
-      <section className="stats people-stats" aria-label="Your people" data-testid="people-stats">
-        <div>
-          <div className="stat-label">Morale</div>
-          <div className={`stat-value${s.workforce.morale < 50 ? ' loss' : ''}`} data-testid="briefing-morale">
-            {Math.round(s.workforce.morale)}
-          </div>
-        </div>
-        <div>
-          <div className="stat-label">Attrition</div>
-          <div className="stat-value">{Math.round(100 * (s.people.at(-1)?.attrition ?? s.workforce.attrition))}%</div>
-        </div>
-        <div>
-          <div className="stat-label">Talent</div>
-          <div className="stat-value">{Math.round(100 * s.workforce.quality)}</div>
-        </div>
-      </section>
-      <section className="decisions talent-block" aria-label="Talent">
-        <TalentNote session={s} bare />
-      </section>
-        </Fold>
-        <Exposed session={s} />
-        <Fold title="Your markets" testid="markets-fold">
-          <MarketTable session={s} onOpen={on.onOpenMarkets} />
-        </Fold>
-      </div>
 
       {s.day.now ? (
         <section className="decisions" aria-label="Investor Day targets">
@@ -260,6 +232,35 @@ export function Briefing({ session, on, onOpenCareer, onClose }: { session: Sess
         </button>
       ) : null}
 
+      </div>
+      <div className="home-more">
+      <div className="decisions folds">
+        <Fold title="Your people" note="Morale, out of 100" value={Math.round(s.workforce.morale)} tone={s.workforce.morale < 50 ? 'loss' : ''} testid="people-fold">
+      <section className="stats people-stats" aria-label="Your people" data-testid="people-stats">
+        <div>
+          <div className="stat-label">Morale</div>
+          <div className={`stat-value${s.workforce.morale < 50 ? ' loss' : ''}`} data-testid="briefing-morale">
+            {Math.round(s.workforce.morale)}
+          </div>
+        </div>
+        <div>
+          <div className="stat-label">Attrition</div>
+          <div className="stat-value">{Math.round(100 * (s.people.at(-1)?.attrition ?? s.workforce.attrition))}%</div>
+        </div>
+        <div>
+          <div className="stat-label">Talent</div>
+          <div className="stat-value">{Math.round(100 * s.workforce.quality)}</div>
+        </div>
+      </section>
+      <section className="decisions talent-block" aria-label="Talent">
+        <TalentNote session={s} bare />
+      </section>
+        </Fold>
+        <Exposed session={s} />
+        <Fold title="Your markets" testid="markets-fold">
+          <MarketTable session={s} onOpen={on.onOpenMarkets} />
+        </Fold>
+      </div>
       </div>
       </div>
 

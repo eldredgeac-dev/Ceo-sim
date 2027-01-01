@@ -40,7 +40,13 @@ try {
     let page = await browser.newPage({ viewport, deviceScaleFactor: 2, hasTouch: true });
     page.setDefaultTimeout(10_000);
     page.on('pageerror', (e) => errors.push(`${size}: ${e.message}`));
-    const tap = (id) => page.getByTestId(id).first().click();
+    // What the team can handle sits behind a fold on the briefing.
+    const show = (x, what = '[data-testid=team-fold]') => x.evaluate((e, q) => { const f = e.parentElement.closest(q); if (f) f.open = true; }, what);
+    const tap = async (id) => {
+      const x = page.getByTestId(id).first();
+      await show(x);
+      await x.click();
+    };
     const tab = (name) => page.getByRole('navigation', { name: 'Sections' }).getByRole('button', { name }).click();
     const snap = async (name, fullPage = true) => {
       seen.add(name);
@@ -51,7 +57,10 @@ try {
     };
     const unfold = async (id) => {
       const f = page.getByTestId(id);
-      if ((await f.count()) && (await f.getAttribute('open')) === null) await f.locator('> summary').click();
+      if ((await f.count()) && (await f.getAttribute('open')) === null) {
+        await show(f);
+        await f.locator('> summary').click();
+      }
     };
     const results = async (take, prefix = '') => {
       const s = take ? (n, full) => snap(prefix + n, full) : async () => {};
@@ -72,13 +81,14 @@ try {
     };
 
     // Other games: a fresh page on another seed.
-    const open = async (seed) => {
+    const open = async (seed, begin = true) => {
       const p = await (await browser.newContext({ viewport, deviceScaleFactor: 2, hasTouch: true })).newPage();
       p.setDefaultTimeout(10_000);
       p.on('pageerror', (e) => errors.push(`${size}: ${e.message}`));
       await page.close();
       page = p;
       await page.goto(`http://localhost:${PORT}/?seed=${seed}`);
+      if (!begin) return;
       await tap('start');
       await tap('accept-job');
     };
@@ -114,6 +124,8 @@ try {
       await snap('fit-switch');
     } else seen.add('fit-');
     if (only.length && only.every((n) => n.startsWith('fit-'))) return;
+    // A phone that has never played.
+    await open(Number(seed), false);
     await page.goto(url);
     await snap('start');
     await tap('start');
@@ -202,6 +214,7 @@ try {
     await snap('hire-coo');
     await page.getByRole('button', { name: /back/i }).first().click();
     await tab('Briefing');
+    await show(page.getByTestId('plan-quiet').or(page.getByTestId('plan-card')).first(), 'details');
     await page.getByTestId('plan-quiet').or(page.getByTestId('plan-card')).first().click();
     await snap('people-plan');
     await page.getByRole('button', { name: /back/i }).first().click();
@@ -241,6 +254,7 @@ try {
     await page.locator('.seg').last().click();
     await snap('decision-keep');
     await page.getByRole('button', { name: /back/i }).first().click();
+    await unfold('team-fold');
     await page.getByTestId('decision-card').filter({ hasText: 'of bonds come due' }).click(); // the first bond, always Y2 Q2
     await snap('bond');
     await page.getByRole('button', { name: /back/i }).first().click();
@@ -276,7 +290,12 @@ try {
     await results(true);
     if (!only.length || only.some((n) => n === 'review' || n.startsWith('sold-'))) {
       // Sell Consumer in Year 3, then play on without it to the end.
-      for (let q = 6; q < 8; q++) await results(false);
+      const stay = async () => {
+        // Another company can call at a year-end. Turn it down.
+        await page.getByTestId('quarter-label').or(page.getByTestId('stay')).first().waitFor();
+        if (await page.getByTestId('stay').count()) await tap('stay');
+      };
+      for (let q = 6; q < 8; q++) { await results(false); await stay(); }
       await tap('units-card');
       await consumer.getByTestId('posture-exit').click();
       await consumer.getByTestId('exit-sell').click();
@@ -287,7 +306,10 @@ try {
       await snap('sold-company');
       await tab('Briefing');
       // On to the first contract's end: the board, and the full review of the job behind it.
-      for (let q = 9; q < 16; q++) await results(false);
+      for (let q = 9; q < 16; q++) {
+        await results(false);
+        if (q < 15) await stay();
+      }
       await tap('job-review');
       await snap('review');
       await tap('review-back');
@@ -319,6 +341,7 @@ try {
       let raid = false;
       let moved = false;
       while (!(await page.getByTestId('career-score').count())) {
+        await unfold('team-fold');
         const card = page.getByTestId('decision-card').filter({ hasText: 'An offer is out to' });
         if (!raid && (await card.count())) {
           raid = true;
@@ -346,11 +369,11 @@ try {
         await tab('Briefing');
       }
       await snap('career-end');
-      // Game 16 on autopilot: a warning, probation, and the sack, with each briefing after it.
-      await open(16);
+      // Game 17 on autopilot: a warning, probation, and the sack, with each briefing after it.
+      await open(17);
       const met = new Set();
       while (!met.has('fired')) {
-        if (await page.getByTestId('career-score').count()) throw new Error('Game 16 no longer gets fired: pick another seed.');
+        if (await page.getByTestId('career-score').count()) throw new Error('Game 17 no longer gets fired: pick another seed.');
         await tap('close-quarter');
         await tap('deck-skip');
         const head = await page.getByTestId('board-head').textContent();
@@ -367,11 +390,13 @@ try {
       // Game 1: a forecast from someone whose traits bend it, then trouble someone brought you early.
       await open(1);
       await results(false);
+      await unfold('team-fold');
       await page.getByTestId('decision-card').nth(1).click();
       await snap('biased-decision');
       await page.getByRole('button', { name: /back/i }).first().click();
       await results(false);
       // Its row may show the team's pick instead of the warning, so open the cards until one is it.
+      await unfold('team-fold');
       const cards = page.getByTestId('decision-card');
       for (let i = 0; i < (await cards.count()); i++) {
         await cards.nth(i).click();
@@ -386,7 +411,7 @@ try {
       const begin = async (seed) => {
         await open(seed);
         await tap('strategy-card');
-        await page.getByTestId('venture-idea').first().locator('summary').click();
+        await page.getByTestId('venture-idea').first().locator('> summary').click();
       };
       await begin(8);
       await snap('venture-ideas');
@@ -448,6 +473,7 @@ try {
       for (const name of ['letter', 'press', 'vote', 'again', 'offer', 'final']) {
         await load(name);
         if (name === 'letter' || name === 'offer') await snap(`camp-${name}-briefing`);
+        await unfold('team-fold');
         await page.getByTestId('decision-card').first().click();
         await snap(`camp-${name}`);
         if (name !== 'letter' && name !== 'offer') continue;

@@ -174,7 +174,7 @@ function guideTrack(s: Session): GuideTrack | null {
   // Last year's remaining quarters, grown as much as this year has grown so far.
   const grown = lastSoFar > 0 ? done / lastSoFar : 1;
   const likely = before * grown;
-  const ahead = `You need ${dollars(need)} in ${left === 1 ? 'the last quarter' : `the last ${left} quarters`}. ${likely > 0 && lastSoFar > 0 ? `At this year’s pace you would earn ${dollars(likely)}` : `Last year ${left === 1 ? 'it' : 'they'} earned ${dollars(before)}`}.`;
+  const ahead = `You need ${dollars(need)} in ${left === 1 ? 'the last quarter' : `the last ${left} quarters`}. ${likely > 0 && lastSoFar > 0 ? `At this year’s pace you’d earn another ${dollars(likely)}` : `Last year ${left === 1 ? 'it' : 'they'} earned ${dollars(before)}`}.`;
   const [verdict, text, tone]: [string, string, Tone] =
     left === 0
       ? ['', need > 0 ? `You missed your full-year guide by ${dollars(need)}.` : need < 0 ? `You beat your full-year guide by ${dollars(-need)}.` : 'You landed right on your full-year guide.', need > 0 ? 'loss' : 'gain']

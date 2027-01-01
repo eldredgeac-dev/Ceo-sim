@@ -237,8 +237,8 @@ export function shortDeck(show: Pick<DeckShow, 'mood' | 'order'>, quarter: numbe
 
 const TAG: Record<Mood, string> = { record: 'Record quarter', miss: 'Below expectations', deal: 'A changed company', launch: 'Now on the market', recession: 'Holding on in a recession', steady: 'Steady quarter' };
 
-/** "Steady" only when earnings hardly moved. */
-const steadyTag = (now: number, was: number) => (was <= 0 ? TAG.steady : now / was >= 1.08 ? 'A good quarter' : now / was <= 0.95 ? 'A slower quarter' : TAG.steady);
+/** "Steady" only when earnings hardly moved and met the Street. */
+const steadyTag = (now: number, was: number, street: number) => (now < street ? 'Just below expectations' : was <= 0 ? TAG.steady : now / was >= 1.08 ? 'A good quarter' : now / was <= 0.95 ? 'A slower quarter' : TAG.steady);
 
 function strategyShow(s: Session): StrategyShow | undefined {
   const [e, b] = [strategyEffect(s), s.strategy];
@@ -332,7 +332,7 @@ export function deckShow(s: Session, d: Omit<DeckData, 'show'>): DeckShow {
     mood,
     order,
     cover: {
-      tag: mood === 'steady' ? steadyTag(cents(to.adjustedEps), cents(pointAt(s, q - 4).adjustedEps)) : TAG[mood],
+      tag: mood === 'steady' ? steadyTag(cents(to.adjustedEps), cents(pointAt(s, q - 4).adjustedEps), cents(s.records[q]!.consensus)) : TAG[mood],
       headline: mood === 'launch' && launch ? `${launch.name} is on the market` : d.cover.headline,
       note: mood === 'launch' && launch ? d.cover.headline : mood === 'record' ? `The highest EPS in the ${q + 5} quarters on our books` : mood === 'deal' ? dealNote(s) : '',
       ...(d.campaign?.offer ? { bid: `${d.campaign.who} offers ${d.campaign.offer.find((o) => o.bid)!.text} a share` } : {}),
