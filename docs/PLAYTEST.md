@@ -13,7 +13,7 @@ Tick an item when it's merged, with the PR number. Don't delete old entries.
 | 4A: buy, build or split units, and results adjusted for deals | **Done**, live as Version 72 | #72 | `c54f286` |
 | 4B: risky new industries | **Done**, live as Version 73 | #73 | `a7e6c50` |
 | 4C: smaller companies | **Done**, live as Version 74 | #74 | `67f2a09` |
-| 5: simplify and speed up, then STOP | Waiting | | |
+| 5: simplify and speed up, then STOP | **In progress** on `claude/build-5-faster` | | `015c6c8` |
 
 Notes for whoever takes over: GitHub refuses tags from a cloud session, so the last column is the commit main was at before each build.
 Careers from each size: `node tools/fast.mjs bots/size-run.ts 32 small,mid,large` (BENCHMARKS.md, "Company size").
