@@ -1,3 +1,4 @@
+import { kpisSoFar } from '../../../game/restated';
 import type { Session } from '../../../game/session';
 import { RANGES, fcfMargin, kpiFlags, rdProjects, ttmOf, type Kpi, type KpiFlag, type MetricId } from '../../../game/kpis';
 import { rdFlagContext } from '../../../game/cards';
@@ -91,7 +92,7 @@ const METRICS: Metric[] = [
 const worst = (flags: KpiFlag[], id: MetricId) => (flags.some((f) => f.metric === id && f.level === 'red') ? 'red' : flags.some((f) => f.metric === id) ? 'amber' : '');
 
 export function Scoreboard({ session }: { session: Session }) {
-  const k = session.kpis;
+  const k = kpisSoFar(session);
   const last = k.at(-1);
   const flags = kpiFlags(k, { rd: rdFlagContext(session) });
   const projects = rdProjects(session.state, session.quarter, session.initiatives)

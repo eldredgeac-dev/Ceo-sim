@@ -4,9 +4,10 @@
  * and each of your choices. Shown values are rounded so that what you read also adds up.
  */
 import type { EpsBarId } from '../engine/bridge';
-import type { PeriodPoint } from '../engine/types';
+import type { PeriodPoint, PortfolioChange } from '../engine/types';
 import { bridgeEnds, roundToSum, type Bridge, type BridgePeriod } from './bridges';
 import { dollarsOf, effectBetween, epsOf, grossProfit, noEffect, operatingProfit, partOf, plus, type Effect, type Ledger, type LedgerItem } from './ledger';
+import { pointAt } from './restated';
 import { COMPANY, type Session } from './session';
 
 /** On the stock screen the market bar comes in two: `sector` (what it did to the rivals' stocks too) and `onlyYou` (the rest). `smaller` folds the choices too small for a bar of their own; `overlap` is what choices do together beyond each alone. */
@@ -41,6 +42,12 @@ const effectAt = (i: LedgerItem, q: number): Effect => (q >= i.quarter ? i.effec
 const at = (x: Effect[], q: number): Effect => (q >= 0 ? x[q]! : noEffect());
 const worldAt = (s: Session, l: Ledger, q: number): PeriodPoint => (q >= 0 ? l.world[q]! : s.before.at(q)!);
 
+/** What restating a past quarter for each later deal or exit did to it, one at a time: together they are the whole difference. */
+function restatedBy(s: Session, q: number): { change: PortfolioChange; effect: Effect }[] {
+  const all = s.state.changes ?? [];
+  return all.flatMap((change, i) => (q < change.quarter ? [{ change, effect: effectBetween(pointAt(s, q, all.slice(0, i)), pointAt(s, q, all.slice(0, i + 1))) }] : []));
+}
+
 /** Everything behind the change from quarter `from` to quarter `to` (−4 to −1 = the year before you). The effects add up exactly. */
 export function changeParts(s: Session, from: number, to: number): Omit<ChoiceRow, 'value'>[] {
   const l = s.ledger!;
@@ -49,6 +56,12 @@ export function changeParts(s: Session, from: number, to: number): Omit<ChoiceRo
     .map((i) => ({ id: i.id, kind: 'choice' as const, label: i.title, quarter: i.quarter, effect: plus(effectAt(i, to), effectAt(i, from), -1), ...(i.by ? { by: i.by } : {}) }));
   const all = plus(at(l.choices, to), at(l.choices, from), -1);
   const overlap = items.reduce((left, i) => plus(left, i.effect, -1), all);
+  // Last year is restated for a deal, so what the deal changed there isn't a change any more: it comes off the deal's own bar.
+  for (const { change, effect } of restatedBy(s, from)) {
+    const own = items.find((i) => i.quarter === change.quarter && (i.id === `exit-${change.unitId}-${change.quarter}` || (change.kind === 'buy' && i.id === `deal-${change.quarter}`)));
+    if (own) own.effect = plus(own.effect, effect, -1);
+    else items.push({ id: `restated-${change.unitId}-${change.quarter}`, kind: 'choice', label: `${change.name}: counted in last year too`, quarter: change.quarter, effect: plus(noEffect(), effect, -1) });
+  }
   return [
     ...items,
     { id: 'overlap', kind: 'overlap', label: LABEL.overlap, effect: overlap },

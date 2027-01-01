@@ -35,6 +35,10 @@ export interface BusinessUnitConfig {
   revenueVol: number;
   /** A unit grown from your own R&D: the quarter it opened. Its growth fades from then on, not from the start of the game. */
   launched?: number;
+  /** Bought whole and kept as its own unit, or split off another: the quarter it joined the list. Its growth fades from then on. */
+  joined?: { quarter: number; how: 'bought' | 'split' };
+  /** The unit it came from, or the one it has most in common with: whose news and rivals it shares. */
+  kin?: string;
   /** A change of strength still to come (or past): from quarter `at`, growth moves by `by` a year over the next six quarters. */
   turns?: { at: number; by: number }[];
   /** How much of a weak margin a turnaround can win back (missing: an ordinary share). */
@@ -290,6 +294,9 @@ export interface StreetParams {
   conglomerateRecession: number;
   /** Share of the discount that listing part of one unit brings back. */
   listingUnlock: number;
+  /** How much of a unit's weight in the discount one you bought, or one you split off, carries. */
+  boughtUnitComplexity: number;
+  splitUnitComplexity: number;
   /** Share of a deal's announced savings the Street pays for before it sees them, at full credibility. */
   promisedCredit: number;
   /** What the Street pays for a young unit, in turns of its yearly sales, at full credibility. */
@@ -429,7 +436,46 @@ export interface TrailingPoint {
    * Restated for businesses bought or left since: the change in adjusted EPS, and what a bought business
    * added to each unit. `revenue`, `volume` and `adjEbitda` above already include it; `adjEps` and `point` are as reported.
    */
-  pf?: { eps: number; units: Record<string, { revenue: number; volume: number; ebitda: number }> };
+  pf?: { eps: number; units: Record<string, { revenue: number; volume: number; ebitda: number }>; /** The change in the company's EBITDA. */ ebitda?: number };
+}
+
+/**
+ * A business bought, left, part-listed or split: all that is needed to restate the quarters before it (restate.ts), and the
+ * money it took or brought in. Kept for good: a chart of ten years needs them all.
+ */
+export interface PortfolioChange {
+  /** The quarter it closed in. Quarters from here on have it in them. */
+  quarter: number;
+  kind: 'buy' | 'leave' | 'list' | 'split';
+  unitId: string;
+  /** What it was called: the company bought, or the unit as it left. */
+  name: string;
+  route?: 'sell' | 'spin' | 'ipo';
+  /** Bought: what it adds to its unit in a quarter, $M. */
+  lines?: { revenue: number; volume: number; price: number; gross: number; rd: number; ebitda: number; ebit: number };
+  /** Corporate costs each dollar of its sales carries. */
+  corporate: number;
+  /** Overhead a year that stayed behind. */
+  stranded?: number;
+  /** A quarter's net interest it adds (or saves, if negative), $M, and the shares it adds (millions). */
+  interest: number;
+  shares: number;
+  /** The public's share of a listed unit: sold now, or gone with the unit. */
+  share?: number;
+  /** The unit's bought volume after it left. */
+  acquired?: number;
+  /** Split: the new unit, and the share of each line that went with it. */
+  into?: string;
+  parts?: { revenue: number; gross: number; rd: number; ebitda: number; ebit: number };
+  /** What it does to a quarter's sales and adjusted EPS, going by the last quarter before it. */
+  sales: number;
+  eps: number;
+  /** Cash that came in (+) or went out (−) before tax, the tax on a gain, and debt taken on (+) or sent away (−), $M. */
+  cash: number;
+  tax: number;
+  debt: number;
+  /** Gain on a sale over its book value, before tax. */
+  gain?: number;
 }
 
 export interface BalanceSheet {
@@ -727,6 +773,8 @@ export interface CompanyState {
   stranded?: number;
   /** A unit with part of its stock sold to the public. */
   minority?: { unitId: string; share: number };
+  /** Everything bought, left, listed or split so far, oldest first (restate.ts). */
+  changes?: PortfolioChange[];
   /** Fixed-rate bonds, part of `balance.debt`; the rest is bank loans at the floating rate. Absent: all of it floats. */
   bonds?: Bond[];
 }
@@ -809,6 +857,8 @@ export interface QuarterRecord {
   ttmEps: number;
   /** The same two sums, restated for businesses bought or left (missing when nothing was). */
   ttmEpsRestated?: [before: number, after: number];
+  /** What was bought, left, listed or split this quarter. */
+  changes?: PortfolioChange[];
   /** A deal or an exit this quarter, as the Street took it in, and the spun-off stock handed to holders ($ a share). */
   portfolio?: PortfolioStep[];
   spinValue?: number;
@@ -922,6 +972,10 @@ export interface UnitShock {
 /** A whole business bought and folded into a unit. The price is cash + debt + stock. */
 export interface DealOrder {
   unitId: string;
+  /** The company bought. */
+  name?: string;
+  /** Kept as a unit of its own, described here (`unitId` is its id). Missing: it joins a unit you have. */
+  unit?: BusinessUnitConfig;
   annualRevenue: number;
   /** EBITDA margin the seller showed: what the Street models. */
   margin: number;
@@ -938,6 +992,15 @@ export interface DealOrder {
 }
 
 /** A unit leaving the company, or part-listed. */
+/** One unit becomes two. Nothing changes hands. */
+export interface SplitOrder {
+  unitId: string;
+  /** The new unit, and the share of the old one's sales it takes. */
+  two: BusinessUnitConfig;
+  share: number;
+  /** What is left: what changes in its description. */
+  one: Partial<BusinessUnitConfig>;
+}
 export interface ExitOrder {
   unitId: string;
   route: 'sell' | 'spin' | 'ipo';
@@ -971,6 +1034,8 @@ export interface DecisionExtras {
   exits?: ExitOrder[];
   /** New units opened this quarter. */
   launches?: LaunchOrder[];
+  /** Units split in two this quarter. */
+  splits?: SplitOrder[];
   /** Announced new businesses still in development: what they would be worth to the Street at full credibility ($M). */
   ventures?: number;
   /** Overhead left behind by earlier exits that is cut now ($M a year). */

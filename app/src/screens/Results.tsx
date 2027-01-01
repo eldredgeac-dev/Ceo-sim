@@ -1,3 +1,4 @@
+import { kpisSoFar } from '../../../game/restated';
 import { useMemo } from 'react';
 import type { Session } from '../../../game/session';
 
@@ -79,7 +80,7 @@ export function PeerTable({ rows, head }: { rows: PeerRow[]; head: string }) {
 /** The numbers behind the last quarter, from the Company tab: against a year ago, against no choices at all, and what comes next. */
 export function BusinessResults({ session, onBack }: { session: Session; onBack: () => void }) {
   const v = useMemo(() => businessView(session), [session]);
-  const flags = kpiFlags(session.kpis, { rd: rdFlagContext(session) }).slice(0, 2);
+  const flags = kpiFlags(kpisSoFar(session), { rd: rdFlagContext(session) }).slice(0, 2);
   return (
     <>
       <Back onBack={onBack} when={quarterLabel(session.quarter - 1)} />

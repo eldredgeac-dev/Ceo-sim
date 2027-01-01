@@ -18,6 +18,7 @@ import { operateQuarter } from './accounting';
 import { REGIME_DEMAND, START_RATE, generateShockPath, zeroShocks } from './macro';
 import { epsQuality, scalePoint } from './bridge';
 import { transact } from './portfolio';
+import { restatePoint } from './restate';
 import { clamp, minOperatingCash, netDebtToEbitda, restatedEps, ttmAdjustedEps, ttmEbitda } from './metrics';
 import { creditMove,
   DEFAULT_CUSHION,
@@ -278,7 +279,7 @@ export interface Reported {
 export function portfolioSteps(state: CompanyState, base: CompanyState, decisions: Decisions, gainTax: number, sp: StreetParams): PortfolioStep[] {
   const x = decisions.extras ?? {};
   const deals = (x.deals ?? []).length > 0;
-  const exits = (x.exits ?? []).length > 0 || (x.strandedCut ?? 0) > 0;
+  const exits = (x.exits ?? []).length > 0 || (x.splits ?? []).length > 0 || (x.strandedCut ?? 0) > 0;
   if (!deals && !exits) return [];
   const v0 = state.street.valuation;
   const last = (s: CompanyState) => s.trailing.at(-1)!.adjEbitda;
@@ -384,7 +385,7 @@ export function playQuarter(
     },
   ].slice(-8);
   // How good is the EPS growth, and which units earn the EBITDA?
-  const quality = epsQuality(trailing[trailing.length - 5]!.point, r.point, sp);
+  const quality = epsQuality(restatePoint(trailing[trailing.length - 5]!.point, state.quarter - 4, state.changes), r.point, sp);
   const { parts, mix } = sumOfParts(state.street.parts, trailing, sp, decisions.extras?.outlook, state.street.credibility);
   const { expected, pipelineCredit } = expectedGrowth(
     state.street.expectedGrowth,
@@ -583,6 +584,7 @@ export function playQuarter(
     ttmEpsBefore: ttmAdjustedEps(state),
     ttmEps: ttmAdjustedEps(next),
     ...(trailing.some((t) => t.pf) ? { ttmEpsRestated: [restatedEps(state), restatedEps(next)] as [number, number] } : {}),
+    ...(state.changes && state.changes !== opening.changes ? { changes: state.changes.slice(opening.changes?.length ?? 0) } : {}),
     ...(steps.length ? { portfolio: steps } : {}),
     ...(spinValue ? { spinValue } : {}),
     point: r.point,

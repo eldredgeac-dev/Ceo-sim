@@ -49,12 +49,13 @@ import { turnNews, type Origin } from './origins';
 import { happened, choiceNews, choiceNewsIsYours, choiceTrust, newsTitle, returnNews, returnNewsIsYours } from './newsnames';
 import { ROLES, closeTeam, emptyTeamOrders, hasTeamOrders, ordersText, execEffects, inheritedTeam, newsLabel, orderEffects, presetTeam, seatIncoming, stepClash, type Rec, type Role, type Team, type TeamOrders } from './execs';
 import { OPENING_BONDS } from './capital';
-import { averageOf, performance, pointsOf, standingParts } from '../engine/standing';
-import { boardMeets, goalDraft, newBoard, type Ask, type BoardState, type Goal, type GoalId } from './board';
+import { pointsNow } from '../engine/restate';
+import { averageOf, performance, standingParts } from '../engine/standing';
+import { boardMeets, goalDraft, moveGoals, moveProbation, newBoard, type Ask, type BoardState, type Goal, type GoalId } from './board';
 import { cover, type Coverage } from './analysts';
 import { addedBy } from './added';
 import { campCard, closeCampaign, openCampaign, pledgedExit, type CampCard, type CampEvent, type CampPast, type Campaign, type Refusal, type Sale } from './campaign';
-import { guideNow, judgeGuide, sayGuide, type GuideResult, type YearGuide, type YearPick } from './yearguide';
+import { dealShift, guideNow, judgeGuide, sayGuide, type GuideResult, type YearGuide, type YearPick } from './yearguide';
 import { delegate, metricValues, quarterForecasts, type QuarterForecast } from './forecasts';
 import { addPressure, mainUnit, newRivals, peerSurprise, peerTsr, performanceOf, reactToPrices, rivalInitiatives, rivalUnitRevenue, stepRivals, type RivalMove, type RivalState } from './rivals';
 
@@ -750,7 +751,8 @@ export function closeQuarter(s: Session, call?: CallLog, played?: Played): Sessi
   if (s.phase !== 'briefing') return s;
   const { resolved, revenueEstimate, rivals, sector, shocks, told, reported } = played ?? playedBeforeCall(s);
   const { book, fx, people, flows } = resolved;
-  const said = sayGuide(s);
+  const changed = reported.result.portfolio.state.changes?.slice(s.state.changes?.length ?? 0);
+  const said = sayGuide(s, dealShift(changed, s.quarter));
   // Cards have been played by now, so the plan as changed this quarter is the plan.
   const { capital, capitalCheck } = withFlex(s);
   const callLog: CallLog = { ...(call ?? defaultCall(resolved.policy.sandbag)), year: { sentiment: said.sentiment, credibility: said.credibility } };
@@ -758,7 +760,7 @@ export function closeQuarter(s: Session, call?: CallLog, played?: Played): Sessi
   const decisions: Decisions = { ...resolved.decisions, call: callInput(callLog) };
   const policy: Policy = { ...resolved.policy, sandbag: guideDef(callLog.guide).sandbag };
   const now = reported.result;
-  const standing = rivals.length ? standingParts(performance([...pointsOf(now.portfolio.state.trailing), now.point], now.balance, s.state.config.taxRate), averageOf(rivals.map((r) => performanceOf(r.state))), STREET) : undefined;
+  const standing = rivals.length ? standingParts(performance([...pointsNow(now.portfolio.state), now.point], now.balance, s.state.config.taxRate), averageOf(rivals.map((r) => performanceOf(r.state))), STREET) : undefined;
   const street = (day: DayBook, credibility: number) => {
     return playQuarter(s.state, withDay(decisions, day, credibility), shocks, ENGINE, STREET, { surprise: sector, reported, ...(standing ? { standing } : {}) });
   };
@@ -890,7 +892,8 @@ export function closeQuarter(s: Session, call?: CallLog, played?: Played): Sessi
   };
   // The board and the analysts only watch, so a replay (which has no board) skips them.
   if (!s.board) return closed;
-  const agreed = goalsAgreed ?? (isPlanQuarter(s.quarter) || !s.board.goals.length ? goalDraft(s) : s.board.goals);
+  // Goals agreed this quarter had its deals in the plan; older ones move by what they did.
+  const agreed = goalsAgreed ?? (isPlanQuarter(s.quarter) || !s.board.goals.length ? goalDraft(s) : moveGoals(closed, s.board.goals));
   const c = closeCampaign(s, closed);
   const { camp: _camp, seats: _seats, turned: _turned, campNews: _news, ...rest } = closed;
   const after: Session = {
@@ -903,7 +906,7 @@ export function closeQuarter(s: Session, call?: CallLog, played?: Played): Sessi
     ...(c.sold ? { sold: c.sold } : {}),
     ...(c.flags ? { flags: { ...closed.flags, ...c.flags } } : {}),
   };
-  return { ...after, board: boardMeets(after, agreed, judged?.result, c), analysts: cover(after) };
+  return { ...after, board: boardMeets(moveProbation(after), agreed, judged?.result, c), analysts: cover(after) };
 }
 
 /** Standing orders for a unit that has just opened. */

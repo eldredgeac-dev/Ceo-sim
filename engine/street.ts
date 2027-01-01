@@ -288,11 +288,14 @@ export function fairValuePerShare(v: ValuationInputs, sp: StreetParams): { perSh
  * carry the discount for the company you took over; it shrinks in recessions, so there is less to win then.
  */
 export function focusGain(state: CompanyState, baseMultiple: number, sp: StreetParams): number {
-  // A unit you opened yourself was never part of that discount, so neither opening nor selling it counts.
-  const yours = state.units.filter((_, i) => state.config.units[i]!.launched === undefined);
-  const all = yours.length;
-  const held = yours.filter((u) => !u.gone).length;
-  const unlocked = Math.min(1, (all - held) / Math.max(1, all - 1) + (state.minority ? sp.listingUnlock : 0));
+  // A unit you opened yourself was never part of that discount, so neither opening nor selling it counts. One you bought
+  // makes the company harder to follow, and so, a little, does a split: the same business with two stories.
+  const all = state.config.units.filter((u) => u.launched === undefined && u.joined === undefined).length;
+  const held = state.units.reduce((a, u, i) => {
+    const uc = state.config.units[i]!;
+    return a + (u.gone || uc.launched !== undefined ? 0 : !uc.joined ? 1 : uc.joined.how === 'bought' ? sp.boughtUnitComplexity : sp.splitUnitComplexity);
+  }, 0);
+  const unlocked = clamp((all - held) / Math.max(1, all - 1) + (state.minority ? sp.listingUnlock : 0), -1, 1);
   return unlocked * conglomerateDiscount(baseMultiple, sp);
 }
 

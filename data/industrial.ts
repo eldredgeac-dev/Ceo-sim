@@ -228,6 +228,8 @@ export const defaultStreetParams: StreetParams = {
   conglomerateDiscount: 0.04,
   conglomerateRecession: 0.65,
   listingUnlock: 0.06,
+  boughtUnitComplexity: 0.6,
+  splitUnitComplexity: 0.3,
   promisedCredit: 0.6,
   youngTurns: 3.5,
   youngFade: [8, 20],

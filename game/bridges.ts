@@ -5,6 +5,7 @@
 import { unitDef } from './units';
 import { epsBridge, grossProfit, revenueBridge, specialItems, type EpsBarId, type RevenueBridge, type SourceKind, type SpecialId } from '../engine/bridge';
 import type { PeriodPoint } from '../engine/types';
+import { pointAt } from './restated';
 import { COMPANY, type Session } from './session';
 import { grossCauses } from './margins';
 import { money, moneyDelta, pct, pctDelta, quarterTag } from './format';
@@ -16,8 +17,7 @@ export const PERIODS: { id: BridgePeriod; label: string }[] = [
   { id: 'tenure', label: 'Tenure to date' },
 ];
 
-/** A quarter by index; the four before you took over are −4 to −1. */
-export const pointAt = (s: Session, q: number): PeriodPoint => (q >= 0 ? s.records[q]!.point : s.before.at(q)!);
+export { pointAt };
 export const pointLabel = (q: number) => (q >= 0 ? quarterTag(q) : `Q${q + 5} before you`);
 
 export interface BridgeEnds {
@@ -27,7 +27,7 @@ export interface BridgeEnds {
   toLabel: string;
 }
 
-/** The two quarters compared: the latest one, against the last, the same one a year ago, or the one before your first. */
+/** The two quarters compared, like for like: the latest one, against the last, the same one a year ago, or the one before your first. */
 export function bridgeEnds(s: Session, period: BridgePeriod): BridgeEnds {
   const q = s.records.length - 1;
   const from = period === 'quarter' ? q - 1 : period === 'year' ? q - 4 : -1;
@@ -312,6 +312,6 @@ export function gaapView(s: Session): GaapView {
   const items = specialItems(r.income, r.point);
   const shown = roundToSum(items.map((x) => x.perShare), to - from, 0.01);
   const rows = items.map((x, i) => ({ id: x.id, label: SPECIAL[x.id][0], value: shown[i]!, note: SPECIAL[x.id][1] })).filter((x) => x.value !== 0);
-  const then = s.records.at(-5);
-  return { from, to, fromLabel: 'Reported (GAAP)', toLabel: 'Adjusted', rows, ...(then ? { ago: { gaap: cents(then.point.eps), adjusted: cents(then.point.adjustedEps) } } : {}) };
+  const then = s.records.length > 4 ? pointAt(s, s.records.length - 5) : undefined;
+  return { from, to, fromLabel: 'Reported (GAAP)', toLabel: 'Adjusted', rows, ...(then ? { ago: { gaap: cents(then.eps), adjusted: cents(then.adjustedEps) } } : {}) };
 }

@@ -13,6 +13,7 @@ import { initiativeDef, programOf, quarterCost, type Initiative } from './initia
 import { STAGE_QUARTERS } from './kpis';
 import { dollarsOf, epsOf } from './ledger';
 import { strategyEffect, strategyPath } from './results';
+import { pointsSoFar } from './restated';
 import type { Session } from './session';
 import { planFit, strategyDef, type StrategyId } from './strategy';
 import { ownedUnits, unitDef } from './units';
@@ -197,7 +198,7 @@ function moodOf(s: Session, cards: ProductCard[]): Mood {
   const r = s.records[q]!;
   const eps = cents(r.point.adjustedEps);
   const street = cents(r.consensus);
-  const past = [...s.before, ...s.records.slice(0, q).map((x) => x.point)].map((p) => cents(p.adjustedEps));
+  const past = pointsSoFar(s).slice(0, -1).map((p) => cents(p.adjustedEps));
   const yearAgo = pointAt(s, q - 4);
   if (cents(eps - street) <= -Math.max(0.02, 0.05 * Math.abs(street))) return 'miss';
   if (s.deals.some((d) => d.quarter === q && d.whole)) return 'deal';

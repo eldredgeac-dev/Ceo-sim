@@ -4,6 +4,7 @@
  * R&D, capex and marketing budgets at once, and its growth and margin slowly, through the same engine
  * levers as everything else. Exit only flags the unit for sale: divestitures come with a later milestone.
  */
+import { pointsNow } from '../engine/restate';
 import { unitGoodwill } from '../engine/portfolio';
 import { evMultiple, youngValue } from '../engine/street';
 import { industrialCompany as COMPANY, defaultEngineParams as ENGINE, defaultStreetParams as STREET } from '../data/industrial';
@@ -167,8 +168,8 @@ export function stageOf(state: CompanyState, id: string): Stage {
 }
 
 const ttmUnit = (state: CompanyState, id: string, k: 'revenue' | 'ebitda' | 'ebit', back = 0): number => {
-  const t = back ? state.trailing.slice(-4 - back, -back) : state.trailing.slice(-4);
-  return t.reduce((a, x) => a + (x.point.units.find((u) => u.id === id)?.[k] ?? 0), 0);
+  const t = pointsNow(state).slice(-4 - back, back ? -back : undefined);
+  return t.reduce((a, p) => a + (p.units.find((u) => u.id === id)?.[k] ?? 0), 0);
 };
 
 export interface BuStats {
@@ -196,8 +197,9 @@ export interface BuStats {
 
 /** Each unit's numbers, for the cards, the review and the sum of the parts. */
 export function buStats(state: CompanyState): BuStats[] {
-  const now = state.trailing.at(-1)!.point;
-  const then = (state.trailing.at(-5) ?? state.trailing[0]!).point;
+  const points = pointsNow(state);
+  const now = points.at(-1)!;
+  const then = points.at(-5) ?? points[0]!;
   const b = state.balance;
   const plantNeed = state.units.map((u, i) => state.config.units[i]!.capitalIntensity * u.quarterlyRevenue);
   const plantTotal = plantNeed.reduce((a, x) => a + x, 0);

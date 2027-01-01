@@ -9,12 +9,14 @@
 import { clamp, mean } from '../engine/metrics';
 import { SEAT_WEIGHT } from '../data/campaigns';
 import type { StoryId } from '../data/stories';
-import type { PeriodPoint, QuarterRecord } from '../engine/types';
+import type { PeriodPoint, PortfolioChange, QuarterRecord } from '../engine/types';
+import { ebitdaOf } from '../engine/restate';
 import { dollars, money, pct, pctDelta, quarterShort } from './format';
 import { storyOf, parLeft } from './origins';
 import { epsOf, growthOf, industryYear, marginOf, shortfall, type Shortfall } from './industry';
 import { rivalMean, rivalTsr, type RivalState } from './rivals';
 import { seatsNow, type CampClose } from './campaign';
+import { pointsSoFar } from './restated';
 import { forecast, startNextQuarter, type Session } from './session';
 import { restOfYear, type GuideResult } from './yearguide';
 
@@ -32,6 +34,8 @@ export interface Goal {
   focus?: true;
   /** Higher than it would be, because last year went well. */
   raised?: true;
+  /** What the goal was before this year's deals and exits moved it. */
+  before?: number;
 }
 
 export type Stage = 'fine' | 'warned' | 'probation' | 'fired';
@@ -119,11 +123,11 @@ type Read = Record<GoalId, number>;
 const cashOf = (rs: QuarterRecord[]) => rs.reduce((a, r) => a + r.cashFlow.cashFromOperations + r.cashFlow.capex, 0);
 
 /** The points of the quarters you ran, with the four before you took over in front. */
-const history = (s: Session): PeriodPoint[] => [...s.before, ...s.records.map((r) => r.point)];
+const history = pointsSoFar;
 
-/** The last quarters of a run, against the same ones a year earlier. */
+/** The last quarters of a run, against the same ones a year earlier, like for like. EPS and cash are what each quarter really brought in. */
 function read(now: PeriodPoint[], ago: PeriodPoint[], rs: QuarterRecord[]): Read {
-  return { sales: growthOf(now, ago), margin: marginOf(now), eps: epsOf(now), debt: Math.max(0, rs.at(-1)!.netDebtToEbitda), cash: cashOf(rs) };
+  return { sales: growthOf(now, ago), margin: marginOf(now), eps: rs.reduce((a, r) => a + r.point.adjustedEps, 0), debt: Math.max(0, rs.at(-1)!.netDebtToEbitda), cash: cashOf(rs) };
 }
 /** Your last `n` quarters. */
 function yours(s: Session, n: number): Read {
@@ -186,15 +190,14 @@ const strictOf = (s: Session) => (s.start?.origin ? storyOf(s.start.origin.story
 /** The goals on the table this year, with each one's ask. Half your own plan, half what a good year looks like. */
 export function goalDraft(s: Session, asks: Partial<Record<GoalId, Ask>> = s.goalAsks ?? {}): Goal[] {
   const plan = restOfYear(s);
-  const ago = history(s).slice(-4);
+  // A deal or an exit this quarter is in the plan, so the year before counts it too.
+  const all = history(s, [...(s.state.changes ?? []), ...(plan[0]?.changes ?? [])]);
+  const ago = all.slice(-4);
   const at = plan.map((_, i) => read(plan.slice(0, i + 1).map((r) => r.point), ago.slice(0, i + 1), plan.slice(0, i + 1)));
   const end = at.at(-1)!;
-  // A unit leaving makes last year a bad yardstick: the plan alone decides.
-  const leaving = Object.values(s.postures).includes('exit') && Object.keys(s.exits).length > 0;
-  const half = (p: number, bar: number) => (leaving ? p : 0.5 * p + 0.5 * bar);
+  const half = (p: number, bar: number) => 0.5 * p + 0.5 * bar;
   const opening = s.records.at(-1)?.netDebtToEbitda ?? s.state.street.valuation.leverage;
   // They remember your best year here too: a company you ran down doesn't get easier goals for it.
-  const all = history(s);
   const years = Array.from({ length: Math.floor(all.length / 4) }, (_, i) => all.slice(4 * i, 4 * i + 4));
   const best = { margin: Math.max(...years.map(marginOf)), eps: Math.max(...years.map(epsOf)) };
   const last = { margin: 0.5 * (marginOf(ago) + best.margin), eps: 0.5 * (epsOf(ago) + best.eps) };
@@ -228,6 +231,48 @@ export function goalDraft(s: Session, asks: Partial<Record<GoalId, Ask>> = s.goa
 export function setAsk(s: Session, id: GoalId, ask: Ask): Session {
   if (s.phase !== 'briefing' || s.quarter % 4 !== 0) return s;
   return { ...s, goalAsks: { ...s.goalAsks, [id]: ask } };
+}
+
+/** The most debt, in turns, a deal can move a debt goal to: the board approves the deal, not a pile of debt. */
+const DEBT_ROOM = 3;
+/** What a quarter's deals and exits did to each measure of the year, going by `r`, the quarter they closed in. */
+function dealtTo(s: Session, r: QuarterRecord, left: number): Read | null {
+  const changes = r.changes;
+  if (!changes?.length) return null;
+  const old = (s.state.changes ?? []).slice(0, -changes.length);
+  const [was, now] = [old, s.state.changes!].map((c) => pointsSoFar(s, c).slice(-5, -1)) as [PeriodPoint[], PeriodPoint[]];
+  const sum = (f: (c: PortfolioChange) => number) => changes.reduce((a, c) => a + f(c), 0);
+  const eps = left * sum((c) => c.eps);
+  const fees = ((r.income.dealCharges?.deal ?? 0) + (r.income.dealCharges?.exit ?? 0)) * (1 - r.point.taxRate);
+  const ebitda = (ps: PeriodPoint[]) => ps.reduce((a, p) => a + ebitdaOf(p), 0);
+  const net = r.balance.debt - r.balance.cash;
+  const before = net + sum((c) => c.cash - c.tax - c.debt);
+  // Only up: cash from a sale is for you to use, so it doesn't make the debt goal harder.
+  const debt = Math.max(0, net / Math.max(1, ebitda(now)) - before / Math.max(1, ebitda(was)));
+  return { sales: 0, margin: marginOf(now) - marginOf(was), eps, debt, cash: eps * r.sharesOutstanding - sum((c) => c.tax) - fees };
+}
+const moveAim = (id: GoalId, aim: number, by: number) => tidy(id, id === 'debt' ? Math.max(aim, Math.min(DEBT_ROOM, aim + by)) : aim + by);
+
+/** The year's goals after the deals and exits of the quarter just closed: a deal alone is never a miss or a beat. */
+export function moveGoals(s: Session, goals: Goal[]): Goal[] {
+  const r = s.records.at(-1)!;
+  const n = (s.quarter - 1) % 4;
+  const d = dealtTo(s, r, 4 - n);
+  if (!d) return goals;
+  return goals.map((g) => {
+    const aim = moveAim(g.id, g.aim, d[g.id]);
+    if (Math.abs(aim - g.aim) < 1e-9) return g;
+    const by = aim - g.aim;
+    // EPS and cash come in over the quarters left. A margin or a debt level moves at once.
+    const part = (i: number) => (i < n ? 0 : g.id === 'eps' || g.id === 'cash' ? (i - n + 1) / (4 - n) : 1);
+    return { ...g, aim, before: g.before ?? g.aim, pace: g.pace.map((x, i) => x + by * part(i)) };
+  });
+}
+/** The same for a probation target. */
+export function moveProbation(s: Session): Session {
+  const p = s.board?.probation;
+  const d = p && dealtTo(s, s.records.at(-1)!, p.until - s.quarter + 2);
+  return p && d ? { ...s, board: { ...s.board!, probation: { ...p, aim: moveAim(p.id, p.aim, d[p.id]) } } } : s;
 }
 
 /** A goal after what the industry lost comes off it, or what it gained goes on. */
