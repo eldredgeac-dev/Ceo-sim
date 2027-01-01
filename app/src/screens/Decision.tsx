@@ -6,7 +6,7 @@ import { tradeoff } from '../../../game/tradeoff';
 import { cardQuotes } from '../../../game/quotes';
 import { ROLE_INFO, firstName } from '../../../game/execs';
 import { creditRating, dollars, dollarsDelta, multiple, pctDelta } from '../../../game/format';
-import { shownFacts, unknownOf } from '../../../game/angles';
+import { misses, shownFacts, unknownOf } from '../../../game/angles';
 import { TeamPick, TeamViews } from '../components/TeamViews';
 import { CampaignDecision } from '../components/Campaign';
 import { cardDeal } from '../../../game/integration';
@@ -101,7 +101,10 @@ export function Decision({
             {facts.map((f) => (
               <li key={f.axis}>
                 <strong>{f.label}</strong>
-                <span>{f.text}</span>
+                <span>
+                  {f.text}
+                  {misses(session, card, lead.exec, f) ? <em data-testid="left-out">Not in {firstName(lead.exec)}’s forecast</em> : null}
+                </span>
               </li>
             ))}
           </ul>
@@ -126,11 +129,6 @@ export function Decision({
           {passing ? 'The yardstick: every other answer’s forecast is the change from this one.' : tradeoff(o, read.baseEps4)}
           {passing ? null : <div className="compared">Compared with {against}</div>}
         </div>
-        {read.situation ? (
-          <div className="one-off small muted" data-testid="one-off">
-            A one-off. Where the ranges overlap, it’s your judgment.
-          </div>
-        ) : null}
         {passing ? (
           <>
             <Row label="EPS, next 4 quarters">About {dollars(read.baseEps4)}</Row>
@@ -171,7 +169,7 @@ export function Decision({
             )
           ) : (
             <div className="risk hidden">
-              {firstName(read.riskExec)} can’t tell you what could come back from this. A stronger {ROLE_INFO[read.riskExec.role].title} would.
+              {firstName(read.riskExec)} can’t see what could come back from this. A stronger {ROLE_INFO[read.riskExec.role].title} would.
             </div>
           )}
         </div>

@@ -143,6 +143,25 @@ export function Briefing({ session, on, onOpenCareer, onClose }: { session: Sess
       <div className="home-decisions">
         <PromiseStrip session={s} />
         <DecisionList session={s} on={on} />
+      <section className="decisions" aria-label="Strategic initiatives">
+        <div className="section-head">
+          <h2>Initiatives</h2>
+          <div className="small muted">
+            {active.length} of {bandwidth(s)} slots
+          </div>
+        </div>
+        {active.length === 0 ? (
+          <button className="init-empty small muted" onClick={readyVenture(s) ? on.onOpenLaunch : on.onOpenStrategy} data-testid="init-empty">
+            {readyVenture(s) ? 'No initiatives running, and a new business is ready to launch.' : 'No initiatives running. You are only reacting.'} <span className="link">{readyVenture(s) ? 'Launch it' : 'Start one'}</span>
+          </button>
+        ) : (
+          active.map((a) => (
+            <div className="panel init-panel" key={a.id}>
+              <InitiativeProgress session={s} a={a} />
+            </div>
+          ))
+        )}
+      </section>
       </div>
       {trouble ? null : board}
 
@@ -187,7 +206,7 @@ export function Briefing({ session, on, onOpenCareer, onClose }: { session: Sess
       </section>
 
       <div className="decisions folds">
-        <Fold title="Your people" note="Morale, attrition and talent" value={Math.round(s.workforce.morale)} tone={s.workforce.morale < 50 ? 'loss' : ''} testid="people-fold">
+        <Fold title="Your people" note="Morale, out of 100" value={Math.round(s.workforce.morale)} tone={s.workforce.morale < 50 ? 'loss' : ''} testid="people-fold">
       <section className="stats people-stats" aria-label="Your people" data-testid="people-stats">
         <div>
           <div className="stat-label">Morale</div>
@@ -209,30 +228,10 @@ export function Briefing({ session, on, onOpenCareer, onClose }: { session: Sess
       </section>
         </Fold>
         <Exposed session={s} />
-        <Fold title="Your markets" note="Where sales are growing" testid="markets-fold">
+        <Fold title="Your markets" testid="markets-fold">
           <MarketTable session={s} onOpen={on.onOpenMarkets} />
         </Fold>
       </div>
-
-      <section className="decisions" aria-label="Strategic initiatives">
-        <div className="section-head">
-          <h2>Initiatives</h2>
-          <div className="small muted">
-            {active.length} of {bandwidth(s)} slots
-          </div>
-        </div>
-        {active.length === 0 ? (
-          <button className="init-empty small muted" onClick={readyVenture(s) ? on.onOpenLaunch : on.onOpenStrategy} data-testid="init-empty">
-            {readyVenture(s) ? 'No initiatives running, and a new business is ready to launch.' : 'No initiatives running. You are only reacting.'} <span className="link">{readyVenture(s) ? 'Launch it' : 'Start one'}</span>
-          </button>
-        ) : (
-          active.map((a) => (
-            <div className="panel init-panel" key={a.id}>
-              <InitiativeProgress session={s} a={a} />
-            </div>
-          ))
-        )}
-      </section>
 
       {s.day.now ? (
         <section className="decisions" aria-label="Investor Day targets">

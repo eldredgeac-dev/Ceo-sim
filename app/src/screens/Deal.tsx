@@ -46,7 +46,7 @@ import { unitShort } from '../../../game/events';
 import { firstName, seat } from '../../../game/execs';
 import { dollarsDelta, money, multiple, pct, pctDelta, quarterLabel, smallMoney } from '../../../game/format';
 import { IntegrationMeter } from '../components/Integration';
-import { Icon, Row, Voice } from '../components/bits';
+import { Fold, Icon, Row, Voice } from '../components/bits';
 
 const tone = (x: number, eps = 0.0005) => (x >= eps ? 'gain' : x <= -eps ? 'loss' : '');
 
@@ -201,8 +201,7 @@ export function Deal({ session, onBack, onPick }: { session: Session; onBack: ()
               </p>
             ) : null}
 
-            <h2>How you pay</h2>
-            <div className="panel">
+            <Fold title="How you pay" note={`${same ? `${cfo}’s mix: ` : 'Your mix: '}${[...sources.filter((x) => pick[x.id] > 0.001).map((x) => `${pct(pick[x.id])} ${x.label.toLowerCase()}`), ...(debt > 0.001 ? [`${pct(debt)} new debt`] : [])].join(', ')}`} testid="pay-fold">
               {sources.map((x) => (
                 <div className="impact-row pay-row" key={x.id}>
                   <span>
@@ -227,10 +226,8 @@ export function Deal({ session, onBack, onPick }: { session: Session; onBack: ()
                 </span>
                 <span className="stepper-value pay-debt" data-testid="pay-debt">{pct(debt)}</span>
               </div>
-            </div>
-            {same ? (
-              <p className="small muted">This is {cfo}’s mix.</p>
-            ) : (
+            </Fold>
+            {same ? null : (
               <button className="quiet-link" onClick={() => setPick({ ...ours, ...(pick.own ? { own: true } : {}) })} data-testid="cfo-mix">
                 <span className="link">Use {cfo}’s mix</span>
               </button>

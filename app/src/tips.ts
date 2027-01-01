@@ -1,7 +1,7 @@
 /** First-time tips: each shows once on this phone, and all of them can be turned off. Kept apart from saved games. */
 export const TIPS = {
   briefing: 'Decide the few things at the top. Anything you leave alone, your team handles when you report.',
-  decision: 'Read “What it turns on” first. Then check what each leader leaves out: their numbers miss it, so you have to weigh it.',
+  decision: 'Read “What it turns on” first. When a line isn’t in the forecast, weigh it yourself: it can change the answer.',
   reaction: 'A stock moves for two reasons: what you earn (EPS), and how much investors pay for each dollar of it (the P/E).',
   year: 'The strategy is the big choice here. Goals and guidance can stay as they are until you know the company.',
   units: 'A direction pays when it suits the business. Trust the numbers over the label, and ask why the president disagrees.',

@@ -227,12 +227,10 @@ const SPARE: Record<Mood, SlideId[]> = {
   steady: ['cash', 'costs', 'groups'],
 };
 
-/** The slides an ordinary quarter needs: what happened, which business did it and why. Halfway through the year, how the year is going. The rest are a tap away. */
+/** The slides an ordinary quarter needs: what happened, which business did it and why. Halfway and at year-end, how the year is going, and at year-end the cash. The rest are a tap away. */
 export function shortDeck(show: Pick<DeckShow, 'mood' | 'order'>, quarter: number): SlideId[] {
-  // Year-end results get every slide.
-  if (quarter % 4 === 3) return show.order;
   const more: Partial<Record<Mood, SlideId[]>> = { record: ['products'], launch: ['products'], recession: ['cash'], miss: ['costs'] };
-  const keep = new Set<SlideId>(['cover', 'groups', 'earnings', ...(quarter % 4 === 1 ? (['outlook'] as const) : []), 'deal', 'campaign', ...(more[show.mood] ?? []), ...(show.order.includes('earnings') ? [] : (['highlights'] as const))]);
+  const keep = new Set<SlideId>(['cover', 'groups', 'earnings', ...(quarter % 2 === 1 ? (['outlook'] as const) : []), ...(quarter % 4 === 3 ? (['highlights', 'cash'] as const) : []), 'deal', 'campaign', ...(more[show.mood] ?? []), ...(show.order.includes('earnings') ? [] : (['highlights'] as const))]);
   const short = show.order.filter((id) => keep.has(id) || id.startsWith('unit:'));
   return show.order.length - short.length > 1 ? short : show.order;
 }

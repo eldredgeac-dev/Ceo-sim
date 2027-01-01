@@ -924,6 +924,8 @@ test('a company for sale: read it, change the bid and the payment, and hear how 
   await expect(page.getByTestId('worth-bar')).toBeVisible();
   await expect(page.getByTestId('diligence')).toContainText('Hidden problems');
   await page.getByTestId('bid-top').click();
+  await expect(page.getByTestId('pay-stock')).toBeHidden();
+  await page.getByTestId('pay-fold').locator('> summary').click();
   const debt = await page.getByTestId('pay-debt').textContent();
   await page.getByTestId('more-stock').click();
   await expect(page.getByTestId('pay-stock')).toHaveText('10%');
@@ -1003,7 +1005,7 @@ test('a new venture: the odds and the cost, its trial, the launch, and a fourth 
   await page.getByTestId('strategy-card').click();
   await expect(page.getByTestId('venture-idea')).toHaveCount(3);
   const idea = page.getByTestId('venture-idea').first();
-  await idea.locator('summary').click();
+  await idea.locator('> summary').click();
   await expect(idea).toContainText('If it fails');
   await expect(idea.getByTestId('venture-odds')).toContainText('%');
   await idea.getByTestId('start-venture').click();
@@ -1031,7 +1033,7 @@ test('a venture’s trial: test now, keep to the plan or pay for one more quarte
   await start(page, 8);
   await page.getByTestId('strategy-card').click();
   const idea = page.getByTestId('venture-idea').first();
-  await idea.locator('summary').click();
+  await idea.locator('> summary').click();
   await idea.getByTestId('start-venture').click();
   await page.getByRole('button', { name: 'Back to briefing' }).click();
   for (let q = 0; q < 2; q++) {

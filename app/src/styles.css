@@ -5623,3 +5623,11 @@ button.init-empty {
 .team-rest .team-list {
   padding-bottom: 4px;
 }
+.facts em {
+  display: block;
+  margin-top: 2px;
+  font-size: 13px;
+  font-style: normal;
+  font-weight: 600;
+  color: var(--amber);
+}
