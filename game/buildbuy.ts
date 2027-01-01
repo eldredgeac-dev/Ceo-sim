@@ -6,6 +6,7 @@ import { epsDelta, money, multiple, pct, quarterTag } from './format';
 import { initiativeDef, planCost } from './initiatives';
 import { SYNERGY_QUARTERS } from './mna';
 import { launchCost, oddsShown, ventureCase, ventureSunk } from './launch';
+import { industryOf } from './industries';
 import { lengthOf } from './length';
 import type { DealPick, DealRead, Offer } from './mna';
 import type { Session } from './session';
@@ -23,7 +24,8 @@ export interface BuildBuy {
 /** Null when the labs have nothing that could open in time. */
 export function buildOrBuy(s: Session, o: Offer, p: DealPick, r: DealRead): BuildBuy | null {
   const open = ideasNow(s).filter((v) => s.quarter + initiativeDef(v.id).duration < lengthOf(s) - 2);
-  const idea = open.find((v) => v.home === kinOf(o.unitId)) ?? open[0];
+  const there = industryOf(o.own)?.id;
+  const idea = open.find((v) => (there ? v.industry === there : !v.industry && v.home === kinOf(o.unitId))) ?? open.find((v) => !there === !v.industry) ?? open[0];
   if (!idea) return null;
   const def = initiativeDef(idea.id);
   const cost = planCost(s, def);

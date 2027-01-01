@@ -4,6 +4,8 @@ import { buildOrBuy } from '../../../game/buildbuy';
 import { marketDef, type MarketId } from '../../../game/markets';
 import { deputyOf } from '../../../game/presidents';
 import { rivalSpec } from '../../../game/rivals';
+import { industryOf } from '../../../game/industries';
+import { NewIndustry } from '../components/Industry';
 import { unitDef } from '../../../game/units';
 import { promisedNot } from '../components/DealLink';
 import type { Session } from '../../../game/session';
@@ -34,7 +36,7 @@ import {
   priceOf,
   spanText,
   stockDiscount,
-  unitTurns,
+  offerTurns,
   type BidId,
   type DealPick,
   type Span,
@@ -75,7 +77,7 @@ function WorthBar({ worth, price }: { worth: Span; price: number }) {
 export function Deal({ session, onBack, onPick }: { session: Session; onBack: () => void; onPick: (p: DealPick | undefined) => void }) {
   const s = session;
   const o = s.offer!;
-  const [pick, setPick] = useState<DealPick>(() => s.dealPick ?? cfoPick(s, o));
+  const [pick, setPick] = useState<DealPick>(() => s.dealPick ?? ({ ...cfoPick(s, o), ...(industryOf(o.own) && !ownNo(s, o) ? { own: true } : {}) }));
   const [passing, setPassing] = useState(!!s.dealSeen && !s.dealPick);
   const d = useMemo(() => diligence(s, o, pick.own), [s, o, pick.own]);
   const r = useMemo(() => dealRead(s, o, pick), [s, o, pick]);
@@ -83,6 +85,7 @@ export function Deal({ session, onBack, onPick }: { session: Session; onBack: ()
   const voices = dealVoices(s, o, r, pick.own);
   const build = useMemo(() => buildOrBuy(s, o, pick, r), [s, o, pick, r]);
   const target0 = o.own ? TARGET_BY_ID[o.own] : undefined;
+  const industry = industryOf(o.own);
   const noOwn = ownNo(s, o);
   const leader = useMemo(() => (o.own ? deputyOf(s, o.own, s.quarter + 1) : null), [s, o.own]);
   const unit = unitShort(o.unitId);
@@ -135,6 +138,7 @@ export function Deal({ session, onBack, onPick }: { session: Session; onBack: ()
           </div>
         </div>
 
+        {industry ? <NewIndustry session={s} industry={industry} unitId={o.own!} text={pick.own ? 'Its own people stay and know the trade. The further from home, the wider every guess below, and the bigger the surprise either way.' : 'Nobody in your units has ever run one. Folded in, most of what makes it work is lost.'} /> : null}
         {target0 ? (
           <>
             <h2>Keep it separate, or fold it in?</h2>
@@ -148,7 +152,7 @@ export function Deal({ session, onBack, onPick }: { session: Session; onBack: ()
             </div>
             {noOwn ? <p className="small muted">{noOwn}</p> : null}
             <div className="panel" data-testid="deal-plan">
-              <Row label={<span>{fitWord(o.fit)} with {unit}<span className="small muted block-note">{target0.why}</span></span>}><span className={(o.fit ?? 1) >= 0.95 ? 'gain' : (o.fit ?? 1) < 0.65 ? 'loss' : ''}>{pct(o.fit ?? 1)}</span></Row>
+              {industry && pick.own ? null : <Row label={<span>{fitWord(o.fit)} with {unit}<span className="small muted block-note">{target0.why}</span></span>}><span className={(o.fit ?? 1) >= 0.95 ? 'gain' : (o.fit ?? 1) < 0.65 ? 'loss' : ''}>{pct(o.fit ?? 1)}</span></Row>}
               <Row label={<span>How fast it grows<span className="small muted block-note">{Object.entries(target0.mix).sort((a, b) => b[1]! - a[1]!).map(([m, x]) => `${marketDef(m as MarketId).short} ${pct(x!)}`).join(', ')}</span></span>}>{pctDelta(target0.unit.matureGrowth + (o.growth - (target0.unit.matureGrowth - unitDef(target0.kin)!.matureGrowth)))} a year</Row>
               {pick.own && leader ? <Row label={<span>Units you would run<span className="small muted block-note">{leader.name} stays on as its president</span></span>}>{s.state.units.filter((u) => !u.gone).length + 1}</Row> : null}
             </div>
@@ -158,7 +162,7 @@ export function Deal({ session, onBack, onPick }: { session: Session; onBack: ()
         <h2>What it’s worth to us</h2>
         <div className="panel" data-testid="diligence">
           <WorthBar worth={d.worth} price={r.price} />
-          <Row label={<span>The business as it is<span className="small muted block-note">{cfo}’s view of its profits, at the {multiple(unitTurns(s, o.unitId))} the Street pays for {unit}. On its own it gets less</span></span>}>{spanText(d.alone)}</Row>
+          <Row label={<span>The business as it is<span className="small muted block-note">{cfo}’s view of its profits, at the {multiple(offerTurns(s, o))} the Street pays for {industry ? 'businesses like it' : unit}. On its own it gets less</span></span>}>{spanText(d.alone)}</Row>
           <Row label={<span>{pick.own ? 'Savings on buying and banking' : 'Savings from joining us'}<span className="small muted block-note">{cfo}, {spanText(d.savings)} a year by {quarterLabel(s.quarter + SYNERGY_QUARTERS)}, less the cost of getting them</span></span>}>+ {spanText(d.savingsWorth)}</Row>
           <Row label={<span>Hidden problems<span className="small muted block-note">{gc}, {d.found ? 'found in their files' : 'nothing found so far'}</span></span>}>{d.hidden[0] > 0 ? '− ' : ''}{spanText(d.hidden)}</Row>
           <Row label="Odds you overpay at this price"><span className={r.overpay >= 0.55 ? 'loss' : r.overpay < 0.4 ? 'gain' : ''} data-testid="overpay">{pct(r.overpay)}</span></Row>
@@ -191,7 +195,7 @@ export function Deal({ session, onBack, onPick }: { session: Session; onBack: ()
           <>
             {r.vote !== null ? (
               <p className="small" data-testid="vote">
-                A deal this big needs your holders’ vote: <strong>{pct(r.vote)} odds</strong> they approve. A no costs you credibility and the bankers’ fees.
+                {o.size === 'transform' ? <>A deal this big needs your holders’ vote: <strong>{pct(r.vote)} odds</strong> they approve. A no costs you credibility and the bankers’ fees.</> : <>This far from home, your board has to agree: <strong>{pct(r.vote)} odds</strong>. A no costs only the bankers’ fees.</>}
               </p>
             ) : null}
 

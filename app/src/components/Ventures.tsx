@@ -10,6 +10,8 @@ import type { VentureIdea } from '../../../data/ventures';
 import { firstName, seat } from '../../../game/execs';
 import { epsDelta, money, pct, pctDelta, ptsDelta, quarterLabel, quarterTag } from '../../../game/format';
 import { credScore } from '../../../game/explain';
+import { distanceTo, industryOf } from '../../../game/industries';
+import { Far, NewIndustry } from './Industry';
 import { Icon, Row } from './bits';
 
 export const range = (o: { lo: number; hi: number }) => (Math.round(100 * o.lo) === Math.round(100 * o.hi) ? pct(o.lo) : `${Math.round(100 * o.lo)}–${pct(o.hi)}`);
@@ -24,6 +26,7 @@ const tone = (x: number) => (x >= 0.005 ? 'gain' : x <= -0.005 ? 'loss' : 'muted
 
 function Idea({ s, v, onStart }: { s: Session; v: VentureIdea; onStart: () => void }) {
   const def = initiativeDef(v.id);
+  const x = industryOf(v.unit.id);
   const odds = oddsShown(s, v.id);
   const cost = planCost(s, def);
   const why = cannotStart(s, v.id);
@@ -40,13 +43,14 @@ function Idea({ s, v, onStart }: { s: Session; v: VentureIdea; onStart: () => vo
         <div>
           <div className="t">{v.unit.name}</div>
           <div className="s">
-            {def.duration} qtrs · {money(cost.perQuarter)} a quarter · <span data-testid="venture-odds">{range(odds)} odds it works</span>
+            {x ? <Far d={distanceTo(s.state, x, v.unit.id)} /> : null}{x ? ' · ' : ''}{def.duration} qtrs · {money(cost.perQuarter)} a quarter · <span data-testid="venture-odds">{range(odds)} odds it works</span>
           </div>
         </div>
         {Icon.chevron}
       </summary>
       <div className="menu-body">
         <p>{v.pitch}</p>
+        {x ? <NewIndustry session={s} industry={x} unitId={v.unit.id} text={`Your own people would have to learn it. You can hire someone from outside to run it once it opens.`} /> : null}
         <div className="venture-block odds">
           <Row label="Odds it works">{range(odds)}</Row>
           <Row label="The idea itself">{pct(odds.idea)}</Row>

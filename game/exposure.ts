@@ -13,10 +13,11 @@ import { marginOf } from './industry';
 import { rivalMean, rivalTsr } from './rivals';
 import type { Session } from './session';
 import { spareCashOf } from './treasury';
+import { strangers } from './industries';
 import { shortOf } from './units';
 import { valuationView } from './valuation';
 
-export type WeakId = 'stock' | 'margin' | 'cash' | 'unit' | 'pe' | 'promise' | 'bid';
+export type WeakId = 'stock' | 'margin' | 'cash' | 'unit' | 'pe' | 'promise' | 'bid' | 'sprawl';
 export interface Weak {
   id: WeakId;
   label: string;
@@ -69,6 +70,7 @@ export function hiddenUnit(s: Session): { unitId: string; more: number } | null 
   return best;
 }
 
+const list = (xs: string[]) => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs.at(-1)}`);
 const pointsText = (x: number) => {
   const n = Math.round(Math.abs(100 * x));
   return n ? `${n} point${n === 1 ? '' : 's'} a year ${x < 0 ? 'behind' : 'ahead of'} your rivals` : 'level with your rivals';
@@ -89,6 +91,8 @@ export function exposure(s: Session): Exposure {
   push('cash', 'Idle cash', 250 * (spare / cap - 0.01), 15, `${money(spare)} is sitting idle, ${pct(spare / cap, 1)} of what the company is worth.`, 'Put it to work: buy back stock, repay debt or invest it.');
   const u = hiddenUnit(s);
   if (u) push('unit', `${shortOf(u.unitId)} on its own`, (80 * u.more) / cap, 15, `Priced like its own peers, ${shortOf(u.unitId)} would add about ${money(Math.round(u.more / 50) * 50)} to your value.`, 'Sell it or spin it off at the unit review, or lift the rest of the company to its level.');
+  const odd = strangers(s.state);
+  if (s.state.sprawl && odd.length) push('sprawl', 'A bit of everything', 200 * s.state.sprawl, 15, `${list(odd.map((x) => x.short))} ${odd.length === 1 ? 'has' : 'have'} little to do with the rest. The Street takes ${pct(s.state.sprawl, 1)} off your value for it.`, 'Beat your rivals on growth and margins and the doubts go away. Or add a business that ties them together, or let one go.');
   const v = valuationView(s);
   if (v) push('pe', 'Cheap stock', 60 * (1 - v.you.pe! / v.fair), 15, `You trade at ${v.you.pe!.toFixed(1)} times earnings. Your growth would earn about ${v.fair.toFixed(1)}.`, 'Build trust with the Street, or buy back stock while it is cheap.');
   if ((s.flags.activistUntil ?? -1) >= s.quarter) push('promise', 'Missed targets', 10, 10, 'You missed an Investor Day target, and holders remember.', 'It fades within a year or so. Hit the next ones.');
@@ -99,4 +103,4 @@ export function exposure(s: Session): Exposure {
 }
 
 /** The kind of fund each weak spot draws. */
-export const DRAWS: Record<WeakId, Style> = { stock: 'ceo', margin: 'cost', cash: 'buyback', unit: 'breakup', pe: 'buyback', promise: 'ceo', bid: 'ceo' };
+export const DRAWS: Record<WeakId, Style> = { stock: 'ceo', margin: 'cost', cash: 'buyback', unit: 'breakup', pe: 'buyback', promise: 'ceo', bid: 'ceo', sprawl: 'breakup' };

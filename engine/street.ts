@@ -229,9 +229,10 @@ export function evMultiple(v: ValuationInputs, sp: StreetParams): number {
  * Sum of the parts: each unit is worth the company multiple plus a spread for its own growth (vs the
  * company's) and its own margin (vs an ordinary industrial segment). Weighted by EBITDA, the spreads
  * give the turns the portfolio's mix adds. `prev` holds last quarter's growth views (none = the start);
+ * `peers` is what each unit's own industry trades at, over an ordinary industrial's.
  * `outlook` is growth an announced strategy should still add or cost.
  */
-export function sumOfParts(prev: PartValue[], trailing: TrailingPoint[], sp: StreetParams, outlook: Record<string, number> = {}, credibility = 0.6): { parts: PartValue[]; mix: number } {
+export function sumOfParts(prev: PartValue[], trailing: TrailingPoint[], sp: StreetParams, outlook: Record<string, number> = {}, credibility = 0.6, peers: Record<string, number> = {}): { parts: PartValue[]; mix: number } {
   const now = trailing[trailing.length - 1]!.point;
   const yearAgo = trailing[trailing.length - 5] ?? trailing[0]!;
   const then = yearAgo.point;
@@ -254,10 +255,13 @@ export function sumOfParts(prev: PartValue[], trailing: TrailingPoint[], sp: Str
     const ahead = outlook[r.id] ?? 0;
     const view = ahead < 0 ? ahead * sp.partsOutlookFear : ahead * sp.partsOutlookCredit * credibility;
     const spread = sp.partsGrowthSlope * (r.growth - growth + view) + sp.partsMarginSlope * (margin - sp.partsReferenceMargin);
-    return { id: r.id, growth: r.growth, margin, weight: ebitda > 0 ? r.ebitda / ebitda : 0, spread: clamp(spread, -sp.partsMaxSpread, sp.partsMaxSpread) };
+    return { id: r.id, growth: r.growth, margin, weight: ebitda > 0 ? r.ebitda / ebitda : 0, spread: clamp(spread, -sp.partsMaxSpread, sp.partsMaxSpread) + (peers[r.id] ?? 0) };
   });
   return { parts, mix: parts.reduce((a, x) => a + x.weight * x.spread, 0) };
 }
+
+/** Turns for the industries a company's units are in (data/industries.ts). */
+export const peersOf = (config: CompanyState['config']): Record<string, number> => Object.fromEntries(config.units.filter((u) => u.peers).map((u) => [u.id, u.peers!]));
 
 /** Fundamental value per share: EV on forward EBITDA, less debt, plus cash (idle cash at a haircut). */
 export function fairValuePerShare(v: ValuationInputs, sp: StreetParams): { perShare: number; multiple: number } {
@@ -296,7 +300,7 @@ export function focusGain(state: CompanyState, baseMultiple: number, sp: StreetP
     return a + (u.gone || uc.launched !== undefined ? 0 : !uc.joined ? 1 : uc.joined.how === 'bought' ? sp.boughtUnitComplexity : sp.splitUnitComplexity);
   }, 0);
   const unlocked = clamp((all - held) / Math.max(1, all - 1) + (state.minority ? sp.listingUnlock : 0), -1, 1);
-  return unlocked * conglomerateDiscount(baseMultiple, sp);
+  return unlocked * conglomerateDiscount(baseMultiple, sp) - (state.sprawl ?? 0);
 }
 
 /**

@@ -19,6 +19,7 @@ import { paidBackAt, type ProgramCase } from './payback';
 import { lengthOf } from './length';
 import { COMPANY, ENGINE, STREET, autopilotDecisions, type Session } from './session';
 import { CTO_ODDS, MOVED, ODDS_MAX, ODDS_MIN, homeUnit, ideaOf, readyVenture, sizeOf, timedOdds, trialBlocked, trialOdds, trialToSet, windDown, type TrialTime } from './ventures';
+import { stepsTo, withFate } from './industries';
 import { noRoom, unitDef } from './units';
 
 export const LAUNCH_LABEL: Record<LaunchHow, string> = { own: 'Its own unit', fold: 'Fold it in', license: 'License it' };
@@ -34,12 +35,15 @@ const FOLD_GROWTH = 0.3;
 const ROYALTY = 0.16;
 
 /** First-year sales it opens with, at a market `m` times as big as hoped. */
-const opening = (s: Session, defId: string, m: number) => ideaOf(defId).unit.annualRevenue * sizeOf(s) * m;
+const opening = (s: Session, defId: string, m: number) => ideaOf(defId).unit.annualRevenue * sizeOf(s) * widen(s, defId, m);
+/** In an industry you don't know, a market that is bigger or smaller than hoped is further off either way. */
+const widen = (s: Session, defId: string, m: number) => Math.pow(m, 1 + 0.35 * stepsTo(s.state, ideaOf(defId).unit.id));
 
 /** The unit as it opens. A bigger market also means it grows for longer. */
 function unitAt(s: Session, defId: string, m: number): BusinessUnitConfig {
   const u = ideaOf(defId).unit;
-  return { ...u, annualRevenue: opening(s, defId, m), lifecycleGrowthPremium: u.lifecycleGrowthPremium * clamp(0.75 + 0.25 * m, 0.7, 1.25) };
+  const x = { ...u, annualRevenue: opening(s, defId, m), lifecycleGrowthPremium: u.lifecycleGrowthPremium * clamp(0.75 + 0.25 * m, 0.7, 1.25) };
+  return ideaOf(defId).industry ? withFate(x, s.seed, stepsTo(s.state, u.id), s.quarter) : x;
 }
 
 /** Why it can't open as its own unit, or null. */

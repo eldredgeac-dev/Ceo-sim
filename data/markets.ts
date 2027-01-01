@@ -1,10 +1,10 @@
 /**
- * The eleven end markets your units sell into (design doc §5.4): how fast each grows, how it takes the
+ * The fourteen end markets your units sell into (design doc §5.4): how fast each grows, how it takes the
  * economy, and how much of each unit's sales it is. Growth rates are a year, 0.05 = 5%.
  */
 import type { MacroRegime } from '../engine/types';
 
-export type MarketId = 'dataCenters' | 'aerospace' | 'semis' | 'auto' | 'energy' | 'automation' | 'safety' | 'general' | 'consumer' | 'construction' | 'health';
+export type MarketId = 'dataCenters' | 'aerospace' | 'semis' | 'auto' | 'energy' | 'automation' | 'safety' | 'general' | 'consumer' | 'construction' | 'health' | 'software' | 'power' | 'credit';
 
 export interface MarketDef {
   id: MarketId;
@@ -42,6 +42,9 @@ export const MARKETS: MarketDef[] = [
   { id: 'consumer', name: 'Consumer & home', short: 'Consumer & home', blurb: 'Hardly grows. High rates and moving house less both hurt it.', trend: 0.005, cycle: c(0.005, 0, -0.03, 0.02), rates: 1.2, vol: 0.022, win: 0.028, good: ['Home improvement booms as people stay put and renovate'], bad: ['Big retailers cut orders and push their own brands'] },
   { id: 'construction', name: 'Construction & roofing', short: 'Construction', blurb: 'Lives and dies by interest rates.', trend: 0.025, cycle: c(0.01, -0.01, -0.08, 0.04), rates: 2.5, vol: 0.04, win: 0.028, good: ['A storm season fills roofers’ order books'], bad: ['Housing starts drop to a five-year low'] },
   { id: 'health', name: 'Healthcare', short: 'Healthcare', blurb: 'People get sick in every economy. Budgets and rules set the pace.', trend: 0.05, cycle: c(0, 0, -0.01, 0.005), rates: 0, vol: 0.025, win: 0.03, good: ['Hospitals catch up on delayed operations'], bad: ['Insurers cut what they pay hospitals'] },
+  { id: 'software', name: 'Business software', short: 'Software', blurb: 'Every company buys more of it each year. Budgets freeze in a recession, then come back.', trend: 0.1, cycle: c(0.02, 0, -0.06, 0.03), rates: 0.3, vol: 0.05, win: 0.02, good: ['Companies rush to automate their offices'], bad: ['Companies freeze software budgets'] },
+  { id: 'power', name: 'Power & fuel', short: 'Power & fuel', blurb: 'People always need it. How much they use moves slowly; what it sells for doesn’t.', trend: 0.025, cycle: c(0.01, 0.005, -0.04, 0.02), rates: 0, vol: 0.03, win: 0.012, good: ['A cold winter and new data centers push power use up'], bad: ['A mild year leaves power plants idle'] },
+  { id: 'credit', name: 'Business lending', short: 'Business lending', blurb: 'Grows with the economy, until everyone stops borrowing at once.', trend: 0.045, cycle: c(0.02, 0.01, -0.1, 0.02), rates: 0.8, vol: 0.02, win: 0.02, good: ['Companies borrow to replace old machines'], bad: ['Banks and lenders pull back'] },
 ];
 
 /** Where each unit's sales go when you take over. The ventures' are their own; businesses for sale bring theirs (data/targets.ts). */
@@ -55,4 +58,10 @@ export const MIX: Record<string, Partial<Record<MarketId, number>>> = {
   films: { construction: 0.8, auto: 0.2 },
   sensors: { safety: 0.6, automation: 0.4 },
   packaging: { consumer: 1 },
+  avionics: { aerospace: 1 },
+  diagnostics: { health: 1 },
+  factoryos: { software: 0.7, automation: 0.3 },
+  datahall: { dataCenters: 1 },
+  gridstore: { power: 0.7, energy: 0.3 },
+  captive: { credit: 1 },
 };

@@ -11,6 +11,7 @@ import { isHidden } from '../../../game/unitread';
 import { UnitClues } from './Offer';
 import { postureStrategyFit, strategyNow } from '../../../game/strategy';
 import { FitTag } from '../components/MainStrategy';
+import { IndustryNote } from '../components/Industry';
 import { ExitPanel } from '../components/ExitPanel';
 import { ExecAvatar, Icon, Voice } from '../components/bits';
 
@@ -62,6 +63,7 @@ export function UnitCards({ session, onReview }: { session: Session; onReview: (
               </span>
             </div>
             <Stats b={b} />
+            <IndustryNote session={s} unitId={b.id} />
             <RunBy session={s} unitId={b.id} posture={posture} />
             <FitTag session={s} read={postureStrategyFit(strategyNow(s), posture, stage)} quiet />
             <div className="small muted bu-foot">
@@ -151,6 +153,7 @@ export function UnitReview({ session, onBack, onSet, onSession }: { session: Ses
               </div>
               <Stats b={b} />
               <UnitClues session={s} id={b.id} />
+              <IndustryNote session={s} unitId={b.id} />
               <Voice who={advice.who}>
                 {postureDef(advice.posture).label}. {advice.text}
               </Voice>

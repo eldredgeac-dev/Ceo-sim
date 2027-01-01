@@ -1,4 +1,5 @@
 import type { BusinessUnitConfig } from '../engine/types';
+import { NEW_IDEAS, type IndustryId } from './industries';
 
 /** An idea in the labs that could become a business unit of its own (design doc §5.3). */
 export interface VentureIdea {
@@ -17,6 +18,8 @@ export interface VentureIdea {
   failure: string;
   /** The unit it opens as. `annualRevenue` is its first year's sales if the market is as big as hoped. */
   unit: BusinessUnitConfig;
+  /** An industry you don't know (data/industries.ts). */
+  industry?: IndustryId;
 }
 
 export const ventureIdeas: VentureIdea[] = [
@@ -86,4 +89,5 @@ export const ventureIdeas: VentureIdea[] = [
     failure: 'The wrap goes soft in the freezer aisle. The grocery chain passes.',
     unit: { id: 'packaging', name: 'Plant-Based Packaging', short: 'Packaging', annualRevenue: 270, matureGrowth: 0.03, lifecycleGrowthPremium: 0.42, lifecycleDecayQuarters: 10, macroBeta: 0.5, grossMargin: 0.385, sgaRatio: 0.15, sgaFloor: 0.11, rdRatio: 0.03, capexRatio: 0.05, capitalIntensity: 0.35, revenueVol: 0.02 },
   },
+  ...NEW_IDEAS,
 ];
