@@ -66,7 +66,7 @@ Every later system plugs into them.
   quarter it is fully back; the details say what a run started now would find. Failed and killed programs use none.
 - **Price fatigue** works the same way on the core pricing lever. Customers add up the raises of the last four quarters,
   so each further raise inside a year loses more share. The card says how much more, and when they will have forgotten.
-- **Management bandwidth:** 2 slots in year 1, 3 after. CEO skills (§8) add more later. Choosing what *not* to
+- **Management bandwidth:** 2 slots in year 1, 3 after. The Juggler perk (§8) adds one. Choosing what *not* to
   do matters.
 - **Start, scale up or kill** any program at the start of a quarter. Scaling costs 60% more a quarter for 40%
   more payoff and a little less risk. Killing stops the costs; what was already delivered stays.
@@ -317,7 +317,7 @@ Alex: "The company always starts the same, so I always make the same choices." E
 - Rivals keep the old company's shape, so a move to one lands you in a more familiar mix. `newSession(seed)` without a start still
   gives the old company: the tests and the balance report use it as a fixed yardstick. `npm run starts` measures the new ones.
 
-Not built: skills that carry over (§8), other sectors, startups and private equity, negotiating pay.
+Not built: other sectors, startups and private equity, negotiating pay.
 
 ### 4.4 Small, mid-size and large (as built, build 4C)
 
@@ -571,8 +571,8 @@ The Street reacts to the deal and the financing separately ("good asset, bad pri
 **As built (strategy depth, `game/integration.ts`), ahead of the full M7:**
 - Every acquisition (each deal of a bolt-on program, a deal card, a supplier buyout) adds **integration load**, more for a
   bigger target. It fades to nothing over 7 quarters.
-- **Capacity** is 100 with an average team. A strong COO counts most, then the CHRO, then the CFO, who stands in for deal
-  skill until CEO skills exist (§8).
+- **Capacity** is 100 with an average team. A strong COO counts most, then the CHRO, then the CFO for deal
+  skill. The Integrator perk (§8) adds 30.
 - Over capacity, everything about deals gets worse in step: a bolt-on program is likelier to fail (other programs a
   little), synergies fall short, morale and key talent slip each quarter, integration trouble is likelier, and a deal has
   higher odds of a goodwill write-off five quarters after it closes. A write-off is a one-time charge, outside adjusted EPS.
@@ -684,17 +684,45 @@ They come inside choices you already have (a company for sale, an idea in the la
 
   So focused and spread-out companies both win most games. Spreading out costs about a point a year when done without thinking, and has the best top tenth.
 
-## 8. CEO skills (carry across your career)
+## 8. You, over a career (as built, build 6)
 
-You earn skill points from strong quarters, milestones and board reviews.
+Numbers in `data/ceo.ts`. What you are and what it does: `game/ceo.ts`. What you learn: `game/lessons.ts`. Screens: `app/src/screens/Me.tsx`.
+The rule behind all of it: **it opens different ways to play, and doesn't make the game easier.** An ordinary CEO has 50 in everything, where
+nothing changes. Below 50 you are worse than that, above it better, and boards expect more of a better name.
 
-| Branch | Example unlocks |
+**Your background.** A career opens with a pick of four: engineer, finance, sales or operations. Each has one strength and one weakness,
+and the same total. You learn 35% slower in the weakness for the whole career.
+
+**Four skills, out of 100**
+
+| Skill | What it does |
 |---|---|
-| **Operations** | Margin programs cost less, supply chain shocks hit softer, +1 management bandwidth slot |
-| **Investor relations** | Credibility builds faster, more answer options on calls, misses punished less |
-| **Growth / R&D** | Higher program hit rates, cheaper market entry, faster BU graduation |
-| **Leadership & culture** | Higher baseline morale, cheaper recruiting for execs and workers, less attrition after layoffs, "rally the troops" ability |
-| **Dealmaking** | Better diligence reads, lower integration risk, better divestiture prices |
+| Operations | Cost programs fail less and pay more. Trouble you didn't stop hits softer |
+| Investor relations | Good results win more credibility, and misses cost less |
+| Growth and R&D | Growth programs fail less and pay more. New ventures get better odds |
+| Leading people | Morale, how loyal your leaders are, and how good the candidates are |
+
+They grow from what you do: calls you make yourself, programs that finish (a failed one teaches about half as much), ventures, beats and
+misses, the year guide, Investor Day, campaigns, deals and write-downs, hires, and how each year went. What you leave to the team teaches
+nothing. The better you are, the less the same thing teaches, and one quarter teaches one skill 3 points at most. "You" lists what raised
+each skill, and the reaction screen has one line on the quarter's lessons.
+
+**Perks.** At the start of every second career year, "The year ahead" offers one of three: two that fit what you have done and one from
+another side of the job. Each has a price. You can change the pick until you report, then it is for good. Leave it and it waits a year.
+There are 14, such as Dealmaker (sellers ask less, but the board expects deals) and Juggler (one more program at once, but all of them are riskier).
+
+**Reputation.** What you do counts towards 11 labels and fades by a seventh a year, so a label can be lost. Good: turnaround expert, empire
+builder, cost cutter, innovator, keeps their word, builder of people. Bad: overpromiser, overpays for deals, hard to work for, job
+hopper, fired before. Each says what it does to your job offers, to who will work for you, and to boards, the Street and activists. They
+come with you: bad ones cost confidence with a new board and credibility with its investors.
+
+**What a name costs.** The stronger your name (return over the career, credibility, how jobs ended), the higher the board's goals
+for sales growth, margin and EPS each year.
+
+**Old saves** have their career read back from its history, and start with the skills and labels it would have earned. Quarters already
+played replay as they were. **Standard games** (the 68% yardstick) have no CEO of their own, so nothing there changed.
+
+Not built: a dealmaking skill of its own (dealing is a perk and a label), and "rally the troops".
 
 ## 9. Executive team
 
@@ -1035,7 +1063,7 @@ Channel stuffing, aggressive accounting estimates, deferred maintenance capex, c
 | M9 | Activists, takeovers, gray zone | Activists and takeovers *built* (§10). The gray zone is not |
 | **Build 3** | Career, group presidents, poaching | *Built* (§4, §9.2, §9.3) |
 | **Business first 3** | Presidents who lead, end markets, more doubt | *Built* (§5.4, §9.2 to §9.4) |
-| M10 | Persistent skills + Founder mode | |
+| M10 | Persistent skills + Founder mode | Skills, perks and reputation *Built* in build 6 (§8). Founder mode is not |
 | M11 | Balance pass + polish | |
 
 **Rule:** after M1 and every 2 milestones after that, do a real playtest on the phone. If it's not fun yet, fix the core before adding systems.

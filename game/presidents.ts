@@ -10,6 +10,7 @@
  * You can replace one with their deputy, an outsider or the person running the same business at a rival,
  * and rivals can come for yours (raids.ts). Deterministic: every draw comes from the seed.
  */
+import { levers } from './ceo';
 import { clamp } from '../engine/metrics';
 import { Rng } from '../engine/rng';
 import type { CompanyState } from '../engine/types';
@@ -149,11 +150,13 @@ export function presidentMarket(s: Session, unitId: string): President[] {
   const deputy = deputyOf(s, unitId, s.quarter + 1);
   const taken = new Set([...namesOf(s.team), ...usedNames([deputy.name])]);
   const assess = assessWidth(craft(s.team.seats.chro));
-  const at = { unitId, assess, since: s.quarter + 1, taken, pay: s.team.pay };
-  const out = [deputy, make(rng, { ...at, id: `gp-${unitId}-${s.quarter}-o`, skill: 66 + 10 * rng.normal(), age: 50 })];
+  // Outsiders weigh who they would work for.
+  const you = levers(s);
+  const at = { unitId, assess, since: s.quarter + 1, taken, pay: you.hirePay === 1 ? s.team.pay : (s.team.pay ?? 1) * you.hirePay };
+  const out = [deputy, make(rng, { ...at, id: `gp-${unitId}-${s.quarter}-o`, skill: 66 + you.recruits + 10 * rng.normal(), age: 50 })];
   const rivals = s.rivals.filter((r) => r.state.units.some((u) => u.id === unitId && !u.gone));
   const theirs = rng.next() < 0.6 && rivals.length ? rivals[Math.floor(rng.next() * rivals.length)]! : null;
-  if (theirs) out.push(make(rng, { ...at, id: `gp-${unitId}-${s.quarter}-r`, skill: 78 + 7 * rng.normal(), from: theirs.id, ask: 1.25, age: 52 }));
+  if (theirs) out.push(make(rng, { ...at, id: `gp-${unitId}-${s.quarter}-r`, skill: 78 + you.recruits + 7 * rng.normal(), from: theirs.id, ask: 1.25, age: 52 }));
   return [...out, ...benchPresidents(s, unitId)];
 }
 
@@ -265,7 +268,7 @@ export function closePresidents(s: Session, state: CompanyState, postureOf: (id:
     }
     const posture = postureOf(u.id);
     const mood = posture === 'invest' ? 1 : posture === 'harvest' ? -1.5 : 0;
-    out[u.id] = { ...p, loyalty: clamp(p.loyalty + mood + 0.05 * (65 - p.loyalty), 0, 100) };
+    out[u.id] = { ...p, loyalty: clamp(p.loyalty + mood + 0.05 * (65 + levers(s).loyalty - p.loyalty), 0, 100) };
   }
   return out;
 }

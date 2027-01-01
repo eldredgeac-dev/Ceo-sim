@@ -3,6 +3,7 @@
  * their trial works, and what the Street pays for one in development. Launching is in launch.ts.
  * Nothing here may load initiatives.ts, which builds its list from this file.
  */
+import { programRisk } from './ceo';
 import { grain, open, tenthOr } from './size';
 import { craft } from './skills';
 import { TARGET_BY_ID } from '../data/targets';
@@ -53,7 +54,7 @@ const PEOPLE_ODDS = 0.4;
 const SKILL_ODDS = 0.4;
 
 export interface OddsPart {
-  id: 'idea' | 'cto' | 'people' | 'skill';
+  id: 'idea' | 'cto' | 'people' | 'skill' | 'you';
   /** Points of the odds of success (0.05 = 5 points). */
   v: number;
 }
@@ -69,6 +70,9 @@ export function trialOdds(s: Session, defId: string): { odds: number; parts: Odd
     { id: 'people', v: clamp((PEOPLE_ODDS * (people.morale - 65)) / 100, -0.12, 0.08) },
     { id: 'skill', v: clamp(SKILL_ODDS * (people.quality - 1), -0.12, 0.08) },
   ];
+  // A CEO who knows growth and R&D asks the right questions early.
+  const you = 1 - programRisk(s, defId);
+  if (you) parts.push({ id: 'you', v: you * v.risk });
   return { odds: clamp(parts.reduce((a, x) => a + x.v, 0), ODDS_MIN, ODDS_MAX), parts };
 }
 

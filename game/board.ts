@@ -6,6 +6,8 @@
  *
  * The board watches; it never changes the business. So replays leave it out, and what a choice "did" is the same with or without it.
  */
+import { DEALS_DUE, perkOf } from '../data/ceo';
+import { expected, levers } from './ceo';
 import { grain } from './size';
 import { clamp, mean } from '../engine/metrics';
 import { SEAT_WEIGHT } from '../data/campaigns';
@@ -216,7 +218,9 @@ export function goalDraft(s: Session, asks: Partial<Record<GoalId, Ask>> = s.goa
   };
   // A good year raises the bar for the next one.
   const lift = s.quarter ? clamp(((s.board?.confidence ?? 0) - RAISED.from) / (100 - RAISED.from), 0, 1) : 0;
-  const up: Read = { sales: RAISED.sales * lift, margin: RAISED.margin * lift, eps: RAISED.eps * lift * base.eps, debt: -RAISED.debt * lift, cash: RAISED.cash * lift * base.cash };
+  // So does your name: a board that hired somebody known asks for what they are known for.
+  const name = expected(s);
+  const up: Read = { sales: RAISED.sales * lift + name.sales, margin: RAISED.margin * lift + name.margin, eps: (RAISED.eps * lift + name.eps) * base.eps, debt: -RAISED.debt * lift, cash: RAISED.cash * lift * base.cash };
   return (['sales', 'margin', 'eps', moneyGoal(s)] as GoalId[]).map((id) => {
     const ask = asks[id] ?? 'agree';
     const usual = tidy(id, base[id]);
@@ -432,6 +436,11 @@ function linesOf(s: Session, goals: Goal[], opening: number, guide: GuideResult 
       text: Math.abs(sum) < 0.0005 ? `your team would have got here without you ${year}` : `${size}% of the company’s value in three years, against what your team would have done ${year}`,
       points: clamp(ADDED.points * (sum - (ADDED.due * recent.length) / 4), ADDED.low, ADDED.high),
     });
+  }
+  if (levers(s).dealsDue) {
+    const since = Math.max(0, ...s.deals.filter((d) => d.whole).map((d) => d.quarter + 1), (s.ceo!.perks.find((p) => perkOf(p.id).levers.dealsDue)?.at ?? 0) - (s.career?.before ?? 0));
+    const quiet = s.quarter - since;
+    if (quiet > DEALS_DUE.after) out.push({ label: 'No deal from a dealmaker', text: `${quiet} quarters without one`, points: DEALS_DUE.points });
   }
   const st = stockGap(s);
   // One quarter's stock says little about a CEO. Directors a fund put on the board (campaign.ts) mind a lagging one more.

@@ -8,6 +8,9 @@
  * and one return that follows you from company to company.
  */
 import { STEPS, payScale, stepsAt, } from './size';
+import { type BackgroundId, type LabelId } from '../data/ceo';
+import { arrives, newCeo, usualBackground } from './ceo';
+import { moveOn, needsRescue } from './lessons';
 import { smallness } from '../engine/accounting';
 import { BID } from '../data/campaigns';
 import { industrialCompany as COMPANY } from '../data/industrial';
@@ -17,6 +20,7 @@ import type { Bond, CompanyState } from '../engine/types';
 import { OPENING_BONDS } from './capital';
 import { hashOf, inheritedTeam, ROLES, type Exec, type Role, type Team } from './execs';
 import { money, pct, pctDelta, span } from './format';
+import { marginOf } from './industry';
 import type { Stage } from './board';
 import { builtSince } from './investors';
 import { lengthOf } from './length';
@@ -217,6 +221,16 @@ export const BIG_NAME = 60;
 /** Quarters left in the career once you are free to start: a new job begins with a new year, so losing yours mid-year means waiting for it. */
 const nextStart = (s: Session) => 4 * Math.ceil(s.quarter / 4);
 
+/** How much a label makes the phone ring, next to one without it. */
+const CALLS: Partial<Record<LabelId, number>> = { builder: 1.25, overpromiser: 0.7, overpayer: 0.75, bruiser: 0.85, hopper: 0.6, ousted: 0.7 };
+const WANTED: Partial<Record<LabelId, string>> = {
+  turnaround: 'They are in trouble, and you are known for turning companies around.',
+  cutter: 'Their margins are thin, and you are known for taking out cost.',
+  innovator: 'They have stopped growing, and you are known for new things that work.',
+  empire: 'They are bigger than you, and you are known for building companies.',
+  word: 'They are doing well, and you are known for keeping your word.',
+};
+
 /** Rivals offering you their top job at this year-end, or on the day your board lets you go. The same whenever you look. */
 export function jobOffers(s: Session): JobOffer[] {
   const c = s.career;
@@ -237,13 +251,22 @@ export function jobOffers(s: Session): JobOffer[] {
   const bigger = (r: RivalState) => revenueOf(r.state) / Math.max(1, mine);
   // Someone who ran a small company and lost it starts again at the one nearest in size.
   const last = s.steps === undefined ? 0 : ranked.reduce((a, r, i) => (Math.abs(Math.log(bigger(r))) < Math.abs(Math.log(bigger(ranked[a]!))) ? i : a), 0);
+  // What you are known for decides who calls.
+  const known = (id: LabelId) => !!s.ceo?.labels.includes(id);
+  const quiet = (s.ceo?.labels ?? []).reduce((a, l) => a * (CALLS[l] ?? 1), 1);
+  const last4 = (r: RivalState) => r.state.trailing.slice(-4);
+  const thin = [...ranked].sort((a, b) => marginOf(last4(a).map((t) => t.point)) - marginOf(last4(b).map((t) => t.point)))[0];
+  const grown = (r: RivalState) => last4(r).reduce((a, t) => a + t.revenue, 0) / Math.max(1, r.state.trailing.slice(-8, -4).reduce((a, t) => a + t.revenue, 0));
+  const slow = [...ranked].sort((a, b) => grown(a) - grown(b))[0];
+  /** What they want you for, when it is what you are known for. */
+  const wants = (r: RivalState, i: number): LabelId | null => (i === 0 && known('turnaround') ? 'turnaround' : r === thin && known('cutter') ? 'cutter' : r === slow && known('innovator') ? 'innovator' : bigger(r) > 1.5 && known('empire') ? 'empire' : i === ranked.length - 1 && known('word') ? 'word' : null);
   const odds = (r: RivalState, i: number) => {
     // A company several times yours wants a CEO with a name.
-    if (s.steps !== undefined && bigger(r) > BIG_LEAP && name < BIG_NAME) return 0;
+    if (s.steps !== undefined && bigger(r) > BIG_LEAP && name < BIG_NAME - (known('empire') ? 10 : 0)) return 0;
     // A company that is winning only wants a CEO with a name.
-    if (i === ranked.length - 1 && name < 65) return 0;
+    if (i === ranked.length - 1 && name < (known('word') ? 55 : 65)) return 0;
     const base = due ? 0.4 : 0.14;
-    return name < 30 ? 0 : base * (0.5 + name / 100) * (i === 0 ? 1.3 : 1);
+    return name < 30 ? 0 : base * (0.5 + name / 100) * (i === 0 ? 1.3 : 1) * quiet * (wants(r, i) ? 1.7 : 1);
   };
   const calling = ranked.filter((r, i) => (out && i === last) || roll(r.id) < odds(r, i)).slice(0, 2);
   const years = s.quarter / 4;
@@ -255,7 +278,7 @@ export function jobOffers(s: Session): JobOffer[] {
     const left = length - nextStart(s);
     return {
       rivalId: r.id,
-      why: c.jobs.some((j) => j.ticker === r.state.config.ticker) ? 'You ran it once. They want you back.' : board.sold && i === 0 ? 'They watched you sell a company well. They want a turnaround.' : out ? 'The pay is lower, but they will give you a second chance.' : i === 0 ? 'Holders have run out of patience. They want a turnaround.' : i === ranked.length - 1 ? 'Their CEO is retiring, and they want a safe pair of hands.' : 'They think you’d do for them what you did here.',
+      why: !out && !board.sold && !c.jobs.some((j) => j.ticker === r.state.config.ticker) && wants(r, i) ? WANTED[wants(r, i)!]! : c.jobs.some((j) => j.ticker === r.state.config.ticker) ? 'You ran it once. They want you back.' : board.sold && i === 0 ? 'They watched you sell a company well. They want a turnaround.' : out ? 'The pay is lower, but they will give you a second chance.' : i === 0 ? 'Holders have run out of patience. They want a turnaround.' : i === ranked.length - 1 ? 'Their CEO is retiring, and they want a safe pair of hands.' : 'They think you’d do for them what you did here.',
       contract: package_(r.state, 0, contractEnd(0, left), board.sold ? name + 5 : out ? Math.min(name, 40) : name + 15),
       signing: Math.round(0.5 * lost),
       revenue: r.state.trailing.slice(-4).reduce((a, t) => a + t.revenue, 0),
@@ -303,9 +326,11 @@ export function salePay(s: Session, price: number, now: number, willing: boolean
   return (unvested(s) * price) / now + (willing ? 2 : 1) * s.career.contract.cash;
 }
 
-/** Start a career: ten years, beginning at the company this seed deals you (origins.ts). */
-export function newCareer(seed: number, start: StartState & { origin: Origin } = originFor(seed)): Session {
-  const s = newSession(seed, undefined, { length: CAREER_QUARTERS, start });
+/** Start a career: ten years, beginning at the company this seed deals you (origins.ts), with the background you picked (null: an ordinary CEO, for comparing). */
+export function newCareer(seed: number, start: StartState & { origin: Origin } = originFor(seed), background: BackgroundId | null = usualBackground(seed)): Session {
+  const you = background && newCeo(background);
+  const s0 = newSession(seed, undefined, { length: CAREER_QUARTERS, start, ...(you ? { ceo: you.ceo } : {}) });
+  const s = you ? { ...s0, ceoFile: { ...you.ceoFile, ...(needsRescue(s0) ? { rescue: true } : {}) } } : s0;
   return { ...s, career: { before: 0, companyId: start.origin.home, contract: package_(s.state, 0, FIRST_CONTRACT, 40), jobs: [], earned: 0, renewed: 0, fired: 0, quit: 0, hits: 0, misses: 0 } };
 }
 
@@ -404,6 +429,11 @@ export function takeJob(s: Session, rivalId: string): Session {
   const i = s.rivals.findIndex((r) => r.id === rivalId);
   const seed = 1 + (hashOf(`${s.seed}|move|${s.quarter}|${rivalId}`) % 2 ** 30);
   const theirsNow = handOver(s.rivals[i]!.state);
+  const end: JobEnd = !m.due ? 'quit' : m.board.sold ? 'sold' : m.board.renews ? 'moved' : 'fired';
+  // In trouble: the one that did worst for its holders, or is losing ground to debt.
+  const worst = [...s.rivals].sort((a, b) => rivalTsr(a, s.quarter) - rivalTsr(b, s.quarter))[0]!;
+  const you = moveOn(s, end === 'quit' ? 'quit' : end === 'fired' ? 'fired' : 'other', c.before + nextStart(s), worst.id === rivalId || offer.leverage > 3.5);
+  const meets = arrives(you.ceo);
   const debt = theirsNow.balance.debt;
   // Bonds in the same proportions as anyone's: three, spread over the next years.
   const sales = revenueOf(theirsNow);
@@ -413,17 +443,19 @@ export function takeJob(s: Session, rivalId: string): Session {
     ...theirsNow,
     bonds,
     // The Street half trusts the company and half trusts you.
-    street: { ...theirsNow.street, credibility: 0.5 * theirsNow.street.credibility + 0.5 * s.state.street.credibility },
+    street: { ...theirsNow.street, credibility: clamp(0.5 * theirsNow.street.credibility + 0.5 * s.state.street.credibility + meets.trust, 0.05, 0.98) },
   };
   const rivals = s.rivals.map((r, k) => (k === i ? asRival(c.companyId, s.state, leftOf(s)) : asRival(r.id, r.state, healed(r), r.last)));
   const start: StartState = { state, rivals, team: teamThere(seed, state, s, steps === undefined ? undefined : payScale(sales)), ...(steps === undefined ? {} : { steps }), ...carried(s) };
-  const next = newSession(seed, undefined, { length: lengthOf(s) - nextStart(s), start });
-  const end: JobEnd = !m.due ? 'quit' : m.board.sold ? 'sold' : m.board.renews ? 'moved' : 'fired';
+  const next = newSession(seed, undefined, { length: lengthOf(s) - nextStart(s), start, ...(you.ceo ? { ceo: you.ceo } : {}) });
   const judged = judgedOf(s);
   const hits = judged.filter((t) => t.hit).length;
   const friend = follower(s);
   return {
     ...next,
+    ...(you.ceoFile ? { ceoFile: you.ceoFile } : {}),
+    // What you are known for reaches the boardroom before you do.
+    board: { ...next.board!, confidence: clamp(next.board!.confidence + meets.confidence, 45, 100) },
     ...(s.autoStrategy !== undefined ? { autoStrategy: s.autoStrategy } : {}),
     ...(s.autoCash !== undefined ? { autoCash: s.autoCash } : {}),
     ...(s.decks ? { decks: s.decks } : {}),
@@ -511,7 +543,7 @@ export function careerView(s: Session): CareerView {
     { label: 'Market cap growth against your rivals', text: `${signedTenths(g.edge)} points a year, not counting stock issued, buybacks or spin-offs`, points: pts(0.5 * g.edge, -8, 7) },
     ...(s.steps !== undefined || climbed ? [{ label: 'Growing the company', text: climbed ? `Past ${climbed} of the ${STEPS.length} steps from small to large` : 'No step up in size yet', points: pts(CLIMB * climbed, 0, 10) }] : []),
     { label: 'Contracts', text: [c.renewed || !(c.fired || c.quit) ? `${c.renewed} renewed` : '', c.fired ? `let go ${times(c.fired)}` : '', c.quit ? `walked out ${times(c.quit)}` : ''].filter(Boolean).join(', '), points: pts(4 * c.renewed - 10 * c.fired - 3 * c.quit, -20, 8) },
-    { label: 'Promises to investors', text: hits + misses ? `${hits} of ${hits + misses} kept` : 'None judged', points: pts(2 * (hits - misses), -6, 6) },
+    { label: 'Investor Day targets', text: hits + misses ? `${hits} of ${hits + misses} hit` : 'None judged', points: pts(2 * (hits - misses), -6, 6) },
     { label: 'The Street’s trust', text: `Credibility ${trust} of 100`, points: pts(0.2 * (trust - 60), -8, 8) },
   ];
   const score = Math.round(clamp(45 + lines.reduce((a, l) => a + l.points, 0), 0, 100));

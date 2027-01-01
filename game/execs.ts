@@ -10,6 +10,7 @@
  * poaching, clashes, direct effects on the business) and workforce.ts (the effects land there).
  * Deterministic: every draw comes from the seed.
  */
+import { levers } from './ceo';
 import { money } from './format';
 import { momentum, stockCandidates } from './stock';
 import { Rng } from '../engine/rng';
@@ -440,7 +441,8 @@ export function market(s: Session, role: Role): Exec[] {
   const taken = namesOf(s.team);
   const assess = assessWidth(craft(seat(s, 'chro')));
   // Good people join companies whose stock is going somewhere.
-  const pull = stockCandidates(momentum(s));
+  const pull = stockCandidates(momentum(s)) + levers(s).recruits;
+  const ask = levers(s).hirePay === 1 ? s.team.pay : (s.team.pay ?? 1) * levers(s).hirePay;
   const out: Exec[] = [];
   for (let i = 0; i < ARCHETYPES.length; i++) {
     const a = ARCHETYPES[i]!;
@@ -460,7 +462,7 @@ export function market(s: Session, role: Role): Exec[] {
         assess,
         rng,
         loyalty: 75,
-        pay: s.team.pay,
+        pay: ask,
       }),
     );
   }
@@ -841,7 +843,7 @@ export function closeTeam(s: Session, cards: { recs?: Rec[]; choice: string | nu
   // Loyalty drifts back toward ordinary over time.
   for (const r of ROLES) {
     const e = seats[r];
-    bump(e, 0.05 * (65 - e.loyalty));
+    bump(e, 0.05 * (65 + levers(s).loyalty - e.loyalty));
     if (e.interim || e.loyalty >= UNHAPPY) delete e.sour;
     else e.sour ??= q + 1;
   }

@@ -81,7 +81,7 @@ function NewJob({ session: s, rivals }: { session: Session; rivals: string[] }) 
   );
 }
 
-export function Briefing({ session, on, onOpenCareer, onClose }: { session: Session; on: Openers; onOpenCareer: () => void; onClose: () => void }) {
+export function Briefing({ session, on, onOpenCareer, onClose }: { session: Session; on: Openers; onOpenCareer: (part: 'you' | 'board') => void; onClose: () => void }) {
   const s = session;
   const last = s.records[s.records.length - 1];
   const setup = useMemo(() => streetSetup(s.state, resolveCards(s).decisions), [s]);
@@ -93,7 +93,7 @@ export function Briefing({ session, on, onOpenCareer, onClose }: { session: Sess
   const active = running(list);
   const names = s.rivals.map((r) => rivalSpec(r.id).short);
 
-  const board = <div className="home-board">{s.career && s.board ? <BoardStrip session={s} onOpen={onOpenCareer} /> : null}</div>;
+  const board = <div className="home-board">{s.career && s.board ? <BoardStrip session={s} onOpen={() => onOpenCareer('board')} /> : null}</div>;
   // The decisions come right under the news, unless your job is at risk.
   const trouble = !!s.board && s.board.stage !== 'fine';
 
@@ -228,8 +228,8 @@ export function Briefing({ session, on, onOpenCareer, onClose }: { session: Sess
       ) : null}
 
       {s.career ? (
-        <button className="quiet-link" onClick={onOpenCareer} data-testid="career-link">
-          {contractLine(s)} <span className="link">Your career</span>
+        <button className="quiet-link" onClick={() => onOpenCareer('you')} data-testid="career-link">
+          {contractLine(s)} <span className="link">You and your career</span>
         </button>
       ) : null}
 

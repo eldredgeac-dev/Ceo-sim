@@ -5,6 +5,7 @@
  * through the same engine levers as everything else. Start, scale up or kill at the start of any
  * quarter. Everything is pre-drawn from the seed, so a replay without an initiative is exact.
  */
+import { levers, programCost, programPay, programRisk } from './ceo';
 import { coarse, grain, slotsOpen, tenthOr } from './size';
 import { hashOf } from './execs';
 import { industrialCompany as COMPANY } from '../data/industrial';
@@ -89,6 +90,8 @@ export interface Initiative {
   luck: number;
   /** Freshness when it started, if below 1: a program run again too soon finds only this share of its plan. */
   fresh?: number;
+  /** What your own skills and perks did to its payoff on the day it started, as a multiple (ceo.ts). */
+  you?: number;
   log: InitiativeEvent[];
   /** Started by an exec on autopilot (the COO fills free slots), not by you. */
   by?: Role;
@@ -570,10 +573,10 @@ export const programOf = (a: Pick<Initiative, 'defId' | 'trial'>): InitiativeDef
 
 /**
  * Management bandwidth: initiatives you can run at once. Two in the first year, three once the
- * team has settled in. CEO skills (a later milestone) add to this.
+ * team has settled in. A perk of yours can add one (ceo.ts).
  */
 export function bandwidth(s: Session): number {
-  return s.quarter >= 4 ? slotsOpen(s) : 2;
+  return (s.quarter >= 4 ? slotsOpen(s) : 2) + levers(s).slots;
 }
 
 export const initiativeId = (quarter: number, defId: string, unitId?: string) => `${quarter}-${defId}${unitId ? `-${unitId}` : ''}`;
@@ -624,6 +627,8 @@ export function withOrders(s: Session): Initiative[] {
     if (st.by) a.by = st.by;
     const fresh = freshness(s.initiatives, st.defId, st.unitId, s.quarter).now;
     if (fresh < 1) a.fresh = fresh;
+    const you = isVenture(st.defId) ? 1 : programPay(s, st.defId);
+    if (you !== 1) a.you = you;
     list.push(a);
   }
   return list;
@@ -679,19 +684,19 @@ export function cannotStart(s: Session, defId: string, unitId?: string): string 
 /** What whoever runs a program does to its odds of failing: 1 for an ordinary leader. Ventures go by the CTO's own rules. */
 export const leaderFactor = (s: Session, defId: string, unitId?: string): number => (isVenture(defId) || s.neutralTeam ? 1 : gateFactor(programLeader(s.team, PROGRAM_ROLE[defId] ?? 'coo', unitId).skills.leadership));
 /** Odds it fails at its gate: less under a good leader or if scaled up, more when the team is over its integration capacity (`over`). */
-export const effectiveRisk = (def: InitiativeDef, a: Pick<Initiative, 'scale' | 'unitId'>, over = 0, s?: Session) => Math.max(0, (s && def.riskNow ? def.riskNow(s) : def.risk) * (s ? leaderFactor(s, def.id, a.unitId) : 1) + gateStrain(def.id, over) - (a.scale > 1 ? SCALE_RISK : 0));
+export const effectiveRisk = (def: InitiativeDef, a: Pick<Initiative, 'scale' | 'unitId'>, over = 0, s?: Session) => Math.max(0, (s && def.riskNow ? def.riskNow(s) : def.risk) * (s ? leaderFactor(s, def.id, a.unitId) * (isVenture(def.id) ? 1 : programRisk(s, def.id)) : 1) + gateStrain(def.id, over) - (a.scale > 1 ? SCALE_RISK : 0));
 const gateOf = (def: InitiativeDef) => def.milestones.find((m) => m.gate)?.at ?? -1;
 /** Does it fail at its gate? Decided by the pre-drawn roll. */
 export const failsAtGate = (def: InitiativeDef, a: Initiative, over = 0, s?: Session) => a.roll < effectiveRisk(def, a, over, s);
 
 /** Payoff multiple vs plan: execution luck, more if scaled up, less when it was started stale. */
-export const payoffMultiple = (a: Initiative) => a.luck * (a.scale > 1 ? SCALE_PAYOFF : 1) * (a.fresh ?? 1);
+export const payoffMultiple = (a: Initiative) => a.luck * (a.scale > 1 ? SCALE_PAYOFF : 1) * (a.fresh ?? 1) * (a.you ?? 1);
 
 /** Unit programs were priced for a unit half the company's size; the average unit is now a third of it. */
 const UNIT_COST = 0.7;
 /** New ventures cost what their own numbers say. */
 const VENTURE_COST = 0.75;
-const programSize = (s: Session, defId: string, unitId?: string) => (unitId ? (isVenture(defId) ? VENTURE_COST : UNIT_COST) * unitCostScale(s, unitId) : 1);
+const programSize = (s: Session, defId: string, unitId?: string) => programCost(s, defId) * (unitId ? (isVenture(defId) ? VENTURE_COST : UNIT_COST) * unitCostScale(s, unitId) : 1);
 
 /** Cost of one quarter of the program ($M). */
 export function quarterCost(s: Session, a: Initiative, k: number): { opex: number; capex: number } {

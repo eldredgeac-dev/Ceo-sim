@@ -114,14 +114,14 @@ export function marketRead(s: Session, a: Pick<Initiative, 'id' | 'luck' | 'scal
 export const openingSales = opening;
 
 /** The odds as you can see them: exact but for the CTO's rating, which you only know as a range. */
-export function oddsShown(s: Session, defId: string): { lo: number; hi: number; cto: number; people: number; skill: number; idea: number } {
+export function oddsShown(s: Session, defId: string): { lo: number; hi: number; cto: number; people: number; skill: number; idea: number; you: number } {
   const { parts } = trialOdds(s, defId);
   const raw = parts.reduce((a, x) => a + x.v, 0);
   const e = seat(s, 'cto');
   const r = shownCraft(s, e);
   const at = (x: number) => clamp(raw + (CTO_ODDS * (x - craft(e))) / 50, ODDS_MIN, ODDS_MAX);
-  const part = (id: string) => parts.find((x) => x.id === id)!.v;
-  return { lo: at(r.lo), hi: at(r.hi), cto: (CTO_ODDS * (r.mid - 60)) / 50, people: part('people'), skill: part('skill'), idea: part('idea') };
+  const part = (id: string) => parts.find((x) => x.id === id)?.v ?? 0;
+  return { lo: at(r.lo), hi: at(r.hi), cto: (CTO_ODDS * (r.mid - 60)) / 50, people: part('people'), skill: part('skill'), idea: part('idea'), you: part('you') };
 }
 
 export interface VentureCase extends ProgramCase {

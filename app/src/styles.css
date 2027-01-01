@@ -5734,3 +5734,135 @@ button.init-empty {
     align-items: start;
   }
 }
+/* You: skills, perks and reputation. */
+.who-list,
+.my-skills {
+  display: grid;
+  gap: 10px;
+}
+.who-skills {
+  display: grid;
+  gap: 5px;
+  margin-top: 7px;
+}
+.who-skill {
+  display: grid;
+  grid-template-columns: 128px 1fr 26px;
+  align-items: center;
+  gap: 10px;
+}
+.who-skill b {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.skill-bar {
+  position: relative;
+  display: block;
+  height: 8px;
+  border-radius: 4px;
+  background: var(--row);
+}
+.skill-fill,
+.skill-gain {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  border-radius: 4px;
+  background: var(--brand);
+}
+.skill-gain {
+  background: var(--gold);
+}
+.skill-par {
+  position: absolute;
+  top: -3px;
+  bottom: -3px;
+  width: 2px;
+  background: var(--ink);
+}
+.my-skill {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  padding-top: 12px;
+  padding-bottom: 8px;
+}
+.my-skill p,
+.my-perk p,
+.my-label p,
+.my-label h3 {
+  margin: 0;
+}
+.my-perk,
+.my-label {
+  display: grid;
+  gap: 4px;
+  padding-top: 12px;
+  padding-bottom: 12px;
+}
+.my-label {
+  border-left: 4px solid var(--gain);
+}
+.my-label.bad {
+  border-left-color: var(--loss);
+}
+.who-cares {
+  display: grid;
+  gap: 4px;
+  margin: 4px 0 0;
+}
+.who-cares > div {
+  display: grid;
+  grid-template-columns: 84px 1fr;
+  gap: 10px;
+}
+.who-cares dt {
+  color: var(--muted);
+}
+.who-cares dd {
+  margin: 0;
+}
+.career-parts {
+  grid-template-columns: 1fr 1fr;
+  margin-top: 12px;
+}
+.learned {
+  margin: 14px 0 0;
+}
+@media (min-width: 700px) {
+  .who-list,
+  .my-skills {
+    grid-template-columns: 1fr 1fr;
+    align-items: start;
+  }
+  .perks {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .perks .strategy-pick[aria-pressed='true'] {
+    grid-column: auto;
+  }
+}
+.became {
+  display: grid;
+  gap: 10px;
+  padding-top: 14px;
+  padding-bottom: 14px;
+}
+.became p {
+  margin: 0;
+}
+.my-skill > .fold > summary {
+  padding-left: 0;
+  padding-right: 0;
+}
+.my-skill > .fold > .fold-body {
+  padding-left: 0;
+  padding-right: 0;
+}
+.quiet-link.who-link {
+  margin: 0;
+  padding-left: 0;
+  padding-right: 0;
+  width: auto;
+}

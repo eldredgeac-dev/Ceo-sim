@@ -344,7 +344,7 @@ export function openCampaign(s: Session): Campaign | null {
   if (s.career && roll('side') < (open(s, 'activists') ? ODDS.bids : 1)) return bidFor(s, id, roll);
   if (!open(s, 'activists')) return null;
   const why = Object.fromEntries(STYLES.map((k) => [k, 3])) as Record<Style, number>;
-  for (const w of x.reasons) why[DRAWS[w.id]] += w.id === 'stock' ? 0.6 * w.points : w.points;
+  for (const w of x.reasons) if (w.points > 0) why[DRAWS[w.id]] += w.id === 'stock' ? 0.6 * w.points : w.points;
   const v = valuationView(s);
   why.builder += clamp(40 * (1 - researchLevel(s)), 0, 12) + clamp(v ? 150 * (v.rivalGrowth - v.you.growth) : 0, 0, 12);
   // A sale has to wait for the unit review, so that fight starts early enough to be over by then.

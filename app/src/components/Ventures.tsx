@@ -62,6 +62,11 @@ function Idea({ s, v, onStart }: { s: Session; v: VentureIdea; onStart: () => vo
           <Row label="Talent of your people">
             <span className={tone(odds.skill)}>{points(odds.skill)}</span>
           </Row>
+          {Math.abs(odds.you) >= 0.005 ? (
+            <Row label="You, in growth and R&D">
+              <span className={tone(odds.you)}>{points(odds.you)}</span>
+            </Row>
+          ) : null}
           <TalentNote session={s} />
         </Fold>
         {late ? null : (

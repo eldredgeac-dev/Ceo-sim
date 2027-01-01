@@ -21,6 +21,7 @@ import { PathTable, StackedFall } from '../components/StackedFall';
 import { PeBars } from '../components/Valuation';
 import { Fold, Header, Icon, Voice } from '../components/bits';
 import { PeerTable } from './Results';
+import { Learned } from './Me';
 
 const tone = (x: number) => (x > 0 ? 'gain' : x < 0 ? 'loss' : 'muted');
 const HEAD = { warned: 'The board warns you', spared: 'The board gives you more time', probation: 'You are on probation', fired: 'The board fires you', fine: 'The board is behind you again' } as const;
@@ -250,6 +251,7 @@ export function Reaction({ session: s, deck, skipped, onSlides, onChoices, onNex
           </section>
         ) : null}
         {stage.note !== undefined && stage.stage !== 'fine' ? null : board}
+        <Learned session={s} />
         {skipped ? null : numbers}
       </div>
       <div className="close-quarter">

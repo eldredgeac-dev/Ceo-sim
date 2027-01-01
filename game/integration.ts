@@ -4,6 +4,7 @@
  * normal team's capacity; past it, everything about a deal gets worse at once: programs fail more, the
  * synergies fall short, morale and key people go, and the goodwill is likelier to be written off.
  */
+import { levers } from './ceo';
 import { craft } from './skills';
 import { add, later, morale, shock, talent, type Fx } from './fx';
 import { ROLES, ROLE_INFO, type Role } from './execs';
@@ -55,8 +56,8 @@ export function wholeLoad(s: Session, small: boolean, revenue: number): number {
 export const loadAt = (deals: Deal[], quarter: number) => deals.reduce((a, d) => a + (d.quarter > quarter ? 0 : d.load * Math.max(0, 1 - (quarter - d.quarter) / LOAD_QUARTERS)), 0);
 
 /** What this team can carry: the COO runs integration, the CHRO keeps the people, the CFO leads the deals. */
-export function capacity(s: Pick<Session, 'team' | 'neutralTeam' | 'state'>): number {
-  const taken = UNIT_ATTENTION * extraUnits(s.state) + STRANGER_ATTENTION * strangers(s.state).length;
+export function capacity(s: Pick<Session, 'team' | 'neutralTeam' | 'state' | 'ceo'>): number {
+  const taken = UNIT_ATTENTION * extraUnits(s.state) + STRANGER_ATTENTION * strangers(s.state).length - levers(s).capacity;
   if (s.neutralTeam) return CAPACITY - taken;
   return Math.round(-taken + ROLES.reduce((a, r) => a + (CAPACITY_BY[r] ?? 0) * (craft(s.team.seats[r]) - ORDINARY), CAPACITY));
 }

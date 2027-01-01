@@ -15,7 +15,6 @@ import {
   renewal,
   retire,
   salePay,
-  standing,
   served,
   unvested,
   type Contract,
@@ -28,6 +27,7 @@ import { rivalSpec } from '../../../game/rivals';
 import { shortOf } from '../../../game/units';
 import { Logo, brandOf } from '../brand';
 import { Icon, Row } from '../components/bits';
+import { Became, Me } from './Me';
 import { WARN_BAR, boardLine, probationText } from '../../../game/board';
 import { GoalTable, Meter, Points } from '../components/BoardBits';
 
@@ -194,15 +194,28 @@ function Resume({ session }: { session: Session }) {
   );
 }
 
-/** Your contract and career so far, from the briefing. */
-export function CareerPage({ session, onBack }: { session: Session; onBack: () => void }) {
+export type CareerPart = 'you' | 'board';
+/** You and your career so far on one side, your board and contract on the other. From the briefing. */
+export function CareerPage({ session, part: first = 'you', onBack }: { session: Session; part?: CareerPart; onBack: () => void }) {
+  const [part, setPart] = useState<CareerPart>(session.ceoFile ? first : 'board');
   const s = session;
   const c = s.career!;
   const board = boardView(s)!;
   const r = careerReturn(s);
-  const name = standing(s);
   const elapsed = c.before + s.quarter;
   const last = s.board!.log.at(-1);
+  const history = (
+    <>
+      <h2>Your career so far</h2>
+      <Resume session={s} />
+      {r.quarters >= 4 ? (
+        <>
+          <h2>What $100 has become</h2>
+          <Hundred you={100 * r.you} peers={100 * r.peers} />
+        </>
+      ) : null}
+    </>
+  );
   return (
     <>
       <header className="backbar">
@@ -213,6 +226,23 @@ export function CareerPage({ session, onBack }: { session: Session; onBack: () =
           Your career · year {Math.floor(elapsed / 4) + 1} of {CAREER_QUARTERS / 4}
         </div>
       </header>
+      {s.ceoFile ? (
+        <div className="page">
+          <div className="segmented career-parts" role="group" aria-label="What to show">
+            {(['you', 'board'] as const).map((x) => (
+              <button key={x} className="seg" aria-pressed={part === x} onClick={() => setPart(x)} data-testid={`part-${x}`}>
+                {x === 'you' ? 'You' : 'Board and contract'}
+              </button>
+            ))}
+          </div>
+        </div>
+      ) : null}
+      {part === 'you' ? (
+        <div className="page board" data-testid="you-page">
+          <Me session={s} />
+          {history}
+        </div>
+      ) : (
       <div className="page board">
         <h1>{s.quarter === c.contract.from && !s.board!.log.length ? 'You just signed' : boardLine(s.board!)}</h1>
         <p>
@@ -243,19 +273,9 @@ export function CareerPage({ session, onBack }: { session: Session; onBack: () =
           <Terms c={c.contract} />
           <Row label="Paid out before this contract">{money(c.earned)}</Row>
         </div>
-        <h2>Your name with other boards</h2>
-        <p className="small muted" data-testid="standing">
-          {name >= 65 ? 'Any company would talk to you, even one that is winning.' : name >= 45 ? 'Companies that need a change may call at a year-end.' : name >= 30 ? 'Only a company in trouble would call.' : 'Nobody is calling.'} Your name rests on your return over the whole career, your credibility and how your jobs ended.
-        </p>
-        <h2>Your résumé</h2>
-        <Resume session={s} />
-        {r.quarters >= 4 ? (
-          <>
-            <h2>What $100 has become</h2>
-            <Hundred you={100 * r.you} peers={100 * r.peers} />
-          </>
-        ) : null}
+        {s.ceoFile ? null : history}
       </div>
+      )}
     </>
   );
 }
@@ -284,6 +304,7 @@ export function CareerEnd({ session, onReview, onNew }: { session: Session; onRe
         <Hundred you={v.you} peers={v.peers} />
         <h2>Your résumé</h2>
         <Resume session={session} />
+        <Became session={session} />
         <h2>How the score adds up</h2>
         <Points testid="career-points" start={45} startLabel="Every career starts at" lines={v.lines} total={v.score} totalLabel="Your score" />
         <div className="panel">

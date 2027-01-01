@@ -58,6 +58,8 @@ import { averageOf, performance, standingParts } from '../engine/standing';
 import { boardMeets, goalDraft, moveGoals, moveProbation, newBoard, type Ask, type BoardState, type Goal, type GoalId } from './board';
 import { cover, type Coverage } from './analysts';
 import { addedBy } from './added';
+import { levers, streetFor, type Ceo, type CeoFile } from './ceo';
+import { grow } from './lessons';
 import { campCard, closeCampaign, openCampaign, pledgedExit, type CampCard, type CampEvent, type CampPast, type Campaign, type Refusal, type Sale } from './campaign';
 import { dealShift, guideNow, judgeGuide, sayGuide, type GuideResult, type YearGuide, type YearPick } from './yearguide';
 import { delegate, metricValues, quarterForecasts, type QuarterForecast } from './forecasts';
@@ -171,6 +173,8 @@ export interface QuarterLog {
   unitForecasts?: UnitForecast[];
   /** Team orders given this quarter (hires, firings, retention grants, settled clashes). */
   team?: TeamOrders;
+  /** Your skills, perks and reputation as you played it (missing: an ordinary CEO). */
+  ceo?: Ceo;
   /** Each exec's forecast of their number for the quarter, and what happened (the track record). */
   forecasts?: QuarterForecast[];
   /** The team news that moved the stock this quarter, as "What moved the stock" labels it. */
@@ -342,6 +346,9 @@ export interface Session {
   steps?: number;
   /** The one big customer of a small company (customer.ts). */
   customer?: Customer;
+  /** You: skills, perks and labels (ceo.ts), and where they came from. Missing: an ordinary CEO. */
+  ceo?: Ceo;
+  ceoFile?: CeoFile;
 }
 
 /** A company you take over part-way through a career, on your first day. */
@@ -392,6 +399,8 @@ export interface SessionOptions {
   length?: number;
   /** Take over this company instead of the opening one. */
   start?: StartState;
+  /** Who you are. */
+  ceo?: Ceo;
 }
 
 const withBench = (seed: number, team: Team): Team => (team.bench ? team : { ...team, bench: inheritedBench(seed, team) });
@@ -450,6 +459,7 @@ export function newSession(seed: number, forced?: CardState[], opts: SessionOpti
     ...(start ? { start } : {}),
     ...(start?.steps !== undefined ? { steps: start.steps } : {}),
     ...(start?.customer ? { customer: start.customer } : {}),
+    ...(opts.ceo ? { ceo: opts.ceo } : {}),
   };
   s.planDefault = defaultPlan(s.workforce, state, 0, craft(s.team.seats.chro));
   s.plan = s.planDefault;
@@ -464,7 +474,7 @@ export function newSession(seed: number, forced?: CardState[], opts: SessionOpti
 }
 
 /** Day one of this same game, for a replay: the same company, team, bonds and length of job. */
-export const dayOne = (s: Session): Session => newSession(s.seed, s.history[0]!.cards, { bonds: !!s.state.bonds, ...(s.length ? { length: s.length } : {}), ...(s.start ? { start: s.start } : {}) });
+export const dayOne = (s: Session): Session => newSession(s.seed, s.history[0]!.cards, { bonds: !!s.state.bonds, ...(s.length ? { length: s.length } : {}), ...(s.start ? { start: s.start } : {}), ...(s.history[0]!.ceo ? { ceo: s.history[0]!.ceo } : {}) });
 
 /**
  * The cards of a replayed quarter: the logged situations and levers with their logged choices,
@@ -554,6 +564,8 @@ function initiativeNews(s: Session): number {
   return n;
 }
 
+const withYou = <T extends { morale: number }>(s: Session, x: T): T => (levers(s).morale ? { ...x, morale: x.morale + levers(s).morale } : x);
+
 /** Step the workforce for a quarter about to be played and add its effects to the decisions. */
 function applyPeople(s: Session, decisions: Decisions, fx: Fx, wf: Workforce, quarter: number, ctx: { plan?: AnnualPlan; running: number }): QuarterResult {
   const ex = decisions.extras;
@@ -573,7 +585,7 @@ function applyPeople(s: Session, decisions: Decisions, fx: Fx, wf: Workforce, qu
     acquired: ([...(ex?.acquisitions ?? []), ...(ex?.deals ?? [])].reduce((a, x) => a + x.annualRevenue, 0) / 4 - (ex?.exits ?? []).reduce((a, x) => a + (x.route === 'ipo' ? 0 : (s.state.units.find((u) => u.id === x.unitId)?.quarterlyRevenue ?? 0)), 0)) / Math.max(1, s.state.units.reduce((a, u) => a + u.volume * u.priceIndex, 0)),
     initiativesRunning: ctx.running,
     initiativeNews: quarter === s.quarter ? initiativeNews(s) : 0,
-    exec: execEffects(s.team, quarter, s.neutralTeam),
+    exec: withYou(s, execEffects(s.team, quarter, s.neutralTeam)),
   });
   decisions.workforce = people.input;
   const e = (decisions.extras ??= {});
@@ -777,7 +789,7 @@ export function closeQuarter(s: Session, call?: CallLog, played?: Played): Sessi
   const now = reported.result;
   const standing = rivals.length ? standingParts(performance([...pointsNow(now.portfolio.state), now.point], now.balance, s.state.config.taxRate), averageOf(rivals.map((r) => performanceOf(r.state))), STREET) : undefined;
   const street = (day: DayBook, credibility: number) => {
-    return playQuarter(s.state, withDay(decisions, day, credibility), shocks, ENGINE, STREET, { surprise: sector, reported, ...(standing ? { standing } : {}) });
+    return playQuarter(s.state, withDay(decisions, day, credibility), shocks, ENGINE, streetFor(s, STREET), { surprise: sector, reported, ...(standing ? { standing } : {}) });
   };
   let out = street(told.day, told.credibility);
   const day = settle(told.day, [...s.records, out.record].slice(-4), s.quarter);
@@ -892,6 +904,7 @@ export function closeQuarter(s: Session, call?: CallLog, played?: Played): Sessi
         ...(isReviewQuarter(s.quarter) && (s.strategy || strategyNow(s) !== 'mixed') ? { strategy: strategyNow(s) } : {}),
         unitForecasts,
         team: s.teamOrders,
+        ...(s.ceo ? { ceo: s.ceo } : {}),
         ...(hasTeamOrders(s.teamOrders) ? { teamText: ordersText(s) } : {}),
         forecasts,
         ...(execNews ? { execNews } : {}),
@@ -922,7 +935,7 @@ export function closeQuarter(s: Session, call?: CallLog, played?: Played): Sessi
     ...(c.sold ? { sold: c.sold } : {}),
     ...(c.flags ? { flags: { ...closed.flags, ...c.flags } } : {}),
   };
-  return { ...after, board: boardMeets(moveProbation(after), agreed, judged?.result, c), analysts: cover(after) };
+  return { ...after, board: boardMeets(moveProbation(after), agreed, judged?.result, c), analysts: cover(after), ...grow(after) };
 }
 
 /** Standing orders for a unit that has just opened. */
@@ -1026,8 +1039,12 @@ function resolveDue(s: Session, taken = false): { due: CardState[]; notes: Note[
 }
 
 /** After the results: deal the next quarter's cards, or end the tenure. */
-export function startNextQuarter(s: Session, logged?: Pick<QuarterLog, 'cards' | 'offer'>): Session {
+export function startNextQuarter(s: Session, logged?: Pick<QuarterLog, 'cards' | 'offer' | 'ceo'>): Session {
   if (s.phase !== 'results') return s;
+  if (logged) {
+    const { ceo: _ceo, ...rest } = s;
+    s = { ...rest, ...(logged.ceo ? { ceo: logged.ceo } : {}) };
+  }
   if (s.quarter >= lengthOf(s)) return { ...s, phase: 'ended', cards: [] };
   // While a campaign has a card this quarter, other matters wait for the next one.
   const taken = logged ? logged.cards.some((c) => c.camp) : !!s.camp && s.camp.step !== 'watch';
@@ -1196,6 +1213,7 @@ export const LONG_QUARTERS = 12;
 export function forecast(s0: Session, cards: CardState[], opts: { programs?: Initiative[]; each?: (r: QuarterRecord) => void; world?: (q: number) => QuarterShocks; quarters?: number; ahead?: boolean } = {}): Preview {
   const s = withFlex(s0);
   const resolved = resolveCards(s, cards, true);
+  const mine = streetFor(s, STREET);
   let { decisions, people, book } = resolved;
   let markets = resolved.markets.book;
   let strategy = resolved.strategy;
@@ -1226,7 +1244,7 @@ export function forecast(s0: Session, cards: CardState[], opts: { programs?: Ini
   const leverageNow = ttmEbitda(state) > 0 ? netDebt(state) / ttmEbitda(state) : 0;
   const quiet = zeroShocks(state.units.length);
   for (let q = 0; q < span; q++) {
-    const out = playQuarter(state, decisions, opts.world?.(q) ?? quiet, ENGINE, STREET);
+    const out = playQuarter(state, decisions, opts.world?.(q) ?? quiet, ENGINE, mine);
     opts.each?.(out.record);
     used = usedAfter(ahead, flows, out.record.buybackExecuted);
     auth = auth && closeAuth(ahead, flows, out.record.buybackExecuted).auth;
