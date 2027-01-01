@@ -2084,6 +2084,7 @@
   width: 100%;
   min-width: 0;
 }
+.deck .tidy[data-testid^="deal-"] td:first-child,
 .deck .deal-part .tidy td:first-child {
   white-space: normal;
 }

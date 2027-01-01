@@ -1192,7 +1192,7 @@ export function forecast(s0: Session, cards: CardState[], opts: { programs?: Ini
   const run = running(withOrders(s)).length;
   const deals = [...s.deals, ...fx.deals];
   let wf = people.wf;
-  let state = s.state;
+  let state: CompanyState = opts.each ? s.state : { ...s.state, plain: true };
   let eps4 = 0;
   let revenue4 = 0;
   let valueAfterQuarter = 0;

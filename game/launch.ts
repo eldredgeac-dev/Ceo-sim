@@ -146,7 +146,7 @@ export function ventureCase(s: Session, defId: string, how: LaunchHow, m = 1, re
 function forecast(s: Session, defId: string, how: LaunchHow, m: number, program: Initiative | null, at: number | null, stop = Infinity): VentureCase {
   const policy = withPostures(s.policy, bookNow(s));
   const run = (on: boolean) => {
-    let state = s.state;
+    let state: Session['state'] = { ...s.state, plain: true };
     const eps: number[] = [];
     const sales: number[] = [];
     let value = 0;

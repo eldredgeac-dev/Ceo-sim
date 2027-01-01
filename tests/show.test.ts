@@ -7,8 +7,9 @@ import { costView } from '../game/costs';
 import { buildDeck, withDeck } from '../game/deck';
 import { money } from '../game/format';
 import { withLedger } from '../game/ledger';
+import { cfoPick, priceOf, setDealPick } from '../game/mna';
 import { HOMES, RIVAL_SPECS } from '../game/rivals';
-import { startNextQuarter, type Session } from '../game/session';
+import { closeQuarter, startNextQuarter, type Session } from '../game/session';
 
 const sum = (xs: number[]) => xs.reduce((a, x) => a + x, 0);
 /** Nine quarters of a carefully played career. */
@@ -66,11 +67,14 @@ describe('the livelier earnings slides', () => {
   });
 
   it('leads with the deal when you buy a company, and names it with its price', () => {
-    const s = career(21)[4]!;
-    const deal = { quarter: s.records.length - 1, unitId: 'consumer', price: 300, revenue: 200, load: 10, whole: { name: 'Hazel Films', size: 1, price: 300 } };
-    const show = buildDeck({ ...s, deals: [...s.deals, deal as unknown as Session['deals'][number]] }).show!;
+    let s = newCareer(1);
+    while (!s.offer) s = startNextQuarter(closeQuarter(s));
+    // The bid wins, whatever the odds.
+    const offer = { ...s.offer, bidRoll: 0, voteRoll: 0 };
+    const pick = cfoPick(s, offer);
+    const show = withDeck(withLedger(closeQuarter(setDealPick({ ...s, offer }, pick)))).decks!.at(-1)!.show!;
     expect(show.mood).toBe('deal');
-    expect(show.order.slice(0, 2)).toEqual(['cover', 'sales']);
-    expect(show.cover.note).toBe('We bought Hazel Films for $300M');
+    expect(show.order.slice(0, 2)).toEqual(['cover', 'deal']);
+    expect(show.cover.note).toBe(`We bought ${offer.name} for ${money(priceOf(offer, pick.bid))}`);
   });
 });

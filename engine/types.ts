@@ -752,6 +752,8 @@ export interface Bond {
 }
 
 export interface CompanyState {
+  /** A look ahead: skip the notes on why volume moved, which nothing in a forecast reads and no number depends on. Never saved. */
+  plain?: true;
   config: CompanyConfig;
   quarter: number; // number of quarters completed
   regime: MacroRegime;

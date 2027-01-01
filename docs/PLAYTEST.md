@@ -16,7 +16,7 @@ Tick an item when it's merged, with the PR number. Don't delete old entries.
 | 5: simplify and speed up, then STOP | Waiting | | |
 
 Notes for whoever takes over: GitHub refuses tags from a cloud session, so the last column is the commit main was at before each build.
-Balance of buying, building and splitting: `npx tsx bots/units-run.ts 40 <0 to 7>`, one process per number (see the file).
+Balance of buying, building and splitting: `node tools/fast.mjs bots/units-run.ts 40 <0 to 7>`, one process per number (see the file).
 
 His words, unedited:
 

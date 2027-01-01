@@ -1,7 +1,7 @@
 /**
  * Building, buying and splitting units, each played the same way every time, against leaving the company as it is (design doc §7).
  * None should always win, and none should always lose.
- *   npx tsx bots/units-run.ts [careers] [which,which]
+ *   node tools/fast.mjs bots/units-run.ts [careers] [which,which]
  */
 import { ownNo, type DealPick } from '../game/mna';
 import { bidOdds, cfoPick, diligence, overpayOdds, priceOf } from '../game/mna';

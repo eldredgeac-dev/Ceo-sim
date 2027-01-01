@@ -5459,10 +5459,10 @@ button.line-row:focus-visible {
 }
 
 /* Unit names and reasons wrap; the number keeps its line. */
-.exit-read .impact-row > span:first-child {
+.exit-panel .impact-row > span:first-child {
   min-width: 0;
 }
-.exit-read .impact-row > strong {
+.exit-panel .impact-row > strong {
   flex: none;
   max-width: 55%;
   text-align: right;

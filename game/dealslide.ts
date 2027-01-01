@@ -98,7 +98,7 @@ export function dealSlide(s: Session): DealSlide | null {
   };
   const deals = changes.map((c) => {
     const eps = cents(business(c));
-    const what = c.kind === 'buy' ? 'Bought' : c.kind === 'split' ? `${unitDef(c.into!)?.name ?? 'Part of it'} is now a group of its own` : c.kind === 'list' ? 'Part listed' : c.route === 'spin' ? 'Spun off' : 'Sold';
+    const what = c.kind === 'buy' ? 'Bought' : c.kind === 'split' ? `Split off ${unitDef(c.into!)?.name ?? 'part of it'}` : c.kind === 'list' ? 'Part listed' : c.route === 'spin' ? 'Spun off' : 'Sold';
     return { id: `${c.unitId}-${c.quarter}-${c.kind}`, name: nameOf(c), what, sales: Math.abs(c.sales) < 0.5 ? 'same' : moneyDelta(4 * c.sales), eps: epsDelta(eps), tone: tone(eps), x: eps };
   });
 
@@ -134,7 +134,7 @@ export function dealSlide(s: Session): DealSlide | null {
   const eps = [
     row('business', buys.length === changes.length ? 'Profit you bought' : changes.every((c) => c.kind === 'leave') ? 'Profit you gave up' : 'The businesses themselves', sum(deals, (d) => d.x)),
     ...(use ? [row('debt', 'Less debt', perShare(use.debt * loan)), row('shares', 'Fewer shares', year * (use.shares / r.sharesOutstanding)), row('idle', 'Interest on cash not used yet', perShare((use.total - use.debt - use.buyback) * idle))] : []),
-    ...(buys.length ? [row('interest', 'New interest, and cash that no longer earns any', interestOf(buys)), row('stock', 'New shares', -year * (newShares / Math.max(1, r.sharesOutstanding)))] : []),
+    ...(buys.length ? [row('interest', 'Interest: new debt, less cash', interestOf(buys)), row('stock', 'New shares', -year * (newShares / Math.max(1, r.sharesOutstanding)))] : []),
     ...(spins.length ? [row('spin', 'Interest on the debt that left', interestOf(spins))] : []),
     ...(Math.abs(savings) > 0.5 ? [row('savings', savings > 0 ? 'Savings in place so far' : 'Profit that turned out lower', perShare(savings))] : []),
   ].filter((x) => x.id === 'business' || x.value);

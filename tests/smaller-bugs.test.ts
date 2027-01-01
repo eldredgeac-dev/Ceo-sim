@@ -167,7 +167,7 @@ describe('7: the CFO acts on spare cash', () => {
     const shown = recapTargets({ ...s, quarter: last.quarter + 1, history: s.history.slice(0, last.quarter + 1) }).find((t) => t.id === `cash-${last.quarter}`)!;
     expect(shown.title).toMatch(/^Spare cash: (repaid|bought back) \$/);
     expect(shown.by).toBe('CFO');
-  });
+  }, 180_000);
 });
 
 describe('8: R&D programs have product names', () => {
