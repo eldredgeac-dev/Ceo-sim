@@ -432,6 +432,7 @@ export interface Whole {
 
 export type DealOutcome = 'won' | 'lost' | 'votedDown';
 export function dealOutcome(s: Session, o: Offer, p: DealPick): DealOutcome {
+  if (s.dealTold) return s.dealTold;
   if (o.bidRoll >= bidOdds(p, o)) return 'lost';
   const vote = voteOdds(s, o, p);
   return vote !== null && o.voteRoll >= vote ? 'votedDown' : 'won';

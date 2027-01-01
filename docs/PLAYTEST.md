@@ -13,6 +13,10 @@ Tick an item when it's merged, with the PR number. Don't delete old entries.
 - [x] (#PR) Each end market falls and recovers the way its real industry did.
 - [x] (#PR) The research and where it came from: BENCHMARKS.md, "The economy".
 
+Found on the way:
+- [x] (#PR) "Are your decisions paying off?" could count a big deal the board had voted down. A replay has no board, so it held the vote again and sometimes got another answer (3 of 60 games that buy everything). It now uses how the vote really went.
+- [x] (#PR) Investing everywhere and harvesting the last two years beat the next best fixed plan in 61% of games once recessions were milder (limit 60%, 56% before). Harvesting a unit that isn't declining now costs up to half a point more margin: 57%. One tuning round of two.
+
 ## 2027-01-01: bug hunt
 
 His words, unedited:

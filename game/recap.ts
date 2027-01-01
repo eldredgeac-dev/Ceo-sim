@@ -136,7 +136,7 @@ export function playLogged(s: Session, log: QuarterLog, m?: Mutation): Session {
   const kept = usual === 'keep' && s.guide ? s.guide.eps : said?.base;
   const guidePick = !said ? undefined : takeBack || said.pick === usual ? { pick: usual as YearPick, eps: kept!, base: kept! } : said;
   const { dealPick: _pick, cutLeftover: _cut, board: _board, analysts: _analysts, goalAsks: _asks, guidePick: _said, auth: _auth, asks: _mine, authCover: _cover, strategyPick: _strategy, ...rest } = auth;
-  const bid = all || (m && 'dealQuarter' in m && m.dealQuarter === s.quarter) || !log.dealPick ? {} : { dealPick: log.dealPick };
+  const bid = all || (m && 'dealQuarter' in m && m.dealQuarter === s.quarter) || !log.dealPick ? {} : { dealPick: log.dealPick, ...(log.dealOutcome ? { dealTold: log.dealOutcome } : {}) };
   const bets = all || (m && 'betQuarter' in m && m.betQuarter === s.quarter) ? s.betsDefault : (log.bets ?? s.bets);
   const noStrategy = all || (m && 'strategyFrom' in m && s.quarter >= m.strategyFrom && s.quarter < (m.to ?? Infinity));
   const strategyPick = isReviewQuarter(s.quarter) ? { strategyPick: noStrategy ? ('mixed' as const) : (log.strategy ?? ('mixed' as const)) } : {};
