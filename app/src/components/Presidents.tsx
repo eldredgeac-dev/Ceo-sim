@@ -1,4 +1,5 @@
 import type { Session } from '../../../game/session';
+import { industryOf } from '../../../game/industries';
 import type { Posture } from '../../../game/bu';
 import { useMemo, useState } from 'react';
 import { RETENTION_YEARS, ROLES, ROLE_INFO, SEVERANCE_YEARS, payOf, shownOvr, shownSkill, type Role, type TeamOrders } from '../../../game/execs';
@@ -180,7 +181,7 @@ export function HirePresident({ session, unitId, onBack, onPick }: { session: Se
           const [growth, margin] = [tenth(x.trend - base.trend), tenth(x.margin - base.margin)];
           return (
             <div className={`panel exec-card candidate${on ? ' picked' : ''}`} key={c.id} data-testid="president-candidate">
-              <LeaderHead s={s} e={c} sub={employer(c.from)} at={c.from === 'bench' ? s.quarter : c.since} />
+              <LeaderHead s={s} e={c} sub={employer(c.from, industryOf(unitId)?.name)} at={c.from === 'bench' ? s.quarter : c.since} />
               <Skills s={s} e={c} at={c.from === 'bench' ? s.quarter : c.since} />
               <TraitChips traits={c.traits} />
               <div className="small">

@@ -3,6 +3,7 @@
  * All invented. A business described here can be bought and kept as a unit: its own growth, costs, end markets and products.
  */
 import { industrialCompany as COMPANY } from './industrial';
+import { NEW_LARGE, NEW_MID, type IndustryId } from './industries';
 import type { MarketId } from './markets';
 import type { Glyph, Shelf } from './products';
 import type { BusinessUnitConfig } from '../engine/types';
@@ -19,6 +20,8 @@ export interface Target {
   unit: BusinessUnitConfig;
   mix: Mix;
   shelf: Shelf;
+  /** An industry you don't know (data/industries.ts). */
+  industry?: IndustryId;
 }
 
 type P = [name: string, what: string, glyph: Glyph];
@@ -70,4 +73,4 @@ export const SPLITS: SplitPlan[] = [
 ];
 
 /** Every business described here, by its id. */
-export const TARGET_BY_ID: Record<string, Target> = Object.fromEntries([...MID, ...LARGE].map((t) => [t.unit.id, t]));
+export const TARGET_BY_ID: Record<string, Target> = Object.fromEntries([...MID, ...LARGE, ...NEW_MID, ...NEW_LARGE].map((t) => [t.unit.id, t]));

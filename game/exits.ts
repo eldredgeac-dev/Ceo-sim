@@ -4,6 +4,7 @@
  * a slice of it and keep control. Whatever leaves, some of its overhead stays behind unless you cut it.
  */
 import { SPLITS, TARGET_BY_ID, type SplitPlan } from '../data/targets';
+import { stepsTo } from './industries';
 import { kinOf, noRoom, unitDef } from './units';
 import { clamp, netDebt, ttmEbitda } from '../engine/metrics';
 import { youngValue, conglomerateDiscount } from '../engine/street';
@@ -200,7 +201,7 @@ export function spinCase(s: Session, unitId: string): SpinCase {
   const alike = others.some((b) => kinOf(b.id) === kinOf(unitId)) ? 1 : target ? target.fit : 0.6;
   const here = Object.keys(s.markets.mix[unitId] ?? {});
   const shared = others.some((b) => here.some((m) => ((s.markets.mix[b.id] ?? {}) as Record<string, number>)[m]! > 0.1 && ((s.markets.mix[unitId] ?? {}) as Record<string, number>)[m]! > 0.1));
-  const poor = alike < 0.65 && !shared;
+  const poor = (alike < 0.65 && !shared) || stepsTo(s.state, unitId) >= 2;
   const spend = (b: { id: string }) => {
     const u = s.state.config.units.find((x) => x.id === b.id)!;
     return u.capexRatio + u.rdRatio;

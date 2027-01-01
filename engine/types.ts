@@ -39,6 +39,8 @@ export interface BusinessUnitConfig {
   joined?: { quarter: number; how: 'bought' | 'split' };
   /** The unit it came from, or the one it has most in common with: whose news and rivals it shares. */
   kin?: string;
+  /** Turns of EBITDA its own industry trades at, over (or under) an ordinary industrial's. */
+  peers?: number;
   /** A change of strength still to come (or past): from quarter `at`, growth moves by `by` a year over the next six quarters. */
   turns?: { at: number; by: number }[];
   /** How much of a weak margin a turnaround can win back (missing: an ordinary share). */
@@ -773,6 +775,8 @@ export interface CompanyState {
   initialPrice: number;
   /** Overhead left behind by businesses sold or spun off ($M a year), until it is cut. */
   stranded?: number;
+  /** What the Street takes off the company for doing a bit of everything, as a share of its value (0.05 = 5%). */
+  sprawl?: number;
   /** A unit with part of its stock sold to the public. */
   minority?: { unitId: string; share: number };
   /** Everything bought, left, listed or split so far, oldest first (restate.ts). */
@@ -1040,6 +1044,8 @@ export interface DecisionExtras {
   splits?: SplitOrder[];
   /** Announced new businesses still in development: what they would be worth to the Street at full credibility ($M). */
   ventures?: number;
+  /** The Street's discount for doing a bit of everything, from now on. */
+  sprawl?: number;
   /** Overhead left behind by earlier exits that is cut now ($M a year). */
   strandedCut?: number;
   /** Savings from deals still to come ($M a year). */

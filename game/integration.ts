@@ -8,6 +8,7 @@ import { craft } from './skills';
 import { add, later, morale, shock, talent, type Fx } from './fx';
 import { ROLES, ROLE_INFO, type Role } from './execs';
 import type { CardState, Session } from './session';
+import { STRANGER_ATTENTION, runIndustries, strangers } from './industries';
 import { extraUnits } from './units';
 import type { Whole } from './mna';
 
@@ -55,7 +56,7 @@ export const loadAt = (deals: Deal[], quarter: number) => deals.reduce((a, d) =>
 
 /** What this team can carry: the COO runs integration, the CHRO keeps the people, the CFO leads the deals. */
 export function capacity(s: Pick<Session, 'team' | 'neutralTeam' | 'state'>): number {
-  const taken = UNIT_ATTENTION * extraUnits(s.state);
+  const taken = UNIT_ATTENTION * extraUnits(s.state) + STRANGER_ATTENTION * strangers(s.state).length;
   if (s.neutralTeam) return CAPACITY - taken;
   return Math.round(-taken + ROLES.reduce((a, r) => a + (CAPACITY_BY[r] ?? 0) * (craft(s.team.seats[r]) - ORDINARY), CAPACITY));
 }
@@ -96,6 +97,7 @@ export function integrationDrag(fx: Fx): void {
   const over = overNow(fx);
   const s = fx.s;
   const company = s.state.units.reduce((a, u) => a + 4 * u.quarterlyRevenue, 0);
+  runIndustries(fx);
   const extra = extraUnits(s.state);
   if (extra) add(fx, 'opex', (UNIT_OVERHEAD * company * extra) / 4);
   if (over <= 0) return;

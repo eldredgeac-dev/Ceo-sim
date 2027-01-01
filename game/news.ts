@@ -288,7 +288,7 @@ export function briefingNews(s: Session): NewsLine[] {
   if (log?.offer && log.dealPick) {
     const price = money(priceOf(log.offer, log.dealPick.bid));
     if (log.dealOutcome === 'won') push(0.4, { tag: 'Deals', text: `${log.offer.name} is yours for ${price}. The savings arrive over the next ${SYNERGY_QUARTERS} quarters.`, tone: 'good' });
-    else push(0.4, { tag: 'Deals', text: log.dealOutcome === 'lost' ? `${log.offer.name} turned down your ${price} bid${log.offer.size === 'tuckIn' ? ' and went elsewhere' : ''}.` : `Your holders voted down the ${log.offer.name} deal. You still pay the bankers.`, tone: 'bad' });
+    else push(0.4, { tag: 'Deals', text: log.dealOutcome === 'lost' ? `${log.offer.name} turned down your ${price} bid${log.offer.size === 'tuckIn' ? ' and went elsewhere' : ''}.` : `Your ${log.offer.size === 'transform' ? 'holders' : 'board'} voted down the ${log.offer.name} deal. You still pay the bankers.`, tone: 'bad' });
   }
   for (const e of exitLines(s).filter((x) => x.quarter === s.quarter - 1)) push(0.4, { tag: 'Deals', text: `${e.text}.`, tone: 'neutral' });
   // Before the first report, the debt you took over with.

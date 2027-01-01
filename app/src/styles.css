@@ -2884,6 +2884,8 @@ tr.is-init td:first-child {
   text-align: left;
   vertical-align: top;
   white-space: normal;
+  padding-left: 0;
+  padding-right: 10px;
 }
 .exit-pair {
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -5466,4 +5468,43 @@ button.line-row:focus-visible {
   flex: none;
   max-width: 55%;
   text-align: right;
+}
+
+/* ---------- New industries (build 4B) ---------- */
+.far {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+  font-size: 13px;
+  font-weight: 600;
+}
+.far-steps {
+  display: inline-flex;
+  gap: 3px;
+}
+.far-steps i {
+  width: 12px;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--row);
+}
+.far-steps i.on {
+  background: var(--brand);
+}
+.new-industry {
+  margin: 12px 0;
+}
+.new-industry p {
+  margin: 8px 0;
+}
+.new-industry .impact-row > strong {
+  text-align: right;
+  max-width: 60%;
+}
+.plain {
+  font-weight: 500;
+}
+.industry-note {
+  margin: 8px 0;
 }

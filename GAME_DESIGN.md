@@ -391,8 +391,8 @@ quarter, the same quarter last year, or tenure to date (the quarter before you t
 
 ### 5.3 R&D into new units (as built, M6)
 
-**New ventures** on the Strategy screen: pay R&D to invent a business you don't have yet. Six ideas in `data/ventures.ts`; each game
-offers three at a time, in its own order. A venture takes a management slot, and only one runs at a time.
+**New ventures** on the Strategy screen: pay R&D to invent a business you don't have yet. Six ideas in `data/ventures.ts` and six from new industries (§7.5); each game
+offers two of the first and one of the second at a time, in its own order. A venture takes a management slot, and only one runs at a time.
 
 - **The bet.** Five or six quarters of development at $26–44M a quarter (at today's size), with a trial halfway. The odds start from the
   idea (50–70% with an ordinary CTO), plus or minus 1.3 points for each point the CTO rates above or below 60, plus or
@@ -434,8 +434,8 @@ offers three at a time, in its own order. A venture takes a management slot, and
 
 ### 5.4 Priority markets (as built)
 
-Your units sell into eleven end markets (`data/markets.ts`, `game/markets.ts`): data centers, aerospace & defense, semiconductors, automotive
-electrification, energy & grid, industrial automation, worker safety, general industrial, consumer & home, construction & roofing.
+Your units sell into fourteen end markets (`data/markets.ts`, `game/markets.ts`): data centers, aerospace & defense, semiconductors, automotive
+electrification, energy & grid, industrial automation, worker safety, general industrial, consumer & home, construction & roofing, healthcare, and for the new industries software, power prices and lending.
 
 - **Each has its own growth**: a usual rate, a cycle tied to the economy, noise and the odd shock with a headline. Construction and consumer
   feel interest rates. Aerospace runs its own seven-year cycle. Chips and data centers boom and swing the most. A unit grows with the markets it
@@ -603,6 +603,41 @@ Stranded costs remain after a divestiture unless you cut G&A to match.
   The halves add up to the old unit and then grow half a point faster each, for the focus. Either can be sold or spun off at a later review.
 - **Does it belong outside?** Selling or spinning off shows three tests with a yes or no: worth more apart, a poor fit, and needing different money.
 - The last unit can't leave, and only one can be part-listed at a time. A unit that left takes its people and programs along.
+
+### 7.5 New industries (build 4B, `data/industries.ts`, `game/industries.ts`)
+Six industries an industrial company doesn't know. Each has a mid-size and a large company to buy and one idea for the labs to build, all invented.
+They come inside choices you already have (a company for sale, an idea in the labs, the yearly unit review), so there are no new decisions.
+
+| Industry | Steps away | How it plays | Turns, against an ordinary industrial |
+|---|---|---|---|
+| Aerospace systems | 1 | A big contract is won or lost every two years | +1 |
+| Healthcare | 2 | Ignores recessions; a regulator's verdict every six quarters | +2 |
+| Software | 3 | Best margins; copied by rivals; loses customers in any year it isn't on Invest | +4 |
+| Cloud & data | 3 | Fastest growth, heavy plants, price wars | +5 |
+| Energy | 2 | Margin follows the price of power | −1.5 |
+| Finance arm | 2 | Steady until a recession turns loans bad, worse if you were on Invest | −2.5 |
+
+- **Distance.** Three steps at most. Each thing you own that helps takes one off (electronics for aerospace, a cloud for software). Shown as three bars with the reason.
+- **Further is riskier.** Each step widens every due-diligence range, the gap between what you were told and what you get, and how an idea's market turns out. Each
+  purchase or launch also has a hidden turn in its growth, up to ±5 points a year at three steps, with a longer tail on the good side. You hear about it a year in.
+- **Someone who knows the trade.** A bought company's own people, or a hire from outside. Your own people take three years to learn it: until then customers drift away and contracts go worse.
+- **Related units help each other** for two years after they meet: share and margin for both, by size. **Unrelated ones** (two steps or more) each take 8 points of the team's capacity and 0.08% of company sales a year.
+- **Each is valued against its own industry**, outside the usual limit on how far a unit can sit from the company.
+- **The sprawl discount.** 1.6% of value for each step beyond the first industry you know, 13% at most, growing over about a year. Beating your rivals on growth, margins and returns
+  takes it away. It is also a weak spot that draws an activist who wants a break-up.
+- **The board.** A mid-size purchase two or more steps away needs its yes (a no costs the bankers' fees); starting an idea there needs 40 (two steps) or 45 (three steps) board confidence. Large deals still go to the holders.
+- **Balance:** `bots/units-run.ts`, one ten-year job each in the same 24 games, points a year over the rivals (middle game; worst tenth to best tenth). One tuning round used.
+
+| How it plays | Average | Middle | Worst to best tenth | Beats leaving the company alone |
+|---|---|---|---|---|
+| Leave it as it is | +5.5 | +7.1 | 0 to +11.8 | |
+| Focused: buys close fits only, at a fair price | +5.4 | +6.5 | −4.0 to +11.8 | 29% |
+| Spread out: buys every business from a new industry | +4.5 | +4.7 | −4.6 to +11.0 | 38% |
+| Spread out, but only at a fair price | +5.5 | +6.8 | 0 to +10.6 | 21% |
+| Builds into every new industry | +4.1 | +6.3 | −5.0 to +12.9 | 38% |
+| Builds into one only at 45% odds or better | +4.9 | +7.6 | −6.3 to +12.9 | 46% |
+
+  So focused and spread-out companies both win most games. Spreading out costs about a point a year when done without thinking, and has the best top tenth.
 
 ## 8. CEO skills (carry across your career)
 

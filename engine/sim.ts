@@ -44,6 +44,7 @@ import { creditMove,
   preCallView,
   shade,
   smoothBaseMultiple,
+  peersOf,
   sumOfParts,
   surpriseReaction,
   updateCredibility,
@@ -187,7 +188,7 @@ export function createCompany(
   const lev = netDebtToEbitda(config.debt, config.cash, ttm);
   // The Street starts from each unit's long-run growth (its lifecycle), as it does for the company.
   const parts0 = config.units.map((uc) => ({ id: uc.id, growth: uc.matureGrowth + uc.lifecycleGrowthPremium, margin: 0, weight: 0, spread: 0 }));
-  const sotp = sumOfParts(parts0, state.trailing, sp);
+  const sotp = sumOfParts(parts0, state.trailing, sp, {}, 0.6, peersOf(config));
   state.street.parts = sotp.parts;
   const valuation0: ValuationInputs = {
       regime: startRegime,
@@ -283,7 +284,7 @@ export function portfolioSteps(state: CompanyState, base: CompanyState, decision
   if (!deals && !exits) return [];
   const v0 = state.street.valuation;
   const last = (s: CompanyState) => s.trailing.at(-1)!.adjEbitda;
-  const mix = (s: CompanyState) => sumOfParts(s.street.parts, s.trailing, sp).mix;
+  const mix = (s: CompanyState) => sumOfParts(s.street.parts, s.trailing, sp, {}, 0.6, peersOf(s.config)).mix;
   const earns = {
     ttmEbitda: v0.ttmEbitda + ttmEbitda(base) - ttmEbitda(state),
     lastQuarterEbitda: v0.lastQuarterEbitda + last(base) - last(state),
@@ -386,7 +387,7 @@ export function playQuarter(
   ].slice(-8);
   // How good is the EPS growth, and which units earn the EBITDA?
   const quality = epsQuality(restatePoint(trailing[trailing.length - 5]!.point, state.quarter - 4, state.changes), r.point, sp);
-  const { parts, mix } = sumOfParts(state.street.parts, trailing, sp, decisions.extras?.outlook, state.street.credibility);
+  const { parts, mix } = sumOfParts(state.street.parts, trailing, sp, decisions.extras?.outlook, state.street.credibility, peersOf(state.config));
   const { expected, pipelineCredit } = expectedGrowth(
     state.street.expectedGrowth,
     trailing,

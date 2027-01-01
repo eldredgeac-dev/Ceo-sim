@@ -23,6 +23,8 @@ import { lengthOf } from './length';
 import { ENGINE, STREET, TENURE_QUARTERS, forecast, resolveCards, type Session } from './session';
 import { unitShort } from './events';
 import { LARGE, MID, TARGET_BY_ID } from '../data/targets';
+import { NEW_LARGE, NEW_MID } from '../data/industries';
+import { industryOf, stepsTo, withFate, type Steps } from './industries';
 import { EASY_UNITS, extraUnits, kinOf, noRoom, unitDef } from './units';
 import { PRESSURE_SETTLED, mainRival } from './rivals';
 
@@ -150,6 +152,19 @@ export function unitTurns(s: Session, unitId: string): number {
   const st = s.state.street;
   return Math.max(6, st.evMultiple + (st.parts.find((p) => p.id === unitId)?.spread ?? 0) - st.valuation.mix);
 }
+/** How often a business for sale comes from an industry you don't know. */
+const ELSEWHERE_ODDS = 0.45;
+/** What the Street would pay for a dollar of EBITDA in the business for sale, once it is yours: your own unit's turns, or its industry's. */
+export function offerTurns(s: Session, o: Pick<Offer, 'unitId' | 'own' | 'margin'>): number {
+  const t = o.own ? TARGET_BY_ID[o.own] : undefined;
+  if (!t?.industry) return unitTurns(s, o.unitId);
+  const st = s.state.street;
+  const growth = st.parts.reduce((a, p) => a + p.growth * p.weight, 0);
+  const own = STREET.partsGrowthSlope * (t.unit.matureGrowth - growth) + STREET.partsMarginSlope * (o.margin - STREET.partsReferenceMargin);
+  return Math.max(5, st.evMultiple - st.valuation.mix + clamp(own, -STREET.partsMaxSpread, STREET.partsMaxSpread) + (t.unit.peers ?? 0));
+}
+/** How many steps the business for sale is from what you know. */
+export const offerSteps = (s: Session, o: Pick<Offer, 'own'>): Steps => stepsTo(s.state, o.own);
 export const marketCap = (s: Session) => s.state.street.price * s.state.sharesOutstanding;
 
 /** A business trades at this share of what the Street would pay for it inside your company: it is smaller, and harder to sell. */
@@ -168,7 +183,9 @@ export function offerFor(s: Session): Offer | undefined {
   let x = rng.next() * total;
   const u = held.find((h) => (x -= h.quarterlyRevenue) <= 0) ?? held[0]!;
   const kin = kinOf(u.id);
-  const big = (size === 'transform' ? LARGE : MID).filter((t) => t.kin === kin);
+  // One from an industry you don't know, now and then. Kept apart from the other draws, so those stay as they were.
+  const strange = size !== 'tuckIn' && uniformOf(`${s.seed}|elsewhere|${s.quarter}`) < ELSEWHERE_ODDS;
+  const big = strange ? (size === 'transform' ? NEW_LARGE : NEW_MID).filter((t) => !s.state.units.some((x) => x.id === t.unit.id)) : (size === 'transform' ? LARGE : MID).filter((t) => t.kin === kin);
   const list: Maker[] = size === 'tuckIn' ? SMALL[kin]! : big.map((t) => [t.name, t.makes]);
   const used = new Set([...s.deals.flatMap((d) => (d.whole ? [d.whole.name] : [])), ...s.history.flatMap((h) => (h.offer ? [h.offer.name] : []))]);
   const fresh = list.filter(([n]) => !used.has(n));
@@ -178,8 +195,10 @@ export function offerFor(s: Session): Offer | undefined {
   // How much faster it grows than the unit it would join.
   const ahead = t ? t.unit.matureGrowth - unitDef(kin)!.matureGrowth : 0;
   const share = size === 'tuckIn' ? lerp(0.005, 0.017, rng.next()) : size === 'midSize' ? lerp(0.03, 0.12, rng.next()) : lerp(0.17, 0.32, rng.next());
-  const turns = unitTurns(s, u.id);
-  const margin = round(clamp(unitMargin(s.state, u.id) - 0.015 + 0.03 * rng.normal(), 0.09, 0.27), 0.005);
+  const far = t?.industry ? stepsTo(s.state, t.unit.id) : 0;
+  const usual = t?.industry ? t.unit.grossMargin - t.unit.sgaRatio - t.unit.rdRatio - s.state.config.corporateCostRatio : unitMargin(s.state, u.id) - 0.015;
+  const margin = round(clamp(usual + 0.03 * rng.normal(), 0.09, t?.industry ? 0.42 : 0.27), 0.005);
+  const turns = t?.industry ? offerTurns(s, { unitId: u.id, own: t.unit.id, margin }) : unitTurns(s, u.id);
   const premium = clamp(0.36 + 0.15 * rng.normal(), 0.08, 0.75);
   const ebitda = (share * marketCap(s)) / (ALONE * turns * (1 + premium));
   const step = size === 'tuckIn' ? 5 : 50;
@@ -188,7 +207,8 @@ export function offerFor(s: Session): Offer | undefined {
   const ask = Math.max(step, round(ALONE * turns * lasting(revenue, margin) * (1 + premium), step));
   // Costs that go away together: purchasing, plants, head office. As a share of its sales.
   const synergy = revenue * clamp(0.045 + 0.02 * rng.normal(), 0.005, 0.1);
-  const gap = earns * clamp(-0.05 + 0.09 * rng.normal(), -0.3, 0.15);
+  // The further from home, the less anyone here can tell what they are buying.
+  const gap = earns * clamp(-0.05 + 0.09 * (1 + 0.4 * far) * rng.normal(), -0.3 - 0.06 * far, 0.15 + 0.08 * far);
   const buried = rng.next() < 0.35;
   const hidden = buried ? ask * lerp(0.05, 0.2, rng.next()) : 0;
   return {
@@ -199,7 +219,7 @@ export function offerFor(s: Session): Offer | undefined {
     makes,
     revenue,
     margin,
-    growth: round(clamp(0.02 * rng.normal() + ahead, -0.05, 0.05), 0.005),
+    growth: round(t?.industry ? ahead + clamp(0.02 * rng.normal(), -0.04, 0.04) : clamp(0.02 * rng.normal() + ahead, -0.05, 0.05), 0.005),
     ask,
     premium,
     rivalId: mainRival(s.rivals, kin, rng).id,
@@ -249,11 +269,13 @@ export function diligence(s: Session, offer: Offer, own?: boolean): Diligence {
   const o = asPlanned(offer, own);
   const cfo = seat(s, 'cfo');
   const gc = seat(s, 'gc');
-  const turns = unitTurns(s, o.unitId);
+  const turns = offerTurns(s, o);
   const z = (m: string, id: string) => clamp(normalOf(`${s.seed}|deal|${o.quarter}|${id}|${m}`), -1.8, 1.8);
   const step = o.size === 'tuckIn' ? 5 : 10;
   const lean = (hasTrait(cfo, 'empireBuilder') || hasTrait(cfo, 'visionary') ? 0.05 : 0) - (hasTrait(cfo, 'riskAverse') ? 0.05 : 0);
-  const k = skillOf(cfo);
+  // Nobody here has run one: every guess about a new industry is wider.
+  const far = offerSteps(s, o);
+  const k = skillOf(cfo) * (1 + 0.3 * far);
   const range = (truth: number, sd: number, noise: number, tick: number): Span => {
     const c = truth * (1 + sd * noise);
     const half = 1.3 * sd * Math.abs(truth);
@@ -288,9 +310,15 @@ export const bidOdds = (p: DealPick, o?: Pick<Offer, 'contested'>) => clamp(BIDS
 
 /** Odds that holders and the board approve a deal this big: they follow a chief executive they trust, and dislike a lot of new stock. */
 export function voteOdds(s: Session, o: Offer, p: DealPick): number | null {
-  if (o.size !== 'transform') return null;
+  const far = offerSteps(s, o);
+  // Your board decides on a smaller one only when it takes you a long way from home.
+  if (o.size !== 'transform') {
+    if (far < 2) return null;
+    const trust = s.board ? (s.board.confidence - 55) / 100 : s.state.street.credibility - 0.55;
+    return clamp(0.86 + 0.8 * trust - 0.35 * (overpayOdds(diligence(s, o, p.own), priceOf(o, p.bid)) - 0.5) - 0.05 * (far - 2), 0.1, 0.97);
+  }
   const over = overpayOdds(diligence(s, o, p.own), priceOf(o, p.bid));
-  return clamp(0.5 + 0.75 * (s.state.street.credibility - 0.5) - 0.25 * p.stock - 0.3 * (over - 0.5), 0.1, 0.95);
+  return clamp(0.5 + 0.75 * (s.state.street.credibility - 0.5) - 0.25 * p.stock - 0.3 * (over - 0.5) - 0.04 * far, 0.1, 0.95);
 }
 
 /** The discount new shares go out at: small when the Street trusts you and the stock is strong, bigger when it doesn't or it is weak. */
@@ -353,7 +381,7 @@ export function dealOrder(s: Session, o: Offer, p: DealPick): DealOrder {
   const t = p.own && o.own ? TARGET_BY_ID[o.own] : undefined;
   // Kept apart, its own description already says how fast such a business grows.
   const usual = t ? t.unit.matureGrowth - unitDef(t.kin)!.matureGrowth : 0;
-  const order: DealOrder = { unitId: t ? t.unit.id : o.unitId, name: o.name, ...(t ? { unit: t.unit } : {}), annualRevenue: o.revenue, margin: o.margin, growth: o.growth - usual, cash: price * p.cash, debt, stock, shares: stock / (s.state.street.price * (1 - stockDiscount(s))) };
+  const order: DealOrder = { unitId: t ? t.unit.id : o.unitId, name: o.name, ...(t ? { unit: withFate(t.unit, s.seed, t.industry ? offerSteps(s, o) : 0, s.quarter) } : {}), annualRevenue: o.revenue, margin: o.margin, growth: o.growth - usual, cash: price * p.cash, debt, stock, shares: stock / (s.state.street.price * (1 - stockDiscount(s))) };
   if (debtKind(o) === 'bond' && debt > 0) order.bond = { rate: debtRate(s, o, order), quarters: 40 };
   return order;
 }
@@ -415,7 +443,9 @@ export function applyDeal(fx: Fx): void {
   const outcome = fx.preview ? 'won' : dealOutcome(s, o, p);
   if (outcome !== 'won') {
     dealCharge(fx, 'deal', FEES_LOST * price);
-    if (outcome === 'votedDown') {
+    if (outcome === 'votedDown' && o.size !== 'transform') {
+      // Settled behind closed doors: only the fees are lost.
+    } else if (outcome === 'votedDown') {
       add(fx, 'credibility', -0.02);
       fx.trust.push({ name: `Holders voted down ${o.name}`, v: -0.02 });
     } else lose();
@@ -436,7 +466,7 @@ export function applyDeal(fx: Fx): void {
     price,
     revenue: o.revenue,
     load,
-    whole: { name: o.name, size: o.size, price: price * (1 - p.earnout) + deferred, ebitda: o.revenue * o.margin, announced, synergy: planned.truth.synergy, gap: planned.truth.gap, hidden: o.truth.hidden, turns: unitTurns(s, o.unitId), got: 0, ...(order.unit ? { own: true as const } : {}) },
+    whole: { name: o.name, size: o.size, price: price * (1 - p.earnout) + deferred, ebitda: o.revenue * o.margin, announced, synergy: planned.truth.synergy, gap: planned.truth.gap, hidden: o.truth.hidden, turns: offerTurns(s, o), got: 0, ...(order.unit ? { own: true as const } : {}) },
   });
   dealCharge(fx, 'deal', FEES * price);
   if (o.size !== 'tuckIn') morale(fx, (o.size === 'transform' ? -3 : -1) * (order.unit ? 0.5 : 1));
@@ -560,7 +590,7 @@ function seen(s: Session, o: Offer, own?: boolean): Offer {
   // What the plan for it changes is in their guess already: `seen` is read through `asPlanned` again when it is applied.
   const back = own && o.own ? OWN_SAVINGS : (o.fit ?? 1);
   const loss = own && o.own ? 0 : MISFIT_LOSS * (1 - (o.fit ?? 1)) * o.revenue * o.margin;
-  return { ...o, truth: { synergy: mid(d.savings) / back, gap: mid(d.alone) / unitTurns(s, o.unitId) - o.revenue * o.margin + loss, hidden: d.found ? mid(d.hidden) : 0 } };
+  return { ...o, truth: { synergy: mid(d.savings) / back, gap: mid(d.alone) / offerTurns(s, o) - o.revenue * o.margin + loss, hidden: d.found ? mid(d.hidden) : 0 } };
 }
 
 // ------------------------------------------------------------------ words
@@ -569,16 +599,16 @@ function seen(s: Session, o: Offer, own?: boolean): Offer {
 export function assetWords(o: Offer, r: Pick<DealRead, 'street'>, cap: number): string {
   const good = o.growth >= 0.01 ? 'Growing business' : o.growth <= -0.01 ? 'Slow business' : 'Solid business';
   const rel = r.street.deal / Math.max(0.001, o.ask / cap);
-  return `${good}, ${rel > 0.02 ? 'and a good price from outside' : rel > -0.02 ? 'and a fair price from outside' : rel > -0.12 ? 'but a bit dear' : 'but far too dear'}`;
+  return `${good}, ${rel > 0.02 ? 'and it looks cheap to people who haven’t seen your team’s numbers' : rel > -0.02 ? 'and the price looks fair to people who haven’t seen your team’s numbers' : rel > -0.12 ? 'but a bit dear' : 'but far too dear'}`;
 }
 /** The Street on the payment: "Adds to EPS, but levered." */
 export function paymentWords(r: DealRead): string {
-  const eps = r.eps4 > 0.005 ? 'Adds to EPS' : r.eps4 < -0.005 ? 'Cuts EPS at first' : 'No change to EPS';
+  const eps = r.eps4 > 0.005 ? 'Adds to EPS' : r.eps4 < -0.005 ? r.epsY3 < -0.005 ? 'Cuts EPS' : 'Cuts EPS at first' : 'No change to EPS';
   const parts: string[] = [];
   if (r.rating.after !== r.rating.before) parts.push(`rating falls to ${r.rating.after}`);
   else if (r.leverage.after > 2.5) parts.push(`debt is high at ${multiple(r.leverage.after)}`);
   if (r.dilution > 0.005) parts.push(`${pct(r.dilution, 1)} more shares`);
-  return parts.length ? `${eps}, but ${parts.join(' and ')}` : `${eps}, on a sound balance sheet`;
+  return parts.length ? r.eps4 < -0.005 ? `${eps}: ${parts.join(' and ')}` : `${eps}, but ${parts.join(' and ')}` : `${eps}, on a sound balance sheet`;
 }
 
 /** What each exec says about this deal, in a line. */
@@ -596,7 +626,9 @@ export function dealVoices(s: Session, o: Offer, r: DealRead, own?: boolean): { 
     over > 0.05
       ? `My people are full. Add this now and we lose savings on everything we’re folding in.`
       : own
-        ? `Leave it alone and it mostly runs itself. But it’s one more unit to watch${extraUnits(s.state) + 1 > 0 && s.state.units.filter((u) => !u.gone).length >= EASY_UNITS ? ', and we already run as many as we easily can' : ''}.`
+        ? industryOf(o.own)
+          ? `None of us has ever run one. Keep their people, or we’ll be guessing.`
+          : `Leave it alone and it mostly runs itself. But it’s one more unit to watch${extraUnits(s.state) + 1 > 0 && s.state.units.filter((u) => !u.gone).length >= EASY_UNITS ? ', and we already run as many as we easily can' : ''}.`
         : (o.fit ?? 1) < 0.65
           ? `It isn’t our business. Push it into ${unit} and we’ll lose customers and good people.`
           : r.load > 70

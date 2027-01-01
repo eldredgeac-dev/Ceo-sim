@@ -4,6 +4,7 @@
  * Nothing here may load initiatives.ts, which builds its list from this file.
  */
 import { craft } from './skills';
+import { TARGET_BY_ID } from '../data/targets';
 import { ventureIdeas, type VentureIdea } from '../data/ventures';
 import { defaultStreetParams as STREET } from '../data/industrial';
 import { clamp } from '../engine/metrics';
@@ -11,6 +12,8 @@ import { coreUnits } from '../engine/portfolio';
 import { Rng } from '../engine/rng';
 import { add } from './fx';
 import type { Initiative, InitiativeDef } from './initiatives';
+import { uniformOf } from './execs';
+import { boardNo, stepsTo } from './industries';
 import { lengthOf } from './length';
 import type { Session } from './session';
 
@@ -21,15 +24,22 @@ export const ideaOf = (defId: string): VentureIdea => ventureIdeas.find((v) => v
 export const IDEAS_SHOWN = 3;
 
 /** The ideas on offer: each game has them in its own order, and one you have tried makes room for the next. */
-export function ideasNow(s: Pick<Session, 'seed' | 'initiatives'>): VentureIdea[] {
+export function ideasNow(s: Pick<Session, 'seed' | 'initiatives' | 'quarter' | 'offer'>): VentureIdea[] {
   const rng = new Rng(s.seed * 6151 + 77);
   rng.next();
-  return ventureIdeas
+  const left = (v: VentureIdea) => !s.initiatives.some((a) => a.defId === v.id);
+  const home = ventureIdeas
+    .filter((v) => !v.industry)
     .map((v) => ({ v, x: rng.next() }))
     .sort((a, b) => a.x - b.x)
     .map(({ v }) => v)
-    .filter((v) => !s.initiatives.some((a) => a.defId === v.id))
-    .slice(0, IDEAS_SHOWN);
+    .filter(left);
+  // One of them would take you somewhere new. The labs bring up another each year, in the game's own order.
+  const away = ventureIdeas.filter((v) => v.industry && left(v)).map((v) => ({ v, x: uniformOf(`${s.seed}|idea|${v.id}`) })).sort((a, b) => a.x - b.x).map(({ v }) => v);
+  // When a business from one of those industries is for sale, they say what building it instead would take.
+  const there = s.offer?.own ? TARGET_BY_ID[s.offer.own]?.industry : undefined;
+  const bold = away.length ? [away.find((v) => v.industry === there) ?? away[Math.floor(s.quarter / 4) % away.length]!] : [];
+  return [...home.slice(0, IDEAS_SHOWN - bold.length), ...bold];
 }
 
 /** What an ordinary CTO rates. */
@@ -118,7 +128,7 @@ const defOf = (v: VentureIdea, when?: TrialTime): InitiativeDef => {
       add(fx, 'ventures', hopeValue(fx.s, v, hope) * (a.scale > 1 ? 1.4 : 1));
     },
     onFail: (fx) => add(fx, 'charge', windDown(fx.s)),
-    blocked: (s, list) => (s.quarter + v.duration >= lengthOf(s) ? 'Too late: it couldn’t launch before you leave.' : list.some((a) => isVenture(a.defId) && a.status === 'running') ? 'One new venture at a time.' : list.some((a) => a.defId === v.id) ? 'Already tried.' : null),
+    blocked: (s, list) => (s.quarter + v.duration >= lengthOf(s) ? 'Too late: it couldn’t launch before you leave.' : list.some((a) => isVenture(a.defId) && a.status === 'running') ? 'One new venture at a time.' : list.some((a) => a.defId === v.id) ? 'Already tried.' : v.industry ? boardNo(s, stepsTo(s.state, v.unit.id)) : null),
   };
 };
 

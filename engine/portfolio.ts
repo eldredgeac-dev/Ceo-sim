@@ -410,6 +410,7 @@ export function transact(s: CompanyState, extras: DecisionExtras | undefined, p:
   for (const x of extras?.launches ?? []) {
     if (!out.state.units.some((u) => u.id === x.unit.id)) out = { ...out, state: open(out.state, x, p) };
   }
+  if (extras?.sprawl !== undefined && extras.sprawl !== (out.state.sprawl ?? 0)) out = { ...out, state: { ...out.state, sprawl: extras.sprawl } };
   const cut = extras?.strandedCut ?? 0;
   if (cut > 0 && (out.state.stranded ?? 0) > 0) out = { ...out, state: { ...out.state, stranded: Math.max(0, out.state.stranded! - cut) } };
   return out;

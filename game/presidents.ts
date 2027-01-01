@@ -162,7 +162,7 @@ const inside = (from?: string) => !from || from === 'deputy' || from === 'bench'
 export const signingFee = (p: { pay: number; from?: string }) => (!inside(p.from) ? r1(SIGNING_YEARS * p.pay) : 0);
 
 /** Where a candidate works now. */
-export const employer = (from?: string): string => (from === 'deputy' ? 'The deputy here' : from === 'bench' ? 'On your bench' : from ? `Runs it at ${rivalSpec(from).short}` : 'From outside the industry');
+export const employer = (from?: string, industry?: string): string => (from === 'deputy' ? 'The deputy here' : from === 'bench' ? 'On your bench' : from ? `Runs it at ${rivalSpec(from).short}` : industry ? `Has run ${industry.toLowerCase()} elsewhere` : 'From outside the industry');
 
 // ------------------------------------------------------------------ what they do
 
