@@ -1711,6 +1711,25 @@ reading the whole card 48 before and 52 after. With 40 games, a few points of th
 - **Balance now** (quick check, 40 games): careful play beats the rivals in 70% of games (limit 70%) and autopilot in 50% (limit 50%), both at the edge. One fixed capital rule comes out
   ahead of a careful plan again, and buying on the execs' read costs 0.3 points a year, on its limit. The full report wasn't rerun on this setting.
 
+### You, over a career (build 6, Dec 2026)
+
+How it works: §8. Measured with `node tools/fast.mjs bots/ceo-run.ts` (whole ten-year careers on the same seeds, 120 a row, all three company sizes; `±` is one standard error):
+
+| Careful play | Career score | Against no skills | Beats rivals | Fired | Over 95 confidence, Year 4 |
+|---|---|---|---|---|---|
+| No skills | 54.4 | | 68% | 0.61 | 9% |
+| Engineer | 54.5 | +0.1 ±1.6 | 66% | 0.68 | 9% |
+| Finance | 53.5 | −0.8 ±1.8 | 71% | 0.77 | 7% |
+| Sales | 53.2 | −1.2 ±1.6 | 66% | 0.68 | 7% |
+| Operations | 55.2 | +0.8 ±1.7 | 70% | 0.68 | 7% |
+
+- **Skills don't make it easier:** the four average −0.3, and win as often as no skills (68%). What a name costs in goals pays for what skills add.
+- **Skill doesn't save bad calls:** with every skill at 80 all career, random play scores 6, loses to its rivals 91% of the time and is fired 2.6 times. Leaving it to the team scores 40, careful play 69.
+- **High confidence is rarer:** 7% to 9% of Year 4 quarters, and 21% for that CEO with every skill at 80.
+OTHERROWS
+- **Tuning:** two rounds, the most allowed. The first eased what a name costs and gave every background a fairer start (skills were 4 points too hard). The second closed the gap between Finance and Operations.
+- **Left:** "Keeps their word" comes to about two careful careers in three. One size alone is 40 careers a row, so differences of 3 or 4 points there are luck.
+
 ## 17. Open questions
 - Working title: *The Street*, *Beat & Raise* or *Consensus*?
 - ~~Should rival companies react to you?~~ Yes: three named rivals since the fun pass.

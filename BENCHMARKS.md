@@ -305,6 +305,18 @@ Target: no size is an easy big score. Careful play from small and mid-size avera
 | Large | Careful, stays | 50 (25 to 78) | +2.1 | $9.7B to $11.5B | 9 |
 | Large | Careful, buys at a fair price | 48 (18 to 76) | +1.7 | to $12.2B | 8 |
 
+## Your own skills, perks and reputation (build 6)
+
+Measured apart from the report, with `node tools/fast.mjs bots/ceo-run.ts` (about 10 minutes for the backgrounds). The report's standard games have no CEO of their own, so its checks don't move with these.
+
+| Metric | Target | Source |
+|---|---|---|
+| Career score of careful play with each background, against the same careers without skills | within 3 points, all sizes together | Unsourced: Alex asked that it not get easier, and that none be best |
+| Share of careers that beat rivals, careful play with skills | no more than 3 points above without | Unsourced: same |
+| Random play with every skill at 80 | still fails: under 20 points | Unsourced: same |
+| Year 4 quarters over 95 confidence, careful play | 25% or less | Unsourced: same |
+| Each perk, against the same careers with none | within two standard errors | Unsourced: same |
+
 ## Conflicts with the research
 
 These are places where a target departs from the research or the research is not used as written.
@@ -328,6 +340,8 @@ These are places where a target departs from the research or the research is not
    (65%) and doesn't chase boom-period rates (82–85%).
 
 ## Change log
+
+- You, over a career (GAME_DESIGN.md §8 and §16): added the table above. No existing target changed.
 
 - The company you're dealt matters less (GAME_DESIGN.md §16): no target changed. The full report and the starting-company check were both run after this pass. **71 of the report's 75
   checks pass.** Four miss, all narrowly: yearly volatility (15.8%, target 18 to 30%; it was 16.7%), careful play's people plan against never granting stock (wins 49.0%, target 50%), the
