@@ -213,6 +213,7 @@ export const cashHead = (r: Omit<CashRead, 'free' | 'spare'>): string => {
 /** Whether the year's cash is ahead of the plan or behind it. */
 export function CashHead({ session: s }: { session: Session }) {
   const cash = cashGap(s);
+  const sold = s.quarter % 4 > 0 && s.records.slice(-(s.quarter % 4)).some((r) => (r.cashFlow.divestitures ?? 0) > 0);
   return (
     <>
       <div className="t" data-testid="cash-read" data-read={cash.read}>
@@ -220,7 +221,7 @@ export function CashHead({ session: s }: { session: Session }) {
         {cashHead(cash)}
       </div>
       <p className="small">
-        The business has brought in {money(cash.now)} this year after plants and dividends{cash.plan === null ? '' : `, against ${money(cash.plan)} planned`}.
+        {sold ? 'The business, and what you sold of it, have' : 'The business has'} brought in {money(cash.now)} this year after plants and dividends{cash.plan === null ? '' : `, against ${money(cash.plan)} planned`}.
       </p>
     </>
   );
@@ -401,7 +402,7 @@ export function BuyCaseView({ session: s, view }: { session: Session; view?: Yea
         <div className="buy-case" data-testid="buy-case" data-read={b.read}>
           {cell(`${money(b.spend)} retires`, `${b.shares.toFixed(1)}M (${pct(b.share, 1)})`)}
           {cell('EPS over a year', dollarsDelta(b.eps), b.eps >= 0.005 ? 'gain' : b.eps <= -0.005 ? 'loss' : '')}
-          {cell('Debt afterward', `${b.leverage.toFixed(1)}x EBITDA`)}
+          {cell('Debt afterward', b.leverage < -0.05 ? 'None, net of cash' : `${b.leverage.toFixed(1)}x EBITDA`)}
         </div>
       ) : null}
       {b?.tight ? <p className="small loss" data-testid="buy-tight">{TIGHT[b.tight]}</p> : null}
@@ -423,7 +424,7 @@ export function BuybackScore({ session }: { session: Session }) {
   const x = b.now / b.paid - 1;
   return (
     <p className="small" data-testid="buyback-record">
-      So far you have bought back {money(b.spent)} of stock at {dollars(b.paid)} a share on average. It trades at {dollars(b.now)} today, <strong className={x >= 0 ? 'gain' : 'loss'}>{pct(Math.abs(x))} {x >= 0 ? 'more' : 'less'}</strong> than you paid.
+      So far you have bought back {money(b.spent)} of stock at {dollars(b.paid)} a share on average{b.spun ? ', less the business you spun off since' : ''}. It trades at {dollars(b.now)} today, {Math.abs(x) < 0.005 ? 'about what you paid.' : <><strong className={x >= 0 ? 'gain' : 'loss'}>{pct(Math.abs(x))} {x >= 0 ? 'more' : 'less'}</strong> than you paid.</>}
     </p>
   );
 }

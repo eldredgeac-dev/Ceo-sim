@@ -9,6 +9,7 @@ import { cameAlong, contractLine } from './Career';
 import { InitiativeProgress } from './Strategy';
 import { NEWS_LINES, briefingNews, type NewsLine } from '../../../game/news';
 import { dollars, money, pct, pctDelta, quarterLabel, quarterShort } from '../../../game/format';
+import { heldReturn } from '../../../game/spins';
 import { averageTarget } from '../../../game/analysts';
 import { guideNow } from '../../../game/yearguide';
 import { Exposed, PromiseStrip } from '../components/Campaign';
@@ -174,7 +175,7 @@ export function Briefing({ session, on, onOpenCareer, onClose }: { session: Sess
             {dollars(s.state.street.price)}
           </div>
           {last ? (
-            <div className={`change ${last.priceReturn >= 0 ? 'gain' : 'loss'}`}>{pctDelta(last.priceReturn)} last qtr</div>
+            <><div className={`change ${heldReturn(last) >= 0 ? 'gain' : 'loss'}`}>{pctDelta(heldReturn(last))} last qtr</div>{last.spinValue ? <div className="small muted">with the {dollars(last.spinValue)} a share you spun off</div> : null}</>
           ) : (
             <div className="change muted">Opening price</div>
           )}

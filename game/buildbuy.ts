@@ -2,7 +2,7 @@
  * Build it or buy it (design doc §5.3, §7): the company for sale next to the best idea in your own labs, on the five things that
  * differ. Everything comes from the same forecasts as the deal screen and the lab's own card.
  */
-import { epsDelta, money, multiple, pct, quarterTag } from './format';
+import { debtMove, epsDelta, money, multiple, pct, quarterTag } from './format';
 import { initiativeDef, planCost } from './initiatives';
 import { SYNERGY_QUARTERS } from './mna';
 import { launchCost, oddsShown, ventureCase, ventureSunk } from './launch';
@@ -42,7 +42,7 @@ export function buildOrBuy(s: Session, o: Offer, p: DealPick, r: DealRead): Buil
     { id: 'sales', label: 'Sales a year', buy: `${money(o.revenue)} now`, build: `${money(c.sales)} in your last year, if it works`, ...pick(o.revenue, c.sales, 1) },
     { id: 'time', label: 'Time', buy: `Yours now. Savings by ${quarterTag(s.quarter + SYNERGY_QUARTERS)}`, build: `Opens ${quarterTag(s.quarter + def.duration)} at the earliest`, better: 'buy' },
     { id: 'risk', label: 'What can go wrong', buy: `${pct(r.overpay)} odds you overpay`, build: `${pct(fails)} odds it fails, and ${money(lost.total)} is gone` },
-    { id: 'debt', label: 'Net debt / EBITDA', buy: `${multiple(r.leverage.before)} → ${multiple(r.leverage.after)}`, build: 'Hardly moves', better: 'build' },
+    { id: 'debt', label: 'Net debt / EBITDA', buy: debtMove(r.leverage.before, r.leverage.after), build: 'Hardly moves', better: 'build' },
     { id: 'eps', label: 'EPS, next year', buy: epsDelta(r.eps4), build: epsDelta(first), ...pick(r.eps4, first, 0.01) },
     { id: 'later', label: 'EPS, in year 3', buy: epsDelta(r.epsY3), build: `${epsDelta(third)}, if it works`, ...pick(r.epsY3, third * (1 - fails), 0.01) },
   ];

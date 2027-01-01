@@ -140,6 +140,8 @@ export interface CostView {
   /** Each $1 of sales, in cents. The last slice is what you kept (or below zero, lost). */
   dollar: Slice[];
   headline: string;
+  /** A gain or loss on a sold business, which the picture and the words leave out. */
+  apart?: string;
   story: string;
 }
 
@@ -181,9 +183,16 @@ export function costView(s: Session, against: Against): CostView | null {
         tone: toneFor(id, share, dollars),
       };
     });
+  // What a sold business made over its books isn't kept out of a quarter's sales: the picture and the words leave it out.
+  const gain = [me, ...(other ? [other] : [])].some((p) => p.gain);
+  const plain = (p: PeriodPoint): PeriodPoint => ({ ...p, gain: 0 });
+  const told = !gain ? lines : lines.map((l) => {
+    const [a, b] = [rounded(shares(linesOf(plain(me))), 0.001)[l.id], other ? rounded(shares(linesOf(plain(other))), 0.001)[l.id] : l.then.share];
+    return { ...l, now: { dollars: rounded(linesOf(plain(me)), 1)[l.id], share: a }, then: { ...l.then, share: b }, change: { ...l.change, share: tenth(a - b) } };
+  });
   // Each $1 of sales: a line that earned money (interest on cash, a tax refund) isn't a slice.
-  const paid = lines.filter((l) => !l.result && l.now.dollars > 0);
-  const kept = Math.round((100 * linesOf(me).profit) / me.revenue) + 0;
+  const paid = told.filter((l) => !l.result && l.now.dollars > 0);
+  const kept = Math.round((100 * linesOf(plain(me)).profit) / me.revenue) + 0;
   const each = roundToSum(paid.map((l) => (100 * l.now.dollars) / now.sales), kept >= 0 ? 100 - kept : paid.reduce((a, l) => a + (100 * l.now.dollars) / now.sales, 0), 1);
   const dollar: Slice[] = [...paid.map((l, i) => ({ id: l.id, label: l.label, cents: each[i]! })), { id: 'profit' as const, label: kept >= 0 ? 'Yours to keep' : 'Lost', cents: kept }];
   const peers = against === 'rivals' ? (peerView(s)?.rows.filter((r) => r.id === 'eps' || r.id === 'sales') ?? []) : [];
@@ -195,8 +204,9 @@ export function costView(s: Session, against: Against): CostView | null {
     eps: { reported: cents(me.eps), adjusted: cents(me.adjustedEps), ...(other ? { then: { reported: cents(other.eps), adjusted: cents(other.adjustedEps) } } : {}) },
     ...(peers.length ? { growth: peers } : {}),
     dollar,
+    ...(me.gain ? { apart: `Not counted here: the ${money(Math.abs(me.gain))} ${me.gain > 0 ? 'you made' : 'you lost'} on the business you sold, after tax. It is in the special items and the profit below.` } : {}),
     headline: kept > 0 ? `You kept ${kept}¢ of every $1 of sales` : kept < 0 ? `You lost ${-kept}¢ on every $1 of sales` : 'You broke even',
-    story: story(lines, against, against === 'quarter' ? 'last quarter' : 'a year ago'),
+    story: story(told, against, against === 'quarter' ? 'last quarter' : 'a year ago'),
   };
 }
 
@@ -214,14 +224,18 @@ function story(lines: CostLine[], against: Against, when: string): string {
   const costs = lines.filter((l) => !l.result && l.id !== 'tax' && Math.abs(l.change.share) >= 0.0015).sort((a, b) => Math.abs(b.change.share) - Math.abs(a.change.share));
   const profit = lines.find((l) => l.id === 'profit')!.change.share;
   const by = (x: number) => ptsDelta(Math.abs(x)).slice(1);
+  const share = (x: number) => `${x < 0 ? 'lose' : 'keep'} ${pct(Math.abs(x), 1)}`;
   const heavy = costs.find((l) => l.change.share > 0);
   const light = costs.find((l) => l.change.share < 0);
   const name = (l: CostLine) => (/^(SG|R&)/.test(l.label) ? l.label : l.label.toLowerCase());
   if (against === 'rivals') {
-    const head = Math.abs(profit) < 0.0005 ? 'You keep as much of each $1 as your rivals do.' : `You keep ${pct(lines.find((l) => l.id === 'profit')!.now.share, 1)} of sales. Your rivals keep ${pct(lines.find((l) => l.id === 'profit')!.then.share, 1)}.`;
+    const head = Math.abs(profit) < 0.0005 ? 'You keep as much of each $1 as your rivals do.' : `You ${share(lines.find((l) => l.id === 'profit')!.now.share)} of sales. Your rivals ${share(lines.find((l) => l.id === 'profit')!.then.share)}.`;
     return [head, heavy ? `You spend more on ${name(heavy)} (${by(heavy.change.share)} of sales).` : '', light ? `You spend less on ${name(light)} (${by(light.change.share)} of sales).` : ''].filter(Boolean).join(' ');
   }
-  const head = Math.abs(profit) < 0.0005 ? `You kept the same share of sales as ${when}.` : `You kept ${pct(lines.find((l) => l.id === 'profit')!.now.share, 1)} of sales, ${profit > 0 ? 'up' : 'down'} from ${pct(lines.find((l) => l.id === 'profit')!.then.share, 1)} ${when}.`;
+  const [now, then] = (['now', 'then'] as const).map((k) => lines.find((l) => l.id === 'profit')![k].share) as [number, number];
+  const head = Math.abs(profit) < 0.0005 ? `You ${now < 0 ? 'lost' : 'kept'} the same share of sales as ${when}.`
+    : now >= 0 && then >= 0 ? `You kept ${pct(now, 1)} of sales, ${profit > 0 ? 'up' : 'down'} from ${pct(then, 1)} ${when}.`
+      : `You ${now < 0 ? 'lost' : 'kept'} ${pct(Math.abs(now), 1)} of sales, after ${then < 0 ? 'losing' : 'keeping'} ${pct(Math.abs(then), 1)} ${when}.`;
   const parts = [heavy ? `${name(heavy)} took more (${ptsDelta(heavy.change.share)})` : '', light ? `${name(light)} took less (${ptsDelta(light.change.share)})` : ''].filter(Boolean);
   return parts.length ? `${head} ${capitalize(parts.join(', and '))}.` : head;
 }
@@ -520,7 +534,7 @@ function debtOf(s: Session): NonNullable<LineDetail['debt']> {
   const next = quarterInterest(s.state, ENGINE);
   const sum = (b: InterestBill) => b.bonds.reduce((a, x) => a + x.amount, 0) + b.loans.amount;
   const bill = was ?? next.bill;
-  const raw: DebtRow[] = [...bill.bonds].sort((a, b) => a.due - b.due).map((b) => ({ label: 'Bond', amount: b.amount, rate: b.rate, floating: false, due: b.due < s.quarter ? 'Came due' : due(b.due), ...(was ? { cost: (b.amount * b.rate) / 4 } : {}) }));
+  const raw: DebtRow[] = [...bill.bonds].sort((a, b) => a.due - b.due).map((b) => ({ label: 'Bond', amount: b.amount, rate: b.rate, floating: false, due: (s.state.bonds ?? []).some((x) => x.due === b.due) ? due(b.due) : 'Repaid since', ...(was ? { cost: (b.amount * b.rate) / 4 } : {}) }));
   if (bill.loans.amount >= 0.5) raw.push({ label: 'Bank loans', amount: bill.loans.amount, rate: bill.loans.rate, floating: true, due: 'No set date', ...(was ? { cost: (bill.loans.amount * bill.loans.rate) / 4 } : {}) });
   let earned: Piece | null = null;
   if (was) {

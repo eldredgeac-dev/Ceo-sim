@@ -18,6 +18,7 @@ import { INITIATIVES, initiativeDef, initiativeTitle, running, withOrders, type 
 import { STYLE, type Style } from './presidents';
 import { applyCardPolicy } from './cards';
 import { withBets } from './markets';
+import { pointAt } from './restated';
 import type { CardState, Policy, Session } from './session';
 import { shortOf } from './units';
 import { isVenture } from './ventures';
@@ -368,10 +369,11 @@ export function rdLevel(state: CompanyState, rd: Policy['rd']): number {
 }
 
 /** Prices across the company against a year ago. */
-export function priceMove(s: Pick<Session, 'records'>): number {
+export function priceMove(s: Pick<Session, 'records' | 'state'>): number {
   const now = s.records.at(-1)?.point;
   if (!now) return 0;
-  const then = s.records.at(-5)?.point;
+  // Like for like: half of a split group still has the whole group's prices of a year ago.
+  const then = s.records.length >= 5 ? pointAt({ ...s, before: [] }, s.records.length - 5) : undefined;
   let [move, total] = [0, 0];
   for (const u of now.units) {
     if (u.revenue <= 0) continue;

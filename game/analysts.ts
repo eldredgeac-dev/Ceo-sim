@@ -8,6 +8,7 @@ import { creditRating } from '../engine/street';
 import { clamp, mean } from '../engine/metrics';
 import { averageOf, standingParts } from '../engine/standing';
 import { dollars, pct, pctDelta } from './format';
+import { spunShare } from './spins';
 import { performanceOf, rivalMean, rivalTsr } from './rivals';
 import { peOf } from './valuation';
 import { STREET, type Session } from './session';
@@ -75,12 +76,13 @@ function readings(s: Session): Record<Look, Reading> {
   const theirPe = peers.length ? mean(peers) : null;
   const lead = standingParts(me, them, STREET);
   const last = s.records.slice(-4);
-  const cash = last.reduce((a, r) => a + r.cashFlow.cashFromOperations + r.cashFlow.capex, 0);
+  // The tax on a business you sold goes with its price, not with a year's cash.
+  const cash = last.reduce((a, r) => a + r.cashFlow.cashFromOperations + r.cashFlow.capex + (r.income.gainTax ?? 0), 0);
   const earned = last.reduce((a, r) => a + r.income.adjustedEps * r.income.avgShares, 0);
   const share = earned > 0 ? cash / earned : 0;
   const misses = last.filter((r) => r.surprise < -0.01).length;
   const tsr = n ? s.records.slice(-n).reduce((a, r) => a * (1 + r.totalReturn), 1) - rivalMean(s.rivals, (r) => rivalTsr(r, r.prices.length - 1) / rivalTsr(r, r.prices.length - 1 - n)) : 0;
-  const eps = s.state.trailing.map((t) => t.adjEps + (t.pf?.eps ?? 0));
+  const eps = s.state.trailing.map((t) => Math.round(100 * (t.adjEps + (t.pf?.eps ?? 0))) / 100);
   const trend = eps.length >= 5 && eps.at(-5)! > 0.1 ? eps.at(-1)! / eps.at(-5)! - 1 : 0;
   const gap = (mine: number, theirs: number, what: string) => `${what} ${pct(mine, 1)}, against ${pct(theirs, 1)} at rivals`;
   return {
@@ -118,13 +120,15 @@ export function cover(s: Session): Coverage {
   // Analysts anchor on the price as well as on value.
   const base = Math.sqrt(Math.max(0.5, fair) * price) * (1 + YEAR);
   const old = s.analysts;
+  // Stock handed out in a spin-off comes out of an old target as it came out of the price.
+  const kept = s.records.length ? spunShare(s.records.at(-1)!) : 1;
   const calls = FIRMS.slice(0, analystsOpen(s)).map((f): Call => {
     const looks = Object.entries(f.looks) as [Look, number][];
     const view = SPREAD * (f.lean + looks.reduce((a, [k, w]) => a + w * x[k].score, 0));
     const prev = old?.calls.find((c) => c.id === f.id);
     // They move their targets most of the way to a new view, not all of it.
     const fresh = base * Math.exp(view);
-    const target = Math.round(prev ? 0.3 * prev.target + 0.7 * fresh : fresh);
+    const target = Math.round(prev ? 0.3 * prev.target * kept + 0.7 * fresh : fresh);
     const rating = rate(target / price - 1, prev?.rating);
     // The reason is always the thing they say they look at, so no two firms give the same one. When it argues the other way, the price made up the difference.
     const side = rating === 'Buy' ? 1 : rating === 'Sell' ? -1 : 0;
@@ -133,7 +137,7 @@ export function cover(s: Session): Coverage {
     const reason = fits ? top.text : `${top.text}. ${side > 0 ? 'But the price has fallen further than that' : 'But the price already allows for more'}`;
     return { id: f.id, rating, target, reason, ...(prev && prev.rating !== rating ? { was: prev.rating } : {}) };
   });
-  return { quarter: s.quarter, calls, ...(old ? { before: averageTarget(old) } : {}) };
+  return { quarter: s.quarter, calls, ...(old ? { before: averageTarget(old) * kept } : {}) };
 }
 
 export const averageTarget = (c: Coverage): number => mean(c.calls.map((x) => x.target));

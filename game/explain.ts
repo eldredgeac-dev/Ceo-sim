@@ -92,8 +92,6 @@ function label(cause: Detail, pts: number, r: QuarterRecord, news?: string, exec
       return r.spinValue ? 'Spun-off stock, now in your holders’ hands' : up ? 'The exit, worth more than the unit was' : 'The exit, for less than the unit was worth';
     case 'dealReaction':
       return 'The announcement';
-    case 'dealEps':
-      return 'EPS from deals and exits the price already had';
     case 'financing':
       return 'How you paid for the deal';
     case 'noise':
@@ -261,8 +259,9 @@ export function priceView(s: Session): PriceView {
     ...(sector ? { rivals: sector.ret, gap: Math.round((ret - sector.ret) / POINT) * POINT + 0 } : {}),
   };
   // With next to no earnings a P/E says nothing, so there is no split to show.
-  const noPe = r.ttmEps < PE_FLOOR || r.ttmEpsBefore < PE_FLOOR;
-  return { ...view, noPe, story: noPe ? noPeStory(view) : priceStory(view) };
+  const noPe = x.epsAfter < PE_FLOOR || x.epsBefore < PE_FLOOR || !!r.spinValue;
+  // A spin-off takes a business out of both the price and EPS at once: there is no one P/E to go from.
+  return { ...view, noPe, story: r.spinValue ? spinStory(view, r.spinValue) : noPe ? noPeStory(view) : priceStory(view) };
 }
 
 /** The credibility score (0–100) shown to the player. */
@@ -300,6 +299,10 @@ export function noPeStory(v: Pick<PriceView, 'eps'>): string {
   const now = v.eps.after < PE_FLOOR;
   return `The last four quarters came to ${b} a share${a === b ? ', the same as before' : `, ${v.eps.after > v.eps.before ? 'up' : 'down'} from ${a}`}. ${now ? 'With next to no earnings, there is no P/E' : 'A quarter ago there was too little profit for a P/E'}, so the move can’t be split between the two.`;
 }
+
+/** The quarter of a spin-off. */
+const spinStory = (v: Pick<PriceView, 'eps' | 'pe'>, each: number): string =>
+  `${dollars(each)} a share left the price with the business you spun off, and went to your holders. What is left earned ${dollars(v.eps.after)} a share over the last four quarters${v.eps.after >= PE_FLOOR ? `, and trades at ${v.pe.after.toFixed(1)} times that` : ''}.`;
 
 /** "Up 4.1%. EPS did +1.2 of that…; the P/E did +2.9…, because the whole sector rose (+2.0)." */
 export function priceStory(v: Pick<PriceView, 'ret' | 'eps' | 'pe' | 'peRows'>): string {

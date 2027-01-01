@@ -38,6 +38,7 @@ import { MOST, NO_AUTH, SALE_MOST, adopt, closeAuth, coverFor, planRoom, type Au
 import { NOTHING_USED, ON_PLAN, applyCapital, cashPath, cfoPlan, fit, isCapitalQuarter, marketCap, movedPath, planPart, usedAfter, withFlex, type CapitalCheck, type CapitalPlan, type CapitalUsed, type Flows } from './allocation';
 import { planNeeds, defaultPlan, newWorkforce, workforceQuarter, type AnnualPlan, type QuarterResult, type Workforce, type WorkforceStats } from './workforce';
 import { momentum, stockYear } from './stock';
+import { spunShare } from './spins';
 import { addMarkets, cmoBets, isBetQuarter, newMarkets, stepMarkets, withBets, withMarkets, MAX_BETS, type MarketBook, type MarketId, type MarketStep, openMix, splitMix } from './markets';
 import { applyStrategy, playStrategy, strategyNow, type StrategyBook, type StrategyId } from './strategy';
 import { WARNING, luckNow, silentTrouble, troubleKey } from './surprises';
@@ -848,7 +849,8 @@ export function closeQuarter(s: Session, call?: CallLog, played?: Played): Sessi
     exits: {},
     orders: emptyOrders(),
     kpis: [...s.kpis, kpiSnapshot(s.kpis.at(-1), out.record, out.state, people.stats)],
-    workforce: people.wf,
+    // Stock grants are redrawn for a spin-off, as in life: their holders lose nothing by it.
+    workforce: out.record.spinValue ? { ...people.wf, grants: people.wf.grants.map((g) => ({ ...g, strike: g.strike * spunShare(out.record), shares: g.shares / spunShare(out.record) })) } : people.wf,
     people: [...s.people, people.stats],
     book: openBook(book, out.state, s.quarter),
     markets: (changed ?? []).filter((c) => c.kind === 'split').reduce((b, c) => splitMix(b, c.unitId, { id: c.into!, share: c.parts!.revenue }), openMix(resolved.markets.book, out.state)),

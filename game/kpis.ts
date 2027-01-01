@@ -9,7 +9,7 @@ import type { CompanyState, QuarterRecord } from '../engine/types';
 import { initiativeTitle, payoffMultiple, programOf, type Initiative } from './initiatives';
 import { ideaOf, isVenture } from './ventures';
 import { nth, shelfOf, type ProductName } from '../data/products';
-import { quarterShort } from './format';
+import { pct, quarterShort } from './format';
 import type { WorkforceStats } from './workforce';
 
 export interface Kpi {
@@ -141,7 +141,7 @@ export function ttmOf(k: Kpi[], f: (x: Kpi) => number | undefined): number {
   return k.slice(-4).reduce((a, x) => a + (f(x) ?? 0), 0);
 }
 
-const pct1 = (x: number) => `${(x * 100).toFixed(1)}%`;
+const pct1 = (x: number) => pct(x, 1);
 const range = (r: readonly [number, number], f: (x: number) => string) => `${f(r[0])}–${f(r[1])}`;
 const rangePct = (r: readonly [number, number]) => range(r, (x) => `${+(x * 100).toFixed(1)}`) + '%';
 
