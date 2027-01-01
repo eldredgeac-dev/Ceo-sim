@@ -481,6 +481,15 @@ try {
         await unfold('holders-fold');
         await snap(`camp-${name}-other`);
       }
+      await load('lenders');
+      await snap('camp-lenders-briefing');
+      await page.locator('[data-testid="decision-card"]').filter({ hasText: /lenders/i }).first().click();
+      await snap('camp-lenders');
+      await page.locator('.seg').nth(1).click();
+      await snap('camp-lenders-other');
+      await load('day');
+      await tap('day-card');
+      await snap('camp-day');
       await load('letter');
       await tab('Street');
       await unfold('exposed-fold');

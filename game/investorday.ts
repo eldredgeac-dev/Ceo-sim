@@ -7,7 +7,7 @@
  * your plan gets there is the CFO's read, and the reason to pick one measure over another.
  */
 import { open } from './size';
-import { restatedEps, ttmEbitda } from '../engine/metrics';
+import { freeCash, restatedEps, ttmEbitda } from '../engine/metrics';
 import type { CompanyState, PeriodPoint, QuarterRecord } from '../engine/types';
 import { operatingProfit } from '../engine/bridge';
 import { pointsSoFar } from './restated';
@@ -125,8 +125,7 @@ export function readMetrics(year: QuarterRecord[]): Record<DayMetric, number> {
     margin: op / Math.max(1, revenue),
     eps: sum(year, (r) => r.income.adjustedEps),
     leverage: last.netDebtToEbitda,
-    // The tax on a sale belongs to the sale, and the proceeds aren't in free cash flow either.
-    fcf: sum(year, (r) => r.cashFlow.cashFromOperations + r.cashFlow.capex + (r.income.gainTax ?? 0)) / Math.max(1, earned),
+    fcf: sum(year, freeCash) / Math.max(1, earned),
     roic: (op * (1 - COMPANY.taxRate)) / Math.max(1, b.debt + b.totalEquity - b.cash),
   };
 }
@@ -202,10 +201,27 @@ export function pickAt(s: Session, metric: DayMetric, level: DayLevel): DayPick 
   if (metric === 'revenue') aim = now * Math.pow(1 + step, years);
   else if (d.growth) aim = snap(Math.max(0.2, now) * Math.pow(1 + step, years), d.round);
   else aim = snap(from + (step * years) / 3, d.round);
+  // Nobody promises less debt than none.
+  if (metric === 'leverage') aim = Math.max(0, aim);
   const share = Math.min(1, left / (4 * years));
   const goal = share >= 1 ? aim : d.growth ? Math.max(0.2, now) * Math.pow(aim / Math.max(0.2, now), share) : now + (aim - now) * share;
   return { metric, level, aim, goal };
 }
+
+/** Measures that mean something for this company today. */
+export function dayMetrics(s: Session): DayMetric[] {
+  const now = metricsNow(s);
+  return DAY_METRICS.filter((m) => {
+    // With next to no debt, or more cash than debt, there is none left to promise away.
+    if (m === 'leverage') return now.leverage + DAY.leverage.steps.base > -1e-9;
+    // Against tiny or no earnings, or next to no capital, these run to thousands of percent.
+    if (m === 'fcf') return now.fcf > -0.5 && now.fcf < 2.5;
+    if (m === 'roic') return now.roic < 1;
+    return true;
+  });
+}
+/** Why a measure isn't on offer, in words. */
+export const NOT_OFFERED: Partial<Record<DayMetric, string>> = { leverage: 'You have little or no net debt, so there is no debt target to set.', fcf: 'Earnings are too small today to measure cash against them.', roic: 'You have too little capital in the business today to measure returns on it.' };
 
 const PATHS = 8;
 const paths = new WeakMap<object, Map<string, Record<DayMetric, number>[]>>();
@@ -295,7 +311,8 @@ export const turnsToReturn = (s: Session, turns: number) => (turns * Math.max(0,
 export function setDayPicks(s: Session, picks: { metric: DayMetric; level: DayLevel }[]): Session {
   if (!dayOpen(s) && !canReset(s)) return s;
   const seen = new Set<DayMetric>();
-  const ok = picks.filter((p) => !seen.has(p.metric) && seen.add(p.metric)).slice(0, MAX_TARGETS);
+  const on = new Set(dayMetrics(s));
+  const ok = picks.filter((p) => on.has(p.metric) && !seen.has(p.metric) && seen.add(p.metric)).slice(0, MAX_TARGETS);
   const { dayBy: _by, ...rest } = s;
   return { ...rest, dayPicks: ok.map((p) => pickAt(s, p.metric, p.level)) };
 }
@@ -303,7 +320,7 @@ export function setDayPicks(s: Session, picks: { metric: DayMetric; level: DayLe
 /** Nobody set targets: the CFO gives the Street one safe one. */
 export function cfoPicks(s: Session): Session {
   if (!dayOpen(s) || s.dayPicks.length) return s;
-  const best = DAY_METRICS.map((m) => pickAt(s, m, 'conservative')).map((p) => ({ p, odds: cfoOdds(s, p).odds })).sort((a, b) => b.odds - a.odds)[0]!;
+  const best = dayMetrics(s).map((m) => pickAt(s, m, 'conservative')).map((p) => ({ p, odds: cfoOdds(s, p).odds })).sort((a, b) => b.odds - a.odds)[0]!;
   return { ...s, dayPicks: [best.p], dayBy: 'cfo' as Role };
 }
 

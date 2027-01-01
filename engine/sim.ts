@@ -398,7 +398,8 @@ export function playQuarter(
   );
   const marketFactor = nextMarketFactor(state.street.marketFactor, shocks.market, sp);
   const baseMultiple = smoothBaseMultiple(state.street.baseMultiple, r.regime, sp);
-  const pricedLeverage = nextPricedLeverage(state.street.pricedLeverage, r.leverage, sp);
+  // Debt the lenders have given up for good is gone: nobody waits to see whether it lasts.
+  const pricedLeverage = extras.swap?.debt ? r.leverage : nextPricedLeverage(state.street.pricedLeverage, r.leverage, sp);
   // Trust sinks into the price over a few quarters: a habit is worth more than one good or bad call.
   const trusted = state.street.valuation.credibility;
   const pricedTrust = trusted + sp.credibilityNotice * (credibility - trusted);

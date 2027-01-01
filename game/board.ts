@@ -12,12 +12,14 @@ import { SEAT_WEIGHT } from '../data/campaigns';
 import type { StoryId } from '../data/stories';
 import type { PeriodPoint, PortfolioChange, QuarterRecord } from '../engine/types';
 import { ebitdaOf } from '../engine/restate';
+import { freeCash } from '../engine/metrics';
 import { dollars, money, pct, pctDelta, quarterShort } from './format';
 import { storyOf, parLeft } from './origins';
 import { epsOf, growthOf, industryYear, marginOf, shortfall, type Shortfall } from './industry';
 import { rivalMean, rivalTsr, type RivalState } from './rivals';
 import { seatsNow, type CampClose } from './campaign';
 import { pointsSoFar } from './restated';
+import { FRESH_START, rescuedAt } from './rescue';
 import { forecast, startNextQuarter, type Session } from './session';
 import { restOfYear, type GuideResult } from './yearguide';
 
@@ -108,6 +110,8 @@ export const CUT_POINTS = { first: 2, again: 1 };
 export const ADDED = { due: 0.02, points: 100, low: -4, high: 2.5 };
 /** Your stock against the rivals: it counts, but much of it is the company you were dealt and luck. */
 const STOCK = { points: 12, low: -2.5, high: 2 };
+/** A stock that has collapsed is no longer luck: each point a year behind the rivals beyond this counts as well. */
+export const COLLAPSE = { from: 0.35, points: 12 };
 /** A board that has come to trust you asks for more: how much each goal rises, once confidence is this high at the start of a year, up to its full size at 100. */
 export const RAISED = { from: 60, sales: 0.01, margin: 0.006, eps: 0.08, debt: 0.2, cash: 0.1 };
 
@@ -121,7 +125,7 @@ export const boardLine = (b: BoardState): string => (b.stage === 'probation' ? '
 // ------------------------------------------------------------------ measuring a year
 
 type Read = Record<GoalId, number>;
-const cashOf = (rs: QuarterRecord[]) => rs.reduce((a, r) => a + r.cashFlow.cashFromOperations + r.cashFlow.capex, 0);
+const cashOf = (rs: QuarterRecord[]) => rs.reduce((a, r) => a + freeCash(r), 0);
 
 /** The points of the quarters you ran, with the four before you took over in front. */
 const history = pointsSoFar;
@@ -250,7 +254,7 @@ function dealtTo(s: Session, r: QuarterRecord, left: number): Read | null {
   const before = net + sum((c) => c.cash - c.tax - c.debt);
   // Only up: cash from a sale is for you to use, so it doesn't make the debt goal harder.
   const debt = Math.max(0, net / Math.max(1, ebitda(now)) - before / Math.max(1, ebitda(was)));
-  return { sales: 0, margin: marginOf(now) - marginOf(was), eps, debt, cash: eps * r.sharesOutstanding - sum((c) => c.tax) - fees };
+  return { sales: 0, margin: marginOf(now) - marginOf(was), eps, debt, cash: eps * r.sharesOutstanding - fees };
 }
 const moveAim = (id: GoalId, aim: number, by: number) => tidy(id, id === 'debt' ? Math.max(aim, Math.min(DEBT_ROOM, aim + by)) : aim + by);
 
@@ -391,7 +395,8 @@ export function probationRow(s: Session, p = s.board?.probation): { now: number 
 
 /** Your stock's last two years (or since you joined) against the rivals' average, dividends included, in points a year. One year is mostly luck. */
 function stockGap(s: Session): { gap: number; quarters: number; allowed: number } {
-  const n = Math.min(STOCK_QUARTERS, s.quarter);
+  // Once the lenders have taken shares for debt, the board starts counting again from there (rescue.ts).
+  const n = Math.min(STOCK_QUARTERS, s.quarter - (rescuedAt(s) ?? 0));
   const you = s.records.slice(-n).reduce((a, r) => a * (1 + r.totalReturn), 1);
   const them = rivalMean(s.rivals, (r) => rivalTsr(r, r.prices.length - 1) / rivalTsr(r, r.prices.length - 1 - n));
   const yearly = (x: number) => (n > 4 ? Math.pow(x, 4 / n) : x);
@@ -431,7 +436,7 @@ function linesOf(s: Session, goals: Goal[], opening: number, guide: GuideResult 
   const st = stockGap(s);
   // One quarter's stock says little about a CEO. Directors a fund put on the board (campaign.ts) mind a lagging one more.
   const weight = st.gap < 0 ? 1 + SEAT_WEIGHT * seatsNow({ ...s, quarter: s.quarter - 1 }) : 1;
-  out.push({ label: 'Your stock', text: `${signedPts(st.gap + st.allowed)} ${st.quarters > 4 ? `a year, over ${st.quarters === 8 ? 'two years' : `${st.quarters} quarters`}` : `over ${st.quarters === 4 ? 'a year' : st.quarters === 1 ? 'the quarter' : `${st.quarters} quarters`}`}${Math.round(100 * st.allowed) ? `. They expected ${Math.abs(Math.round(100 * st.allowed))} point${Math.abs(Math.round(100 * st.allowed)) === 1 ? '' : 's'} ${st.allowed > 0 ? 'better' : 'worse'} from this company` : ''}`, points: clamp(STOCK.points * st.gap * weight, STOCK.low * weight, STOCK.high) * Math.min(1, (st.quarters + 1) / 8) });
+  out.push({ label: 'Your stock', text: `${signedPts(st.gap + st.allowed)} ${st.quarters > 4 ? `a year, over ${st.quarters === 8 ? 'two years' : `${st.quarters} quarters`}` : `over ${st.quarters === 4 ? 'a year' : st.quarters === 1 ? 'the quarter' : `${st.quarters} quarters`}`}${Math.round(100 * st.allowed) ? `. They expected ${Math.abs(Math.round(100 * st.allowed))} point${Math.abs(Math.round(100 * st.allowed)) === 1 ? '' : 's'} ${st.allowed > 0 ? 'better' : 'worse'} from this company` : ''}`, points: (clamp(STOCK.points * st.gap * weight, STOCK.low * weight, STOCK.high) - COLLAPSE.points * Math.max(0, -st.gap - COLLAPSE.from)) * Math.min(1, (st.quarters + 1) / 8) });
   const r = s.records.at(-1)!;
   if (r.surprise < -0.01) {
     const misses = s.records.slice(-4).filter((x) => x.surprise < -0.01).length;
@@ -481,6 +486,17 @@ export function boardMeets(s: Session, goals: Goal[], guide?: GuideResult, camp?
   let note: string | undefined;
   let test: BoardEntry['test'];
   const why = blame(lines);
+  // A deal with the lenders is a fresh start with the board too, or there would be no time to show it worked.
+  const fresh = rescuedAt(s) === q;
+  if (fresh) {
+    if (to < FRESH_START) {
+      lines.push({ label: 'A fresh start', text: 'The lenders took shares for debt', points: FRESH_START - to });
+      to = FRESH_START;
+    }
+    if (stage !== 'fine') note = 'The debt that was sinking us is off the table. We start again from here, and so do you.';
+    stage = 'fine';
+    probation = undefined;
+  }
   if (stage === 'probation' && probation) {
     const row = probationRow(s, probation)!;
     if (q >= probation.until) {
@@ -493,7 +509,8 @@ export function boardMeets(s: Session, goals: Goal[], guide?: GuideResult, camp?
           lines.push({ label: 'You met your probation target', text: `${got} against ${want}`, points: KEPT_LEVEL - to });
           to = KEPT_LEVEL;
         }
-        note = `You did what we asked: ${got} against ${want}. The probation is over.`;
+        const fallen = 1 - s.state.street.price / s.state.initialPrice;
+        note = `You did what we asked: ${got} against ${want}. The probation is over.${fallen > 0.5 ? ` But the stock is down ${pct(fallen)} since you took over, and we can’t be patient about that for long.` : ''}`;
       } else if (to >= WARN_BAR) {
         stage = 'warned';
         note = `You missed the number we set: ${got} against ${want}. But the rest is improving and our confidence is back to ${to}, so we give you more time. Slip under ${WARN_BAR} again and you are back on probation.`;

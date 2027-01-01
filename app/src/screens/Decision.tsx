@@ -22,6 +22,8 @@ function span(r: Range, f: (x: number) => string): ReactNode {
   const hi = f(r.hi);
   return lo === hi ? lo : <><span className="nowrap">{lo}</span> to <span className="nowrap">{hi}</span></>;
 }
+/** Against a stock worth almost nothing, any rescue is a gain of hundreds of percent: past a point, the size says nothing. */
+const far = (x: number) => (x > 2 ? 'more than triple' : pctDelta(x));
 const tone = (r: Range, eps: number) => (r.lo > eps ? 'gain' : r.hi < -eps ? 'loss' : '');
 const pts = (x: number) => (Math.round(x) === 0 ? '0' : `${x > 0 ? '+' : '−'}${Math.abs(Math.round(x))}`);
 const odds = (r: Range) => `${Math.round(100 * Math.max(0, r.lo))}–${Math.round(100 * Math.min(1, r.hi))}%`;
@@ -146,7 +148,7 @@ export function Decision({
           <span className={tone(o.eps, 0.004)}>{span(o.eps, (x) => (Math.abs(x) < 0.005 ? 'no change' : dollarsDelta(x)))}</span>
         </Row>
         <Row label="Value a share in 3 years">
-          <span className={tone(o.valueY3, 0.0005)} data-testid="value-y3">{span(o.valueY3, (x) => pctDelta(x))}</span>
+          <span className={tone(o.valueY3, 0.0005)} data-testid="value-y3">{span(o.valueY3, far)}</span>
         </Row>
         {r0 === r1 ? null : <Row label="Credit rating">{`${r0} to ${r1}`}</Row>}
         <div className="risks" data-testid="risks">

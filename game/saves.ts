@@ -3,6 +3,7 @@
  * brought up to date where that is possible, tried for one quarter, and otherwise refused with a reason, never dropped.
  * Pure: where saves are kept is app/src/storage.ts.
  */
+import { freeCash } from '../engine/metrics';
 import { applyChange, ebitdaOf, restatePoint, restateTrailing } from '../engine/restate';
 import type { CompanyState, PortfolioChange } from '../engine/types';
 import { BENCH_ID, inheritedBench } from './bench';
@@ -156,6 +157,29 @@ function dropOldDeals(s: Session): void {
   for (const x of [s.start.state, ...(s.start.rivals ?? []).map((r) => r.state)]) delete x.changes;
 }
 
+/**
+ * Free cash flow used to have the tax on a business sold in it, and the board moved its cash goals down by that tax. Take it out of
+ * both, for the quarters that still have it.
+ */
+function taxOffFreeCash(s: Session): void {
+  const year = 4 * Math.floor((s.quarter - 1) / 4);
+  (s.kpis ?? []).forEach((k, q) => {
+    const r = s.records?.[q];
+    const tax = r?.income?.gainTax ?? 0;
+    if (!r || Math.abs(tax) < 1e-6 || Math.abs(k.fcf + tax - freeCash(r)) > 1e-6) return;
+    k.fcf = freeCash(r);
+    const n = q - year;
+    if (n < 0) return;
+    for (const g of s.board?.goals ?? []) {
+      if (g.id !== 'cash') continue;
+      g.aim += tax;
+      g.pace = g.pace.map((x, i) => (i < n ? x : x + (tax * (i - n + 1)) / (4 - n)));
+    }
+    const p = s.board?.probation;
+    if (p?.id === 'cash' && q >= p.from) p.aim += tax;
+  });
+}
+
 /** Play one quarter of a copy: a save that can't do that can't be continued. */
 function plays(s: Session): boolean {
   if (s.phase === 'ended') return true;
@@ -192,6 +216,7 @@ export function readSave(json: string, trial = true): SaveRead {
     raw.version = SAVE_VERSION;
   }
   if (raw.phase !== 'ended') dropOldDeals(raw);
+  taxOffFreeCash(raw);
   const s = revive(raw);
   if (!s) return no(from < SAVE_VERSION ? 'older' : 'damaged');
   try {

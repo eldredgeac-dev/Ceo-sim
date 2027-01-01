@@ -27,9 +27,9 @@ Fixed, worst first:
 - [x] Wording: "−0.0x" debt now says "Net cash", "-0.0%" is gone, "paid off about to plan" is "about as planned", repaid bonds say so, prices over $1,000 have a comma, old slides name the company they came from. *(#76)*
 
 Everything else, worst first (not changed: each is a balance or design choice, or needs your call):
-- [ ] **The second company can sink with no way back.** One career took a job at a company whose stock then fell to $0.64, and the board's confidence still read 38.
-- [ ] **The year after a big sale looks weak on free cash flow.** The sale's tax is still in the scoreboard's and the board's free cash flow. The board moves its goal for it; the scoreboard only shows red.
-- [ ] **A poor, small company can promise silly targets.** Investor Day offers debt targets like "−4.5x or lower" when you have more cash than debt, at 5% odds.
+- [x] **The second company can sink with no way back.** One career took a job at a company whose stock then fell to $0.64, and the board's confidence still read 38. *Lenders now offer to swap debt for shares, and a collapsed stock costs more confidence.*
+- [x] **The year after a big sale looks weak on free cash flow.** The sale's tax is still in the scoreboard's and the board's free cash flow. The board moves its goal for it; the scoreboard only shows red. *The tax now stays with the sale everywhere.*
+- [x] **A poor, small company can promise silly targets.** Investor Day offers debt targets like "−4.5x or lower" when you have more cash than debt, at 5% odds. *Targets that mean nothing for your company are no longer offered.*
 - [ ] **"Everything else +7.2"** is the biggest line in the P/E comparison after a spin-off, with no reason given.
 - [ ] Bets on a market stay open after you sell the unit that served it ("$0M of your sales").
 - [ ] Market cap "since you took over" falls by the whole spin-off (−78%). The reason is one tap away, not beside it.

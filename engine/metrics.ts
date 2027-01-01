@@ -1,4 +1,4 @@
-import type { BusinessUnitConfig, CompanyState } from './types';
+import type { BusinessUnitConfig, CompanyState, QuarterRecord } from './types';
 
 export function clamp(x: number, lo: number, hi: number): number {
   return Math.min(hi, Math.max(lo, x));
@@ -62,3 +62,6 @@ export function percentile(xs: number[], p: number): number {
 export function restatedEps(state: CompanyState): number {
   return state.trailing.slice(-4).reduce((s, t) => s + t.adjEps + (t.pf?.eps ?? 0), 0);
 }
+
+/** Free cash flow in a quarter: what operations brought in less capital spending. The tax on a business sold goes with its price, which isn't in here either. */
+export const freeCash = (r: Pick<QuarterRecord, 'cashFlow' | 'income'>): number => r.cashFlow.cashFromOperations + r.cashFlow.capex + (r.income.gainTax ?? 0);

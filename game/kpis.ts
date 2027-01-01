@@ -3,6 +3,7 @@
  * flags that go amber or red when a metric drifts outside the BENCHMARKS.md industrial range or
  * moves the wrong way three quarters running.
  */
+import { freeCash } from '../engine/metrics';
 import { unitDef } from './units';
 import { industrialCompany as COMPANY, defaultEngineParams as ENGINE } from '../data/industrial';
 import type { CompanyState, QuarterRecord } from '../engine/types';
@@ -88,7 +89,7 @@ export function kpiSnapshot(prev: Kpi | undefined, r: QuarterRecord, state: Comp
     rdPct: inc.rd / rev,
     capex,
     capexPct: capex / rev,
-    fcf: r.cashFlow.cashFromOperations + r.cashFlow.capex,
+    fcf: freeCash(r),
     ebitdaMargin: inc.adjustedEbitda / rev,
     leverage: r.netDebtToEbitda,
   };

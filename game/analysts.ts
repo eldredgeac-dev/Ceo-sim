@@ -5,7 +5,7 @@
  */
 import { analystsOpen } from './size';
 import { creditRating } from '../engine/street';
-import { clamp, mean } from '../engine/metrics';
+import { clamp, freeCash, mean } from '../engine/metrics';
 import { averageOf, standingParts } from '../engine/standing';
 import { dollars, pct, pctDelta } from './format';
 import { spunShare } from './spins';
@@ -77,7 +77,7 @@ function readings(s: Session): Record<Look, Reading> {
   const lead = standingParts(me, them, STREET);
   const last = s.records.slice(-4);
   // The tax on a business you sold goes with its price, not with a year's cash.
-  const cash = last.reduce((a, r) => a + r.cashFlow.cashFromOperations + r.cashFlow.capex + (r.income.gainTax ?? 0), 0);
+  const cash = last.reduce((a, r) => a + freeCash(r), 0);
   const earned = last.reduce((a, r) => a + r.income.adjustedEps * r.income.avgShares, 0);
   const share = earned > 0 ? cash / earned : 0;
   const misses = last.filter((r) => r.surprise < -0.01).length;

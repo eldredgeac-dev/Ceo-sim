@@ -541,7 +541,7 @@ export function cashSlide(s: Session): CashSlide {
   return {
     title: `${ops >= 0 ? `The business brought in ${came.find((r) => r.id === 'operations')?.text ?? money(ops)}` : `The business used ${money(-ops)}`}${top ? `. ${2 * top.value > total ? 'Most' : 'The biggest share'} of the cash went to ${USED[top.id] ?? top.label.toLowerCase()}` : ''}`,
     metrics: [
-      m('fcf', 'Free cash flow', money(k.fcf), then ? moneyDelta(d) : '', toneOf(moneyDelta(d), d), then ? 'vs last year' : 'after plants'),
+      m('fcf', 'Free cash flow', money(k.fcf), then ? moneyDelta(d) : '', toneOf(moneyDelta(d), d), r.income.gainTax ? 'before tax on the sale' : then ? 'vs last year' : 'after plants'),
       m('debt', debt < 0 ? 'Net cash' : 'Net debt', money(Math.abs(debt)), '', 'muted', debt < 0 ? 'cash less debt' : 'debt less cash'),
       m('leverage', 'Debt / EBITDA', debt < 0 ? 'None' : multiple(lev), debt >= 0 && Math.abs(moved) > 0.04 ? `${moved > 0 ? '+' : '−'}${Math.abs(moved).toFixed(1)}` : '', toneOf(moved.toFixed(1), debt < 0 ? 0 : -moved), debt < 0 ? 'more cash than debt' : Math.abs(moved) > 0.04 ? 'vs last quarter' : 'same as last quarter'),
     ],

@@ -5,6 +5,7 @@
 import { mattersOpen } from './size';
 import { applyAngles } from './angles';
 import { campApply, campView } from './campaigncards';
+import { RESCUE, lendersCall } from './rescue';
 import { earlyWarning } from './surprises';
 import { ownedUnits, unitDef } from './units';
 import { spareCashOf } from './treasury';
@@ -587,7 +588,9 @@ const recentlyDealt = (s: Session, kind: string, cooldown: number) => {
  * situation (the third slot is strategy); with no fresh lever, two situations. Money has its own screen (allocation.ts). A consequence card that came due takes the situation slot. Deterministic from the
  * seed, the quarter and the state of the game.
  */
-export function drawCards(s: Session, due: CardState[] = []): CardState[] {
+export function drawCards(s: Session, due0: CardState[] = []): CardState[] {
+  // Lenders who want to talk go before anything that came back, but wait while an activist or a bidder has the floor.
+  const due: CardState[] = lendersCall(s) && !due0.some((c) => c.camp) ? [{ id: `${s.quarter}-${RESCUE}`, kind: RESCUE, choice: null }, ...due0] : due0;
   const rng = new Rng(s.seed * 7919 + s.quarter * 104729 + 13);
 
   // Core lever: highest priority x jitter among those not dealt recently.
