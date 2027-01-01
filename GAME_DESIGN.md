@@ -1726,7 +1726,9 @@ How it works: §8. Measured with `node tools/fast.mjs bots/ceo-run.ts` (whole te
 - **Skills don't make it easier:** the four average −0.3, and win as often as no skills (68%). What a name costs in goals pays for what skills add.
 - **Skill doesn't save bad calls:** with every skill at 80 all career, random play scores 6, loses to its rivals 91% of the time and is fired 2.6 times. Leaving it to the team scores 40, careful play 69.
 - **High confidence is rarer:** 7% to 9% of Year 4 quarters, and 21% for that CEO with every skill at 80.
-OTHERROWS
+- **Other ways to play** (72 careers a row), with skills against without: changing jobs 46.3 against 47.2, buying companies 57.8 against 56.8, autopilot 39 against 38, random 2.7 against 3.7. No path gains or loses more than about a point.
+- **Perks** (48 careers each, against none): 13 of 14 are within about two standard errors, from Friend of the holders (−3.4 ±2.0) to People first (+3.2 ±1.7). **Juggler is the
+  exception at +6.9 ±2.6.** It was level in the first run (−0.1, 42 careers), so it may be luck, or it may be a little too good. Both tuning rounds were used, so it stands.
 - **Tuning:** two rounds, the most allowed. The first eased what a name costs and gave every background a fairer start (skills were 4 points too hard). The second closed the gap between Finance and Operations.
 - **Left:** "Keeps their word" comes to about two careful careers in three. One size alone is 40 careers a row, so differences of 3 or 4 points there are luck.
 
