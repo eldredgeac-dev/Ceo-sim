@@ -13,18 +13,18 @@ Tick an item when it's merged, with the PR number. Don't delete old entries.
 | 4A: buy, build or split units, and results adjusted for deals | **Done**, live as Version 72 | #72 | `c54f286` |
 | 4B: risky new industries | **Done**, live as Version 73 | #73 | `a7e6c50` |
 | 4C: smaller companies | **Done**, live as Version 74 | #74 | `67f2a09` |
-| 5: simplify and speed up, then STOP | Waiting | | |
+| 5: simplify and speed up, then STOP | **Done**, live as Version 75. Waiting for Alex to play | #75 | `015c6c8` |
 
 Notes for whoever takes over: GitHub refuses tags from a cloud session, so the last column is the commit main was at before each build.
 Careers from each size: `node tools/fast.mjs bots/size-run.ts 32 small,mid,large` (BENCHMARKS.md, "Company size").
 Balance of buying, building and splitting: `node tools/fast.mjs bots/units-run.ts 40 <0 to 7>`, one process per number (see the file).
 
 Found by the fresh critic during 4C (not Alex), for Build 5:
-- [ ] The board's confidence drops with no reason beside it on the briefing.
-- [ ] Guidance: "Keep" is highlighted at 2% odds, and "+2 if you make it" doesn't say 2 of what.
-- [ ] "Open Strategy to steer" names a place that isn't in the bottom bar. "Start, scale or kill" when nothing is running.
-- [ ] "Or build it yourself?" offers something other than what is for sale.
-- [ ] "Street EPS" is a quarter and "Year guide" is a year, with nothing saying so.
+- [x] The board's confidence drops with no reason beside it on the briefing. *(#75)*
+- [x] Guidance: "Keep" is highlighted at 2% odds, and "+2 if you make it" doesn't say 2 of what. *(#75)*
+- [x] "Open Strategy to steer" names a place that isn't in the bottom bar. "Start, scale or kill" when nothing is running. *(#75)*
+- [x] "Or build it yourself?" offers something other than what is for sale. *(#75)*
+- [x] "Street EPS" is a quarter and "Year guide" is a year, with nothing saying so. *(#75)*
 
 His words, unedited:
 
@@ -172,7 +172,7 @@ Still open, worst first (found by Claude, not Alex):
 - [x] (#69) Dull stretches: the results cover gave the same reason, "the recession", 6 quarters running in one career and 7 in another.
 - [x] (#69) The same few cards keep coming: "Raise Consumer prices?" 7 times in one career, "Cut overhead?" 6 in another, "Resize the Consumer sales team" 5 in the third.
 - [x] (#70) "33 smaller causes" and "Choices working on each other" can be among the biggest lines on a slide.
-- [ ] The guidance panel offers "Keep $0.50" and "Raise to $0.55" at 2% odds while the CFO expects a loss.
+- [x] The guidance panel offers "Keep $0.50" and "Raise to $0.55" at 2% odds while the CFO expects a loss. *(#75)*
 - [x] (#69) Changing jobs forgets which cards you have seen: the same short seller came back 6 quarters later. Investor Day also starts over at each job.
 - [x] (#69) "X is unhappy. Rivals may call." can repeat 9 quarters in a row.
 - [x] (#70) A failed venture gets a nearly empty slide.
@@ -231,10 +231,10 @@ He saw three sample decks (great quarter, bad quarter, launch) and said:
       Over 120 ten-year careers each, the average score stays 49.8 for careful play and goes from 31.3 to 31.0 for autopilot.
 
 Found by the fresh critic while checking these screens (there before, not Alex):
-- [ ] Reaction page: "what your choices added, 4.2% less value" contradicts itself.
-- [ ] Briefing: an Investor Day target already beaten today (85%, target 75%) can say "Could go either way" with no reason.
-- [ ] Briefing, unfolded: the left column ends early and leaves a gap.
-- [ ] Street tab: "Why you trade where you do +2.0" doesn't say it is against the rivals.
+- [x] Reaction page: "what your choices added, 4.2% less value" contradicts itself. *(#75)*
+- [x] Briefing: an Investor Day target already beaten today (85%, target 75%) can say "Could go either way" with no reason. *(#75)*
+- [x] Briefing, unfolded: the left column ends early and leaves a gap. *(#75)*
+- [x] Street tab: "Why you trade where you do +2.0" doesn't say it is against the rivals. *(#75)*
 
 ## 2026-12-30: rivals should feel a slump too
 

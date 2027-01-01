@@ -1,3 +1,4 @@
+import { Tip } from '../components/Tip';
 import { useMemo } from 'react';
 import type { Session } from '../../../game/session';
 import { CUT_POINTS, ASK, GOAL_LABEL, goalAbout, goalDraft, goalText, type Ask, type GoalId } from '../../../game/board';
@@ -5,7 +6,7 @@ import { MISS_POINTS, fullYear, guideChoices, guideNow, type YearPick } from '..
 import { dollars, pct, quarterShort } from '../../../game/format';
 import { strategyDef, strategyNow, type StrategyId } from '../../../game/strategy';
 import { PlanPicture, StrategyPicker } from '../components/MainStrategy';
-import { Icon } from '../components/bits';
+import { Fold, Icon } from '../components/bits';
 import { signed } from '../components/Credibility';
 
 const ASKS: [Ask, string][] = [
@@ -32,9 +33,10 @@ export function Year({ session: s, onStrategy, onAsk, onGuide, onBack }: { sessi
       </header>
       <div className="page board">
         <h1>Set your course for the year</h1>
+        <Tip id="year" />
         <h2>Your main strategy</h2>
         <p>
-          Programs, units, leaders, R&amp;D, prices and cash all do more when they pull the same way. Pick what they pull toward. Fit takes a few quarters to build, and changing course loses most of it.
+          Everything you run does more when it pulls the same way. Fit builds over a few quarters, and changing course loses most of it.
         </p>
         <StrategyPicker session={s} onPick={onStrategy} />
         {strategyNow(s) === 'mixed' ? null : (
@@ -44,8 +46,9 @@ export function Year({ session: s, onStrategy, onAsk, onGuide, onBack }: { sessi
           </>
         )}
         <h2>Goals with your board</h2>
+        <Fold title={asked ? 'Your version of the goals' : 'Agree them as they stand'} note={goals.map((g) => `${GOAL_LABEL[g.id]} ${goalText(g.id, g.aim)}`).join(' · ')} testid="goals-fold">
         <p>
-          The board checks these goals every quarter, along with what your own choices added. If the whole industry has a bad year, it lowers the bar.
+          Checked every quarter. In a bad year for the whole industry, the bar drops.
         </p>
         {goals.some((g) => g.raised) ? (
           <p data-testid="goals-raised">
@@ -74,12 +77,13 @@ export function Year({ session: s, onStrategy, onAsk, onGuide, onBack }: { sessi
         <p className="small muted" data-testid="ask-cost">
           {asked ? `Your changes move the board’s confidence by ${signed(asked)} now.` : `Asking for less costs ${-ASK.less.points} points of confidence now. Offering more earns ${ASK.more.points}, and is harder to hit.`}
         </p>
+        </Fold>
         <h2>Full-year guidance to the Street</h2>
         <p>
-          The CFO expects about {dollars(plan.mid)} a share. You set this once. In later quarters you can keep it, raise it or cut it.
+          The CFO expects about {dollars(plan.mid)} a share. You can change it later in the year.
         </p>
         <GuideOptions choices={choices} pick={pick} onGuide={onGuide} />
-        <p className="small muted">The points are board confidence at year-end if you make it. Miss it and you lose {MISS_POINTS.near} to {MISS_POINTS.far}, less if the rivals had a bad year too. The stock barely moves either way.</p>
+        <p className="small muted">Make it and the board’s confidence rises by that many points at year-end. Just miss it and you lose {MISS_POINTS.near}; miss by a lot, {MISS_POINTS.far}.</p>
       </div>
       <div className="close-quarter">
         <button className="btn btn-primary" style={{ width: '100%' }} onClick={onBack} data-testid="year-done">
@@ -98,7 +102,7 @@ function GuideOptions({ choices, pick, onGuide }: { choices: ReturnType<typeof g
           <span>{c.label}</span>
           <strong>{dollars(c.eps)}</strong>
           <span className="small">{pct(c.odds)} odds</span>
-          <span className="small">{c.worth ? `${signed(c.worth)} if you make it` : 'earns nothing'}</span>
+          <span className="small">{c.worth ? `${signed(c.worth)} with the board` : 'earns nothing'}</span>
         </button>
       ))}
     </div>
@@ -138,6 +142,7 @@ export function YearLink({ session: s, onOpen, onGuide }: { session: Session; on
         {y.done ? `${dollars(y.done)} is in after ${quarterShort(s.quarter - 1)}. ` : ''}The CFO now expects about {dollars(y.mid)}.
       </p>
       <GuideOptions choices={guideChoices(s)} pick={now.pick} onGuide={onGuide} />
+      {now.pick !== 'cut' && (guideChoices(s).find((c) => c.id === now.pick)?.odds ?? 1) < 0.25 ? <p className="small" data-testid="guide-warning"><strong>You are likely to miss this.</strong> A miss costs up to {MISS_POINTS.far} points of board confidence, and a cut now {s.guide!.moves.some((m) => m.pick === 'cut') ? CUT_POINTS.again : CUT_POINTS.first}.</p> : null}
       {now.pick === 'cut' ? <p className="small muted">A cut costs {s.guide!.moves.some((m) => m.pick === 'cut') ? CUT_POINTS.again : CUT_POINTS.first} {s.guide!.moves.some((m) => m.pick === 'cut') ? 'more point' : 'points'} of board confidence and a little of the stock. A miss at year-end can cost {MISS_POINTS.far}.</p> : null}
     </div>
   );

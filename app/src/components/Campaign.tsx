@@ -23,7 +23,7 @@ export function Exposed({ session: s }: { session: Session }) {
   const now = s.camp;
   const here = now ? (now.side === 'bid' ? `${shortNameOf(now.who)} has already bid for you` : `${shortNameOf(now.who)} is already here`) : '';
   return (
-    <Fold title="How exposed are you?" note={here ? `${here}. This is how open you are to the next one` : x.safe ? 'Activists give a new CEO a year' : top ? `To activists and bids. Most of all: ${top.label.charAt(0).toLowerCase() + top.label.slice(1)}` : 'To activists and bids. No weak spots right now'} value={x.level} tone={LEVEL_TONE[x.level]} testid="exposed-fold">
+    <Fold title="How exposed are you?" note={here ? 'To the next activist' : x.safe ? 'Activists give a new CEO a year' : top ? `To activists and bids. Most of all: ${top.label.charAt(0).toLowerCase() + top.label.slice(1)}` : 'To activists and bids. No weak spots right now'} value={x.level} tone={LEVEL_TONE[x.level]} testid="exposed-fold">
       <div className="exposed">
         <div className="meter" role="img" aria-label={`Exposure ${x.score} of 100. From ${BARS.high}, it is high.`}>
           <div className="meter-track">

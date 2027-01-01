@@ -108,16 +108,16 @@ describe('game session', () => {
   });
 
   it('applies a card choice to the engine', () => {
-    let s = newSession(21);
-    const pricing = { id: 'test-pricing', kind: 'pricing', unitId: 'industrial', choice: null };
-    s = { ...s, cards: [pricing] };
-    const base = closeQuarter(choose(s, 'test-pricing', 'pass'));
-    const raised = closeQuarter(choose(s, 'test-pricing', 'p0.02'));
-    const revenue = (x: typeof base) => x.records[0]!.income.revenue;
-    expect(revenue(raised)).toBeGreaterThan(revenue(base));
-    // Overreach: tripling the raise doesn't come close to tripling the sales it brings in.
-    const big = closeQuarter(choose(s, 'test-pricing', 'p0.06'));
-    expect(revenue(big)).toBeLessThan(revenue(raised));
+    const revenue = (x: Session) => x.records[0]!.income.revenue;
+    // Over many companies: what the card turns on can make the big raise right at one of them.
+    const sum = { pass: 0, 'p0.02': 0, 'p0.06': 0 };
+    for (let seed = 1; seed <= 40; seed++) {
+      const s: Session = { ...newSession(seed), cards: [{ id: 'test-pricing', kind: 'pricing', unitId: 'industrial', choice: null }] };
+      for (const c of ['pass', 'p0.02', 'p0.06'] as const) sum[c] += revenue(closeQuarter(choose(s, 'test-pricing', c)));
+    }
+    expect(sum['p0.02']).toBeGreaterThan(sum.pass);
+    // Overreach: tripling the raise brings in less than the small one did.
+    expect(sum['p0.06']).toBeLessThan(sum['p0.02']);
   });
 
   it('every card option resolves and previews without breaking the books', () => {

@@ -10,7 +10,7 @@ You build a career as a CEO. At each company you run things quarter by quarter: 
 
 ## 2. Design pillars
 
-1. **Quick by default, deep on demand.** A quarter takes about 1–2 minutes and asks for at most 3–5 decisions. Every system has a sensible default run by your executive, and you step in only where you want to.
+1. **Quick by default, deep on demand.** A normal quarter takes about 2–3 minutes and asks for at most 3–5 decisions. Every system has a sensible default run by your executive, and you step in only where you want to.
 2. **Every decision is a trade-off.** Good decisions never feel free: beat now vs. invest for later, buyback vs. M&A, retention grants vs. dilution, cost cuts vs. morale.
 3. **Cause and effect are always explained.** After every quarter, the results slides (§3b) say what drove growth, how the business did, and what your decisions did to it. The stock comes last. This prevents a pile of numbers with no story.
 4. **Complexity unlocks with scale.** A small company has few systems turned on. More appear as you grow (see §3).
@@ -26,12 +26,14 @@ The risk is building something too deep to actually play. These rules prevent th
 | **Cadence** | Quarterly: decision cards, the results, a word from the board. **Annual:** goals with the board and guidance for the year (§4, §10), the capital plan, the people plan (raise, bonus, equity pool, culture), BU strategy review, bets on end markets (§5.4), board review. Most heavy planning happens 1 out of 4 turns. |
 | **Abstraction** | No individual employees and no headcount plan: the company has one morale and one talent level. Individuals exist only in the C-suite, as one president per business and as a bench of four (§9.4). |
 | **Card cap** | Three slots a quarter (an Investor Day, §10, comes on top, once every three years): the **strategy slot** (initiatives, §3a), **one core lever** (pricing, budgets, a bond coming due; capital returns moved to the yearly capital plan in build 2; guidance and the board's goals are one yearly screen) and **one situation**. The yearly bets are drafted for you and run unless you change them. An early warning (§9.4) takes the situation slot. Later milestones may raise this, never above 5. Everything else is "Ops Room" (optional). |
-| **What matters first** | The briefing puts the two or three decisions with the most at stake first (`game/priorities.ts`). The rest wait under "Your team can handle these", each showing who handles it if you leave it. This only sets the order: no choice is removed or changed. |
+| **What matters first** | The briefing puts the two or three decisions with the most at stake first (`game/priorities.ts`). After the first quarter of a year a third needs more at stake to be shown. The rest wait behind one tap, "Your team can handle N more", each showing who handles it if you leave it; the Decisions tab always lists them. This only sets the order: no choice is removed or changed. |
 | **One point a screen** | Each screen leads with one thing, and details open on a tap. The company you work for sets the logo and colors everywhere. At 760 px wide, screens use two columns. |
 | **Progressive unlock** | Startup/small cap: 1–2 BUs, no bonds, no activists. Mid cap: bond market, tuck-in M&A, credit rating. Large cap: activists, big M&A, spin-offs, the full analyst roster. |
 | **Kill test** | If playtesting shows a system rarely changes decisions, it gets merged or cut. |
 
-**Target play feel:** a quarter in under 2 minutes on autopilot, or 5+ minutes if you go deep. A 10-year career takes about 60–90 minutes across several sessions.
+**First-time tips** (`app/src/tips.ts`): one short tip the first time you open each main screen, never again. Turn them off on any tip, or off and on again on the Team tab.
+
+**Target play feel:** a quarter in under 2 minutes on autopilot, 2–3 minutes played normally, or 5+ minutes if you go deep. A 10-year career takes about 60–90 minutes across several sessions.
 
 ## 3a. Core features: steer, see, learn (core pass 2)
 
@@ -110,7 +112,8 @@ cards, same everything else. The results screens (§3b) show what came out.
   prices, how busy the team is, what the rival can afford, how the business is growing, and how far investors trust you. Each makes some answers turn out better and others
   worse. The card lists them in plain words. It doesn't say how much each one counts.
 - **Leaders have blind spots.** Each role leaves some facts out of its numbers (the CFO: morale, plants, growth, who runs it), and one of the two advisers
-  misses the clue unless they are very good. The card says what each leaves out, and their ranges really do leave it out.
+  misses the clue unless they are very good. The card says what each leaves out, and their ranges really do leave it out. A fact the forecaster
+  missed is marked "Not in Nikolai's forecast" beside it: it says what to weigh, never which answer it favors.
 - **The team's pick waits behind a tap.** The card shows each leader's reasons, the ranges, and what nobody knows. "See what the team would do"
   opens the picks. The briefing says who decides if you don't, not what they would choose.
 - **Forecasts look ahead.** An executive who can see the hidden risks counts what a choice may bring back, by its odds (`game/expected.ts`).
@@ -128,6 +131,8 @@ You swipe or tap through them, or tap "Skip to summary".
 - **What kind of quarter it was** (`game/show.ts`) picks the cover picture and the slide that comes first: a record (highlights), a miss
   (margin and EPS), a big deal (sales), a launch (products), a recession (cash) or a steady quarter. Slides that add least that quarter are
   dropped, so a deck is never longer than before.
+- **An ordinary quarter opens on 3 to 5 slides** (`shortDeck`): the cover, your groups, why EPS moved, a deal or campaign if there is one, and the one slide that
+  fits the kind of quarter. How the year is going comes halfway and at year-end, and the cash at year-end. "See all 9" opens the rest, and a past deck always shows all.
 - **Cover:** one headline, on the company's own logo and colors (`app/src/brand.tsx`; `vivid` holds the bolder set and the group colors,
   checked for color blindness), with a picture for the kind of quarter.
 - **Five report styles** (`report` in `brand.tsx`, looks in `deck.css`): industrial, tech, shareholder letter, holding company and consumer.
@@ -1622,6 +1627,42 @@ How it works: §3a (the deck) and §3d (what a card turns on). Measured with `np
 - "Best" is the likely value in three years, before luck. Many answers are within about 1% of a share, so a wrong one is rarely a disaster.
 - **Tuning:** one round, of the two allowed.
 - **A side effect:** an adviser who misses the clue gives a range that is too narrow, so a weak executive's ranges are now 1.5 times as wide as a strong one's, not 1.8.
+
+### Simpler, faster, and thinking pays (build 5, Dec 2026)
+
+Measured by playing a whole career at each company size through the real phone screens. Minutes are a rough estimate: half the words on screen at a normal
+reading speed, a second a tap and six a decision. Nobody has timed a person.
+
+| A normal quarter (not the first of a year) | Before | After |
+|---|---|---|
+| Small company | 1,630 words, 3.8 min | 1,250 words, 2.9 min |
+| Mid-size | 1,910 words, 4.5 min | 1,380 words, 3.3 min |
+| Large | 1,940 words, 4.5 min | 1,350 words, 3.2 min |
+| Slides | 8 or 9 | 3 to 6 |
+
+The first quarter of a year, with its plans, went from about 5 minutes to 3.7.
+
+**Thinking against guessing.** What nobody can know about a card blurs its forecasts less (`TUNE.unknown` 1.9 to 1.2), so weighing it well shows up in the result.
+`npm run cards` measures a new player, one who weighs the facts the forecaster leaves out, by direction only:
+
+| On 89 cards | Before | After |
+|---|---|---|
+| Right: a guess | 30% | 30% |
+| Right: the team's pick | 40% | 43% |
+| Right: reading the ranges | 38% | 40% |
+| Right: reading the whole card | 57% | 63% |
+| Of what the best answer adds over a guess, reading the whole card gets | 59% | 69% |
+| The most common best answer is best | 50% | 50% |
+| Cards where one answer is best more than 75% of the time | 0 | 0 |
+
+Over a whole career at a large company (40 games, the same careful player apart from the cards, career score out of 100): guessing the cards scores 9 before and after;
+reading the whole card 48 before and 52 after. With 40 games, a few points of that could be luck.
+
+- **Tuning:** two rounds, the most allowed, and the second was taken back. Making the facts on a card count 40% more (`STEP` in `game/angles.ts`) widened the gap to 51 points,
+  but helped autopilot just as much: over the full balance report it beat the rivals in 54% of games (at most 50% wanted), and careful play in 72% (60 to 70%).
+- **Left:** a small company gains less from it (43 to 44), because it gets about one card a quarter.
+- **Balance now** (quick check, 40 games): careful play beats the rivals in 70% of games (limit 70%) and autopilot in 50% (limit 50%), both at the edge. One fixed capital rule comes out
+  ahead of a careful plan again, and buying on the execs' read costs 0.3 points a year, on its limit. The full report wasn't rerun on this setting.
 
 ## 17. Open questions
 - Working title: *The Street*, *Beat & Raise* or *Consensus*?

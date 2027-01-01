@@ -12,7 +12,7 @@ import { epsDelta, money, pct, pctDelta, ptsDelta, quarterLabel, quarterTag } fr
 import { credScore } from '../../../game/explain';
 import { distanceTo, industryOf } from '../../../game/industries';
 import { Far, NewIndustry } from './Industry';
-import { Icon, Row } from './bits';
+import { Fold, Icon, Row } from './bits';
 
 export const range = (o: { lo: number; hi: number }) => (Math.round(100 * o.lo) === Math.round(100 * o.hi) ? pct(o.lo) : `${Math.round(100 * o.lo)}–${pct(o.hi)}`);
 /** The odds of a venture under way, as you can see them. Scaling it up helps a little; too many deals to integrate hurts. */
@@ -51,8 +51,7 @@ function Idea({ s, v, onStart }: { s: Session; v: VentureIdea; onStart: () => vo
       <div className="menu-body">
         <p>{v.pitch}</p>
         {x ? <NewIndustry session={s} industry={x} unitId={v.unit.id} text={`Your own people would have to learn it. You can hire someone from outside to run it once it opens.`} /> : null}
-        <div className="venture-block odds">
-          <Row label="Odds it works">{range(odds)}</Row>
+        <Fold title="Odds it works" note={`${firstName(cto)}, morale and talent all count`} value={range(odds)} testid="venture-why">
           <Row label="The idea itself">{pct(odds.idea)}</Row>
           <Row label={`Your CTO, ${firstName(cto)}${cto.interim ? ' (acting)' : ''}`}>
             <span className={tone(odds.cto)}>{points(odds.cto)}</span>
@@ -64,7 +63,7 @@ function Idea({ s, v, onStart }: { s: Session; v: VentureIdea; onStart: () => vo
             <span className={tone(odds.skill)}>{points(odds.skill)}</span>
           </Row>
           <TalentNote session={s} />
-        </div>
+        </Fold>
         {late ? null : (
           <div className="venture-block">
             <Row

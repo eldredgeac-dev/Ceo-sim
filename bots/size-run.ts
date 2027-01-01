@@ -1,7 +1,8 @@
 /**
  * Whole careers from each starting size (design doc §4.4). A small company should be a different game, not an easy big score.
- *   node tools/fast.mjs bots/size-run.ts [careers] [small,mid,large] [players, 0 to 5] [first seed]
+ *   node tools/fast.mjs bots/size-run.ts [careers] [small,mid,large] [players, 0 to 7] [first seed]
  */
+import { thinkCard } from './cards';
 import { salesOf, type Size } from '../game/size';
 import { autopilot, buyOnRead, deliberate, playCareer, random, type Mover, type Player } from './players';
 
@@ -21,6 +22,9 @@ const PLAYERS: [Player, Mover][] = [
   [plain('Sells the company when it can', { card: sells }), 'stay'],
   [autopilot, 'stay'],
   [random, 'stay'],
+  // The same careful player, but for the cards: what thinking about them is worth.
+  [plain('Careful, but guesses the cards', { card: random.card }), 'stay'],
+  [plain('Careful, and reads the whole card', { card: (s, id) => thinkCard(s, s.cards.find((c) => c.id === id)!) }), 'stay'],
 ];
 PLAYERS[2]![0].deal = buyOnRead;
 const avg = (xs: number[]) => xs.reduce((a, x) => a + x, 0) / Math.max(1, xs.length);

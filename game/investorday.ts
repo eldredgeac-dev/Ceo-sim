@@ -395,7 +395,7 @@ export function track(s: Session): TrackRow[] {
       goal: goalText(t, d.start[t.metric], all, true),
       odds,
       tone,
-      status: tone === 'ahead' ? 'On track' : tone === 'close' ? 'Could go either way' : 'Behind',
+      status: tone === 'ahead' ? 'On track' : tone === 'close' ? (t.metric !== 'revenue' && hits(t, now[t.metric]) ? 'Ahead, but may not last' : 'Could go either way') : 'Behind',
     };
   });
 }

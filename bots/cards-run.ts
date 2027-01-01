@@ -39,7 +39,7 @@ if (process.argv.includes('--part')) {
       const m = mean(vs);
       return { id, best: share(xs, (x) => x.best === id), m, sd: Math.sqrt(mean(vs.map((v) => (v - m) ** 2))) };
     }).sort((a, b) => b.best - a.best);
-    return { kind, n: xs.length, by, top: by[0]?.best ?? 0, team: share(xs, (x) => x.team === x.best), careful: share(xs, (x) => x.careful === x.best), regret: 100 * mean(xs.map((x) => x.regret)), gap: 100 * mean(xs.map((x) => { const v = Object.values(x.v).sort((a, b) => b - a); return v[0]! - v[1]!; })) };
+    return { kind, n: xs.length, by, top: by[0]?.best ?? 0, team: share(xs, (x) => x.team === x.best), careful: share(xs, (x) => x.careful === x.best), thinker: share(xs, (x) => x.thinker === x.best), regret: 100 * mean(xs.map((x) => x.regret)), gap: 100 * mean(xs.map((x) => { const v = Object.values(x.v).sort((a, b) => b - a); return v[0]! - v[1]!; })) };
   }).sort((a, b) => b.top - a.top);
   say(`${rows.length} cards at ${all.length} companies. Value is a share in three years, in % against passing: mean (spread).`);
   say('| Card | Seen | Top answer | How often each answer is best, and its value | Team right | Careful right | Lead over the next best |');
@@ -48,6 +48,11 @@ if (process.argv.includes('--part')) {
   const seen = table.filter((t) => t.n >= 10);
   const overall = (f: (t: (typeof table)[number]) => number) => mean(seen.map(f));
   say(`\nAcross ${seen.length} cards: the most common best answer is best ${pc(overall((t) => t.top))} of the time; the team is right ${pc(overall((t) => t.team))}, a careful reader of the numbers ${pc(overall((t) => t.careful))}, a guess ${pc(mean(rows.map((r) => 1 / Object.keys(r.v).length)))}.`);
+  // In value: how much of what the best answer adds over an average one each player gets.
+  const of = (x: Sample, pick: string) => { const v = Object.values(x.v); const m = mean(v); return [x.v[pick]! - m, Math.max(...v) - m] as const; };
+  const got = (pick: (x: Sample) => string) => { const ps = rows.filter((r) => seen.some((t) => t.kind === r.kind)).map((x) => of(x, pick(x))); return ps.reduce((a, [g]) => a + g, 0) / ps.reduce((a, [, b]) => a + b, 0); };
+  say(`Reading the whole card, with the facts the lead leaves out: right ${pc(overall((t) => t.thinker))} of the time.`);
+  say(`Of the value the best answer adds over a guess: the team gets ${pc(got((x) => x.team))}, a careful reader of the numbers ${pc(got((x) => x.careful))}, someone who reads the whole card ${pc(got((x) => x.thinker))}.`);
   say(`Still obvious (one answer best more than 75% of the time): ${seen.filter((t) => t.top > 0.75).map((t) => `${t.kind} (${pc(t.top)})`).join(', ') || 'none'}.`);
   const both = rows.filter((r) => r.second !== undefined);
   say(`Lead and second adviser agree on ${pc(share(both, (r) => r.lead === r.second))} of cards.`);

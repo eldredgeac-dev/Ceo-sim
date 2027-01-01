@@ -444,7 +444,9 @@ export function Groups({ show, units, detail, next = [], smaller }: { show: Deck
   const best = [...rows].sort((a, b) => b.organic! - a.organic!)[0]!;
   const rich = [...rows].sort((a, b) => b.margin - a.margin)[0]!;
   const falling = rows.every((r) => r.organic! < 0);
-  const title = smaller ? `Of our smaller groups, ${best.name} grew fastest` : falling ? `Every group shrank; ${best.name} held up best` : best.id === rich.id ? `${best.name} grew fastest and earned the best margin` : `${best.name} grew fastest; ${rich.name} earned the best margin`;
+  // Groups that show the same growth share the headline.
+  const level = rows.filter((r) => pct(r.organic!, 1) === pct(best.organic!, 1));
+  const title = !falling && level.length > 1 ? `${level.length === rows.length ? 'Every group' : level.map((r) => r.name).join(' and ')} each grew ${pct(best.organic!, 1)}` : smaller ? `Of our smaller groups, ${best.name} grew fastest` : falling ? `Every group shrank; ${best.name} held up best` : best.id === rich.id ? `${best.name} grew fastest and earned the best margin` : `${best.name} grew fastest; ${rich.name} earned the best margin`;
   return (
     <>
       <h1>{title}</h1>

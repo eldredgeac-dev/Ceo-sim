@@ -36,7 +36,7 @@ describe('what your choices added', () => {
   });
 
   it('is on the board’s list every quarter', () => {
-    for (const run of [...PLAYED, ...LEFT]) for (const e of run.at(-1)!.board!.log) expect(e.lines.some((l) => l.label === 'What your choices added')).toBe(true);
+    for (const run of [...PLAYED, ...LEFT]) for (const e of run.at(-1)!.board!.log) expect(e.lines.some((l) => /^(What y|Y)our choices (added|cost|changed little)/.test(l.label))).toBe(true);
   });
 });
 

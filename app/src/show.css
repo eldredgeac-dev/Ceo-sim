@@ -933,7 +933,7 @@
   .deck.lively .earn-row {
     padding-block: 2px;
   }
-  .lively .earn .earn-text small,
+  .lively .earn .earn-text small:not(.by),
   .lively .earn + .slide-foot {
     display: none;
   }

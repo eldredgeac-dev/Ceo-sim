@@ -4,11 +4,18 @@ import { expect, test, type Page } from '@playwright/test';
 const KEPT_SEED = 46;
 const FIRED_SEED = 17;
 
+/** What the team can handle waits behind one tap on the briefing. */
+const openTeam = async (page: Page) => {
+  const fold = page.getByTestId('team-fold');
+  if ((await fold.count()) && !(await fold.evaluate((e) => (e as HTMLDetailsElement).open))) await fold.locator('> summary').click();
+};
+
 const start = async (page: Page, seed = 7) => {
   await page.goto(`/?seed=${seed}`);
   await page.getByTestId('start').click();
   await page.getByTestId('accept-job').click();
   await expect(page.getByTestId('quarter-label')).toBeVisible();
+  await openTeam(page);
 };
 
 /** Past the slides, straight to how the stock, the analysts and the board took the quarter. */
@@ -20,6 +27,8 @@ const throughCall = async (page: Page) => {
 /** From there to whatever is next. */
 const toNext = async (page: Page) => {
   await page.getByTestId('next-quarter').click();
+  await expect(page.getByTestId('quarter-label').or(page.getByTestId('board-verdict')).or(page.getByTestId('career-score')).first()).toBeVisible();
+  await openTeam(page);
 };
 
 /** Open everything that waits behind a tap, so a test can read all of a screen. */
@@ -188,7 +197,11 @@ test('a decision card previews its effect and records the choice', async ({ page
   await expect(page.getByTestId('impact')).toContainText('EPS, next 4 quarters');
   await expect(page.getByTestId('impact')).not.toContainText('Street reaction');
   await expect(page.getByTestId('tradeoff')).toContainText('3 years');
-  for (const t of ['3-year view', 'Revenue', 'EPS', 'Value']) await expect(page.getByTestId('long-view')).toContainText(t);
+  await expect(page.getByTestId('value-y3')).toHaveText(/%/);
+  // The rest of the numbers are a tap away.
+  await expect(page.getByTestId('long-view')).toBeHidden();
+  await page.getByTestId('all-numbers').locator('> summary').click();
+  for (const t of ['3-year view', 'Revenue', 'EPS']) await expect(page.getByTestId('long-view')).toContainText(t);
   const options = page.locator('.seg');
   expect(await options.count()).toBeGreaterThanOrEqual(2);
   await options.nth(1).click();
@@ -203,6 +216,9 @@ test('a decision card previews its effect and records the choice', async ({ page
 test('the year ahead: goals with the board and one guide, then keep, raise or cut', async ({ page }) => {
   await start(page);
   await page.getByTestId('year-card').click();
+  // Agreed as they stand unless you open them.
+  await expect(page.getByTestId('ask-sales-more')).toBeHidden();
+  await page.getByTestId('goals-fold').locator('> summary').click();
   await expect(page.getByTestId('goal')).toHaveCount(4);
   const aim = page.getByTestId('aim-sales');
   const agreed = parseFloat((await aim.textContent())!);
@@ -260,7 +276,22 @@ test('the results are slides you can swipe or skip, then one page on how it was 
   await page.getByTestId('close-quarter').click();
   // As many as before; the three groups share one slide, which makes room for the products and the costs.
   const slides = page.getByTestId('slide');
-  const ids = await slides.evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset.id));
+  const order = () => slides.evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset.id));
+  // An ordinary quarter is a few slides. The rest slide in around the one you are on.
+  expect(await order()).toEqual(['cover', 'products', 'groups', 'earnings']);
+  for (const id of ['products', 'groups']) {
+    await page.getByTestId('slide-next').click();
+    await expect(page.locator(`[data-testid=slide][data-id=${id}]`)).toBeInViewport({ ratio: 0.9 });
+  }
+  await expect(page.locator('[data-testid=slide][data-id=groups]')).toBeInViewport({ ratio: 0.9 });
+  await page.getByTestId('all-slides').click();
+  await expect(page.locator('[data-testid=slide][data-id=groups]')).toBeInViewport({ ratio: 0.9 });
+  await expect(page.getByTestId('all-slides')).toHaveCount(0);
+  for (const id of ['products', 'sales', 'highlights', 'cover']) {
+    await page.getByRole('button', { name: 'Previous slide' }).click();
+    await expect(page.locator(`[data-testid=slide][data-id=${id}]`)).toBeInViewport({ ratio: 0.9 });
+  }
+  const ids = await order();
   expect(ids).toEqual(['cover', 'highlights', 'sales', 'products', 'groups', 'earnings', 'costs', 'cash', 'outlook']);
   const cents = (s: string | null) => Math.round(100 * Number(s!.replace(/[$+]/g, '').replace('−', '-')));
   for (const id of ids) {
@@ -277,7 +308,7 @@ test('the results are slides you can swipe or skip, then one page on how it was 
   }
   await expect(page.getByTestId('big-move')).toBeVisible();
   await expect(page.getByTestId('move-story')).toContainText('The P/E');
-  await expect(page.getByTestId('pe-against')).toBeVisible();
+  await expect(page.getByTestId('pe-against')).toBeHidden();
   await expect(page.getByTestId('analyst-story')).toContainText('Average target');
   await expect(page.getByTestId('board-story')).toContainText('Confidence');
   await expect(page.getByTestId('summary-numbers')).toContainText('Sales');
@@ -311,11 +342,36 @@ test('Year 2 opens with three decisions, and the rest already have your team’s
   await start(page);
   for (let q = 0; q < 4; q++) await playQuarter(page);
   const first = page.getByTestId('first-decisions').locator('.card-link, .guide-option:first-child');
+  await expect(page.getByTestId('team-fold').locator('> summary')).toContainText('Your team can handle');
   expect(await first.count()).toBeLessThanOrEqual(3);
   const team = page.getByTestId('team-decisions');
   expect(await team.locator('.card-link').count()).toBeGreaterThanOrEqual(3);
   await expect(team).toContainText(/pick:|decides unless you do/);
   await noSideways(page);
+});
+
+test('tips show once, and can be turned off and on again', async ({ page }) => {
+  await start(page);
+  await expect(page.getByTestId('tip')).toHaveAttribute('data-id', 'briefing');
+  await page.getByTestId('decision-card').first().click();
+  await expect(page.getByTestId('tip')).toHaveAttribute('data-id', 'decision');
+  await noSideways(page);
+  await page.getByRole('button', { name: 'Back to briefing' }).click();
+  // Seen once: gone, here and after a reload.
+  await expect(page.getByTestId('quarter-label')).toBeVisible();
+  await expect(page.getByTestId('tip')).toHaveCount(0);
+  await page.getByTestId('year-card').click();
+  await page.getByTestId('tips-off').click();
+  await expect(page.getByTestId('tip')).toHaveCount(0);
+  await page.getByTestId('year-done').click();
+  await page.getByTestId('units-card').click();
+  await expect(page.getByTestId('tip')).toHaveCount(0);
+  await page.getByRole('button', { name: /back/i }).first().click();
+  const tab = (name: string) => page.getByRole('navigation', { name: 'Sections' }).getByRole('button', { name }).click();
+  await tab('Team');
+  await page.getByTestId('tip-switch').click();
+  await tab('Briefing');
+  await expect(page.getByTestId('tip')).toHaveAttribute('data-id', 'briefing');
 });
 
 test('a saved game resumes after a reload', async ({ page }) => {
@@ -546,7 +602,7 @@ test('the strategy slot starts an initiative, the briefing tracks it, and the re
   await expect(page.getByTestId('strategy-menu-item')).toHaveCount(16);
   // Each row leads with what the program should earn.
   await expect(page.getByTestId('program-payoff')).toHaveCount(16);
-  await expect(page.getByTestId('program-payoff').first()).toHaveText(/^[+−]?\$\d+\.\d\d EPS if it works/);
+  await expect(page.getByTestId('program-payoff').first()).toHaveText(/^[+−]?\$\d+\.\d\d EPS in all, if it works/);
   await expect(page.getByTestId('program-case')).toHaveCount(16);
   await expect(page.getByTestId('program-case').first()).toContainText(/By |Not within your tenure/);
   await openPrograms(page);
@@ -868,6 +924,8 @@ test('a company for sale: read it, change the bid and the payment, and hear how 
   await expect(page.getByTestId('worth-bar')).toBeVisible();
   await expect(page.getByTestId('diligence')).toContainText('Hidden problems');
   await page.getByTestId('bid-top').click();
+  await expect(page.getByTestId('pay-stock')).toBeHidden();
+  await page.getByTestId('pay-fold').locator('> summary').click();
   const debt = await page.getByTestId('pay-debt').textContent();
   await page.getByTestId('more-stock').click();
   await expect(page.getByTestId('pay-stock')).toHaveText('10%');
@@ -947,7 +1005,7 @@ test('a new venture: the odds and the cost, its trial, the launch, and a fourth 
   await page.getByTestId('strategy-card').click();
   await expect(page.getByTestId('venture-idea')).toHaveCount(3);
   const idea = page.getByTestId('venture-idea').first();
-  await idea.locator('summary').click();
+  await idea.locator('> summary').click();
   await expect(idea).toContainText('If it fails');
   await expect(idea.getByTestId('venture-odds')).toContainText('%');
   await idea.getByTestId('start-venture').click();
@@ -975,7 +1033,7 @@ test('a venture’s trial: test now, keep to the plan or pay for one more quarte
   await start(page, 8);
   await page.getByTestId('strategy-card').click();
   const idea = page.getByTestId('venture-idea').first();
-  await idea.locator('summary').click();
+  await idea.locator('> summary').click();
   await idea.getByTestId('start-venture').click();
   await page.getByRole('button', { name: 'Back to briefing' }).click();
   for (let q = 0; q < 2; q++) {

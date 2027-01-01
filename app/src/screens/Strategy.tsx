@@ -1,3 +1,4 @@
+import { Tip } from '../components/Tip';
 import { STEPS, open } from '../../../game/size';
 import { Fragment, useMemo, useState } from 'react';
 import type { Session } from '../../../game/session';
@@ -104,7 +105,7 @@ function Payoff({ c }: { c: ProgramCase }) {
     <div className="payoff" data-testid="program-payoff">
       <strong className={tone}>{epsDelta(c.total)} EPS</strong>
       <span>
-        {' '}if it works{c.payback === null ? ', not paid back in time' : ''}
+        {' '}in all, if it works{c.payback === null ? ', not paid back in time' : ''}
       </span>
     </div>
   );
@@ -245,6 +246,7 @@ export function Strategy({ session, onBack, onOrders }: { session: Session; onBa
         <div className="small muted">Strategy slot</div>
       </header>
       <div className="page folds">
+        <Tip id="strategy" />
         <h1>Strategy</h1>
         <div className="bandwidth" data-testid="bandwidth">
           <div className="pips" aria-hidden="true">
@@ -335,7 +337,7 @@ export function Strategy({ session, onBack, onOrders }: { session: Session; onBa
 
         <h2>Programs you could start</h2>
         {(['unit', 'company'] as const).map((scope) => {
-          const all = menu.filter((d) => d.scope === scope);
+          const all = menu.filter((d) => d.scope === scope && !(scope === 'company' && running(s.initiatives).some((a) => a.defId === d.id)));
           // The one that would help the main strategy most is always in view.
           const shown = all.filter((d, i) => i < MENU_TOP || d.id === helps);
           const rest = all.filter((d) => !shown.includes(d));

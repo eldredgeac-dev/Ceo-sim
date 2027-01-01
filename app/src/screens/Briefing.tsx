@@ -1,3 +1,4 @@
+import { Tip } from '../components/Tip';
 import { useMemo, useState } from 'react';
 import type { Session } from '../../../game/session';
 import { lengthOf, isPlanQuarter, planCalls, resolveCards, streetSetup } from '../../../game/session';
@@ -119,6 +120,7 @@ export function Briefing({ session, on, onOpenCareer, onClose }: { session: Sess
       ) : null}
 
       <Grew session={s} />
+      <Tip id="briefing" />
       <section className="news" aria-label="This quarter’s news">
         {(more ? news : news.slice(0, NEWS_LINES)).map((n) => (
           <div className={`news-row ${n.tone}${TEST_ID[n.tag] === 'headline' ? '' : ' back'}`} key={`${n.tag}-${n.text}`} data-testid={TEST_ID[n.tag]}>
@@ -141,6 +143,25 @@ export function Briefing({ session, on, onOpenCareer, onClose }: { session: Sess
       <div className="home-decisions">
         <PromiseStrip session={s} />
         <DecisionList session={s} on={on} />
+      <section className="decisions" aria-label="Strategic initiatives">
+        <div className="section-head">
+          <h2>Initiatives</h2>
+          <div className="small muted">
+            {active.length} of {bandwidth(s)} slots
+          </div>
+        </div>
+        {active.length === 0 ? (
+          <button className="init-empty small muted" onClick={readyVenture(s) ? on.onOpenLaunch : on.onOpenStrategy} data-testid="init-empty">
+            {readyVenture(s) ? 'No initiatives running, and a new business is ready to launch.' : 'No initiatives running. You are only reacting.'} <span className="link">{readyVenture(s) ? 'Launch it' : 'Start one'}</span>
+          </button>
+        ) : (
+          active.map((a) => (
+            <div className="panel init-panel" key={a.id}>
+              <InitiativeProgress session={s} a={a} />
+            </div>
+          ))
+        )}
+      </section>
       </div>
       {trouble ? null : board}
 
@@ -165,69 +186,23 @@ export function Briefing({ session, on, onOpenCareer, onClose }: { session: Sess
 
       <section className="stats" aria-label="The Street's view">
         <div>
-          <div className="stat-label">Street EPS</div>
+          <div className="stat-label">EPS expected</div>
           <div className="stat-value" data-testid="street-eps">
             {dollars(setup.consensus)}
           </div>
         </div>
         <div>
-          <div className="stat-label">Year guide</div>
+          <div className="stat-label">Your year guide</div>
           <div className="stat-value" data-testid="your-guide">
             {dollars(guideNow(s).eps)}
           </div>
         </div>
         <div>
-          <div className="stat-label">Avg target</div>
+          <div className="stat-label">Price target</div>
           <div className="stat-value" data-testid="briefing-target">
             {s.analysts ? `$${Math.round(averageTarget(s.analysts))}` : '—'}
           </div>
         </div>
-      </section>
-
-      <div className="decisions folds">
-        <Fold title="Your people" note="Morale, attrition and talent" value={Math.round(s.workforce.morale)} tone={s.workforce.morale < 50 ? 'loss' : ''} testid="people-fold">
-      <section className="stats people-stats" aria-label="Your people" data-testid="people-stats">
-        <div>
-          <div className="stat-label">Morale</div>
-          <div className={`stat-value${s.workforce.morale < 50 ? ' loss' : ''}`} data-testid="briefing-morale">
-            {Math.round(s.workforce.morale)}
-          </div>
-        </div>
-        <div>
-          <div className="stat-label">Attrition</div>
-          <div className="stat-value">{Math.round(100 * (s.people.at(-1)?.attrition ?? s.workforce.attrition))}%</div>
-        </div>
-        <div>
-          <div className="stat-label">Talent</div>
-          <div className="stat-value">{Math.round(100 * s.workforce.quality)}</div>
-        </div>
-      </section>
-      <section className="decisions talent-block" aria-label="Talent">
-        <TalentNote session={s} bare />
-      </section>
-        </Fold>
-        <Exposed session={s} />
-        <Fold title="Your markets" note="Where sales are growing" testid="markets-fold">
-          <MarketTable session={s} onOpen={on.onOpenMarkets} />
-        </Fold>
-      </div>
-
-      <section className="decisions" aria-label="Strategic initiatives">
-        <div className="section-head">
-          <h2>Initiatives</h2>
-          <div className="small muted">
-            {active.length} of {bandwidth(s)} slots
-          </div>
-        </div>
-        {active.length === 0 ? (
-          <div className="init-empty small muted">{readyVenture(s) ? 'No initiatives running, and a new business is ready to launch.' : 'No initiatives running. You are only reacting. Open Strategy to steer.'}</div>
-        ) : (
-          active.map((a) => (
-            <div className="panel init-panel" key={a.id}>
-              <InitiativeProgress session={s} a={a} />
-            </div>
-          ))
-        )}
       </section>
 
       {s.day.now ? (
@@ -257,6 +232,35 @@ export function Briefing({ session, on, onOpenCareer, onClose }: { session: Sess
         </button>
       ) : null}
 
+      </div>
+      <div className="home-more">
+      <div className="decisions folds">
+        <Fold title="Your people" note="Morale, out of 100" value={Math.round(s.workforce.morale)} tone={s.workforce.morale < 50 ? 'loss' : ''} testid="people-fold">
+      <section className="stats people-stats" aria-label="Your people" data-testid="people-stats">
+        <div>
+          <div className="stat-label">Morale</div>
+          <div className={`stat-value${s.workforce.morale < 50 ? ' loss' : ''}`} data-testid="briefing-morale">
+            {Math.round(s.workforce.morale)}
+          </div>
+        </div>
+        <div>
+          <div className="stat-label">Attrition</div>
+          <div className="stat-value">{Math.round(100 * (s.people.at(-1)?.attrition ?? s.workforce.attrition))}%</div>
+        </div>
+        <div>
+          <div className="stat-label">Talent</div>
+          <div className="stat-value">{Math.round(100 * s.workforce.quality)}</div>
+        </div>
+      </section>
+      <section className="decisions talent-block" aria-label="Talent">
+        <TalentNote session={s} bare />
+      </section>
+        </Fold>
+        <Exposed session={s} />
+        <Fold title="Your markets" testid="markets-fold">
+          <MarketTable session={s} onOpen={on.onOpenMarkets} />
+        </Fold>
+      </div>
       </div>
       </div>
 

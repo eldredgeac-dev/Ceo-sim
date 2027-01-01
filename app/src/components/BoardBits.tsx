@@ -1,4 +1,4 @@
-import { CLEAR_BAR, GOAL_LABEL, WARN_BAR, boardLine, goalAbout, goalRows, goalText, probationRow, probationText, type BoardNote } from '../../../game/board';
+import { boardCause, CLEAR_BAR, GOAL_LABEL, WARN_BAR, boardLine, goalAbout, goalRows, goalText, probationRow, probationText, type BoardNote } from '../../../game/board';
 import type { Session } from '../../../game/session';
 import { signed } from './Credibility';
 
@@ -38,6 +38,7 @@ export function BoardStrip({ session: s, onOpen }: { session: Session; onOpen: (
         </strong>
       </div>
       <Meter value={b.confidence} />
+      {last && Math.abs(change) >= 3 && !b.probation ? <div className="small" data-testid="board-cause">{boardCause(last)}</div> : null}
       {b.probation ? (
         <div className="small" data-testid="probation-target">
           <strong>{probationText(b.probation)}, or you are fired.</strong>

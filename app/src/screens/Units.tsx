@@ -1,3 +1,4 @@
+import { Tip } from '../components/Tip';
 import { CustomerNote } from '../components/Size';
 import { useMemo } from 'react';
 import { shortOf } from '../../../game/units';
@@ -134,8 +135,9 @@ export function UnitReview({ session, onBack, onSet, onSession }: { session: Ses
       </header>
       <div className="page">
         <h1>Which units get the money?</h1>
+        <Tip id="units" />
         <p className="small muted">
-          Set once a year. The same posture pays in one unit and costs in another. Go by the numbers and by what your team tells you, and remember they can be wrong. Budgets move over about a year, growth and margin over two. The Street values the company as the sum of its units, so a mix that grows faster and earns more is worth a higher multiple.
+          Set once a year. Budgets move within a year, growth and margin within two. Your team’s advice can be wrong.
         </p>
         {stats.map((b) => {
           const posture = s.postures[b.id]!;

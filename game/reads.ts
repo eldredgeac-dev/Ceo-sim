@@ -27,7 +27,7 @@ export const TUNE = {
    * What nobody can see on paper about a situation, as a share of what is at stake on the card (s.d.).
    * It is sized to the card, not the option, so it can change which option looks best.
    */
-  unknown: 1.9,
+  unknown: 1.2,
 };
 
 /** How hard an exec's traits pull their numbers: strong, honest execs barely lean. */

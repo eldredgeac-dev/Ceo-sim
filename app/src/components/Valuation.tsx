@@ -63,7 +63,7 @@ export function Valuation({ session }: { session: Session }) {
         </div>
       </div>
       <PeBars v={v} />
-      <Fold title="Why you trade where you do" value={turnsDelta(v.gap)} tone={v.gap > 0 ? 'gain' : v.gap < 0 ? 'loss' : 'muted'} testid="val-why">
+      <Fold title="Why you trade where you do" note="Your P/E against your rivals’" value={turnsDelta(v.gap)} tone={v.gap > 0 ? 'gain' : v.gap < 0 ? 'loss' : 'muted'} testid="val-why">
         <p className="small" data-testid="val-story">
           {v.story} {v.verdict}
         </p>

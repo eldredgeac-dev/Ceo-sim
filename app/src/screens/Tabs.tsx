@@ -45,7 +45,7 @@ export function DecisionsTab({ session, on }: { session: Session; on: Openers })
   return (
     <>
       <Header title="Decisions" when={quarterLabel(s.quarter)} />
-      <DecisionList session={s} on={on} />
+      <DecisionList session={s} on={on} open />
       <div className="page folds">
         {s.pending.length > 0 ? (
           <Fold title="Could come back" value={s.pending.length}>

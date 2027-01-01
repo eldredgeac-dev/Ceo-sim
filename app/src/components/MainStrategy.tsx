@@ -23,7 +23,7 @@ export function FitTag({ session, read, quiet }: { session: Session; read: Read 
   );
 }
 
-const SUITS = { well: ['Suits you well', 'gain'], fair: ['Could work', 'muted'], poor: ['A hard fit here', 'loss'] } as const;
+const SUITS = { well: ['Suits this company', 'gain'], fair: ['Could work', 'muted'], poor: ['A hard fit here', 'loss'] } as const;
 
 /** The year's pick, on the year-ahead screen. */
 export function StrategyPicker({ session: s, onPick }: { session: Session; onPick: (id: StrategyId) => void }) {
@@ -45,7 +45,7 @@ export function StrategyPicker({ session: s, onPick }: { session: Session; onPic
               {d.id === 'mixed' ? null : <span className={`small ${tone}`}>{suits}</span>}
             </span>
             <span className="small">{d.blurb}</span>
-            {d.id === 'mixed' ? null : <span className="small muted">Your plan today: {fitText(fit.aim)}</span>}
+            {d.id === 'mixed' ? null : <span className="small muted">What you run today: {fitText(fit.aim)}</span>}
             {on && had && now !== had.id && had.built > 0.02 ? (
               <span className="small loss strategy-switch" data-testid="switch-warning">
                 Leaving {strategyDef(had.id).label} loses most of the fit you have built: {pct(had.built)} now, {now === 'mixed' ? 'nothing' : pct(KEPT * had.built)} after.

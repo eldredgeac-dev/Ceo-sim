@@ -1,3 +1,4 @@
+import { TipSwitch } from '../components/Tip';
 import { grain } from '../../../game/size';
 import { TrackRecord } from '../components/TrackRecord';
 import { CASH_LINE } from '../../../game/treasury';
@@ -274,6 +275,7 @@ export function TeamTab({
             Saved games
           </button>
         ) : null}
+        <TipSwitch />
         <button className="btn btn-outline" onClick={onNewGame} data-testid="new-game">
           Start a new game
         </button>

@@ -58,7 +58,7 @@ function named(s: Session, unitId: string, id: string, up: boolean): Omit<Volume
   const known: Record<string, Omit<VolumeCause, 'id' | 'value'>> = {
     before: { kind: 'company', label: up ? 'Growth from before you arrived' : 'Decline from before you arrived' },
     demand: { kind: 'market', label: up ? 'Steady customer orders' : 'Slower customer orders', note: 'What they would have ordered without your moves.' },
-    economy: { kind: 'economy', label: s.records.slice(-4).some((r) => r.regime === 'recession') ? (up ? 'The recovery' : 'The recession') : up ? 'A growing economy' : 'A slower economy' },
+    economy: { kind: 'economy', label: s.records.slice(-4).some((r) => r.regime === 'recession') ? (up ? 'The recovery' : 'The recession') : up ? 'A growing economy' : 'A slower economy than a year ago' },
     products: { kind: 'company', label: up ? 'New products from R&D' : 'Less R&D than usual' },
     health: { kind: 'company', label: up ? 'A healthier organization' : 'A worn-down organization' },
     people: { kind: 'company', label: up ? 'Better morale and skills' : 'Weaker morale and skills' },
