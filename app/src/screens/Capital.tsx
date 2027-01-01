@@ -1,3 +1,4 @@
+import { grain, open as unlocked } from '../../../game/size';
 import { useMemo, useState } from 'react';
 import type { Session } from '../../../game/session';
 import {
@@ -42,8 +43,8 @@ const cash = (x: number) => (x === 0 ? 'None' : money(x));
 const signed = (x: number) => (x === 0 ? 'Hold' : x === -1 ? 'Stop' : `${x > 0 ? '+' : '−'}${Math.round(Math.abs(x) * 100)}%`);
 /** Bigger steps for bigger amounts, so nothing takes twenty taps. */
 const stepOf = (x: number) => (Math.abs(x) >= 1000 ? 5 * STEP : Math.abs(x) >= 400 ? 2 * STEP : STEP);
-const up = (x: number) => (x < 0 && -x > 400 ? x + 2 * STEP : x + stepOf(x));
-const down = (x: number) => (x > 400 ? x - (x > 1000 ? 5 * STEP : 2 * STEP) : x - stepOf(x));
+const upBig = (x: number) => (x < 0 && -x > 400 ? x + 2 * STEP : x + stepOf(x));
+const downBig = (x: number) => (x > 400 ? x - (x > 1000 ? 5 * STEP : 2 * STEP) : x - stepOf(x));
 
 /** What the CFO makes of the year's cash, in the same numbers as the chart of the draft. */
 function brief(s: Session, draft: YearView): string {
@@ -65,6 +66,11 @@ function brief(s: Session, draft: YearView): string {
 export function Capital({ session, onBack, onSet, onCheck, onAsk }: { session: Session; onBack: () => void; onSet: (p: CapitalPlan) => void; onCheck: (c: CapitalCheck) => void; onAsk: (next: Session) => void }) {
   const s = session;
   const open = isCapitalQuarter(s.quarter);
+  const bonds = unlocked(s, 'bonds');
+  // Steps follow the size of the company.
+  const k = grain(s.state);
+  const up = (x: number) => k * upBig(x / k);
+  const down = (x: number) => k * downBig(x / k);
   const [draft, setDraft] = useState<CapitalPlan>(s.capital);
   const plan = open ? draft : s.capital;
   const set = (p: Partial<CapitalPlan>) => setDraft(fit(s.state, { ...draft, ...p }, planRoom(s)));
@@ -207,7 +213,7 @@ export function Capital({ session, onBack, onSet, onCheck, onAsk }: { session: S
               <div className="plan-row">
                 <div className="plan-label">
                   <div className="t">Kept for acquisitions</div>
-                  <div className="s">{plan.deals ? 'The CFO won’t spend it. Bids still go up one company at a time.' : `Spare cash above ${money(CASH_LINE)} repays debt when the year starts`}</div>
+                  <div className="s">{plan.deals ? 'The CFO won’t spend it. Bids still go up one company at a time.' : `Spare cash above ${money(CASH_LINE * grain(s.state))} repays debt when the year starts`}</div>
                 </div>
                 <Stepper label="acquisition cash" testId="cap-deals" value={cash(plan.deals)} canDown={plan.deals > 0} canUp={plan.deals < 5000} onDown={() => set({ deals: Math.max(0, down(plan.deals)) })} onUp={() => set({ deals: up(plan.deals) })} />
                 {works.deals ? <div className="plan-note"><FitTag session={s} read={works.deals} /></div> : null}
@@ -239,15 +245,15 @@ export function Capital({ session, onBack, onSet, onCheck, onAsk }: { session: S
               <div className="plan-row">
                 <div className="plan-label">
                   <div className="t">{plan.debt < 0 ? 'Repay debt' : plan.debt > 0 ? 'Borrow' : 'Borrow or repay'}</div>
-                  <div className="s">{plan.debt > 0 ? `A new 10-year bond at ${pct(c.newBond, 1)}, sold this quarter` : plan.debt < 0 ? `Over the year, saving about ${money(-plan.debt * c.loans.rate)} of interest a year` : `You owe ${money(s.state.balance.debt)}. Tap − to repay some of it.`}</div>
+                  <div className="s">{plan.debt > 0 ? bonds ? `A new 10-year bond at ${pct(c.newBond, 1)}, sold this quarter` : `A bank loan at ${pct(c.loans.rate, 1)}. The rate floats` : plan.debt < 0 ? `Over the year, saving about ${money(-plan.debt * c.loans.rate)} of interest a year` : `You owe ${money(s.state.balance.debt)}. Tap − to repay some of it.`}</div>
                 </div>
                 <Stepper label="debt" testId="cap-debt" value={plan.debt < 0 ? `−${money(-plan.debt)}` : cash(plan.debt)} canDown={plan.debt > -max.repay} canUp={plan.debt < max.borrow} onDown={() => set({ debt: down(plan.debt) })} onUp={() => set({ debt: up(plan.debt) })} />
               </div>
             </>
           ) : null}
           <div className="plan-block">
-            <div className="small muted">When your bonds come due</div>
-            <MaturityLadder session={s} issue={open ? plan.debt : 0} />
+            <div className="small muted">{bonds ? 'When your bonds come due' : 'Your loans'}</div>
+            <MaturityLadder session={s} issue={open && bonds ? plan.debt : 0} />
           </div>
         </div>
 

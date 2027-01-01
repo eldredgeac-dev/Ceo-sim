@@ -1,3 +1,4 @@
+import { STEPS, open } from '../../../game/size';
 import { Fragment, useMemo, useState } from 'react';
 import type { Session } from '../../../game/session';
 import { ownedUnits, shortOf } from '../../../game/units';
@@ -255,7 +256,7 @@ export function Strategy({ session, onBack, onOrders }: { session: Session; onBa
             <strong>
               {active.length} of {bandwidth(s)}
             </strong>{' '}
-            management slots in use. {bandwidth(s) < 3 ? 'A third opens in Year 2.' : ''} Choosing what not to do matters.
+            management slots in use. {bandwidth(s) < 3 ? (open(s, 'coverage') ? 'A third opens in Year 2.' : `A third opens at ${money(STEPS[1]!.at)} in sales.`) : ''} Choosing what not to do matters.
           </div>
         </div>
 

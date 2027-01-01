@@ -9,7 +9,7 @@
  * score take it off, so you are judged on what you added. Deterministic from the seed.
  */
 import { industrialCompany as BASE, defaultEngineParams as ENGINE, defaultStreetParams as STREET } from '../data/industrial';
-import { ROLES as SHAPES, STORIES, type Cast, type GroupRole, type Story, type StoryId } from '../data/stories';
+import { ROLES as SHAPES, SMALL_STORIES, STORIES, type Cast, type GroupRole, type Story, type StoryId } from '../data/stories';
 import { initialRegime, zeroShocks } from '../engine/macro';
 import { clamp, lifecycleGrowth, mean, ttmAdjustedEps, ttmEbitda } from '../engine/metrics';
 import { Rng } from '../engine/rng';
@@ -19,11 +19,13 @@ import { fairValuePerShare } from '../engine/street';
 import type { BusinessUnitConfig, CompanyConfig, CompanyState, MacroRegime, QuarterShocks } from '../engine/types';
 import { buAdvice, buStats } from './bu';
 import { OPENING_BONDS } from './capital';
-import { ROLES, hashOf, inheritedTeam, type Team } from './execs';
+import { ROLES, hashOf, inheritedTeam, interimExec, type Role, type Team } from './execs';
 import type { Note } from './fx';
 import { pct } from './format';
+import { BUYERS } from './customer';
 import { inheritedPresidents } from './presidents';
-import { HOMES, newRivals, performanceOf } from './rivals';
+import { payScale, stepsAt, type Size } from './size';
+import { HOMES, newRivals, performanceOf, type RivalState } from './rivals';
 import { forecast, newSession, setPosture, type Session, type StartState } from './session';
 import { ovr, shift } from './skills';
 import { growthAtStake, unitTruth } from './unitread';
@@ -37,12 +39,14 @@ export interface Origin {
   par: number;
   /** Its sales growth a year run that way, against the standard company's: what the board takes for a normal year. */
   growth: number;
+  /** The size of company you chose (missing: large). */
+  size?: 'small' | 'mid';
 }
 
 /** How long the head start or handicap you were given lasts: one contract. */
 export const PAR_QUARTERS = 16;
 
-export const storyOf = (id: StoryId): Story => STORIES.find((x) => x.id === id)!;
+export const storyOf = (id: StoryId): Story => [...STORIES, ...SMALL_STORIES].find((x) => x.id === id)!;
 
 const between = (rng: Rng, [lo, hi]: readonly [number, number]) => lo + (hi - lo) * rng.next();
 const pick = <T>(rng: Rng, xs: readonly T[]): T => xs[Math.floor(rng.next() * xs.length)]!;
@@ -104,14 +108,18 @@ function group(rng: Rng, base: BusinessUnitConfig, role: GroupRole, story: Story
   return { ...unit, atStake: growthAtStake(unitTruth(unit, 0).growth, growth) };
 }
 
-function companyOf(rng: Rng, story: Story, home: (typeof HOMES)[number]): { config: CompanyConfig; roles: GroupRole[] } {
+function companyOf(rng: Rng, story: Story, home: (typeof HOMES)[number], size: Size): { config: CompanyConfig; roles: GroupRole[] } {
   const roles = shuffle(rng, pick(rng, story.roles));
-  const total = 6000 + 7500 * rng.next();
+  const total = size === 'large' ? 6000 + 7500 * rng.next() : size === 'mid' ? 2000 + 1700 * rng.next() : 350 + (roles.length > 1 ? 800 : 550) * rng.next();
+  // A small company is in one or two of the trades.
+  const trades = roles.length === BASE.units.length ? BASE.units : shuffle(rng, BASE.units).slice(0, roles.length);
+  const step = size === 'large' ? 50 : size === 'mid' ? 25 : 5;
+  const overhead = size === 'small' ? 0.022 : size === 'mid' ? 0.5 * (0.022 + BASE.corporateCostRatio) : BASE.corporateCostRatio;
   const weights = roles.map((r, i) => between(rng, SHAPES[r].weight) * [1.15, 1.05, 0.85][i]!);
   const sum = weights.reduce((a, x) => a + x, 0);
-  const units = BASE.units.map((u, i) => group(rng, u, roles[i]!, story, 50 * Math.round((total * weights[i]!) / sum / 50)));
+  const units = trades.map((u, i) => group(rng, u, roles[i]!, story, step * Math.round((total * weights[i]!) / sum / step)));
   const revenue = units.reduce((a, u) => a + u.annualRevenue, 0);
-  const ebitda = units.reduce((a, u) => a + u.annualRevenue * (u.grossMargin - u.sgaRatio - u.rdRatio), 0) - BASE.corporateCostRatio * revenue;
+  const ebitda = units.reduce((a, u) => a + u.annualRevenue * (u.grossMargin - u.sgaRatio - u.rdRatio), 0) - overhead * revenue;
   const k = revenue / 10000;
   const cash = 5 * Math.round((between(rng, story.cash) * revenue) / 5);
   const debt = 5 * Math.round((between(rng, story.debt) * ebitda + cash) / 5);
@@ -126,13 +134,14 @@ function companyOf(rng: Rng, story: Story, home: (typeof HOMES)[number]): { conf
     goodwill: Math.round(BASE.goodwill * k * (story.id === 'bigDeal' ? 2 : 0.6 + 0.6 * rng.next())),
     paidInCapital: Math.round(BASE.paidInCapital * k),
     dividendPerShare: 0,
+    ...(size === 'large' ? {} : { sized: size, corporateCostRatio: overhead }),
   };
   return { config, roles };
 }
 
 /** The Street's view on day one: its trust, any hype or doubt, and what it already pays for being ahead of or behind the rivals. */
-function priced(state: CompanyState, trust: number, hype: number, regime: MacroRegime): CompanyState {
-  const rivals = averageOf(newRivals(regime).map((r) => performanceOf(r.state)));
+function priced(state: CompanyState, trust: number, hype: number, against: RivalState[]): CompanyState {
+  const rivals = averageOf(against.map((r) => performanceOf(r.state)));
   const standing = standingParts(performanceOf(state), rivals, STREET);
   const valuation = { ...state.street.valuation, credibility: trust, standing };
   const { perShare, multiple } = fairValuePerShare(valuation, STREET);
@@ -157,9 +166,9 @@ function repriced(state: CompanyState, by: number): CompanyState {
 }
 
 /** The leaders you inherit: an ordinary mixed team, all of it a notch better or worse. */
-function leadersOf(seed: number, points: number): Team {
-  const team = inheritedTeam(seed, true);
-  const presidents = inheritedPresidents(seed, BASE.units.map((u) => u.id), team);
+function leadersOf(seed: number, points: number, ids: string[], pay?: number): Team {
+  const team = inheritedTeam(seed, true, pay);
+  const presidents = inheritedPresidents(seed, ids, team);
   for (const role of ROLES) {
     const e = team.seats[role];
     const skills = shift(e.skills, role, Math.round(points));
@@ -215,18 +224,24 @@ function usualRun(regime: MacroRegime): { rate: number; growth: number } {
 }
 
 /** The story and the name a seed draws, and the luck for the rest. */
-function openingOf(seed: number): { story: Story; home: (typeof HOMES)[number]; rng: Rng } {
+function openingOf(seed: number, size: Size): { story: Story; home: (typeof HOMES)[number]; rng: Rng } {
   const rng = new Rng(hashOf(`${seed}|origin`));
   rng.next();
-  return { story: pick(rng, STORIES), home: pick(rng, HOMES), rng };
+  return { story: pick(rng, size === 'small' ? SMALL_STORIES : STORIES), home: pick(rng, HOMES), rng };
 }
 
-/** The company a seed starts you at. */
-export function originFor(seed: number): StartState & { origin: Origin } {
-  const { story, home, rng } = openingOf(seed);
+/** The seats nobody has filled at a small company. */
+const THIN: Role[] = ['chro', 'cmo', 'cto', 'gc'];
+
+/** The company a seed starts you at, in the size you chose. */
+export function originFor(seed: number, size: Size = 'large'): StartState & { origin: Origin } {
+  const { story, home, rng } = openingOf(seed, size);
   const regime = initialRegime(new Rng(seed).next());
-  const { config } = companyOf(rng, story, home);
-  let state = priced(createCompany(config, ENGINE, STREET, regime), between(rng, story.trust), between(rng, story.hype), regime);
+  const { config } = companyOf(rng, story, home, size);
+  const sales = config.units.reduce((a, u) => a + u.annualRevenue, 0);
+  const rivals = newRivals(regime, size === 'large' ? undefined : { size, sales });
+  const steps = size === 'large' ? undefined : stepsAt(sales);
+  let state = priced(createCompany(config, ENGINE, STREET, regime), between(rng, story.trust), between(rng, story.hype), rivals);
   const payout = 0.25 + 0.2 * rng.next();
   const dividend = Math.max(0.01, Math.round((100 * payout * ttmAdjustedEps(state)) / 4) / 100);
   const floating = 0.2 + 0.25 * rng.next();
@@ -235,12 +250,19 @@ export function originFor(seed: number): StartState & { origin: Origin } {
     ...state,
     dividendPerShare: dividend,
     config: { ...state.config, dividendPerShare: dividend },
-    bonds: OPENING_BONDS.map((b) => ({ ...b, amount: 5 * Math.round(((b.amount / bondTotal) * (1 - floating) * config.debt) / 5) })).filter((b) => b.amount > 0),
+    bonds: steps === 0 ? [] : OPENING_BONDS.map((b) => ({ ...b, amount: 5 * Math.round(((b.amount / bondTotal) * (1 - floating) * config.debt) / 5) })).filter((b) => b.amount > 0),
   };
   const people = { morale: Math.round(between(rng, story.morale)), talent: 1 + between(rng, story.talent) };
-  const team = leadersOf(seed, between(rng, story.leaders));
-  const origin: Origin = { story: story.id, home: home.id, par: 0, growth: 0 };
-  let start = { state, rivals: newRivals(regime), team, people, origin };
+  const team = leadersOf(seed, between(rng, story.leaders), config.units.map((u) => u.id), steps === undefined ? undefined : payScale(sales));
+  const origin: Origin = { story: story.id, home: home.id, par: 0, growth: 0, ...(size === 'large' ? {} : { size }) };
+  let start: StartState & { origin: Origin } = { state, rivals, team, people, origin, ...(steps === undefined ? {} : { steps }) };
+  if (size === 'small') {
+    const role = pick(rng, THIN);
+    team.seats[role] = interimExec(role, 0, team.pay);
+    const main = [...config.units].sort((a, b) => b.annualRevenue - a.annualRevenue)[0]!;
+    const share = story.id === 'bigFish' ? 0.38 + 0.07 * rng.next() : 0.22 + 0.12 * rng.next();
+    start.customer = { name: pick(rng, BUYERS[main.id]!), unitId: main.id, sales: Math.round(share * main.annualRevenue) };
+  }
   const run = () => plainRun(newSession(seed, undefined, { start }));
   const typical = usualRun(regime);
   // The Street sees some of it too: a company set to do well costs more on day one, and a weak one less.
@@ -273,7 +295,7 @@ export function turnNews(s: Pick<Session, 'state' | 'quarter'>): Note[] {
 // ------------------------------------------------------------------ the opening screen
 
 /** The facts a story's sentences draw on. */
-export function castOf(s: Pick<Session, 'state' | 'team' | 'workforce'>): Cast {
+export function castOf(s: Pick<Session, 'state' | 'team' | 'workforce' | 'customer'>): Cast {
   const units = buStats(s.state);
   const short = (id: string) => s.state.config.units.find((u) => u.id === id)!.short;
   const by = (f: (u: (typeof units)[number]) => number) => [...units].sort((a, b) => f(b) - f(a));
@@ -296,17 +318,19 @@ export function castOf(s: Pick<Session, 'state' | 'team' | 'workforce'>): Cast {
     morale: String(Math.round(s.workforce.morale)),
     pe: (s.state.street.price / Math.max(0.01, ttmAdjustedEps(s.state))).toFixed(0),
     leaders: String(leaders),
+    customer: s.customer?.name ?? 'Your biggest customer',
+    customerShare: pct((s.customer?.sales ?? 0) / revenue),
   };
 }
 
 /** The next company on offer after you turn one down: never the same story twice running, and always the same one after the same offer. */
-export function nextOffer(seed: number): number {
-  const { story, home } = openingOf(seed);
+export function nextOffer(seed: number, size: Size = 'large'): number {
+  const { story, home } = openingOf(seed, size);
   let next = seed;
   let o: { story: Story; home: (typeof HOMES)[number] } = { story, home };
   while (o.story === story || o.home === home) {
     next = 1 + (hashOf(`${next}|another`) % 2 ** 30);
-    o = openingOf(next);
+    o = openingOf(next, size);
   }
   return next;
 }

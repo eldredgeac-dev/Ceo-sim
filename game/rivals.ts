@@ -5,6 +5,7 @@
  * courts the player's customers and engineers, and bids for the same deals. Together they are the
  * peer group the player's TSR is measured against.
  */
+import { smallness } from '../engine/accounting';
 import { isBetQuarter, newMarkets, rivalBets, stepMarkets, withBets, withMarkets, type MarketBook, type MarketId } from './markets';
 import { industrialCompany, defaultEngineParams, defaultStreetParams } from '../data/industrial';
 import { generateShockPath } from '../engine/macro';
@@ -133,13 +134,19 @@ export const PRESSURE_SETTLED = 10 * RIVAL_PRESSURE;
 /** A market leader sets the pace and loses less of it; a follower is squeezed harder. */
 const PRESSURE_ON = { leader: 0.7, contender: 1, follower: 1.25 };
 
+/** Rivals with bigger plants buy and make more cheaply: a small company loses this much more, and less as it grows. */
+export const SMALL_PRESSURE = 0.9;
+
 /** Add that pressure to your quarter. Everyone sees it coming, so next quarter's plan carries it too. */
 export function addPressure(d: Decisions, state: CompanyState): void {
   const x = ((d.extras ??= {}).units ??= {});
   d.extras.pressure = {};
   for (const u of state.units) {
     if (u.gone) continue;
-    const p = RIVAL_PRESSURE * PRESSURE_ON[state.config.units.find((c) => c.id === u.id)?.position ?? 'contender'];
+    const c = state.config.units.find((x) => x.id === u.id);
+    // The thinner the margin, the less there is to squeeze.
+    const rich = c ? Math.min(1, Math.max(0.2, (c.grossMargin - c.sgaRatio - c.rdRatio) / 0.18)) : 1;
+    const p = (1 + SMALL_PRESSURE * smallness(state) ** 2 * rich) * RIVAL_PRESSURE * PRESSURE_ON[state.config.units.find((c) => c.id === u.id)?.position ?? 'contender'];
     (x[u.id] ??= {}).margin = (x[u.id]!.margin ?? 0) - p;
     d.extras.pressure[u.id] = p;
   }
@@ -209,21 +216,26 @@ export interface RivalEffect {
   move?: RivalMoveKind;
 }
 
-function rivalConfig(spec: RivalSpec): CompanyConfig {
+/** How big the rivals are against the company you start at, when it isn't a large one. The next step up is never far, and the giant is. */
+const AGAINST: Record<'small' | 'mid', Record<string, number>> = { small: { bramwell: 1.1, ostrander: 2.5, vantrell: 6 }, mid: { bramwell: 0.9, ostrander: 1.5, vantrell: 3 } };
+
+function rivalConfig(spec: RivalSpec, beside?: Beside): CompanyConfig {
   const base = industrialCompany;
-  const total = Object.values(spec.revenue).reduce((a, b) => a + b, 0);
+  const usual = Object.values(spec.revenue).reduce((a, b) => a + b, 0);
+  const total = beside ? beside.sales * AGAINST[beside.size][spec.id]! : usual;
   const baseTotal = base.units.reduce((a, u) => a + u.annualRevenue, 0);
   const k = total / baseTotal;
   return {
     ...base,
     name: spec.name,
     ticker: spec.ticker,
-    units: base.units.map((u) => ({ ...u, annualRevenue: spec.revenue[u.id] ?? 0, grossMargin: u.grossMargin + spec.marginShift })),
+    units: base.units.map((u) => ({ ...u, annualRevenue: ((spec.revenue[u.id] ?? 0) * total) / usual, grossMargin: u.grossMargin + spec.marginShift })),
     sharesOutstanding: base.sharesOutstanding * k,
     cash: base.cash * k,
     debt: base.debt * k * spec.leverage,
     goodwill: base.goodwill * k,
     paidInCapital: base.paidInCapital * k,
+    ...(beside ? { sized: beside.size } : {}),
   };
 }
 
@@ -241,9 +253,14 @@ function rivalShocks(seed: number, index: number, quarters: number, player: (q: 
   return { ...own, regimeDraw: p.regimeDraw, market: p.market };
 }
 
-export function newRivals(startRegime: MacroRegime): RivalState[] {
+/** The company the rivals are sized against, when a career starts at a smaller one. */
+export interface Beside {
+  size: 'small' | 'mid';
+  sales: number;
+}
+export function newRivals(startRegime: MacroRegime, beside?: Beside): RivalState[] {
   return RIVAL_SPECS.map((spec) => {
-    const state = createCompany(rivalConfig(spec), defaultEngineParams, defaultStreetParams, startRegime);
+    const state = createCompany(rivalConfig(spec, beside), defaultEngineParams, defaultStreetParams, startRegime);
     return { id: spec.id, state, prices: [state.street.price], tsrUnits: [1], shares: [state.sharesOutstanding], moves: [], startEps: ttmAdjustedEps(state) };
   });
 }

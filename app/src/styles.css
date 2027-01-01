@@ -5508,3 +5508,62 @@ button.line-row:focus-visible {
 .industry-note {
   margin: 8px 0;
 }
+
+/* Company size: the pick on the offer, the big customer, and the steps of growth. */
+.size-pick {
+  margin: 4px 0 14px;
+}
+.size-pick p {
+  margin: 8px 0 0;
+}
+.customer {
+  margin: 10px 0;
+}
+.customer p {
+  margin: 6px 0 0;
+}
+.size-ladder ol {
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+.size-ladder li {
+  display: grid;
+  grid-template-columns: 52px 1fr;
+  gap: 10px;
+  color: var(--muted);
+}
+.size-ladder li > span:last-child {
+  display: grid;
+}
+.size-ladder .at {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+.size-ladder li.done .at {
+  color: var(--gain);
+}
+.size-ladder li.next,
+.size-ladder li.done {
+  color: var(--ink);
+}
+.size-ladder li.next .at {
+  color: var(--brand);
+}
+.grew {
+  margin: 14px 20px 4px;
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: var(--brand);
+  color: #ffffff;
+}
+.grew h2 {
+  margin: 4px 0 2px;
+  color: #ffffff;
+}
+.grew p {
+  margin: 0;
+  line-height: 1.4;
+}

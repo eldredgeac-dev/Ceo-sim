@@ -221,7 +221,7 @@ export function Deal({ session, onBack, onPick }: { session: Session; onBack: ()
               <div className="impact-row pay-row">
                 <span>
                   <strong>New debt</strong> {debt > 0 ? money(debt * r.price) : ''}
-                  <span className="small muted block-note">{r.rate !== null ? `The rest: a ${debtKind(o) === 'bond' ? '10-year bond' : 'bank loan'} at ${pct(r.rate, 1)}` : 'Covers whatever is left'}</span>
+                  <span className="small muted block-note">{r.rate !== null ? `The rest: a ${debtKind(s, o) === 'bond' ? '10-year bond' : 'bank loan'} at ${pct(r.rate, 1)}` : 'Covers whatever is left'}</span>
                 </span>
                 <span className="stepper-value pay-debt" data-testid="pay-debt">{pct(debt)}</span>
               </div>

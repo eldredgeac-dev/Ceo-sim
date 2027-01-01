@@ -8,6 +8,7 @@ import { hasTrait, seat } from './execs';
 import { money } from './format';
 import type { Session } from './session';
 import { priceOf } from './mna';
+import { grain } from './size';
 
 /** Spare cash ($M) the CFO leaves alone. Beyond it, they act. */
 export const CASH_LINE = 400;
@@ -24,8 +25,8 @@ export interface CashMove {
   amount: number;
 }
 
-/** Cash above what operations need, in steps of $50M. */
-export const spareCashOf = (s: CompanyState) => Math.floor(Math.max(0, s.balance.cash - minOperatingCash(s)) / 50) * 50;
+/** Cash above what operations need, in steps of $50M (less at a small company). */
+export const spareCashOf = (s: CompanyState) => Math.floor(Math.max(0, s.balance.cash - minOperatingCash(s)) / (50 * grain(s))) * 50 * grain(s);
 
 /** What the CFO would do with spare cash now: a move, or hold it (in a recession, once debt is low). */
 export function cfoCashCall(s: Session): CashMove['action'] | 'hold' {
@@ -44,7 +45,7 @@ export function cashMove(s: Session): CashMove | undefined {
   // Cash a deal is about to use, kept for one, or still to be spent on this year's buyback isn't spare.
   const planned = s.capital.deals + Math.max(0, s.capital.buyback - s.capitalUsed.bought) + (s.capital.debt < 0 ? -s.capital.debt / 4 : 0);
   const spare = spareCashOf(s.state) - planned - (s.offer && s.dealPick ? s.dealPick.cash * priceOf(s.offer, s.dealPick.bid) : 0);
-  if (spare < CASH_LINE) return undefined;
+  if (spare < CASH_LINE * grain(s.state)) return undefined;
   // Your own calls stand: a bond you refinanced your way this quarter, and cash kept from a sale for a year.
   if (s.cards.some((c) => c.kind === 'refinance' && c.choice !== null && c.choice !== 'pass')) return undefined;
   if (s.history.some((h) => s.quarter - h.quarter <= KEEP_QUARTERS && Object.values(h.exits ?? {}).some((x) => x.route !== 'spin' && x.route !== 'split' && x.use === 'keep'))) return undefined;
@@ -52,11 +53,11 @@ export function cashMove(s: Session): CashMove | undefined {
   if (action === 'hold') return undefined;
   // Buying stock is between you and the board: past the plan, the CFO only repays debt.
   if (s.auth) {
-    if (s.state.balance.debt < 50) return undefined;
+    if (s.state.balance.debt < 50 * grain(s.state)) return undefined;
     action = 'paydown';
   }
   if (action === 'buyback' && (s.flags.deleverUntil ?? -1) > s.quarter) return undefined;
-  const amount = Math.floor(spare / 50) * 50 - CASH_CUSHION;
+  const amount = spare - CASH_CUSHION * grain(s.state);
   return { action, amount: action === 'paydown' ? Math.min(amount, Math.floor(s.state.balance.debt)) : amount };
 }
 
@@ -65,5 +66,5 @@ export const cashMoveText = (m: CashMove) => (m.action === 'paydown' ? `repaid $
 /** The standing order in words, for the Decisions tab. */
 export function cashPolicyText(s: Session): string {
   if (s.autoCash === false) return 'Held until you decide';
-  return `Past ${money(CASH_LINE)} in Q1, the CFO ${cfoCashCall(s) === 'hold' ? 'holds it for now' : 'repays debt'}`;
+  return `Past ${money(CASH_LINE * grain(s.state))} in Q1, the CFO ${cfoCashCall(s) === 'hold' ? 'holds it for now' : 'repays debt'}`;
 }

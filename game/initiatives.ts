@@ -5,6 +5,7 @@
  * through the same engine levers as everything else. Start, scale up or kill at the start of any
  * quarter. Everything is pre-drawn from the seed, so a replay without an initiative is exact.
  */
+import { coarse, grain, slotsOpen, tenthOr } from './size';
 import { hashOf } from './execs';
 import { industrialCompany as COMPANY } from '../data/industrial';
 import { Rng } from '../engine/rng';
@@ -122,7 +123,7 @@ export const SCALE_RISK = 0.05;
 
 const totalRevenue = (s: Session) => s.state.units.reduce((a, u) => a + 4 * u.quarterlyRevenue, 0);
 /** A $M amount scaled to the company's size (base is for $10B of revenue), rounded to $1M. */
-export const sized = (s: Session, base: number) => (base <= 0 ? 0 : Math.max(1, Math.round((base * totalRevenue(s)) / 10000)));
+export const sized = (s: Session, base: number) => (base <= 0 ? 0 : Math.max(grain(s.state), tenthOr(((base * totalRevenue(s)) / 10000), grain(s.state))));
 const unitRev = (s: Session, id?: string) => 4 * (s.state.units.find((u) => u.id === id)?.quarterlyRevenue ?? 0);
 /** A unit program's cost scales with the unit it targets: a small unit is cheaper to change, but not in proportion. */
 export const unitCostScale = (s: Session, id?: string) => (id ? 0.25 + (0.75 * COMPANY.units.length * unitRev(s, id)) / Math.max(1, totalRevenue(s)) : 1);
@@ -572,13 +573,13 @@ export const programOf = (a: Pick<Initiative, 'defId' | 'trial'>): InitiativeDef
  * team has settled in. CEO skills (a later milestone) add to this.
  */
 export function bandwidth(s: Session): number {
-  return s.quarter >= 4 ? 3 : 2;
+  return s.quarter >= 4 ? slotsOpen(s) : 2;
 }
 
 export const initiativeId = (quarter: number, defId: string, unitId?: string) => `${quarter}-${defId}${unitId ? `-${unitId}` : ''}`;
 
 /** Revenue each deal of a bolt-on program buys, and the integration load it adds. */
-const boltRevenue = (s: Session, unitId: string, fresh = 1) => Math.round((0.03 * unitRev(s, unitId) * fresh) / 5) * 5;
+const boltRevenue = (s: Session, unitId: string, fresh = 1) => coarse(0.03 * unitRev(s, unitId) * fresh, s.state, false);
 export const boltLoad = (s: Session, unitId: string) => dealLoad(s, boltRevenue(s, unitId, freshness(s.initiatives, 'boltOn', unitId, s.quarter).now));
 
 const FIRST_PROGRAMS = 12;

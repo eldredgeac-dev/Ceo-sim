@@ -20,6 +20,7 @@ import { withPostures } from './bu';
 import { add, type Fx } from './fx';
 import { money, pct } from './format';
 import { stockDiscount } from './mna';
+import { grain, open } from './size';
 import { CASH_CUSHION, cfoCashCall } from './treasury';
 import { ENGINE, forecast, type Policy, type Session } from './session';
 import { valuationView } from './valuation';
@@ -80,6 +81,8 @@ export const CAPEX_STEPS = [0.8, 1, 1.2, 1.4] as const;
 export const RATING_TARGETS: RatingTarget[] = ['A', 'BBB', 'none'];
 /** Dollar amounts move in steps of this ($M). */
 export const STEP = 50;
+/** The step at a company this size. */
+export const stepAt = (s: CompanyState): number => STEP * grain(s);
 /** Net debt / EBITDA at which buybacks stop, to stay clear of the rating's own line. */
 export const CEILING: Record<RatingTarget, number> = { A: 1.4, BBB: 2.6, none: 3.6 };
 /** Where the agencies draw it. */
@@ -132,16 +135,17 @@ type Draftable = Pick<Session, 'state' | 'team' | 'policy' | 'quarter' | 'flags'
 export function cfoPlan(s: Draftable): CapitalPlan {
   const { operations, capex } = runRate(s.state, unitCapex(s));
   const dividend = drawnRaise(s.state, s.policy.payout);
-  const spare = s.state.balance.cash - minOperatingCash(s.state) - CASH_CUSHION;
-  const free = floorTo(0.95 * operations - capex - dividendAt(s.state, dividend).cost + spare);
+  const spare = s.state.balance.cash - minOperatingCash(s.state) - CASH_CUSHION * grain(s.state);
+  const step = stepAt(s.state);
+  const free = floorTo(0.95 * operations - capex - dividendAt(s.state, dividend).cost + spare, step);
   const call = cfoCashCall(s as Session);
-  const buyback = call === 'buyback' ? Math.min(free, floorTo(planRoom(s))) : 0;
+  const buyback = call === 'buyback' ? Math.min(free, floorTo(planRoom(s), step)) : 0;
   const repay = call === 'paydown' ? free : call === 'buyback' ? free - buyback : 0;
   return {
     dividend,
     capex: 1,
     buyback,
-    debt: repay > 0 ? -Math.min(repay, floorTo(s.state.balance.debt)) : 0,
+    debt: repay > 0 ? -Math.min(repay, floorTo(s.state.balance.debt, step)) : 0,
     deals: 0,
     equity: 0,
     sale: 'atm',
@@ -154,9 +158,9 @@ export const sameCapital = (a: CapitalPlan, b: CapitalPlan) => (Object.keys(a) a
 /** What the plan can hold: the most debt you can add, repay, and the most stock you can sell. */
 export function limits(s: CompanyState, rating: RatingTarget): { borrow: number; repay: number; equity: number } {
   return {
-    borrow: floorTo(CEILING[rating] * ttmEbitda(s) - netDebt(s)),
-    repay: floorTo(s.balance.debt),
-    equity: floorTo(SALE_MAX * marketCap(s)),
+    borrow: floorTo(CEILING[rating] * ttmEbitda(s) - netDebt(s), stepAt(s)),
+    repay: floorTo(s.balance.debt, stepAt(s)),
+    equity: floorTo(SALE_MAX * marketCap(s), stepAt(s)),
   };
 }
 
@@ -232,11 +236,11 @@ export function flexLimit(s: Session, to: FlexTo): { add: number; cut: number } 
   const span = (capexYear(s) * (4 - (s.quarter % 4))) / 4;
   switch (to) {
     case 'buyback':
-      return { add: floorTo(authLeft(s.auth) - rest.buyback), cut: rest.buyback };
+      return { add: floorTo(authLeft(s.auth) - rest.buyback, stepAt(s.state)), cut: rest.buyback };
     case 'debt':
-      return { add: floorTo(s.state.balance.debt - rest.debt), cut: rest.debt };
+      return { add: floorTo(s.state.balance.debt - rest.debt, stepAt(s.state)), cut: rest.debt };
     case 'capex':
-      return { add: floorTo((CAPEX_STEPS.at(-1)! - s.capital.capex) * span), cut: floorTo((s.capital.capex - CAPEX_STEPS[0]) * span) };
+      return { add: floorTo((CAPEX_STEPS.at(-1)! - s.capital.capex) * span, stepAt(s.state)), cut: floorTo((s.capital.capex - CAPEX_STEPS[0]) * span, stepAt(s.state)) };
     case 'deals':
       return { add: 5000, cut: rest.deals };
   }
@@ -287,14 +291,14 @@ export interface CashRead {
 /** How the year's cash compares with the plan, and what there is to put to work. `view` is the year on the plan as it stands. */
 export function cashRead(s: Session, view: YearView = yearView({ ...s, capitalCheck: ON_PLAN })): CashRead {
   const spare = view.spare - s.capital.deals;
-  return { ...cashGap(s), free: floorTo(spare), spare };
+  return { ...cashGap(s), free: floorTo(spare, stepAt(s.state)), spare };
 }
 export function cashGap(s: Session): Omit<CashRead, 'free' | 'spare'> {
   const done = s.quarter % 4;
   const now = s.records.slice(s.quarter - done).reduce((a, r) => a + brought(r), 0);
   const plan = done && s.cashPlan ? s.cashPlan[done - 1]! : null;
   const gap = plan === null ? 0 : now - plan;
-  return { now, plan, gap, read: gap >= STEP ? 'ahead' : gap <= -STEP ? 'behind' : 'on' };
+  return { now, plan, gap, read: gap >= stepAt(s.state) ? 'ahead' : gap <= -stepAt(s.state) ? 'behind' : 'on' };
 }
 
 /** What extra capital spending earns: a little margin for good, less per dollar the more you spend ($106M a year at 1.2x). */
@@ -399,7 +403,7 @@ export function applyCapital(fx: Fx): Flows {
   d.buybackCeiling = CEILING[plan.rating];
   d.buyback += flows.buyback;
   d.debtChange += flows.debt;
-  if (flows.debt > 0) {
+  if (flows.debt > 0 && open(s, 'bonds')) {
     const e = (d.extras ??= {});
     e.refinance = { to: 'bond', ...e.refinance, issue: flows.debt };
   }

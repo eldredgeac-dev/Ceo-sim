@@ -7,6 +7,7 @@
  * Every dollar bought counts against it, so what is used always equals the buybacks on the cash flow statement since it began.
  * A game saved before this existed has no `auth` until it is loaded (adopt): its old quarters replay by the rules they were played under.
  */
+import { grain } from './size';
 import { openingLeverageOf } from '../engine/accounting';
 import { clamp, minOperatingCash, netDebt, ttmEbitda } from '../engine/metrics';
 import { Rng } from '../engine/rng';
@@ -78,7 +79,7 @@ function boardLimit(s: Session, mood: number): { most: number; why: string; good
   const spare = s.state.balance.cash - minOperatingCash(s.state);
   const base = Math.min(MOST * marketCap(s.state), 2.5 * Math.max(0, free) + 0.6 * Math.max(0, 2 * ttmEbitda(s.state) - netDebt(s.state)) + Math.max(0, spare - 150));
   // In a year that brings in nothing, only cash well past two years of that will do.
-  const pile = clamp(spare - 150 + 2 * free, 0, MOST * marketCap(s.state));
+  const pile = clamp(spare - 150 * grain(s.state) + 2 * free, 0, MOST * marketCap(s.state));
   const confidence = s.board?.confidence ?? START_CONFIDENCE;
   const dear = premium(s);
   const asks = (s.auth?.asked ?? []).filter((q) => s.quarter - q < MEMORY.asks).length;
@@ -94,7 +95,7 @@ function boardLimit(s: Session, mood: number): { most: number; why: string; good
     { f: (s.flags.deleverUntil ?? -1) > s.quarter ? 0 : 1, why: 'You promised the rating agency no buybacks for now' },
     { f: s.state.regime === 'recession' ? 0.7 : 1, why: 'We want cash in hand until the recession passes' },
     { f: hiredFor(s) === 'debt' ? 0.4 : 1, why: 'We hired you to bring debt down. That comes first' },
-    { f: due > Math.max(0, spare) + 100 ? 0.75 : 1, why: `${money(due)} of bonds come due within a year` },
+    { f: due > Math.max(0, spare) + 100 * grain(s.state) ? 0.75 : 1, why: `${money(due)} of bonds come due within a year` },
     { f: s.offer && s.offer.size !== 'tuckIn' ? 0.8 : 1, why: `${s.offer?.name ?? 'A company'} is for sale, and you may need the money` },
     { f: Math.pow(0.7, asks), why: asks > 1 ? `You have asked ${asks} times in a year already` : 'You asked us less than a year ago' },
     { f: spent > 0 ? 1 - 0.6 * (over / spent) : 1, why: `You paid well over fair value for ${money(over)} of stock` },
@@ -107,9 +108,9 @@ function boardLimit(s: Session, mood: number): { most: number; why: string; good
 
 const readAt = (s: Session, ask: number, limit: ReturnType<typeof boardLimit>): BoardRead => {
   const left = authLeft(s.auth);
-  const room = floorTo(limit.most - left);
+  const room = floorTo(limit.most - left, STEP * grain(s.state));
   if (room >= ask) return { answer: 'yes', amount: ask, why: limit.good };
-  if (room < Math.max(100, 0.15 * ask)) return { answer: 'no', amount: 0, why: left >= 100 && limit.most >= 100 ? `You still have ${money(left)} you haven’t used` : limit.why };
+  if (room < Math.max(100 * grain(s.state), 0.15 * ask)) return { answer: 'no', amount: 0, why: left >= 100 * grain(s.state) && limit.most >= 100 * grain(s.state) ? `You still have ${money(left)} you haven’t used` : limit.why };
   return { answer: 'less', amount: room, why: limit.why };
 };
 
@@ -129,15 +130,15 @@ export function likelyAnswer(s: Session, ask: number): Likely {
   if (high.answer === 'no') return { read: 'no', label: 'Likely no', why: high.why };
   if (high.answer === 'yes') return { read: 'split', label: low.answer === 'no' ? 'Could go either way' : 'Yes, or a little less', why: low.why };
   if (low.answer === 'no') return { read: 'split', label: 'A little, or nothing', why: low.why };
-  return { read: 'less', label: `Likely less: about ${money(Math.round(mid.amount / 100) * 100)}`, why: mid.why };
+  return { read: 'less', label: `Likely less: about ${money(Math.round(mid.amount / (100 * grain(s.state))) * 100 * grain(s.state))}`, why: mid.why };
 }
 
 // ------------------------------------------------------------------ asking
 
 /** Ask the board for more. The answer is final for this amount, and every ask is remembered for a year. */
 export function askBoard(s: Session, ask: number): Session {
-  const amount = floorTo(ask);
-  if (s.phase !== 'briefing' || !s.auth || amount < 100) return s;
+  const amount = floorTo(ask, STEP * grain(s.state));
+  if (s.phase !== 'briefing' || !s.auth || amount < 100 * grain(s.state)) return s;
   const r = boardAnswer(s, amount);
   const next = applyAsk(s, { asked: amount, granted: r.amount, why: r.why });
   if (!isCapitalQuarter(s.quarter)) return next;
@@ -167,7 +168,8 @@ export function coverFor(s: Session): AuthAsk | undefined {
   const { auth: _a, authCover: _c, ...free } = s;
   const year = cfoPlan(free as Session).buyback;
   if (year <= authLeft(s.auth)) return undefined;
-  const asked = Math.max(STEP, floorTo(2 * year - authLeft(s.auth) + STEP - 1));
+  const step = STEP * grain(s.state);
+  const asked = Math.max(step, floorTo(2 * year - authLeft(s.auth) + step - step / 50, step));
   const r = boardAnswer(s, asked);
   return r.amount > 0 ? { asked, granted: r.amount, why: r.why } : undefined;
 }

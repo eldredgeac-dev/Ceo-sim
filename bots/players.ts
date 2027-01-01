@@ -4,6 +4,8 @@
  * bots can't: does careful play beat the rivals, and does any fixed position or simple rule
  * ("always the first option", "always spin", "always sandbag") play as well as careful play?
  */
+import { originFor } from '../game/origins';
+import type { Size } from '../game/size';
 import { ownedUnits } from '../game/units';
 import { MARKETS, bestBets, isBetQuarter, lastYear, outlookOf, salesIn, type MarketId } from '../game/markets';
 import { setBets } from '../game/session';
@@ -196,12 +198,13 @@ export interface CareerResult {
 }
 
 /** Play a ten-year career. */
-export function playCareer(seed: number, p: Player, mover: Mover): CareerResult {
+export function playCareer(seed: number, p: Player, mover: Mover, size: Size = 'large', watch?: (s: Session) => void): CareerResult {
   const rng = new Rng(seed * 7919 + 101);
-  let s = newCareer(seed);
+  let s = newCareer(seed, originFor(seed, size));
   if (p.autoStrategy !== undefined) s = setAutoStrategy(s, p.autoStrategy);
   while (s.phase !== 'ended') {
     s = playOne(s, p, rng);
+    watch?.(s);
     if (s.quarter >= lengthOf(s)) {
       s = finishCareer(s);
       break;

@@ -4,6 +4,7 @@
  * choices plus a default; the default is not "nothing happens" but what happens if you let it ride.
  * Many choices schedule a consequence that comes back one to four quarters later (consequences.ts).
  */
+import { coarse } from './size';
 import { moralePull } from './raids';
 import { unitDef } from './units';
 import { industrialCompany as COMPANY } from '../data/industrial';
@@ -55,7 +56,7 @@ export const unitShort = (id?: string) => unitDef(id)?.short ?? '';
 export const ua = (s: Session, id?: string) => 4 * (s.state.units.find((u) => u.id === id)?.quarterlyRevenue ?? 0);
 const totalRevenue = (s: Session) => s.state.units.reduce((a, u) => a + 4 * u.quarterlyRevenue, 0);
 /** A dollar amount scaled to the company's size, rounded to $5M. */
-export const amt = (s: Session, base: number) => Math.max(5, Math.round((base * totalRevenue(s)) / 10000 / 5) * 5);
+export const amt = (s: Session, base: number) => coarse((base * totalRevenue(s)) / 10000, s.state);
 export const leverage = (s: Session) => (ttmEbitda(s.state) > 0 ? netDebt(s.state) / ttmEbitda(s.state) : 0);
 export const late = (s: Session) => s.state.regime === 'late' || s.state.regime === 'recession';
 export const rivalName = (s: Session, c: CardState) => (c.rivalId ? rivalSpec(c.rivalId).short : 'A rival');
@@ -130,7 +131,7 @@ export const EVENT_DEFS: Record<string, EventDef> = {
         c.rivalId = m.rival.id;
       } else setUnitAndRival(s, c, rng);
       c.data = Math.floor(rng.next() * CUSTOMERS.length);
-      c.amount = Math.round((0.022 * ua(s, c.unitId)) / 5) * 5;
+      c.amount = coarse(0.022 * ua(s, c.unitId), s.state, false);
     },
     view: (s, c) => {
       const r = rivalName(s, c);
@@ -808,7 +809,7 @@ export const EVENT_DEFS: Record<string, EventDef> = {
     weight: (s) => 0.9 + (s.state.regime === 'expansion' || s.state.regime === 'recovery' ? 0.6 : 0),
     setup: (s, c, rng) => {
       setUnitAndRival(s, c, rng);
-      c.amount = Math.round((0.03 * ua(s, c.unitId)) / 5) * 5;
+      c.amount = coarse(0.03 * ua(s, c.unitId), s.state, false);
     },
     view: (s, c) =>
       view({

@@ -132,8 +132,18 @@ export function creditSpread(leverage: number, p: EngineParams, regime: MacroReg
 /** Net debt / EBITDA as the quarter opens. */
 export const openingLeverageOf = (s: CompanyState) => netDebtToEbitda(s.balance.debt, s.balance.cash, ttmEbitda(s));
 
+/** How small a company still is: 1 up to $1B of sales, 0 from $6B, and for any company that was large to begin with. */
+export function smallness(s: CompanyState): number {
+  if (!s.config.sized) return 0;
+  const sales = 4 * s.units.reduce((a, u) => a + u.quarterlyRevenue, 0);
+  return clamp(1 - Math.log(Math.max(sales, 1) / 1000) / Math.log(6), 0, 1);
+}
+
+/** What lenders add for a company too small to shrug off a bad year: most under $1B of sales, nothing from $6B. */
+export const sizeSpread = (s: CompanyState): number => 0.018 * smallness(s);
+
 /** What a bank loan costs today. It floats: every quarter it follows the Fed and your leverage. */
-export const loanRate = (s: CompanyState, p: EngineParams) => s.riskFreeRate + creditSpread(openingLeverageOf(s), p, s.regime);
+export const loanRate = (s: CompanyState, p: EngineParams) => s.riskFreeRate + creditSpread(openingLeverageOf(s), p, s.regime) + sizeSpread(s);
 
 /** What a new 10-year bond costs today, fixed: a loan's rate and a premium for certainty. */
 export const bondRate = (s: CompanyState, p: EngineParams) => loanRate(s, p) + p.bondTermPremium;

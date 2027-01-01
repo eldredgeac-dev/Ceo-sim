@@ -7,6 +7,7 @@
  * What is already visible when a quarter opens is in everyone's forecasts. The rest is a surprise, to
  * the CFO and the Street alike. Deterministic: every draw is fixed by the seed.
  */
+import { open } from './size';
 import { MARKETS, MIX, type MarketDef, type MarketId } from '../data/markets';
 import { SPLITS, TARGET_BY_ID } from '../data/targets';
 import { industrialCompany as COMPANY } from '../data/industrial';
@@ -293,6 +294,7 @@ const DREAMS: MarketId[] = ['dataCenters', 'semis', 'auto'];
 const SAFE: MarketId[] = ['safety', 'energy', 'consumer'];
 /** The CMO's bets for the year: the open numbers, read as well as they read anything and leaning the way their traits do. */
 export function cmoBets(s: Session): MarketId[] {
+  if (!open(s, 'coverage')) return [];
   const e: Exec = seat(s, 'cmo');
   const err = 0.16 * skillOf(e);
   return bestBets(s, (id) => outlookOf(s, id) + err * normalOf(`${s.seed}|bets|${s.quarter}|${id}|${e.id}`) + (hasTrait(e, 'visionary') && DREAMS.includes(id) ? 0.03 : 0) + (hasTrait(e, 'riskAverse') ? (SAFE.includes(id) ? 0.02 : -0.01) : 0));

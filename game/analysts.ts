@@ -3,6 +3,7 @@
  * every report each sets a price target, a rating and one reason, all from your real numbers. They follow the
  * business: nothing they say moves the stock.
  */
+import { analystsOpen } from './size';
 import { creditRating } from '../engine/street';
 import { clamp, mean } from '../engine/metrics';
 import { averageOf, standingParts } from '../engine/standing';
@@ -117,7 +118,7 @@ export function cover(s: Session): Coverage {
   // Analysts anchor on the price as well as on value.
   const base = Math.sqrt(Math.max(0.5, fair) * price) * (1 + YEAR);
   const old = s.analysts;
-  const calls = FIRMS.map((f): Call => {
+  const calls = FIRMS.slice(0, analystsOpen(s)).map((f): Call => {
     const looks = Object.entries(f.looks) as [Look, number][];
     const view = SPREAD * (f.lean + looks.reduce((a, [k, w]) => a + w * x[k].score, 0));
     const prev = old?.calls.find((c) => c.id === f.id);

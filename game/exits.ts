@@ -3,6 +3,7 @@
  * unit for cash and pay tax on the gain; spin it off to your holders, tax free and with no cash; or list
  * a slice of it and keep control. Whatever leaves, some of its overhead stays behind unless you cut it.
  */
+import { grain } from './size';
 import { SPLITS, TARGET_BY_ID, type SplitPlan } from '../data/targets';
 import { stepsTo } from './industries';
 import { kinOf, noRoom, unitDef } from './units';
@@ -97,7 +98,7 @@ const r = (x: number, step = 10) => Math.round(x / step) * step;
 export function exitTerms(s: Session, unitId: string): ExitTerms {
   const t = s.state.trailing.slice(-4);
   const revenue = t.reduce((a, x) => a + (x.point.units.find((u) => u.id === unitId)?.revenue ?? 0) + (x.pf?.units[unitId]?.revenue ?? 0), 0);
-  const ebitda = Math.max(0, t.reduce((a, x) => a + (x.point.units.find((u) => u.id === unitId)?.ebitda ?? 0) + (x.pf?.units[unitId]?.ebitda ?? 0), 0) - COMPANY.corporateCostRatio * revenue);
+  const ebitda = Math.max(0, t.reduce((a, x) => a + (x.point.units.find((u) => u.id === unitId)?.ebitda ?? 0) + (x.pf?.units[unitId]?.ebitda ?? 0), 0) - s.state.config.corporateCostRatio * revenue);
   const turns = unitTurns(s, unitId);
   // A young unit sells for its sales and its promise, not for what it earns yet.
   const value = Math.max(turns * ebitda, youngValue({ ...s.state, minority: undefined }, 0.6, 0, STREET)[unitId] ?? 0);
@@ -116,14 +117,14 @@ export function exitTerms(s: Session, unitId: string): ExitTerms {
   const mood = { expansion: 0.03, late: 0, recession: -0.14, recovery: -0.04 }[s.state.regime];
   const premium = BUYER_WORST + BUYER_RANGE * uniformOf(`${key}|buyer`) + mood;
   const truePrice = value * (1 + premium) * mine;
-  const price = span(truePrice, 0.015 + 0.13 * k, z('price'), 10);
+  const price = span(truePrice, 0.015 + 0.13 * k, z('price'), 10 * grain(s.state));
   const book = unitBook(s.state, unitId);
   const theirs = mine < 1 ? (s.state.balance.minority ?? 0) : 0;
   const taxOn = (p: number) => COMPANY.taxRate * (p * (1 - SALE_FEES) - (book.net - theirs));
   const expected = (price[0] + price[1]) / 2;
   // It leaves with its share of the debt.
   const all = Math.max(1, ttmEbitda(s.state));
-  const debt = r(clamp((netDebt(s.state) * ebitda) / all, 0, 0.8 * s.state.balance.debt));
+  const debt = r(clamp((netDebt(s.state) * ebitda) / all, 0, 0.8 * s.state.balance.debt), 10 * grain(s.state));
   // On its own, without the discount for being part of a group, but holders who never chose it sell it at first.
   // How the market takes to it is anyone's guess.
   const alone = value * (1 + conglomerateDiscount(s.state.street.baseMultiple, STREET)) * (1 - SPIN_SELLING + SPIN_LUCK * clamp(normalOf(`${key}|spin`), -1.8, 1.8));
@@ -142,7 +143,7 @@ export function exitTerms(s: Session, unitId: string): ExitTerms {
     debt,
     each: span(trueEach, 0.05 + 0.1 * k, z('spin'), 0.1).map((x) => Math.round(x * 10) / 10) as Span,
     trueEach,
-    listing: span(trueListing, 0.05 + 0.1 * k, z('ipo'), 10),
+    listing: span(trueListing, 0.05 + 0.1 * k, z('ipo'), 10 * grain(s.state)),
     trueListing,
     stranded,
     cutCost: CUT_COST * CUT_SHARE * stranded,

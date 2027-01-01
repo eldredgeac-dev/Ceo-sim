@@ -1,3 +1,4 @@
+import { grain } from '../../../game/size';
 import { TrackRecord } from '../components/TrackRecord';
 import { CASH_LINE } from '../../../game/treasury';
 import { Fragment, useContext, useState } from 'react';
@@ -8,7 +9,7 @@ import {
   ROLES,
   ROLE_INFO,
   SEVERANCE_YEARS,
-  SPLIT_COST,
+  splitCost,
   PASSED_OVER,
   TRAITS,
   UNHAPPY,
@@ -157,7 +158,7 @@ export function TeamTab({
   const last = s.history.at(-1)?.forecasts;
   const presidents = Object.values(s.team.presidents ?? {});
   const cost = teamCost(s.team) + presidents.reduce((a, p) => a + p.pay, 0);
-  const gap = Math.round(10 * (cost - BASE_TEAM_COST - PAY_BASE * presidents.length)) / 10;
+  const gap = Math.round(10 * (cost - (s.team.pay ?? 1) * (BASE_TEAM_COST + PAY_BASE * presidents.length))) / 10;
   const open = clashes(s.team, s.quarter);
   const settle = (key: string, pick: 'a' | 'b' | 'split' | null) =>
     onOrders({ ...orders, settle: [...orders.settle.filter((x) => x.key !== key), ...(pick ? [{ key, pick }] : [])] });
@@ -199,7 +200,7 @@ export function TeamTab({
                       Back {firstName(c.b)}
                     </button>
                     <button className="seg" aria-pressed={pick === 'split'} onClick={() => settle(c.key, pick === 'split' ? null : 'split')}>
-                      Split ({money(SPLIT_COST)})
+                      Split ({money(splitCost(s.team))})
                     </button>
                   </div>
                   <div className="small muted">Backing one costs the other a lot of loyalty. Splitting the turf costs a reorganization and a little of both. Leave it and {(() => { const p = peacemaker(s.team, c); return p ? firstName(p) : 'the team'; })()} will split it by {quarterLabel(s.team.clash!.since + CLASH_STALE)}.</div>
@@ -246,7 +247,7 @@ export function TeamTab({
           <label className="impact-row toggle-row">
             <span>
               Let the CFO use spare cash
-              <div className="small muted">When a year’s plan leaves more than {money(CASH_LINE)} with no use, the CFO repays debt with it, or holds it in a recession. Buying stock past the plan is always your call.</div>
+              <div className="small muted">When a year’s plan leaves more than {money(CASH_LINE * grain(s.state))} with no use, the CFO repays debt with it, or holds it in a recession. Buying stock past the plan is always your call.</div>
             </span>
             <input type="checkbox" checked={s.autoCash !== false} onChange={(ev) => onAutoCash(ev.target.checked)} data-testid="auto-cash" />
           </label>

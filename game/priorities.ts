@@ -12,6 +12,7 @@ import { autoOrders, cardRead, fillSeats } from './forecasts';
 import { midSentence } from './format';
 import { freeSlots, initiativeDef, programOf, running } from './initiatives';
 import { dayOpen } from './investorday';
+import { grain, open } from './size';
 import { emptySeats, planCalls, type CardState, type Session } from './session';
 import { isVenture, readyVenture, trialToSet } from './ventures';
 import { fullYear } from './yearguide';
@@ -51,10 +52,10 @@ function weigh(now: Session): Listed[] {
   else if (trialToSet(s)) add('launch', 60);
   if (s.offer) add('deal', { tuckIn: 58, midSize: 76, transform: 92 }[s.offer.size]);
   if (isReviewQuarter(s.quarter)) add('units', 64);
-  if (isBetQuarter(s.quarter)) add('markets', 46);
+  if (isBetQuarter(s.quarter) && open(s, 'coverage')) add('markets', 46);
   // During the year the capital plan needs you only when cash has come in well above or below it.
   const cash = cashGap(s);
-  add('capital', isCapitalQuarter(s.quarter) ? 57 : Math.abs(cash.gap) >= Math.max(100, 0.2 * Math.abs(cash.plan ?? 0)) ? 58 : 20);
+  add('capital', isCapitalQuarter(s.quarter) ? 57 : Math.abs(cash.gap) >= Math.max(100 * grain(s.state), 0.2 * Math.abs(cash.plan ?? 0)) ? 58 : 20);
   if (planCalls(s).length) add('plan', 40);
   const active = running(s.initiatives);
   const trial = active.some((a) => isVenture(a.defId) && programOf(a).milestones.some((m) => m.gate && a.start + m.at === s.quarter));

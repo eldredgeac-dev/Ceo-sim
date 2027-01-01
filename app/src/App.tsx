@@ -42,7 +42,7 @@ import { Markets } from './screens/Markets';
 import { setBets } from '../../game/session';
 import { Start, TenureReview } from './screens/StartEnd';
 import { Offer } from './screens/Offer';
-import { nextOffer } from '../../game/origins';
+import { nextOffer, originFor } from '../../game/origins';
 
 type View =
   | { kind: 'loading' }
@@ -160,9 +160,12 @@ export function App() {
           session={offer}
           onBack={() => go({ kind: 'start' })}
           onAnother={() => {
-            setOffer(newCareer(nextOffer(offer.seed)));
+            const size = offer.start?.origin?.size ?? 'large';
+            const seed = nextOffer(offer.seed, size);
+            setOffer(newCareer(seed, originFor(seed, size)));
             window.scrollTo(0, 0);
           }}
+          onSize={(size) => setOffer(newCareer(offer.seed, originFor(offer.seed, size)))}
           onAccept={() => (saved && saved.phase !== 'ended' ? go({ kind: 'replace' }) : accept())}
         />
       </div>
