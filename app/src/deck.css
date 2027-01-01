@@ -2060,3 +2060,35 @@
 .deck section:has(> .case) {
   margin-top: 14px;
 }
+
+/* A deal, and the one line that says what was reported */
+.deck .reported {
+  margin: 10px 0 0;
+  font-size: 13px;
+  line-height: 1.35;
+  color: #4a4e5a;
+}
+.deck .deal-part h2 {
+  margin-top: 14px;
+}
+.deck .tidy td small {
+  display: block;
+  font-size: 12.5px;
+  font-weight: 400;
+  color: #4a4e5a;
+}
+.deck .deal-part {
+  min-width: 0;
+}
+.deck .deal-part .tidy {
+  width: 100%;
+  min-width: 0;
+}
+.deck .tidy[data-testid^="deal-"] td:first-child,
+.deck .deal-part .tidy td:first-child {
+  white-space: normal;
+}
+.deck .deal-part .tidy td:last-child {
+  width: 1%;
+  white-space: nowrap;
+}

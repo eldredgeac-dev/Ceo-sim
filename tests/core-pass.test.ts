@@ -1,4 +1,6 @@
 /** The core pass before M5: programs that pay back, guidance worth reading, a people plan on demand, a leaner deck. */
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { deliberate } from '../bots/players';
 import { GUIDE_DOWN_WEIGHT, fairValuePerShare, formConsensus, versus } from '../engine/street';
@@ -8,7 +10,7 @@ import { FRESH_QUARTERS, INITIATIVES, freshness, withOrders, type Initiative } f
 import { withLedger } from '../game/ledger';
 import { paidBackAt, programCase, programToDate } from '../game/payback';
 import { STREET, TENURE_QUARTERS, newSession, planCalls, startNextQuarter, closeQuarter, type Session } from '../game/session';
-import { playAll, playTo } from './play';
+import { playTo } from './play';
 
 const seeds = (n: number, from = 1) => Array.from({ length: n }, (_, i) => from + i);
 
@@ -102,11 +104,11 @@ describe('a levered company that still earns keeps some value', () => {
 describe('programs matter', () => {
   it('a careful player with programs beats the same player without them', async () => {
     // The true rate is about 62%, and 100 games swing by about 5 points. Unless they clear the 55% bar, all 300 games judge it.
+    // Four processes share the games: one after another they outlasted this test's limit on GitHub's machine.
     const wins = async (from: number, n: number) => {
-      const games = Array.from({ length: n }, (_, i) => from + i);
-      const with_ = await playAll(deliberate(), games);
-      const without = await playAll({ ...deliberate(), orders: () => ({ start: [], scale: [], kill: [] }) }, games);
-      return with_.filter((r, i) => r.edge > without[i]!.edge).length;
+      const part = n / 4;
+      const runs = [0, 1, 2, 3].map((i) => promisify(execFile)(process.execPath, ['--import', 'tsx', 'tests/programs-worker.ts', String(from + i * part), String(part)]));
+      return (await Promise.all(runs)).reduce((a, r) => a + Number(r.stdout.trim()), 0);
     };
     const first = await wins(1, 100);
     if (first > 55) return;

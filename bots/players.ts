@@ -4,6 +4,7 @@
  * bots can't: does careful play beat the rivals, and does any fixed position or simple rule
  * ("always the first option", "always spin", "always sandbag") play as well as careful play?
  */
+import { ownedUnits } from '../game/units';
 import { MARKETS, bestBets, isBetQuarter, lastYear, outlookOf, salesIn, type MarketId } from '../game/markets';
 import { setBets } from '../game/session';
 import { setStrategy, type StrategyId } from '../game/strategy';
@@ -278,8 +279,8 @@ export function playGame(seed: number, p: Player): PlayResult {
 const none = (): Orders => ({ start: [], scale: [], kill: [] });
 
 /** Every program on the menu, as the strategy screen lists it (unit programs once per unit). */
-function menu(): { defId: string; unitId?: string }[] {
-  return INITIATIVES.flatMap((d) => (d.scope === 'unit' ? COMPANY.units.map((u) => ({ defId: d.id, unitId: u.id })) : [{ defId: d.id }]));
+function menu(s: Session): { defId: string; unitId?: string }[] {
+  return INITIATIVES.flatMap((d) => (d.scope === 'unit' ? ownedUnits(s.state).map((u) => ({ defId: d.id, unitId: u.id })) : [{ defId: d.id }]));
 }
 
 /** Start programs from a ranked list while there is bandwidth. */
@@ -311,12 +312,12 @@ export const random: Player = {
     const all = [...options, 'pass'];
     return all[Math.floor(rng.next() * all.length)]!;
   },
-  orders: (s, rng) => (rng.next() < 0.5 ? fill(s, shuffled(menu(), rng)) : none()),
+  orders: (s, rng) => (rng.next() < 0.5 ? fill(s, shuffled(menu(s), rng)) : none()),
   guide: (s, rng) => {
     const all = guideChoices(s);
     return all[Math.floor(rng.next() * all.length)]!.id;
   },
-  postures: (_s, rng) => Object.fromEntries(COMPANY.units.map((u) => [u.id, POSTURES[Math.floor(rng.next() * POSTURES.length)]!.id])),
+  postures: (s, rng) => Object.fromEntries(ownedUnits(s.state).map((u) => [u.id, POSTURES[Math.floor(rng.next() * POSTURES.length)]!.id])),
 };
 
 function shuffled<T>(xs: T[], rng: Rng): T[] {
@@ -334,9 +335,9 @@ export function positional(pos: number, name: string): Player {
   return {
     name,
     card: (_s, _id, options) => at(options),
-    orders: (s) => fill(s, pos >= 0 ? menu() : [...menu()].reverse()),
+    orders: (s) => fill(s, pos >= 0 ? menu(s) : [...menu(s)].reverse()),
     guide: (s) => at(guideChoices(s)).id,
-    postures: () => Object.fromEntries(COMPANY.units.map((u) => [u.id, at(POSTURES).id])),
+    postures: (s) => Object.fromEntries(ownedUnits(s.state).map((u) => [u.id, at(POSTURES).id])),
   };
 }
 
@@ -546,7 +547,7 @@ export function dealPlayer(name: string, pace: 'none' | 'steady' | 'stack'): Pla
     orders: (s) => {
       const none: Orders = { start: [], scale: [], kill: [] };
       if (pace === 'none' || lengthOf(s) - s.quarter < 10 || (pace === 'steady' && running(s.initiatives).length)) return none;
-      const units = COMPANY.units.map((u) => u.id);
+      const units = ownedUnits(s.state).map((u) => u.id);
       const from = s.initiatives.length % units.length;
       const open = units.map((_, i) => units[(from + i) % units.length]!).filter((u) => cannotStart(s, 'boltOn', u) === null);
       return { ...none, start: open.slice(0, pace === 'stack' ? freeSlots(s) : 1).map((unitId) => ({ defId: 'boltOn', unitId })) };
@@ -618,7 +619,7 @@ export const betPlayer = (name: string, rule: BetRule): Player => deliberate({ n
 /** A posture rule: what each unit's posture should be at the annual review. */
 export type PostureRule = (s: Session) => Postures;
 
-const everyUnit = (f: (id: string, s: Session) => Postures[string]): PostureRule => (s) => Object.fromEntries(COMPANY.units.filter((u) => !gone(s, u.id)).map((u) => [u.id, f(u.id, s)]));
+const everyUnit = (f: (id: string, s: Session) => Postures[string]): PostureRule => (s) => Object.fromEntries(ownedUnits(s.state).map((u) => [u.id, f(u.id, s)]));
 
 /** The careful player's review: each unit by its own stage and margin, as the exec on its card advises. */
 export const textbookPostures: PostureRule = everyUnit((id, s) => buAdvice(s, id).posture);

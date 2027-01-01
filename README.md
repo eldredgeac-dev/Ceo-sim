@@ -89,7 +89,7 @@ game/     the playable session on top of the engine (no DOM)
   reads.ts         how well someone reads a number: error, bias, confidence
   surprises.ts     trouble that brews (told early or hidden) and good luck
   scatter.ts       the hidden luck in how a choice turns out
-  markets.ts       ten end markets, their orders, and your yearly bets (numbers in data/markets.ts)
+  markets.ts       eleven end markets, their orders, and your yearly bets (numbers in data/markets.ts)
   exposure.ts      why an activist or a bidder would come for you, and what would lower it
   campaign.ts      activists and bids: who comes, what they want, the promises, the vote, how it ends
   campaigncards.ts their decision each quarter, what it does, and how the team reads it (numbers in data/campaigns.ts)
@@ -112,7 +112,10 @@ game/     the playable session on top of the engine (no DOM)
   bridges.ts       what drove growth, as shown: bridges, notes, organic growth, reported to adjusted EPS
   initiatives.ts   strategic initiatives: menu, bandwidth, milestones, payoffs
   mna.ts           companies for sale: offers, diligence, bids, financing, savings and the price test
-  exits.ts         leaving a unit: sale, spin-off, part listing, stranded overhead
+  buildbuy.ts      the company for sale next to the best idea in your labs
+  restated.ts      last year's numbers for the company as it is today: every comparison on screen reads these
+  dealslide.ts     the slide about the year's deals: what left or joined, the cash, and what it does to EPS
+  exits.ts         splitting a unit in two, and leaving one a unit: sale, spin-off, part listing, stranded overhead
   ventures.ts      R&D into new units: the ideas on offer, the odds their trial works, what the Street pays for one
   launch.ts        launching a venture that works: its own unit, folded in or licensed, and the case for each
   units.ts         names of every unit a company can own, opened ones included

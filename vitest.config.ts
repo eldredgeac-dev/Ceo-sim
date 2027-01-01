@@ -1,5 +1,6 @@
 import { defineConfig } from 'vitest/config';
 import { BaseSequencer, type TestSpecification } from 'vitest/node';
+import { prebuilt } from './tools/prebuilt';
 
 // The files that take longest, slowest first. A fresh machine has no timings, so vitest would start the
 // biggest files first and could leave a long one to run alone at the end. Out of date, this only costs time.
@@ -16,6 +17,7 @@ class SlowestFirst extends BaseSequencer {
 
 // Unit tests only; the Playwright phone tests live in e2e/ and run with `npm run e2e`.
 export default defineConfig({
+  plugins: process.argv.includes('run') && !process.argv.includes('--changed') ? [prebuilt()] : [],
   test: {
     include: ['tests/**/*.test.ts'],
     setupFiles: ['tests/breathe.ts'],

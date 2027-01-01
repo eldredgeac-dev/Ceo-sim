@@ -3,10 +3,11 @@ import { describe, expect, it } from 'vitest';
 import { industrialCompany, defaultEngineParams as P, defaultStreetParams as SP } from '../data/industrial';
 import { ventureIdeas } from '../data/ventures';
 import { explainMove, splitPrice } from '../engine/attribution';
-import { epsBridge, specialItems } from '../engine/bridge';
+import { epsBridge, organicGrowth, specialItems } from '../engine/bridge';
+import { ebitdaOf, restatePoint } from '../engine/restate';
 import { zeroShocks } from '../engine/macro';
 import { baselineDecisions, createCompany, playQuarter } from '../engine/sim';
-import type { CompanyState, DealOrder, DecisionExtras, ExitOrder, QuarterRecord } from '../engine/types';
+import type { BusinessUnitConfig, CompanyState, DealOrder, DecisionExtras, ExitOrder, QuarterRecord, SplitOrder } from '../engine/types';
 
 const calm = zeroShocks(3);
 const start = (): CompanyState => {
@@ -34,6 +35,12 @@ function play(extras: DecisionExtras, after = 5): { records: QuarterRecord[]; st
 const deal = (x: Partial<DealOrder>): DealOrder => ({ unitId: 'industrial', annualRevenue: 700, margin: 0.18, cash: 0, debt: 0, stock: 0, shares: 0, ...x });
 const exit = (x: Partial<ExitOrder>): ExitOrder => ({ unitId: 'consumer', route: 'sell', proceeds: 0, ...x });
 
+const healthUnit: BusinessUnitConfig = { id: 'meridian', name: 'Meridian Health', short: 'Health', annualRevenue: 900, matureGrowth: 0.05, lifecycleGrowthPremium: 0, lifecycleDecayQuarters: 12, macroBeta: 0.3, grossMargin: 0.5, sgaRatio: 0.24, sgaFloor: 0.18, rdRatio: 0.06, capexRatio: 0.04, capitalIntensity: 0.25, revenueVol: 0.01 };
+const halves = (): SplitOrder => {
+  const uc = industrialCompany.units[0]!;
+  return { unitId: uc.id, share: 0.4, two: { ...uc, id: 'industrial-b', name: 'Industrial B', short: 'Industrial B', grossMargin: uc.grossMargin + 0.06, matureGrowth: uc.matureGrowth + 0.015 }, one: { grossMargin: uc.grossMargin - 0.04, matureGrowth: uc.matureGrowth - 0.01 } };
+};
+
 const cases: [string, DecisionExtras][] = [
   ['a deal for cash', { deals: [deal({ cash: 700 })] }],
   ['a deal for a loan', { deals: [deal({ debt: 1500 })] }],
@@ -46,6 +53,9 @@ const cases: [string, DecisionExtras][] = [
   ['a spin-off with more debt than there are loans', { exits: [exit({ unitId: 'industrial', route: 'spin', debt: 1800, value: 14 })] }],
   ['a new unit', { launches: [{ unit: ventureIdeas[0]!.unit, overhead: 3.6 }], capex: 300 }],
   ['a new unit in the quarter another is sold', { launches: [{ unit: ventureIdeas[4]!.unit, overhead: 3.6 }], exits: [exit({ proceeds: 3500, stranded: 50 })] }],
+  ['a business kept as its own unit', { deals: [deal({ unitId: 'meridian', unit: healthUnit, annualRevenue: 900, margin: 0.17, cash: 300, debt: 1200 })] }],
+  ['a unit split in two', { splits: [halves()] }],
+  ['a deal and a sale together', { deals: [deal({ debt: 1500 })], exits: [exit({ proceeds: 3500, stranded: 50 })] }],
   ['an IPO', { exits: [exit({ route: 'ipo', proceeds: 700, share: 0.2 })] }],
 ];
 
@@ -89,6 +99,35 @@ describe('deals and exits on the books', () => {
     play(extras).records.forEach((r, i) => {
       expect(Math.abs(r.surprise - quiet[i]!.surprise)).toBeLessThan(0.03);
       expect(Math.abs(r.guideChange - quiet[i]!.guideChange)).toBeLessThan(0.025);
+    });
+  });
+
+  it.each(cases.filter(([n]) => !n.includes('new unit')))('%s: last year is restated, so growth is what the business did, and it ends by itself after four quarters', (_name, extras) => {
+    const { records, states } = play(extras, 6);
+    const quiet = play({}, 6).records;
+    const changes = states.at(-1)!.changes!;
+    expect(changes.every((c) => c.quarter === 2)).toBe(true);
+    for (let q = 4; q < records.length; q++) {
+      const was = restatePoint(records[q - 4]!.point, q - 4, changes);
+      const g = organicGrowth(was, records[q]!.point);
+      // Nothing of the change is left in the comparison: no sales that came or went, and growth near what it would have been.
+      expect(Math.abs(g.deals)).toBeLessThan(1e-9);
+      expect(Math.abs(g.total - organicGrowth(quiet[q - 4]!.point, quiet[q]!.point).total)).toBeLessThan(0.02);
+      const b = epsBridge(was, records[q]!.point, 'adjusted');
+      expect(b.bars.reduce((a, v) => a + v.value, 0)).toBeCloseTo(b.to - b.from, 9);
+      // The parts add up to the company, line by line.
+      const sum = (k: 'revenue' | 'ebitda') => was.units.reduce((a, u) => a + u[k], 0);
+      expect(sum('revenue')).toBeCloseTo(was.revenue, 6);
+      // From the quarter it closed on, what was reported is the comparison.
+      if (q - 4 >= 2) expect(was).toBe(records[q - 4]!.point);
+    }
+    // The Street and the P/E read the same restated quarters.
+    const s = states[3]!;
+    s.trailing.forEach((t, k) => {
+      const p = restatePoint(t.point, s.quarter - s.trailing.length + k, s.changes);
+      expect(t.adjEps + (t.pf?.eps ?? 0)).toBeCloseTo(p.adjustedEps, 9);
+      expect(t.revenue).toBeCloseTo(p.revenue, 6);
+      expect(t.adjEbitda).toBeCloseTo(ebitdaOf(p), 0);
     });
   });
 

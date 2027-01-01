@@ -4,6 +4,7 @@ import { gunzipSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import { fileName, fromFile, readSave, saveInfo, saveName, toFile } from '../game/saves';
 import { SAVE_VERSION, newSession, report, serialize, startNextQuarter, type Session } from '../game/session';
+import { pointsSoFar } from '../game/restated';
 import { withLedger } from '../game/ledger';
 import { withDeck } from '../game/deck';
 import { ovr } from '../game/skills';
@@ -47,6 +48,26 @@ describe('saves from older versions', () => {
     // Before the fix, single choices were given dollars a share that were really the update's.
     expect(Math.max(...eps.map(Math.abs))).toBeLessThan(0.3);
     expect(Math.abs(r.ledger!.choices.at(-1)!.slice(0, 10).reduce((a, x) => a + x, 0))).toBeLessThan(0.6);
+  }, 60_000);
+
+  it.each(['v21-sold', 'v21-spun'])('a game with past deals and an exit (%s) carries on with last year restated for them', (v) => {
+    const raw = JSON.parse(old(v)) as Session;
+    const s = open(old(v)).session;
+    expect(s.records.map((x) => [x.price, x.income.eps])).toEqual(raw.records.map((x) => [x.price, x.income.eps]));
+    // One change for every business bought and every unit left.
+    expect(s.state.changes!.length).toBe(s.deals.filter((d) => d.whole).length + s.history.flatMap((h) => Object.keys(h.exits ?? {})).length);
+    // The Street's year stays what it was, and the screens' restated quarters come to the same.
+    const points = pointsSoFar(s).slice(-4);
+    s.state.trailing.slice(-4).forEach((t, i) => {
+      const was = raw.state.trailing.slice(-4)[i]!;
+      expect(t.adjEps + (t.pf?.eps ?? 0)).toBeCloseTo(was.adjEps + (was.pf?.eps ?? 0), 2);
+      expect(Math.abs(t.revenue / was.revenue - 1)).toBeLessThan(0.002);
+      expect(points[i]!.revenue).toBeCloseTo(t.revenue, 3);
+      expect(points[i]!.units.find((u) => u.id === 'consumer')!.revenue).toBeCloseTo(0, 6);
+    });
+    const later = withDeck(withLedger(report(play(s, 1))));
+    expect(later.decks!.at(-1)!.show!.mix.length).toBe(2);
+    expect(later.records.at(-1)!.surprise).toBeGreaterThan(-0.25);
   }, 60_000);
 
   it('says why a save can’t be continued, and which game it was', () => {

@@ -1,4 +1,10 @@
 import { useMemo, useState } from 'react';
+import { TARGET_BY_ID } from '../../../data/targets';
+import { buildOrBuy } from '../../../game/buildbuy';
+import { marketDef, type MarketId } from '../../../game/markets';
+import { deputyOf } from '../../../game/presidents';
+import { rivalSpec } from '../../../game/rivals';
+import { unitDef } from '../../../game/units';
 import { promisedNot } from '../components/DealLink';
 import type { Session } from '../../../game/session';
 import {
@@ -20,6 +26,8 @@ import {
   debtTarget,
   diligence,
   fitPick,
+  fitWord,
+  ownNo,
   marketCap,
   payLimits,
   paymentWords,
@@ -55,9 +63,9 @@ function WorthBar({ worth, price }: { worth: Span; price: number }) {
         <div className="worth-range" style={{ left: at(worth[0]), width: `calc(${at(worth[1])} - ${at(worth[0])})` }} />
         <span className="worth-mark" style={{ left: at(price) }} />
       </div>
-      <div className="worth-ends">
-        <span>Worst case {money(worth[0])}</span>
-        <span>Best case {money(worth[1])}</span>
+      <div className="worth-ends" style={price > worth[1] ? { width: `max(232px, ${at(worth[1])})` } : price < worth[0] ? { marginLeft: 'auto', width: `max(232px, calc(100% - ${at(worth[0])}))` } : undefined}>
+        <span>Likely low {money(worth[0])}</span>
+        <span>Likely high {money(worth[1])}</span>
       </div>
     </div>
   );
@@ -69,10 +77,14 @@ export function Deal({ session, onBack, onPick }: { session: Session; onBack: ()
   const o = s.offer!;
   const [pick, setPick] = useState<DealPick>(() => s.dealPick ?? cfoPick(s, o));
   const [passing, setPassing] = useState(!!s.dealSeen && !s.dealPick);
-  const d = useMemo(() => diligence(s, o), [s, o]);
+  const d = useMemo(() => diligence(s, o, pick.own), [s, o, pick.own]);
   const r = useMemo(() => dealRead(s, o, pick), [s, o, pick]);
   const l = payLimits(s, o, pick);
-  const voices = dealVoices(s, o, r);
+  const voices = dealVoices(s, o, r, pick.own);
+  const build = useMemo(() => buildOrBuy(s, o, pick, r), [s, o, pick, r]);
+  const target0 = o.own ? TARGET_BY_ID[o.own] : undefined;
+  const noOwn = ownNo(s, o);
+  const leader = useMemo(() => (o.own ? deputyOf(s, o.own, s.quarter + 1) : null), [s, o.own]);
   const unit = unitShort(o.unitId);
   const debt = debtPart(pick);
   const target = debtTarget(s);
@@ -84,7 +96,7 @@ export function Deal({ session, onBack, onPick }: { session: Session; onBack: ()
   const bid = (b: BidId) => {
     setPassing(false);
     // The CFO's mix follows the bid until you change it.
-    setPick(same ? cfoPick(s, o, b) : fitPick(s, o, { ...pick, bid: b }));
+    setPick(same ? { ...cfoPick(s, o, b), ...(pick.own ? { own: true } : {}) } : fitPick(s, o, { ...pick, bid: b }));
   };
   // Each source steps by a tenth of the price; whatever is left is borrowed.
   const sources: { id: 'cash' | 'stock' | 'earnout'; label: string; note: string; max: number; min: number }[] = [
@@ -106,7 +118,7 @@ export function Deal({ session, onBack, onPick }: { session: Session; onBack: ()
         <h1>Buy {o.name}?</h1>
         {promisedNot(s) ? <p className="loss"><strong>{promisedNot(s)}, and your holders would vote.</strong></p> : null}
         <p>
-          It makes {o.makes}, and would join {unit}. The owners want {money(o.ask)}, {pct(o.premium)} above what the market values it at today.
+          It makes {o.makes}{target0 ? '' : `, and would join ${unit}`}. The owners want {money(o.ask)}, {pct(o.premium)} above what the market values it at today.
         </p>
         <div className="panel bu-stats deal-facts">
           <div>
@@ -123,11 +135,31 @@ export function Deal({ session, onBack, onPick }: { session: Session; onBack: ()
           </div>
         </div>
 
+        {target0 ? (
+          <>
+            <h2>Keep it separate, or fold it in?</h2>
+            <div className="segmented exit-pair" role="group" aria-label="What to do with it">
+              <button className="seg" aria-pressed={!!pick.own} disabled={!!noOwn} onClick={() => set({ own: true })} data-testid="deal-own">
+                Keep it separate
+              </button>
+              <button className="seg" aria-pressed={!pick.own} onClick={() => set({ own: false })} data-testid="deal-fold">
+                Fold into {unit}
+              </button>
+            </div>
+            {noOwn ? <p className="small muted">{noOwn}</p> : null}
+            <div className="panel" data-testid="deal-plan">
+              <Row label={<span>{fitWord(o.fit)} with {unit}<span className="small muted block-note">{target0.why}</span></span>}><span className={(o.fit ?? 1) >= 0.95 ? 'gain' : (o.fit ?? 1) < 0.65 ? 'loss' : ''}>{pct(o.fit ?? 1)}</span></Row>
+              <Row label={<span>How fast it grows<span className="small muted block-note">{Object.entries(target0.mix).sort((a, b) => b[1]! - a[1]!).map(([m, x]) => `${marketDef(m as MarketId).short} ${pct(x!)}`).join(', ')}</span></span>}>{pctDelta(target0.unit.matureGrowth + (o.growth - (target0.unit.matureGrowth - unitDef(target0.kin)!.matureGrowth)))} a year</Row>
+              {pick.own && leader ? <Row label={<span>Units you would run<span className="small muted block-note">{leader.name} stays on as its president</span></span>}>{s.state.units.filter((u) => !u.gone).length + 1}</Row> : null}
+            </div>
+            <p className="small muted">{pick.own ? 'It keeps its name, people and customers, and you set its direction like any other unit. Few savings, and one more unit to watch.' : (o.fit ?? 1) >= 0.95 ? 'Its plants and sales teams join yours, which is where the savings are. The name goes.' : 'You save on plants and people, but some of its customers leave, and it’s likelier to go wrong.'}</p>
+          </>
+        ) : null}
         <h2>What it’s worth to us</h2>
         <div className="panel" data-testid="diligence">
           <WorthBar worth={d.worth} price={r.price} />
           <Row label={<span>The business as it is<span className="small muted block-note">{cfo}’s view of its profits, at the {multiple(unitTurns(s, o.unitId))} the Street pays for {unit}. On its own it gets less</span></span>}>{spanText(d.alone)}</Row>
-          <Row label={<span>Savings from joining us<span className="small muted block-note">{cfo}, {spanText(d.savings)} a year by {quarterLabel(s.quarter + SYNERGY_QUARTERS)}, less the cost of getting them</span></span>}>+ {spanText(d.savingsWorth)}</Row>
+          <Row label={<span>{pick.own ? 'Savings on buying and banking' : 'Savings from joining us'}<span className="small muted block-note">{cfo}, {spanText(d.savings)} a year by {quarterLabel(s.quarter + SYNERGY_QUARTERS)}, less the cost of getting them</span></span>}>+ {spanText(d.savingsWorth)}</Row>
           <Row label={<span>Hidden problems<span className="small muted block-note">{gc}, {d.found ? 'found in their files' : 'nothing found so far'}</span></span>}>{d.hidden[0] > 0 ? '− ' : ''}{spanText(d.hidden)}</Row>
           <Row label="Odds you overpay at this price"><span className={r.overpay >= 0.55 ? 'loss' : r.overpay < 0.4 ? 'gain' : ''} data-testid="overpay">{pct(r.overpay)}</span></Row>
         </div>
@@ -148,12 +180,13 @@ export function Deal({ session, onBack, onPick }: { session: Session; onBack: ()
             <button key={b} className="seg day-seg" aria-pressed={!passing && pick.bid === b} onClick={() => bid(b)} data-testid={`bid-${b}`}>
               <span className="day-level">{BIDS[b].label}</span>
               <span className="day-goal">{money(priceOf(o, b))}</span>
-              <span className="day-odds">{pct(bidOdds({ ...pick, bid: b }))} odds</span>
+              <span className="day-odds">{pct(bidOdds({ ...pick, bid: b }, o))} odds</span>
             </button>
           ))}
         </div>
+        {o.contested ? <p className="small" data-testid="contested"><strong>{rivalSpec(o.rivalId).name} is bidding too.</strong> A low bid will probably lose, and then they get it.</p> : null}
         {passing ? (
-          <p className="small muted">Nothing changes. {o.size === 'tuckIn' ? 'A rival may pick it up.' : 'Another one may come up later.'}</p>
+          <p className="small muted">Nothing changes. {o.contested ? `${rivalSpec(o.rivalId).short} will buy it.` : o.size === 'tuckIn' ? 'A rival may pick it up.' : 'Another one may come up later.'}</p>
         ) : (
           <>
             {r.vote !== null ? (
@@ -192,7 +225,7 @@ export function Deal({ session, onBack, onPick }: { session: Session; onBack: ()
             {same ? (
               <p className="small muted">This is {cfo}’s mix.</p>
             ) : (
-              <button className="quiet-link" onClick={() => setPick(ours)} data-testid="cfo-mix">
+              <button className="quiet-link" onClick={() => setPick({ ...ours, ...(pick.own ? { own: true } : {}) })} data-testid="cfo-mix">
                 <span className="link">Use {cfo}’s mix</span>
               </button>
             )}
@@ -203,7 +236,7 @@ export function Deal({ session, onBack, onPick }: { session: Session; onBack: ()
               <Row label={<span>How you pay<span className="small muted block-note" data-testid="payment-words">{paymentWords(r)}</span></span>}><span className={tone(r.street.financing)}>{pctDelta(r.street.financing)}</span></Row>
               <Row label="Your stock on the news"><span className={tone(total)}>{pctDelta(total)}</span></Row>
               <Row label="EPS, next 4 quarters"><span className={tone(r.eps4, 0.005)}>{Math.abs(r.eps4) < 0.005 ? 'no change' : dollarsDelta(r.eps4)}</span></Row>
-              <Row label="EPS in year 3, if it goes to plan"><span className={tone(r.epsY3, 0.005)}>{Math.abs(r.epsY3) < 0.005 ? 'no change' : dollarsDelta(r.epsY3)}</span></Row>
+              <Row label={<span>EPS in year 3, if it goes to plan{r.epsY3 < -0.005 ? <span className="small muted block-note">The interest costs more than it earns</span> : null}</span>}><span className={tone(r.epsY3, 0.005)}>{Math.abs(r.epsY3) < 0.005 ? 'no change' : dollarsDelta(r.epsY3)}</span></Row>
               <Row label="Net debt / EBITDA">
                 {multiple(r.leverage.before)} → {multiple(r.leverage.after)}
                 <span className="small muted block-note">{r.rating.before === r.rating.after ? `Rating stays ${r.rating.after}` : `Rating ${r.rating.before} → ${r.rating.after}`}</span>
@@ -216,8 +249,24 @@ export function Deal({ session, onBack, onPick }: { session: Session; onBack: ()
             <h2>Can the team take it on?</h2>
             <div className="panel deal-load">
               <IntegrationMeter session={s} extra={r.load} />
-              <p className="small muted">Joining it up costs about {money((d.savings[0] + d.savings[1]) / 2)} over {COST_QUARTERS} quarters. The savings arrive over {SYNERGY_QUARTERS}. If it turns out worth much less than you paid, you write off the difference.</p>
+              <p className="small muted">{pick.own ? 'Linking it to your books and banks' : 'Joining it up'} costs about {money((d.savings[0] + d.savings[1]) / 2)} over {COST_QUARTERS} quarters. The savings arrive over {SYNERGY_QUARTERS}. If it turns out worth much less than you paid, you write off the difference.</p>
             </div>
+
+            {build ? (
+              <details className="panel build-buy" data-testid="build-buy">
+                <summary><strong>Or build it yourself?</strong><span className="small muted block-note">{build.build}, from your own labs, side by side</span>{Icon.chevron}</summary>
+                <table className="table">
+                  <thead><tr><th /><th>{build.buy}</th><th>{build.build}</th></tr></thead>
+                  <tbody>
+                    {build.rows.map((x) => (
+                      <tr key={x.id} data-id={x.id}><td>{x.label}</td><td className={x.better === 'buy' ? 'gain' : ''}>{x.buy}</td><td className={x.better === 'build' ? 'gain' : ''}>{x.build}</td></tr>
+                    ))}
+                  </tbody>
+                </table>
+                <p className="small">{build.text}</p>
+                <p className="small muted">Green is the better one on that line. You start a build under Strategy, Programs.</p>
+              </details>
+            ) : null}
           </>
         )}
       </div>

@@ -44,7 +44,7 @@ export function programCase(s: Session, defId: string, unitId?: string, payoff =
   const program: Initiative = { id: 'case', defId, start: s.quarter, scale: 1, status: 'running', roll: 1, luck: payoff, log: [], fresh: freshness(s.initiatives, defId, unitId, s.quarter).now, ...(unitId ? { unitId } : {}) };
   const policy = withPostures(s.policy, bookNow(s));
   const run = (on: boolean) => {
-    let state = s.state;
+    let state: Session['state'] = { ...s.state, plain: true };
     const eps: number[] = [];
     for (let q = s.quarter; q < lengthOf(s); q++) {
       const d = autopilotDecisions(state, policy);

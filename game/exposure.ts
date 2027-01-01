@@ -3,6 +3,7 @@
  * each with its number and what would lower it. The same score sets the odds that somebody turns up
  * (campaign.ts), and the biggest reason decides who.
  */
+import { pointsNow } from '../engine/restate';
 import { BARS, type Style } from '../data/campaigns';
 import { clamp, mean } from '../engine/metrics';
 import { heldUnits } from '../engine/portfolio';
@@ -50,7 +51,7 @@ export function stockGap(s: Pick<Session, 'quarter' | 'records' | 'rivals'>, qua
 
 /** Your operating margin over the last year, less the rivals'. */
 export function marginGap(s: Session): { you: number; them: number; gap: number } {
-  const you = marginOf(s.state.trailing.slice(-4).map((t) => t.point));
+  const you = marginOf(pointsNow(s.state).slice(-4));
   const them = s.rivals.length ? mean(s.rivals.map((r) => marginOf(r.state.trailing.slice(-4).map((t) => t.point)))) : you;
   return { you, them, gap: you - them };
 }

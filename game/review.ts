@@ -6,6 +6,7 @@
  * Everything reads from the finished game. Only the decisions need the replays, so they are measured once,
  * with the last quarter's results, and kept in the save.
  */
+import { pointsSoFar } from './restated';
 import { ovr } from './skills';
 import { PE_FLOOR } from '../engine/attribution';
 import type { QuarterRecord } from '../engine/types';
@@ -212,14 +213,15 @@ const sum = (rs: QuarterRecord[], f: (r: QuarterRecord) => number) => rs.reduce(
 /** The company in your first year and in your last: growth, margin, debt and what is coming. */
 function shape(s: Session): ShapeLine[] | null {
   if (s.records.length < 8) return null;
-  const [first, prior, last] = [s.records.slice(0, 4), s.records.slice(-8, -4), s.records.slice(-4)];
+  const [first, last] = [s.records.slice(0, 4), s.records.slice(-4)];
+  const points = pointsSoFar(s);
+  const year = (from: number) => points.slice(from, from + 4 || undefined).reduce((a, p) => a + p.revenue, 0);
   const sales = (rs: QuarterRecord[]) => sum(rs, (r) => r.income.revenue);
-  const before = s.before.reduce((a, p) => a + p.revenue, 0);
   const margin = (rs: QuarterRecord[]) => sum(rs, (r) => r.income.adjustedEbitda) / sales(rs);
   const end = (rs: QuarterRecord[]) => rs.at(-1)!;
   const line = (label: string, a: number, b: number, f: (x: number) => string, better: 1 | -1 = 1): ShapeLine => ({ label, from: f(a), to: f(b), tone: f(a) === f(b) ? '' : better * (b - a) > 0 ? 'gain' : 'loss' });
   return [
-    ...(before > 0 ? [line('Sales growth', sales(first) / before - 1, sales(last) / sales(prior) - 1, (x) => pctDelta(x))] : []),
+    ...(year(0) > 0 ? [line('Sales growth', year(4) / year(0) - 1, year(-4) / year(-8) - 1, (x) => pctDelta(x))] : []),
     line('EBITDA margin', margin(first), margin(last), (x) => pct(x, 1)),
     line('Net debt / EBITDA', end(first).netDebtToEbitda, end(last).netDebtToEbitda, multiple, -1),
     line('R&D pipeline', end(first).pipelineValue, end(last).pipelineValue, money),

@@ -1,3 +1,4 @@
+import { reportedLine } from '../../../game/restated';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Session } from '../../../game/session';
 import { AGAINST, costView, lineDetail, type Against, type CostLine, type CostView, type LineDetail, type LineId } from '../../../game/costs';
@@ -319,6 +320,7 @@ export function Costs({ session, onBack }: { session: Session; onBack: () => voi
             {v.growth.map((r) => `${capitalize(r.label)} from a year ago: you ${r.you}, rivals ${r.rivals}.`).join(' ')}{eps ? ' A rival’s EPS itself says little: it depends on how many shares it has.' : ''}
           </p>
         ) : null}
+        {against === 'year' && reportedLine(session, session.records.length - 5) ? <p className="small muted" data-testid="reported-line">{reportedLine(session, session.records.length - 5)}</p> : null}
         <p className="small muted">Percentages are shares of sales. Lines are rounded so they add up.</p>
       </div>
     </>

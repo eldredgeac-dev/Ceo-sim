@@ -19,6 +19,7 @@ import { initiativeTitle, programOf, quarterCost, type Initiative } from './init
 import { rivalMean, rivalSpec } from './rivals';
 import { unitRevenue, type PromiseKind, type SpinKind } from './promises';
 import { lengthOf } from './length';
+import { pointAt } from './restated';
 import { type Session } from './session';
 
 // ------------------------------------------------------------------ guidance and tone
@@ -301,7 +302,7 @@ export const lowQuality = (r: QuarterRecord) => r.quality.growth > 0.02 && r.qua
 
 /** The biggest engineered source of this year's EPS growth, in words. */
 function qualitySource(c: Ctx): string {
-  const then = c.yearAgo?.point ?? c.s.before.at(c.q - 4)!;
+  const then = pointAt(c.s, c.q - 4);
   const bars = epsBridge(then, c.r.point).bars.filter((b) => b.kind === 'engineering' && b.value > 0).sort((x, y) => y.value - x.value);
   const name: Partial<Record<(typeof bars)[number]['id'], string>> = { shares: 'a smaller share count', tax: 'a lower tax rate', oneTime: 'one-time items' };
   return bars.slice(0, 2).map((b) => name[b.id]!).join(' and ') || 'not from operations';

@@ -14,6 +14,7 @@ import { ALL_IN, planFit, strategyDef } from './strategy';
 import type { Posture } from './bu';
 import { causesText, marginCauses } from './margins';
 import { cashChange, type Marks, type RecapItem } from './recap';
+import { kpisSoFar, pointAt } from './restated';
 import { COMPANY, type Session } from './session';
 
 export type Tone = 'gain' | 'loss' | 'muted';
@@ -77,7 +78,7 @@ export const BIG_MOVE = 0.02;
 export function businessView(s: Session): BusinessView {
   const q = s.records.length - 1;
   const now = s.records[q]!.point;
-  const ago = q >= 4 ? s.records[q - 4]!.point : s.before.at(q - 4)!;
+  const ago = pointAt(s, q - 4);
   const base = s.ledger?.base;
   const compare = (f: (a: PeriodPoint, b: PeriodPoint) => number, fmt: (x: number) => string) => ({
     year: delta(f(ago, now), fmt),
@@ -115,9 +116,10 @@ export function businessView(s: Session): BusinessView {
   ];
 
   const k = s.kpis[q]!;
-  const lastYear = s.kpis[q - 4];
+  const kpis = kpisSoFar(s);
+  const lastYear = kpis[q - 4];
   rows.push({ id: 'cash', label: 'Free cash flow', now: money(k.fcf), year: lastYear ? delta(k.fcf - lastYear.fcf, moneyDelta) : null, you: base ? delta(k.fcf - base.kpi.fcf, moneyDelta) : null });
-  const then = q >= 4 ? s.kpis[q - 4] : q > 0 ? s.kpis[0] : undefined;
+  const then = q >= 4 ? kpis[q - 4] : q > 0 ? kpis[0] : undefined;
   const ahead = (id: string, label: string, get: (x: Kpi) => number | undefined, show: (x: number) => string, fmt: (x: number) => string, relative = false): BusinessRow[] => {
     const v = get(k);
     if (v === undefined) return [];

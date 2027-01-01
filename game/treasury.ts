@@ -47,7 +47,7 @@ export function cashMove(s: Session): CashMove | undefined {
   if (spare < CASH_LINE) return undefined;
   // Your own calls stand: a bond you refinanced your way this quarter, and cash kept from a sale for a year.
   if (s.cards.some((c) => c.kind === 'refinance' && c.choice !== null && c.choice !== 'pass')) return undefined;
-  if (s.history.some((h) => s.quarter - h.quarter <= KEEP_QUARTERS && Object.values(h.exits ?? {}).some((x) => x.route !== 'spin' && x.use === 'keep'))) return undefined;
+  if (s.history.some((h) => s.quarter - h.quarter <= KEEP_QUARTERS && Object.values(h.exits ?? {}).some((x) => x.route !== 'spin' && x.route !== 'split' && x.use === 'keep'))) return undefined;
   let action = cfoCashCall(s);
   if (action === 'hold') return undefined;
   // Buying stock is between you and the board: past the plan, the CFO only repays debt.

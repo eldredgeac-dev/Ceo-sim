@@ -5,7 +5,7 @@
  */
 import { clamp } from '../engine/metrics';
 import { cents, versus } from '../engine/street';
-import type { MacroRegime, QuarterRecord } from '../engine/types';
+import type { MacroRegime, PortfolioChange, QuarterRecord } from '../engine/types';
 import { dollars, pct } from './format';
 import { shortfall } from './industry';
 import type { RivalState } from './rivals';
@@ -18,6 +18,8 @@ export interface YearGuide {
   /** The year's first quarter. */
   from: number;
   eps: number;
+  /** What the deals and exits since the last time you gave a number did to it. */
+  moved?: number;
   /** Every number you have given for this year, the first one first. */
   moves: { quarter: number; pick: YearPick; eps: number }[];
 }
@@ -35,6 +37,11 @@ export interface GuideResult {
   /** What the board makes of it, in points of confidence. */
   points: number;
 }
+
+/** What was bought, left or split does to the rest of the year's EPS: the year's guide and the board's goals move by it the quarter it closes. */
+export const dealShift = (changes: PortfolioChange[] | undefined, quarter: number): number => (changes ?? []).reduce((a, c) => a + c.eps, 0) * (4 - (quarter % 4));
+/** The same for what you are about to close this quarter. */
+export const shiftAhead = (s: Session): number => (s.dealPick || Object.keys(s.exits).length ? dealShift(restOfYear(s)[0]?.changes, s.quarter) : 0);
 
 /** What the CFO expects of the full year: the quarters already in, and the rest of the plan. */
 export interface FullYear {
@@ -123,7 +130,7 @@ export function guideChoices(s: Session): GuideChoice[] {
     const size = Math.max(0.6, Math.abs(y.mid));
     return (['cautious', 'plan', 'ambitious'] as const).map((id) => make(id, nickel(y.mid + LEAN[id] * size)));
   }
-  const now = s.guide!.eps;
+  const now = s.guide!.eps + shiftAhead(s);
   const step = Math.max(0.05, nickel(0.04 * Math.abs(now)));
   return [
     make('cut', Math.min(nickel(now) - step, nickel(y.mid - 0.6 * y.sd))),
@@ -132,25 +139,32 @@ export function guideChoices(s: Session): GuideChoice[] {
   ];
 }
 
-/** The guide this quarter closes with, and what it was by default (for "what if you hadn't"). */
-export function guideNow(s: Session): { pick: YearPick; eps: number; base: number } {
+/**
+ * The guide this quarter closes with, and what it was by default (for "what if you hadn't"). `shift` is what this quarter's
+ * deals really did to the year, once they have closed: a guide you keep moves by it, so a deal alone is never a miss or a beat.
+ */
+export function guideNow(s: Session, shift?: number): { pick: YearPick; eps: number; base: number } {
   const usual = defaultPick(s);
   const given = s.guidePick;
+  if ((given?.pick ?? usual) === 'keep' && s.guide) {
+    const eps = s.guide.eps + (shift ?? shiftAhead(s));
+    return { pick: 'keep', eps, base: eps };
+  }
   // A replay brings the numbers with it.
   if (given?.eps !== undefined) return { pick: given.pick, eps: given.eps, base: given.base ?? given.eps };
   const pick = given?.pick ?? usual;
-  if (pick === 'keep') return { pick, eps: s.guide!.eps, base: s.guide!.eps };
   const all = guideChoices(s);
   const at = (id: YearPick) => all.find((x) => x.id === id) ?? all.find((x) => x.id === usual)!;
   return { pick, eps: at(pick).eps, base: at(usual).eps };
 }
 
 /** The guide after this quarter's word on it, and what saying it does. */
-export function sayGuide(s: Session): { guide: YearGuide; pick: YearPick; base: number; sentiment: number; credibility: number } {
-  const { pick, eps, base } = guideNow(s);
+export function sayGuide(s: Session, shift = 0): { guide: YearGuide; pick: YearPick; base: number; sentiment: number; credibility: number } {
+  const { pick, eps, base } = guideNow(s, shift);
   const moves = isPlanQuarter(s.quarter) || !s.guide ? [] : s.guide.moves;
   const from = s.quarter - (s.quarter % 4);
-  const guide = { from, eps, moves: pick === 'keep' ? moves : [...moves, { quarter: s.quarter, pick, eps }] };
+  const moved = pick === 'keep' ? (s.guide?.moved ?? 0) + shift : 0;
+  const guide = { from, eps, ...(moved ? { moved } : {}), moves: pick === 'keep' ? moves : [...moves, { quarter: s.quarter, pick, eps }] };
   // The engine halves what is said on a call.
   return { guide, pick, base, sentiment: 2 * SAY[pick], credibility: pick === 'cut' ? TRUST.cut : 0 };
 }

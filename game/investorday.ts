@@ -7,7 +7,9 @@
  * your plan gets there is the CFO's read, and the reason to pick one measure over another.
  */
 import { restatedEps, ttmEbitda } from '../engine/metrics';
-import type { CompanyState, QuarterRecord } from '../engine/types';
+import type { CompanyState, PeriodPoint, QuarterRecord } from '../engine/types';
+import { operatingProfit } from '../engine/bridge';
+import { pointsSoFar } from './restated';
 import { zeroShocks } from '../engine/macro';
 import { firstName, hasTrait, normalOf, uniformOf, seat, type Role } from './execs';
 import { leanOf, skillOf } from './forecasts';
@@ -129,12 +131,13 @@ export function readMetrics(year: QuarterRecord[]): Record<DayMetric, number> {
 /** The same over the last year, with businesses bought or sold since counted as if they always (or never) were part of it. */
 export function metricsNow(s: Session): Record<DayMetric, number> {
   const m = readMetrics(s.records.slice(-4));
-  const pf = s.state.trailing.slice(-4).flatMap((t) => (t.pf ? [t.pf] : []));
-  if (!pf.length) return m;
-  const units = pf.flatMap((x) => Object.values(x.units));
-  const revenue = m.revenue + units.reduce((a, u) => a + u.revenue, 0);
-  const op = m.margin * m.revenue + units.reduce((a, u) => a + u.ebitda, 0);
-  return { ...m, revenue, margin: op / Math.max(1, revenue), eps: m.eps + pf.reduce((a, x) => a + x.eps, 0), roic: (m.roic * op) / Math.max(1, m.margin * m.revenue) };
+  const raw = s.records.slice(-4).map((r) => r.point);
+  const like = pointsSoFar(s).slice(-4);
+  if (like.every((p, i) => p === raw[i])) return m;
+  const moved = (f: (p: PeriodPoint) => number) => like.reduce((a, p) => a + f(p), 0) - raw.reduce((a, p) => a + f(p), 0);
+  const revenue = m.revenue + moved((p) => p.revenue);
+  const op = m.margin * m.revenue + moved(operatingProfit);
+  return { ...m, revenue, margin: op / Math.max(1, revenue), eps: m.eps + moved((p) => p.adjustedEps), roic: (m.roic * op) / Math.max(1, m.margin * m.revenue) };
 }
 
 /**

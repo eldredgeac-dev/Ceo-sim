@@ -2,6 +2,8 @@
  * What each company sells, by group: an established best seller, the names its labs bring out in turn, and the names kept for a
  * product program. All invented. Looks and wording only: no number in the game depends on a product.
  */
+import { TARGET_BY_ID } from './targets';
+
 export type Glyph = 'drop' | 'bolt' | 'layers' | 'shield' | 'hook' | 'roll' | 'snow' | 'wave' | 'lens' | 'spark' | 'mask' | 'brick' | 'pad' | 'link' | 'flame';
 export type ProductName = readonly [name: string, what: string, glyph: Glyph];
 export interface Shelf {
@@ -236,7 +238,7 @@ const OWN: Record<string, Record<string, Shelf>> = {
 };
 
 export const PRODUCTS: Readonly<Record<string, Record<string, Shelf>>> = OWN;
-export const shelfOf = (ticker: string, unitId: string): Shelf | undefined => (OWN[ticker] ?? OWN.MCAX!)[unitId];
+export const shelfOf = (ticker: string, unitId: string): Shelf | undefined => (OWN[ticker] ?? OWN.MCAX!)[unitId] ?? TARGET_BY_ID[unitId]?.shelf;
 
 /** The nth of a list, and its next generation once the list has run through. */
 export function nth(list: readonly ProductName[], n: number): ProductName {

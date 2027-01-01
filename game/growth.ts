@@ -4,6 +4,7 @@
  * mid-fifties they level off, then slip. Deterministic: every draw comes from the seed.
  */
 import { organicGrowth } from '../engine/bridge';
+import { pointsNow } from '../engine/restate';
 import { clamp, mean } from '../engine/metrics';
 import type { CompanyState, PeriodPoint } from '../engine/types';
 import type { Leader } from './leaders';
@@ -46,7 +47,7 @@ export interface Year {
 const at = (p: PeriodPoint, unitId?: string) => (unitId ? p.units.find((u) => u.id === unitId) : undefined);
 /** A year's growth of the company, or of one unit's sales. */
 function grew(state: CompanyState, unitId?: string): number | null {
-  const ps = state.trailing.map((t) => t.point);
+  const ps = pointsNow(state);
   const [now, ago] = [ps.slice(-4), ps.slice(-8, -4)];
   if (now.length < 4 || ago.length < 4) return null;
   if (!unitId) return mean(now.map((p, i) => organicGrowth(ago[i]!, p).organic));

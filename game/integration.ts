@@ -8,6 +8,7 @@ import { craft } from './skills';
 import { add, later, morale, shock, talent, type Fx } from './fx';
 import { ROLES, ROLE_INFO, type Role } from './execs';
 import type { CardState, Session } from './session';
+import { extraUnits } from './units';
 import type { Whole } from './mna';
 
 export interface Deal {
@@ -33,6 +34,10 @@ const ORDINARY = 55;
 /** How far over capacity still makes things worse. */
 const MAX_OVER = 1.5;
 
+/** What each unit past the third takes from the team: points of capacity, and head-office costs as a share of the company's sales. */
+export const UNIT_ATTENTION = 13;
+export const UNIT_OVERHEAD = 0.001;
+
 /** Load of one deal: a fixed part (every deal needs a team) and a part for its size. */
 export function dealLoad(s: Session, revenue: number): number {
   const company = s.state.units.reduce((a, u) => a + 4 * u.quarterlyRevenue, 0);
@@ -49,9 +54,10 @@ export function wholeLoad(s: Session, small: boolean, revenue: number): number {
 export const loadAt = (deals: Deal[], quarter: number) => deals.reduce((a, d) => a + (d.quarter > quarter ? 0 : d.load * Math.max(0, 1 - (quarter - d.quarter) / LOAD_QUARTERS)), 0);
 
 /** What this team can carry: the COO runs integration, the CHRO keeps the people, the CFO leads the deals. */
-export function capacity(s: Pick<Session, 'team' | 'neutralTeam'>): number {
-  if (s.neutralTeam) return CAPACITY;
-  return Math.round(ROLES.reduce((a, r) => a + (CAPACITY_BY[r] ?? 0) * (craft(s.team.seats[r]) - ORDINARY), CAPACITY));
+export function capacity(s: Pick<Session, 'team' | 'neutralTeam' | 'state'>): number {
+  const taken = UNIT_ATTENTION * extraUnits(s.state);
+  if (s.neutralTeam) return CAPACITY - taken;
+  return Math.round(-taken + ROLES.reduce((a, r) => a + (CAPACITY_BY[r] ?? 0) * (craft(s.team.seats[r]) - ORDINARY), CAPACITY));
 }
 
 /** How far over capacity a load is, as a share of capacity (0 = it fits). */
@@ -88,9 +94,11 @@ export function buy(fx: Fx, unitId: string, price: number, revenue: number, base
 /** What an overloaded team costs each quarter: firefighting, neglected customers, tired people, lost synergies. */
 export function integrationDrag(fx: Fx): void {
   const over = overNow(fx);
-  if (over <= 0) return;
   const s = fx.s;
   const company = s.state.units.reduce((a, u) => a + 4 * u.quarterlyRevenue, 0);
+  const extra = extraUnits(s.state);
+  if (extra) add(fx, 'opex', (UNIT_OVERHEAD * company * extra) / 4);
+  if (over <= 0) return;
   add(fx, 'opex', 0.002 * company * over);
   morale(fx, -4 * over);
   talent(fx, -0.01 * over);

@@ -257,18 +257,19 @@ export function operateQuarter(
     }
 
     // What moves volume this quarter, booked under its cause. The booking only explains: no number below reads it.
-    const volumeBy = { ...u0.volumeBy };
+    const plain = !!state.plain;
+    const volumeBy: Record<string, number> = plain ? {} : { ...u0.volumeBy };
     const tally = (cause: string, v: number) => {
-      if (v) volumeBy[cause] = (volumeBy[cause] ?? 0) + v;
+      if (v && !plain) volumeBy[cause] = (volumeBy[cause] ?? 0) + v;
     };
-    const trendBy = { ...u0.trendBy };
-    const shareBy = { ...u0.shareBy };
-    const returnBy = { ...u0.returnBy };
+    const trendBy: Record<string, number> = plain ? {} : { ...u0.trendBy };
+    const shareBy: Record<string, number> = plain ? {} : { ...u0.shareBy };
+    const returnBy: Record<string, number> = plain ? {} : { ...u0.returnBy };
     if (isFirstQuarterOfYear) for (const k in trendBy) trendBy[k]! *= p.trendPersistence;
 
     // Situational decisions (game event cards) land at the start of the quarter.
     const x = extras.units?.[uc.id];
-    for (const [k, by] of Object.entries(x?.volumeBy ?? {})) {
+    if (!plain) for (const [k, by] of Object.entries(x?.volumeBy ?? {})) {
       if (by.trend) trendBy[k] = (trendBy[k] ?? 0) + by.trend;
       if (by.shareLoss) shareBy[k] = (shareBy[k] ?? 0) + by.shareLoss;
     }
@@ -281,7 +282,7 @@ export function operateQuarter(
       }
       tally('demand', v - named);
     };
-    const called = (key: 'volume' | 'tempVolume', sign = 1): [string, number][] => Object.entries(x?.volumeBy ?? {}).map(([k, by]) => [k, sign * (by[key] ?? 0)]);
+    const called = (key: 'volume' | 'tempVolume', sign = 1): [string, number][] => plain ? [] : Object.entries(x?.volumeBy ?? {}).map(([k, by]) => [k, sign * (by[key] ?? 0)]);
     if (x) {
       if (x.margin) u.marginDrift += x.margin;
       if (x.marginGain) u.marginGain = (u.marginGain ?? 0) + x.marginGain;
@@ -310,7 +311,7 @@ export function operateQuarter(
     const annualGrowth = lifecycle + u.trendDrift + uc.macroBeta * (REGIME_DEMAND[regime] + 4 * economy) + rdBoost + healthDrag + debtDrag;
     u.volume = u0.volume * Math.max(0.5, 1 + annualGrowth / 4 + uc.revenueVol * (shocks.unitRevenue[i] ?? 0));
 
-    split(u.volume - u0.volume, u0.volume, [
+    if (!plain) split(u.volume - u0.volume, u0.volume, [
       ...Object.entries(trendBy).map(([k, v]): [string, number] => [k, v / 4]),
       ...Object.entries(shocks.unitRevenueBy?.[i] ?? {}),
       ['economy', uc.macroBeta * (REGIME_DEMAND[regime] / 4 + economy)],
@@ -396,7 +397,7 @@ export function operateQuarter(
     was = u.volume;
     u.volume *= salesFactor(u.salesCapacity) / salesFactor(oldSales);
     tally('salesForce', u.volume - was);
-    Object.assign(u, { volumeBy, trendBy, shareBy, returnBy });
+    if (!plain) Object.assign(u, { volumeBy, trendBy, shareBy, returnBy });
 
     u.quarterlyRevenue = u.volume * u.priceIndex;
     const rev = u.quarterlyRevenue;

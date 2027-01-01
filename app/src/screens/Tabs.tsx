@@ -15,7 +15,7 @@ import { ttmOf } from '../../../game/kpis';
 import { rivalSpec } from '../../../game/rivals';
 import { moveText } from '../../../game/news';
 import { ANALYSTS } from '../../../game/people';
-import { debtMultiple, dollars, grade, money, multiple, pct, pctDelta, quarterLabel, quarterTag } from '../../../game/format';
+import { epsDelta, debtMultiple, dollars, grade, money, multiple, pct, pctDelta, quarterLabel, quarterTag } from '../../../game/format';
 import { openCommitments } from '../../../game/promises';
 import { cashPolicyText } from '../../../game/treasury';
 import { CALL_QA } from '../../../game/call';
@@ -89,7 +89,7 @@ export function DecisionsTab({ session, on }: { session: Session; on: Openers })
           <Row label="People plan">
             <span style={{ textAlign: 'right' }}>{planSummary(s.workforce.plan)}</span>
           </Row>
-          <Row label="Full-year guidance">{s.guide ? `${dollars(s.guide.eps)}, given in ${quarterTag(s.guide.moves.at(-1)?.quarter ?? s.guide.from)}` : 'Set in the first quarter'}</Row>
+          <Row label="Full-year guidance">{s.guide ? `${dollars(s.guide.eps)}, given in ${quarterTag(s.guide.moves.at(-1)?.quarter ?? s.guide.from)}${s.guide.moved ? `, moved ${epsDelta(s.guide.moved)} by your deals` : ''}` : 'Set in the first quarter'}</Row>
         </div>
         <p className="small muted">Decision cards change these, and each unit’s posture scales them up or down. Everything else runs on the default plan.</p>
         </Fold>

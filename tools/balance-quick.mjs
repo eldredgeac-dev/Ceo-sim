@@ -10,7 +10,7 @@ import { join } from 'node:path';
 
 const FILE = 'reports/quick-baseline.json';
 const out = join(mkdtempSync(join(tmpdir(), 'balance-')), 'quick.md');
-const run = spawnSync('npx', ['tsx', 'bots/run.ts', '--games', '150', '--players', '40', '--weak-games', '200', '--out', out], {
+const run = spawnSync(process.execPath, ['tools/fast.mjs', 'bots/run.ts', '--games', '150', '--players', '40', '--weak-games', '200', '--out', out], {
   stdio: ['ignore', 'ignore', 'inherit'],
 });
 if (run.status !== 0) process.exit(run.status ?? 1);

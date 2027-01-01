@@ -2860,7 +2860,30 @@ tr.is-init td:first-child {
   padding-top: 10px;
 }
 .exit-routes {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+@media (min-width: 640px) {
+  .exit-routes {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+.build-buy summary {
+  position: relative;
+  display: block;
+  padding: 12px 28px 12px 0;
+  list-style: none;
+  cursor: pointer;
+}
+.build-buy summary svg {
+  position: absolute;
+  right: 2px;
+  top: 16px;
+}
+.build-buy td,
+.build-buy th {
+  text-align: left;
+  vertical-align: top;
+  white-space: normal;
 }
 .exit-pair {
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -5433,4 +5456,14 @@ button.line-row:focus-visible {
 .plan-picture .fold h3 {
   margin: 12px 0 4px;
   font-size: 14px;
+}
+
+/* Unit names and reasons wrap; the number keeps its line. */
+.exit-panel .impact-row > span:first-child {
+  min-width: 0;
+}
+.exit-panel .impact-row > strong {
+  flex: none;
+  max-width: 55%;
+  text-align: right;
 }

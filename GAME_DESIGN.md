@@ -434,7 +434,7 @@ offers three at a time, in its own order. A venture takes a management slot, and
 
 ### 5.4 Priority markets (as built)
 
-Your units sell into ten end markets (`data/markets.ts`, `game/markets.ts`): data centers, aerospace & defense, semiconductors, automotive
+Your units sell into eleven end markets (`data/markets.ts`, `game/markets.ts`): data centers, aerospace & defense, semiconductors, automotive
 electrification, energy & grid, industrial automation, worker safety, general industrial, consumer & home, construction & roofing.
 
 - **Each has its own growth**: a usual rate, a cycle tied to the economy, noise and the odd shock with a headline. Construction and consumer
@@ -558,7 +558,28 @@ gains on sales, restructuring, legal charges and write-offs. The bridge from GAA
   more than it turned out to be worth, you write off the difference and lose credibility.
 - **Investor Day targets** are restated for what you buy or sell, except the debt target: debt is your own choice.
 - **Bolt-on programs** stay as the small, steady way to buy. They pay 1.6 times sales, down from 2: with shared swings the old price only paid off half the time. The old "acquisition target" card is gone.
-- **Not built:** a bought company as a new unit of its own, and rivals bidding against you by name.
+- **Keep it or fold it in (build 4A).** Mid-size and large companies come from a fixed list (`data/targets.ts`), each with its own growth, costs, end
+  markets, products and fit with one of your units. Kept separate, it is a unit like any other, with the manager it came with as president: 30% of the
+  savings, 60% of the integration load, less trouble. Folded in, savings shrink with a poor fit, up to 30% of its profit leaves, and trouble is likelier.
+  It sits inside the same deal decision, so there is no extra step in a quarter.
+- **A named rival bids too** on about half the mid-size and large ones and a fifth of the small ones. That takes 30 points off the odds of a low bid or the asking
+  price, and 7 off a bid to win. If you lose or pass, the rival gets the business.
+- **Build or buy (`game/buildbuy.ts`)** sits folded on the deal screen: the company for sale next to your labs' best idea on cost, sales, time, risk, debt and EPS.
+
+### 7.3a How many units (build 4A, `game/units.ts`)
+- **Six at most**, however they arrive. Each one past the third takes 13 points of the team's capacity and 0.1% of company sales a year in head-office cost.
+- **Slides:** a new unit has its own slide for two years, and keeps it while you run four or fewer. Past four, the four largest established units share the Groups slide
+  and the rest share "Our smaller groups".
+- **Balance** (`bots/units-run.ts`, 40 careers each, edge over a neutral path; leaving it alone is +1.4%): always fold −0.8%, always keep apart −1.4%, buy only good ones +0.1%
+  (beats leaving it 53% of the time), build every time +2.9% (57%), build at even odds +2.3% (42%), split and run both +0.9% (35%), split and spin one off −0.5% (25%). Measured before splitting was made a little better, in the one tuning round used.
+
+### 7.3b Results adjusted for deals (build 4A, `game/restated.ts`, `engine/restate.ts`)
+- **Like for like is the headline.** Every comparison restates last year for the company as it is now: what you sold is taken out, what you bought is put in. One small
+  line says what was reported. It ends by itself after four quarters, when both years hold the same businesses.
+- **The guide, board goals and estimates move** by what a deal does to the rest of the year, in the quarter it closes. Your own plan already had it if you set it that quarter.
+- **The deal slide** (`game/dealslide.ts`) stays for a year: sales and EPS gained or given up, cash after tax, where the cash went, and the net effect.
+- **Outside adjusted EPS:** gains and losses on a sale, deal and splitting costs, integration and write-offs. **Inside:** lost profit, leftover overhead, new interest, idle cash.
+- **Old saves** (version 21 and before) get their past deals rebuilt from the history (`game/saves.ts`).
 
 ### 7.4 Divestitures
 For any BU or part of a BU:
@@ -578,6 +599,9 @@ Stranded costs remain after a divestiture unless you cut G&A to match.
   CFO's range shows which. New stock from a spin-off opens about 20% under what the unit is worth, give or take 10%, because holders who
   never chose it sell, and splitting costs 4% of the unit's sales.
 - **Conglomerate discount:** 4% in good times, much smaller in a recession. Fewer units win part of it back.
+- **Split in two (build 4A):** each of the three first units has one natural split (`SPLITS` in `data/targets.ts`): worker safety, electric mobility, home repair. It costs 1.2% of the unit's sales.
+  The halves add up to the old unit and then grow half a point faster each, for the focus. Either can be sold or spun off at a later review.
+- **Does it belong outside?** Selling or spinning off shows three tests with a yes or no: worth more apart, a poor fit, and needing different money.
 - The last unit can't leave, and only one can be part-listed at a time. A unit that left takes its people and programs along.
 
 ## 8. CEO skills (carry across your career)

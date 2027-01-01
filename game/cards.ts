@@ -179,7 +179,7 @@ export function openingBrief(s: Session): string | null {
 
 /** Why R&D sits where it does, if it is there by the player's own opening call. */
 export function rdFlagContext(s: Session): string | null {
-  const fed = COMPANY.units.filter((u) => s.book[u.id]?.posture === 'invest').map((u) => u.short);
+  const fed = ownedUnits(s.state).filter((u) => s.book[u.id]?.posture === 'invest').map((u) => u.short);
   if (fed.length) return `Your Invest posture at ${fed.join(' and ')} adds to it.`;
   const first = s.history[OPENING_QUARTER]?.cards.find((c) => c.kind === 'rdOpening');
   if (!first) return inheritsBet(s) && s.quarter <= OPENING_QUARTER ? 'Your predecessor’s bet. You decide what to do with it in Y1 Q2.' : null;

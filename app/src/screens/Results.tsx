@@ -1,3 +1,4 @@
+import { kpisSoFar, reportedLine } from '../../../game/restated';
 import { useMemo } from 'react';
 import type { Session } from '../../../game/session';
 
@@ -79,7 +80,7 @@ export function PeerTable({ rows, head }: { rows: PeerRow[]; head: string }) {
 /** The numbers behind the last quarter, from the Company tab: against a year ago, against no choices at all, and what comes next. */
 export function BusinessResults({ session, onBack }: { session: Session; onBack: () => void }) {
   const v = useMemo(() => businessView(session), [session]);
-  const flags = kpiFlags(session.kpis, { rd: rdFlagContext(session) }).slice(0, 2);
+  const flags = kpiFlags(kpisSoFar(session), { rd: rdFlagContext(session) }).slice(0, 2);
   return (
     <>
       <Back onBack={onBack} when={quarterLabel(session.quarter - 1)} />
@@ -89,6 +90,7 @@ export function BusinessResults({ session, onBack }: { session: Session; onBack:
           {v.story}
         </p>
         <Numbers rows={v.rows} head="This quarter" first="vs last year" testid="business-now" />
+        {reportedLine(session, session.records.length - 5) ? <p className="small muted" data-testid="reported-line">{reportedLine(session, session.records.length - 5)}</p> : null}
         <Numbers rows={v.next} head="What comes next" first={v.sinceFirst ? 'vs first qtr' : 'vs last year'} testid="business-next-up" />
         <p className="small muted">
           “Your effect” is today’s number less what it would be if you had made no choices: the same game, replayed on the default plan.

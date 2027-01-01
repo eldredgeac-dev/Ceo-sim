@@ -22,6 +22,8 @@ import { LOAD_QUARTERS, capacity, loadAt, overBy, synergyShortfall, troubleOdds,
 import { lengthOf } from './length';
 import { ENGINE, STREET, TENURE_QUARTERS, forecast, resolveCards, type Session } from './session';
 import { unitShort } from './events';
+import { LARGE, MID, TARGET_BY_ID } from '../data/targets';
+import { EASY_UNITS, extraUnits, kinOf, noRoom, unitDef } from './units';
 import { PRESSURE_SETTLED, mainRival } from './rivals';
 
 export type DealSize = 'tuckIn' | 'midSize' | 'transform';
@@ -43,6 +45,12 @@ export interface Offer {
   ask: number;
   premium: number;
   rivalId: string;
+  /** How well it fits the unit it would join, 1 to 0 (missing: fully). A poor fit saves less and loses customers. */
+  fit?: number;
+  /** Its id as a unit of its own, if it is big enough to stand alone. */
+  own?: string;
+  /** That rival is bidding too. */
+  contested?: true;
   /** What nobody knows yet: the savings a year ($M), EBITDA a year below (-) or above what was shown, and hidden costs. */
   truth: { synergy: number; gap: number; hidden: number };
   /** Pre-drawn luck. */
@@ -57,6 +65,8 @@ export interface DealPick {
   cash: number;
   stock: number;
   earnout: number;
+  /** Keep it as a unit of its own rather than fold it in. */
+  own?: boolean;
 }
 
 export const BIDS: Record<BidId, { label: string; factor: number; odds: number }> = {
@@ -64,6 +74,15 @@ export const BIDS: Record<BidId, { label: string; factor: number; odds: number }
   ask: { label: 'Pay the ask', factor: 1, odds: 0.85 },
   top: { label: 'Bid to win', factor: 1.1, odds: 0.97 },
 };
+/** What a rival at the table takes off the odds of each bid: paying up still usually wins. */
+export const CONTEST: Record<BidId, number> = { low: 0.3, ask: 0.3, top: 0.07 };
+const CONTEST_ODDS: Record<DealSize, number> = { tuckIn: 0.2, midSize: 0.5, transform: 0.5 };
+/** Kept apart, a business only saves on buying and banking. It is less work, and keeps its people and its name. */
+export const OWN_SAVINGS = 0.3;
+const OWN_LOAD = 0.6;
+/** Folded in where it doesn't fit: the customers who leave, as a share of its profit, and the extra odds the integration stumbles. */
+const MISFIT_LOSS = 0.3;
+const MISFIT_TROUBLE = 0.35;
 /** Payment moves in steps of a tenth of the price. */
 export const PAY_STEP = 0.1;
 /** The most of a price that can wait on results, what sellers want on top for waiting, and when it falls due. */
@@ -85,19 +104,11 @@ export const TEST_DELAY = 5;
 // ------------------------------------------------------------------ deal flow
 
 type Maker = [name: string, makes: string];
-const TARGETS: Record<string, { small: Maker[]; large: Maker[] }> = {
-  industrial: {
-    small: [['Harrow Abrasives', 'grinding wheels and sanding belts'], ['Tolland Sealants', 'sealants for windows and roofs'], ['Kestrel Tapes', 'masking and packaging tape'], ['Brannock Safety', 'gloves, goggles and hard hats'], ['Dunmore Fasteners', 'bonded fasteners for machinery'], ['Pellworth Filters', 'dust and fume filters'], ['Averill Adhesives', 'glues for wood and furniture'], ['Stannard Coatings', 'anti-corrosion paint for pipelines']],
-    large: [['Castellan Industries', 'safety gear and industrial coatings'], ['Northmoor Group', 'adhesives and abrasives sold in 40 countries']],
-  },
-  electronics: {
-    small: [['Lumenar Films', 'films for car displays'], ['Halden Thermal', 'heat-spreading pads for batteries'], ['Quillon Substrates', 'base layers for circuit boards'], ['Meridel Optics', 'coatings for camera lenses'], ['Sarnfield Connectors', 'connectors for electric cars'], ['Orrin Shielding', 'shielding tape for phones'], ['Tessaly Bonding', 'adhesives for chip packaging'], ['Wrenfield Sensors', 'pressure sensors for brakes']],
-    large: [['Veridane Technologies', 'materials for electric cars and data centers'], ['Askerton Micro', 'films and pastes for chip makers']],
-  },
-  consumer: {
-    small: [['Bramble & Pike', 'home repair kits'], ['Hearthwell', 'kitchen sponges and wipes'], ['Tidewick', 'cleaning tools'], ['Oakhurst Home', 'hooks and picture hangers'], ['Fennimore Craft', 'craft glue and paper'], ['Larkmoor', 'bandages and first aid'], ['Pennywhistle', 'school and office tape'], ['Clementine Paper', 'sticky notes and labels']],
-    large: [['Holloway Brands', 'cleaning and repair brands in every supermarket'], ['Marchbanks Home', 'home care brands with their own stores']],
-  },
+/** Small ones, which only make sense inside a unit. Bigger ones can stand alone (data/targets.ts). */
+const SMALL: Record<string, Maker[]> = {
+  industrial: [['Harrow Abrasives', 'grinding wheels and sanding belts'], ['Tolland Sealants', 'sealants for windows and roofs'], ['Kestrel Tapes', 'masking and packaging tape'], ['Brannock Safety', 'gloves, goggles and hard hats'], ['Dunmore Fasteners', 'bonded fasteners for machinery'], ['Pellworth Filters', 'dust and fume filters'], ['Averill Adhesives', 'glues for wood and furniture'], ['Stannard Coatings', 'anti-corrosion paint for pipelines']],
+  electronics: [['Lumenar Films', 'films for car displays'], ['Halden Thermal', 'heat-spreading pads for batteries'], ['Quillon Substrates', 'base layers for circuit boards'], ['Meridel Optics', 'coatings for camera lenses'], ['Sarnfield Connectors', 'connectors for electric cars'], ['Orrin Shielding', 'shielding tape for phones'], ['Tessaly Bonding', 'adhesives for chip packaging'], ['Wrenfield Sensors', 'pressure sensors for brakes']],
+  consumer: [['Bramble & Pike', 'home repair kits'], ['Hearthwell', 'kitchen sponges and wipes'], ['Tidewick', 'cleaning tools'], ['Oakhurst Home', 'hooks and picture hangers'], ['Fennimore Craft', 'craft glue and paper'], ['Larkmoor', 'bandages and first aid'], ['Pennywhistle', 'school and office tape'], ['Clementine Paper', 'sticky notes and labels']],
 };
 
 /** The first quarter (0-based) that can bring an offer: you have to settle in first. */
@@ -156,11 +167,16 @@ export function offerFor(s: Session): Offer | undefined {
   const total = held.reduce((a, u) => a + u.quarterlyRevenue, 0);
   let x = rng.next() * total;
   const u = held.find((h) => (x -= h.quarterlyRevenue) <= 0) ?? held[0]!;
-  const list = TARGETS[u.id]![size === 'transform' ? 'large' : 'small'];
+  const kin = kinOf(u.id);
+  const big = (size === 'transform' ? LARGE : MID).filter((t) => t.kin === kin);
+  const list: Maker[] = size === 'tuckIn' ? SMALL[kin]! : big.map((t) => [t.name, t.makes]);
   const used = new Set([...s.deals.flatMap((d) => (d.whole ? [d.whole.name] : [])), ...s.history.flatMap((h) => (h.offer ? [h.offer.name] : []))]);
   const fresh = list.filter(([n]) => !used.has(n));
   const from = fresh.length ? fresh : list;
   const [name, makes] = from[Math.floor(rng.next() * from.length)]!;
+  const t = size === 'tuckIn' ? undefined : big.find((x) => x.name === name)!;
+  // How much faster it grows than the unit it would join.
+  const ahead = t ? t.unit.matureGrowth - unitDef(kin)!.matureGrowth : 0;
   const share = size === 'tuckIn' ? lerp(0.005, 0.017, rng.next()) : size === 'midSize' ? lerp(0.03, 0.12, rng.next()) : lerp(0.17, 0.32, rng.next());
   const turns = unitTurns(s, u.id);
   const margin = round(clamp(unitMargin(s.state, u.id) - 0.015 + 0.03 * rng.normal(), 0.09, 0.27), 0.005);
@@ -183,10 +199,12 @@ export function offerFor(s: Session): Offer | undefined {
     makes,
     revenue,
     margin,
-    growth: round(clamp(0.02 * rng.normal(), -0.04, 0.04), 0.005),
+    growth: round(clamp(0.02 * rng.normal() + ahead, -0.05, 0.05), 0.005),
     ask,
     premium,
-    rivalId: mainRival(s.rivals, u.id, rng).id,
+    rivalId: mainRival(s.rivals, kin, rng).id,
+    ...(t ? { fit: t.fit, own: t.unit.id } : {}),
+    ...(uniformOf(`${s.seed}|contest|${s.quarter}`) < CONTEST_ODDS[size] ? { contested: true as const } : {}),
     truth: { synergy, gap, hidden },
     bidRoll: rng.next(),
     voteRoll: rng.next(),
@@ -215,8 +233,20 @@ export interface Diligence {
 const spanText = (x: Span) => (x[0] <= 0 ? `up to ${money(x[1])}` : money(x[0]) === money(x[1]) ? money(x[0]) : `${money(x[0])} to ${money(x[1])}`);
 export { spanText };
 
+/** The offer under a plan for it: kept apart it saves little, folded in it saves what the fit allows. */
+export function asPlanned(o: Offer, own: boolean | undefined): Offer {
+  const fit = o.fit ?? 1;
+  if (own && o.own) return { ...o, truth: { ...o.truth, synergy: OWN_SAVINGS * o.truth.synergy } };
+  return fit >= 1 ? o : { ...o, truth: { ...o.truth, synergy: fit * o.truth.synergy, gap: o.truth.gap - MISFIT_LOSS * (1 - fit) * o.revenue * o.margin } };
+}
+/** Why it can't be kept as a unit of its own, or null. */
+export const ownNo = (s: Session, o: Offer): string | null => (!o.own ? 'Too small to stand on its own.' : s.state.units.some((u) => u.id === o.own) ? 'You have owned it before.' : noRoom(s.state));
+/** The work of taking it on, by plan. */
+export const loadOf = (s: Session, o: Offer, own?: boolean) => Math.round((own && o.own ? OWN_LOAD : 1) * wholeLoad(s, o.size === 'tuckIn', o.revenue));
+
 /** What your CFO and General Counsel make of it. A stronger one is closer to the truth, with a narrower range. */
-export function diligence(s: Session, o: Offer): Diligence {
+export function diligence(s: Session, offer: Offer, own?: boolean): Diligence {
+  const o = asPlanned(offer, own);
   const cfo = seat(s, 'cfo');
   const gc = seat(s, 'gc');
   const turns = unitTurns(s, o.unitId);
@@ -231,7 +261,7 @@ export function diligence(s: Session, o: Offer): Diligence {
     return [lo, Math.max(lo + tick, round(c + half, tick))];
   };
   const alone = range(turns * (lasting(o.revenue, o.margin) + o.truth.gap) * (1 + lean), 0.02 + 0.2 * k, z('alone', cfo.id), step);
-  const savings = range(o.truth.synergy, 0.08 + 0.75 * k, z('savings', cfo.id), o.size === 'tuckIn' ? 1 : 5);
+  const savings = range(o.truth.synergy, 0.08 + 0.75 * k, z('savings', cfo.id), o.size === 'tuckIn' || (o.own && o.size === 'midSize') ? 1 : 5);
   const savingsWorth: Span = [round(savings[0] * (turns - 1), step), round(savings[1] * (turns - 1), step)];
   const g = skillOf(gc);
   const sharp = clamp(1 - g, 0, 1);
@@ -254,12 +284,12 @@ export function overpayOdds(d: Diligence, price: number): number {
 export const priceOf = (o: Offer, bid: BidId) => round(o.ask * BIDS[bid].factor, o.size === 'tuckIn' ? 5 : 10);
 
 /** Odds the seller takes the bid. Waiting for part of the money makes them less keen. */
-export const bidOdds = (p: DealPick) => clamp(BIDS[p.bid].odds - 0.3 * p.earnout, 0.05, 0.97);
+export const bidOdds = (p: DealPick, o?: Pick<Offer, 'contested'>) => clamp(BIDS[p.bid].odds - 0.3 * p.earnout - (o?.contested ? CONTEST[p.bid] : 0), 0.05, 0.97);
 
 /** Odds that holders and the board approve a deal this big: they follow a chief executive they trust, and dislike a lot of new stock. */
 export function voteOdds(s: Session, o: Offer, p: DealPick): number | null {
   if (o.size !== 'transform') return null;
-  const over = overpayOdds(diligence(s, o), priceOf(o, p.bid));
+  const over = overpayOdds(diligence(s, o, p.own), priceOf(o, p.bid));
   return clamp(0.5 + 0.75 * (s.state.street.credibility - 0.5) - 0.25 * p.stock - 0.3 * (over - 0.5), 0.1, 0.95);
 }
 
@@ -293,7 +323,7 @@ export function fitPick(s: Session, o: Offer, p: DealPick): DealPick {
   const earnout = tidy(clamp(p.earnout, 0, l.earnout));
   const stock = tidy(clamp(p.stock, l.minStock, 1 - earnout));
   const cash = tidy(clamp(p.cash, 0, Math.min(l.cash, 1 - earnout - stock)));
-  return { bid: p.bid, cash, stock, earnout };
+  return { bid: p.bid, cash, stock, earnout, ...(p.own && !ownNo(s, o) ? { own: true } : {}) };
 }
 export const debtPart = (p: DealPick) => tidy(Math.max(0, 1 - p.cash - p.stock - p.earnout));
 
@@ -320,7 +350,10 @@ export function dealOrder(s: Session, o: Offer, p: DealPick): DealOrder {
   const price = priceOf(o, p.bid);
   const debt = price * debtPart(p);
   const stock = price * p.stock;
-  const order: DealOrder = { unitId: o.unitId, annualRevenue: o.revenue, margin: o.margin, growth: o.growth, cash: price * p.cash, debt, stock, shares: stock / (s.state.street.price * (1 - stockDiscount(s))) };
+  const t = p.own && o.own ? TARGET_BY_ID[o.own] : undefined;
+  // Kept apart, its own description already says how fast such a business grows.
+  const usual = t ? t.unit.matureGrowth - unitDef(t.kin)!.matureGrowth : 0;
+  const order: DealOrder = { unitId: t ? t.unit.id : o.unitId, name: o.name, ...(t ? { unit: t.unit } : {}), annualRevenue: o.revenue, margin: o.margin, growth: o.growth - usual, cash: price * p.cash, debt, stock, shares: stock / (s.state.street.price * (1 - stockDiscount(s))) };
   if (debtKind(o) === 'bond' && debt > 0) order.bond = { rate: debtRate(s, o, order), quarters: 40 };
   return order;
 }
@@ -356,11 +389,13 @@ export interface Whole {
   turns: number;
   /** Savings a year in place so far. */
   got: number;
+  /** Kept as a unit of its own. */
+  own?: true;
 }
 
 export type DealOutcome = 'won' | 'lost' | 'votedDown';
 export function dealOutcome(s: Session, o: Offer, p: DealPick): DealOutcome {
-  if (o.bidRoll >= bidOdds(p)) return 'lost';
+  if (o.bidRoll >= bidOdds(p, o)) return 'lost';
   const vote = voteOdds(s, o, p);
   return vote !== null && o.voteRoll >= vote ? 'votedDown' : 'won';
 }
@@ -373,7 +408,7 @@ export function applyDeal(fx: Fx): void {
   const p = s.dealPick;
   const lose = () => {
     // Somebody else gets the small ones.
-    if (o.size === 'tuckIn' && o.voteRoll < 0.6) fx.rivals.push({ rivalId: o.rivalId, unitId: o.unitId, acquisition: { price: o.ask, annualRevenue: o.revenue }, move: 'acquired' });
+    if (o.contested || (o.size === 'tuckIn' && o.voteRoll < 0.6)) fx.rivals.push({ rivalId: o.rivalId, unitId: kinOf(o.unitId), acquisition: { price: o.ask, annualRevenue: o.revenue }, move: 'acquired' });
   };
   if (!p) return fx.preview ? undefined : lose();
   const price = priceOf(o, p.bid);
@@ -390,24 +425,26 @@ export function applyDeal(fx: Fx): void {
   const order = dealOrder(s, o, p);
   (e.deals ??= []).push(order);
   e.reaction = { ...e.reaction, financing: (e.reaction?.financing ?? 0) + financingMood(s, o, p) };
-  const announced = mid(diligence(s, o).savings);
+  const planned = asPlanned(o, p.own);
+  const unitId = order.unitId;
+  const announced = mid(diligence(s, o, p.own).savings);
   const deferred = price * p.earnout * EARNOUT_UPLIFT;
-  const load = wholeLoad(s, o.size === 'tuckIn', o.revenue);
+  const load = loadOf(s, o, p.own);
   fx.deals.push({
     quarter: s.quarter,
-    unitId: o.unitId,
+    unitId,
     price,
     revenue: o.revenue,
     load,
-    whole: { name: o.name, size: o.size, price: price * (1 - p.earnout) + deferred, ebitda: o.revenue * o.margin, announced, synergy: o.truth.synergy, gap: o.truth.gap, hidden: o.truth.hidden, turns: unitTurns(s, o.unitId), got: 0 },
+    whole: { name: o.name, size: o.size, price: price * (1 - p.earnout) + deferred, ebitda: o.revenue * o.margin, announced, synergy: planned.truth.synergy, gap: planned.truth.gap, hidden: o.truth.hidden, turns: unitTurns(s, o.unitId), got: 0, ...(order.unit ? { own: true as const } : {}) },
   });
   dealCharge(fx, 'deal', FEES * price);
-  if (o.size !== 'tuckIn') morale(fx, o.size === 'transform' ? -3 : -1);
+  if (o.size !== 'tuckIn') morale(fx, (o.size === 'transform' ? -3 : -1) * (order.unit ? 0.5 : 1));
   const over = overBy(loadAt([...s.deals, ...fx.deals], s.quarter), capacity(s));
-  later(fx, 'integration', 2, troubleOdds(over, o.size === 'tuckIn' ? 0.1 : 0.25), { unitId: o.unitId });
-  if (o.truth.hidden > 0) later(fx, 'hiddenCost', 3, 1, { unitId: o.unitId, data: o.truth.hidden });
-  if (deferred > 0) later(fx, 'earnoutDue', EARNOUT_DELAY, 1, { unitId: o.unitId, data: deferred });
-  later(fx, 'priceTest', TEST_DELAY, 1, { unitId: o.unitId, data: s.quarter });
+  later(fx, 'integration', 2, troubleOdds(over, order.unit ? 0.12 : (o.size === 'tuckIn' ? 0.1 : 0.25) + MISFIT_TROUBLE * (1 - (o.fit ?? 1))), { unitId });
+  if (o.truth.hidden > 0) later(fx, 'hiddenCost', 3, 1, { unitId, data: o.truth.hidden });
+  if (deferred > 0) later(fx, 'earnoutDue', EARNOUT_DELAY, 1, { unitId, data: deferred });
+  later(fx, 'priceTest', TEST_DELAY, 1, { unitId, data: s.quarter });
 }
 
 /** Deals still being folded in: the savings arrive (less when the team is over its load), what was oversold shows, and the work costs money. */
@@ -420,8 +457,15 @@ export function digestDeals(fx: Fx): void {
     const w = d.whole;
     if (!w) return;
     const k = s.quarter - d.quarter;
-    const u = s.state.units.find((x) => x.id === d.unitId)!;
-    if (u.gone) return;
+    const u = s.state.units.find((x) => x.id === d.unitId);
+    // A unit bought this very quarter isn't on the list yet.
+    if (!u || u.gone) {
+      if (!u && w.own) {
+        dealCharge(fx, 'integration', w.announced / COST_QUARTERS);
+        promised += w.announced;
+      }
+      return;
+    }
     if (k < COST_QUARTERS) dealCharge(fx, 'integration', w.announced / COST_QUARTERS);
     if (k >= 1 && k <= SYNERGY_QUARTERS) {
       const step = (w.synergy / SYNERGY_QUARTERS) * (1 - synergyShortfall(over));
@@ -482,7 +526,7 @@ export interface DealRead {
 export function dealRead(s: Session, o: Offer, p: DealPick): DealRead {
   const price = priceOf(o, p.bid);
   const order = dealOrder(s, o, p);
-  const on: Session = { ...s, offer: seen(s, o), dealPick: p };
+  const on: Session = { ...s, offer: seen(s, o, p.own), dealPick: p };
   const off: Session = { ...s, dealPick: undefined };
   const { decisions } = resolveCards(on, s.cards, true);
   const rec = playQuarter(s.state, decisions, zeroShocks(s.state.units.length), ENGINE, STREET).record;
@@ -503,17 +547,20 @@ export function dealRead(s: Session, o: Offer, p: DealPick): DealRead {
     street: { deal: x.details.deal[0]![1], financing: x.causes.financing },
     eps4: a.eps4 - b.eps4,
     epsY3: a.epsY3 - b.epsY3,
-    overpay: overpayOdds(diligence(s, o), price),
-    odds: bidOdds(p),
+    overpay: overpayOdds(diligence(s, o, p.own), price),
+    odds: bidOdds(p, o),
     vote: voteOdds(s, o, p),
-    load: wholeLoad(s, o.size === 'tuckIn', o.revenue),
+    load: loadOf(s, o, p.own),
   };
 }
 
 /** The offer as your execs see it: their middle guess in place of the truth. For forecasts a player can read. */
-function seen(s: Session, o: Offer): Offer {
-  const d = diligence(s, o);
-  return { ...o, truth: { synergy: mid(d.savings), gap: mid(d.alone) / unitTurns(s, o.unitId) - o.revenue * o.margin, hidden: d.found ? mid(d.hidden) : 0 } };
+function seen(s: Session, o: Offer, own?: boolean): Offer {
+  const d = diligence(s, o, own);
+  // What the plan for it changes is in their guess already: `seen` is read through `asPlanned` again when it is applied.
+  const back = own && o.own ? OWN_SAVINGS : (o.fit ?? 1);
+  const loss = own && o.own ? 0 : MISFIT_LOSS * (1 - (o.fit ?? 1)) * o.revenue * o.margin;
+  return { ...o, truth: { synergy: mid(d.savings) / back, gap: mid(d.alone) / unitTurns(s, o.unitId) - o.revenue * o.margin + loss, hidden: d.found ? mid(d.hidden) : 0 } };
 }
 
 // ------------------------------------------------------------------ words
@@ -522,7 +569,7 @@ function seen(s: Session, o: Offer): Offer {
 export function assetWords(o: Offer, r: Pick<DealRead, 'street'>, cap: number): string {
   const good = o.growth >= 0.01 ? 'Growing business' : o.growth <= -0.01 ? 'Slow business' : 'Solid business';
   const rel = r.street.deal / Math.max(0.001, o.ask / cap);
-  return `${good}, ${rel > 0.02 ? 'good price' : rel > -0.02 ? 'fair price' : rel > -0.12 ? 'but a bit dear' : 'but far too dear'}`;
+  return `${good}, ${rel > 0.02 ? 'and a good price from outside' : rel > -0.02 ? 'and a fair price from outside' : rel > -0.12 ? 'but a bit dear' : 'but far too dear'}`;
 }
 /** The Street on the payment: "Adds to EPS, but levered." */
 export function paymentWords(r: DealRead): string {
@@ -535,8 +582,8 @@ export function paymentWords(r: DealRead): string {
 }
 
 /** What each exec says about this deal, in a line. */
-export function dealVoices(s: Session, o: Offer, r: DealRead): { who: 'cfo' | 'coo' | 'gc'; text: string }[] {
-  const d = diligence(s, o);
+export function dealVoices(s: Session, o: Offer, r: DealRead, own?: boolean): { who: 'cfo' | 'coo' | 'gc'; text: string }[] {
+  const d = diligence(s, o, own);
   const over = overBy(loadAt([...s.deals, { quarter: s.quarter, unitId: '', price: 0, revenue: 0, load: r.load }], s.quarter), capacity(s));
   const unit = unitShort(o.unitId);
   const cfo =
@@ -548,9 +595,13 @@ export function dealVoices(s: Session, o: Offer, r: DealRead): { who: 'cfo' | 'c
   const coo =
     over > 0.05
       ? `My people are full. Add this now and we lose savings on everything we’re folding in.`
-      : r.load > 70
-        ? `We can take it on, but it’s the only one for a year.`
-        : `Easy to fold into ${unit}. We know this business.`;
+      : own
+        ? `Leave it alone and it mostly runs itself. But it’s one more unit to watch${extraUnits(s.state) + 1 > 0 && s.state.units.filter((u) => !u.gone).length >= EASY_UNITS ? ', and we already run as many as we easily can' : ''}.`
+        : (o.fit ?? 1) < 0.65
+          ? `It isn’t our business. Push it into ${unit} and we’ll lose customers and good people.`
+          : r.load > 70
+            ? `We can take it on, but it’s the only one for a year.`
+            : `Easy to fold into ${unit}. We know this business.`;
   const gc = d.found
     ? `We found something: ${spanText(d.hidden)} of old claims and cleanup that they didn’t mention.`
     : d.hidden[1] > 0.1 * o.ask
@@ -560,8 +611,9 @@ export function dealVoices(s: Session, o: Offer, r: DealRead): { who: 'cfo' | 'c
 }
 
 /** A decided deal in a line, for the briefing and "Your decisions at work". */
+export const fitWord = (fit = 1) => (fit >= 0.95 ? 'Close fit' : fit >= 0.65 ? 'Partial fit' : 'Poor fit');
 export function pickText(o: Offer, p: DealPick): string {
   const parts = [p.cash > 0 ? `${pct(p.cash)} cash` : '', debtPart(p) > 0 ? `${pct(debtPart(p))} debt` : '', p.stock > 0 ? `${pct(p.stock)} stock` : '', p.earnout > 0 ? `${pct(p.earnout)} earnout` : ''].filter(Boolean);
-  return `${money(priceOf(o, p.bid))}: ${parts.join(', ')}`;
+  return `${money(priceOf(o, p.bid))}: ${parts.join(', ')}${p.own ? ', kept as its own unit' : ''}`;
 }
 export const stillDigesting = (s: Session) => s.deals.filter((d) => d.whole && s.quarter - d.quarter < LOAD_QUARTERS);

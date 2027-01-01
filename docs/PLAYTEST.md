@@ -3,6 +3,84 @@
 Newest first. Alex's words stay as he said them; the fix list under them is Claude's reading.
 Tick an item when it's merged, with the PR number. Don't delete old entries.
 
+## 2026-12-31: the build queue (4A, 4B, 4C, 5)
+
+**PROGRESS (read this first if you are taking over)**
+
+| Build | State | PR | To undo, go back to |
+|---|---|---|---|
+| Earnings slide fix (`claude/youthful-edison-rni2ee`) | Merged before the queue started | #71 | |
+| 4A: buy, build or split units, and results adjusted for deals | **In progress** on `claude/zen-galileo-1kbc9e` | | `c54f286` |
+| 4B: risky new industries | Next | | |
+| 4C: smaller companies | Waiting | | |
+| 5: simplify and speed up, then STOP | Waiting | | |
+
+Notes for whoever takes over: GitHub refuses tags from a cloud session, so the last column is the commit main was at before each build.
+Balance of buying, building and splitting: `node tools/fast.mjs bots/units-run.ts 40 <0 to 7>`, one process per number (see the file).
+
+His words, unedited:
+
+> Build this queue for The Street in order, by yourself, in this one session. Don't wait for me between builds.
+>
+> HOW TO WORK
+> - Follow CLAUDE.md. First save this whole queue to docs/PLAYTEST.md, with a progress list: current build, what's finished, what's next. Update and commit it as you go so a new session could take over.
+> - Before starting, check for unmerged branches with recent work. claude/youthful-edison-rni2ee had a small earnings slide fix. If it's finished and not merged, run the final check and merge it first. If someone is still working on it, tell me and wait.
+> - Use a new branch from the latest main for each build. Start the next build only after the last one is merged and the live site has deployed.
+> - Before each build, reread CLAUDE.md, the progress list and that build's section. Don't rely on memory.
+> - You have my OK to open and merge each PR once the final check passes, and to update the artifact. Tag main before each build so we can undo it.
+> - Wait for tests and deploys to finish instead of ending your turn.
+> - Make normal design choices yourself and list them. Two tuning rounds at most per build.
+> - Old saves must keep working. Don't add more decisions per quarter.
+> - After each build, send me 5 lines: what changed, what's weak, choices you made, version number, what's next. Then keep going.
+>
+> STOP and message me only if: the final check or deploy fails twice, a save would break, one strategy clearly dominates after tuning, a choice would change what the game is, or you finish Build 5.
+>
+> BUILD 4A: BUY, BUILD OR SPLIT UNITS
+> 1. Let me buy whole business units with their own sales, margin, growth, leader, products, end markets and price. I can keep one separate or fold it into a unit I own.
+> 2. Compare building (R&D) and buying on one screen: cost, time, risk, debt and EPS effect.
+> 3. Rivals can bid against me. Bad fit, overpaying and too much debt hurt.
+> 4. Let me split a large unit in two, then run, sell or spin off each part. Show when a spin-off makes sense: the parts are worth more apart, poor fit, or they need different investment.
+> 5. Every new unit gets its own slide from its first quarter, plus a president, direction, programs, income statement and end markets that really fit it. Example: healthcare for Medical Adhesives.
+> 6. Up to 6 units. Past 4, combine the smallest established ones on one slide. Each extra unit takes management attention.
+> 7. Building, buying or splitting shouldn't always be best.
+>
+> ALSO IN 4A: ADJUST RESULTS FOR DEALS
+> My words: "When you buy a company or divest one, the earnings going forward need to be adjusted for that. If you sell 20% of revenue, your revenue shouldn't show a 20% drop next quarter, because it's adjusted and you got cash for the business."
+> 1. Like-for-like comparisons are the headline. When I sell or spin off a business, take it out of last year's numbers too. When I buy one, keep organic growth separate from sales the deal added.
+> 2. Use this everywhere: slides, sales, margin and EPS growth, charts, "Where the money goes," unit tables and rival comparisons. Use the same restated numbers the P/E already uses.
+> 3. Still show what was reported in one small line, such as: "Reported sales fell 18% because you sold Consumer. Without it, they grew 3%."
+> 4. Adjust my yearly guidance, board goals and analyst estimates the quarter a deal closes. A deal alone should never count as a miss or a beat.
+> 5. Show one deal slide: sales and EPS given up or added, cash received or paid after tax, how I used the cash, and the net EPS effect from less debt, fewer shares or new interest. Update it as I use the cash.
+> 6. Keep gains or losses on sales, deal costs and write-downs out of adjusted EPS. Show them separately.
+> 7. Don't hide real effects: lost profit, leftover overhead, a bad price or idle cash should still hurt.
+> 8. Test buying, selling, spinning off, part-listing, splitting, and two deals in one year. Totals must match on every screen, and the adjustment must end correctly after four quarters. Old saves with past deals must load.
+>
+> BUILD 4B: RISKY NEW INDUSTRIES
+> 1. Let me enter about 6 industries by buying or building, like GE, Google and Amazon did: aerospace systems, healthcare, software, cloud and data, energy, and a finance arm. Use fictional companies.
+> 2. Each plays differently. Examples: aerospace has long contracts, software has high margins and fast rivals, cloud needs heavy spending, and finance earns steadily until a credit crisis.
+> 3. Show how far each is from what we know. Far moves have wider odds, need new leaders and can fail badly, but the best can remake the company.
+> 4. Related units help each other. Unrelated ones add complexity.
+> 5. Value each unit against its own industry. A sprawling company can trade at a discount and draw activists, unless results prove them wrong.
+> 6. Big moves need board approval.
+> 7. Focused and spread-out companies should both be able to win. Report how each does.
+>
+> BUILD 4C: SMALLER COMPANIES
+> 1. Offer small, mid-size and large companies at the start. Small means 1-2 units and about $300M-$1.5B in sales.
+> 2. Small plays differently: fewer decisions, less cash, pricier debt, a thin leadership team, fewer analysts and one big customer that matters.
+> 3. Growth unlocks bonds, bigger deals, more analysts, activists and new industries. Mark each step.
+> 4. The main problem is relying on one business: deepen it, build, buy or sell the company.
+> 5. Scale costs, deals, rivals, goals and career score to size. Small shouldn't be an easy way to earn a big score.
+> 6. Let me move to a bigger company, or stay and build this one into a giant.
+> 7. Test full careers from each size.
+>
+> BUILD 5: SIMPLIFY AND SPEED UP
+> 1. Play full careers at each company size through the real phone screens.
+> 2. Get a normal quarter down to 2-3 minutes: merge or cut low-value steps and shorten text. Keep the choices that matter.
+> 3. Add short first-time tips that appear once and can be turned off.
+> 4. Fix the worst open items in docs/PLAYTEST.md.
+> 5. Make careful thinking beat guessing by more than it does now, without making the right answer obvious.
+> 6. Then STOP. Tell me what to try first and wait for me to play.
+
 ## 2026-12-31: costs, saves, strategies, slides and choices
 
 > Need somewhere about costs and SG&A and interest etc. Save game. Need it more clear how strategies align, so they boost each other. Slides need a UI update to make them more dynamic: add logos of hit products for the quarter, more color and more types of charts. They are all waterfalls; we can have tables and graphs too. Make more variety of choices, and make it not so obvious what the right decision is.

@@ -1,6 +1,6 @@
 import { clamp, mean } from './metrics';
 import { operatingProfit, organicGrowth } from './bridge';
-import type { PeriodPoint, StreetParams, TrailingPoint } from './types';
+import type { PeriodPoint, StreetParams } from './types';
 
 /** How a company is doing, as the Street compares it with others: the measures a rival can't blame on the economy. */
 export interface Performance {
@@ -52,4 +52,3 @@ export function nextStanding(was: Performance | undefined, now: Performance | un
   return { growth: step(w.growth, now.growth), margin: step(w.margin, now.margin), returns: step(w.returns, now.returns) };
 }
 
-export const pointsOf = (trailing: TrailingPoint[]): PeriodPoint[] => trailing.map((t) => t.point);

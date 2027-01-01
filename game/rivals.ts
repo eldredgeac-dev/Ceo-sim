@@ -8,7 +8,8 @@
 import { isBetQuarter, newMarkets, rivalBets, stepMarkets, withBets, withMarkets, type MarketBook, type MarketId } from './markets';
 import { industrialCompany, defaultEngineParams, defaultStreetParams } from '../data/industrial';
 import { generateShockPath } from '../engine/macro';
-import { averageOf, performance, pointsOf, standingParts, type Performance } from '../engine/standing';
+import { pointsNow } from '../engine/restate';
+import { averageOf, performance, standingParts, type Performance } from '../engine/standing';
 import { splitPrice } from '../engine/attribution';
 import { clamp, mean, minOperatingCash, netDebt, ttmAdjustedEps, ttmEbitda } from '../engine/metrics';
 import { DEFAULT_SANDBAG, createCompany, playQuarter, reportQuarter } from '../engine/sim';
@@ -478,9 +479,9 @@ export function stepRivals(
 }
 
 /** How a company is doing once a quarter that has just been reported is in. */
-export const performanceWith = (state: CompanyState, reported: ReturnType<typeof reportQuarter>): Performance => performance([...pointsOf(state.trailing), reported.result.point], reported.result.balance, state.config.taxRate);
+export const performanceWith = (state: CompanyState, reported: ReturnType<typeof reportQuarter>): Performance => performance([...pointsNow(state), reported.result.point], reported.result.balance, state.config.taxRate);
 /** The same as the company stands. */
-export const performanceOf = (state: CompanyState): Performance => performance(pointsOf(state.trailing), state.balance, state.config.taxRate);
+export const performanceOf = (state: CompanyState): Performance => performance(pointsNow(state), state.balance, state.config.taxRate);
 
 /** The rivals' average EPS surprise in the quarter just played: how much of a miss hit the whole sector. */
 export const peerSurprise = (rivals: RivalState[]): number | undefined => {

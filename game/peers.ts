@@ -8,6 +8,7 @@ import { mean } from '../engine/metrics';
 import { operatingProfit } from './ledger';
 import { pctDelta, points, ptsDelta } from './format';
 import { rivalMean } from './rivals';
+import { pointAt } from './restated';
 import type { Session } from './session';
 
 export interface PeerRow {
@@ -42,7 +43,7 @@ const cents = (x: number) => Math.round(100 * x) / 100;
 export function peerView(s: Session): PeerView | null {
   const q = s.records.length - 1;
   if (q < 0) return null;
-  const mine = { now: s.records[q]!.point, ago: q >= 4 ? s.records[q - 4]!.point : s.before.at(q - 4)! };
+  const mine = { now: s.records[q]!.point, ago: pointAt(s, q - 4) };
   const theirs = s.rivals.flatMap((r) => {
     const t = r.state.trailing;
     const [now, ago] = [t.at(-1)?.point, t.at(-5)?.point];

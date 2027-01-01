@@ -19,12 +19,10 @@ import { paidBackAt, type ProgramCase } from './payback';
 import { lengthOf } from './length';
 import { COMPANY, ENGINE, STREET, autopilotDecisions, type Session } from './session';
 import { CTO_ODDS, MOVED, ODDS_MAX, ODDS_MIN, homeUnit, ideaOf, readyVenture, sizeOf, timedOdds, trialBlocked, trialOdds, trialToSet, windDown, type TrialTime } from './ventures';
-import { unitDef } from './units';
+import { noRoom, unitDef } from './units';
 
 export const LAUNCH_LABEL: Record<LaunchHow, string> = { own: 'Its own unit', fold: 'Fold it in', license: 'License it' };
 
-/** New units a company can run besides the ones it started with. */
-export const MAX_NEW = 2;
 /** A new unit's selling and admin costs on day one, against what its first sales would normally carry. */
 const OVERHEAD = 3.6;
 /** Plant built at the launch: enough for twice the opening sales. */
@@ -46,8 +44,7 @@ function unitAt(s: Session, defId: string, m: number): BusinessUnitConfig {
 
 /** Why it can't open as its own unit, or null. */
 export function ownBlocked(s: Session): string | null {
-  const mine = s.state.units.filter((u, i) => !u.gone && s.state.config.units[i]!.launched !== undefined).length;
-  return mine >= MAX_NEW ? 'You already run two new units. Sell one to make room.' : null;
+  return noRoom(s.state);
 }
 
 /** The plant a new unit needs on day one ($M). */
@@ -149,7 +146,7 @@ export function ventureCase(s: Session, defId: string, how: LaunchHow, m = 1, re
 function forecast(s: Session, defId: string, how: LaunchHow, m: number, program: Initiative | null, at: number | null, stop = Infinity): VentureCase {
   const policy = withPostures(s.policy, bookNow(s));
   const run = (on: boolean) => {
-    let state = s.state;
+    let state: Session['state'] = { ...s.state, plain: true };
     const eps: number[] = [];
     const sales: number[] = [];
     let value = 0;
@@ -276,7 +273,7 @@ export function ctoPick(s: Session, a: Initiative): { how: LaunchHow; text: stri
   const home = unitDef(homeUnit(s, a.defId))!.short;
   const m = marketRead(s, a).mid;
   if (lev > 3) return { how: 'license', text: 'We owe too much to build a plant. Take the royalty.' };
-  if (ownBlocked(s)) return { how: 'fold', text: `We can’t run a third new unit well. ${home} can sell it.` };
+  if (ownBlocked(s)) return { how: 'fold', text: `We already run as many units as we can. ${home} can sell it.` };
   if (left < 9) return { how: 'fold', text: `A new unit needs years to earn its keep. ${home} can start selling it now.` };
   if (m < 0.65) return { how: 'fold', text: `The market looks small for a unit of its own. Let ${home} sell it.` };
   return { how: 'own', text: 'It deserves a plant and a sales team that do nothing else. It will lose money first, and that’s fine.' };

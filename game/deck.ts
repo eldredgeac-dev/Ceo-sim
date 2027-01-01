@@ -16,6 +16,8 @@ import { shortNameOf, type CampCard } from './campaign';
 import { askText } from './campaigncards';
 import { marginGap, stockGap } from './exposure';
 import { strategyEffect } from './results';
+import { dealSlide, type DealSlide } from './dealslide';
+import { kpisSoFar, pointAt, reportedLine } from './restated';
 import type { Session } from './session';
 import { deckShow, type DeckShow } from './show';
 import { ownedUnits, unitDef } from './units';
@@ -151,6 +153,8 @@ export interface Highlights {
   metrics: Metric[];
   guide: GuideTrack | null;
   trend: { label: string; year: string; value: number; text: string; now: boolean }[];
+  /** What was reported, when a deal makes it differ from the like-for-like numbers. */
+  reported?: string;
 }
 
 function guideTrack(s: Session): GuideTrack | null {
@@ -164,7 +168,7 @@ function guideTrack(s: Session): GuideTrack | null {
   const left = 4 - year.length;
   const need = cents(guide - done);
   // The same quarters a year ago say how much of a year is usually still to come.
-  const yearAgo = (is: number[]) => is.reduce((a, i) => a + (i - 4 >= 0 ? s.records[i - 4]!.point : s.before.at(i - 4)!).adjustedEps, 0);
+  const yearAgo = (is: number[]) => is.reduce((a, i) => a + pointAt(s, i - 4).adjustedEps, 0);
   const before = yearAgo(Array.from({ length: left }, (_, i) => q + 1 + i));
   const lastSoFar = yearAgo(year.map((_, i) => from + i));
   // Last year's remaining quarters, grown as much as this year has grown so far.
@@ -185,7 +189,7 @@ export function highlightsSlide(s: Session): Highlights {
   const q = s.records.length - 1;
   const { from, to } = bridgeEnds(s, 'year');
   const all = revenueView(s, 'year').growth.at(-1)!;
-  const [k, then] = [s.kpis[q]!, s.kpis[q - 4]];
+  const [k, then] = [s.kpis[q]!, kpisSoFar(s)[q - 4]];
   const eps = cents(cents(to.adjustedEps) - cents(from.adjustedEps));
   // The change between the two margins as shown.
   const op = Math.round(1000 * margin(to)) / 1000 - Math.round(1000 * margin(from)) / 1000;
@@ -203,10 +207,11 @@ export function highlightsSlide(s: Session): Highlights {
   const marginText = Math.abs(op) < 0.0005 ? 'margin held' : `margin ${op > 0 ? 'widened' : 'slipped'} ${ptsDelta(Math.abs(op)).slice(1)}`;
   const title = metrics[0]!.tone === 'muted' ? `Sales were flat, and ${marginText}` : `Sales ${up ? 'grew' : 'fell'} ${pctDelta(Math.abs(all.total)).slice(1)}${up === op > 0 || Math.abs(op) < 0.0005 ? ' and' : ', but'} ${marginText}`;
   const trend = Array.from({ length: 5 }, (_, i) => q - 4 + i).map((i) => {
-    const p = i >= 0 ? s.records[i]!.point : s.before.at(i)!;
+    const p = pointAt(s, i);
     return { label: quarterShort(i + 4), year: i >= 0 ? `Year ${Math.floor(i / 4) + 1}` : 'Before', value: p.adjustedEps, text: dollars(p.adjustedEps), now: i === q };
   });
-  return { title, metrics, guide: guideTrack(s), trend };
+  const reported = reportedLine(s, q - 4);
+  return { title, metrics, guide: guideTrack(s), trend, ...(reported ? { reported } : {}) };
 }
 
 export interface CauseRow {
@@ -332,6 +337,7 @@ export interface SalesSlide {
   /** Growth by group, as rates that add up across: volume + price + deals = total. */
   groups: { id: string; name: string; cells: { text: string; tone: Tone }[]; total: { text: string; tone: Tone } }[];
   deals: boolean;
+  reported?: string;
 }
 
 const note = (text: string, x: number) => ({ text, value: moneyDelta(x), tone: toneOf(moneyDelta(x), x) });
@@ -379,6 +385,7 @@ export function salesSlide(s: Session): SalesSlide {
       total: r.note ? { text: r.note, tone: 'muted' as Tone } : rate(r.total),
     })),
     deals: v.deals,
+    ...(reportedLine(s, q - 4) ? { reported: reportedLine(s, q - 4)! } : {}),
   };
 }
 
@@ -524,7 +531,7 @@ export function cashSlide(s: Session): CashSlide {
   const came = rows([...sources].sort((a, b) => b.v - a.v));
   const out = rows([...uses].sort((a, b) => b.v - a.v));
   const top = out[0];
-  const [k, then] = [s.kpis[q]!, s.kpis[q - 4]];
+  const [k, then] = [s.kpis[q]!, kpisSoFar(s)[q - 4]];
   const d = then ? Math.round(k.fcf) - Math.round(then.fcf) : 0;
   const lev = r.netDebtToEbitda;
   const [prev, debt] = [s.records[q - 1], r.balance.debt - r.balance.cash];
@@ -574,6 +581,8 @@ export function outlookSlide(s: Session): OutlookSlide {
 export interface DeckData {
   /** The activist or bid at the door this quarter, if there is one. */
   campaign?: CampaignSlide;
+  /** What was bought or left lately, and what its cash did. */
+  deal?: DealSlide;
   company: { name: string; ticker: string };
   /** 0-based quarter in that job. */
   quarter: number;
@@ -644,8 +653,10 @@ export function campaignSlide(s: Session): CampaignSlide | null {
 export function buildDeck(s: Session): DeckData {
   const { name, ticker } = s.state.config;
   const camp = campaignSlide(s);
+  const deal = dealSlide(s);
   const d: DeckData = {
     ...(camp ? { campaign: camp } : {}),
+    ...(deal ? { deal } : {}),
     company: { name, ticker },
     quarter: s.quarter - 1,
     cover: coverSlide(s),

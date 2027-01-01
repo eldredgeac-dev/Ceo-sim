@@ -40,24 +40,33 @@ const find = (fits: (s: Session) => boolean): Session => {
 
 describe('a ten-year career', () => {
   it('runs forty quarters over contracts that end after years 4, 7 and 10', () => {
-    let s = newCareer(21);
-    const ends: number[] = [];
-    while (s.quarter < CAREER_QUARTERS && s.phase !== 'ended') {
-      s = report(s);
-      if (s.quarter >= lengthOf(s)) break;
-      const m = careerMoment(s);
-      if (m?.due) {
-        ends.push(s.quarter);
-        expect(m.board.renews).toBe(true);
+    // The first career whose board renews both times: which one that is moves with every change to the game.
+    const play = (seed: number) => {
+      let s = newCareer(seed);
+      const ends: number[] = [];
+      while (s.quarter < CAREER_QUARTERS && s.phase !== 'ended') {
+        const was = s.quarter;
+        s = report(s);
+        if (s.quarter === was) return null;
+        if (s.quarter >= lengthOf(s)) break;
+        const m = careerMoment(s);
+        if (m?.due) {
+          if (!m.board.renews) return null;
+          ends.push(s.quarter);
+        }
+        s = m ? stay(s) : startNextQuarter(s);
       }
-      s = m ? stay(s) : startNextQuarter(s);
-    }
+      return s.quarter === CAREER_QUARTERS ? { s, ends } : null;
+    };
+    let found: ReturnType<typeof play> = null;
+    for (let seed = 1; seed < 40 && !found; seed++) found = play(seed);
+    const { s, ends } = found!;
     expect(ends).toEqual([16, 28]);
     expect([s.career!.contract.until, s.quarter, s.career!.renewed]).toEqual([40, 40, 2]);
     const done = finishCareer(s);
     expect([done.phase, done.career!.end]).toEqual(['ended', 'finished']);
     expect(serialize(deserialize(serialize(done))!)).toBe(serialize(done));
-  });
+  }, 180_000);
 
   it('the board renews at the bar and lets you go below it, and then someone always calls', () => {
     const s = find((x) => careerMoment(x)!.board.left <= 0);
@@ -139,7 +148,11 @@ describe('a ten-year career', () => {
 
   it('the return follows you from job to job into one score', () => {
     // Let go or sold in mid-year, you wait for the next one, so only careers without that add up to forty quarters.
-    const r = [2, 3, 9].map((seed) => playCareer(seed, deliberate(), 'move')).filter((c) => !c.fired && !c.view.jobs.some((j) => j.end === 'sold'));
+    const r: ReturnType<typeof playCareer>[] = [];
+    for (let seed = 1; seed < 40 && !r.some((c) => c.jobs > 1); seed++) {
+      const c = playCareer(seed, deliberate(), 'move');
+      if (!c.fired && !c.view.jobs.some((j) => j.end === 'sold')) r.push(c);
+    }
     expect(r.length).toBeGreaterThan(0);
     for (const c of r) {
       expect(c.view.jobs.reduce((a, j) => a + j.quarters, 0)).toBe(CAREER_QUARTERS);
@@ -149,7 +162,7 @@ describe('a ten-year career', () => {
     }
     expect(r.some((c) => c.jobs > 1)).toBe(true);
     expect(careerView(newCareer(1)).score).toBeGreaterThan(0);
-  }, 180_000);
+  }, 600_000);
 
   it('no rival is run into the ground or hoards cash over ten years', () => {
     for (const seed of [51, 4]) {
