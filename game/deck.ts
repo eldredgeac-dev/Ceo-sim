@@ -16,7 +16,8 @@ import { shortNameOf, type CampCard } from './campaign';
 import { askText } from './campaigncards';
 import { marginGap, stockGap } from './exposure';
 import { strategyEffect } from './results';
-import { kpisSoFar, pointAt } from './restated';
+import { dealSlide, type DealSlide } from './dealslide';
+import { kpisSoFar, pointAt, reportedLine } from './restated';
 import type { Session } from './session';
 import { deckShow, type DeckShow } from './show';
 import { ownedUnits, unitDef } from './units';
@@ -152,6 +153,8 @@ export interface Highlights {
   metrics: Metric[];
   guide: GuideTrack | null;
   trend: { label: string; year: string; value: number; text: string; now: boolean }[];
+  /** What was reported, when a deal makes it differ from the like-for-like numbers. */
+  reported?: string;
 }
 
 function guideTrack(s: Session): GuideTrack | null {
@@ -207,7 +210,8 @@ export function highlightsSlide(s: Session): Highlights {
     const p = pointAt(s, i);
     return { label: quarterShort(i + 4), year: i >= 0 ? `Year ${Math.floor(i / 4) + 1}` : 'Before', value: p.adjustedEps, text: dollars(p.adjustedEps), now: i === q };
   });
-  return { title, metrics, guide: guideTrack(s), trend };
+  const reported = reportedLine(s, q - 4);
+  return { title, metrics, guide: guideTrack(s), trend, ...(reported ? { reported } : {}) };
 }
 
 export interface CauseRow {
@@ -333,6 +337,7 @@ export interface SalesSlide {
   /** Growth by group, as rates that add up across: volume + price + deals = total. */
   groups: { id: string; name: string; cells: { text: string; tone: Tone }[]; total: { text: string; tone: Tone } }[];
   deals: boolean;
+  reported?: string;
 }
 
 const note = (text: string, x: number) => ({ text, value: moneyDelta(x), tone: toneOf(moneyDelta(x), x) });
@@ -380,6 +385,7 @@ export function salesSlide(s: Session): SalesSlide {
       total: r.note ? { text: r.note, tone: 'muted' as Tone } : rate(r.total),
     })),
     deals: v.deals,
+    ...(reportedLine(s, q - 4) ? { reported: reportedLine(s, q - 4)! } : {}),
   };
 }
 
@@ -575,6 +581,8 @@ export function outlookSlide(s: Session): OutlookSlide {
 export interface DeckData {
   /** The activist or bid at the door this quarter, if there is one. */
   campaign?: CampaignSlide;
+  /** What was bought or left lately, and what its cash did. */
+  deal?: DealSlide;
   company: { name: string; ticker: string };
   /** 0-based quarter in that job. */
   quarter: number;
@@ -645,8 +653,10 @@ export function campaignSlide(s: Session): CampaignSlide | null {
 export function buildDeck(s: Session): DeckData {
   const { name, ticker } = s.state.config;
   const camp = campaignSlide(s);
+  const deal = dealSlide(s);
   const d: DeckData = {
     ...(camp ? { campaign: camp } : {}),
+    ...(deal ? { deal } : {}),
     company: { name, ticker },
     quarter: s.quarter - 1,
     cover: coverSlide(s),

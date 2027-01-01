@@ -16,6 +16,7 @@ import type {
   UnitSlide,
   CampaignSlide,
 } from '../../../game/deck';
+import type { DealLine, DealSlide as DealSlideData } from '../../../game/dealslide';
 import { Logo, Mark, brandOf, themeOf, type Brand, type ReportStyle } from '../brand';
 import { Icon } from '../components/bits';
 import type { DeckShow, SlideId } from '../../../game/show';
@@ -818,6 +819,50 @@ function Outlook({ v, gauge }: { v: OutlookSlide; gauge?: boolean }) {
 }
 
 /** An activist or a bid, as a page for the holders. */
+const DealTable = ({ title, rows, sum, testid }: { title: string; rows: DealLine[]; sum?: { label: string; text: string; tone: string }; testid: string }) => (
+  <section className="deal-part">
+    <h2>{title}</h2>
+    <table className="tidy" data-testid={testid}>
+      <tbody>
+        {rows.map((r) => (
+          <tr key={r.id} data-id={r.id} data-value={r.value}>
+            <td>{r.label}{r.note ? <small>{r.note}</small> : null}</td>
+            <td className={r.tone}><b>{r.text}</b></td>
+          </tr>
+        ))}
+        {sum ? <tr className="sum-row"><td>{sum.label}</td><td className={sum.tone}><b>{sum.text}</b></td></tr> : null}
+      </tbody>
+    </table>
+  </section>
+);
+
+/** What a deal gave up or added, where the cash went, and what it does to a year's EPS. */
+export function DealPage({ v }: { v: DealSlideData }) {
+  return (
+    <>
+      <h1>{v.title}</h1>
+      <div className="split">
+        <div>
+          <table className="tidy" data-testid="deal-units">
+            <thead><tr><th>A year of</th><th>Sales</th><th>EPS</th></tr></thead>
+            <tbody>
+              {v.deals.map((d) => <tr key={d.id} data-id={d.id}><td>{d.name}<small>{d.what}</small></td><td>{d.sales}</td><td className={d.tone}><b>{d.eps}</b></td></tr>)}
+            </tbody>
+          </table>
+          {v.cash.length ? <DealTable title={v.uses.length ? 'Cash it brought in' : 'How it was paid'} rows={v.cash} testid="deal-cash" /> : null}
+          {v.uses.length ? <DealTable title="What we did with it" rows={v.uses} testid="deal-uses" /> : null}
+        </div>
+        <div>
+          <DealTable title="What it does to EPS, a year" rows={v.eps} sum={{ label: 'In all', text: v.net.text, tone: v.net.tone }} testid="deal-eps" />
+          {v.special.length ? <DealTable title="Not in adjusted EPS" rows={v.special} testid="deal-special" /> : null}
+        </div>
+      </div>
+      {v.reported ? <p className="reported" data-testid="reported-line">{v.reported}</p> : null}
+      <p className="reported">{v.note}</p>
+    </>
+  );
+}
+
 function CampaignPage({ v }: { v: CampaignSlide }) {
   return (
     <>
@@ -893,6 +938,7 @@ const plainSlides = (d: DeckData, brand: Brand): Slide[] => [
   ...(d.news.length ? [{ id: 'news', label: 'New ventures', body: <News news={d.news} /> }] : []),
   { id: 'highlights', label: 'Highlights', body: <HighlightsSlide h={d.highlights} report={brand.report} /> },
   { id: 'sales', label: 'Sales', body: <SalesBridge v={d.sales} /> },
+  ...(d.deal ? [{ id: 'deal', label: 'The deal', body: <DealPage v={d.deal} /> }] : []),
   ...(d.earnings ? [{ id: 'earnings', label: 'Margin and EPS', body: <EarningsBridge v={d.earnings} /> }] : []),
   ...d.units.map((u) => ({ id: u.id, label: u.name, body: <BusinessSlide u={u} /> })),
   { id: 'cash', label: 'Cash', body: <Cash v={d.cash} report={brand.report} /> },
@@ -920,6 +966,7 @@ function livelySlides(d: DeckData, show: DeckShow, brand: Brand): Slide[] {
     strategy: () => ({ label: 'Main strategy', body: <Strategy v={show.strategy!} /> }),
     cash: () => ({ label: 'Cash', body: <Cash v={d.cash} report="industrial" /> }),
     campaign: () => ({ label: d.campaign!.who, body: <CampaignPage v={d.campaign!} /> }),
+    deal: () => ({ label: 'The deal', body: <DealPage v={d.deal!} /> }),
     outlook: () => ({ label: 'The year', body: <Outlook v={d.outlook} gauge /> }),
   };
   return show.order.map((id) => ({ id, ...all[id]() }));

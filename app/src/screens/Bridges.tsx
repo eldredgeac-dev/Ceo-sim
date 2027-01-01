@@ -1,3 +1,4 @@
+import { reportedLine } from '../../../game/restated';
 import { useMemo, useState } from 'react';
 import type { Session } from '../../../game/session';
 import { PERIODS, epsView, gaapView, revenueView, type BridgePeriod } from '../../../game/bridges';
@@ -71,6 +72,7 @@ export function GrowthPanels({ session, period, onPeriod }: { session: Session; 
         <p className="small" data-testid="sales-story">
           {rev.story}
         </p>
+        {period === 'year' && reportedLine(s, s.records.length - 5) ? <p className="small muted" data-testid="reported-line">{reportedLine(s, s.records.length - 5)}</p> : null}
         <Waterfall big testid="driver-bridge" bridge={rev.byDriver} level={mil} delta={milDelta} />
         <h3 className="growth-sub">By business</h3>
         <Waterfall big testid="unit-bridge" bridge={rev.byUnit} level={mil} delta={milDelta} />

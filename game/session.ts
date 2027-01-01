@@ -59,7 +59,7 @@ import { dealShift, guideNow, judgeGuide, sayGuide, type GuideResult, type YearG
 import { delegate, metricValues, quarterForecasts, type QuarterForecast } from './forecasts';
 import { addPressure, mainUnit, newRivals, peerSurprise, peerTsr, performanceOf, reactToPrices, rivalInitiatives, rivalUnitRevenue, stepRivals, type RivalMove, type RivalState } from './rivals';
 
-export const SAVE_VERSION = 21;
+export const SAVE_VERSION = 22;
 /** The oldest save format whose tenure review still opens. */
 const OLDEST_REVIEW = 8;
 export { TENURE_QUARTERS, lengthOf };

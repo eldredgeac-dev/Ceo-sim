@@ -287,6 +287,7 @@ export function Trends({ h, show }: { h: Highlights; show: DeckShow }) {
           </div>
         ))}
       </div>
+      {h.reported ? <p className="reported" data-testid="reported-line">{h.reported}</p> : null}
     </>
   );
 }
@@ -389,6 +390,7 @@ export function SalesMix({ v, show }: { v: SalesSlide; show: DeckShow }) {
           </div>
         </div>
       </div>
+      {v.reported ? <p className="reported" data-testid="reported-line">{v.reported}</p> : null}
     </>
   );
 }

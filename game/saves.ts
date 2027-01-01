@@ -3,7 +3,10 @@
  * brought up to date where that is possible, tried for one quarter, and otherwise refused with a reason, never dropped.
  * Pure: where saves are kept is app/src/storage.ts.
  */
+import { applyChange, ebitdaOf, restatePoint, restateTrailing } from '../engine/restate';
+import type { PortfolioChange } from '../engine/types';
 import { BENCH_ID, inheritedBench } from './bench';
+import { CUT_SHARE, IPO_SHARE, STRANDED } from './exits';
 import { quarterLabel } from './format';
 import { withShareHistory } from './investors';
 import type { Leader } from './leaders';
@@ -59,6 +62,66 @@ function withSkills(seed: number, e: OldLeader): void {
   delete e.ratings;
 }
 
+/**
+ * Version 21 didn't write down what each deal and exit did to a quarter, only what the last year came to with them. Work it out
+ * again from the log, so past quarters can be restated. Where the save knows the answer (the last year's EPS), it is kept to the cent.
+ */
+function rebuildChanges(s: Session): void {
+  const { config } = s.state;
+  const unitAt = (q: number, id: string) => (q >= 0 ? s.records[q]?.point : s.before.at(q))?.units.find((u) => u.id === id);
+  const priceBefore = (q: number) => (q > 0 ? s.records[q - 1]!.price : s.state.initialPrice);
+  const changes: PortfolioChange[] = [];
+  for (const h of s.history) {
+    const [q, r] = [h.quarter, s.records[h.quarter]];
+    if (!r) continue;
+    for (const d of s.deals.filter((x) => x.whole && x.quarter === q)) {
+      const u = unitAt(q - 1, d.unitId);
+      if (!u || u.revenue <= 0) continue;
+      const [revenue, w, p] = [d.revenue / 4, d.whole!, h.dealPick ?? { cash: 1, stock: 0, earnout: 0 }];
+      const ebitda = (w.ebitda / 4) + config.corporateCostRatio * revenue;
+      const [cash, debt] = [d.price * p.cash, d.price * Math.max(0, 1 - p.cash - p.stock - p.earnout)];
+      changes.push({
+        quarter: q, kind: 'buy', unitId: d.unitId, name: w.name, corporate: config.corporateCostRatio,
+        lines: { revenue, volume: revenue / u.price, price: u.price, gross: ebitda + (((u.gross ?? u.ebitda) - u.ebitda) / u.revenue) * revenue, rd: ((u.rd ?? 0) / u.revenue) * revenue, ebitda, ebit: ebitda - ((u.ebitda - u.ebit) / u.revenue) * revenue },
+        interest: (debt * 0.055 + cash * 0.03) / 4, shares: (d.price * p.stock) / (0.95 * priceBefore(q)), sales: 0, eps: 0, cash: -cash, tax: 0, debt,
+      });
+    }
+    const out = Object.entries(h.exits ?? {});
+    for (const [id, x] of out) {
+      const u = unitAt(q - 1, id);
+      if (!u || u.revenue <= 0) continue;
+      const only = out.filter(([, y]) => y.route === x.route).length;
+      const cash = x.route === 'sell' ? (r.cashFlow.divestitures ?? 0) / only : x.route === 'ipo' ? (r.cashFlow.minorityIssued ?? 0) / only : 0;
+      const gain = x.route === 'sell' ? (r.income.gain ?? 0) / only : 0;
+      const name = config.units.find((y) => y.id === id)!.name;
+      const base = { quarter: q, unitId: id, name, route: x.route, interest: -(cash * 0.03) / 4, shares: 0, sales: 0, eps: 0, cash, tax: gain * config.taxRate, debt: 0 };
+      if (x.route === 'ipo') changes.push({ ...base, kind: 'list', corporate: 0, share: IPO_SHARE });
+      else changes.push({ ...base, kind: 'leave', corporate: config.corporateCostRatio, stranded: STRANDED * 4 * u.revenue * (x.cut ? 1 - CUT_SHARE : 1), acquired: s.state.units.find((y) => y.id === id)!.acquired ?? 0, ...(x.route === 'sell' ? { gain } : {}) });
+    }
+  }
+  if (!changes.length) return;
+  const last = s.quarter - 1;
+  const { trailing } = s.state;
+  const point = (q: number) => trailing[trailing.length - 1 - (last - q)];
+  // The newest first: each one is then the only unknown in the quarter before it.
+  for (const c of [...changes].reverse()) {
+    const t = point(c.quarter - 1);
+    if (!t?.pf) continue;
+    const now = restatePoint(t.point, c.quarter - 1, changes);
+    c.interest += ((now.adjustedEps - t.adjEps - t.pf.eps) * now.shares) / (1 - now.taxRate);
+  }
+  changes.forEach((c, i) => {
+    const raw = c.quarter > 0 ? s.records[c.quarter - 1]!.point : s.before.at(-1)!;
+    const was = restatePoint(raw, c.quarter - 1, changes.slice(0, i));
+    const now = applyChange(was, c);
+    c.sales = now.revenue - was.revenue;
+    c.eps = now.adjustedEps - was.adjustedEps;
+  });
+  s.state.changes = changes;
+  const before = trailing.map((t) => (t.pf ? { ...t, pf: { ...t.pf, ebitda: t.adjEbitda - ebitdaOf(t.point) } } : t));
+  s.state.trailing = restateTrailing(before, changes, last);
+}
+
 /** Steps from one save format to the next, for games still being played. */
 const UPGRADES: Record<number, (s: Session) => void> = {
   20: (s) => {
@@ -71,6 +134,7 @@ const UPGRADES: Record<number, (s: Session) => void> = {
     if (Object.values(s.teamOrders.gp ?? {}).some((id) => !id.startsWith(BENCH_ID))) delete s.teamOrders.gp;
     s.teamOrders.hire = {};
   },
+  21: rebuildChanges,
 };
 
 /** Play one quarter of a copy: a save that can't do that can't be continued. */

@@ -1,4 +1,4 @@
-import { kpisSoFar } from '../../../game/restated';
+import { kpisSoFar, reportedLine } from '../../../game/restated';
 import { useMemo } from 'react';
 import type { Session } from '../../../game/session';
 
@@ -90,6 +90,7 @@ export function BusinessResults({ session, onBack }: { session: Session; onBack:
           {v.story}
         </p>
         <Numbers rows={v.rows} head="This quarter" first="vs last year" testid="business-now" />
+        {reportedLine(session, session.records.length - 5) ? <p className="small muted" data-testid="reported-line">{reportedLine(session, session.records.length - 5)}</p> : null}
         <Numbers rows={v.next} head="What comes next" first={v.sinceFirst ? 'vs first qtr' : 'vs last year'} testid="business-next-up" />
         <p className="small muted">
           “Your effect” is today’s number less what it would be if you had made no choices: the same game, replayed on the default plan.
