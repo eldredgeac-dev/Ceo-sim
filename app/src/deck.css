@@ -1363,6 +1363,10 @@
   line-height: 1.3;
   color: var(--muted);
 }
+/* The overlap's explanation runs under the whole row, and shows folded too. */
+.earn-row .earn-wide {
+  grid-column: 1 / -1;
+}
 .slide h2.earn-group {
   margin: 0;
   padding: 9px 0 5px;

@@ -187,7 +187,8 @@ date. Each choice has its own bar.
 - **Luck (not you):** the gap between that and the same plan with its luck (demand, costs, execution, rare events).
 - **Where your choices overlap:** a bar is the effect of taking back one choice, and choices change each other. Two cost
   cuts can't save the same dollar twice, and a price rise earns more on more volume. This bar is that difference, so
-  nothing is hidden or spread around.
+  nothing is hidden or spread around. On the earnings slide this line names the part of EPS where the overlap is biggest
+  and the two or three choices that move that part most. Pairs of choices aren't measured, so it gives no amount for them.
 - The bars add up exactly to the change, unrounded and in the cents shown. Past 8 choices, the smallest fold into one bar
   that opens to a list.
 - **Tap a bar** for how it got there: revenue (volume, price), then EPS from volume, price, gross margin, SG&A, R&D and

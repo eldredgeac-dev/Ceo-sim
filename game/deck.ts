@@ -2,7 +2,7 @@
  * The quarter's results as slides (docs/PLAYTEST.md, "earnings slides"). What each slide says, with numbers rounded so that what
  * you read adds up. The slides are drawn in app/src/screens/Deck.tsx.
  */
-import { operatingProfit } from '../engine/bridge';
+import { operatingProfit, type EpsBarId } from '../engine/bridge';
 import type { PeriodPoint } from '../engine/types';
 import { sourcesAndUses, type FlowId } from './allocation';
 import { GOAL_LABEL, goalRows, goalText } from './board';
@@ -11,7 +11,7 @@ import { bridgeEnds, epsView, revenueView, roundToSum } from './bridges';
 import { dollars, epsDelta, money, moneyDelta, multiple, pct, pctDelta, ptsDelta, quarterShort, quarterTag } from './format';
 import { grossCauses, marginCauses, type MarginCause } from './margins';
 import { lastYear, marketDef, type MarketId } from './markets';
-import { dollarsOf, type Effect } from './ledger';
+import { dollarsOf, epsOf, partOf, PARTS, type Effect } from './ledger';
 import { shortNameOf, type CampCard } from './campaign';
 import { askText } from './campaigncards';
 import { marginGap, stockGap } from './exposure';
@@ -406,6 +406,8 @@ export interface EarningsSlide {
 }
 const EARN_SHOWN = 4;
 const OVERLAP = 'Where your choices overlap';
+/** The parts of EPS, as the overlap line says them. */
+const PART_WORDS: Record<EpsBarId, string> = { volume: 'sales volume', acquisitions: 'profit from businesses you bought', price: 'pricing', grossMargin: 'the cost of making things', sga: 'overhead', rd: 'R&D spending', interest: 'interest', tax: 'tax', shares: 'the share count', oneTime: 'one-off costs' };
 
 /** Adjusted EPS and operating margin against last year, split by what you chose and what you didn't. Both columns add up. */
 export function earningsSlide(s: Session): EarningsSlide | null {
@@ -427,21 +429,39 @@ export function earningsSlide(s: Session): EarningsSlide | null {
   const home = rows.findIndex((r) => r.kind === 'smaller');
   const raw = rows.map((r, i) => pts(r.effect) + (i === home ? missing : 0));
   const shown = roundToSum(raw, m[1] - m[0], 0.001);
-  const row = (r: ChoiceRow, mg: number): EarnRow => {
+  const named = (r: { id: string; label: string }): { text: string; note?: string } => {
     const item = s.ledger!.items.find((i) => i.id === r.id);
     const raw = r.label.replace('?: ', ': ');
     const [head, tail] = raw.split(/: (.*)/s) as [string, string?];
     // "Plant automation: Industrial" is where it runs, and "Consumer: Fix posture" how a group is run: neither is a pick between options.
-    const t = item?.kind === 'initiative' && tail ? { text: `${head} in ${tail}` } : item?.kind === 'bu' && tail ? { text: `${head} on “${tail.replace(' posture', '')}”` } : titled(raw);
+    return item?.kind === 'initiative' && tail ? { text: `${head} in ${tail}` } : item?.kind === 'bu' && tail ? { text: `${head} on “${tail.replace(' posture', '')}”` } : titled(raw);
+  };
+  // Where the overlap is biggest, and the two or three choices that move that part of EPS the most. The ledger doesn't
+  // measure pairs of choices, so this says what they both change, not how much of the overlap is theirs.
+  const overlapNote = (value: number): string => {
+    const sum = value > 0 ? 'Together they did more than each would alone.' : value < 0 ? 'Together they did less: the same gain counts only once.' : '';
+    const o = all.find((p) => p.kind === 'overlap')!.effect;
+    const dir = Math.sign(value || epsOf(o));
+    const part = [...PARTS].sort((a, b) => dir * (partOf(o, b) - partOf(o, a)))[0]!;
+    const size = (p: { effect: Effect }) => Math.abs(partOf(p.effect, part));
+    const by = all.filter((p) => p.kind === 'choice').sort((a, b) => size(b) - size(a));
+    const top = by.slice(0, 3).filter((p, i) => size(p) > 1e-6 && size(p) >= (i < 2 ? 0.1 : 0.5) * size(by[0]!));
+    if (top.length < 2) return sum;
+    const text = top.map((p) => named(p).text);
+    const names = top.map((p, i) => `${/“/.test(text[i]!) ? text[i] : `“${text[i]}”`}${text.filter((x) => x === text[i]).length > 1 ? ` (${quarterTag(p.quarter ?? 0)})` : ''}`);
+    return `${sum ? `${sum} ` : ''}Biggest in ${PART_WORDS[part]}, moved most by ${names.slice(0, -1).join(', ')} and ${names.at(-1)}.`;
+  };
+  const row = (r: ChoiceRow, mg: number): EarnRow => {
+    const t = named(r);
     const base = { id: r.id, kind: r.kind, eps: r.value, margin: mg };
-    if (r.kind === 'choice') return { ...base, tag: r.by ? `${r.by}’s call` : 'Your call', label: t.text, ...('note' in t && t.note ? { note: r.by ? t.note.replace('You chose: ', 'Chose: ') : t.note } : {}) };
+    if (r.kind === 'choice') return { ...base, tag: r.by ? `${r.by}’s call` : 'Your call', label: t.text, ...(t.note ? { note: r.by ? t.note.replace('You chose: ', 'Chose: ') : t.note } : {}) };
     if (r.kind === 'market') return { ...base, tag: 'Not you', label: 'Your markets and the economy' };
     if (r.kind === 'luck') return { ...base, tag: 'Not you', label: 'Luck in orders and costs' };
-    if (r.kind === 'overlap') return { ...base, tag: 'Your calls', label: OVERLAP, note: r.value > 0 ? 'Together they did more than each would alone.' : 'Two choices can win the same gain. It counts once.' };
+    if (r.kind === 'overlap') return { ...base, tag: 'Your calls', label: OVERLAP, note: overlapNote(r.value) };
     const inside = r.inside ?? [];
     const im = roundToSum([...inside.map((x) => pts(x.effect)), missing], mg, 0.001);
     const seen = inside.map((x, i) => row(x, im[i]!)).filter((x) => x.eps || Math.abs(x.margin) > 1e-6);
-    return { ...base, tag: 'Your calls', label: seen.length ? andMore(seen[0]!.label, seen.length, 'choice') : cap(r.label), inside: [...seen, ...(im.at(-1) ? [{ id: 'overlap', kind: 'overlap' as const, tag: 'Your calls', label: OVERLAP, eps: 0, margin: im.at(-1)! }] : [])] };
+    return { ...base, tag: 'Your calls', label: seen.length ? andMore(seen[0]!.label, seen.length, 'choice') : cap(r.label), inside: [...seen, ...(im.at(-1) ? [{ id: 'overlap', kind: 'overlap' as const, tag: 'Your calls', label: OVERLAP, note: overlapNote(0), eps: 0, margin: im.at(-1)! }] : [])] };
   };
   let out = rows.map((r, i) => row(r, shown[i]!));
   // A small overlap goes with the smaller choices. Only one as big as a choice gets a line.
