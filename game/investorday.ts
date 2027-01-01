@@ -6,6 +6,7 @@
  * The three levels are what companies like this one usually manage, not a forecast of yours: whether
  * your plan gets there is the CFO's read, and the reason to pick one measure over another.
  */
+import { open } from './size';
 import { restatedEps, ttmEbitda } from '../engine/metrics';
 import type { CompanyState, PeriodPoint, QuarterRecord } from '../engine/types';
 import { operatingProfit } from '../engine/bridge';
@@ -172,7 +173,7 @@ export const dayFrom = (s: Pick<Session, 'start'>) => s.start?.dayFrom ?? FIRST_
 /** Quarters you must have between two Investor Days, whoever you work for. */
 export const DAY_GAP = 8;
 /** Holding an Investor Day this quarter. */
-export const dayOpen = (s: Session) => s.phase === 'briefing' && isDayQuarter(s.quarter, dayFrom(s));
+export const dayOpen = (s: Session) => s.phase === 'briefing' && isDayQuarter(s.quarter, dayFrom(s)) && open(s, 'coverage');
 /** Midway through, the targets can be reset once. */
 export const resetFrom = (d: InvestorDay) => d.quarter + 4;
 export const resetUntil = (d: InvestorDay) => d.due - 4;

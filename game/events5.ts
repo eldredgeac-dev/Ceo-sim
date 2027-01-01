@@ -2,6 +2,7 @@
  * More situations, part two (build 2B): supply, regulation, deals and finance, and the cards that come back from the new ones.
  * The first half is events4.ts, and how they are written is situations.ts.
  */
+import { coarse } from './size';
 import { amt, late, rivalName, ua, unitName, unitShort } from './events';
 import { add, later, morale, shock, talent, toRival, type Fx } from './fx';
 import { money } from './format';
@@ -16,8 +17,8 @@ const charge = (fx: Fx, x: number) => add(fx, 'charge', amt(fx.s, x));
 const everyUnit = (fx: Fx, f: (id: string) => void) => fx.s.state.units.forEach((x) => (x.gone ? null : f(x.id)));
 /** What a small family business sells in a year, and what it costs, for a card about buying one ($M). */
 const SMALL_SHARE = 0.02;
-const smallSales = (s: Fx['s'], id?: string) => Math.max(5, Math.round((SMALL_SHARE * ua(s, id)) / 5) * 5);
-const smallPrice = (s: Fx['s'], id?: string) => Math.round((1.3 * smallSales(s, id)) / 5) * 5;
+const smallSales = (s: Fx['s'], id?: string) => coarse(SMALL_SHARE * ua(s, id), s.state);
+const smallPrice = (s: Fx['s'], id?: string) => coarse(1.3 * smallSales(s, id), s.state, false);
 
 const SITUATIONS: Record<string, Situation> = {
   // ---------------------------------------------------------------- supply

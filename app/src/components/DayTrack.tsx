@@ -1,8 +1,9 @@
+import { STEPS, open } from '../../../game/size';
 import { useMemo } from 'react';
 import type { Session } from '../../../game/session';
 import { DAY, LEVEL_LABEL, dayFrom, dayValue, goalText, nextDay, track, type DayResult } from '../../../game/investorday';
 import { lengthOf } from '../../../game/session';
-import { pct, quarterLabel, quarterTag } from '../../../game/format';
+import { money, pct, quarterLabel, quarterTag } from '../../../game/format';
 
 /** The Investor Day targets you are being held to: where each one is, and the CFO's odds. */
 export function DayTrack({ session, brief = false }: { session: Session; brief?: boolean }) {
@@ -54,7 +55,7 @@ export function DayPanel({ session }: { session: Session }) {
   return (
     <>
       <h2>Investor Day targets</h2>
-      {s.day.now ? <DayTrack session={s} /> : <p className="small muted">{next < lengthOf(s) ? `No targets yet. You hold an Investor Day in ${quarterLabel(next)} and tell the Street where the company will be in three years.` : 'No targets standing.'}</p>}
+      {s.day.now ? <DayTrack session={s} /> : <p className="small muted">{!open(s, 'coverage') ? `The Street doesn’t ask a company this small for three-year targets. That starts at ${money(STEPS[1]!.at)} in sales.` : next < lengthOf(s) ? `No targets yet. You hold an Investor Day in ${quarterLabel(next)} and tell the Street where the company will be in three years.` : 'No targets standing.'}</p>}
       {s.day.results.length ? (
         <div className="panel day-track" data-testid="day-results">
           {s.day.results.map((r) => (

@@ -3,6 +3,7 @@
  * the quarter it is due, either as a card with its own choices or as a headline that changes this
  * quarter (or just reports that a risk passed). Every one names the decision that caused it.
  */
+import { coarse } from './size';
 import { industrialCompany as COMPANY } from '../data/industrial';
 import type { CardView } from './cards';
 import { MORE_CONSEQUENCES, MORE_EVENTS } from './events2';
@@ -31,7 +32,7 @@ export interface ConsequenceDef {
 }
 
 const totalRevenue = (s: Session) => s.state.units.reduce((a, u) => a + 4 * u.quarterlyRevenue, 0);
-const amt = (s: Session, base: number) => Math.max(5, Math.round((base * totalRevenue(s)) / 10000 / 5) * 5);
+const amt = (s: Session, base: number) => coarse((base * totalRevenue(s)) / 10000, s.state);
 const ua = (s: Session, id?: string) => 4 * (s.state.units.find((u) => u.id === id)?.quarterlyRevenue ?? 0);
 const rival = (id?: string) => (id ? rivalSpec(id).short : 'A rival');
 const u = (id?: string) => unitShort(id);

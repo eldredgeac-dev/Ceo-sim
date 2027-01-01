@@ -1,5 +1,5 @@
 import type { BusinessUnitConfig, BusinessUnitState, CompanyState, DealOrder, DecisionExtras, EngineParams, ExitOrder, InterestBill, LaunchOrder, PortfolioChange, SplitOrder } from './types';
-import { creditSpread } from './accounting';
+import { creditSpread, sizeSpread } from './accounting';
 import { clamp, netDebtToEbitda, ttmEbitda } from './metrics';
 import { applyChange, restatePoint, restateTrailing } from './restate';
 
@@ -48,7 +48,7 @@ export function quarterInterest(s: CompanyState, p: EngineParams): { expense: nu
   const fixed = bonds.reduce((a, b) => a + b.amount, 0);
   const coupons = bonds.reduce((a, b) => a + b.amount * b.rate, 0);
   const lev = netDebtToEbitda(s.balance.debt, s.balance.cash, ttmEbitda(s));
-  const loans = { amount: Math.max(0, s.balance.debt - fixed), rate: s.riskFreeRate + creditSpread(lev, p, s.regime) };
+  const loans = { amount: Math.max(0, s.balance.debt - fixed), rate: s.riskFreeRate + creditSpread(lev, p, s.regime) + sizeSpread(s) };
   const cash = { amount: s.balance.cash, rate: Math.max(0, s.riskFreeRate - p.cashYieldDiscount) };
   return {
     expense: (loans.amount * loans.rate + coupons) / 4,

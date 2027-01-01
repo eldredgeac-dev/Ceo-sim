@@ -2,6 +2,7 @@
  * Decision cards (design doc §3: at most 5 a quarter; M1 deals 3). Each card maps to an engine
  * lever. Standing orders change the autopilot's policy; one-offs change only this quarter.
  */
+import { mattersOpen } from './size';
 import { applyAngles } from './angles';
 import { campApply, campView } from './campaigncards';
 import { earlyWarning } from './surprises';
@@ -165,7 +166,7 @@ function rdBet(state: CompanyState): { bet: BusinessUnitConfig; funder: Business
 }
 
 /** Whether you inherit an R&D bet to decide on: always at the standard company, and at another when its R&D runs above the range. */
-const inheritsBet = (s: Session): boolean => !s.start || (!!s.start.origin && openingRd(s).total > RD_RANGE[1]);
+const inheritsBet = (s: Session): boolean => !s.start || (!!s.start.origin && s.start.state.units.length > 1 && openingRd(s).total > RD_RANGE[1]);
 
 /** The opening decision comes in your second quarter: the first already has the unit review and the annual plan. */
 export const OPENING_QUARTER = 1;
@@ -613,13 +614,17 @@ export function drawCards(s: Session, due: CardState[] = []): CardState[] {
   const opening: CardState = { id: `${OPENING_QUARTER}-rdOpening`, kind: 'rdOpening', choice: null };
   const cards: CardState[] = s.quarter === 0 ? [] : s.quarter === OPENING_QUARTER && inheritsBet(s) ? [opening] : bondsDue > 0 ? [{ id: `${s.quarter}-refinance`, kind: 'refinance', choice: null, amount: bondsDue }] : core[0]?.fresh ? [core[0].c] : [];
 
+  // A small company has one matter a quarter: what came due, else a lever and a situation in turn.
+  const room = s.quarter === 0 ? 1 : mattersOpen(s);
+  if (room === 1 && cards.length && !['refinance', 'rdOpening'].includes(cards[0]!.kind) && (due.length || s.quarter % 2 === 0)) cards.length = 0;
+
   // The situation: a consequence that came due first, then a rival after one of your leaders, else a weighted draw under the caps.
-  const slots0 = s.quarter === 0 ? 1 : CARDS_PER_QUARTER - cards.length;
+  const slots0 = room - cards.length;
   const events = due.slice(0, slots0);
   // Someone with bad news gets in before a routine lever does.
   const warning = earlyWarning(s);
   if (warning && events.length >= slots0 && cards.length && isCore(cards[0]!.kind) && !['refinance', 'rdOpening'].includes(cards[0]!.kind)) cards.length = 0;
-  const slots = s.quarter === 0 ? 1 : CARDS_PER_QUARTER - cards.length;
+  const slots = room - cards.length;
   if (warning && events.length < slots) events.push(warning);
   const luck = new Rng(hash(`${s.seed}|raid|${s.quarter}`));
   luck.next();

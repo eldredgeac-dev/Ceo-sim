@@ -6,7 +6,9 @@
 import type { GoalId } from '../game/board';
 
 export type GroupRole = 'engine' | 'cow' | 'turnaround' | 'core';
-export type StoryId = 'fallenStar' | 'bigDeal' | 'sleepy' | 'thinMargins' | 'twoSpeeds' | 'founder' | 'cutToBone' | 'perfection';
+export type StoryId = 'fallenStar' | 'bigDeal' | 'sleepy' | 'thinMargins' | 'twoSpeeds' | 'founder' | 'cutToBone' | 'perfection' | SmallStoryId;
+/** The stories only a small company can have. */
+export type SmallStoryId = 'bigFish' | 'onePlant' | 'spunOff' | 'familyFirm';
 type Range = readonly [number, number];
 
 /** The groups that fit a sentence, by short name. */
@@ -24,6 +26,9 @@ export interface Cast {
   morale: string;
   pe: string;
   leaders: string;
+  /** The big customer of a small company, and its share of sales. */
+  customer: string;
+  customerShare: string;
 }
 
 export interface Story {
@@ -250,3 +255,95 @@ export const ROLES: Record<GroupRole, { growth: Range; margin: Range; rd: Range;
   turnaround: { growth: [-0.014, 0.02], margin: [0.09, 0.145], rd: [0.02, 0.04], weight: [0.6, 1.3] },
   core: { growth: [0.016, 0.034], margin: [0.185, 0.225], rd: [0.025, 0.045], weight: [0.8, 1.6] },
 };
+
+/** Small companies: one or two businesses, and a customer that could sink them (design doc §4.4). */
+export const SMALL_STORIES: Story[] = [
+  {
+    id: 'bigFish',
+    name: 'One customer pays the bills',
+    tale: (c) => `${c.customer} placed its first order here years ago and never stopped. The office has its logo on the wall. So far nobody has asked what happens if it leaves.`,
+    problem: (c) => `${c.customer} brings in ${c.customerShare} of your sales, and its contract comes up every year.`,
+    roles: [['core'], ['cow'], ['cow', 'engine'], ['core', 'core']],
+    debt: [0.6, 1.4],
+    cash: [0.06, 0.09],
+    trust: [0.5, 0.6],
+    hype: [-0.08, 0],
+    morale: [60, 67],
+    talent: [-0.02, 0.01],
+    health: [0.95, 1],
+    leaders: [-10, -4],
+    margin: 0.005,
+    pipeline: 0.9,
+    fades: 0.5,
+    fixable: 0.5,
+    focus: 'sales',
+    money: 'cash',
+    board: 'We sleep badly, and you can guess why. Find us more customers.',
+  },
+  {
+    id: 'onePlant',
+    name: 'One good idea',
+    tale: (c) => `Two engineers, one patent and a rented building. ${c.fast} grew faster than anyone planned. The second good idea still hasn’t come.`,
+    problem: (c) => `Everything rides on one business. At ${c.pe} times earnings, the Street expects it to keep growing.`,
+    roles: [['engine']],
+    debt: [0.3, 1],
+    cash: [0.08, 0.13],
+    trust: [0.52, 0.64],
+    hype: [0.05, 0.14],
+    morale: [68, 75],
+    talent: [0.01, 0.04],
+    health: [0.97, 1],
+    leaders: [-9, -3],
+    margin: -0.01,
+    pipeline: 1,
+    fades: 0.55,
+    fixable: 0.5,
+    focus: 'sales',
+    money: 'cash',
+    board: 'This has been a good ride. What is the next one?',
+  },
+  {
+    id: 'spunOff',
+    name: 'Out on your own',
+    tale: () => 'A big company spun you off last year, to tidy up its slides. It kept the cash and the good software. You got the debt and a farewell cake.',
+    problem: (c) => `You owe ${c.debt} times EBITDA, and banks charge small companies more.`,
+    roles: [['core'], ['cow', 'turnaround'], ['core', 'cow'], ['cow']],
+    debt: [2, 2.6],
+    cash: [0.05, 0.07],
+    trust: [0.48, 0.58],
+    hype: [-0.12, -0.04],
+    morale: [54, 61],
+    talent: [-0.02, 0.01],
+    health: [0.94, 1],
+    leaders: [-9, -3],
+    margin: 0.01,
+    pipeline: 0.85,
+    fades: 0.4,
+    fixable: 0.6,
+    focus: 'debt',
+    money: 'debt',
+    board: 'Our old parent left us its bills. Don’t add to them.',
+  },
+  {
+    id: 'familyFirm',
+    name: 'The family sold its shares',
+    tale: () => 'Three generations ran it from the same desk. The fourth wanted to live in Portugal, so the shares went public. You are the first boss without the family name.',
+    problem: (c) => `Nobody has pushed it for years. It keeps ${c.margin} of its sales as operating profit, and the big rivals set the prices.`,
+    roles: [['turnaround', 'core'], ['core', 'cow'], ['turnaround', 'engine'], ['turnaround']],
+    debt: [0, 0.7],
+    cash: [0.09, 0.14],
+    trust: [0.52, 0.62],
+    hype: [-0.08, 0.02],
+    morale: [63, 70],
+    talent: [-0.01, 0.02],
+    health: [0.93, 0.99],
+    leaders: [-12, -6],
+    margin: -0.005,
+    pipeline: 0.85,
+    fades: 0.4,
+    fixable: 0.7,
+    focus: 'margin',
+    money: 'cash',
+    board: 'The family never looked at the margins. We will, every quarter.',
+  },
+];

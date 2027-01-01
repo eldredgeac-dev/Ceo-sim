@@ -47,6 +47,8 @@ export const ODDS = {
   most: 0.35,
   /** The share of campaigns that are bids for the whole company. */
   bids: 0.3,
+  /** Odds a quarter of a bid for a company the funds still overlook: big companies buy small ones. */
+  small: 0.025,
 };
 
 /** Where the exposure meter turns: under `some` is Low, from `high` is High. */

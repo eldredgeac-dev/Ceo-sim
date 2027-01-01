@@ -7,6 +7,9 @@ export function money(m: number): string {
   return `${sign}$${Math.round(a)}M`;
 }
 
+/** At a small company, a few hundred thousand is money: "$0.4M", where `money` would say $0M. */
+export const smallMoney = (m: number): string => (m >= 0.05 && m < 0.95 ? `$${m.toFixed(1)}M` : money(m));
+
 /** Someone's pay, to a tenth of a million: "$3.4M". */
 export const salary = (m: number): string => (Math.abs(m) >= 20 ? money(m) : `$${m.toFixed(1)}M`);
 

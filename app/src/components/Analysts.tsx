@@ -60,7 +60,7 @@ export function Analysts({ session: s }: { session: Session }) {
             </div>
           );
         })}
-        <p className="small muted">All {FIRMS.length} work from your reported numbers. Their ratings don’t move your stock.</p>
+        <p className="small muted">{calls.length < FIRMS.length ? `Only ${calls.length === 3 ? 'three' : 'five'} firms cover a company your size. They` : `All ${FIRMS.length}`} work from your reported numbers. Their ratings don’t move your stock.</p>
       </div>
     </>
   );

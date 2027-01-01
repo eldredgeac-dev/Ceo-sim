@@ -306,6 +306,33 @@ Alex: "The company always starts the same, so I always make the same choices." E
 
 Not built: skills that carry over (§8), other sectors, startups and private equity, negotiating pay.
 
+### 4.4 Small, mid-size and large (as built, build 4C)
+
+The job on offer has a size. **Large** is the company of §4.1, unchanged. Old saves and the standard game count as large.
+
+| | Small | Mid-size | Large |
+|---|---|---|---|
+| Sales | $350M to $1.2B | $2B to $3.7B | $6B and up |
+| Business units | 1 or 2 | 3 | 3 |
+| Rivals, in sales | about 1.1, 2.5 and 6 times yours | 0.9, 1.5 and 3 times | about your size |
+| Stories | one big customer, one plant, spun off, the family sold | the eight of §4.1 | the eight of §4.1 |
+
+- **Small plays differently.** One matter a quarter instead of two, two programs at once, three analysts, bank loans only (up to 1.8 points dearer),
+  lower pay, a thin team with one seat empty, and bids for the whole company now and then. No activists.
+- **One big customer** (`game/customer.ts`) buys a fifth or more of the main unit. Every third quarter of a year its contract comes up:
+  it buys more, stays, stays at a lower price, or leaves and takes most of its sales over the next year. The odds are on screen and follow
+  the unit's posture, its president and its health, and the unit review shows them for the posture you press. It adds no decision. Once it is under 6% of company sales it stops mattering.
+- **Growth opens things** (`STEPS` in `game/size.ts`): bonds at $1B; five analysts, Investor Days, market bets, a third program and a second
+  matter a quarter at $1.5B; big deals and new industries at $2B; activists at $3B; all eight analysts at $6B. The briefing announces each
+  step, the Company tab has the ladder, and what has opened never closes.
+- **The problem to solve is relying on one business.** Deepen it (Invest), build (ventures), buy (deals are bigger against your size than at a large company), or take a bid for the whole company.
+- **Scale.** Amounts in cards, programs, deals and the capital plan follow your sales (`grain`). Rivals squeeze a small company's margin harder,
+  less where the margin is already thin.
+- **Career score.** A small company's stock is easier to move, so up to 5 points a year come off its return, in the board's comparison too.
+  Each step you grow through adds 2 points, 10 at most. Selling pays no extra.
+- **Moving up.** A company more than three times your size calls only once your standing is 60 or better. If you're fired, the company nearest in size calls.
+- `bots/size-run.ts` plays whole careers from each size. Results are in BENCHMARKS.md.
+
 ## 5. Company structure: business units
 
 Each company has **2–4 business units (BUs)** at the start, e.g., a 3M-style conglomerate has Safety & Industrial / Transportation & Electronics / Consumer.

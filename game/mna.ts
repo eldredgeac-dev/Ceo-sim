@@ -5,8 +5,9 @@
  * payment apart. The savings then arrive over six quarters, as far as the team can carry the
  * integration (integration.ts), and a year after closing the price is tested against what you got.
  */
+import { grain, open } from './size';
 import { momentum, stockCurrency } from './stock';
-import { bondRate, loanRate } from '../engine/accounting';
+import { bondRate, loanRate, smallness } from '../engine/accounting';
 import { splitPrice } from '../engine/attribution';
 import { zeroShocks } from '../engine/macro';
 import { clamp, minOperatingCash, netDebt, ttmEbitda } from '../engine/metrics';
@@ -14,7 +15,7 @@ import { coreUnits, transact, unitMargin } from '../engine/portfolio';
 import { Rng } from '../engine/rng';
 import { playQuarter } from '../engine/sim';
 import type { DealOrder } from '../engine/types';
-import { creditRating, money, multiple, pct } from './format';
+import { creditRating, money, smallMoney, multiple, pct } from './format';
 import { add, dealCharge, later, morale, shock, type Fx } from './fx';
 import { hasTrait, normalOf, seat, uniformOf } from './execs';
 import { skillOf } from './forecasts';
@@ -34,6 +35,8 @@ export const SIZE_LABEL: Record<DealSize, string> = { tuckIn: 'Tuck-in', midSize
 /** A company for sale this quarter. */
 export interface Offer {
   quarter: number;
+  /** At a smaller company, amounts are rounded to this share of the usual step. */
+  fine?: number;
   size: DealSize;
   unitId: string;
   name: string;
@@ -174,7 +177,9 @@ const lasting = (revenue: number, margin: number) => revenue * (margin - PRESSUR
 
 /** The company for sale this quarter, if there is one. */
 export function offerFor(s: Session): Offer | undefined {
-  const size = dealCalendar(s.seed, lengthOf(s))[s.quarter];
+  const due = dealCalendar(s.seed, lengthOf(s))[s.quarter];
+  // Nobody brings a small company the biggest ones.
+  const size = due === 'transform' && !open(s, 'deals') ? 'midSize' : due;
   if (!size) return undefined;
   const rng = new Rng(s.seed * 15013 + s.quarter * 2741 + 29);
   rng.next();
@@ -184,7 +189,7 @@ export function offerFor(s: Session): Offer | undefined {
   const u = held.find((h) => (x -= h.quarterlyRevenue) <= 0) ?? held[0]!;
   const kin = kinOf(u.id);
   // One from an industry you don't know, now and then. Kept apart from the other draws, so those stay as they were.
-  const strange = size !== 'tuckIn' && uniformOf(`${s.seed}|elsewhere|${s.quarter}`) < ELSEWHERE_ODDS;
+  const strange = size !== 'tuckIn' && open(s, 'deals') && uniformOf(`${s.seed}|elsewhere|${s.quarter}`) < ELSEWHERE_ODDS;
   const big = strange ? (size === 'transform' ? NEW_LARGE : NEW_MID).filter((t) => !s.state.units.some((x) => x.id === t.unit.id)) : (size === 'transform' ? LARGE : MID).filter((t) => t.kin === kin);
   const list: Maker[] = size === 'tuckIn' ? SMALL[kin]! : big.map((t) => [t.name, t.makes]);
   const used = new Set([...s.deals.flatMap((d) => (d.whole ? [d.whole.name] : [])), ...s.history.flatMap((h) => (h.offer ? [h.offer.name] : []))]);
@@ -194,15 +199,18 @@ export function offerFor(s: Session): Offer | undefined {
   const t = size === 'tuckIn' ? undefined : big.find((x) => x.name === name)!;
   // How much faster it grows than the unit it would join.
   const ahead = t ? t.unit.matureGrowth - unitDef(kin)!.matureGrowth : 0;
-  const share = size === 'tuckIn' ? lerp(0.005, 0.017, rng.next()) : size === 'midSize' ? lerp(0.03, 0.12, rng.next()) : lerp(0.17, 0.32, rng.next());
+  // A shop down the road is a big step for a small company.
+  const reach = 1 + smallness(s.state) * (size === 'tuckIn' ? 2.5 : size === 'midSize' ? 0.9 : 0);
+  const share = reach * (size === 'tuckIn' ? lerp(0.005, 0.017, rng.next()) : size === 'midSize' ? lerp(0.03, 0.12, rng.next()) : lerp(0.17, 0.32, rng.next()));
   const far = t?.industry ? stepsTo(s.state, t.unit.id) : 0;
   const usual = t?.industry ? t.unit.grossMargin - t.unit.sgaRatio - t.unit.rdRatio - s.state.config.corporateCostRatio : unitMargin(s.state, u.id) - 0.015;
   const margin = round(clamp(usual + 0.03 * rng.normal(), 0.09, t?.industry ? 0.42 : 0.27), 0.005);
   const turns = t?.industry ? offerTurns(s, { unitId: u.id, own: t.unit.id, margin }) : unitTurns(s, u.id);
   const premium = clamp(0.36 + 0.15 * rng.normal(), 0.08, 0.75);
   const ebitda = (share * marketCap(s)) / (ALONE * turns * (1 + premium));
-  const step = size === 'tuckIn' ? 5 : 50;
-  const revenue = Math.max(20, round(ebitda / margin, step));
+  const fine = grain(s.state);
+  const step = (size === 'tuckIn' ? 5 : 50) * fine;
+  const revenue = Math.max(20 * fine, round(ebitda / margin, step));
   const earns = revenue * margin;
   const ask = Math.max(step, round(ALONE * turns * lasting(revenue, margin) * (1 + premium), step));
   // Costs that go away together: purchasing, plants, head office. As a share of its sales.
@@ -213,6 +221,7 @@ export function offerFor(s: Session): Offer | undefined {
   const hidden = buried ? ask * lerp(0.05, 0.2, rng.next()) : 0;
   return {
     quarter: s.quarter,
+    ...(fine < 1 ? { fine } : {}),
     size,
     unitId: u.id,
     name,
@@ -250,7 +259,7 @@ export interface Diligence {
   worth: Span;
 }
 
-const spanText = (x: Span) => (x[0] <= 0 ? `up to ${money(x[1])}` : money(x[0]) === money(x[1]) ? money(x[0]) : `${money(x[0])} to ${money(x[1])}`);
+const spanText = (x: Span) => (x[0] <= 0 ? `up to ${smallMoney(x[1])}` : smallMoney(x[0]) === smallMoney(x[1]) ? smallMoney(x[0]) : `${smallMoney(x[0])} to ${smallMoney(x[1])}`);
 export { spanText };
 
 /** The offer under a plan for it: kept apart it saves little, folded in it saves what the fit allows. */
@@ -271,7 +280,7 @@ export function diligence(s: Session, offer: Offer, own?: boolean): Diligence {
   const gc = seat(s, 'gc');
   const turns = offerTurns(s, o);
   const z = (m: string, id: string) => clamp(normalOf(`${s.seed}|deal|${o.quarter}|${id}|${m}`), -1.8, 1.8);
-  const step = o.size === 'tuckIn' ? 5 : 10;
+  const step = (o.size === 'tuckIn' ? 5 : 10) * (o.fine ?? 1);
   const lean = (hasTrait(cfo, 'empireBuilder') || hasTrait(cfo, 'visionary') ? 0.05 : 0) - (hasTrait(cfo, 'riskAverse') ? 0.05 : 0);
   // Nobody here has run one: every guess about a new industry is wider.
   const far = offerSteps(s, o);
@@ -283,7 +292,7 @@ export function diligence(s: Session, offer: Offer, own?: boolean): Diligence {
     return [lo, Math.max(lo + tick, round(c + half, tick))];
   };
   const alone = range(turns * (lasting(o.revenue, o.margin) + o.truth.gap) * (1 + lean), 0.02 + 0.2 * k, z('alone', cfo.id), step);
-  const savings = range(o.truth.synergy, 0.08 + 0.75 * k, z('savings', cfo.id), o.size === 'tuckIn' || (o.own && o.size === 'midSize') ? 1 : 5);
+  const savings = range(o.truth.synergy, 0.08 + 0.75 * k, z('savings', cfo.id), (o.size === 'tuckIn' || (o.own && o.size === 'midSize') ? 1 : 5) * (o.fine ?? 1));
   const savingsWorth: Span = [round(savings[0] * (turns - 1), step), round(savings[1] * (turns - 1), step)];
   const g = skillOf(gc);
   const sharp = clamp(1 - g, 0, 1);
@@ -303,7 +312,7 @@ export function overpayOdds(d: Diligence, price: number): number {
 
 // ------------------------------------------------------------------ price and payment
 
-export const priceOf = (o: Offer, bid: BidId) => round(o.ask * BIDS[bid].factor, o.size === 'tuckIn' ? 5 : 10);
+export const priceOf = (o: Offer, bid: BidId) => round(o.ask * BIDS[bid].factor, (o.size === 'tuckIn' ? 5 : 10) * (o.fine ?? 1));
 
 /** Odds the seller takes the bid. Waiting for part of the money makes them less keen. */
 export const bidOdds = (p: DealPick, o?: Pick<Offer, 'contested'>) => clamp(BIDS[p.bid].odds - 0.3 * p.earnout - (o?.contested ? CONTEST[p.bid] : 0), 0.05, 0.97);
@@ -370,8 +379,8 @@ export function cfoPick(s: Session, o: Offer, bid: BidId = 'ask'): DealPick {
   return fitPick(s, o, { bid, cash: Math.min(cash, 1 - stock), stock, earnout: 0 });
 }
 
-/** Loans for a tuck-in; a bond for anything bigger. */
-export const debtKind = (o: Offer): 'loan' | 'bond' => (o.size === 'tuckIn' ? 'loan' : 'bond');
+/** Loans for a tuck-in, and for everything at a company the bond market doesn't know; a bond for anything bigger. */
+export const debtKind = (s: Session, o: Offer): 'loan' | 'bond' => (o.size === 'tuckIn' || !open(s, 'bonds') ? 'loan' : 'bond');
 
 /** The deal as the books take it, without its delayed parts. */
 export function dealOrder(s: Session, o: Offer, p: DealPick): DealOrder {
@@ -382,14 +391,14 @@ export function dealOrder(s: Session, o: Offer, p: DealPick): DealOrder {
   // Kept apart, its own description already says how fast such a business grows.
   const usual = t ? t.unit.matureGrowth - unitDef(t.kin)!.matureGrowth : 0;
   const order: DealOrder = { unitId: t ? t.unit.id : o.unitId, name: o.name, ...(t ? { unit: withFate(t.unit, s.seed, t.industry ? offerSteps(s, o) : 0, s.quarter) } : {}), annualRevenue: o.revenue, margin: o.margin, growth: o.growth - usual, cash: price * p.cash, debt, stock, shares: stock / (s.state.street.price * (1 - stockDiscount(s))) };
-  if (debtKind(o) === 'bond' && debt > 0) order.bond = { rate: debtRate(s, o, order), quarters: 40 };
+  if (debtKind(s, o) === 'bond' && debt > 0) order.bond = { rate: debtRate(s, o, order), quarters: 40 };
   return order;
 }
 /** The rate on the new debt, on the company with the deal in it. */
 function debtRate(s: Session, o: Offer, order: DealOrder): number {
   const { bond: _bond, ...plain } = order;
   const after = transact(s.state, { deals: [plain] }, ENGINE).state;
-  return debtKind(o) === 'bond' ? bondRate(after, ENGINE) : loanRate(after, ENGINE);
+  return debtKind(s, o) === 'bond' ? bondRate(after, ENGINE) : loanRate(after, ENGINE);
 }
 
 /** How the announcement is taken, beyond the arithmetic (BENCHMARKS.md, "Deals"): holders like cash, and read stock as a sign you think it is dear. */
@@ -519,7 +528,7 @@ export function writeDown(s: Session, quarter: number): number {
   if (!d) return 0;
   const w = d.whole!;
   const excess = w.price - turnedOut(s, w, d.unitId);
-  return excess > WRITE_DOWN_LINE * w.price ? round(Math.min(excess, 0.7 * w.price, s.state.balance.goodwill), 5) : 0;
+  return excess > WRITE_DOWN_LINE * w.price ? round(Math.min(excess, 0.7 * w.price, s.state.balance.goodwill), 5 * grain(s.state)) : 0;
 }
 
 // ------------------------------------------------------------------ setting it

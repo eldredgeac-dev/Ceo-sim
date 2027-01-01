@@ -432,7 +432,7 @@ test('a ten-year career: the board renews you, and it ends in a score and a rés
   // ...and stays one tap away on the start screen until a new game starts.
   await page.getByTestId('play-again').click();
   await expect(page.getByTestId('start')).toHaveText('See the job on offer');
-  await expect(page.getByText('three business units')).toBeVisible();
+  await expect(page.getByText('small, mid-size or large')).toBeVisible();
   await noSideways(page);
   await page.getByTestId('last-review').click();
   await expect(page.getByTestId('career-score')).toHaveText(score);

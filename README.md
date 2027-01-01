@@ -96,6 +96,8 @@ game/     the playable session on top of the engine (no DOM)
   campaigncards.ts their decision each quarter, what it does, and how the team reads it (numbers in data/campaigns.ts)
   raids.ts         rivals' offers to your leaders, and how they end
   career.ts        contracts, job offers, being fired, taking over a rival, the career score
+  size.ts          small, mid-size and large: what each step of growth opens, and how amounts scale
+  customer.ts      the one big customer of a small company
   origins.ts       the company a career starts at, dealt from the seed, and what is fair to expect of it
   unitread.ts      what your leaders make of a unit's prospects, right or wrong
   length.ts        how many quarters a job runs

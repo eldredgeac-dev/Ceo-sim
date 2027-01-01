@@ -7,6 +7,8 @@
  * every replay and measure works in any job. The career only strings the jobs together: contracts, pay,
  * and one return that follows you from company to company.
  */
+import { STEPS, payScale, stepsAt, } from './size';
+import { smallness } from '../engine/accounting';
 import { BID } from '../data/campaigns';
 import { industrialCompany as COMPANY } from '../data/industrial';
 import { clamp, ttmAdjustedEps } from '../engine/metrics';
@@ -56,6 +58,8 @@ export interface Job {
   par?: number;
   end: JobEnd;
   /** Your best and worst decision there. */
+  /** At a company that started smaller: the steps of growth you took it past. */
+  climbed?: number;
   best?: { title: string; value: number };
   worst?: { title: string; value: number };
 }
@@ -115,6 +119,10 @@ const edgeOf = (you: number, peers: number, quarters: number) => {
 /** A sale's price over the last close, as far as it counts on your record: most of a bid's premium is what any seller would have got. */
 const premiumKept = (s: Session): number => (s.sold ? 1 + BID.credit * (s.sold.price / s.sold.close - 1) : 1);
 
+/** What comes off for the size of the company, points a year: fewer things go wrong at a small one, and one good call moves all of it. */
+const EASE = 5;
+const easeOf = (s: Session): number => (s.steps === undefined ? 0 : EASE * smallness({ ...s.state, config: { ...s.state.config, sized: 'small' }, units: [{ quarterlyRevenue: s.before.slice(-4).reduce((a, p) => a + p.revenue, 0) / 4 }] } as CompanyState) ** 2);
+
 /** The whole career as one investment: $1 that followed you from job to job, and $1 in the rivals. */
 export function careerReturn(s: Session): { you: number; peers: number; edge: number; quarters: number; allowed: number } {
   const jobs = s.career?.jobs ?? [];
@@ -122,7 +130,7 @@ export function careerReturn(s: Session): { you: number; peers: number; edge: nu
   const peers = jobs.reduce((a, j) => a * j.peers, 1) * theirs(s, 0);
   const quarters = (s.career?.before ?? 0) + s.quarter;
   // The head start or handicap of the company you began at comes off, spread over the whole career.
-  const here = 100 * parLeft(s.start?.origin, 0, s.quarter);
+  const here = 100 * parLeft(s.start?.origin, 0, s.quarter) + easeOf(s);
   const allowed = (jobs.reduce((a, j) => a + (j.par ?? 0) * j.quarters, 0) + here * Math.max(4, s.quarter)) / Math.max(4, quarters);
   return { you, peers, edge: edgeOf(you, peers, quarters) - allowed, quarters, allowed };
 }
@@ -201,6 +209,9 @@ export interface JobOffer {
 /** Nobody calls a CEO in their first two years, or in their last two. */
 const FIRST_CALL = 8;
 const LAST_CALL = 8;
+/** A company this many times the size of yours only calls a CEO with a name this good. */
+export const BIG_LEAP = 3;
+export const BIG_NAME = 60;
 
 /** Quarters left in the career once you are free to start: a new job begins with a new year, so losing yours mid-year means waiting for it. */
 const nextStart = (s: Session) => 4 * Math.ceil(s.quarter / 4);
@@ -221,13 +232,19 @@ export function jobOffers(s: Session): JobOffer[] {
   // The one doing worst needs someone most.
   const ranked = s.rivals.filter((r) => r.id !== s.sold?.buyer).sort((a, b) => worth(a) - worth(b));
   const roll = (key: string) => (hashOf(`${s.seed}|job|${s.quarter}|${key}`) % 10000) / 10000;
+  const mine = revenueOf(s.state);
+  const bigger = (r: RivalState) => revenueOf(r.state) / Math.max(1, mine);
+  // Someone who ran a small company and lost it starts again at the one nearest in size.
+  const last = s.steps === undefined ? 0 : ranked.reduce((a, r, i) => (Math.abs(Math.log(bigger(r))) < Math.abs(Math.log(bigger(ranked[a]!))) ? i : a), 0);
   const odds = (r: RivalState, i: number) => {
+    // A company several times yours wants a CEO with a name.
+    if (s.steps !== undefined && bigger(r) > BIG_LEAP && name < BIG_NAME) return 0;
     // A company that is winning only wants a CEO with a name.
     if (i === ranked.length - 1 && name < 65) return 0;
     const base = due ? 0.4 : 0.14;
     return name < 30 ? 0 : base * (0.5 + name / 100) * (i === 0 ? 1.3 : 1);
   };
-  const calling = ranked.filter((r, i) => (out && i === 0) || roll(r.id) < odds(r, i)).slice(0, 2);
+  const calling = ranked.filter((r, i) => (out && i === last) || roll(r.id) < odds(r, i)).slice(0, 2);
   const years = s.quarter / 4;
   const lost = due ? 0 : unvested(s);
   return calling.map((r) => {
@@ -312,7 +329,8 @@ function jobOf(s: Session, end: JobEnd): Job {
     you: yours(s, 0) * premiumKept(s),
     peers: theirs(s, 0),
     built: ((b) => ({ ...b, you: b.you * premiumKept(s) }))(builtSince(s)),
-    ...(s.start?.origin ? { par: 100 * parLeft(s.start.origin, 0, s.quarter) } : {}),
+    ...(s.start?.origin || easeOf(s) ? { par: 100 * parLeft(s.start?.origin, 0, s.quarter) + easeOf(s) } : {}),
+    ...(s.steps !== undefined ? { climbed: s.steps - (s.start?.steps ?? s.steps) } : {}),
     end,
     ...(best && best.value > 0.005 ? { best: { title: best.title, value: best.value } } : {}),
     ...(worst && worst.value < -0.005 ? { worst: { title: worst.title, value: worst.value } } : {}),
@@ -386,7 +404,9 @@ export function takeJob(s: Session, rivalId: string): Session {
   const theirsNow = handOver(s.rivals[i]!.state);
   const debt = theirsNow.balance.debt;
   // Bonds in the same proportions as anyone's: three, spread over the next years.
-  const bonds: Bond[] = OPENING_BONDS.map((b) => ({ ...b, amount: Math.round(((b.amount * debt) / COMPANY.debt) / 5) * 5 })).filter((b) => b.amount > 0);
+  const sales = revenueOf(theirsNow);
+  const steps = s.steps === undefined ? undefined : stepsAt(sales);
+  const bonds: Bond[] = steps === 0 ? [] : OPENING_BONDS.map((b) => ({ ...b, amount: Math.round(((b.amount * debt) / COMPANY.debt) / 5) * 5 })).filter((b) => b.amount > 0);
   const state: CompanyState = {
     ...theirsNow,
     bonds,
@@ -394,7 +414,7 @@ export function takeJob(s: Session, rivalId: string): Session {
     street: { ...theirsNow.street, credibility: 0.5 * theirsNow.street.credibility + 0.5 * s.state.street.credibility },
   };
   const rivals = s.rivals.map((r, k) => (k === i ? asRival(c.companyId, s.state, leftOf(s)) : asRival(r.id, r.state, healed(r), r.last)));
-  const start: StartState = { state, rivals, team: teamThere(seed, state, s), ...carried(s) };
+  const start: StartState = { state, rivals, team: teamThere(seed, state, s, steps === undefined ? undefined : payScale(sales)), ...(steps === undefined ? {} : { steps }), ...carried(s) };
   const next = newSession(seed, undefined, { length: lengthOf(s) - nextStart(s), start });
   const end: JobEnd = !m.due ? 'quit' : m.board.sold ? 'sold' : m.board.renews ? 'moved' : 'fired';
   const judged = judgedOf(s);
@@ -433,8 +453,8 @@ function carried(s: Session): Pick<StartState, 'seen' | 'dayFrom'> {
 }
 
 /** The team at the company you join, with whoever comes along with you in their old seat. */
-function teamThere(seed: number, state: CompanyState, from: Session): Team {
-  const team = inheritedTeam(seed, true);
+function teamThere(seed: number, state: CompanyState, from: Session, pay?: number): Team {
+  const team = inheritedTeam(seed, true, pay);
   const e = follower(from);
   if (e) team.seats[e.role] = { ...e, since: Math.min(e.since - from.quarter, -1), loyalty: Math.min(95, e.loyalty + 5) };
   // Feuds between people who never met don't carry over.
@@ -458,6 +478,8 @@ export interface CareerView {
   earned: number;
 }
 
+/** Points for each step of growth you take a company past. */
+const CLIMB = 2;
 const signedTenths = (x: number) => `${x >= 0 ? '+' : '−'}${Math.abs(x).toFixed(1)}`;
 const times = (n: number) => (n === 1 ? 'once' : n === 2 ? 'twice' : `${n} times`);
 
@@ -480,15 +502,17 @@ export function careerView(s: Session): CareerView {
   const misses = c.misses + judged.filter((t) => !t.hit).length;
   const trust = Math.round(100 * s.state.street.credibility);
   const pts = (x: number, lo: number, hi: number) => Math.round(clamp(x, lo, hi));
+  const jobs = [...c.jobs, jobOf(s, c.end ?? 'finished')];
+  const climbed = jobs.reduce((a, j) => a + (j.climbed ?? 0), 0);
   const lines: BoardLine[] = [
     { label: 'Total return against your rivals', text: `${signedTenths(r.edge)} points a year${Math.abs(r.allowed) >= 0.05 ? `, after ${r.allowed > 0 ? 'taking off' : 'adding back'} ${Math.abs(r.allowed).toFixed(1)} for the company you started at` : ''}`, points: pts(2 * r.edge, -32, 29) },
     { label: 'Market cap growth against your rivals', text: `${signedTenths(g.edge)} points a year, not counting stock issued, buybacks or spin-offs`, points: pts(0.5 * g.edge, -8, 7) },
+    ...(s.steps !== undefined || climbed ? [{ label: 'Growing the company', text: climbed ? `Past ${climbed} of the ${STEPS.length} steps from small to large` : 'No step up in size yet', points: pts(CLIMB * climbed, 0, 10) }] : []),
     { label: 'Contracts', text: [c.renewed || !(c.fired || c.quit) ? `${c.renewed} renewed` : '', c.fired ? `let go ${times(c.fired)}` : '', c.quit ? `walked out ${times(c.quit)}` : ''].filter(Boolean).join(', '), points: pts(4 * c.renewed - 10 * c.fired - 3 * c.quit, -20, 8) },
     { label: 'Promises to investors', text: hits + misses ? `${hits} of ${hits + misses} kept` : 'None judged', points: pts(2 * (hits - misses), -6, 6) },
     { label: 'The Street’s trust', text: `Credibility ${trust} of 100`, points: pts(0.2 * (trust - 60), -8, 8) },
   ];
   const score = Math.round(clamp(45 + lines.reduce((a, l) => a + l.points, 0), 0, 100));
-  const jobs = [...c.jobs, jobOf(s, c.end ?? 'finished')];
   const years = r.quarters / 4;
   const companies = new Set(jobs.map((j) => j.ticker)).size;
   const where = companies === 1 ? `at ${jobs[0]!.ticker}` : `across ${companies} companies`;

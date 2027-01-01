@@ -3,6 +3,7 @@
  * each with its number and what would lower it. The same score sets the odds that somebody turns up
  * (campaign.ts), and the biggest reason decides who.
  */
+import { grain } from './size';
 import { pointsNow } from '../engine/restate';
 import { BARS, type Style } from '../data/campaigns';
 import { clamp, mean } from '../engine/metrics';
@@ -90,7 +91,7 @@ export function exposure(s: Session): Exposure {
   const spare = spareCashOf(s.state);
   push('cash', 'Idle cash', 250 * (spare / cap - 0.01), 15, `${money(spare)} is sitting idle, ${pct(spare / cap, 1)} of what the company is worth.`, 'Put it to work: buy back stock, repay debt or invest it.');
   const u = hiddenUnit(s);
-  if (u) push('unit', `${shortOf(u.unitId)} on its own`, (80 * u.more) / cap, 15, `Priced like its own peers, ${shortOf(u.unitId)} would add about ${money(Math.round(u.more / 50) * 50)} to your value.`, 'Sell it or spin it off at the unit review, or lift the rest of the company to its level.');
+  if (u) push('unit', `${shortOf(u.unitId)} on its own`, (80 * u.more) / cap, 15, `Priced like its own peers, ${shortOf(u.unitId)} would add about ${money(Math.round(u.more / (50 * grain(s.state))) * 50 * grain(s.state))} to your value.`, 'Sell it or spin it off at the unit review, or lift the rest of the company to its level.');
   const odd = strangers(s.state);
   if (s.state.sprawl && odd.length) push('sprawl', 'A bit of everything', 200 * s.state.sprawl, 15, `${list(odd.map((x) => x.short))} ${odd.length === 1 ? 'has' : 'have'} little to do with the rest. The Street takes ${pct(s.state.sprawl, 1)} off your value for it.`, 'Beat your rivals on growth and margins and the doubts go away. Or add a business that ties them together, or let one go.');
   const v = valuationView(s);

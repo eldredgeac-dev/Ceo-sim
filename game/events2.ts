@@ -3,6 +3,7 @@
  * product, competitors, regulatory, finance and good news. Same rules as events.ts: each card has
  * two or three real choices plus a default, and many choices come back later as headlines.
  */
+import { coarse } from './size';
 import { coreUnits } from '../engine/portfolio';
 import { add, flag, later, price, shock, toRival, type Fx } from './fx';
 import { an, money } from './format';
@@ -40,7 +41,7 @@ export const MORE_EVENTS: Record<string, EventDef> = {
     setup: (s, c, rng) => {
       setUnitAndRival(s, c, rng);
       c.data = Math.floor(rng.next() * CUSTOMERS.length);
-      c.amount = Math.round((0.04 * ua(s, c.unitId)) / 5) * 5;
+      c.amount = coarse(0.04 * ua(s, c.unitId), s.state, false);
     },
     view: (s, c) =>
       view({
@@ -301,7 +302,7 @@ export const MORE_EVENTS: Record<string, EventDef> = {
     group: 'event',
     category: 'people',
     weight: (s) => (s.quarter >= 2 ? 0.45 : 0),
-    setup: (s, c, rng) => setUnitAndRival(s, c, rng, s.state.units[rng.next() < 0.6 ? 1 : 0]!.id),
+    setup: (s, c, rng) => setUnitAndRival(s, c, rng, (s.state.units[rng.next() < 0.6 ? 1 : 0] ?? s.state.units[0]!).id),
     view: (s, c) =>
       view({
         title: 'Your chief chemist is retiring',
@@ -1003,7 +1004,7 @@ export const MORE_EVENTS: Record<string, EventDef> = {
     group: 'event',
     category: 'opportunity',
     weight: () => 0.4,
-    setup: (s, c, rng) => setUnitAndRival(s, c, rng, s.state.units[rng.next() < 0.6 ? 1 : 0]!.id),
+    setup: (s, c, rng) => setUnitAndRival(s, c, rng, (s.state.units[rng.next() < 0.6 ? 1 : 0] ?? s.state.units[0]!).id),
     view: (s, c) =>
       view({
         title: 'A university wants a partner',

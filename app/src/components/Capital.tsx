@@ -1,7 +1,8 @@
+import { STEPS, grain, open as unlocked } from '../../../game/size';
 import { useMemo, useState } from 'react';
 import type { Session } from '../../../game/session';
 import { lengthOf } from '../../../game/session';
-import { ATM_DISCOUNT, ON_PLAN, buyCase, buybackRecord, capitalSummary, cashGap, cashRead, checkText, flexLimit, flowsNow, isCapitalQuarter, restOf, sameCapital, stockValue, withFlex, yearView, type BuyCase, type CapitalCheck, type CapitalPlan, type CashRead, type FlexTo, type FlowBar, type YearView } from '../../../game/allocation';
+import { stepAt, ATM_DISCOUNT, ON_PLAN, buyCase, buybackRecord, capitalSummary, cashGap, cashRead, checkText, flexLimit, flowsNow, isCapitalQuarter, restOf, sameCapital, stockValue, withFlex, yearView, type BuyCase, type CapitalCheck, type CapitalPlan, type CashRead, type FlexTo, type FlowBar, type YearView } from '../../../game/allocation';
 import { askBoard, authLeft, authText, likelyAnswer, planRoom } from '../../../game/authorization';
 import { AGENCY, agencyNote, capitalView, type AgencyNote } from '../../../game/capital';
 import { creditRating, dollars, dollarsDelta, money, pct, quarterShort, quarterTag } from '../../../game/format';
@@ -72,6 +73,7 @@ export function MaturityLadder({ session, issue = 0 }: { session: Session; issue
   const c = capitalView(s);
   const list = issue > 0 ? [...c.bonds, { amount: issue, rate: c.newBond, due: s.quarter + 40 }] : c.bonds;
   const top = Math.max(1, ...list.map((b) => b.amount));
+  if (!unlocked(session, 'bonds')) return <p className="small muted">{s.balance.debt >= 0.5 ? `${money(s.balance.debt)} in bank loans at ${pct(c.loans.rate, 1)}, a rate that floats. ` : 'You owe the bank nothing. '}The bond market opens at {money(STEPS[0]!.at)} in sales.</p>;
   if (!list.length) return <p className="small muted">No bonds outstanding, so nothing comes due.</p>;
   return (
     <div className="ladder" data-testid="maturity-ladder">
@@ -249,11 +251,11 @@ const FLEX_USES: { id: FlexTo; label: string }[] = [
   { id: 'capex', label: 'Plants' },
   { id: 'deals', label: 'Deals' },
 ];
-const FLEX_STEP = 50;
 
 /** Put cash the plan has no use for to work, or cut back when it falls short. One use a quarter. */
 function FlexControls({ session: s, cash, onCheck }: { session: Session; cash: CashRead; onCheck: (c: CapitalCheck) => void }) {
   const flex = s.capitalCheck.flex;
+  const FLEX_STEP = stepAt(s.state);
   const [cut, setCut] = useState(flex ? flex.amount < 0 : cash.read === 'behind');
   const most = (to: FlexTo) => {
     const m = flexLimit(s, to);
@@ -263,7 +265,7 @@ function FlexControls({ session: s, cash, onCheck }: { session: Session; cash: C
     const { flex: _f, ...rest } = s.capitalCheck;
     onCheck({ ...rest, kept: false, ...(to && x ? { flex: { to, amount: cut ? -x : x } } : {}) });
   };
-  const first = (to: FlexTo) => Math.min(most(to), Math.max(FLEX_STEP, Math.round((Math.abs(cash.gap) || 100) / FLEX_STEP) * FLEX_STEP));
+  const first = (to: FlexTo) => Math.min(most(to), Math.max(FLEX_STEP, Math.round((Math.abs(cash.gap) || 2 * FLEX_STEP) / FLEX_STEP) * FLEX_STEP));
   const now = flex ? Math.abs(flex.amount) : 0;
   const short = !cut && cash.free < FLEX_STEP;
   return (
@@ -324,12 +326,13 @@ function flexNote(s: Session): string {
 export function AuthBar({ session: s, onAsk }: { session: Session; onAsk?: (next: Session) => void }) {
   const [open, setOpen] = useState(false);
   const a = s.auth;
-  const [ask, setAsk] = useState(() => Math.max(500, Math.ceil((s.authCover?.asked ?? 1000) / 500) * 500));
+  const k = grain(s.state);
+  const [ask, setAsk] = useState(() => Math.max(500 * k, Math.ceil((s.authCover?.asked ?? 1000 * k) / (500 * k)) * 500 * k));
   const likely = useMemo(() => (open && a ? likelyAnswer(s, ask) : null), [open, s, ask, a]);
   if (!a) return null;
   const last = s.asks?.at(-1);
   const left = authLeft(a);
-  const step = (x: number) => (x > 2000 ? 500 : 250);
+  const step = (x: number) => k * (x > 2000 * k ? 500 : 250);
   return (
     <div className="plan-block auth" data-testid="auth" data-used={a.used} data-size={a.size}>
       <div className="flex-head">
@@ -353,9 +356,9 @@ export function AuthBar({ session: s, onAsk }: { session: Session; onAsk?: (next
                 <div className="s">{left >= 1 ? `On top of the ${money(left)} you have left. ` : ''}It lasts until used and commits you to nothing.</div>
               </div>
               <div className="stepper" data-testid="ask-amount">
-                <button className="seg" aria-label="Ask for less" disabled={ask <= 250} onClick={() => setAsk(ask - step(ask))}>−</button>
+                <button className="seg" aria-label="Ask for less" disabled={ask <= 250 * k} onClick={() => setAsk(ask - step(ask))}>−</button>
                 <span className="stepper-value">{money(ask)}</span>
-                <button className="seg" aria-label="Ask for more" disabled={ask >= 10000} onClick={() => setAsk(ask + step(ask + 1))}>+</button>
+                <button className="seg" aria-label="Ask for more" disabled={ask >= 10000 * k} onClick={() => setAsk(ask + step(ask + 1))}>+</button>
               </div>
             </div>
             <p className={`sale-read ${likely!.read === 'yes' ? 'good' : likely!.read === 'no' ? 'bad' : 'mixed'}`} data-testid="ask-likely" data-read={likely!.read}>

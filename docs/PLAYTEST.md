@@ -11,12 +11,20 @@ Tick an item when it's merged, with the PR number. Don't delete old entries.
 |---|---|---|---|
 | Earnings slide fix (`claude/youthful-edison-rni2ee`) | Merged before the queue started | #71 | |
 | 4A: buy, build or split units, and results adjusted for deals | **Done**, live as Version 72 | #72 | `c54f286` |
-| 4B: risky new industries | **In progress** on `claude/build-4b-industries` | | `a7e6c50` |
-| 4C: smaller companies | Next | | |
+| 4B: risky new industries | **Done**, live as Version 73 | #73 | `a7e6c50` |
+| 4C: smaller companies | **Done**, live as Version 74 | #74 | `67f2a09` |
 | 5: simplify and speed up, then STOP | Waiting | | |
 
 Notes for whoever takes over: GitHub refuses tags from a cloud session, so the last column is the commit main was at before each build.
+Careers from each size: `node tools/fast.mjs bots/size-run.ts 32 small,mid,large` (BENCHMARKS.md, "Company size").
 Balance of buying, building and splitting: `node tools/fast.mjs bots/units-run.ts 40 <0 to 7>`, one process per number (see the file).
+
+Found by the fresh critic during 4C (not Alex), for Build 5:
+- [ ] The board's confidence drops with no reason beside it on the briefing.
+- [ ] Guidance: "Keep" is highlighted at 2% odds, and "+2 if you make it" doesn't say 2 of what.
+- [ ] "Open Strategy to steer" names a place that isn't in the bottom bar. "Start, scale or kill" when nothing is running.
+- [ ] "Or build it yourself?" offers something other than what is for sale.
+- [ ] "Street EPS" is a quarter and "Year guide" is a year, with nothing saying so.
 
 His words, unedited:
 

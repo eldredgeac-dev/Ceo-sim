@@ -6,6 +6,7 @@
  *
  * The board watches; it never changes the business. So replays leave it out, and what a choice "did" is the same with or without it.
  */
+import { grain } from './size';
 import { clamp, mean } from '../engine/metrics';
 import { SEAT_WEIGHT } from '../data/campaigns';
 import type { StoryId } from '../data/stories';
@@ -207,7 +208,7 @@ export function goalDraft(s: Session, asks: Partial<Record<GoalId, Ask>> = s.goa
     margin: half(end.margin, last.margin + BAR.margin),
     eps: Math.max(0.2, half(end.eps, BAR.eps * last.eps)),
     debt: Math.max(0.3, half(end.debt, Math.min(opening, 2.5) - (focus === 'debt' ? (strictOf(s)?.debt ?? 0) : 0))),
-    cash: Math.max(50, half(end.cash, 0.85 * Math.max(0.2, last.eps) * s.state.sharesOutstanding)),
+    cash: Math.max(50 * grain(s.state), half(end.cash, 0.85 * Math.max(0.2, last.eps) * s.state.sharesOutstanding)),
   };
   // A good year raises the bar for the next one.
   const lift = s.quarter ? clamp(((s.board?.confidence ?? 0) - RAISED.from) / (100 - RAISED.from), 0, 1) : 0;

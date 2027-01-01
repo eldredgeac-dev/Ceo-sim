@@ -36,7 +36,7 @@ export const LOYAL_ASK = 0.85;
 const TRACKS: Job[] = ['cfo', 'cto', 'cmo', 'gc', 'chro', 'coo'];
 const EXTRA: Record<Job, Field[]> = { cfo: ['operations'], coo: ['commercial'], cto: ['operations'], cmo: ['operations'], gc: ['finance'], chro: ['legal'], president: ['operations', 'commercial', 'finance'] };
 
-function spot(seed: number, key: string, track: Job, quarter: number, taken: Set<string>, chro: number): Prospect {
+function spot(seed: number, key: string, track: Job, quarter: number, taken: Set<string>, chro: number, pay = 1): Prospect {
   const rng = new Rng(hashOf(`${seed}|bench|${key}`));
   rng.next();
   const who = freshName(rng, taken);
@@ -60,7 +60,7 @@ function spot(seed: number, key: string, track: Job, quarter: number, taken: Set
     traits: [...pickTraits(rng, 1), ...honestyTrait(rng)],
     loyalty: Math.round(62 + 10 * rng.next()),
     since: quarter,
-    pay: Math.round(10 * (0.5 + 0.4 * rng.next())) / 10,
+    pay: Math.max(0.1, Math.round(10 * (0.5 + 0.4 * rng.next()) * pay) / 10),
   };
 }
 
@@ -71,7 +71,7 @@ export function inheritedBench(seed: number, team: Team): Prospect[] {
   rng.next();
   const a = Math.floor(rng.next() * 5);
   const b = (a + 1 + Math.floor(rng.next() * 4)) % 5;
-  return (['president', 'president', TRACKS[a]!, TRACKS[b]!] as Job[]).map((t, i) => spot(seed, `0-${i}`, t, -4, taken, 60));
+  return (['president', 'president', TRACKS[a]!, TRACKS[b]!] as Job[]).map((t, i) => spot(seed, `0-${i}`, t, -4, taken, 60, team.pay));
 }
 
 /** The place a bench candidate has been picked for this quarter, if any. */
@@ -97,7 +97,7 @@ export const benchPresidents = (s: Session, unitId: string): President[] =>
     })
     .map((b) => {
       const { track: _track, ...p } = b;
-      return { ...p, id: BENCH_ID + b.id, unitId, style: styleFrom(b.background, b.id), from: 'bench', loyalty: clamp(b.loyalty + 15, 0, 100), pay: Math.round(10 * Math.max(LOYAL_ASK * presidentPay(craft(p)), 1.2 * b.pay)) / 10 };
+      return { ...p, id: BENCH_ID + b.id, unitId, style: styleFrom(b.background, b.id), from: 'bench', loyalty: clamp(b.loyalty + 15, 0, 100), pay: Math.round(10 * Math.max(LOYAL_ASK * (s.team.pay ?? 1) * presidentPay(craft(p)), 1.2 * b.pay)) / 10 };
     });
 
 /** Who is asking for a bigger job. */

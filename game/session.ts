@@ -47,6 +47,8 @@ import { presidentForecasts, type UnitForecast } from './unitplan';
 import type { Career } from './career';
 import { turnNews, type Origin } from './origins';
 import { applyNews, industryNotes } from './industries';
+import { applyCustomer, followed, renewed, type Customer } from './customer';
+import { STEPS, open, salesOf, stepsAt } from './size';
 import { happened, choiceNews, choiceNewsIsYours, choiceTrust, newsTitle, returnNews, returnNewsIsYours } from './newsnames';
 import { ROLES, closeTeam, emptyTeamOrders, hasTeamOrders, ordersText, execEffects, inheritedTeam, newsLabel, orderEffects, presetTeam, seatIncoming, stepClash, type Rec, type Role, type Team, type TeamOrders } from './execs';
 import { OPENING_BONDS } from './capital';
@@ -333,6 +335,10 @@ export interface Session {
   turned?: Refusal;
   /** The company has been sold. */
   sold?: Sale;
+  /** How many steps of growth are behind you (size.ts). Missing: a large company, with everything open. */
+  steps?: number;
+  /** The one big customer of a small company (customer.ts). */
+  customer?: Customer;
 }
 
 /** A company you take over part-way through a career, on your first day. */
@@ -346,6 +352,9 @@ export interface StartState {
   origin?: Origin;
   /** The cards you saw in your last job, by quarter counted back from the first day here: they stay away as long as they would have there. */
   seen?: Record<string, number>;
+  /** For a smaller company: the steps of growth it has behind it, and its one big customer. */
+  steps?: number;
+  customer?: Customer;
   /** Your first Investor Day here, when the last one was too recent for the usual quarter. */
   dayFrom?: number;
 }
@@ -436,6 +445,8 @@ export function newSession(seed: number, forced?: CardState[], opts: SessionOpti
     board: newBoard(start?.origin?.story),
     ...(opts.length ? { length: opts.length } : {}),
     ...(start ? { start } : {}),
+    ...(start?.steps !== undefined ? { steps: start.steps } : {}),
+    ...(start?.customer ? { customer: start.customer } : {}),
   };
   s.planDefault = defaultPlan(s.workforce, state, 0, craft(s.team.seats.chro));
   s.plan = s.planDefault;
@@ -609,7 +620,7 @@ export function resolveCards(s0: Session, cards: CardState[] = s0.cards, preview
     if (n.quarter !== s.quarter) continue;
     const s0 = sentiment();
     const t0 = trust();
-    booked(decisions, happened(n), () => (CONSEQUENCES[n.kind]?.apply ? CONSEQUENCES[n.kind]!.apply!(fx, n) : applyNews(fx, n)));
+    booked(decisions, happened(n), () => (CONSEQUENCES[n.kind]?.apply ? CONSEQUENCES[n.kind]!.apply!(fx, n) : n.kind.startsWith('cust') ? applyCustomer(fx, n) : applyNews(fx, n)));
     if (trust() !== t0) fx.trust.push({ name: newsTitle(returnNews(n) ?? n.cause.title), v: trust() - t0 });
     if (sentiment() !== s0) fx.news.push({ name: returnNews(n), v: sentiment() - s0, yours: returnNewsIsYours(n) });
   }
@@ -1021,9 +1032,14 @@ export function startNextQuarter(s: Session, logged?: Pick<QuarterLog, 'cards' |
   for (const [k, v] of Object.entries(flags)) if (k.endsWith('Until') && v < s.quarter) delete flags[k];
   const team = stepClash(seatIncoming(s.team, s.quarter), s.quarter);
   const luck = luckNow(s);
-  const shifts = [...turnNews(s), ...industryNotes(s)];
-  const { betsSet: _set, ...rest } = s;
-  const next: Session = { ...rest, phase: 'briefing' as const, cards: [], pending, notes: [...s.notes, ...notes, ...(luck ? [luck] : []), ...shifts].slice(-40), flags, team };
+  const { customer: _c, ...now } = s;
+  const big = followed(s);
+  const buyer = renewed({ ...now, ...(big ? { customer: big } : {}) });
+  const steps = s.steps === undefined ? undefined : Math.max(s.steps, stepsAt(salesOf(s.state)));
+  const grown: Note[] = STEPS.slice(s.steps ?? STEPS.length, steps ?? 0).map((x) => ({ kind: 'grown', quarter: s.quarter, text: x.news, tone: 'good', fired: true, cause: { quarter: s.quarter, title: 'You have grown', choice: x.name } }));
+  const shifts = [...turnNews(s), ...industryNotes(s), ...buyer.notes, ...grown];
+  const { betsSet: _set, customer: _was, ...rest } = s;
+  const next: Session = { ...rest, ...(steps !== undefined ? { steps } : {}), ...(buyer.customer ? { customer: buyer.customer } : {}), phase: 'briefing' as const, cards: [], pending, notes: [...s.notes, ...notes, ...(luck ? [luck] : []), ...shifts].slice(-40), flags, team };
   if (isPlanQuarter(s.quarter)) {
     next.planDefault = defaultPlan(s.workforce, s.state, s.quarter, craft(team.seats.chro));
     next.plan = next.planDefault;
@@ -1115,7 +1131,7 @@ export function setTeamOrders(s: Session, teamOrders: TeamOrders): Session {
  * review (in Q1), the capital plan, the people plan if it needs you, the strategy slot, then the cards.
  */
 export function decisionPlace(s: Session, cardId: string): { n: number; of: number } {
-  const before = emptySeats(s).length + (isReviewQuarter(s.quarter) ? 1 : 0) + (isBetQuarter(s.quarter) ? 1 : 0) + (isCapitalQuarter(s.quarter) ? 1 : 0) + (planCalls(s).length ? 1 : 0) + (dayOpen(s) ? 1 : 0) + (s.offer ? 1 : 0) + (readyVenture(s) || trialToSet(s) ? 1 : 0) + 1;
+  const before = emptySeats(s).length + (isReviewQuarter(s.quarter) ? 1 : 0) + (isBetQuarter(s.quarter) && open(s, 'coverage') ? 1 : 0) + (isCapitalQuarter(s.quarter) ? 1 : 0) + (planCalls(s).length ? 1 : 0) + (dayOpen(s) ? 1 : 0) + (s.offer ? 1 : 0) + (readyVenture(s) || trialToSet(s) ? 1 : 0) + 1;
   return { n: before + s.cards.findIndex((c) => c.id === cardId) + 1, of: before + s.cards.length };
 }
 

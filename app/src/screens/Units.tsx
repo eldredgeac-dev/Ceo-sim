@@ -1,3 +1,4 @@
+import { CustomerNote } from '../components/Size';
 import { useMemo } from 'react';
 import { shortOf } from '../../../game/units';
 import { forecast, type Session } from '../../../game/session';
@@ -153,6 +154,7 @@ export function UnitReview({ session, onBack, onSet, onSession }: { session: Ses
               </div>
               <Stats b={b} />
               <UnitClues session={s} id={b.id} />
+              <CustomerNote session={s} unitId={b.id} posture={posture} />
               <IndustryNote session={s} unitId={b.id} />
               <Voice who={advice.who}>
                 {postureDef(advice.posture).label}. {advice.text}

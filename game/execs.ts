@@ -127,6 +127,8 @@ export interface Team {
   sore?: string[];
   /** Who you are coaching, by id. It carries on until you change it. */
   coaching?: string[];
+  /** What people are paid here, against a $10B company (missing: the same). */
+  pay?: number;
   /** Trouble a leader knew about and kept from you (surprises.ts), and the quarter it comes out. */
   hidden?: { id: string; name: string; quarter: number; out: number }[];
 }
@@ -185,6 +187,7 @@ export const SEVERANCE_YEARS = 1.5;
 export const RETENTION_YEARS = 1;
 /** Splitting two execs' turf to end a clash: a reorganization ($M). */
 export const SPLIT_COST = 4;
+export const splitCost = (t: Team) => Math.round(10 * SPLIT_COST * (t.pay ?? 1)) / 10;
 
 /** Everyone wants a star on the open market, so a hire costs extra for each point of OVR from here ($M a year). Your own people don't know their price. */
 export const STAR_FROM = 68;
@@ -282,7 +285,7 @@ export function assessWidth(chro: number): number {
   return 6 + 22 * (1 - chro / 100);
 }
 
-function makeExec(opts: { id: string; role: Role; name: string; color: string; craft: number; leadership: number; age: number; raw?: number; traits: Trait[]; since: number; assess: number; rng: Rng; loyalty: number; priced?: 'seen' | 'true' }): Exec {
+function makeExec(opts: { id: string; role: Role; name: string; color: string; craft: number; leadership: number; age: number; raw?: number; traits: Trait[]; since: number; assess: number; rng: Rng; loyalty: number; priced?: 'seen' | 'true'; pay?: number }): Exec {
   const { rng } = opts;
   const background = backgroundFor(opts.role, rng);
   const skills = skillsFor(rng, opts.role, opts.craft, opts.leadership, background);
@@ -319,14 +322,14 @@ function makeExec(opts: { id: string; role: Role; name: string; color: string; c
   const basis = opts.priced === 'true' ? now : shownOvr({ quarter: e.since }, e).mid;
   const ask = 0.9 + 0.25 * rng.next();
   const trait = (e.traits.includes('streetDarling') ? 1.15 : 1) * (e.traits.includes('loyal') ? 0.95 : 1) * (e.traits.includes('poachable') ? 1.05 : 1);
-  const total = (marketPay(e.role, basis) + (opts.priced === 'true' ? 0 : starPremium(basis) * ROLE_INFO[e.role].pay)) * ask * trait;
+  const total = (marketPay(e.role, basis) + (opts.priced === 'true' ? 0 : starPremium(basis) * ROLE_INFO[e.role].pay)) * ask * trait * (opts.pay ?? 1);
   e.salary = Math.round(total * 0.45 * 10) / 10;
   e.equity = Math.round(total * 0.55 * 10) / 10;
   return e;
 }
 
 /** An acting exec covering a vacant seat: good enough to keep the lights on. */
-export function interimExec(role: Role, quarter: number): Exec {
+export function interimExec(role: Role, quarter: number, pay = 1): Exec {
   return {
     id: `interim-${role}-${quarter}`,
     role,
@@ -341,8 +344,8 @@ export function interimExec(role: Role, quarter: number): Exec {
     potential: 41,
     seenPotential: 0,
     traits: [],
-    salary: 0.6,
-    equity: 0.4,
+    salary: Math.round(6 * pay) / 10,
+    equity: Math.round(4 * pay) / 10,
     loyalty: 70,
     since: quarter,
     interim: true,
@@ -354,7 +357,7 @@ export function interimExec(role: Role, quarter: number): Exec {
 /** How good the inherited team is at its jobs: two strong, two middling, two weak, dealt to roles per world. */
 const INHERITED_TIERS = [82, 74, 61, 54, 43, 35];
 
-export function inheritedTeam(seed: number, fresh = false): Team {
+export function inheritedTeam(seed: number, fresh = false, pay?: number): Team {
   const rng = new Rng(seed * 6151 + 29);
   rng.next();
   const tiers = [...INHERITED_TIERS];
@@ -365,7 +368,7 @@ export function inheritedTeam(seed: number, fresh = false): Team {
   const seats = {} as Record<Role, Exec>;
   ROLES.forEach((role, i) => {
     const p = PEOPLE[INHERITED[role]];
-    seats[role] = makeExec({ id: `inh-${role}`, role, name: p.name, color: p.color, craft: clamp(tiers[i]! + 3 * rng.normal(), 20, 95), leadership: rating(rng, 60, 14), age: ageFor(rng, 46, 7), traits: pickTraits(rng), since: -8, assess: assessWidth(60), rng, loyalty: Math.round(60 + 12 * rng.next()), priced: 'true' });
+    seats[role] = makeExec({ id: `inh-${role}`, role, name: p.name, color: p.color, craft: clamp(tiers[i]! + 3 * rng.normal(), 20, 95), leadership: rating(rng, 60, 14), age: ageFor(rng, 46, 7), traits: pickTraits(rng), since: -8, assess: assessWidth(60), rng, loyalty: Math.round(60 + 12 * rng.next()), priced: 'true', pay });
   });
   // At a company you move to, nobody has the names from the opening.
   if (fresh) {
@@ -375,7 +378,7 @@ export function inheritedTeam(seed: number, fresh = false): Team {
     for (const role of ROLES) seats[role] = { ...seats[role], ...freshName(names, taken) };
   }
   // A team that has worked together for years has made peace with all but one of its feuds.
-  const t: Team = { seats, incoming: {}, settled: {}, news: [], alumni: [] };
+  const t: Team = { seats, incoming: {}, settled: {}, news: [], alumni: [], ...(pay ? { pay } : {}) };
   for (const c of feuds(t, 0).slice(1)) t.settled[c.key] = 999;
   // The last one stays quiet through your first quarter.
   t.calmUntil = 1;
@@ -416,7 +419,7 @@ function rivalCandidate(s: Session, role: Role, taken: Set<string>, assess: numb
   if (!s.rivals.length || rng.next() >= RIVAL_CANDIDATE) return null;
   const from = s.rivals[Math.floor(rng.next() * s.rivals.length)]!.id;
   const { name, color } = freshName(rng, taken);
-  const e = makeExec({ id: `${s.quarter}-${role}-r`, role, name, color, craft: rating(rng, 80, 7), leadership: rating(rng, 64, 14), age: ageFor(rng, 52, 5), traits: pickTraits(rng, 2, ['loyal']), since: s.quarter + 1, assess, rng, loyalty: 68 });
+  const e = makeExec({ id: `${s.quarter}-${role}-r`, role, name, color, craft: rating(rng, 80, 7), leadership: rating(rng, 64, 14), age: ageFor(rng, 52, 5), traits: pickTraits(rng, 2, ['loyal']), since: s.quarter + 1, assess, rng, loyalty: 68, pay: s.team.pay });
   return { ...e, salary: Math.round(e.salary * 12) / 10, equity: Math.round(e.equity * 12) / 10, from };
 }
 
@@ -448,6 +451,7 @@ export function market(s: Session, role: Role): Exec[] {
         assess,
         rng,
         loyalty: 75,
+        pay: s.team.pay,
       }),
     );
   }
@@ -635,7 +639,7 @@ export function execEffects(t: Team, quarter: number, neutral = false): ExecEffe
     recruiting: 1 + k * 0.25 * (c('chro') - 0.6),
     attrition: (1 - k * 0.2 * (c('chro') - 0.6)) * quitFactor(lead),
     morale: LEAD_MORALE * (lead - PAR) - CLASH_MORALE * clashes(t, quarter).length,
-    opex: (teamCost(t) - BASE_TEAM_COST + presidentsCost(t)) / 4,
+    opex: (teamCost(t) - (t.pay ?? 1) * BASE_TEAM_COST + presidentsCost(t)) / 4,
   };
 }
 
@@ -687,7 +691,7 @@ export function orderEffects(s: Session): { charge: number; opex: number; news: 
     news.push({ quarter: s.quarter, role, kind: 'hired', text: `New ${ROLE_INFO[role].title}: ${e.name}`, move: hireMove(e), credibility: (role === 'cfo' ? 0.04 : 0.01) * (fame(e) / 100 - 0.6) });
   }
   for (const role of o.retain) if (!departing.has(role)) opex += RETENTION_YEARS * payOf(t.seats[role]);
-  if (o.settle.some((x) => x.pick === 'split')) opex += SPLIT_COST;
+  if (o.settle.some((x) => x.pick === 'split')) opex += splitCost(t);
   return { charge, opex, news, from };
 }
 

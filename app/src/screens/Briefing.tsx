@@ -21,6 +21,7 @@ import { DecisionList, type Openers } from '../components/DecisionList';
 import { Logo, brandOf } from '../brand';
 import { readyVenture } from '../../../game/ventures';
 import { MarketTable } from './Markets';
+import { Grew } from '../components/Size';
 import { TalentNote } from '../components/Talent';
 import { DayTrack } from '../components/DayTrack';
 import { canReset, pickLabel } from '../../../game/investorday';
@@ -41,6 +42,7 @@ const TEST_ID: Record<NewsLine['tag'], string> = {
   Luck: 'headline',
   Activist: 'camp-news',
   Takeover: 'camp-news',
+  Customer: 'customer-news',
 };
 
 /** Day one at a company you were hired away to. */
@@ -116,6 +118,7 @@ export function Briefing({ session, on, onOpenCareer, onClose }: { session: Sess
         </section>
       ) : null}
 
+      <Grew session={s} />
       <section className="news" aria-label="This quarter’s news">
         {(more ? news : news.slice(0, NEWS_LINES)).map((n) => (
           <div className={`news-row ${n.tone}${TEST_ID[n.tag] === 'headline' ? '' : ' back'}`} key={`${n.tag}-${n.text}`} data-testid={TEST_ID[n.tag]}>

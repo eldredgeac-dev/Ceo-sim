@@ -79,6 +79,8 @@ export interface CompanyConfig {
   dividendPerShare: number;
   /** Minimum operating cash as % of annual revenue. */
   minCashRatio: number;
+  /** Started out small or mid-size: lenders charge it more until it has grown (missing: a large company). */
+  sized?: 'small' | 'mid';
 }
 
 /** Engine tuning knobs. Kept in one place so balance passes are easy. */

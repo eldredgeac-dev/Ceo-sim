@@ -33,7 +33,7 @@ export function Start({ saved, lost, onNew, onContinue, onSaves }: { saved: Sess
           </section>
         ) : null}
         <div className="panel">
-          <Row label="Company">New every time, with {COUNT[COMPANY.units.length]} business units</Row>
+          <Row label="Company">New every time: small, mid-size or large</Row>
           <Row label="Each quarter">Strategy, one core lever and one situation</Row>
           <Row label="Your choices">Some come back later</Row>
           <Row label="First contract">{FIRST_CONTRACT / 4} years</Row>

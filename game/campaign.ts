@@ -7,6 +7,7 @@
  * the room, so replays leave it out. What an answer does to the business is on the card itself, with the
  * figures it was dealt with, so a replay repeats it exactly.
  */
+import { grain, open } from './size';
 import { BID, BOARD, FIRMS, FUNDS, ODDS, SEATS, SEAT_QUARTERS, STYLES, VOTE, type Style } from '../data/campaigns';
 import { clamp, mean, netDebt, ttmEbitda } from '../engine/metrics';
 import { heldUnits } from '../engine/portfolio';
@@ -205,7 +206,7 @@ export function askOf(s: Session, style: Style): Ask | null {
   if (style === 'buyback') {
     const spare = spareCashOf(s.state);
     const room = Math.max(0, 2.3 * ttmEbitda(s.state) - netDebt(s.state));
-    const full = Math.floor(Math.min(0.06 * cap, room + spare) / 25) * 25;
+    const full = Math.floor(Math.min(0.06 * cap, room + spare) / (25 * grain(s.state))) * 25 * grain(s.state);
     if (full < 50) return null;
     const merit = clamp(0.5 + 1.2 * discount + 2 * cheap - 0.2 * (leverage(s) - 1.2), 0.05, 0.95);
     return { style, merit, full, part: r5(0.4 * full, 25), because: v ? `You trade at ${v.you.pe!.toFixed(1)} times earnings and owe ${Math.max(0, leverage(s)).toFixed(1)} times EBITDA. They say you can afford to buy stock while it is cheap.` : `You owe ${Math.max(0, leverage(s)).toFixed(1)} times EBITDA. They say you can afford it.` };
@@ -337,9 +338,11 @@ export function openCampaign(s: Session): Campaign | null {
   const x = exposure(s);
   const id = `${s.quarter}`;
   const roll = (what: string) => uniformOf(key(s, { id }, what));
-  if (roll('come') >= comeOdds(x.score)) return null;
+  // The funds don't look at anything this small. Buyers do.
+  if (roll('come') >= (open(s, 'activists') ? comeOdds(x.score) : ODDS.small)) return null;
   // Bids need somewhere for you to go next, so they only come in a career.
-  if (s.career && roll('side') < ODDS.bids) return bidFor(s, id, roll);
+  if (s.career && roll('side') < (open(s, 'activists') ? ODDS.bids : 1)) return bidFor(s, id, roll);
+  if (!open(s, 'activists')) return null;
   const why = Object.fromEntries(STYLES.map((k) => [k, 3])) as Record<Style, number>;
   for (const w of x.reasons) why[DRAWS[w.id]] += w.id === 'stock' ? 0.6 * w.points : w.points;
   const v = valuationView(s);

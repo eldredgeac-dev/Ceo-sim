@@ -62,7 +62,7 @@ export const SIGNING_YEARS = 1;
 export const presidentPay = (skill: number) => 1.2 + 4.6 * Math.pow(skill / 100, 2);
 const r1 = (x: number) => Math.round(10 * x) / 10;
 
-function make(rng: Rng, o: { id: string; unitId: string; skill: number; assess: number; since: number; taken: Set<string>; from?: string; ask?: number; age?: number }): President {
+function make(rng: Rng, o: { id: string; unitId: string; skill: number; assess: number; since: number; taken: Set<string>; from?: string; ask?: number; age?: number; pay?: number }): President {
   const { name, initials, color } = freshName(rng, o.taken);
   const skill = Math.round(clamp(o.skill, 20, 96));
   const style = STYLES[Math.floor(rng.next() * STYLES.length)]!;
@@ -92,7 +92,7 @@ function make(rng: Rng, o: { id: string; unitId: string; skill: number; assess: 
     ...person,
     style,
     loyalty: Math.round(58 + 16 * rng.next()),
-    pay: r1((presidentPay(shown) + (o.age && o.from !== 'deputy' ? 0.5 * starPremium(shown) : 0)) * (o.ask ?? 1) * (0.92 + 0.2 * rng.next())),
+    pay: r1((presidentPay(shown) + (o.age && o.from !== 'deputy' ? 0.5 * starPremium(shown) : 0)) * (o.ask ?? 1) * (0.92 + 0.2 * rng.next()) * (o.pay ?? 1)),
     ...(o.from ? { from: o.from } : {}),
   };
 }
@@ -128,7 +128,7 @@ export function inheritedPresidents(seed: number, unitIds: string[], team: Team)
     unitIds.map((unitId) => {
       const rng = new Rng(hashOf(`${seed}|president|${unitId}`));
       rng.next();
-      return [unitId, make(rng, { id: `gp-${unitId}-0`, unitId, skill: PAR_SKILL + 13 * rng.normal(), assess: assessWidth(60), since: -8, taken })];
+      return [unitId, make(rng, { id: `gp-${unitId}-0`, unitId, skill: PAR_SKILL + 13 * rng.normal(), assess: assessWidth(60), since: -8, taken, pay: team.pay })];
     }),
   );
 }
@@ -139,7 +139,7 @@ export function deputyOf(s: Pick<Session, 'seed' | 'team'>, unitId: string, quar
   const rng = new Rng(hashOf(`${s.seed}|deputy|${unitId}|${now?.id ?? ''}`));
   rng.next();
   // Deputies learn from the person above them.
-  return make(rng, { id: `gp-${unitId}-d-${now?.id ?? quarter}`, unitId, skill: 46 + 0.12 * ((now ? craft(now) : PAR_SKILL) - PAR_SKILL) + 8 * rng.normal(), assess: 5, since: quarter, taken: namesOf(s.team), from: 'deputy', ask: 0.95, age: 42 });
+  return make(rng, { id: `gp-${unitId}-d-${now?.id ?? quarter}`, unitId, skill: 46 + 0.12 * ((now ? craft(now) : PAR_SKILL) - PAR_SKILL) + 8 * rng.normal(), assess: 5, since: quarter, taken: namesOf(s.team), from: 'deputy', ask: 0.95, age: 42, pay: s.team.pay });
 }
 
 /** Who could run this unit: the deputy, an outsider, some quarters the person who runs it at a rival, and your up-and-comers. */
@@ -149,7 +149,7 @@ export function presidentMarket(s: Session, unitId: string): President[] {
   const deputy = deputyOf(s, unitId, s.quarter + 1);
   const taken = new Set([...namesOf(s.team), ...usedNames([deputy.name])]);
   const assess = assessWidth(craft(s.team.seats.chro));
-  const at = { unitId, assess, since: s.quarter + 1, taken };
+  const at = { unitId, assess, since: s.quarter + 1, taken, pay: s.team.pay };
   const out = [deputy, make(rng, { ...at, id: `gp-${unitId}-${s.quarter}-o`, skill: 66 + 10 * rng.normal(), age: 50 })];
   const rivals = s.rivals.filter((r) => r.state.units.some((u) => u.id === unitId && !u.gone));
   const theirs = rng.next() < 0.6 && rivals.length ? rivals[Math.floor(rng.next() * rivals.length)]! : null;
@@ -184,7 +184,7 @@ export function lifts(t: Pick<Team, 'presidents'>, postureOf: (id: string) => Po
 }
 
 /** The presidents' pay above (+) or below (−) an ordinary set, $M a year. */
-export const presidentsCost = (t: Pick<Team, 'presidents'>) => Object.values(t.presidents ?? {}).reduce((a, p) => a + p.pay - PAY_BASE, 0);
+export const presidentsCost = (t: Pick<Team, 'presidents' | 'pay'>) => Object.values(t.presidents ?? {}).reduce((a, p) => a + p.pay - (t.pay ?? 1) * PAY_BASE, 0);
 
 // ------------------------------------------------------------------ the quarter
 
@@ -254,8 +254,8 @@ const PROMOTED = 'promote-';
 export const promotedTo = (s: Pick<Session, 'teamOrders'>, unitId: string): Role | undefined => ROLES.find((r) => s.teamOrders.hire[r] === PROMOTED + unitId);
 
 /** One of your own as an executive: the same person, at a top seat's pay. You already know them, so there is little to guess. */
-export function asExec(p: Leader & { initials: string; color: string; pay: number; held?: number }, role: Role): Exec {
-  const pay = Math.max(LOYAL_ASK * marketPay(role, ovrIn(p, role)), 1.15 * p.pay);
+export function asExec(p: Leader & { initials: string; color: string; pay: number; held?: number }, role: Role, scale = 1): Exec {
+  const pay = Math.max(LOYAL_ASK * scale * marketPay(role, ovrIn(p, role)), 1.15 * p.pay);
   return { id: p.id, role, name: p.name, initials: p.initials, color: p.color, skills: p.skills, seen: p.seen, assess: p.assess, background: p.background, age: p.age, potential: p.potential, seenPotential: p.seenPotential, traits: p.traits, loyalty: p.loyalty, since: p.since, ...(p.known !== undefined ? { known: p.known } : {}), ...(p.year ? { year: p.year } : {}), ...(p.coached ? { coached: p.coached } : {}), salary: r1(0.45 * pay), equity: r1(0.55 * pay), followed: 0, ignored: 0, ...(p.held !== undefined ? { held: p.held } : {}) };
 }
 

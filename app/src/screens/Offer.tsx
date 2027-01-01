@@ -10,6 +10,10 @@ import { defaultEngineParams as ENGINE } from '../../../data/industrial';
 import type { MacroRegime } from '../../../engine/types';
 import { Logo, brandOf } from '../brand';
 import { Icon, TeamContext, Voice } from '../components/bits';
+import { CustomerPanel, SizePick } from '../components/Size';
+import type { Size } from '../../../game/size';
+import { rivalSpec } from '../../../game/rivals';
+import { salesOf } from '../../../game/size';
 
 /** Sales everywhere move with the economy, so a year's growth needs its weather. */
 const WEATHER: Record<MacroRegime, string> = {
@@ -32,7 +36,7 @@ export function UnitClues({ session: s, id }: { session: Session; id: string }) 
 }
 
 /** The company you are offered, before you take the job. */
-export function Offer({ session: s, onAccept, onAnother, onBack }: { session: Session; onAccept: () => void; onAnother: () => void; onBack: () => void }) {
+export function Offer({ session: s, onAccept, onAnother, onBack, onSize }: { session: Session; onAccept: () => void; onAnother: () => void; onBack: () => void; onSize: (x: Size) => void }) {
   const origin = s.start!.origin!;
   const story = storyOf(origin.story);
   const cast = useMemo(() => castOf(s), [s]);
@@ -50,6 +54,8 @@ export function Offer({ session: s, onAccept, onAnother, onBack }: { session: Se
     ['Morale', `${cast.morale} of 100`],
     ['Your leaders', `${cast.leaders} of 100`],
   ];
+  const size: Size = origin.size ?? 'large';
+  const giants = [...s.rivals].map((r) => ({ name: rivalSpec(r.id).short, sales: salesOf(r.state) })).sort((a, b) => a.sales - b.sales);
   return (
     <TeamContext.Provider value={s.team}>
       <header className="backbar">
@@ -58,6 +64,9 @@ export function Offer({ session: s, onAccept, onAnother, onBack }: { session: Se
         </button>
         <div className="small muted">The job on offer</div>
       </header>
+      <div className="page">
+        <SizePick size={size} onPick={onSize} />
+      </div>
       <div className="offer-brand">
         <Logo brand={brandOf(s.state.config)} size={56} on="dark" />
         <span>{s.state.config.ticker}</span>
@@ -77,6 +86,15 @@ export function Offer({ session: s, onAccept, onAnother, onBack }: { session: Se
             </div>
           ))}
         </div>
+        {size === 'small' ? (
+          <>
+            <h2>Your big customer</h2>
+            <CustomerPanel session={s} />
+            <p className="small muted">
+              You are measured against the same three rivals, and they are bigger: {giants.map((g) => `${g.name} sells ${money(g.sales)}`).join(', ')}.
+            </p>
+          </>
+        ) : null}
         <h2>What the board wants</h2>
         <blockquote className="board-note" data-testid="offer-board">
           {story.board}
@@ -85,13 +103,13 @@ export function Offer({ session: s, onAccept, onAnother, onBack }: { session: Se
           {goal ? (
             <>
               First year, above all: <strong>{midSentence(GOAL_LABEL[goal.id])} of {goalText(goal.id, goal.aim)}{goal.id === 'debt' ? ' or less' : ''}</strong>.{' '}
-              {softer ? `That is ${softer}: they expect it to get worse before you turn it. ` : null}
+              {softer ? `That is ${softer}, so holding the line is enough: they expect it to get worse before you turn it. ` : null}
             </>
           ) : null}
           {expectation(origin)}
         </p>
-        <h2>The three groups</h2>
-        <p className="small muted">{WEATHER[s.state.regime]} Under each group is what one of your team thinks. They have been wrong before.</p>
+        <h2>{units.length === 1 ? 'The business' : `The ${units.length === 2 ? 'two' : 'three'} ${size === 'small' ? 'businesses' : 'groups'}`}</h2>
+        <p className="small muted">{WEATHER[s.state.regime]} Under {units.length === 1 ? 'it' : 'each'} is what one of your team thinks. They have been wrong before.</p>
         <div className="offer-units">
           {units.map((b) => {
             const read = buAdvice(s, b.id);

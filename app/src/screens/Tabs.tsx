@@ -31,6 +31,8 @@ import { strategyDef, strategyNow } from '../../../game/strategy';
 import { PlanPicture } from '../components/MainStrategy';
 import { Scoreboard } from '../components/Scoreboard';
 import { DayPanel } from '../components/DayTrack';
+import { CustomerPanel, GrowthLadder } from '../components/Size';
+import { STEPS, nextStep, open } from '../../../game/size';
 
 const lastN = (s: Session, n: number) => s.records.slice(-n);
 const sum = (rs: QuarterRecord[], f: (r: QuarterRecord) => number) => rs.reduce((a, r) => a + f(r), 0);
@@ -118,6 +120,7 @@ export function CompanyTab({ session, onOpenUnits, onOpenBridges, onOpenCosts, o
             <PlanPicture session={s} />
           </>
         )}
+        {s.customer ? <CustomerPanel session={s} /> : null}
         <UnitCards session={s} onReview={onOpenUnits} />
         {s.records.length ? (
           <>
@@ -130,6 +133,11 @@ export function CompanyTab({ session, onOpenUnits, onOpenBridges, onOpenCosts, o
           </>
         ) : null}
         <h2>The company in detail</h2>
+        {nextStep(s) ? (
+          <Fold title="Growing into a giant" note={`Next: ${nextStep(s)!.name.toLowerCase()}`} value={`${s.steps} of ${STEPS.length}`} testid="ladder-fold">
+            <GrowthLadder session={s} />
+          </Fold>
+        ) : null}
         <Fold title="Investor Day targets" value={s.day.now ? s.day.now.targets.length : 'None'}>
           <DayPanel session={s} />
         </Fold>
@@ -188,7 +196,7 @@ function Capital({ session }: { session: Session }) {
         <Agency note={agencyNote(s, yearView(session).leverage)} />
         <Row label="Net debt / EBITDA">{debtMultiple(c.leverage)}</Row>
         <Row label={c.room > 0 ? 'Room to borrow before a junk rating' : 'Investment grade'}>{c.room > 0 ? money(c.room) : 'Lost: every loan and bond costs far more'}</Row>
-        <Row label="A new 10-year bond today">{rate(c.newBond)}</Row>
+        {open(session, 'bonds') ? <Row label="A new 10-year bond today">{rate(c.newBond)}</Row> : <Row label="A new bank loan today">{rate(c.loans.rate)}</Row>}
         {last ? <Row label="Interest last quarter">{money(last.income.interestExpense)}</Row> : null}
         <Row label="Cash">{money(s.balance.cash)}</Row>
       </div>
