@@ -7,15 +7,16 @@ Tick an item when it's merged, with the PR number. Don't delete old entries.
 
 **PROGRESS (read this first if you are taking over)**
 
-| Build | State | PR | Undo tag |
+| Build | State | PR | To undo, go back to |
 |---|---|---|---|
 | Earnings slide fix (`claude/youthful-edison-rni2ee`) | Merged before the queue started | #71 | |
-| 4A: buy, build or split units, and results adjusted for deals | **In progress** on `claude/zen-galileo-1kbc9e` | | `before-build-4a` |
+| 4A: buy, build or split units, and results adjusted for deals | **In progress** on `claude/zen-galileo-1kbc9e` | | `c54f286` |
 | 4B: risky new industries | Next | | |
 | 4C: smaller companies | Waiting | | |
 | 5: simplify and speed up, then STOP | Waiting | | |
 
-Notes for whoever takes over: (none yet)
+Notes for whoever takes over: GitHub refuses tags from a cloud session, so the last column is the commit main was at before each build.
+Balance of buying, building and splitting: `npx tsx bots/units-run.ts 40 <0 to 7>`, one process per number (see the file).
 
 His words, unedited:
 

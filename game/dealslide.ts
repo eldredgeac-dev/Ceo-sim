@@ -76,6 +76,8 @@ function used(s: Session, sales: PortfolioChange[], buys: PortfolioChange[]) {
   return { total, debt, buyback, shares, deals, kept: left };
 }
 
+const WORDS = ['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine'];
+
 export function dealSlide(s: Session): DealSlide | null {
   const changes = dealsToShow(s);
   if (!changes.length) return null;
@@ -96,8 +98,8 @@ export function dealSlide(s: Session): DealSlide | null {
   };
   const deals = changes.map((c) => {
     const eps = cents(business(c));
-    const what = c.kind === 'buy' ? 'Bought' : c.kind === 'split' ? 'Split in two' : c.kind === 'list' ? 'Part listed' : c.route === 'spin' ? 'Spun off' : 'Sold';
-    return { id: `${c.unitId}-${c.quarter}-${c.kind}`, name: nameOf(c), what, sales: Math.abs(c.sales) < 0.5 ? 'no change' : moneyDelta(4 * c.sales), eps: epsDelta(eps), tone: tone(eps), x: eps };
+    const what = c.kind === 'buy' ? 'Bought' : c.kind === 'split' ? `${unitDef(c.into!)?.name ?? 'Part of it'} is now a group of its own` : c.kind === 'list' ? 'Part listed' : c.route === 'spin' ? 'Spun off' : 'Sold';
+    return { id: `${c.unitId}-${c.quarter}-${c.kind}`, name: nameOf(c), what, sales: Math.abs(c.sales) < 0.5 ? 'same' : moneyDelta(4 * c.sales), eps: epsDelta(eps), tone: tone(eps), x: eps };
   });
 
   const line = (id: string, label: string, x: number, note?: string): DealLine => ({ id, label, ...(note ? { note } : {}), value: Math.round(x), text: moneyDelta(x), tone: tone(Math.round(x)) });
@@ -145,16 +147,22 @@ export function dealSlide(s: Session): DealSlide | null {
   const special = [
     line('gain', gain < 0 ? 'Loss on the sale' : 'Gain on the sale', gain),
     line('costs', 'Bankers, lawyers and separation', charge('deal') + charge('exit')),
-    line('integration', 'Folding it in', charge('integration')),
+    line('integration', 'Joining it up', charge('integration')),
     line('writeoff', 'Goodwill written off', -sum(since, (x) => x.income.impairment)),
   ].filter((x) => x.value);
 
   const lead = [...(fresh.length ? fresh : changes)].sort((a, b) => Math.abs(b.sales) - Math.abs(a.sales))[0]!;
   const more = (fresh.length ? fresh : changes).length - 1;
   const price = money(Math.abs(lead.cash) + (lead.kind === 'buy' ? lead.debt : 0));
-  const did = lead.kind === 'buy' ? `We bought ${lead.name}` : lead.kind === 'split' ? `${nameOf(lead)} is now two businesses` : lead.kind === 'list' ? `We listed part of ${nameOf(lead)} for ${price}` : lead.route === 'spin' ? `We spun off ${nameOf(lead)}` : `We sold ${nameOf(lead)} for ${price}`;
+  const did = lead.kind === 'buy' ? `We bought ${lead.name}` : lead.kind === 'split' ? `${unitDef(lead.into!)?.name ?? 'Part of it'} is now a group of its own, split from ${nameOf(lead)}` : lead.kind === 'list' ? `We listed part of ${nameOf(lead)} for ${price}` : lead.route === 'spin' ? `We spun off ${nameOf(lead)}` : `We sold ${nameOf(lead)} for ${price}`;
   const effect = net ? `, which ${fresh.length ? 'takes' : 'so far takes'} ${dollars(Math.abs(net))} a year ${net > 0 ? 'onto' : 'off'} EPS` : ', and EPS comes out about even';
-  const title = `${did}${more > 0 ? ` and did ${more === 1 ? 'one more deal' : `${more} more deals`}` : ''}${(net > 0 ? effect.replace('takes', 'adds').replace('onto', 'to') : effect)}`;
+  const splits = (fresh.length ? fresh : changes).filter((x) => x.kind === 'split').length;
+  const all = `${net > 0 ? 'adding' : 'taking'} ${dollars(Math.abs(net))} a year ${net > 0 ? 'to' : 'off'} EPS`;
+  const title = more > 0
+    ? splits === more + 1
+      ? `${WORDS[splits] ?? splits} of our businesses are now ${WORDS[2 * splits]?.toLowerCase() ?? 2 * splits}, each with a team of its own`
+      : `${fresh.length ? '' : 'This year: '}${fresh.length ? WORDS[more + 1] : WORDS[more + 1]?.toLowerCase()} deals${net ? `, ${all}` : ''}`
+    : `${did}${net > 0 ? effect.replace('takes', 'adds').replace('onto', 'to') : effect}`;
   return {
     title,
     deals: deals.map(({ x: _x, ...d }) => d),
@@ -164,6 +172,6 @@ export function dealSlide(s: Session): DealSlide | null {
     net: { text: epsDelta(net), tone: tone(net), value: net },
     special,
     reported: reportedLine(s, q - 4),
-    note: `A year’s worth, going by the quarter before each deal. ${fresh.length ? 'Your guide, your board goals and the Street’s estimates moved with it.' : 'Updated as the cash gets used.'}`,
+    note: `A year’s worth, going by the quarter before each deal, before any savings or the cost of running one more unit. ${fresh.length ? 'Your guide, your board goals and the Street’s estimates moved with it.' : 'Updated as the cash gets used.'}`,
   };
 }

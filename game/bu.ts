@@ -76,7 +76,7 @@ export const POSTURES: PostureDef[] = [
     trend: flat(-0.006),
     margin: flat(0.003),
   },
-  { id: 'exit', label: 'Exit', blurb: 'Sell it, spin it off to your holders, or list part of it.', rd: 1, capex: 1, marketing: 1, trend: flat(0), margin: flat(0) },
+  { id: 'exit', label: 'Exit', blurb: 'Sell it, spin it off, list part of it, or split it in two.', rd: 1, capex: 1, marketing: 1, trend: flat(0), margin: flat(0) },
 ];
 export const postureDef = (id: Posture) => POSTURES.find((p) => p.id === id)!;
 

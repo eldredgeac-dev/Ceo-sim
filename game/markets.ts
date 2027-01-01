@@ -322,7 +322,7 @@ export function marketNews(s: Session): { id: MarketId; text: string; good: bool
 
 /** Your sales by market, the biggest first, with growth and orders: the briefing's table. */
 export function marketRows(s: Session): { def: MarketDef; sales: number; growth: number | null; orders: number; bet: boolean; push: number }[] {
-  return MARKETS.map((def) => ({ def, sales: salesIn(s, def.id), growth: s.markets.past.at(-1)?.growth[def.id] ?? null, orders: ordersOf(s, def.id), bet: s.bets.includes(def.id), push: s.markets.tilt[def.id] ?? 0 })).sort((a, b) => Number(b.bet) - Number(a.bet) || b.sales - a.sales);
+  return MARKETS.map((def) => ({ def, sales: salesIn(s, def.id), growth: s.markets.past.at(-1)?.growth[def.id] ?? null, orders: ordersOf(s, def.id), bet: s.bets.includes(def.id), push: s.markets.tilt[def.id] ?? 0 })).filter((r) => r.bet || r.sales > 0).sort((a, b) => Number(b.bet) - Number(a.bet) || b.sales - a.sales);
 }
 
 /** What this year's bets move in budgets, $M a year by unit, at full push. */

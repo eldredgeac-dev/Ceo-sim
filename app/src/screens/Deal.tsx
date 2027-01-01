@@ -63,9 +63,9 @@ function WorthBar({ worth, price }: { worth: Span; price: number }) {
         <div className="worth-range" style={{ left: at(worth[0]), width: `calc(${at(worth[1])} - ${at(worth[0])})` }} />
         <span className="worth-mark" style={{ left: at(price) }} />
       </div>
-      <div className="worth-ends">
-        <span>Worst case {money(worth[0])}</span>
-        <span>Best case {money(worth[1])}</span>
+      <div className="worth-ends" style={price > worth[1] ? { width: `max(232px, ${at(worth[1])})` } : price < worth[0] ? { marginLeft: 'auto', width: `max(232px, calc(100% - ${at(worth[0])}))` } : undefined}>
+        <span>Likely low {money(worth[0])}</span>
+        <span>Likely high {money(worth[1])}</span>
       </div>
     </div>
   );
@@ -149,8 +149,8 @@ export function Deal({ session, onBack, onPick }: { session: Session; onBack: ()
             {noOwn ? <p className="small muted">{noOwn}</p> : null}
             <div className="panel" data-testid="deal-plan">
               <Row label={<span>{fitWord(o.fit)} with {unit}<span className="small muted block-note">{target0.why}</span></span>}><span className={(o.fit ?? 1) >= 0.95 ? 'gain' : (o.fit ?? 1) < 0.65 ? 'loss' : ''}>{pct(o.fit ?? 1)}</span></Row>
-              <Row label={<span>Sells to<span className="small muted block-note">{Object.entries(target0.mix).sort((a, b) => b[1]! - a[1]!).map(([m, x]) => `${marketDef(m as MarketId).short} ${pct(x!)}`).join(', ')}</span></span>}>{pctDelta(target0.unit.matureGrowth + (o.growth - (target0.unit.matureGrowth - unitDef(target0.kin)!.matureGrowth)))} a year</Row>
-              {pick.own && leader ? <Row label={<span>Run by<span className="small muted block-note">{leader.name} stays on as its president</span></span>}>{s.state.units.filter((u) => !u.gone).length + 1} units</Row> : null}
+              <Row label={<span>How fast it grows<span className="small muted block-note">{Object.entries(target0.mix).sort((a, b) => b[1]! - a[1]!).map(([m, x]) => `${marketDef(m as MarketId).short} ${pct(x!)}`).join(', ')}</span></span>}>{pctDelta(target0.unit.matureGrowth + (o.growth - (target0.unit.matureGrowth - unitDef(target0.kin)!.matureGrowth)))} a year</Row>
+              {pick.own && leader ? <Row label={<span>Units you would run<span className="small muted block-note">{leader.name} stays on as its president</span></span>}>{s.state.units.filter((u) => !u.gone).length + 1}</Row> : null}
             </div>
             <p className="small muted">{pick.own ? 'It keeps its name, people and customers, and you set its direction like any other unit. Few savings, and one more unit to watch.' : (o.fit ?? 1) >= 0.95 ? 'Its plants and sales teams join yours, which is where the savings are. The name goes.' : 'You save on plants and people, but some of its customers leave, and it’s likelier to go wrong.'}</p>
           </>
@@ -236,7 +236,7 @@ export function Deal({ session, onBack, onPick }: { session: Session; onBack: ()
               <Row label={<span>How you pay<span className="small muted block-note" data-testid="payment-words">{paymentWords(r)}</span></span>}><span className={tone(r.street.financing)}>{pctDelta(r.street.financing)}</span></Row>
               <Row label="Your stock on the news"><span className={tone(total)}>{pctDelta(total)}</span></Row>
               <Row label="EPS, next 4 quarters"><span className={tone(r.eps4, 0.005)}>{Math.abs(r.eps4) < 0.005 ? 'no change' : dollarsDelta(r.eps4)}</span></Row>
-              <Row label="EPS in year 3, if it goes to plan"><span className={tone(r.epsY3, 0.005)}>{Math.abs(r.epsY3) < 0.005 ? 'no change' : dollarsDelta(r.epsY3)}</span></Row>
+              <Row label={<span>EPS in year 3, if it goes to plan{r.epsY3 < -0.005 ? <span className="small muted block-note">The interest costs more than it earns</span> : null}</span>}><span className={tone(r.epsY3, 0.005)}>{Math.abs(r.epsY3) < 0.005 ? 'no change' : dollarsDelta(r.epsY3)}</span></Row>
               <Row label="Net debt / EBITDA">
                 {multiple(r.leverage.before)} → {multiple(r.leverage.after)}
                 <span className="small muted block-note">{r.rating.before === r.rating.after ? `Rating stays ${r.rating.after}` : `Rating ${r.rating.before} → ${r.rating.after}`}</span>

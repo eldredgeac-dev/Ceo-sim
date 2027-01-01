@@ -40,7 +40,7 @@ export function MarketTable({ session: s, onOpen }: { session: Session; onOpen: 
           </div>
         ))}
         <button className="mk-all" onClick={onOpen} data-testid="markets-open">
-          All ten markets {Icon.chevron}
+          All your markets {Icon.chevron}
         </button>
       </div>
     </section>

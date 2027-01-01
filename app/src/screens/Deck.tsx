@@ -853,7 +853,7 @@ export function DealPage({ v }: { v: DealSlideData }) {
           {v.uses.length ? <DealTable title="What we did with it" rows={v.uses} testid="deal-uses" /> : null}
         </div>
         <div>
-          <DealTable title="What it does to EPS, a year" rows={v.eps} sum={{ label: 'In all', text: v.net.text, tone: v.net.tone }} testid="deal-eps" />
+          <DealTable title="EPS from the deal itself, a year" rows={v.eps} sum={{ label: 'In all', text: v.net.text, tone: v.net.tone }} testid="deal-eps" />
           {v.special.length ? <DealTable title="Not in adjusted EPS" rows={v.special} testid="deal-special" /> : null}
         </div>
       </div>
@@ -956,13 +956,18 @@ function livelySlides(d: DeckData, show: DeckShow, brand: Brand): Slide[] {
   // The main strategy has a slide of its own.
   const bridge = { ...rest, rows, ...(show.strategy || !fit ? {} : { fit }) } as EarningsSlide;
   const solo = show.order.flatMap((id) => (id.startsWith('unit:') ? [id.slice(5)] : []));
-  const together = d.units.filter((u) => !solo.includes(u.id));
+  const others = d.units.filter((u) => !solo.includes(u.id));
+  const sales = (id: string) => show.mix.find((r) => r.id === id)?.sales ?? 0;
+  const ranked = [...others].sort((a, b) => sales(b.id) - sales(a.id));
+  const small = show.order.includes('small') ? ranked.slice(4) : [];
+  const together = others.filter((u) => !small.includes(u));
   const all: Record<string, () => Omit<Slide, 'id'>> = {
     cover: () => ({ label: 'Cover', body: <MoodCover d={d} show={show} brand={brand} /> }),
     products: () => ({ label: 'Products', body: <Products show={show} /> }),
     highlights: () => ({ label: 'Highlights', body: <Trends h={d.highlights} show={show} /> }),
     sales: () => ({ label: 'Sales', body: <SalesMix v={d.sales} show={show} /> }),
-    groups: () => ({ label: 'Our groups', body: <Groups show={show} units={together} detail={(u) => <UnitDetail u={u} />} /> }),
+    groups: () => ({ label: 'Our groups', body: <Groups show={show} units={together} next={small.map((u) => show.mix.find((r) => r.id === u.id)?.name ?? u.name)} detail={(u) => <UnitDetail u={u} />} /> }),
+    small: () => ({ label: 'Our smaller groups', body: <Groups show={{ ...show, mix: show.mix.filter((r) => small.some((u) => u.id === r.id)) }} units={small} smaller detail={(u) => <UnitDetail u={u} />} /> }),
     costs: () => ({ label: 'Costs', body: <Costs show={show} /> }),
     earnings: () => ({ label: show.mood === 'miss' ? 'What went wrong' : 'EPS and margin', body: <EarningsBridge v={bridge} /> }),
     strategy: () => ({ label: 'Main strategy', body: <Strategy v={show.strategy!} /> }),

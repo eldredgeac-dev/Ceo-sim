@@ -22,7 +22,7 @@ import type { VentureMoment } from './venture-news';
 import { volumeParts } from './volume';
 
 export type Mood = 'record' | 'miss' | 'deal' | 'launch' | 'recession' | 'steady';
-export type SlideId = 'cover' | 'products' | 'highlights' | 'sales' | 'groups' | 'costs' | 'earnings' | 'strategy' | 'cash' | 'campaign' | 'outlook' | 'deal' | `unit:${string}`;
+export type SlideId = 'cover' | 'products' | 'highlights' | 'sales' | 'groups' | 'costs' | 'earnings' | 'strategy' | 'cash' | 'campaign' | 'outlook' | 'deal' | 'small' | `unit:${string}`;
 type Tone = 'gain' | 'loss' | 'muted';
 
 export interface ProductCard {
@@ -274,19 +274,26 @@ function dealNote(s: Session): string {
 
 /** A new unit's first two years, when it has a slide to itself whatever its size. */
 const NEW_QUARTERS = 8;
+/** Groups on the slide that compares them. */
+const GROUPED = 4;
 /**
  * Which units get a slide of their own, and which share one. New ones always do at first. With four or fewer units each new one keeps
  * its slide; past four, the smallest of the established ones share.
  */
-export function soloUnits(s: Session, ids: string[]): [solo: string[], grouped: string[]] {
+export function soloUnits(s: Session, units: { id: string; sales: number }[]): { solo: string[]; grouped: string[]; small: string[] } {
+  const ids = units.map((u) => u.id);
   const q = s.records.length - 1;
   const uc = (id: string) => s.state.config.units.find((u) => u.id === id)!;
   const since = (id: string) => uc(id).launched ?? uc(id).joined?.quarter;
   const fresh = ids.filter((id) => since(id) !== undefined && q - since(id)! < NEW_QUARTERS);
   const added = ids.filter((id) => since(id) !== undefined && !fresh.includes(id));
   const solo = ids.length > 4 ? fresh : [...added, ...fresh];
-  const grouped = ids.filter((id) => !solo.includes(id));
-  return [solo, grouped];
+  const old = ids.filter((id) => !solo.includes(id));
+  // More than one slide can hold: the smallest share a second one.
+  const bySales = units.filter((u) => old.includes(u.id)).sort((a, b) => b.sales - a.sales).map((u) => u.id);
+  const small = bySales.slice(GROUPED);
+  const grouped = old.filter((id) => !small.includes(id));
+  return small.length === 1 ? { solo: [...small, ...solo], grouped, small: [] } : { solo, grouped, small };
 }
 
 export function deckShow(s: Session, d: Omit<DeckData, 'show'>): DeckShow {
@@ -297,11 +304,11 @@ export function deckShow(s: Session, d: Omit<DeckData, 'show'>): DeckShow {
   const news = d.news.filter((n) => !products.some((p) => p.name === n.name));
   const mood = moodOf(s, products);
   const strategy = strategyShow(s);
-  const [solo, grouped] = soloUnits(s, d.units.map((u) => u.id));
-  const has: Record<string, boolean> = { cover: true, products: products.length + news.length > 0, highlights: true, sales: true, groups: grouped.length > 1, costs: true, earnings: !!d.earnings, strategy: !!strategy, cash: true, campaign: !!d.campaign, outlook: true, deal: !!d.deal };
+  const { solo, grouped, small } = soloUnits(s, s.records.at(-1)!.point.units.filter((u) => d.units.some((x) => x.id === u.id)).map((u) => ({ id: u.id, sales: u.revenue })));
+  const has: Record<string, boolean> = { cover: true, products: products.length + news.length > 0, highlights: true, sales: true, groups: grouped.length > 1, costs: true, earnings: !!d.earnings, strategy: !!strategy, cash: true, campaign: !!d.campaign, outlook: true, deal: !!d.deal, small: small.length > 0 };
   // A deal comes right after the numbers it changed.
   const at = ORDER[mood].indexOf('sales') < ORDER[mood].indexOf('highlights') || mood === 'deal' ? 1 : Math.min(ORDER[mood].indexOf('highlights') + 1, 3);
-  let order = [...ORDER[mood].slice(0, at), 'deal' as const, ...ORDER[mood].slice(at)].filter((id) => has[id]).flatMap((id): SlideId[] => (id === 'groups' ? [...solo.map((u): SlideId => `unit:${u}`), id] : [id]));
+  let order = [...ORDER[mood].slice(0, at), 'deal' as const, ...ORDER[mood].slice(at)].filter((id) => has[id]).flatMap((id): SlideId[] => (id === 'groups' ? [...solo.map((u): SlideId => `unit:${u}`), id, ...(has.small ? ['small' as const] : [])] : [id]));
   if (!has.groups) order.splice(Math.max(2, order.indexOf('sales') + 1), 0, ...[...solo, ...grouped].map((u): SlideId => `unit:${u}`));
   // Never longer than the deck was: one slide a group, five or six others, and one for news or a campaign.
   const most = 5 + (d.earnings ? 1 : 0) + d.units.length + (d.news.length ? 1 : 0) + (d.campaign ? 1 : 0) + (d.deal ? 1 : 0);

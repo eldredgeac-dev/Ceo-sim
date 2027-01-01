@@ -261,7 +261,7 @@ export function diligence(s: Session, offer: Offer, own?: boolean): Diligence {
     return [lo, Math.max(lo + tick, round(c + half, tick))];
   };
   const alone = range(turns * (lasting(o.revenue, o.margin) + o.truth.gap) * (1 + lean), 0.02 + 0.2 * k, z('alone', cfo.id), step);
-  const savings = range(o.truth.synergy, 0.08 + 0.75 * k, z('savings', cfo.id), o.size === 'tuckIn' ? 1 : 5);
+  const savings = range(o.truth.synergy, 0.08 + 0.75 * k, z('savings', cfo.id), o.size === 'tuckIn' || (o.own && o.size === 'midSize') ? 1 : 5);
   const savingsWorth: Span = [round(savings[0] * (turns - 1), step), round(savings[1] * (turns - 1), step)];
   const g = skillOf(gc);
   const sharp = clamp(1 - g, 0, 1);
@@ -569,7 +569,7 @@ function seen(s: Session, o: Offer, own?: boolean): Offer {
 export function assetWords(o: Offer, r: Pick<DealRead, 'street'>, cap: number): string {
   const good = o.growth >= 0.01 ? 'Growing business' : o.growth <= -0.01 ? 'Slow business' : 'Solid business';
   const rel = r.street.deal / Math.max(0.001, o.ask / cap);
-  return `${good}, ${rel > 0.02 ? 'good price' : rel > -0.02 ? 'fair price' : rel > -0.12 ? 'but a bit dear' : 'but far too dear'}`;
+  return `${good}, ${rel > 0.02 ? 'and a good price from outside' : rel > -0.02 ? 'and a fair price from outside' : rel > -0.12 ? 'but a bit dear' : 'but far too dear'}`;
 }
 /** The Street on the payment: "Adds to EPS, but levered." */
 export function paymentWords(r: DealRead): string {

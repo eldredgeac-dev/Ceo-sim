@@ -71,7 +71,7 @@ export function GoalTable({ session: s }: { session: Session }) {
             <tr key={r.goal.id} data-testid="goal-row" data-read={r.read}>
               <td>
                 {GOAL_LABEL[r.goal.id]}
-                <span className="small muted">{done ? goalAbout[r.goal.id] : `${goalText(r.goal.id, r.goal.aim)} ${r.goal.id === 'debt' ? 'or less by year-end' : 'for the year'}`}</span>
+                <span className="small muted">{done ? goalAbout[r.goal.id] : `${goalText(r.goal.id, r.goal.aim)} ${r.goal.id === 'debt' ? 'or less by year-end' : 'for the year'}`}{!done && r.goal.before !== undefined ? `. Was ${goalText(r.goal.id, r.goal.before)} before your deal` : ''}</span>
               </td>
               <td className={r.read === 'ahead' ? 'gain' : r.read === 'behind' ? 'loss' : ''}>{goalText(r.goal.id, r.now)}</td>
               <td>

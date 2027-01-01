@@ -2077,3 +2077,17 @@
   font-weight: 400;
   color: #4a4e5a;
 }
+.deck .deal-part {
+  min-width: 0;
+}
+.deck .deal-part .tidy {
+  width: 100%;
+  min-width: 0;
+}
+.deck .deal-part .tidy td:first-child {
+  white-space: normal;
+}
+.deck .deal-part .tidy td:last-child {
+  width: 1%;
+  white-space: nowrap;
+}

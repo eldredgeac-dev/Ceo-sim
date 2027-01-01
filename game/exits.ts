@@ -58,6 +58,8 @@ export const SPIN_SELLING = 0.2;
 export const SPIN_LUCK = 0.1;
 /** Splitting a unit into two you keep: new books, new management, as a share of its sales. */
 export const HALVES_COST = 0.012;
+/** What a team that does only one thing adds to each half's growth. */
+const FOCUS = 0.005;
 /** The slice sold in a listing, and the discount new stock goes out at, bankers included. */
 export const IPO_SHARE = 0.2;
 export const IPO_DISCOUNT = 0.14;
@@ -165,7 +167,7 @@ export const gone = (s: Pick<Session, 'state'>, unitId: string) => s.state.units
 
 /** How a unit comes apart, if it can. */
 export const splitOf = (unitId: string): SplitPlan | undefined => SPLITS.find((x) => x.from === unitId);
-/** The two halves as the books take them: together they grow, earn and swing just as the one did. */
+/** The two halves as the books take them: together they earn and swing just as the one did, and grow a little faster for the attention. */
 export function splitOrder(s: Pick<Session, 'state' | 'quarter'>, unitId: string): SplitOrder | null {
   const x = splitOf(unitId);
   const was = s.state.config.units.find((u) => u.id === unitId);
@@ -174,7 +176,7 @@ export function splitOrder(s: Pick<Session, 'state' | 'quarter'>, unitId: string
   const rest = (d: number) => (-d * k) / (1 - k);
   // The new half starts its own clock, from where the old one has got to.
   const premium = was.lifecycleGrowthPremium * Math.exp(-(s.quarter - (was.launched ?? was.joined?.quarter ?? 0)) / was.lifecycleDecayQuarters);
-  const part = (sign: (d: number) => number): Partial<BusinessUnitConfig> => ({ matureGrowth: was.matureGrowth + sign(x.growth), grossMargin: was.grossMargin + sign(x.margin), macroBeta: Math.max(0.1, was.macroBeta + sign(x.beta)), capitalIntensity: Math.max(0.05, was.capitalIntensity + sign(x.plant)) });
+  const part = (sign: (d: number) => number): Partial<BusinessUnitConfig> => ({ matureGrowth: was.matureGrowth + FOCUS + sign(x.growth), grossMargin: was.grossMargin + sign(x.margin), macroBeta: Math.max(0.1, was.macroBeta + sign(x.beta)), capitalIntensity: Math.max(0.05, was.capitalIntensity + sign(x.plant)) });
   return { unitId, share: k, two: { ...was, ...part((d) => d), id: x.id, name: x.name, short: x.short, kin: unitId, annualRevenue: was.annualRevenue * k, lifecycleGrowthPremium: premium }, one: { ...part(rest), annualRevenue: was.annualRevenue * (1 - k) } };
 }
 
@@ -187,7 +189,8 @@ export function spinCase(s: Session, unitId: string): SpinCase {
   const t = exitTerms(s, unitId);
   const mine = s.state.minority?.unitId === unitId ? 1 - s.state.minority.share : 1;
   const inside = t.value * mine;
-  const apart = ((t.each[0] + t.each[1]) / 2) * s.state.sharesOutstanding + t.debt - t.splitCost;
+  // Your CFO's range for it, once the holders who never wanted it have sold.
+  const apart = (((t.each[0] + t.each[1]) / 2) * s.state.sharesOutstanding + t.debt) / (1 - SPIN_SELLING) - t.splitCost;
   const stats = buStats(s.state);
   const me = stats.find((b) => b.id === unitId)!;
   const others = stats.filter((b) => b.id !== unitId);
@@ -205,7 +208,7 @@ export function spinCase(s: Session, unitId: string): SpinCase {
   const [need, usual] = [spend(me), avg(spend)];
   const grows = (me.growth ?? 0) - avg((b) => b.growth ?? 0);
   const rows: SpinCase['rows'] = [
-    { id: 'apart', label: 'Worth more apart', yes: apart > 1.02 * inside, text: `About ${money(apart)} on its own after the cost of splitting, against ${money(inside)} inside` },
+    { id: 'apart', label: 'Worth more apart', yes: apart > 1.02 * inside, text: `About ${money(apart)} on its own once it settles, splitting costs paid, against ${money(inside)} inside` },
     { id: 'fit', label: 'Poor fit', yes: poor, text: poor ? 'It shares no customers or plants with the rest' : shared ? 'It sells into the same markets as your other units' : 'It shares plants and know-how with the rest' },
     { id: 'money', label: 'Needs different money', yes: Math.abs(need - usual) > 0.03 || Math.abs(grows) > 0.06, text: `It spends ${pct(need)} of sales on plants and R&D; your others spend ${pct(usual)}` },
   ];

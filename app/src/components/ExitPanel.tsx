@@ -11,6 +11,8 @@ import { Row, Voice } from './bits';
 const tone = (x: number, eps = 0.0005) => (x >= eps ? 'gain' : x <= -eps ? 'loss' : '');
 
 /** How a unit on Exit leaves: sold, spun off, or part of it listed. Nothing happens until you pick one. */
+const points = (x: number) => `${(100 * x).toFixed(1)} points`;
+
 export function ExitPanel({ session, unitId, name, onExit }: { session: Session; unitId: string; name: string; onExit: (x: ExitPlan | undefined) => void }) {
   const s = session;
   const x = s.exits[unitId];
@@ -48,8 +50,8 @@ export function ExitPanel({ session, unitId, name, onExit }: { session: Session;
             </>
           ) : halves ? (
             <>
-              <Row label={<span>{halves.name}<span className="small muted block-note">{pct(halves.share)} of sales, with a president and budget of its own</span></span>}>{money(halves.share * t.revenue)}</Row>
-              <Row label={<span>{name}<span className="small muted block-note">What is left</span></span>}>{money((1 - halves.share) * t.revenue)}</Row>
+              <Row label={<span>{halves.name}<span className="small muted block-note">{pct(halves.share)} of sales. Grows {points(halves.growth / (1 - halves.share))} a year faster than the rest and keeps {points(Math.abs(halves.margin) / (1 - halves.share))} {halves.margin > 0 ? 'more' : 'less'} of each sale</span></span>}>{money(halves.share * t.revenue)}</Row>
+              <Row label={<span>What is left of {name}<span className="small muted block-note">Keeps the name and the president</span></span>}>{money((1 - halves.share) * t.revenue)}</Row>
               <Row label="Cost of splitting it">{money(HALVES_COST * t.revenue)} this quarter</Row>
             </>
           ) : x.route === 'spin' ? (

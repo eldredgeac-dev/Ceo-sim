@@ -372,7 +372,7 @@ export function SalesMix({ v, show }: { v: SalesSlide; show: DeckShow }) {
       <div className="split mix">
         <Donut rows={show.mix} total={show.total} />
         <div>
-          <table className="tidy" data-testid="sales-groups">
+          <table className={`tidy${show.mix.length > 4 ? ' dense' : ''}`} data-testid="sales-groups">
             <thead><tr><th>Group</th><th>Sales</th><th>Growth</th></tr></thead>
             <tbody>
               {show.mix.map((r) => <tr key={r.id}><td><Dot slot={r.slot} />{r.name}</td><td>{r.text}</td><td className={r.tone}><b>{r.growth}</b></td></tr>)}
@@ -439,12 +439,12 @@ function Bubbles({ show }: { show: DeckShow }) {
   );
 }
 
-export function Groups({ show, units, detail }: { show: DeckShow; units: UnitSlide[]; detail: (u: UnitSlide) => ReactNode }) {
+export function Groups({ show, units, detail, next = [], smaller }: { show: DeckShow; units: UnitSlide[]; /** Groups the next slide covers. */ next?: string[]; /** The slide for the small ones. */ smaller?: boolean; detail: (u: UnitSlide) => ReactNode }) {
   const rows = show.mix.filter((r) => r.organic !== undefined);
   const best = [...rows].sort((a, b) => b.organic! - a.organic!)[0]!;
   const rich = [...rows].sort((a, b) => b.margin - a.margin)[0]!;
   const falling = rows.every((r) => r.organic! < 0);
-  const title = falling ? `Every group shrank; ${best.name} held up best` : best.id === rich.id ? `${best.name} grew fastest and earned the best margin` : `${best.name} grew fastest; ${rich.name} earned the best margin`;
+  const title = smaller ? `Of our smaller groups, ${best.name} grew fastest` : falling ? `Every group shrank; ${best.name} held up best` : best.id === rich.id ? `${best.name} grew fastest and earned the best margin` : `${best.name} grew fastest; ${rich.name} earned the best margin`;
   return (
     <>
       <h1>{title}</h1>
@@ -470,6 +470,7 @@ export function Groups({ show, units, detail }: { show: DeckShow; units: UnitSli
               </details>
             );
           })}
+          {next.length ? <p className="key">{next.join(' and ')} {next.length > 1 ? 'are' : 'is'} on the next slide.</p> : null}
         </div>
       </div>
     </>
