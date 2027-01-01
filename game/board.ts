@@ -466,7 +466,7 @@ function whole(lines: BoardNote[], total: number): BoardNote[] {
 }
 
 /** The board meets on a quarter's results (`s` is the session with the quarter closed, `opening` its state before). */
-export function boardMeets(s: Session, goals: Goal[], guide?: GuideResult, camp?: Pick<CampClose, 'lines' | 'fire'>): BoardState {
+export function boardMeets(s: Session, goals: Goal[], guide?: GuideResult, camp?: Pick<CampClose, 'lines' | 'fire' | 'sold'>): BoardState {
   const b = s.board!;
   if (b.stage === 'fired') return b;
   const raw = [...linesOf(s, goals, b.confidence, guide), ...(camp?.lines ?? [])];
@@ -526,6 +526,12 @@ export function boardMeets(s: Session, goals: Goal[], guide?: GuideResult, camp?
     stage = 'fired';
     probation = undefined;
     note = camp.fire.note;
+  }
+  // You can't be fired from a company that was sold the same quarter.
+  if (camp?.sold && stage === 'fired') {
+    stage = b.stage;
+    probation = undefined;
+    note = undefined;
   }
   const entry: BoardEntry = { quarter: q, from: b.confidence, to, lines, stage, was: b.stage, ...(note ? { note } : {}), ...(test ? { test } : {}) };
   const probations = (b.probations ?? 0) + (stage === 'probation' && b.stage !== 'probation' ? 1 : 0);

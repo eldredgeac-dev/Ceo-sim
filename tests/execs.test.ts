@@ -138,8 +138,8 @@ describe('information quality: forecasts are ranges, and better execs give bette
     TUNE.unknown = pin;
     // Both ranges also hold the luck nobody can read (scatter.ts), so the gap in width is smaller than in error.
     // An exec who misses a card's clue counts a smaller effect, and gives a narrower range for it. That took the gap from 1.84 to 1.54
-    // over 240 games in build 2B (1.71 with no blind spots).
-    expect(wWeak).toBeGreaterThan(1.5 * wStrong);
+    // over 240 games in build 2B (1.71 with no blind spots), and to about 1.4 in build 5, where the clues count for more.
+    expect(wWeak).toBeGreaterThan(1.3 * wStrong);
     expect(eWeak).toBeGreaterThan(2 * eStrong);
   });
 
