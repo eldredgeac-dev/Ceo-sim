@@ -7,11 +7,11 @@ Tick an item when it's merged, with the PR number. Don't delete old entries.
 
 > At small companies, promoting my own people asks for big-company pay. Scale it to the company's size like outside hires, then run the quick balance check.
 
-- [ ] Presidents and bench leaders moving up to a top job ask for pay that fits the company's size, 15% under the market, as they already did at large companies.
-- [ ] People who join the bench later are paid for the company's size too. Only the first four were.
+- [x] (#81) Presidents and bench leaders moving up to a top job ask for pay that fits the company's size, 15% under the market, as they already did at large companies.
+- [x] (#81) People who join the bench later are paid for the company's size too. Only the first four were.
 
 Found on the way:
-- [ ] A small or mid-size company forgot its pay scale at the end of its first quarter. From then on everyone asked for big-company pay,
+- [x] (#81) A small or mid-size company forgot its pay scale at the end of its first quarter. From then on everyone asked for big-company pay,
   outside hires too. The scale now lasts, and saves that lost it get it back.
 
 Left for Alex to decide:
