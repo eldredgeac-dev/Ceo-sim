@@ -8,6 +8,7 @@ import { industrialCompany as COMPANY, defaultEngineParams as ENGINE } from '../
 import type { CompanyState, QuarterRecord } from '../engine/types';
 import { initiativeTitle, payoffMultiple, programOf, type Initiative } from './initiatives';
 import { ideaOf, isVenture } from './ventures';
+import { nth, shelfOf, type ProductName } from '../data/products';
 import { quarterShort } from './format';
 import type { WorkforceStats } from './workforce';
 
@@ -248,13 +249,6 @@ const STAGES: { stage: RdProject['stage']; share: number; odds: number }[] = [
 /** Quarters a program spends in each stage before it moves to the next. */
 export const STAGE_QUARTERS = 3;
 
-/** What each unit's labs are working on, in launch order. */
-export const PRODUCT_NAMES: Record<string, string[]> = {
-  industrial: ['ToughBond adhesive', 'ClearAir respirator', 'ColdSet coating', 'GripLine abrasives', 'SealFast membrane', 'QuietEar plugs', 'IronCoat lining', 'BondCure epoxy', 'SafeStep coating'],
-  electronics: ['ThermaLink filler', 'ClearView film', 'VoltGuard EV tape', 'SignalMesh coating', 'FlexTrace adhesive', 'CoolPlate fluid', 'LensBond adhesive', 'SkyShield film', 'WaferHold tape'],
-  consumer: ['EasyPeel hooks', 'FreshSeal wrap', 'QuickMend tape', 'ScrubRight pads', 'PaintPro tape', 'StickBack notes', 'ComfortStrip bandages', 'DryGrip mats', 'GlowLine tape'],
-};
-
 /**
  * The R&D pipeline by stage, with each unit's base programs and any R&D initiatives. A named program
  * enters as a concept and moves up a stage every STAGE_QUARTERS until it launches.
@@ -264,13 +258,13 @@ export function rdProjects(state: CompanyState, quarter: number, initiatives: In
   const cohort = Math.floor(quarter / STAGE_QUARTERS);
   for (const u of state.units) {
     if (u.gone) continue;
-    const names = PRODUCT_NAMES[u.id];
+    const shelf = shelfOf(state.config.ticker, u.id);
     const short = unitDef(u.id)?.short ?? u.id;
     STAGES.forEach((st, i) => {
       const n = cohort + i;
       const value = u.pipeline * st.share * ENGINE.pipelineValueMultiple;
       out.push({
-        name: names ? names[n % names.length]! : `${short} program ${n + 1}`,
+        name: shelf ? named(nth(shelf.labs, n)) : `${short} program ${n + 1}`,
         unitId: u.id,
         stage: st.stage,
         launchQuarter: (n + 1) * STAGE_QUARTERS,
@@ -302,5 +296,8 @@ export function rdProjects(state: CompanyState, quarter: number, initiatives: In
   }
   return out;
 }
+
+/** "Glintfilm display film": the name and what it is. */
+const named = ([name, what]: ProductName) => `${name} ${what}`;
 
 export const launchLabel = (q: number) => quarterShort(q);

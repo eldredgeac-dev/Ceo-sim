@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { useMemo, useRef, useState, type ReactNode } from 'react';
 import { dollars, epsDelta, moneyDelta, pct, ptsDelta, quarterLabel } from '../../../game/format';
 import type {
   CashRow,
@@ -18,7 +18,10 @@ import type {
 } from '../../../game/deck';
 import { Logo, Mark, brandOf, themeOf, type Brand, type ReportStyle } from '../brand';
 import { Icon } from '../components/bits';
+import type { DeckShow, SlideId } from '../../../game/show';
+import { Costs, Gauge, Groups, MoodCover, Products, SalesMix, Strategy, Trends, livelyVars, useWide } from './Show';
 import '../deck.css';
+import '../show.css';
 
 const tone = (x: number) => (x > 0 ? 'gain' : x < 0 ? 'loss' : 'muted');
 
@@ -147,18 +150,6 @@ function CoverSlide({ c, brand, ticker }: { c: Cover; brand: Brand; ticker: stri
     </div>
   );
 }
-
-/** Whether the phone is open. It can change while a slide is up. */
-const WIDE = '(min-width: 640px)';
-const useWide = () =>
-  useSyncExternalStore(
-    (f) => {
-      const m = window.matchMedia(WIDE);
-      m.addEventListener('change', f);
-      return () => m.removeEventListener('change', f);
-    },
-    () => window.matchMedia(WIDE).matches,
-  );
 
 /** Five quarters of Adjusted EPS, handling positive, zero, and negative values across all 5 styles. */
 function Trend({ title, bars, report }: { title: string; bars: Highlights['trend']; report: ReportStyle }) {
@@ -404,8 +395,6 @@ function Cause({ c, max }: { c: CauseRow; max: number }) {
 }
 
 function BusinessSlide({ u }: { u: UnitSlide }) {
-  const max = Math.max(...u.causes.map((c) => Math.abs(c.value)), 1);
-  const wide = useWide();
   return (
     <>
       <h1>{u.title}</h1>
@@ -414,6 +403,17 @@ function BusinessSlide({ u }: { u: UnitSlide }) {
           <Stat key={m.id} m={m} />
         ))}
       </div>
+      <UnitDetail u={u} />
+    </>
+  );
+}
+
+/** What drove a group's volume and margin, and where it sells. */
+function UnitDetail({ u }: { u: UnitSlide }) {
+  const max = Math.max(...u.causes.map((c) => Math.abs(c.value)), 1);
+  const wide = useWide();
+  return (
+    <>
       <div className="split">
         <section className="drivers">
           <h2>
@@ -427,7 +427,7 @@ function BusinessSlide({ u }: { u: UnitSlide }) {
           {u.rest.length ? (
             <details data-testid="volume-rest">
               <summary>
-                <span>{u.rest.length} smaller causes</span>
+                <span>{u.restLabel ?? `${u.rest.length} smaller causes`}</span>
                 <strong className={`num ${tone(u.restValue)}`}>{moneyDelta(u.restValue)}</strong>
               </summary>
               <ul>
@@ -468,7 +468,7 @@ function BusinessSlide({ u }: { u: UnitSlide }) {
                 ))}
                 {u.margin.more ? (
                   <li>
-                    <span>{u.margin.more} smaller causes</span>
+                    <span>{u.margin.restLabel ?? `${u.margin.more} smaller causes`}</span>
                     <b className={`num ${tone(u.margin.rest)}`}>{ptsDelta(u.margin.rest)}</b>
                   </li>
                 ) : null}
@@ -613,6 +613,17 @@ function EarnLine({ r, at }: { r: EarnRow; at?: { left: number; width: number } 
 
 const notYou = (r: EarnRow) => r.kind === 'market' || r.kind === 'luck';
 
+/** Why the bars above aren't the ones you signed up to. */
+function moved(goals: { label: string; eased?: unknown; boosted?: unknown }[]): string {
+  const of = (key: 'eased' | 'boosted') => {
+    const some = goals.filter((g) => g[key]).map((g) => g.label.toLowerCase().replace('ebitda', 'EBITDA'));
+    return !some.length ? '' : some.length === goals.length ? 'these' : some.join(', ').replace(/, ([^,]+)$/, ' and $1');
+  };
+  const [eased, raised] = [of('eased'), of('boosted')];
+  if (eased && raised) return `To match your rivals’ year, the board eased ${eased} and raised ${raised}.`;
+  return eased ? `The board eased ${eased}: your rivals had a worse year than planned.` : `The board raised ${raised === 'these' ? raised : `its goal for ${raised}`}: your rivals had a better year than planned.`;
+}
+
 /** Margin and EPS from last year to now, by what you chose and what you didn't. */
 function EarningsBridge({ v }: { v: EarningsSlide }) {
   const at = steps(v.rows.map((r) => r.eps));
@@ -712,13 +723,13 @@ function Flows({
           {rows.map((r, i) => {
             const share = (100 * Math.abs(r.value)) / sum;
             if (share <= 0) return null;
-            return <i key={r.id} className={`seg-${i % 4}`} style={{ width: `${share}%` }} />;
+            return <i key={r.id} className={`seg-${i % 5}`} style={{ width: `${share}%` }} />;
           })}
         </div>
       ) : null}
       <ul>
         {rows.map((r, i) => (
-          <li key={r.id} className={`cash-item seg-${i % 4}`} data-testid="cash-row" data-id={r.id} data-value={r.value}>
+          <li key={r.id} className={`cash-item seg-${i % 5}`} data-testid="cash-row" data-id={r.id} data-value={r.value}>
             <span>
               <span className="cause-label">{r.label}</span>
               {r.note ? <small>{r.note}</small> : null}
@@ -763,7 +774,7 @@ const READ = {
 } as const;
 const DONE = { ahead: 'Beat it', on: 'Met it', short: 'Just short', behind: 'Fell short' } as const;
 
-function Outlook({ v }: { v: OutlookSlide }) {
+function Outlook({ v, gauge }: { v: OutlookSlide; gauge?: boolean }) {
   return (
     <>
       <h1>{v.title}</h1>
@@ -785,8 +796,8 @@ function Outlook({ v }: { v: OutlookSlide }) {
                     {g.label}
                     <small>
                       <b className={READ[g.read][1]}>{v.done ? DONE[g.read] : READ[g.read][0]}</b>
-                      {v.done ? '' : `. ${g.aim}${g.id === 'debt' ? ' or less' : ''} by year-end`}
-                      {g.eased ? '. Eased: your rivals had a bad year too' : ''}
+                      {v.done || (gauge && (g.eased || g.boosted)) ? '' : `. ${g.aim}${g.id === 'debt' ? ' or less' : ''} by year-end`}
+                      {g.eased && !gauge ? '. Eased: your rivals had a bad year too' : ''}
                     </small>
                   </td>
                   <td className={READ[g.read][1] === 'muted' ? '' : READ[g.read][1]}>
@@ -797,8 +808,9 @@ function Outlook({ v }: { v: OutlookSlide }) {
               ))}
             </tbody>
           </table>
+          {gauge && v.goals.some((g) => g.eased || g.boosted) ? <p className="small muted">{moved(v.goals)}</p> : null}
         </section>
-        <div className="side">{v.guide ? <Guide g={v.guide} /> : null}</div>
+        <div className="side">{!v.guide ? null : gauge ? <Gauge g={v.guide} /> : <Guide g={v.guide} />}</div>
       </div>
     </>
   );
@@ -818,6 +830,17 @@ function CampaignPage({ v }: { v: CampaignSlide }) {
           <span className="vote-bar" aria-hidden="true">
             <i style={{ width: `${100 * v.vote.share}%` }} />
           </span>
+        </section>
+      ) : null}
+      {v.offer ? (
+        <section className="bid-bars" data-testid="deck-offer">
+          {v.offer.map((o) => (
+            <div key={o.label} className={o.bid ? 'bid' : ''}>
+              <span>{o.label}</span>
+              <i aria-hidden="true"><u className="grow-x" style={{ width: `${(100 * o.value) / Math.max(...v.offer!.map((x) => x.value))}%` }} /></i>
+              <strong>{o.text}</strong>
+            </div>
+          ))}
         </section>
       ) : null}
       <div className="split">
@@ -858,25 +881,57 @@ function News({ news }: { news: DeckData['news'] }) {
   );
 }
 
+interface Slide {
+  id: string;
+  label: string;
+  body: ReactNode;
+}
+/** Decks saved before the livelier slides keep the look they had. */
+const plainSlides = (d: DeckData, brand: Brand): Slide[] => [
+  { id: 'cover', label: 'Cover', body: <CoverSlide c={d.cover} brand={brand} ticker={d.company.ticker} /> },
+  ...(d.news.length ? [{ id: 'news', label: 'New ventures', body: <News news={d.news} /> }] : []),
+  { id: 'highlights', label: 'Highlights', body: <HighlightsSlide h={d.highlights} report={brand.report} /> },
+  { id: 'sales', label: 'Sales', body: <SalesBridge v={d.sales} /> },
+  ...(d.earnings ? [{ id: 'earnings', label: 'Margin and EPS', body: <EarningsBridge v={d.earnings} /> }] : []),
+  ...d.units.map((u) => ({ id: u.id, label: u.name, body: <BusinessSlide u={u} /> })),
+  { id: 'cash', label: 'Cash', body: <Cash v={d.cash} report={brand.report} /> },
+  ...(d.campaign ? [{ id: 'campaign', label: d.campaign.who, body: <CampaignPage v={d.campaign} /> }] : []),
+  { id: 'outlook', label: 'The year', body: <Outlook v={d.outlook} /> },
+];
+
+/** The slides this quarter calls for, in its own order (game/show.ts). */
+function livelySlides(d: DeckData, show: DeckShow, brand: Brand): Slide[] {
+  const { fit, ...rest } = d.earnings ?? { fit: undefined, rows: [] as EarnRow[] };
+  // After a miss, what did the damage comes first.
+  const sum = (rs: EarnRow[]) => rs.reduce((a, r) => a + r.eps, 0);
+  const [out, mine] = [rest.rows.filter(notYou), rest.rows.filter((r) => !notYou(r))];
+  const rows = show.mood === 'miss' && sum(out) < sum(mine) ? [...out, ...mine] : rest.rows;
+  // The main strategy has a slide of its own.
+  const bridge = { ...rest, rows, ...(show.strategy || !fit ? {} : { fit }) } as EarningsSlide;
+  const all: Record<SlideId, () => Omit<Slide, 'id'>> = {
+    cover: () => ({ label: 'Cover', body: <MoodCover d={d} show={show} brand={brand} /> }),
+    products: () => ({ label: 'Products', body: <Products show={show} /> }),
+    highlights: () => ({ label: 'Highlights', body: <Trends h={d.highlights} show={show} /> }),
+    sales: () => ({ label: 'Sales', body: <SalesMix v={d.sales} show={show} /> }),
+    groups: () => ({ label: 'Our groups', body: <Groups show={show} units={d.units} detail={(u) => <UnitDetail u={u} />} /> }),
+    costs: () => ({ label: 'Costs', body: <Costs show={show} /> }),
+    earnings: () => ({ label: show.mood === 'miss' ? 'What went wrong' : 'EPS and margin', body: <EarningsBridge v={bridge} /> }),
+    strategy: () => ({ label: 'Main strategy', body: <Strategy v={show.strategy!} /> }),
+    cash: () => ({ label: 'Cash', body: <Cash v={d.cash} report="industrial" /> }),
+    campaign: () => ({ label: d.campaign!.who, body: <CampaignPage v={d.campaign!} /> }),
+    outlook: () => ({ label: 'The year', body: <Outlook v={d.outlook} gauge /> }),
+  };
+  return show.order.map((id) => ({ id, ...all[id]() }));
+}
+
 /** A quarter's results as slides you swipe through. `past`: opened again later. */
 export function Deck({ data: d, onDone, past }: { data: DeckData; onDone: (skipped: boolean) => void; past?: boolean }) {
   const brand = brandOf(d.company);
   const [at, setAt] = useState(0);
   const track = useRef<HTMLDivElement>(null);
-  const slides = useMemo(
-    (): { id: string; label: string; body: ReactNode }[] => [
-      { id: 'cover', label: 'Cover', body: <CoverSlide c={d.cover} brand={brand} ticker={d.company.ticker} /> },
-      ...(d.news.length ? [{ id: 'news', label: 'New ventures', body: <News news={d.news} /> }] : []),
-      { id: 'highlights', label: 'Highlights', body: <HighlightsSlide h={d.highlights} report={brand.report} /> },
-      { id: 'sales', label: 'Sales', body: <SalesBridge v={d.sales} /> },
-      ...(d.earnings ? [{ id: 'earnings', label: 'Margin and EPS', body: <EarningsBridge v={d.earnings} /> }] : []),
-      ...d.units.map((u) => ({ id: u.id, label: u.name, body: <BusinessSlide u={u} /> })),
-      { id: 'cash', label: 'Cash', body: <Cash v={d.cash} report={brand.report} /> },
-      ...(d.campaign ? [{ id: 'campaign', label: d.campaign.who, body: <CampaignPage v={d.campaign} /> }] : []),
-      { id: 'outlook', label: 'The year', body: <Outlook v={d.outlook} /> },
-    ],
-    [d, brand],
-  );
+  const show = d.show;
+  const [seen, setSeen] = useState<ReadonlySet<number>>(new Set([0]));
+  const slides = useMemo((): Slide[] => (show ? livelySlides(d, show, brand) : plainSlides(d, brand)), [d, show, brand]);
   const go = (i: number) => {
     const el = track.current;
     if (el) {
@@ -887,12 +942,12 @@ export function Deck({ data: d, onDone, past }: { data: DeckData; onDone: (skipp
     }
   };
   const last = at === slides.length - 1;
-  const darkHeader = at === 0 ? brand.report !== 'letter' : brand.report === 'holding' || brand.report === 'consumer';
+  const darkHeader = show ? true : at === 0 ? brand.report !== 'letter' : brand.report === 'holding' || brand.report === 'consumer';
 
   return (
     <div
-      className={`deck style-${brand.report} ${brand.type}${at === 0 ? ' on-cover' : ''}`}
-      style={themeOf(brand)}
+      className={`deck style-${brand.report} ${brand.type}${at === 0 ? ' on-cover' : ''}${show ? ` lively mood-${show.mood}` : ''}`}
+      style={show ? { ...themeOf(brand), ...livelyVars(brand) } : themeOf(brand)}
       data-testid="deck"
     >
       <header className={darkHeader ? 'header-dark' : ''}>
@@ -904,7 +959,11 @@ export function Deck({ data: d, onDone, past }: { data: DeckData; onDone: (skipp
       <div
         className="deck-track"
         ref={track}
-        onScroll={(e) => setAt(Math.round(e.currentTarget.scrollLeft / Math.max(1, e.currentTarget.clientWidth)))}
+        onScroll={(e) => {
+          const i = Math.round(e.currentTarget.scrollLeft / Math.max(1, e.currentTarget.clientWidth));
+          setAt(i);
+          if (!seen.has(i)) setSeen(new Set([...seen, i]));
+        }}
         onKeyDown={(e) => (e.key === 'ArrowRight' ? go(at + 1) : e.key === 'ArrowLeft' ? go(at - 1) : undefined)}
         tabIndex={0}
         role="region"
@@ -913,7 +972,7 @@ export function Deck({ data: d, onDone, past }: { data: DeckData; onDone: (skipp
         {slides.map((x, i) => (
           <section
             key={x.id}
-            className={`slide is-${x.id}`}
+            className={`slide is-${x.id}${seen.has(i) ? ' seen' : ''}`}
             aria-label={`Slide ${i + 1}: ${x.label}`}
             data-testid="slide"
             data-id={x.id}
@@ -924,7 +983,7 @@ export function Deck({ data: d, onDone, past }: { data: DeckData; onDone: (skipp
                 {x.label}
                 <span>
                   {quarterLabel(d.quarter)}
-                  {x.id === 'cash' || x.id === 'outlook' || x.id === 'news' || x.id === 'campaign' ? '' : ' against last year'}
+                  {x.id === 'cash' || x.id === 'outlook' || x.id === 'news' || x.id === 'campaign' || x.id === 'products' || x.id === 'strategy' || x.id === 'costs' ? '' : ' against last year'}
                 </span>
               </p>
             ) : null}

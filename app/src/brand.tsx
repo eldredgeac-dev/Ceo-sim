@@ -22,6 +22,14 @@ export type LogoLockup =
   | 'stencil'
   | 'plain';
 
+export interface Vivid {
+  from: string;
+  to: string;
+  /** Highlights on the band and what stands out in a chart. Never small text on white. */
+  hot: string;
+  groups: string[];
+}
+
 export interface Brand {
   /** Two lines, as the wordmark sets them. */
   words: [string, string];
@@ -43,6 +51,8 @@ export interface Brand {
   lockup: LogoLockup;
   /** Full two-color mark on a 32 by 32 grid. */
   mark: (main: string, accent: string) => ReactNode;
+  /** The slides' louder colors: the title band's two ends, the highlight, and one for each group. Missing: made from the ones above. */
+  vivid?: Vivid;
   /** Single-color mark on a 32 by 32 grid for 22px and monochrome contexts. */
   mono: (color: string) => ReactNode;
 }
@@ -59,6 +69,7 @@ const BRANDS: Record<string, Brand> = {
     line: '#DCD3C6',
     type: 'serif',
     report: 'letter',
+    vivid: { from: '#3A1450', to: '#8A2FA6', hot: '#F5B92E', groups: ['#8C3BA8', '#D9981B', '#1F86A8'] },
     lockup: 'crest',
     mark: (main, accent) => (
       <>
@@ -87,6 +98,7 @@ const BRANDS: Record<string, Brand> = {
     line: '#DCE4F5',
     type: 'wide',
     report: 'tech',
+    vivid: { from: '#0A1F7A', to: '#1B57F0', hot: '#4FD6FF', groups: ['#2A5BEA', '#F08A24', '#0E9CB5'] },
     lockup: 'aperture',
     mark: (main, accent) => (
       <>
@@ -114,6 +126,7 @@ const BRANDS: Record<string, Brand> = {
     line: '#CBD8DE',
     type: 'plain',
     report: 'consumer',
+    vivid: { from: '#0A3247', to: '#0B7C9E', hot: '#FF9F45', groups: ['#0A7FB0', '#E97F22', '#C2408F'] },
     lockup: 'emblem',
     mark: (main, accent) => (
       <>
@@ -138,6 +151,7 @@ const BRANDS: Record<string, Brand> = {
     line: '#CFD6DD',
     type: 'plain',
     report: 'industrial',
+    vivid: { from: '#1B2735', to: '#456A92', hot: '#FFC42E', groups: ['#2F5FB3', '#DFA01A', '#12A0B8'] },
     lockup: 'arch',
     mark: (main, accent) => (
       <>
@@ -164,6 +178,7 @@ const BRANDS: Record<string, Brand> = {
     line: '#D4D6E0',
     type: 'wide',
     report: 'tech',
+    vivid: { from: '#15173A', to: '#3F3BD1', hot: '#2FD3F5', groups: ['#4B56E0', '#E8871E', '#0FA3B8'] },
     lockup: 'kinetic',
     mark: (main, accent) => (
       <>
@@ -187,6 +202,7 @@ const BRANDS: Record<string, Brand> = {
     line: '#C9DBE6',
     type: 'wide',
     report: 'holding',
+    vivid: { from: '#062F4A', to: '#0A78B0', hot: '#FFD21F', groups: ['#0B74B8', '#DDA40F', '#C2408F'] },
     lockup: 'wordmark',
     mark: (main, accent) => (
       <>
@@ -216,6 +232,7 @@ const BRANDS: Record<string, Brand> = {
     line: '#D8D1C2',
     type: 'serif',
     report: 'holding',
+    vivid: { from: '#2E210E', to: '#8A6018', hot: '#F5C552', groups: ['#B5761A', '#1F5FA8', '#0FA3B8'] },
     lockup: 'seal',
     mark: (main, accent) => (
       <>
@@ -244,6 +261,7 @@ const BRANDS: Record<string, Brand> = {
     line: '#D3D3E8',
     type: 'plain',
     report: 'industrial',
+    vivid: { from: '#191A52', to: '#4446C4', hot: '#FFAC2F', groups: ['#4A4CCB', '#E8921C', '#1695A8'] },
     lockup: 'plate',
     mark: (main, accent) => (
       <>
@@ -272,6 +290,7 @@ const BRANDS: Record<string, Brand> = {
     line: '#E5D0E0',
     type: 'plain',
     report: 'letter',
+    vivid: { from: '#430E39', to: '#A32C8C', hot: '#FF9F72', groups: ['#A63190', '#E5853A', '#1296BC'] },
     lockup: 'mono-a',
     mark: (main, accent) => (
       <>
@@ -298,6 +317,7 @@ const BRANDS: Record<string, Brand> = {
     line: '#CBE0EE',
     type: 'plain',
     report: 'consumer',
+    vivid: { from: '#0A3A6B', to: '#1486D4', hot: '#FFB62E', groups: ['#1479C9', '#F0941A', '#C2408F'] },
     lockup: 'peak',
     mark: (main, accent) => (
       <>
@@ -325,6 +345,7 @@ const BRANDS: Record<string, Brand> = {
     line: '#D0D8E5',
     type: 'wide',
     report: 'industrial',
+    vivid: { from: '#12203F', to: '#2F5FB0', hot: '#A6CBFF', groups: ['#2F63C4', '#E08A2B', '#12A0B8'] },
     lockup: 'monolith',
     mark: (main, accent) => (
       <>
@@ -347,6 +368,7 @@ const BRANDS: Record<string, Brand> = {
     line: '#D9D3F2',
     type: 'wide',
     report: 'tech',
+    vivid: { from: '#1E1266', to: '#5B37E0', hot: '#5FDAF9', groups: ['#6642E0', '#EB8A22', '#1597AE'] },
     lockup: 'reticle',
     mark: (main, accent) => (
       <>
@@ -381,6 +403,7 @@ const BRANDS: Record<string, Brand> = {
     line: '#E4D8CA',
     type: 'plain',
     report: 'consumer',
+    vivid: { from: '#3A210D', to: '#9C5719', hot: '#FFC043', groups: ['#B5601A', '#2460B8', '#12A0B8'] },
     lockup: 'stencil',
     mark: (main, accent) => (
       <>
@@ -440,6 +463,13 @@ const vars = (b: Brand): Record<string, string> => ({
   '--b-page': b.page,
   '--b-line': b.line,
 });
+
+/** Groups beyond the first three: units your own labs open. */
+const MORE = ['#C2528B', '#5E7A2E', '#6B7280'];
+export function vividOf(b: Brand): Vivid {
+  const v = b.vivid ?? { from: b.deep, to: b.brand, hot: b.accent, groups: ['#2F6BDE', '#E08A1E', '#8B4FCF'] };
+  return { ...v, groups: [...v.groups, ...MORE] };
+}
 
 export const themeOf = (b: Brand): CSSProperties => vars(b) as CSSProperties;
 

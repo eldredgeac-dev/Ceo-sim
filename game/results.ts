@@ -292,6 +292,11 @@ export interface StrategyEffect {
   /** How far it is built, and what holds it back. */
   text: string;
 }
+/** What the main strategy did in each quarter since it was picked, $ a share. */
+export function strategyPath(s: Session): { quarter: number; eps: number }[] {
+  const item = s.strategy && s.ledger?.items.find((i) => i.id === `strategy-${s.strategy!.since}`);
+  return item ? item.effects.map((e, i) => ({ quarter: item.quarter + i, eps: epsOf(e) })) : [];
+}
 
 export function strategyEffect(s: Session): StrategyEffect | null {
   const b = s.strategy;
