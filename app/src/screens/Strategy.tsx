@@ -1,3 +1,4 @@
+import { Tip } from '../components/Tip';
 import { STEPS, open } from '../../../game/size';
 import { Fragment, useMemo, useState } from 'react';
 import type { Session } from '../../../game/session';
@@ -245,6 +246,7 @@ export function Strategy({ session, onBack, onOrders }: { session: Session; onBa
         <div className="small muted">Strategy slot</div>
       </header>
       <div className="page folds">
+        <Tip id="strategy" />
         <h1>Strategy</h1>
         <div className="bandwidth" data-testid="bandwidth">
           <div className="pips" aria-hidden="true">

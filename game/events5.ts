@@ -122,7 +122,7 @@ const SITUATIONS: Record<string, Situation> = {
     weight: () => 0.5,
     text: (_s, c) => ({
       title: 'An ingredient may be banned',
-      subtitle: `It is in a third of ${u(c.unitId)}’s products.`,
+      subtitle: `It goes into a third of what ${u(c.unitId)} makes.`,
       headline: `Regulators may ban an ingredient in a third of ${unitName(c.unitId)}`,
       body: `A study links it to health problems at doses nobody in your plants has seen. The regulator will decide within the year. The replacement works a little worse and costs a little more.`,
       question: 'Move before they do?',

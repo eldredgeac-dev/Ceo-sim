@@ -127,10 +127,18 @@ export function App() {
     void saveGame(s);
   };
 
+  /** Where you were on a tab, so that coming back from a decision puts you there and not at the top. */
+  const place = useRef<{ tab: Tab; y: number } | null>(null);
+  const back = useRef(0);
   const go = (v: View) => {
+    if (view.kind === 'main' && v.kind !== 'main') place.current = { tab: view.tab, y: window.scrollY };
+    back.current = v.kind === 'main' && view.kind !== 'main' && place.current?.tab === v.tab ? place.current.y : 0;
+    if (v.kind === 'deck' || v.kind === 'main') place.current = null;
     setView(v);
-    window.scrollTo(0, 0);
   };
+  useLayoutEffect(() => {
+    window.scrollTo(0, back.current);
+  }, [view]);
 
   const accept = () => {
     update(offer!);

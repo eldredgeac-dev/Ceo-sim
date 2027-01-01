@@ -48,7 +48,7 @@ export interface Fact {
 }
 
 /** What each step is worth: volume in the unit, or gross margin where the card is about costs. A company-wide card spreads it over every unit. */
-const STEP = { volume: { unit: 0.012, all: 0.005 }, margin: { unit: 0.003, all: 0.0012 } };
+const STEP = { volume: { unit: 0.017, all: 0.007 }, margin: { unit: 0.0042, all: 0.0017 } };
 const COSTS = new Set(['supply', 'people', 'legal', 'finance']);
 
 /** The likely answer to a card that comes back, for a forecast made before it does. */

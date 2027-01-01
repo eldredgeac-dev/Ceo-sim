@@ -8,6 +8,7 @@ import { STRATEGIES } from '../game/strategy';
 import { newCareer } from '../game/career';
 import { CARD_DEFS, cardView, isCore } from '../game/cards';
 import { DRAWABLE, SITUATION_DEFS } from '../game/consequences';
+import { factsOf, misses, tiltOf } from '../game/angles';
 import { cardRead, truthOf } from '../game/forecasts';
 import { maturing } from '../game/capital';
 import { startNextQuarter, type CardState, type Session } from '../game/session';
@@ -26,6 +27,8 @@ export interface Sample {
   lead: string;
   second?: string;
   careful: string;
+  /** What someone picks who also weighs the facts the forecaster leaves out, knowing only which way each one points. */
+  thinker: string;
   regret: number;
 }
 
@@ -71,8 +74,25 @@ export function sample(s0: Session, card: CardState): Sample {
   const best = Object.entries(v).reduce((a, b) => (b[1] > a[1] ? b : a))[0];
   const r = cardRead(s, card.id);
   const team = (r.president ?? r.lead).autoPick;
-  return { kind: card.kind, v, best, team, lead: r.lead.pick, ...(r.second ? { second: r.second.pick } : {}), careful: readCard(s, card.id, options), regret: v[best]! - v[team]! };
+  return { kind: card.kind, v, best, team, lead: r.lead.pick, ...(r.second ? { second: r.second.pick } : {}), careful: readCard(s, card.id, options), thinker: thinkCard(s, card), regret: v[best]! - v[team]! };
 }
+
+/**
+ * A player who reads the whole card: the lead's range for value in three years, moved by the facts on the card that the lead says
+ * they leave out. The card says which way a fact points, never how far, so each counts the same: a share of how wide the ranges are.
+ */
+export function thinkCard(s: Session, card: CardState): string {
+  const r = cardRead(s, card.id);
+  const reads = Object.entries(r.lead.options);
+  if (card.camp || !reads.length) return readCard(s, card.id, reads.map(([o]) => o));
+  const wide = reads.reduce((a, [, o]) => a + o.valueY3.hi - o.valueY3.lo, 0) / reads.length;
+  const left = (choice: string) => factsOf(s, card).filter((f) => misses(s, card, r.lead.exec, f)).reduce((a, f) => a + Math.sign(tiltOf(s, card, choice, (x) => x.axis === f.axis)), 0);
+  const off = left('pass');
+  const all: [string, number][] = [['pass', 0], ...reads.map(([o, x]): [string, number] => [o, x.valueY3.mid + THINK * wide * (left(o) - off)])];
+  return all.reduce((a, b) => (b[1] > a[1] ? b : a))[0];
+}
+/** How much of a range a fact left out of it is worth. */
+const THINK = 0.25;
 
 /** Every card that could come up, at moments through one career. */
 export function samples(seed: number, kinds: string[], quarters: number[]): Sample[] {

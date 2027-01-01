@@ -1,3 +1,4 @@
+import { Tip } from '../components/Tip';
 import { grain, open as unlocked } from '../../../game/size';
 import { useMemo, useState } from 'react';
 import type { Session } from '../../../game/session';
@@ -133,6 +134,7 @@ export function Capital({ session, onBack, onSet, onCheck, onAsk }: { session: S
         </div>
       </header>
       <div className="page capital-page">
+        <Tip id="capital" />
         <h1>{open ? `Where Year ${year}’s cash goes` : `Year ${year} capital plan`}</h1>
         {open ? (
           <section className="voices" style={{ padding: 0, margin: 0 }}>

@@ -1,3 +1,4 @@
+import { Tip } from '../components/Tip';
 import { useMemo, useState } from 'react';
 import type { Session } from '../../../game/session';
 import { lengthOf, isPlanQuarter, planCalls, resolveCards, streetSetup } from '../../../game/session';
@@ -119,6 +120,7 @@ export function Briefing({ session, on, onOpenCareer, onClose }: { session: Sess
       ) : null}
 
       <Grew session={s} />
+      <Tip id="briefing" />
       <section className="news" aria-label="This quarter’s news">
         {(more ? news : news.slice(0, NEWS_LINES)).map((n) => (
           <div className={`news-row ${n.tone}${TEST_ID[n.tag] === 'headline' ? '' : ' back'}`} key={`${n.tag}-${n.text}`} data-testid={TEST_ID[n.tag]}>
@@ -165,19 +167,19 @@ export function Briefing({ session, on, onOpenCareer, onClose }: { session: Sess
 
       <section className="stats" aria-label="The Street's view">
         <div>
-          <div className="stat-label">Street EPS</div>
+          <div className="stat-label">EPS this quarter</div>
           <div className="stat-value" data-testid="street-eps">
             {dollars(setup.consensus)}
           </div>
         </div>
         <div>
-          <div className="stat-label">Year guide</div>
+          <div className="stat-label">Your year guide</div>
           <div className="stat-value" data-testid="your-guide">
             {dollars(guideNow(s).eps)}
           </div>
         </div>
         <div>
-          <div className="stat-label">Avg target</div>
+          <div className="stat-label">Price target</div>
           <div className="stat-value" data-testid="briefing-target">
             {s.analysts ? `$${Math.round(averageTarget(s.analysts))}` : '—'}
           </div>
@@ -220,7 +222,9 @@ export function Briefing({ session, on, onOpenCareer, onClose }: { session: Sess
           </div>
         </div>
         {active.length === 0 ? (
-          <div className="init-empty small muted">{readyVenture(s) ? 'No initiatives running, and a new business is ready to launch.' : 'No initiatives running. You are only reacting. Open Strategy to steer.'}</div>
+          <button className="init-empty small muted" onClick={readyVenture(s) ? on.onOpenLaunch : on.onOpenStrategy} data-testid="init-empty">
+            {readyVenture(s) ? 'No initiatives running, and a new business is ready to launch.' : 'No initiatives running. You are only reacting.'} <span className="link">{readyVenture(s) ? 'Launch it' : 'Start one'}</span>
+          </button>
         ) : (
           active.map((a) => (
             <div className="panel init-panel" key={a.id}>

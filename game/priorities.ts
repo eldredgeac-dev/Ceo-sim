@@ -29,6 +29,8 @@ export interface Listed {
 /** The most to show first, and what a third one needs to earn its place. */
 const FIRST = 3;
 const THIRD = 45;
+/** Once the year is set, the bar is higher: a normal quarter is two things. */
+const THIRD_LATER = 60;
 
 /** What a card could do to EPS over the next year, or to the stock's value in three, as a share: the most any option does either way. */
 function stake(s: Session, cardId: string): number {
@@ -76,7 +78,7 @@ export function decisionsNow(s: Session): { first: Listed[]; rest: Listed[] } {
   const live = now.filter((x) => (x.kind === 'card' ? s.cards.some((c) => c.id === x.cardId) : true));
   const missing = emptySeats(s).filter((r) => !live.some((x) => x.role === r)).map((role): Listed => ({ key: role, kind: 'hire', role, weight: 66 }));
   const list = [...live.filter((x) => x.kind !== 'hire' || emptySeats(s).includes(x.role!)), ...missing].sort((a, b) => b.weight - a.weight);
-  const n = list.length <= FIRST ? list.length : list[FIRST - 1]!.weight >= THIRD ? FIRST : FIRST - 1;
+  const n = list.length <= FIRST ? list.length : list[FIRST - 1]!.weight >= (s.quarter % 4 ? THIRD_LATER : THIRD) ? FIRST : FIRST - 1;
   return { first: list.slice(0, n), rest: list.slice(n) };
 }
 

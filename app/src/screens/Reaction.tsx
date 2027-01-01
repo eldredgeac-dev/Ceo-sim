@@ -1,3 +1,4 @@
+import { Tip } from '../components/Tip';
 import { useMemo } from 'react';
 import { PE_FLOOR } from '../../../engine/attribution';
 import type { Session } from '../../../game/session';
@@ -124,6 +125,7 @@ export function Reaction({ session: s, deck, skipped, onSlides, onChoices, onNex
     <>
       <Header title="How they took it" when={quarterLabel(s.quarter - 1)} />
       <div className="page reaction">
+        <Tip id="reaction" />
         {skipped ? numbers : null}
         {stage.note !== undefined && stage.stage !== 'fine' ? board : null}
         {camp}
@@ -161,9 +163,6 @@ export function Reaction({ session: s, deck, skipped, onSlides, onChoices, onNex
             </div>
           </div>
           )}
-          <p className="small" data-testid="move-story">
-            {v.story}
-          </p>
           {judged ? (
             <p className="small" data-testid="day-judged">
               {resultText(judged)}
@@ -178,6 +177,9 @@ export function Reaction({ session: s, deck, skipped, onSlides, onChoices, onNex
             <CapWhy session={s} from={s.quarter - 1} start="A quarter ago" />
           </Fold>
           <Fold title={v.noPe ? 'What moved the stock' : 'What moved the P/E'} testid="stock-more">
+            <p className="small" data-testid="move-story">
+              {v.story}
+            </p>
             <StackedFall
               testid="move"
               part="pe"
@@ -207,7 +209,7 @@ export function Reaction({ session: s, deck, skipped, onSlides, onChoices, onNex
           <RankNote session={s} />
           {val ? (
             <>
-              <h2>Your P/E against your rivals’</h2>
+              <Fold title="Your P/E against your rivals’" note={`${val.you.pe!.toFixed(1)}x, against ${val.rivals.toFixed(1)}x`} testid="pe-fold">
               <PeBars v={val} />
               {!v.noPe && val.you.pe !== null && val.you.pe.toFixed(1) !== v.pe.after.toFixed(1) ? (
                 <p className="small muted" data-testid="pe-restated">
@@ -217,6 +219,7 @@ export function Reaction({ session: s, deck, skipped, onSlides, onChoices, onNex
               <p className="small" data-testid="pe-against">
                 {val.story}
               </p>
+              </Fold>
             </>
           ) : (
             <>
@@ -232,7 +235,7 @@ export function Reaction({ session: s, deck, skipped, onSlides, onChoices, onNex
         </section>
         {coverage && !s.sold ? (
           <section className="react-part" aria-label="Analysts">
-            <h2>{changed.length ? `${changed.length} analyst${changed.length === 1 ? '' : 's'} changed their rating` : 'No analyst changed their rating'}</h2>
+            {changed.length ? <h2>{`${changed.length} analyst${changed.length === 1 ? '' : 's'} changed their rating`}</h2> : null}
             <p className="small" data-testid="analyst-story">
               {coverage.counts.Buy} Buy, {coverage.counts.Hold} Hold, {coverage.counts.Sell} Sell. Average target ${Math.round(coverage.target)}, against a price of {dollars(r.price)}.
             </p>

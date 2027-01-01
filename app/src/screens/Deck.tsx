@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, type ReactNode } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { dollars, epsDelta, moneyDelta, pct, ptsDelta, quarterLabel } from '../../../game/format';
 import type {
   CashRow,
@@ -19,7 +19,7 @@ import type {
 import type { DealLine, DealSlide as DealSlideData } from '../../../game/dealslide';
 import { Logo, Mark, brandOf, themeOf, type Brand, type ReportStyle } from '../brand';
 import { Icon } from '../components/bits';
-import type { DeckShow, SlideId } from '../../../game/show';
+import { shortDeck, type DeckShow, type SlideId } from '../../../game/show';
 import { Costs, Gauge, Groups, MoodCover, Products, SalesMix, Strategy, Trends, livelyVars, useWide } from './Show';
 import '../deck.css';
 import '../show.css';
@@ -989,7 +989,21 @@ export function Deck({ data: d, onDone, past }: { data: DeckData; onDone: (skipp
   const track = useRef<HTMLDivElement>(null);
   const show = d.show;
   const [seen, setSeen] = useState<ReadonlySet<number>>(new Set([0]));
-  const slides = useMemo((): Slide[] => (show ? livelySlides(d, show, brand) : plainSlides(d, brand)), [d, show, brand]);
+  const every = useMemo((): Slide[] => (show ? livelySlides(d, show, brand) : plainSlides(d, brand)), [d, show, brand]);
+  const [all, setAll] = useState(!!past || !show);
+  const slides = useMemo(() => {
+    if (all || !show) return every;
+    const keep = new Set<string>(shortDeck(show, d.quarter));
+    return every.filter((x) => keep.has(x.id));
+  }, [all, every, show, d.quarter]);
+  // The slide you were on stays in front of you when the rest slide in around it.
+  const here = useRef<string | null>(null);
+  useLayoutEffect(() => {
+    const i = slides.findIndex((x) => x.id === here.current);
+    here.current = null;
+    if (i > 0 && track.current) track.current.scrollLeft = i * track.current.clientWidth;
+    if (i >= 0) setAt(i);
+  }, [slides]);
   const go = (i: number) => {
     const el = track.current;
     if (el) {
@@ -1055,6 +1069,19 @@ export function Deck({ data: d, onDone, past }: { data: DeckData; onDone: (skipp
         </button>
         <span aria-live="polite">
           {at + 1} of {slides.length}
+          {slides.length < every.length ? (
+            <button
+              className="more-slides"
+              onClick={() => {
+                here.current = slides[at]!.id;
+                setSeen(new Set(every.map((_, i) => i)));
+                setAll(true);
+              }}
+              data-testid="all-slides"
+            >
+              See all {every.length}
+            </button>
+          ) : null}
         </span>
         <button className="next" onClick={() => (last ? onDone(false) : go(at + 1))} data-testid="slide-next">
           {last ? (past ? 'Close' : 'Summary') : 'Next'}

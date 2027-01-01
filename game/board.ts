@@ -423,8 +423,8 @@ function linesOf(s: Session, goals: Goal[], opening: number, guide: GuideResult 
     const year = recent.length === 4 ? 'over the last year' : recent.length === 1 ? 'this quarter' : 'so far';
     const size = Math.abs(100 * sum).toFixed(Math.abs(sum) < 0.0995 ? 1 : 0);
     out.push({
-      label: 'What your choices added',
-      text: Math.abs(sum) < 0.0005 ? `nothing your team wouldn’t have done without you ${year}` : `${size}% ${sum > 0 ? 'more' : 'less'} value in three years than your team’s own plan, from your choices ${year}`,
+      label: sum <= -0.0005 ? 'What your choices cost' : sum < 0.0005 ? 'Your choices changed little' : 'What your choices added',
+      text: Math.abs(sum) < 0.0005 ? `your team would have got here without you ${year}` : `${size}% of the company’s value in three years, against your team’s own plan, from your choices ${year}`,
       points: clamp(ADDED.points * (sum - (ADDED.due * recent.length) / 4), ADDED.low, ADDED.high),
     });
   }
@@ -544,6 +544,8 @@ const BLAME: Partial<Record<string, string>> = {
   [GOAL_LABEL.debt]: 'debt is over the limit we agreed',
   [GOAL_LABEL.cash]: 'cash is short of the goal',
   'What your choices added': 'your own choices add too little',
+  'Your choices changed little': 'your own choices add too little',
+  'What your choices cost': 'your own choices cost the company value',
   'Your stock': 'the stock trails your rivals’',
   'Missed the Street again': 'you keep missing the Street',
   'Missed your full-year guide': 'you missed your full-year guide',
@@ -557,6 +559,13 @@ function blame(lines: BoardNote[]): string {
 }
 
 /** The quarter's change in a sentence: the biggest reason up and the biggest down. */
+/** The one reason that moved the board most, for the briefing. */
+export function boardCause(e: BoardEntry): string | null {
+  const up = e.to >= e.from;
+  const main = [...e.lines].filter((l) => (up ? l.points > 0 : l.points < 0)).sort((a, b) => Math.abs(b.points) - Math.abs(a.points))[0];
+  return main ? `${up ? 'Mostly' : 'Mainly'} ${main.label.charAt(0).toLowerCase() + main.label.slice(1)}: ${main.text}.` : null;
+}
+
 export function boardStory(e: BoardEntry): string {
   const d = e.to - e.from;
   const top = (dir: number) => e.lines.filter((l) => dir * l.points > 0).sort((a, b) => dir * (b.points - a.points))[0];

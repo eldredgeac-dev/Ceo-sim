@@ -146,7 +146,13 @@ function One({ s, x, team, on }: { s: Session; x: Listed; team: boolean; on: Ope
 }
 
 /** This quarter's decisions: the few that matter most, then the ones your team can handle, with what they'll do filled in. */
-export function DecisionList({ session: s, on }: { session: Session; on: Openers }) {
+const SHORT: Partial<Record<Listed['kind'], string>> = { hire: 'an empty seat', day: 'Investor Day', year: 'guidance', launch: 'a launch', deal: 'a deal', units: 'unit directions', markets: 'market bets', capital: 'cash', plan: 'the people plan', strategy: 'programs', card: 'a decision' };
+
+/** The quarter whose team list you opened: it stays open while you go in and out of its decisions. */
+let opened: object | null = null;
+
+/** `open`: everything in view, as on the Decisions tab. The briefing keeps what the team can handle behind one tap. */
+export function DecisionList({ session: s, on, open = false }: { session: Session; on: Openers; open?: boolean }) {
   const { first, rest } = useMemo(() => decisionsNow(s), [s, emptySeats(s).length]);
   return (
     <>
@@ -160,15 +166,20 @@ export function DecisionList({ session: s, on }: { session: Session; on: Openers
       </section>
       {rest.length ? (
         <section className="decisions team-calls" data-testid="team-decisions">
-          <div className="section-head">
-            <h2>Your team can handle these</h2>
-          </div>
-          <p className="small muted">Leave these and they’ll handle them. Tap one to decide it yourself.</p>
-          <div className="team-list">
-            {rest.map((x) => (
-              <One key={x.key} s={s} x={x} team on={on} />
-            ))}
-          </div>
+          <details className="fold team-rest" open={open || opened === s.records} onToggle={(e) => (open || e.target !== e.currentTarget ? undefined : (opened = e.currentTarget.open ? s.records : null))} data-testid="team-fold">
+            <summary>
+              <span className="fold-title">
+                Your team can handle {rest.length} more
+                <small>{rest.map((x) => SHORT[x.kind]!).filter((x, i, all) => all.indexOf(x) === i).join(', ').replace(/^./, (c) => c.toUpperCase())}</small>
+              </span>
+              {Icon.chevron}
+            </summary>
+            <div className="team-list">
+              {rest.map((x) => (
+                <One key={x.key} s={s} x={x} team on={on} />
+              ))}
+            </div>
+          </details>
         </section>
       ) : null}
     </>

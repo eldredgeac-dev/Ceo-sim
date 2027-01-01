@@ -1,3 +1,4 @@
+import { Tip } from '../components/Tip';
 import { useMemo, useState } from 'react';
 import { TARGET_BY_ID } from '../../../data/targets';
 import { buildOrBuy } from '../../../game/buildbuy';
@@ -117,6 +118,7 @@ export function Deal({ session, onBack, onPick }: { session: Session; onBack: ()
         <div className="small muted">For sale · {quarterLabel(s.quarter)}</div>
       </header>
       <div className="page deal">
+        <Tip id="deal" />
         <span className="chip deal-size">{SIZE_LABEL[o.size]}</span>
         <h1>Buy {o.name}?</h1>
         {promisedNot(s) ? <p className="loss"><strong>{promisedNot(s)}, and your holders would vote.</strong></p> : null}
@@ -258,7 +260,7 @@ export function Deal({ session, onBack, onPick }: { session: Session; onBack: ()
 
             {build ? (
               <details className="panel build-buy" data-testid="build-buy">
-                <summary><strong>Or build it yourself?</strong><span className="small muted block-note">{build.build}, from your own labs, side by side</span>{Icon.chevron}</summary>
+                <summary><strong>Or spend it on your own labs?</strong><span className="small muted block-note">{build.build}, from your own labs, side by side</span>{Icon.chevron}</summary>
                 <table className="table">
                   <thead><tr><th /><th>{build.buy}</th><th>{build.build}</th></tr></thead>
                   <tbody>

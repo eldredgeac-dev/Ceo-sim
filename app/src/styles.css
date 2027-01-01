@@ -5570,3 +5570,56 @@ button.line-row:focus-visible {
   margin: 0;
   line-height: 1.4;
 }
+
+/* First-time tips, and the short deck's way to the rest. */
+.tip {
+  margin: 12px 20px 4px;
+  padding: 10px 14px 4px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--brand) 9%, var(--card));
+  font-size: 14px;
+  line-height: 1.4;
+}
+.page > .tip {
+  margin-inline: 0;
+}
+.tip p {
+  margin: 0;
+}
+.tip > div {
+  display: flex;
+  justify-content: space-between;
+}
+.tip button {
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-weight: 650;
+  color: var(--brand);
+}
+.tip button:last-child {
+  font-weight: 400;
+  color: var(--muted);
+}
+.more-slides {
+  min-height: 44px;
+  margin-left: 6px;
+  padding: 0 6px;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+button.init-empty {
+  width: 100%;
+  font: inherit;
+  font-size: 14px;
+  text-align: left;
+}
+.team-rest .team-list {
+  padding-bottom: 4px;
+}
