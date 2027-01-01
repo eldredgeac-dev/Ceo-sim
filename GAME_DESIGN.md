@@ -1661,6 +1661,8 @@ reading the whole card 48 before and 52 after. With 40 games, a few points of th
 - **Tuning:** two rounds, the most allowed, and the second was taken back. Making the facts on a card count 40% more (`STEP` in `game/angles.ts`) widened the gap to 51 points,
   but helped autopilot just as much: over the full balance report it beat the rivals in 54% of games (at most 50% wanted), and careful play in 72% (60 to 70%).
 - **Left:** a small company gains less from it (43 to 44), because it gets about one card a quarter.
+- **Balance now** (quick check, 40 games): careful play beats the rivals in 70% of games (limit 70%) and autopilot in 50% (limit 50%), both at the edge. One fixed capital rule comes out
+  ahead of a careful plan again, and buying on the execs' read costs 0.3 points a year, on its limit. The full report wasn't rerun on this setting.
 
 ## 17. Open questions
 - Working title: *The Street*, *Beat & Raise* or *Consensus*?
