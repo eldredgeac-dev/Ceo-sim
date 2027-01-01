@@ -255,9 +255,9 @@ const EFFECTS: { get: (i: RecapItem) => number | undefined; size: number; text: 
   { get: (i) => i.shares, size: 0.01, text: (x) => `${pctDelta(Math.abs(x)).slice(1)} ${x < 0 ? 'fewer' : 'more'} shares`, neutral: true },
 ];
 const EFFECTS_SHOWN = 3;
-/** A gain too small to show in cents still says it is there. */
 /** As shown, so a change is the difference of the two figures the player sees. */
 const toCent = (x: number) => Math.round(x * 100) / 100;
+/** A gain too small to show in cents still says it is there. */
 const centsNow = (x: number) => (x >= 0.001 && x < CENT ? 'under $0.01' : epsDelta(x));
 
 function planLine(i: RecapItem, now: number): DecisionRow['plan'] {
