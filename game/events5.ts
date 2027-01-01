@@ -5,8 +5,10 @@
 import { coarse } from './size';
 import { amt, late, rivalName, ua, unitName, unitShort } from './events';
 import { add, later, morale, shock, talent, toRival, type Fx } from './fx';
-import { money } from './format';
+import { money, multiple, pct } from './format';
+import { netDebt, ttmEbitda } from '../engine/metrics';
 import { buy } from './integration';
+import { RESCUE, SWAPS, swapTerms, type SwapId } from './rescue';
 import { comebacksOf, cost, situationsOf, turns, type Comeback, type Situation } from './situations';
 
 const u = unitShort;
@@ -20,7 +22,39 @@ const SMALL_SHARE = 0.02;
 const smallSales = (s: Fx['s'], id?: string) => coarse(SMALL_SHARE * ua(s, id), s.state);
 const smallPrice = (s: Fx['s'], id?: string) => coarse(1.3 * smallSales(s, id), s.state, false);
 
+const swapNote = (s: Fx['s'], id: SwapId) => {
+  const t = swapTerms(s.state, id);
+  return `${money(t.debt)} of debt goes, leaving about ${multiple(SWAPS[id].leaves)} EBITDA. The lenders own ${pct(t.share)} of the company.`;
+};
+const swap = (fx: Fx, id: SwapId) => {
+  const { debt, shares } = swapTerms(fx.s.state, id);
+  (fx.d.extras ??= {}).swap = { debt, shares };
+};
+
 const SITUATIONS: Record<string, Situation> = {
+  [RESCUE]: {
+    category: 'finance',
+    advisers: ['cfo', 'coo'],
+    returns: true,
+    unit: false,
+    weight: () => 0,
+    text: (s) => ({
+      title: 'Your lenders want to talk',
+      subtitle: 'They would rather own you than sink you.',
+      headline: 'Lenders offer to swap debt for shares',
+      body: `You owe ${money(netDebt(s.state))} more than you have in cash, ${ttmEbitda(s.state) > 0 ? `${multiple(netDebt(s.state) / ttmEbitda(s.state))} what you earn before interest, tax and depreciation` : 'and the business isn’t earning'}. Most of that debt was here before you. Interest is taking the money that should fix the business. The lenders will give up part of the debt for new shares, and your holders will own less. If you take it, the board gives you a fresh start and judges your stock from here on. The lenders won’t do this twice.`,
+      question: 'How much to swap',
+    }),
+    answers: [
+      { id: 'deep', label: 'Clear the decks', action: 'Swap most of the debt for shares', note: (s) => `${swapNote(s, 'deep')} Leaves room for a bad year.`, says: ['Take the big one. Half of a company that lives beats all of one that doesn’t.', 'The big one. I’d like to spend money on machines again instead of on interest.'],
+        does: (fx) => swap(fx, 'deep') },
+      { id: 'half', label: 'A smaller swap', action: 'Swap some of the debt for shares', note: (s) => `${swapNote(s, 'half')} Your holders keep more, but a bad year could bring the trouble back.`, says: ['The small one buys time. We’d still be one bad year from this table.', 'The small one frees up enough to fix the worst plants. I can work with that.'],
+        does: (fx) => swap(fx, 'half') },
+    ],
+    pass: { label: 'No deal', summary: 'Lenders turned away', says: ['We could sell a business and pay them ourselves. I’d want to start tomorrow.', 'Give me a few quarters. I’d rather cut our way out than hand over the company.'] },
+    turns: turns('how the lenders feel about you', 'The biggest lender wants you to stay and run it.', 'The biggest lender has already sold part of your debt to a fund.', { deep: 0.5, half: 0.3, pass: -0.6 }, 'How long the business needs to turn round.',
+      { on: { cycle: { half: 0.4, pass: 0.4, deep: -0.3 } }, fits: { cash: { deep: 0.4 } }, size: 0.5 }),
+  },
   // ---------------------------------------------------------------- supply
   fixedPrice: {
     category: 'supply',

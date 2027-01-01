@@ -19,7 +19,7 @@ import { guideChoices, setGuide, type YearPick } from '../game/yearguide';
 import { ideasNow, isVenture, readyVenture, trialToSet, type TrialTime } from '../game/ventures';
 import { ctoTrial, oddsShown, trialCase } from '../game/launch';
 import { type LaunchHow, INITIATIVES, cannotStart, freeSlots, freshness, initiativeDef, running, type Orders } from '../game/initiatives';
-import { DAY_LEVELS, DAY_METRICS, MAX_TARGETS, canReset, cfoOdds, dayOpen, pickAt, setDayPicks, worth, type DayLevel, type DayMetric } from '../game/investorday';
+import { DAY_LEVELS, dayMetrics, MAX_TARGETS, canReset, cfoOdds, dayOpen, pickAt, setDayPicks, worth, type DayLevel, type DayMetric } from '../game/investorday';
 import { MARKET_RAISE, SBC_BENCHMARK, nearest, RAISE_STEPS, type AnnualPlan } from '../game/workforce';
 import { askBoard, authLeft, planRoom } from '../game/authorization';
 import { STEP, cashRead, flexLimit, isCapitalQuarter, limits, marketCap, stockValue, type FlexTo, type CapitalCheck, type CapitalPlan } from '../game/allocation';
@@ -471,13 +471,13 @@ export const fixedGuide = (level: YearPick) => (s: Session): YearPick => (isPlan
 const oddsAt = (s: Session, metric: DayMetric, level: DayLevel) => cfoOdds(s, pickAt(s, metric, level)).odds;
 /** Three targets at one level, whatever the CFO thinks of the odds (but the likeliest three). */
 export const fixedDay = (level: DayLevel) => (s: Session) =>
-  DAY_METRICS.map((metric) => ({ metric, level, odds: oddsAt(s, metric, level) }))
+  dayMetrics(s).map((metric) => ({ metric, level, odds: oddsAt(s, metric, level) }))
     .sort((a, b) => b.odds - a.odds)
     .slice(0, MAX_TARGETS)
     .map(({ metric, level }) => ({ metric, level }));
 /** Realistic targets: for each measure the level that is worth most on the CFO's odds, and only the ones likelier hit than missed. */
 export function realisticDay(s: Session): { metric: DayMetric; level: DayLevel }[] {
-  const best = DAY_METRICS.map((metric) =>
+  const best = dayMetrics(s).map((metric) =>
     DAY_LEVELS.map((level) => ({ metric, level, odds: oddsAt(s, metric, level) }))
       .map((x) => ({ ...x, worth: worth(s, x.level, x.odds) }))
       .sort((a, b) => b.worth - a.worth)[0]!,

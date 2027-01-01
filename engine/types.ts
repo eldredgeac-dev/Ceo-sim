@@ -1052,6 +1052,8 @@ export interface DecisionExtras {
   strandedCut?: number;
   /** Savings from deals still to come ($M a year). */
   promised?: number;
+  /** Lenders give up debt ($M) for new shares (millions). No cash changes hands. */
+  swap?: { debt: number; shares: number };
   /** Log move in the stock on the announcement: of a deal or an exit, and of how a deal is paid for. */
   reaction?: { deal?: number; financing?: number };
   /** Goodwill written off on a deal that went wrong ($M; excluded from adjusted EPS, no cash). */

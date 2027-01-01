@@ -582,11 +582,14 @@ export function operateQuarter(
   const minCash = cfg.minCashRatio * revenue * 4;
   const dividends = -Math.max(0, decisions.dividendPerShare) * state.sharesOutstanding;
   let debtIssued = Math.max(0, decisions.debtChange);
-  const debtRepaid = -Math.min(Math.max(0, -decisions.debtChange), bal0.debt);
+  const swapped = Math.min(Math.max(0, extras.swap?.debt ?? 0), bal0.debt);
+  const debtRepaid = -Math.min(Math.max(0, -decisions.debtChange) + swapped, bal0.debt);
   const price = state.street.price;
   const sale = decisions.stockSale;
-  const stockIssued = price > 0 ? Math.max(0, sale?.amount ?? 0) : 0;
-  const sharesSold = stockIssued > 0 ? stockIssued / (price * (1 - clamp(sale!.discount, 0, 0.5))) : 0;
+  const sold = price > 0 ? Math.max(0, sale?.amount ?? 0) : 0;
+  // Debt swapped for shares is booked as stock sold to the lenders for what they were owed.
+  const stockIssued = sold + swapped;
+  const sharesSold = (sold > 0 ? sold / (price * (1 - clamp(sale!.discount, 0, 0.5))) : 0) + (swapped > 0 ? Math.max(0, extras.swap!.shares) : 0);
   const preBuybackCash = bal0.cash + cashFromOperations + capex - dealPrice + dividends + debtIssued + debtRepaid + stockIssued;
   const debtBeforeRevolver = bal0.debt + debtIssued + debtRepaid;
 

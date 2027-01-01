@@ -51,4 +51,21 @@ for (let seed = 1; seed <= 60 && WANT.some((w) => !scenes[w]); seed++) {
     else s = m ? stay(s) : startNextQuarter(s);
   }
 }
+// The lenders' offer (rescue.ts), and an Investor Day with more cash than debt: both set up by hand, as they are rare.
+{
+  let s = newCareer(7);
+  const ready = () => withDeck(report(s));
+  while (s.quarter < 5) {
+    if (s.quarter === 4) {
+      const state = { ...s.state, balance: { ...s.state.balance, debt: 0, paidInCapital: s.state.balance.paidInCapital + s.state.balance.debt } };
+      keep('day', { ...s, state, records: s.records.map((r) => ({ ...r, netDebtToEbitda: -3.9 })) });
+    }
+    s = startNextQuarter(ready());
+  }
+  const r = ready();
+  const b = r.state.balance;
+  const more = 4.3 * r.state.trailing.slice(-4).reduce((a, t) => a + t.adjEbitda, 0) - (b.debt - b.cash);
+  const state = { ...r.state, balance: { ...b, debt: b.debt + more, totalLiabilities: b.totalLiabilities + more, paidInCapital: b.paidInCapital - more, totalEquity: b.totalEquity - more }, street: { ...r.state.street, price: 0.3 * r.state.initialPrice, pricedLeverage: 4.3 } };
+  keep('lenders', startNextQuarter({ ...r, state, start: { ...r.start, state } }));
+}
 console.log(JSON.stringify(scenes));

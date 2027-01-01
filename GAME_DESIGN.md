@@ -265,7 +265,15 @@ Every game is a ten-year career (`game/career.ts`, `app/src/screens/Career.tsx`)
   - **Contracts.** When one is up, 40 or more renews it.
   - **Fired mid-contract**, you keep the share of your stock you had served for, lose 10 career points, and can join the weakest rival from
     the new year.
+  - **A stock that collapses counts for more.** Trailing the rivals costs at most 2.5 points a quarter, until the gap passes 35 points a year. Beyond that, each
+    further point costs more. Meeting a probation target still ends the probation, but the board says how far the stock has fallen.
   - The board only watches. It never changes how the business or the stock plays.
+- **A way back from too much debt (`game/rescue.ts`).** When net debt passes 3.25 times EBITDA and the stock has lost half its value since you arrived (or debt passes
+  6 times, whatever the stock did), the lenders offer a swap. Only for debt you took over: if net debt is more than 1.25 times what it was on your first day, you ran it up yourself and they don't come.
+  They also wait while an activist or a bidder has a card. The deep one leaves 1.75 times and gives them 40% of the company or more; the small one leaves 2.5 times for 20% or
+  more. The worse the debt, the bigger the share. It takes the place of a situation that quarter, so it adds no decision. Take it and the board starts again with you: confidence goes back to at
+  least 50, any warning or probation ends, and it judges the stock from that quarter on. Once a job. Say no and they ask again after a year. It was added because a company
+  taken on with about 3 times debt could sink in the next recession with nothing left to do about it: selling 10% of a nearly worthless company raises nothing.
 - **Offers.** From year 2, a rival may call at a year-end, likelier when your contract is up, when they are doing worst, or when your
   name is good. The company doing best only calls a CEO with a strong name. If you are fired or not renewed, the weakest rival always calls.
 - **Taking a job.** You run that rival exactly as it stands: units, margins, debt, share price. The company you left becomes a rival
@@ -614,6 +622,7 @@ gains on sales, restructuring, legal charges and write-offs. The bridge from GAA
 - **A new job starts clean.** The deals your old boss or a rival made are settled into last year's numbers when you take over, so they never come back on your clock.
 - **A spin-off is never a fall in the stock.** Morale, stock grants, price targets, the price chart, the buyback record and the rivals' comparison all count the new stock holders got.
 - **The gain on a sale and its tax stay with the sale.** "Each $1 of sales", the analysts' cash reading and the cash conversion target leave them out.
+  So does free cash flow everywhere (`freeCash` in `engine/metrics.ts`): the scoreboard, the slides, and the board's goal, which no longer has to move for the tax.
 - **Old saves** (version 21 and before) get their past deals rebuilt from the history (`game/saves.ts`).
 
 ### 7.4 Divestitures
@@ -866,6 +875,8 @@ you see include it. Replays are exact.
   - Pick **one to three targets** out of revenue growth, operating margin, adjusted EPS, net debt/EBITDA, cash conversion
     and ROIC, each at **Conservative, Base or Stretch**. Every level shows its number and your CFO's odds of hitting it,
     for the plan as it stands.
+  - **Only targets that mean something are offered** (`dayMetrics`). No debt target when you have almost no net debt or more cash than debt, no cash target against tiny earnings,
+    and no ROIC target on tiny capital. The page says why one is missing. No debt target goes below zero.
   - **Announcing re-rates the multiple at once:** more for bolder targets, scaled by credibility.
   - **Progress** (on track, could go either way, behind) shows on the briefing and the Company tab.
   - **At the end** each target is judged on its own. A hit adds to the multiple and to credibility. A miss takes back what

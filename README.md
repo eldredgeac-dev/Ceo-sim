@@ -60,6 +60,7 @@ game/     the playable session on top of the engine (no DOM)
   yearguide.ts     full-year guidance: the options, keep, raise or cut, and how it came out
   odds.ts          the CFO's read of a quarter and the odds of making a number
   industry.ts      how the rivals' year is going, and what of a bad one is forgiven
+  rescue.ts        a way back from too much debt: when lenders offer to swap it for shares, and the terms
   board.ts         the year's goals, the board's confidence, warning, probation and the sack
   analysts.ts      eight firms' ratings, price targets and reasons
   promises.ts      promises and spin from the call, resolved through the consequence queue

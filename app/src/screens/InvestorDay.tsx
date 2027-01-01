@@ -4,6 +4,8 @@ import {
   DAY,
   DAY_LEVELS,
   DAY_METRICS,
+  NOT_OFFERED,
+  dayMetrics,
   LEVEL_LABEL,
   MAX_TARGETS,
   RESET_COST,
@@ -41,7 +43,7 @@ export function InvestorDay({ session, onBack, onSet }: { session: Session; onBa
   const years = yearsLeft(s);
   // The numbers and the odds for every choice, from the plan as it stands.
   const menu = useMemo(
-    () => DAY_METRICS.map((metric) => ({ metric, levels: DAY_LEVELS.map((level) => ({ level, pick: pickAt(s, metric, level), odds: cfoOdds(s, pickAt(s, metric, level)).odds })) })),
+    () => dayMetrics(s).map((metric) => ({ metric, levels: DAY_LEVELS.map((level) => ({ level, pick: pickAt(s, metric, level), odds: cfoOdds(s, pickAt(s, metric, level)).odds })) })),
     [s.state, s.orders, s.postures, s.plan, s.quarter],
   );
   const toggle = (metric: DayMetric, level: DayLevel) => {
@@ -116,6 +118,11 @@ export function InvestorDay({ session, onBack, onSet }: { session: Session; onBa
             </section>
           );
         })}
+        {DAY_METRICS.filter((m) => !menu.some((x) => x.metric === m)).map((m) => (
+          <p className="small muted" key={m} data-testid={`day-off-${m}`}>
+            {NOT_OFFERED[m]}
+          </p>
+        ))}
         <div className="panel" data-testid="day-stakes">
           <div className="impact-row">
             <span>{first ? 'Stock today, from the announcement' : 'Stock today, new premium less the old'}</span>
