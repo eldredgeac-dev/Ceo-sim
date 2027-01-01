@@ -11,8 +11,8 @@ Tick an item when it's merged, with the PR number. Don't delete old entries.
 |---|---|---|---|
 | Earnings slide fix (`claude/youthful-edison-rni2ee`) | Merged before the queue started | #71 | |
 | 4A: buy, build or split units, and results adjusted for deals | **Done**, live as Version 72 | #72 | `c54f286` |
-| 4B: risky new industries | **In progress** on `claude/build-4b-industries` | | `a7e6c50` |
-| 4C: smaller companies | Next | | |
+| 4B: risky new industries | **Done**, live as Version 73 | #73 | `a7e6c50` |
+| 4C: smaller companies | **In progress** on `claude/build-4c-sizes` | | `67f2a09` |
 | 5: simplify and speed up, then STOP | Waiting | | |
 
 Notes for whoever takes over: GitHub refuses tags from a cloud session, so the last column is the commit main was at before each build.
