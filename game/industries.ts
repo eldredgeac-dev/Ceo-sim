@@ -75,7 +75,7 @@ const LEARNING = { share: 0.003, margin: 0.001 };
 
 // ------------------------------------------------------------------ how each one plays
 
-type Kind = 'aeroWon' | 'aeroLost' | 'healthYes' | 'healthHeld' | 'softCopied' | 'cloudWar' | 'cloudRush' | 'powerUp' | 'powerDown' | 'creditCrunch';
+type Kind = 'fateUp' | 'fateDown' | 'aeroWon' | 'aeroLost' | 'healthYes' | 'healthHeld' | 'softCopied' | 'cloudWar' | 'cloudRush' | 'powerUp' | 'powerDown' | 'creditCrunch';
 export interface IndustryNews {
   kind: Kind;
   unitId: string;
@@ -115,9 +115,12 @@ export function industryNews(s: Session): IndustryNews[] {
     const x = industryOf(u.id);
     const k = s.quarter - sinceOf(u);
     if (!x || k < 1) continue;
+    const turn = u.turns?.at(-1);
     const say = (kind: Kind, tone: 'good' | 'bad', text: string) => out.push({ kind, unitId: u.id, tone, text });
     const invest = s.book[u.id]?.posture === 'invest';
     const odds = industryOdds(s, u.id) ?? 0;
+    // A year in, you learn what you really got.
+    if (k === 4 && turn && Math.abs(turn.by) >= 0.008) say(turn.by > 0 ? 'fateUp' : 'fateDown', turn.by > 0 ? 'good' : 'bad', turn.by > 0 ? `${u.short} is turning out better than anyone told you. It is growing ${turn.by > 0.025 ? 'much ' : ''}faster than planned.` : `${u.short} isn’t the business you thought. It is growing ${turn.by < -0.025 ? 'much ' : ''}more slowly than planned.`);
     if (x.id === 'aero' && k % 8 === 3) {
       if (roll(s, u.id, s.quarter, 'contract') < odds) say('aeroWon', 'good', `${u.short} won a plane maker’s next contract. Its sales rise over the coming year.`);
       else say('aeroLost', 'bad', `${u.short} lost a big contract to a rival. Its sales fall over the coming year.`);
@@ -147,6 +150,8 @@ export const industryNotes = (s: Session): Note[] =>
 
 /** What each piece of news does to the unit. */
 const HITS: Record<Kind, { share?: number; margin?: number; lasting?: number }> = {
+  fateUp: {},
+  fateDown: {},
   aeroWon: { share: -0.13 },
   aeroLost: { share: 0.12 },
   healthYes: { share: -0.07 },

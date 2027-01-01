@@ -164,7 +164,7 @@ export function Deal({ session, onBack, onPick }: { session: Session; onBack: ()
           <WorthBar worth={d.worth} price={r.price} />
           <Row label={<span>The business as it is<span className="small muted block-note">{cfo}’s view of its profits, at the {multiple(offerTurns(s, o))} the Street pays for {industry ? 'businesses like it' : unit}. On its own it gets less</span></span>}>{spanText(d.alone)}</Row>
           <Row label={<span>{pick.own ? 'Savings on buying and banking' : 'Savings from joining us'}<span className="small muted block-note">{cfo}, {spanText(d.savings)} a year by {quarterLabel(s.quarter + SYNERGY_QUARTERS)}, less the cost of getting them</span></span>}>+ {spanText(d.savingsWorth)}</Row>
-          <Row label={<span>Hidden problems<span className="small muted block-note">{gc}, {d.found ? 'found in their files' : 'nothing found so far'}</span></span>}>{d.hidden[0] > 0 ? '− ' : ''}{spanText(d.hidden)}</Row>
+          <Row label={<span>Hidden problems<span className="small muted block-note">{gc}, {d.found ? 'found in their files' : 'nothing found so far'}</span></span>}>− {spanText(d.hidden)}</Row>
           <Row label="Odds you overpay at this price"><span className={r.overpay >= 0.55 ? 'loss' : r.overpay < 0.4 ? 'gain' : ''} data-testid="overpay">{pct(r.overpay)}</span></Row>
         </div>
         {voices.map((v) => (
@@ -195,7 +195,7 @@ export function Deal({ session, onBack, onPick }: { session: Session; onBack: ()
           <>
             {r.vote !== null ? (
               <p className="small" data-testid="vote">
-                {o.size === 'transform' ? <>A deal this big needs your holders’ vote: <strong>{pct(r.vote)} odds</strong> they approve. A no costs you credibility and the bankers’ fees.</> : <>This far from home, your board has to agree: <strong>{pct(r.vote)} odds</strong>. A no costs only the bankers’ fees.</>}
+                {o.size === 'transform' ? <>A deal this big needs your holders’ vote: <strong className={r.vote < 0.4 ? 'loss' : ''}>{pct(r.vote)} odds</strong> they approve{passing ? '' : `, so ${pct(r.vote * bidOdds(pick, o))} that it all comes together`}. A no costs you credibility and the bankers’ fees.</> : <>This far from home, your board has to agree: <strong className={r.vote < 0.4 ? 'loss' : ''}>{pct(r.vote)} odds</strong>{passing ? '' : `, so ${pct(r.vote * bidOdds(pick, o))} that it all comes together`}. A no costs only the bankers’ fees.</>}
               </p>
             ) : null}
 
@@ -240,7 +240,7 @@ export function Deal({ session, onBack, onPick }: { session: Session; onBack: ()
               <Row label={<span>How you pay<span className="small muted block-note" data-testid="payment-words">{paymentWords(r)}</span></span>}><span className={tone(r.street.financing)}>{pctDelta(r.street.financing)}</span></Row>
               <Row label="Your stock on the news"><span className={tone(total)}>{pctDelta(total)}</span></Row>
               <Row label="EPS, next 4 quarters"><span className={tone(r.eps4, 0.005)}>{Math.abs(r.eps4) < 0.005 ? 'no change' : dollarsDelta(r.eps4)}</span></Row>
-              <Row label={<span>EPS in year 3, if it goes to plan{r.epsY3 < -0.005 ? <span className="small muted block-note">The interest costs more than it earns</span> : null}</span>}><span className={tone(r.epsY3, 0.005)}>{Math.abs(r.epsY3) < 0.005 ? 'no change' : dollarsDelta(r.epsY3)}</span></Row>
+              <Row label={<span>EPS in year 3, if it goes to plan{r.epsY3 < -0.005 ? <span className="small muted block-note">{pick.stock > 0.5 ? 'The new shares cost more than it earns' : 'The interest costs more than it earns'}</span> : null}</span>}><span className={tone(r.epsY3, 0.005)}>{Math.abs(r.epsY3) < 0.005 ? 'no change' : dollarsDelta(r.epsY3)}</span></Row>
               <Row label="Net debt / EBITDA">
                 {multiple(r.leverage.before)} → {multiple(r.leverage.after)}
                 <span className="small muted block-note">{r.rating.before === r.rating.after ? `Rating stays ${r.rating.after}` : `Rating ${r.rating.before} → ${r.rating.after}`}</span>

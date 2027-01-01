@@ -89,7 +89,8 @@ game/     the playable session on top of the engine (no DOM)
   reads.ts         how well someone reads a number: error, bias, confidence
   surprises.ts     trouble that brews (told early or hidden) and good luck
   scatter.ts       the hidden luck in how a choice turns out
-  markets.ts       eleven end markets, their orders, and your yearly bets (numbers in data/markets.ts)
+  industries.ts    new industries: how far, what goes right and wrong there, and what sprawl costs (data/industries.ts)
+  markets.ts       fourteen end markets, their orders, and your yearly bets (numbers in data/markets.ts)
   exposure.ts      why an activist or a bidder would come for you, and what would lower it
   campaign.ts      activists and bids: who comes, what they want, the promises, the vote, how it ends
   campaigncards.ts their decision each quarter, what it does, and how the team reads it (numbers in data/campaigns.ts)

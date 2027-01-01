@@ -599,16 +599,16 @@ function seen(s: Session, o: Offer, own?: boolean): Offer {
 export function assetWords(o: Offer, r: Pick<DealRead, 'street'>, cap: number): string {
   const good = o.growth >= 0.01 ? 'Growing business' : o.growth <= -0.01 ? 'Slow business' : 'Solid business';
   const rel = r.street.deal / Math.max(0.001, o.ask / cap);
-  return `${good}, ${rel > 0.02 ? 'and a good price from outside' : rel > -0.02 ? 'and a fair price from outside' : rel > -0.12 ? 'but a bit dear' : 'but far too dear'}`;
+  return `${good}, ${rel > 0.02 ? 'and it looks cheap to people who haven’t seen your team’s numbers' : rel > -0.02 ? 'and the price looks fair to people who haven’t seen your team’s numbers' : rel > -0.12 ? 'but a bit dear' : 'but far too dear'}`;
 }
 /** The Street on the payment: "Adds to EPS, but levered." */
 export function paymentWords(r: DealRead): string {
-  const eps = r.eps4 > 0.005 ? 'Adds to EPS' : r.eps4 < -0.005 ? 'Cuts EPS at first' : 'No change to EPS';
+  const eps = r.eps4 > 0.005 ? 'Adds to EPS' : r.eps4 < -0.005 ? r.epsY3 < -0.005 ? 'Cuts EPS' : 'Cuts EPS at first' : 'No change to EPS';
   const parts: string[] = [];
   if (r.rating.after !== r.rating.before) parts.push(`rating falls to ${r.rating.after}`);
   else if (r.leverage.after > 2.5) parts.push(`debt is high at ${multiple(r.leverage.after)}`);
   if (r.dilution > 0.005) parts.push(`${pct(r.dilution, 1)} more shares`);
-  return parts.length ? `${eps}, but ${parts.join(' and ')}` : `${eps}, on a sound balance sheet`;
+  return parts.length ? r.eps4 < -0.005 ? `${eps}: ${parts.join(' and ')}` : `${eps}, but ${parts.join(' and ')}` : `${eps}, on a sound balance sheet`;
 }
 
 /** What each exec says about this deal, in a line. */

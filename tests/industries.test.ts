@@ -101,7 +101,7 @@ describe('new industries', () => {
       const seen = new Set<string>();
       for (let seed = 1; seed < 9; seed++)
         for (let q = 6; q < 40; q++) for (const n of industryNews({ ...s0, seed, quarter: q, state: { ...s0.state, regime: q % 9 ? 'expansion' : 'recession' } })) seen.add(n.kind);
-      expect([...seen].sort(), id).toEqual(kinds);
+      expect([...seen].filter((k) => !k.startsWith('fate')).sort(), id).toEqual(kinds);
       const s = on(s0, 3);
       for (const n of s.notes.filter((x) => x.unitId === id)) expect(n.text).toBeTruthy();
     }

@@ -23,7 +23,7 @@ function Stats({ b }: { b: BuStats }) {
     ['Growth', b.growth === null ? 'New' : pctDelta(b.growth), b.growth !== null && b.growth < 0 ? 'loss' : 'gain'],
     ['Op. margin', pct(b.operatingMargin, 1)],
     ['ROIC', pct(b.roic, 1)],
-    ['Capital', `$${b.capitalIntensity.toFixed(2)}`],
+    ['Plant per $1', `$${b.capitalIntensity.toFixed(2)}`],
     ['Street pays', onSales ? `${multiple(b.value / Math.max(1, b.revenue))} sales` : multiple(b.multiple)],
   ];
   return (
@@ -85,7 +85,7 @@ export function UnitCards({ session, onReview }: { session: Session; onReview: (
           ))}
         </div>
       ) : null}
-      <p className="small muted">Last four quarters; growth is the latest quarter against a year ago, as if you had always owned what you own now. Margin and ROIC are before corporate costs. Capital is plant per $1 of sales. “Street pays” is the EV/EBITDA multiple of the unit on its own, or a multiple of sales while a new unit is too young for profits.</p>
+      <p className="small muted">Last four quarters; growth is the latest quarter against a year ago, as if you had always owned what you own now. Margin and ROIC are before corporate costs. “Street pays” is the EV/EBITDA multiple of the unit on its own, or a multiple of sales while a new unit is too young for profits.</p>
       {open ? (
         <button className="card-link" onClick={onReview} data-testid="bu-review-link">
           <div>

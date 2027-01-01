@@ -33,7 +33,7 @@ const rate = (s: Session, x: { craft?: number; leadership?: number; honesty?: Tr
 
 describe('priority markets', () => {
   it('there are ten, each with its own trend, and the CMO drafts up to three every first quarter', () => {
-    expect(MARKETS).toHaveLength(11);
+    expect(MARKETS).toHaveLength(14);
     expect(new Set(MARKETS.map((m) => m.trend)).size).toBeGreaterThan(4);
     const s = newSession(3);
     expect(isBetQuarter(s.quarter)).toBe(true);
