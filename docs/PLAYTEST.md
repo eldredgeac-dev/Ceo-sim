@@ -7,10 +7,10 @@ Tick an item when it's merged, with the PR number. Don't delete old entries.
 
 > For small companies the numbers need to be in hundreds of thousands of dollars. It's either 1M a quarter or 0 for initiatives and spend, so it needs decimals like 0.4M. When you promote someone, have a button for who to replace them with on that screen: promote, pick the job, then choose who backfills right away. And add style to the bench people so you know if they are a good fit for the business you promote them to.
 
-- [x] (#P2) Small and mid-size companies show amounts under $10M to a tenth, such as $0.4M, on every screen. Totals still add up. Large companies keep whole millions.
-- [x] (#P2) Two real costs were rounded too, not just shown that way: fixing a surprise, and winding down a new business. Both are now set to the tenth.
-- [x] (#P2) Promote, pick the job, then choose who takes over the old one, from the bench, your other leaders or outside, or let the HR chief choose. You see every move before you confirm, and can cancel them all.
-- [x] (#P2) Bench leaders who could run a business show their style, and each "Run" button says whether they fit what that business is doing now, and why. They keep that style after the move.
+- [x] (#80) Small and mid-size companies show amounts under $10M to a tenth, such as $0.4M, on every screen. Totals still add up. Large companies keep whole millions.
+- [x] (#80) Two real costs were rounded too, not just shown that way: fixing a surprise, and winding down a new business. Both are now set to the tenth.
+- [x] (#80) Promote, pick the job, then choose who takes over the old one, from the bench, your other leaders or outside, or let the HR chief choose. You see every move before you confirm, and can cancel them all.
+- [x] (#80) Bench leaders who could run a business show their style, and each "Run" button says whether they fit what that business is doing now, and why. They keep that style after the move.
 
 ## 2027-01-01: too many recessions
 
