@@ -51,7 +51,7 @@ import { applyNews, industryNotes } from './industries';
 import { applyCustomer, followed, renewed, type Customer } from './customer';
 import { STEPS, open, salesOf, stepsAt } from './size';
 import { happened, choiceNews, choiceNewsIsYours, choiceTrust, newsTitle, returnNews, returnNewsIsYours } from './newsnames';
-import { ROLES, closeTeam, emptyTeamOrders, hasTeamOrders, ordersText, execEffects, inheritedTeam, newsLabel, orderEffects, presetTeam, seatIncoming, stepClash, type Rec, type Role, type Team, type TeamOrders } from './execs';
+import { ROLES, closeTeam, emptyTeamOrders, hasTeamOrders, ordersText, execEffects, inheritedTeam, newsLabel, oldDeal, orderEffects, presetTeam, seatIncoming, stepClash, type Rec, type Role, type Team, type TeamOrders } from './execs';
 import { OPENING_BONDS } from './capital';
 import { pointsNow } from '../engine/restate';
 import { averageOf, performance, standingParts } from '../engine/standing';
@@ -628,7 +628,7 @@ export function resolveCards(s0: Session, cards: CardState[] = s0.cards, preview
   const decisions = autopilotDecisions(s.state, budgets);
   const markets = stepMarkets(s.seed, s.state, s.markets, s.bets, s.quarter);
   addMarkets(decisions, markets);
-  booked(decisions, 'rivals', () => addPressure(decisions, s.state));
+  booked(decisions, 'rivals', () => addPressure(decisions, s.state, oldDeal(s.team)));
   let book = bus;
   booked(decisions, 'posture', () => (book = applyBook(bus, s.state, decisions, s.quarter, s.neutralTeam ? {} : lifts(s.team, (id) => bus[id]?.posture, s.quarter))));
   const fx = newFx(s, decisions, policy, preview);
@@ -1289,7 +1289,7 @@ export function forecast(s0: Session, cards: CardState[], opts: { programs?: Ini
     const step = stepMarkets(s.seed, state, markets, s.bets, quarter, s.quarter - 1);
     markets = step.book;
     addMarkets(decisions, step);
-    addPressure(decisions, state);
+    addPressure(decisions, state, oldDeal(s.team));
     const postures = book;
     book = applyBook(book, state, decisions, quarter, s.neutralTeam ? {} : lifts(team, (id) => postures[id]?.posture, quarter));
     ahead = { ...s, asks: [], authCover: undefined, auth, state, quarter, deals, capital, capitalUsed: used, capitalCheck: ON_PLAN, exits: {}, records: [] };

@@ -288,6 +288,20 @@ the rest, and invest then harvest the last two years. Always Exit is left out: i
 ## Company size (build 4C)
 
 Target: no size is an easy big score. Careful play from small and mid-size averages no more than a few points above large, and small on autopilot does worse than large.
+
+**Latest, fair pay (2027-01-02).** Target: careful play scores about the same at every size. 64 ten-year careers each, seeds 3000 to 3063 (careful, stays), so an average is good to about ±4.
+
+| Start | Before (hidden boost) | Fair pay, round 1 | Fair pay, round 2 (now) |
+|---|---|---|---|
+| Small | 49.3 | 42.1 | 47.0 |
+| Mid-size | 53.3 | 49.0 | 50.3 |
+| Large | 50.8 | unchanged | unchanged |
+
+Round 1 took away the boost and the extra squeeze from rivals, and gave small markets faster growth (1.2 points a year, 0.3 at mid-size). Round 2 cut what the career score
+takes off for being small from 5 points a year to 2. The fair pay alone, on the first 32 seeds: small 43.5, mid-size 47.6.
+
+The older table below is from build 4C, before the recessions and fair pay changed.
+
 `node tools/fast.mjs bots/size-run.ts 32`, seeds 3000 to 3031, ten-year careers. With 32 careers an average score is good to about ±5.
 
 | Start | Player | Score (10th to 90th) | Points a year against rivals | Sales, start to end | Sold |

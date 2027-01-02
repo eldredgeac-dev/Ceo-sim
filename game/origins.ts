@@ -60,10 +60,13 @@ function shuffle<T>(rng: Rng, xs: readonly T[]): T[] {
 }
 const r3 = (x: number) => Math.round(1000 * x) / 1000;
 
+/** Smaller companies sell in smaller markets, which grow faster: this much a year on top of a group's own growth. */
+export const NICHE: Record<Size, number> = { small: 0.012, mid: 0.003, large: 0 };
+
 /** One group in a role. Its own trade (plant needed, selling costs, how it takes a recession) stays; the rest is drawn. */
-function group(rng: Rng, base: BusinessUnitConfig, role: GroupRole, story: Story, revenue: number): BusinessUnitConfig {
+function group(rng: Rng, base: BusinessUnitConfig, role: GroupRole, story: Story, revenue: number, niche: number): BusinessUnitConfig {
   const shape = SHAPES[role];
-  const growth = between(rng, shape.growth);
+  const growth = between(rng, shape.growth) + niche;
   const margin = between(rng, shape.margin) + story.margin;
   const rdRatio = r3(between(rng, shape.rd));
   const x = rng.next();
@@ -117,7 +120,7 @@ function companyOf(rng: Rng, story: Story, home: (typeof HOMES)[number], size: S
   const overhead = size === 'small' ? 0.022 : size === 'mid' ? 0.5 * (0.022 + BASE.corporateCostRatio) : BASE.corporateCostRatio;
   const weights = roles.map((r, i) => between(rng, SHAPES[r].weight) * [1.15, 1.05, 0.85][i]!);
   const sum = weights.reduce((a, x) => a + x, 0);
-  const units = trades.map((u, i) => group(rng, u, roles[i]!, story, step * Math.round((total * weights[i]!) / sum / step)));
+  const units = trades.map((u, i) => group(rng, u, roles[i]!, story, step * Math.round((total * weights[i]!) / sum / step), NICHE[size]));
   const revenue = units.reduce((a, u) => a + u.annualRevenue, 0);
   const ebitda = units.reduce((a, u) => a + u.annualRevenue * (u.grossMargin - u.sgaRatio - u.rdRatio), 0) - overhead * revenue;
   const k = revenue / 10000;

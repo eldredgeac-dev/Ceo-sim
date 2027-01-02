@@ -9,7 +9,7 @@ import type { Session } from './session';
 
 export type Size = 'small' | 'mid' | 'large';
 export const SIZES: { id: Size; name: string; sales: string; about: string }[] = [
-  { id: 'small', name: 'Small', sales: '$350M to $1.2B', about: 'One or two businesses, one big customer, bank loans only and fewer decisions. Outgrow that, or sell.' },
+  { id: 'small', name: 'Small', sales: '$350M to $1.2B', about: 'Small markets grow about a point a year faster. One or two businesses, one big customer, bank loans only and fewer decisions. Outgrow that, or sell.' },
   { id: 'mid', name: 'Mid-size', sales: '$2B to $3.7B', about: 'Three businesses and most of the tools. The activists and the last analysts come as you grow.' },
   { id: 'large', name: 'Large', sales: '$6B to $13B', about: 'Three big businesses, every tool, and everyone watching.' },
 ];
