@@ -133,6 +133,8 @@ export interface Team {
   coaching?: string[];
   /** What people are paid here, against a $10B company (missing: the same). */
   pay?: number;
+  /** What an ordinary team at a company this size is paid, on the same scale. Missing in a large company, and in jobs begun before 2027-01-02. */
+  usual?: number;
   /** Trouble a leader knew about and kept from you (surprises.ts), and the quarter it comes out. */
   hidden?: { id: string; name: string; quarter: number; out: number }[];
 }
@@ -204,10 +206,13 @@ export function marketPay(role: Role, rating: number): number {
 }
 
 /**
- * The pay scale of the ordinary team that yours is measured against. From its second quarter a smaller company is measured against
- * a $10B company's, so its small salaries count as savings: small careers are balanced with that in (docs/PLAYTEST.md, 2027-01-01).
+ * The pay scale of the ordinary team that yours is measured against: one at a company your size. Jobs that began before 2027-01-02 keep
+ * the rule they were balanced with: from the second quarter a smaller company was measured against a $10B company's payroll, so its
+ * normal salaries counted as savings, and rivals squeezed it harder (rivals.ts).
  */
-export const usualPay = (t: Pick<Team, 'pay'>, quarter: number): number => (quarter === 0 ? (t.pay ?? 1) : 1);
+export const usualPay = (t: Pick<Team, 'pay' | 'usual'>, quarter: number): number => t.usual ?? (quarter === 0 ? (t.pay ?? 1) : 1);
+/** Is this a job from before then, still on the old rules? */
+export const oldDeal = (t: Pick<Team, 'pay' | 'usual'>): boolean => t.pay !== undefined && t.usual === undefined;
 
 export const payOf = (e: Exec) => e.salary + e.equity;
 export function teamCost(t: Team): number {
@@ -388,7 +393,7 @@ export function inheritedTeam(seed: number, fresh = false, pay?: number): Team {
     for (const role of ROLES) seats[role] = { ...seats[role], ...freshName(names, taken) };
   }
   // A team that has worked together for years has made peace with all but one of its feuds.
-  const t: Team = { seats, incoming: {}, settled: {}, news: [], alumni: [], ...(pay ? { pay } : {}) };
+  const t: Team = { seats, incoming: {}, settled: {}, news: [], alumni: [], ...(pay ? { pay, usual: pay } : {}) };
   for (const c of feuds(t, 0).slice(1)) t.settled[c.key] = 999;
   // The last one stays quiet through your first quarter.
   t.calmUntil = 1;
@@ -795,7 +800,7 @@ export function closeTeam(s: Session, cards: { recs?: Rec[]; choice: string | nu
   const o = s.teamOrders;
   const q = s.quarter;
   const seats = Object.fromEntries(ROLES.map((r) => [r, { ...s.team.seats[r] }])) as Record<Role, Exec>;
-  const t: Team = { seats, incoming: { ...s.team.incoming }, settled: { ...s.team.settled }, ...(s.team.hidden ? { hidden: s.team.hidden } : {}), ...(s.team.pay !== undefined ? { pay: s.team.pay } : {}), coaching: o.coach ?? s.team.coaching ?? [], news: s.team.news.filter((n) => n.quarter > q), alumni: [...s.team.alumni] };
+  const t: Team = { seats, incoming: { ...s.team.incoming }, settled: { ...s.team.settled }, ...(s.team.hidden ? { hidden: s.team.hidden } : {}), ...(s.team.pay !== undefined ? { pay: s.team.pay } : {}), ...(s.team.usual !== undefined ? { usual: s.team.usual } : {}), coaching: o.coach ?? s.team.coaching ?? [], news: s.team.news.filter((n) => n.quarter > q), alumni: [...s.team.alumni] };
   if (s.team.clash) t.clash = s.team.clash;
   if (s.team.calmUntil !== undefined) t.calmUntil = s.team.calmUntil;
   const bump = (e: Exec, x: number) => {

@@ -340,9 +340,11 @@ The job on offer has a size. **Large** is the company of §4.1, unchanged. Old s
   step, the Company tab has the ladder, and what has opened never closes.
 - **The problem to solve is relying on one business.** Deepen it (Invest), build (ventures), buy (deals are bigger against your size than at a large company), or take a bid for the whole company.
 - **Small amounts.** Below $4B in sales, every amount under $10M shows a tenth ($0.4M), and so do columns that have to add up. Costs are set to the tenth too. Large companies read in whole millions.
-- **Scale.** Amounts in cards, programs, deals and the capital plan follow your sales (`grain`). Rivals squeeze a small company's margin harder,
-  less where the margin is already thin.
-- **Career score.** A small company's stock is easier to move, so up to 5 points a year come off its return, in the board's comparison too.
+- **Scale.** Amounts in cards, programs, deals and the capital plan follow your sales (`grain`). Rivals squeeze every size alike.
+- **Small markets grow faster.** Each business at a small company grows 1.2 points a year faster than the same one at a large company, and 0.3 points at a mid-size one (`NICHE`). The size picker says so.
+- **Fair pay.** Your leaders' pay is compared with normal pay at a company your size (`Team.usual`), so ordinary salaries neither help nor hurt profit. Until 2027-01-02
+  they were compared with a $10B company's from the second quarter. That hid a profit boost of about 3.5% of sales at a small company, and a harder squeeze from rivals hid most of it. Jobs begun before then keep both old rules until they end.
+- **Career score.** A small company's stock is easier to move, so up to 2 points a year come off its return in your career score (5 in jobs begun before 2027-01-02, which had the hidden boost).
   Each step you grow through adds 2 points, 10 at most. Selling pays no extra.
 - **Moving up.** A company more than three times your size calls only once your standing is 60 or better. If you're fired, the company nearest in size calls.
 - `bots/size-run.ts` plays whole careers from each size. Results are in BENCHMARKS.md.

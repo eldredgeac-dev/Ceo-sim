@@ -9,11 +9,11 @@ Tick an item when it's merged, with the PR number. Don't delete old entries.
 > Part 1, small fixes: On the costs page, show a gain on a sale as a plus. Fill the empty left side of the unfolded results page. Call a P/E "not meaningful" only when earnings are close to zero or negative compared with sales, not just because it's over 40. Show a high P/E normally when the company is solidly profitable. Look at a fading-plan message and a stock split on real screens at both sizes.
 > Part 2, fair pay at small companies: Fix the open item in docs/PLAYTEST.md. From the second quarter, small and mid-size companies get a hidden profit boost because their leaders' pay is compared with a big company's payroll. Compare it with normal pay for their own size. That alone dropped careful play's score at small companies from 56 to 35, so make up the difference openly, such as with faster growth in small markets, lower overhead or a more patient board. Careful play should score about the same at every size. Old saves must work. Two tuning rounds at most.
 
-- [x] A gain on a sale has its own line on the costs page, with a plus. Special items are only costs now.
-- [x] The results page fills both columns when unfolded, also when the board warns or fires you.
-- [x] A P/E is "not meaningful" only when earnings are a loss or under 2% of sales. A high one shows normally.
-- [x] Fading plan and stock split checked at both sizes. `npm run shots -- --only 'rare*'` takes them again.
-- [ ] Part 2: fair pay at small and mid-size companies, made up for openly.
+- [x] (#85) A gain on a sale has its own line on the costs page, with a plus. Special items are only costs now.
+- [x] (#85) The results page fills both columns when unfolded, also when the board warns or fires you.
+- [x] (#85) A P/E is "not meaningful" only when earnings are a loss or under 2% of sales. A high one shows normally.
+- [x] (#85) Fading plan and stock split checked at both sizes. `npm run shots -- --only 'rare*'` takes them again.
+- [x] (#86) Part 2: leaders at small and mid-size companies are measured against normal pay for their size. Made up for with faster-growing small markets, no extra squeeze from rivals, and 2 points a year off the career score for being small, not 5. Over 64 careers each, careful play scores 47 small, 50 mid-size, 51 large. Jobs already begun keep the old rules.
 
 ## 2027-01-02: Juggler and "Keeps their word"
 
@@ -57,7 +57,7 @@ Found on the way:
   outside hires too. The scale now lasts, and saves that lost it get it back.
 
 Left for Alex to decide:
-- [ ] From its second quarter, a small or mid-size company's leaders are compared with a big company's payroll, so their normal salaries count as savings
+- [x] (#86) From its second quarter, a small or mid-size company's leaders are compared with a big company's payroll, so their normal salaries count as savings
   (about $5M to $6M a quarter at a small one). Taking it away is more correct but makes small careers much harder: over 32 careers on the same seeds, careful
   play fell from 56 to 35 points and autopilot from 21 to 9. It would need its own balance pass.
 

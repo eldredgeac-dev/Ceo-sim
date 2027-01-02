@@ -1,5 +1,6 @@
 import { currentNotes, type Session } from '../../../game/session';
 import { isRenewal, nextRenewal, ofCompany, ofUnit, renewalOdds, MATTERS } from '../../../game/customer';
+import { oldDeal } from '../../../game/execs';
 import { SIZES, STEPS, nextStep, salesOf, wayThere, type Size } from '../../../game/size';
 import { postureDef, type Posture } from '../../../game/bu';
 import { midSentence, money, pct, quarterLabel } from '../../../game/format';
@@ -83,7 +84,7 @@ export function GrowthLadder({ session: s }: { session: Session }) {
           </li>
         ))}
       </ol>
-      <p className="small muted">What you have opened stays open, even if sales fall. Loans get cheaper and rivals squeeze you less as you grow.</p>
+      <p className="small muted">What you have opened stays open, even if sales fall. Loans get cheaper as you grow{oldDeal(s.team) ? ', and rivals squeeze you less' : ''}.</p>
     </div>
   );
 }

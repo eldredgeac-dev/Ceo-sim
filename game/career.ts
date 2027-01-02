@@ -18,7 +18,7 @@ import { clamp, ttmAdjustedEps } from '../engine/metrics';
 import { settled } from '../engine/restate';
 import type { Bond, CompanyState } from '../engine/types';
 import { OPENING_BONDS } from './capital';
-import { hashOf, inheritedTeam, ROLES, type Exec, type Role, type Team } from './execs';
+import { hashOf, inheritedTeam, oldDeal, ROLES, type Exec, type Role, type Team } from './execs';
 import { money, pct, pctDelta, span } from './format';
 import { marginOf } from './industry';
 import type { Stage } from './board';
@@ -125,8 +125,10 @@ const edgeOf = (you: number, peers: number, quarters: number) => {
 const premiumKept = (s: Session): number => (s.sold ? 1 + BID.credit * (s.sold.price / s.sold.close - 1) : 1);
 
 /** What comes off for the size of the company, points a year: fewer things go wrong at a small one, and one good call moves all of it. */
-const EASE = 5;
-const easeOf = (s: Session): number => (s.steps === undefined ? 0 : EASE * smallness({ ...s.state, config: { ...s.state.config, sized: 'small' }, units: [{ quarterlyRevenue: s.before.slice(-4).reduce((a, p) => a + p.revenue, 0) / 4 }] } as CompanyState) ** 2);
+const EASE = 2;
+/** Jobs begun while small companies still had a hidden profit boost (execs.ts). */
+const OLD_EASE = 5;
+const easeOf = (s: Session): number => (s.steps === undefined ? 0 : (oldDeal(s.team) ? OLD_EASE : EASE) * smallness({ ...s.state, config: { ...s.state.config, sized: 'small' }, units: [{ quarterlyRevenue: s.before.slice(-4).reduce((a, p) => a + p.revenue, 0) / 4 }] } as CompanyState) ** 2);
 
 /** The whole career as one investment: $1 that followed you from job to job, and $1 in the rivals. */
 export function careerReturn(s: Session): { you: number; peers: number; edge: number; quarters: number; allowed: number } {

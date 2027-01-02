@@ -6,7 +6,8 @@ import { MATTERS, isRenewal, nextRenewal, ofCompany, renewalOdds, renewed } from
 import { dealCalendar, debtKind, offerFor, priceOf } from '../game/mna';
 import { bandwidth } from '../game/initiatives';
 import { nextOffer, originFor } from '../game/origins';
-import { ROLES, teamCost } from '../game/execs';
+import { ROLES, execEffects, oldDeal, teamCost, usualPay } from '../game/execs';
+import { addPressure } from '../game/rivals';
 import { ideasNow } from '../game/ventures';
 import { dayOpen } from '../game/investorday';
 import { SIZES, STEPS, grain, nextStep, open, salesOf, stepsAt, type Size } from '../game/size';
@@ -132,7 +133,7 @@ describe('growing', () => {
 
   it('a small company’s head start comes off the score', () => {
     const s = on(start(2, 'small'), 4);
-    expect(careerReturn(s).allowed - careerReturn({ ...s, steps: undefined }).allowed).toBeCloseTo(5, 5);
+    expect(careerReturn(s).allowed - careerReturn({ ...s, steps: undefined }).allowed).toBeCloseTo(2, 5);
   });
 });
 
@@ -214,5 +215,40 @@ describe('a career from a small company', () => {
     const s = newSession(3);
     expect(s.steps).toBeUndefined();
     expect(s.customer).toBeUndefined();
+  });
+});
+
+describe('fair pay at every size', () => {
+  const squeeze = (s: Session, old: boolean) => {
+    const d: Parameters<typeof addPressure>[0] = { extras: {} } as never;
+    addPressure(d, s.state, old);
+    return Object.values(d.extras!.pressure!).reduce((a, x) => a + x, 0);
+  };
+  /** The same save as it was written before the pay was fair. */
+  const before = (s: Session): Session => {
+    const { usual: _, ...team } = s.team;
+    return { ...s, team };
+  };
+
+  it('leaders are compared with normal pay for the size, in every quarter and through a save', () => {
+    for (const size of ['small', 'mid'] as const) {
+      const first = start(3, size);
+      const later = deserialize(serialize(on(first, 3)))!;
+      expect(oldDeal(later.team)).toBe(false);
+      expect(later.team.usual).toBe(first.team.pay);
+      expect(usualPay(later.team, later.quarter)).toBe(usualPay(first.team, 0));
+      // An ordinary payroll is worth about nothing. Measured against a big company's, it was worth millions a quarter.
+      expect(execEffects(before(later).team, later.quarter).opex).toBeLessThan(execEffects(later.team, later.quarter).opex - 1);
+    }
+  });
+
+  it('a job from an older save keeps the rules it began with, and the next job gets the new ones', () => {
+    const old = deserialize(serialize(before(start(3, 'small'))))!;
+    expect(oldDeal(old.team)).toBe(true);
+    expect(squeeze(old, true)).toBeGreaterThan(squeeze(old, false));
+    const s = on(old, 3);
+    expect(oldDeal(s.team)).toBe(true);
+    expect(Number.isFinite(careerReturn(s).edge)).toBe(true);
+    expect(oldDeal(start(4, 'small').team)).toBe(false);
   });
 });

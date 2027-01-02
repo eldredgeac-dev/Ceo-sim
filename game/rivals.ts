@@ -134,18 +134,18 @@ export const PRESSURE_SETTLED = 10 * RIVAL_PRESSURE;
 /** A market leader sets the pace and loses less of it; a follower is squeezed harder. */
 const PRESSURE_ON = { leader: 0.7, contender: 1, follower: 1.25 };
 
-/** Rivals with bigger plants buy and make more cheaply: a small company loses this much more, and less as it grows. */
+/** In jobs begun before 2027-01-02 a small company loses this much more, and less as it grows. It hid what its leaders' pay was hiding (execs.ts): both are gone now. */
 export const SMALL_PRESSURE = 0.9;
 
 /** Add that pressure to your quarter. Everyone sees it coming, so next quarter's plan carries it too. */
-export function addPressure(d: Decisions, state: CompanyState): void {
+export function addPressure(d: Decisions, state: CompanyState, old = false): void {
   const x = ((d.extras ??= {}).units ??= {});
   d.extras.pressure = {};
   for (const u of state.units) {
     if (u.gone) continue;
     const c = state.config.units.find((x) => x.id === u.id);
     // The thinner the margin, the less there is to squeeze.
-    const rich = c ? Math.min(1, Math.max(0.2, (c.grossMargin - c.sgaRatio - c.rdRatio) / 0.18)) : 1;
+    const rich = !old ? 0 : c ? Math.min(1, Math.max(0.2, (c.grossMargin - c.sgaRatio - c.rdRatio) / 0.18)) : 1;
     const p = (1 + SMALL_PRESSURE * smallness(state) ** 2 * rich) * RIVAL_PRESSURE * PRESSURE_ON[state.config.units.find((c) => c.id === u.id)?.position ?? 'contender'];
     (x[u.id] ??= {}).margin = (x[u.id]!.margin ?? 0) - p;
     d.extras.pressure[u.id] = p;
