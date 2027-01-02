@@ -713,7 +713,7 @@ There are 14, such as Dealmaker (sellers ask less, but the board expects deals) 
 
 **Reputation.** What you do counts towards 11 labels and fades by a seventh a year, so a label can be lost. Good: turnaround expert, empire
 builder, cost cutter, innovator, keeps their word, builder of people. Bad: overpromiser, overpays for deals, hard to work for, job
-hopper, fired before. Each says what it does to your job offers, to who will work for you, and to boards, the Street and activists. They
+hopper, fired before. "Keeps their word" also takes few misses: what you kept must outweigh what you broke 3.5 to 1. Each says what it does to your job offers, to who will work for you, and to boards, the Street and activists. They
 come with you: bad ones cost confidence with a new board and credibility with its investors.
 
 **What a name costs.** The stronger your name (return over the career, credibility, how jobs ended), the higher the board's goals
@@ -1730,7 +1730,10 @@ How it works: §8. Measured with `node tools/fast.mjs bots/ceo-run.ts` (whole te
 - **Perks** (48 careers each, against none): 13 of 14 are within about two standard errors, from Friend of the holders (−3.4 ±2.0) to People first (+3.2 ±1.7). **Juggler is the
   exception at +6.9 ±2.6.** It was level in the first run (−0.1, 42 careers), so it may be luck, or it may be a little too good. Both tuning rounds were used, so it stands.
 - **Tuning:** two rounds, the most allowed. The first eased what a name costs and gave every background a fairer start (skills were 4 points too hard). The second closed the gap between Finance and Operations.
-- **Left:** "Keeps their word" comes to about two careful careers in three. One size alone is 40 careers a row, so differences of 3 or 4 points there are luck.
+- **Left:** One size alone is 40 careers a row, so differences of 3 or 4 points there are luck.
+- **Juggler again (Jan 2027):** over 201 careers on new seeds it is worth +1.4 ±1.3 against no perk, and wins 70% against 69%. The +6.9 was mostly luck, so it is unchanged.
+- **"Keeps their word" is rarer (Jan 2027):** careful careers that end with it fell from 65% to 40% (201 careers; 37% to 43% at each company size). What you kept must now outweigh
+  what you broke 3.5 to 1, not 2 to 1. Asking for more beats instead would have put it in Year 8 or 9, and almost out of reach at a small company. Scores (54.1, was 54.2) and wins (69%) didn't move.
 
 ## 17. Open questions
 - Working title: *The Street*, *Beat & Raise* or *Consensus*?

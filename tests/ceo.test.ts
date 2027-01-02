@@ -149,6 +149,15 @@ describe('reputation', () => {
     expect(deedsOf({ log: [did('cost', 1)] }, 'cost', 14)).toBeCloseTo(0.86, 5);
   });
 
+  it('a name for keeping your word takes few misses, not just many beats', () => {
+    const word = (broken: number, had: Parameters<typeof labelsNow>[1] = []) => labelsNow({ log: [did('kept', 4.2), did('broken', broken)] }, had, 10).includes('word');
+    expect(word(1.1)).toBe(true);
+    expect(word(1.3)).toBe(false);
+    // Once you have it, one more slip doesn't take it away. A run of them does.
+    expect(word(1.3, ['word'])).toBe(true);
+    expect(word(1.5, ['word'])).toBe(false);
+  });
+
   it('a strong name raises the goals, and a bad record draws activists', () => {
     const named = (name: number, labels: Session['ceo'] extends infer C ? NonNullable<C> extends { labels: infer L } ? L : never : never): Session => ({ ...year3, ceo: { ...year3.ceo!, labels }, ceoFile: { ...year3.ceoFile!, name } });
     const aims = (s: Session) => Object.fromEntries(goalDraft(s).map((g) => [g.id, g.aim]));
