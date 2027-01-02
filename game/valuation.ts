@@ -11,7 +11,7 @@ import type { CompanyState, PeriodPoint, ValuationInputs } from '../engine/types
 import { roundToSum } from './bridges';
 import { rivalSpec } from './rivals';
 import { STREET, type Session } from './session';
-import { dollars, midSentence } from './format';
+import { dollars, midSentence, pct } from './format';
 
 /** Trailing EPS counting only what the company still owns: the P/E a buyer of the stock sees. */
 const epsOf = (s: CompanyState) => restatedEps(s);
@@ -69,12 +69,22 @@ const LABEL: Record<GapId, string> = {
   growth: 'Growth', margin: 'Profit margin', returns: 'Return on capital', mix: 'Business mix and targets', credibility: 'Credibility', leverage: 'Risk from debt',
   mood: 'Mood on the stock', latest: 'Latest quarter and R&D', owed: 'Net debt and its interest', plants: 'Plants wearing out', tax: 'Tax rate', other: 'Share count and small items',
 };
-/** Above this, earnings are so thin that a cent more or less moves the P/E by points: it measures how close to zero they are, not the price. */
-export const PE_TOP = 40;
-/** A P/E worth comparing. */
-export const peMeans = (pe: number | null): pe is number => pe !== null && pe <= PE_TOP;
+/**
+ * Earnings under this share of sales are next to nothing: a small change in them moves the P/E by many points, so it measures how close
+ * to zero they are, not the price. Above it a high P/E is a real one, and is shown however high.
+ */
+export const THIN = 0.02;
+/** Are these earnings ($ a share) enough for a P/E to mean something, against a year's sales ($M) and this many shares (M)? */
+export const earnsEnough = (eps: number, shares: number, sales: number): boolean => eps >= PE_FLOOR && sales > 0 && (eps * shares) / sales >= THIN;
+const salesOf = (s: CompanyState) => s.trailing.slice(-4).reduce((a, t) => a + t.revenue, 0);
+/** A P/E worth showing and comparing. */
+export const peMeans = (s: CompanyState): boolean => earnsEnough(epsOf(s), s.sharesOutstanding, salesOf(s));
 /** What to say in its place. */
-export const noPeText = (s: CompanyState): string => `Your P/E isn’t meaningful now. ${epsOf(s) > 0 ? `You earned ${dollars(epsOf(s))} a share over the last four quarters, too close to zero for it to say anything.` : 'You made no profit over the last four quarters.'} It comes back when profits do.`;
+export function noPeText(s: CompanyState): string {
+  const eps = epsOf(s);
+  const share = (eps * s.sharesOutstanding) / Math.max(1, salesOf(s));
+  return `Your P/E isn’t meaningful now. ${eps > 0 ? `You earned ${dollars(eps)} a share over the last four quarters, ${share < THIN ? `only ${pct(share, 1)} of sales` : 'too little for it to say anything'}.` : 'You made no profit over the last four quarters.'} It comes back when profits do.`;
+}
 const tenth = (x: number) => Math.round(x * 10) / 10 + 0;
 const equity = (v: ValuationInputs) => fairValuePerShare(v, STREET).perShare * v.shares;
 
@@ -149,11 +159,11 @@ export function valuationView(s: Session): ValuationView | null {
   const mine = peOf(s.state);
   const theirs = s.rivals.filter((r) => peOf(r.state) !== null);
   if (mine === null || !theirs.length) return null;
-  const real = theirs.filter((r) => peMeans(peOf(r.state)));
-  const means = peMeans(mine) && real.length > 0;
+  const real = theirs.filter((r) => peMeans(r.state));
+  const means = peMeans(s.state) && real.length > 0;
   const shownOf = means ? real : theirs;
   const you: ValuationRow = { id: 'you', name: `${s.state.config.ticker} (you)`, pe: tenth(mine), growth: epsGrowth(s.state), you: true };
-  const rows = [you, ...s.rivals.map((r): ValuationRow => { const pe = peOf(r.state); return { id: r.id, name: rivalSpec(r.id).short, pe: peMeans(pe) ? tenth(pe) : null, growth: epsGrowth(r.state) }; })];
+  const rows = [you, ...s.rivals.map((r): ValuationRow => { const pe = peOf(r.state); return { id: r.id, name: rivalSpec(r.id).short, pe: pe !== null && peMeans(r.state) ? tenth(pe) : null, growth: epsGrowth(r.state) }; })];
   const average = (rs: typeof theirs) => tenth(mean(rs.map((r) => peOf(r.state)!)));
   const rivals = average(shownOf);
   const all = [s.state, ...s.rivals.map((r) => r.state)];

@@ -3,6 +3,18 @@
 Newest first. Alex's words stay as he said them; the fix list under them is Claude's reading.
 Tick an item when it's merged, with the PR number. Don't delete old entries.
 
+## 2027-01-02: small fixes, and fair pay at small companies
+
+> Two parts, one PR each. No new features.
+> Part 1, small fixes: On the costs page, show a gain on a sale as a plus. Fill the empty left side of the unfolded results page. Call a P/E "not meaningful" only when earnings are close to zero or negative compared with sales, not just because it's over 40. Show a high P/E normally when the company is solidly profitable. Look at a fading-plan message and a stock split on real screens at both sizes.
+> Part 2, fair pay at small companies: Fix the open item in docs/PLAYTEST.md. From the second quarter, small and mid-size companies get a hidden profit boost because their leaders' pay is compared with a big company's payroll. Compare it with normal pay for their own size. That alone dropped careful play's score at small companies from 56 to 35, so make up the difference openly, such as with faster growth in small markets, lower overhead or a more patient board. Careful play should score about the same at every size. Old saves must work. Two tuning rounds at most.
+
+- [x] A gain on a sale has its own line on the costs page, with a plus. Special items are only costs now.
+- [x] The results page fills both columns when unfolded, also when the board warns or fires you.
+- [x] A P/E is "not meaningful" only when earnings are a loss or under 2% of sales. A high one shows normally.
+- [x] Fading plan and stock split checked at both sizes. `npm run shots -- --only 'rare*'` takes them again.
+- [ ] Part 2: fair pay at small and mid-size companies, made up for openly.
+
 ## 2027-01-02: Juggler and "Keeps their word"
 
 > Check whether the Juggler perk is too strong over 200 careers and fix it if so, and make "Keeps their word" harder to earn.

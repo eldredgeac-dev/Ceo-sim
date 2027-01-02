@@ -20,6 +20,8 @@ mkdirSync(out, { recursive: true });
 const scenes = !only.length || only.some((n) => n.startsWith('camp')) ? JSON.parse(spawnSync('npx', ['tsx', 'tools/campaign-scenes.ts'], { encoding: 'utf8', maxBuffer: 1 << 28, stdio: ['ignore', 'pipe', 'inherit'] }).stdout) : {};
 // Careers far enough along to have skills, a perk to pick and a name.
 const careers = !only.length || only.some((n) => n.startsWith('me')) ? JSON.parse(spawnSync('npx', ['tsx', 'tools/ceo-scenes.ts'], { encoding: 'utf8', maxBuffer: 1 << 28, stdio: ['ignore', 'pipe', 'inherit'] }).stdout) : {};
+// A fading plan, a stock split, a sale at a gain and a high P/E.
+const rare = !only.length || only.some((n) => n.startsWith('rare')) ? JSON.parse(spawnSync('npx', ['tsx', 'tools/rare-scenes.ts'], { encoding: 'utf8', maxBuffer: 1 << 28, stdio: ['ignore', 'pipe', 'inherit'] }).stdout) : {};
 
 if (spawnSync('npx', ['vite', 'build'], { stdio: ['ignore', 'ignore', 'inherit'] }).status !== 0) process.exit(1);
 const server = spawn(process.execPath, ['node_modules/vite/bin/vite.js', 'preview', '--port', String(PORT), '--strictPort'], { stdio: 'ignore' });
@@ -518,6 +520,30 @@ try {
       await page.goto(`http://localhost:${PORT}/`);
       await tap(JSON.parse(from[name]).phase === 'ended' ? 'career-score' : 'continue');
     };
+    if (!only.length || only.some((n) => n.startsWith('rare'))) {
+      await load('fading', rare);
+      await tab('Company');
+      await snap('rare-fading');
+      await load('split', rare);
+      await snap('rare-split-offer');
+      await tap('split-yes');
+      await snap('rare-split-done');
+      for (const t of ['Company', 'Street']) {
+        await tab(t);
+        await snap(`rare-split-${t.toLowerCase()}`);
+      }
+      await load('dear', rare);
+      await tab('Street');
+      await snap('rare-high-pe');
+      await load('sale', rare);
+      await tab('Company');
+      await tap('costs-link');
+      for (const against of ['quarter', 'rivals']) {
+        await tap(`against-${against}`);
+        if ((await page.getByTestId('line-gain').getAttribute('aria-expanded')) !== 'true') await tap('line-gain');
+        await snap(`rare-sale-${against}`);
+      }
+    } else seen.add('rare-');
     if (!only.length || only.some((n) => n.startsWith('me'))) {
       // You: a perk to pick, the page after a long career and after a bad one, and the end.
       await load('perk', careers);

@@ -138,7 +138,7 @@ export function PlanPicture({ session }: { session: Session }) {
         </div>
         <div className="small">
           <strong>{book.built < -0.02 ? 'Pulling apart now.' : `${pct(built)} built.`}</strong>{' '}
-          {same ? 'It holds here on this plan.' : fit.aim > book.built ? `Sales and margins follow as it builds: about ${n} quarter${n === 1 ? '' : 's'} to ${pct(Math.max(0, fit.aim))}.` : fit.aim < -0.02 ? 'On this plan it comes apart, and costs you sales and margin.' : fit.aim < 0.005 ? `On this plan what you have built fades away, in about ${n} quarter${n === 1 ? '' : 's'}.` : `On this plan it slips to ${pct(fit.aim)} in about ${n} quarter${n === 1 ? '' : 's'}.`}
+          {same ? 'It holds here on this plan.' : fit.aim > book.built ? `Sales and margins follow as it builds: about ${n} quarter${n === 1 ? '' : 's'} to ${pct(Math.max(0, fit.aim))}.` : fit.aim < -0.02 ? 'On this plan it comes apart, and costs you sales and margin.' : fit.aim < 0.005 ? `On this plan that fades away in about ${n} quarter${n === 1 ? '' : 's'}.` : `On this plan it slips to ${pct(fit.aim)} in about ${n} quarter${n === 1 ? '' : 's'}.`}
         </div>
       </div>
       </div>

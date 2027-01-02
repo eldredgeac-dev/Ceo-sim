@@ -27,7 +27,7 @@ describe('the statement', () => {
             const x = (id: LineId) => of(id, k, f);
             expect(x('sales') - x('cogs')).toBeCloseTo(x('gross'), 6);
             expect(x('gross') - x('sga') - x('rd') - x('depreciation')).toBeCloseTo(x('operating'), 6);
-            expect(x('operating') - x('special') - x('interest') - x('tax') - x('minority')).toBeCloseTo(x('profit'), 6);
+            expect(x('operating') - x('special') - x('gain') - x('interest') - x('tax') - x('minority')).toBeCloseTo(x('profit'), 6);
           }
         if (v.lines.every((l) => l.result || l.now.dollars >= 0) && v.dollar.at(-1)!.cents >= 0) expect(sum(v.dollar.map((d) => d.cents))).toBe(100);
       }

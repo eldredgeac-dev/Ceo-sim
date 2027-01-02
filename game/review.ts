@@ -6,8 +6,8 @@
  * Everything reads from the finished game. Only the decisions need the replays, so they are measured once,
  * with the last quarter's results, and kept in the save.
  */
-import { peMeans } from './valuation';
-import { pointsSoFar } from './restated';
+import { earnsEnough } from './valuation';
+import { pointAt, pointsSoFar, yearSales } from './restated';
 import { ovr } from './skills';
 import { PE_FLOOR } from '../engine/attribution';
 import type { QuarterRecord } from '../engine/types';
@@ -81,8 +81,8 @@ export function returnBridge(s: Session): BridgePart[] | null {
     total: mean((r) => rivalTsr(r, s.quarter)),
   };
   const them = split(basket.end / basket.start, basket.price, basket.total, t.years);
-  const pe = (price: number, eps: number, real: number) => (real >= PE_FLOOR && peMeans(price / eps) ? (price / eps).toFixed(1) : null);
-  const [was, is] = [pe(s.state.initialPrice, from, first.ttmEpsBefore), pe(s.state.street.price, to, last.ttmEps)];
+  const pe = (price: number, eps: number, after: number) => (earnsEnough(eps, pointAt(s, after).shares, yearSales(s, after)) ? (price / eps).toFixed(1) : null);
+  const [was, is] = [pe(s.state.initialPrice, first.ttmEpsBefore, -1), pe(s.state.street.price, last.ttmEps, s.records.length - 1)];
   const r1 = (x: number) => Math.round(10 * x) / 10;
   const row = (id: BridgePart['id'], label: string, a: number, b: number, note?: string): BridgePart => ({ id, label, you: r1(a), rivals: r1(b), gap: r1(a - b), ...(note ? { note } : {}) });
   return [

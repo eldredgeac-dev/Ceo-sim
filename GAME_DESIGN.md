@@ -421,7 +421,7 @@ quarter, the same quarter last year, or tenure to date (the quarter before you t
 
 ### 5.2a Where the money goes (as built)
 `game/costs.ts`, `app/src/screens/Costs.tsx`, opened from the Company tab after the first quarter.
-- **The statement:** sales, cost of goods, gross profit, SG&A, R&D, depreciation, operating profit, special items, interest, taxes, profit and EPS,
+- **The statement:** sales, cost of goods, gross profit, SG&A, R&D, depreciation, operating profit, special items, the gain on a business sold (its own line, with a plus), interest, taxes, profit and EPS,
   in $M and as a share of sales, against last quarter, last year or the rivals' average (shares only: companies of different sizes). On top, each $1 of sales in cents, without the gain or loss on a business you sold: a line under it says how much that was.
 - **It is the slides' numbers.** Operating profit is the slides' adjusted one, and EPS shows adjusted first, then reported. SG&A includes one-time decision costs, as on the
   scoreboard. Cost of goods leaves depreciation out, on its own line. Results are rounded on their own; costs take the rounding difference, so every column adds up as read.
@@ -926,7 +926,7 @@ you see include it. Replays are exact.
   the Street now pays for each point of expected EPS growth (PEG-style). A line and a table say why you trade above or below the rivals: growth, margin,
   return on capital, mix and targets, credibility, risk from debt, the mood on the stock, the latest quarter and R&D, net debt and its interest, plants wearing out, tax, and share count and small items.
   They add up to the gap, and one that reads 0.0 isn't shown.
-- **A P/E that isn't meaningful.** With EPS under $0.25 a year before splits, or a P/E over 40 (`PE_TOP`), screens say so instead of comparing. A rival like that stays out of the average shown.
+- **A P/E that isn't meaningful.** When the last four quarters' earnings are a loss or under 2% of sales (`THIN`; or under $0.25 a share before splits), screens say so instead of comparing. A solidly profitable company shows its P/E however high it is. A rival without one stays out of the average shown.
   What funds and the board's advisers go by still counts every P/E, so nothing in play depends on this.
 - **Stock splits (`game/splits.ts`).** At $300 a share or more the board offers a split on the briefing, to land near $100 (2, 3, 4, 5, 10, 20, 50 or 100 for 1). It is optional and never blocks the quarter; after
   "Not now" it asks again in a year. Only what one share is changes: value, returns, goals, the stock and the score are the same with or without one, and a test plays both. The engine keeps counting the original shares;
