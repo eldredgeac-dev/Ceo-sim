@@ -14,6 +14,7 @@ import { ROLES, hashOf, type Role } from './execs';
 import { cardView, type CardView } from './cards';
 import { dollarsDelta, halfCent, pct } from './format';
 import type { PersonId } from './people';
+import { RIVAL_STANCE } from './rivalcards';
 import { CUSTOMER_STANCE } from './events4';
 import { COMPANY_STANCE } from './events5';
 import { campLine } from './campaigncards';
@@ -109,6 +110,7 @@ export const STANCE: Record<string, Partial<Record<Role, Stance>>> = {
   promiseMissed: { cfo: ['own'] },
   integration: { coo: ['invest'], chro: ['invest', 'pass'] },
   ...CUSTOMER_STANCE,
+  ...RIVAL_STANCE,
   ...COMPANY_STANCE,
 };
 

@@ -20,9 +20,11 @@ import { money, quarterLabel } from './format';
 import { DRAWABLE, SITUATION_DEFS } from './consequences';
 import type { Category } from './events';
 import type { Fx } from './fx';
-import { rivalSpec } from './rivals';
+import { habitOf, rivalSpec } from './rivals';
 import type { PersonId } from './people';
 import { raidOdds, setUpRaid } from './raids';
+import { snapOf } from './bosses';
+import { CARD_OF, planDue } from './rivalceos';
 
 export type CardKind =
   | 'pricing'
@@ -88,7 +90,7 @@ const pctLabel = (x: number) => `${sign(x)}${Math.round(Math.abs(x) * 100)}%`;
 /** How the rivals in a unit usually answer a price move. */
 function rivalHabits(s: Session, unitId: string, cut: boolean): string {
   const big = [...s.rivals].sort((a, b) => (b.state.units.find((u) => u.id === unitId)?.quarterlyRevenue ?? 0) - (a.state.units.find((u) => u.id === unitId)?.quarterlyRevenue ?? 0));
-  const [a, b] = big.map((r) => rivalSpec(r.id));
+  const [a, b] = big.map((r) => ({ short: rivalSpec(r.id).short, style: habitOf(r) }));
   if (!a || !b) return '';
   const habit = (x: typeof a) =>
     cut
@@ -627,18 +629,38 @@ export function drawCards(s: Session, due0: CardState[] = []): CardState[] {
   // Someone with bad news gets in before a routine lever does.
   const warning = earlyWarning(s);
   if (warning && events.length >= slots0 && cards.length && isCore(cards[0]!.kind) && !['refinance', 'rdOpening'].includes(cards[0]!.kind)) cards.length = 0;
+  // So does a rival's move that was seen coming. It takes a seat that is there anyway: never one more decision.
+  const plan = planDue(s);
+  const planned = plan && !capBlocks(s, CARD_OF[plan.kind]) ? plan : undefined;
+  if (planned && events.length >= room - cards.length && !events.length && !warning && cards.length && isCore(cards[0]!.kind) && !['refinance', 'rdOpening'].includes(cards[0]!.kind)) cards.length = 0;
   const slots = room - cards.length;
   if (warning && events.length < slots) events.push(warning);
   const luck = new Rng(hash(`${s.seed}|raid|${s.quarter}`));
   luck.next();
-  if (events.length < slots && luck.next() < raidOdds(s) && !capBlocks(s, 'raid', true)) {
+  if (planned && events.length < slots) {
+    const kind = CARD_OF[planned.kind];
+    const c: CardState = { id: `${s.quarter}-${kind}`, kind, choice: null, rivalId: planned.rivalId, planned: true };
+    if (kind === 'raid') setUpRaid(s, c, luck);
+    else {
+      c.unitId = planned.unitId;
+      DRAWABLE[kind]!.setup?.(s, c, rng);
+    }
+    const r = s.rivals.find((x) => x.id === planned.rivalId)!;
+    c.rival = snapOf(s, r, c.unitId, planned);
+    if (kind !== 'raid' || c.person) events.push(c);
+  }
+  // Nobody else comes at you while a rival's move is on its way.
+  const coming = !!s.rivalry?.plan;
+  if (!coming && events.length < slots && luck.next() < raidOdds(s) && !capBlocks(s, 'raid', true)) {
     const c: CardState = { id: `${s.quarter}-raid`, kind: 'raid', choice: null };
     setUpRaid(s, c, luck);
+    const r = s.rivals.find((x) => x.id === c.rivalId);
+    if (r?.boss) c.rival = snapOf(s, r, c.unitId);
     if (c.person) events.push(c);
   }
   const candidates = (strict: boolean) =>
     Object.entries(DRAWABLE)
-      .filter(([kind]) => !recentlyDealt(s, kind, EVENT_COOLDOWN) && !events.some((e) => e.kind === kind) && !capBlocks(s, kind, strict) && !(strict && events.some((e) => categoryOf(e.kind) === categoryOf(kind))))
+      .filter(([kind]) => !(coming && categoryOf(kind) === 'competitors') && !recentlyDealt(s, kind, EVENT_COOLDOWN) && !events.some((e) => e.kind === kind) && !capBlocks(s, kind, strict) && !(strict && events.some((e) => categoryOf(e.kind) === categoryOf(kind))))
       .map(([kind, def]) => ({ kind, def, w: def.weight(s) * (s.dealt[kind] === undefined ? 1 : SEEN_WEIGHT) }))
       .filter((x) => x.w > 0);
   let pool = candidates(true);

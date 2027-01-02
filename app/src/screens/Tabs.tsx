@@ -17,7 +17,7 @@ import { kpisSoFar } from '../../../game/restated';
 import { restatedEps } from '../../../engine/metrics';
 import { heldReturn } from '../../../game/spins';
 import { rivalSpec } from '../../../game/rivals';
-import { moveText } from '../../../game/news';
+import { hintNow } from '../../../game/rivalceos';
 import { ANALYSTS } from '../../../game/people';
 import { debtMultiple, dollars, dollarsAt, epsDelta, grade, money, moneyUnit, multiple, pct, pctDelta, quarterLabel, quarterTag, shareCount, wholeDollars } from '../../../game/format';
 import { openCommitments } from '../../../game/promises';
@@ -270,7 +270,7 @@ function People({ session }: { session: Session }) {
   );
 }
 
-export function StreetTab({ session }: { session: Session }) {
+export function StreetTab({ session, onOpenRivals }: { session: Session; onOpenRivals: () => void }) {
   const s = session;
   const t = tenureTsr(s);
   const recent = lastN(s, 6).reverse();
@@ -312,66 +312,7 @@ export function StreetTab({ session }: { session: Session }) {
         <Fold title="What your stock does to the company" note="Morale, hiring, grants and deals" testid="effects-fold">
           <StockFeedback session={s} />
         </Fold>
-        <Fold title="Your rivals" note={s.rivals.map((r) => rivalSpec(r.id).short).join(', ')} testid="rivals-fold">
-        <div data-testid="peers">
-          <table className="table">
-            <thead>
-              <tr>
-                <th>Company</th>
-                <th>Price</th>
-                <th>Last qtr</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr>
-                <td>
-                  <b>{s.state.config.ticker}</b> (you)
-                </td>
-                <td>{dollars(s.state.street.price)}</td>
-                <td className={(s.records.at(-1)?.priceReturn ?? 0) >= 0 ? 'gain' : 'loss'}>{s.quarter ? pctDelta(heldReturn(s.records.at(-1)!)) : '—'}</td>
-              </tr>
-              {s.rivals.map((r) => {
-                const ret = r.last?.priceReturn ?? 0;
-                return (
-                  <tr key={r.id}>
-                    <td>
-                      <span className="peer-swatch" style={{ borderTopColor: rivalSpec(r.id).color }} />
-                      {rivalSpec(r.id).ticker}
-                    </td>
-                    <td>{dollarsAt(r.state.street.price, r.state.split)}</td>
-                    <td className={ret >= 0 ? 'gain' : 'loss'}>{s.quarter ? pctDelta(ret) : '—'}</td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-        <div>
-          {s.rivals.map((r) => (
-            <div className="person" key={r.id}>
-              <Mark brand={brandOf(rivalSpec(r.id))} size={32} />
-              <div>
-                <div className="n">{rivalSpec(r.id).name}</div>
-                <div className="small muted">{rivalSpec(r.id).blurb}</div>
-              </div>
-            </div>
-          ))}
-        </div>
-        {rivalMoves(s).length > 0 ? (
-          <>
-            <h3 className="growth-sub">What they did lately</h3>
-            <div>
-              {rivalMoves(s)
-                .slice(0, 6)
-                .map(({ rival, move }, i) => (
-                  <Row key={i} label={moveText(rival, move).text}>
-                    <span className="muted nowrap">{quarterLabel(move.quarter)}</span>
-                  </Row>
-                ))}
-            </div>
-          </>
-        ) : null}
-        </Fold>
+        <LinkRow title="Your rivals" note={hintNow(s) ? 'Your team hears something is coming' : s.rivals.map((r) => (r.boss ? `${rivalSpec(r.id).short}: ${r.boss.name}` : rivalSpec(r.id).short)).join(', ')} onClick={onOpenRivals} testid="rivals-open" />
         {CALL_QA ? (
           <>
         <h2>On the record</h2>

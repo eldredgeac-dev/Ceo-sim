@@ -17,6 +17,7 @@ import { Year } from './screens/Year';
 import { setAsk } from '../../game/board';
 import { setGuide } from '../../game/yearguide';
 import { BridgeScreen } from './screens/Bridges';
+import { Rivals } from './screens/Rivals';
 import { Costs } from './screens/Costs';
 import { Deck } from './screens/Deck';
 import { brandOf, wear } from './brand';
@@ -71,6 +72,7 @@ type View =
   | { kind: 'year'; from: Tab }
   | { kind: 'bridges' }
   | { kind: 'costs' }
+  | { kind: 'rivals' }
   | { kind: 'units'; from: Tab }
   | { kind: 'markets'; from: Tab }
   | { kind: 'day'; from: Tab }
@@ -358,6 +360,12 @@ export function App() {
           <Costs session={s} onBack={() => go({ kind: 'main', tab: 'company' })} />
         </div>
       );
+    case 'rivals':
+      return (
+        <div className="screen">
+          <Rivals session={s} onBack={() => go({ kind: 'main', tab: 'street' })} />
+        </div>
+      );
     case 'units':
       return (
         <div className="screen">
@@ -562,7 +570,7 @@ export function App() {
           {view.tab === 'briefing' && <Briefing session={s} on={on} onOpenCareer={(part) => go({ kind: 'career', from, part })} onClose={closeTheQuarter} onChange={update} />}
           {view.tab === 'decisions' && <DecisionsTab session={s} on={on} />}
           {view.tab === 'company' && <CompanyTab session={s} onOpenUnits={on.onOpenUnits} onOpenBridges={() => go({ kind: 'bridges' })} onOpenCosts={() => go({ kind: 'costs' })} onOpenChoices={() => go({ kind: 'choices', from: 'company' })} onOpenNumbers={() => go({ kind: 'numbers' })} onOpenDeck={(index) => go({ kind: 'pastDeck', index })} />}
-          {view.tab === 'street' && <StreetTab session={s} />}
+          {view.tab === 'street' && <StreetTab session={s} onOpenRivals={() => go({ kind: 'rivals' })} />}
           {view.tab === 'team' && (
             <TeamTab
               session={s}

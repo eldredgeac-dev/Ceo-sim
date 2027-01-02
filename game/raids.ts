@@ -88,10 +88,13 @@ export function setUpRaid(s: Session, c: CardState, rng: Rng): void {
   const t = list.find((y) => (x -= y.w) <= 0) ?? list.at(-1)!;
   if (t.unitId) c.unitId = t.unitId;
   c.person = t.target;
-  // The rival with the most to gain: the biggest in that business, or any for a corporate seat.
-  const size = (id: string) => (t.unitId ? rivalUnitRevenue(s.rivals.find((r) => r.id === id)!, t.unitId) : 1);
+  // The rival with the most to gain: the biggest in that business, or any for a corporate seat. One who trusts you hardly ever calls.
+  const size = (id: string) => {
+    const r = s.rivals.find((x) => x.id === id)!;
+    return (t.unitId ? rivalUnitRevenue(r, t.unitId) : 1) * (r.boss ? clamp(1 - r.boss.mind / 30, 0.05, 2.5) : 1);
+  };
   let y = rng.next() * s.rivals.reduce((a, r) => a + size(r.id), 0);
-  c.rivalId = (s.rivals.find((r) => (y -= size(r.id)) <= 0) ?? s.rivals[0]!).id;
+  c.rivalId = c.planned ? c.rivalId! : (s.rivals.find((r) => (y -= size(r.id)) <= 0) ?? s.rivals[0]!).id;
   c.roll = rng.next();
 }
 

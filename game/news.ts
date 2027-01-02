@@ -15,6 +15,7 @@ import { SYNERGY_QUARTERS, priceOf } from './mna';
 import { exitLines } from './exits';
 import { unitShort } from './events';
 import { rivalMean, rivalSpec, type RivalMove, type RivalState } from './rivals';
+import { hintNow } from './rivalceos';
 import { COMPANY, currentNotes, dayOne, type Session } from './session';
 import { openingBrief } from './cards';
 import { ROLES, ROLE_INFO, UNHAPPY, clashNews } from './execs';
@@ -176,7 +177,7 @@ export function economyHeadlines(s: Opened): Headline[] {
   });
 }
 
-const MOVE_ORDER: RivalMove['kind'][] = ['undercut', 'held', 'matched', 'followedCut', 'priceCut', 'acquired', 'wonBusiness', 'lostBusiness', 'courting', 'poachTalent'];
+const MOVE_ORDER: RivalMove['kind'][] = ['undercut', 'held', 'matched', 'followedCut', 'priceCut', 'entered', 'launched', 'acquired', 'sold', 'wonBusiness', 'lostBusiness', 'courting', 'poachTalent'];
 
 export function moveText(r: RivalState, m: RivalMove): Headline {
   const n = rivalSpec(r.id).name;
@@ -195,6 +196,12 @@ export function moveText(r: RivalState, m: RivalMove): Headline {
       return { tag: 'Rivals', text: `${n} cuts ${u} prices ${x} to win volume`, tone: 'bad' };
     case 'acquired':
       return { tag: 'Rivals', text: `${n} buys a ${m.size ? money(m.size) + ' ' : ''}${u} maker`, tone: 'neutral' };
+    case 'launched':
+      return { tag: 'Rivals', text: `${n} launches a new ${u} product against yours`, tone: 'bad' };
+    case 'entered':
+      return { tag: 'Rivals', text: `${n} opens its first big ${u} plant`, tone: 'bad' };
+    case 'sold':
+      return { tag: 'Rivals', text: `${n} sells you a ${u} business`, tone: 'neutral' };
     case 'wonBusiness':
       return { tag: 'Rivals', text: `${n} wins ${u} business from you`, tone: 'bad' };
     case 'lostBusiness':
@@ -269,6 +276,9 @@ export const NEWS_LINES = 3;
  * the team, the opening bet, a turn in the economy; then the regular headlines and the smaller team and
  * strategy notes. The briefing shows the first NEWS_LINES.
  */
+/** Readings of a hint that are right as far as they go. */
+const RANKED = new Set(['clear', 'rough']);
+
 export function briefingNews(s: Session): NewsLine[] {
   const out: (NewsLine & { rank: number })[] = [];
   const push = (rank: number, x: NewsLine) => out.push({ ...x, rank });
@@ -280,6 +290,10 @@ export function briefingNews(s: Session): NewsLine[] {
   for (const n of currentNotes(s).filter((x) => x.kind !== 'luck' && x.kind !== 'turn' && x.kind !== 'grown' && x.kind !== 'betOver' && !x.kind.startsWith('cust'))) push(0, { tag: 'Comes back', text: n.text, tone: n.tone, cause: `From ${quarterLabel(n.cause.quarter)}: ${n.cause.choice}` });
   for (const n of currentNotes(s).filter((x) => x.kind === 'betOver')) push(-0.2, { tag: 'Markets', text: n.text, tone: n.tone });
   for (const n of currentNotes(s).filter((x) => x.kind.startsWith('cust'))) push(0.1, { tag: 'Customer', text: n.text, tone: n.tone });
+  // Your team's warning of a rival's next move, and changes at the top of a rival.
+  const hint = hintNow(s);
+  if (hint) push(0.6, { tag: 'Rivals', text: hint.says, tone: hint.kind === 'partner' && RANKED.has(hint.read) ? 'good' : 'neutral' });
+  for (const n of s.rivalry?.news ?? []) if (n.quarter === s.quarter) push(0.9, { tag: 'Rivals', text: n.text, tone: n.tone });
   // An activist or a bid: how it stands, or how it ended last quarter.
   const camp = s.cards.find((x) => x.camp);
   const last = s.campNews?.quarter === s.quarter - 1 ? s.campNews : undefined;

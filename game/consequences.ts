@@ -10,6 +10,7 @@ import type { CardView } from './cards';
 import { MORE_CONSEQUENCES, MORE_EVENTS } from './events2';
 import { CALL_CONSEQUENCES } from './promises';
 import { PEOPLE_CONSEQUENCES, PEOPLE_EVENTS } from './events3';
+import { RIVAL_COMEBACKS, RIVAL_EVENTS } from './rivalcards';
 import { CUSTOMER_COMEBACKS, CUSTOMER_EVENTS } from './events4';
 import { COMPANY_COMEBACKS, COMPANY_EVENTS } from './events5';
 import { EVENT_DEFS, ebitdaMargin, unitName, unitShort, type EventDef } from './events';
@@ -433,7 +434,7 @@ export const CONSEQUENCE_CARDS: Record<string, EventDef> = {
   },
 };
 
-const NEWER = { ...CUSTOMER_EVENTS, ...COMPANY_EVENTS };
+const NEWER = { ...CUSTOMER_EVENTS, ...COMPANY_EVENTS, ...RIVAL_EVENTS };
 function only(group: EventDef['group']): Record<string, EventDef> {
   return Object.fromEntries(Object.entries(NEWER).filter(([, d]) => d.group === group));
 }
@@ -451,7 +452,7 @@ const EVERY_EVENT: Record<string, EventDef> = { ...EVENT_DEFS, ...MORE_EVENTS, .
 export const BENCHED = new Set(['pension', 'refinancing', 'taxAudit', 'patentSuit', 'chiefChemist', 'investorDay', 'activist', 'takeoverRumor']);
 export const DRAWABLE: Record<string, EventDef> = Object.fromEntries(Object.entries(EVERY_EVENT).filter(([k]) => !BENCHED.has(k)));
 export const SITUATION_DEFS: Record<string, EventDef> = { ...EVERY_EVENT, ...CONSEQUENCE_CARDS };
-Object.assign(CONSEQUENCES, MORE_CONSEQUENCES, CALL_CONSEQUENCES, PEOPLE_CONSEQUENCES, CUSTOMER_COMEBACKS, COMPANY_COMEBACKS);
+Object.assign(CONSEQUENCES, MORE_CONSEQUENCES, CALL_CONSEQUENCES, PEOPLE_CONSEQUENCES, CUSTOMER_COMEBACKS, COMPANY_COMEBACKS, RIVAL_COMEBACKS);
 
 /** Units the rest of the game may want by name. */
 export const UNIT_IDS = COMPANY.units.map((x) => x.id);

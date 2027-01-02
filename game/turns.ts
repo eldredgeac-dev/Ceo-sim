@@ -4,6 +4,7 @@
  * {U} is the unit's name, {u} its short name in lower case, {R} the rival, {C} the customer.
  */
 import type { Turns } from './angles';
+import { RIVAL_TURNS } from './rivalcards';
 import { CUSTOMER_TURNS } from './events4';
 import { COMPANY_TURNS } from './events5';
 import { turns } from './situations';
@@ -483,5 +484,6 @@ export const TURNS: Record<string, Turns> = {
     { on: { cash: { invest: 0.4 }, busy: { invest: 0.4, push: 0.5, pass: -0.4 } }, fits: { acquirer: { invest: 0.6 }, lowCost: { push: 0.8 }, cash: { pass: 0.6 } } },
   ),
   ...CUSTOMER_TURNS,
+  ...RIVAL_TURNS,
   ...COMPANY_TURNS,
 };

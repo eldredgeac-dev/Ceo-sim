@@ -27,6 +27,7 @@ import { lengthOf } from './length';
 import { originFor, parLeft, type Origin } from './origins';
 import { inheritedPresidents } from './presidents';
 import { rivalMean, rivalTsr, type RivalState } from './rivals';
+import { bossesAfterMove } from './rivalceos';
 import { DAY_GAP, FIRST_DAY, dayFrom, isDayQuarter } from './investorday';
 import { newSession, startNextQuarter, type Session, type StartState } from './session';
 
@@ -448,7 +449,8 @@ export function takeJob(s: Session, rivalId: string): Session {
     street: { ...theirsNow.street, credibility: clamp(0.5 * theirsNow.street.credibility + 0.5 * s.state.street.credibility + meets.trust, 0.05, 0.98) },
   };
   const rivals = s.rivals.map((r, k) => (k === i ? asRival(c.companyId, s.state, leftOf(s)) : asRival(r.id, r.state, healed(r), r.last)));
-  const start: StartState = { state, rivals, team: teamThere(seed, state, s, steps === undefined ? undefined : payScale(sales)), ...(steps === undefined ? {} : { steps }), ...carried(s) };
+  const met = bossesAfterMove(s, seed, rivalId, rivals, c.companyId, nextStart(s));
+  const start: StartState = { state, rivals: met.rivals, ...(met.rivalry ? { rivalry: met.rivalry } : {}), team: teamThere(seed, state, s, steps === undefined ? undefined : payScale(sales)), ...(steps === undefined ? {} : { steps }), ...carried(s) };
   const next = newSession(seed, undefined, { length: lengthOf(s) - nextStart(s), start, ...(you.ceo ? { ceo: you.ceo } : {}) });
   const judged = judgedOf(s);
   const hits = judged.filter((t) => t.hit).length;

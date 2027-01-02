@@ -7,6 +7,7 @@ import { originFor } from '../game/origins';
 import { STRATEGIES } from '../game/strategy';
 import { newCareer } from '../game/career';
 import { CARD_DEFS, cardView, isCore } from '../game/cards';
+import { RIVAL_EVENTS } from '../game/rivalcards';
 import { DRAWABLE, SITUATION_DEFS } from '../game/consequences';
 import { factsOf, misses, tiltOf } from '../game/angles';
 import { cardRead, truthOf } from '../game/forecasts';
@@ -103,7 +104,10 @@ export function samples(seed: number, kinds: string[], quarters: number[]): Samp
   for (let q = 0; q <= Math.max(...quarters); q++) {
     if (quarters.includes(q))
       for (const kind of kinds) {
-        const c = dealt(s, kind, rng);
+        // A rival's planned move never comes by weight: take it as planned, from a CEO with any history with you.
+        const planned = kind in RIVAL_EVENTS;
+        const c = dealt(s, kind, rng, planned);
+        if (c && planned) c.rival = { ...c.rival!, mind: Math.round(kind === 'rivalPartner' ? 20 + 30 * rng.next() : 35 - 60 * rng.next()) };
         if (c) out.push(sample(s, c));
       }
     s = startNextQuarter(playOne(s, p, rng));

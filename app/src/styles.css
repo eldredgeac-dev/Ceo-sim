@@ -5897,3 +5897,106 @@ button.init-empty {
   display: block;
   margin-top: 4px;
 }
+
+/* Your rivals: who runs each one, how it is doing, and who sells how much where. */
+.rv-hint {
+  padding: 12px 14px;
+  border-left: 3px solid var(--brand);
+}
+.rv-hint p {
+  margin: 4px 0 0;
+}
+.rv-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+}
+.rv-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+.rv-head > div {
+  flex: 1;
+  min-width: 0;
+}
+.rv-name {
+  margin: 0;
+  font-size: 17px;
+}
+.rv-style {
+  margin: 3px 0 0;
+  white-space: nowrap;
+}
+.rv-about {
+  margin: 0;
+}
+.rv-facts {
+  display: grid;
+  grid-template-columns: repeat(4, auto);
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0;
+  padding: 10px 0;
+  border-block: 1px solid var(--row);
+}
+.rv-facts dt {
+  font-size: 12px;
+  color: var(--muted);
+}
+.rv-facts dd {
+  margin: 0;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.rv-line {
+  display: grid;
+  grid-template-columns: 92px minmax(0, 1fr);
+  gap: 8px;
+}
+.rv-past {
+  list-style: none;
+  margin: 4px 0 0;
+  padding: 0;
+}
+.rv-past li {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 2px 0;
+}
+.rv-key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+}
+.rv-key i {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: 5px;
+  border-radius: 2px;
+}
+.rv-market-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 4px;
+}
+.rv-bar {
+  display: flex;
+  gap: 2px;
+  height: 20px;
+  border-radius: 4px;
+  overflow: hidden;
+}
+.rv-bar span {
+  flex-basis: 0;
+  min-width: 2px;
+  color: #10201a;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 20px;
+  text-align: center;
+}

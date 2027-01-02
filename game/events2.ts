@@ -476,7 +476,8 @@ export const MORE_EVENTS: Record<string, EventDef> = {
   rivalLaunch: {
     group: 'event',
     category: 'competitors',
-    weight: () => 0.6,
+    // Before rivals had CEOs. Now launches and deals are planned (rivalcards.ts).
+    weight: (s) => (s.rivalry ? 0 : 0.6),
     setup: (s, c, rng) => setUnitAndRival(s, c, rng),
     view: (s, c) =>
       view({
@@ -624,7 +625,7 @@ export const MORE_EVENTS: Record<string, EventDef> = {
   rivalMerger: {
     group: 'event',
     category: 'competitors',
-    weight: (s) => (s.quarter >= 3 ? 0.4 : 0),
+    weight: (s) => (s.quarter >= 3 && !s.rivalry ? 0.4 : 0),
     setup: (s, c, rng) => setUnitAndRival(s, c, rng),
     view: (s, c) =>
       view({

@@ -14,7 +14,7 @@ import { netDebt, ttmEbitda } from '../engine/metrics';
 import type { CardOption, CardView } from './cards';
 import { add, flag, later, morale, price, shock, toRival, type Fx } from './fx';
 import type { PersonId } from './people';
-import { mainRival, mainUnit, moveIn, peerTsr, rivalSpec } from './rivals';
+import { habitOf, mainRival, mainUnit, moveIn, peerTsr, rivalSpec } from './rivals';
 import type { CardState, Session } from './session';
 import { an, money } from './format';
 import { strain } from './workforce';
@@ -179,7 +179,7 @@ export const EVENT_DEFS: Record<string, EventDef> = {
         body: `The supplier is the only qualified source for most of ${unitName(c.unitId)}. Absorbing it costs about 0.8 points of the unit’s gross margin. Passing it on covers the cost and risks volume.`,
         question: 'How to handle it',
         options: [
-          opt('surcharge', 'Surcharge 2%', 'Add a 2% surcharge', `Covers the cost. About 1.5% of volume leaves over time. Rivals decide whether to follow: ${rivalName(s, c)} usually ${rivalSpec(c.rivalId!).style === 'matcher' ? 'does' : 'doesn’t'}.`),
+          opt('surcharge', 'Surcharge 2%', 'Add a 2% surcharge', `Covers the cost. About 1.5% of volume leaves over time. Rivals decide whether to follow: ${rivalName(s, c)} usually ${habitOf(s.rivals.find((r) => r.id === c.rivalId) ?? { id: c.rivalId! }) === 'matcher' ? 'does' : 'doesn’t'}.`),
           opt('dual', '2nd source', 'Qualify a second supplier', `${money(amt(s, 20))} to qualify. Absorb half now; most of it comes back in about three quarters.`),
         ],
         pass: ['Absorb it', 'Supplier increase absorbed'],
@@ -281,7 +281,8 @@ export const EVENT_DEFS: Record<string, EventDef> = {
   competitorPriceCut: {
     group: 'event',
     category: 'competitors',
-    weight: (s) => (moveIn(s.rivals, 'priceCut', s.quarter - 1) ? 9 : 0),
+    // Before rivals had CEOs. Now a price war is planned (rivalcards.ts).
+    weight: (s) => (!s.rivalry && moveIn(s.rivals, 'priceCut', s.quarter - 1) ? 9 : 0),
     setup: (s, c) => {
       const m = moveIn(s.rivals, 'priceCut', s.quarter - 1)!;
       c.unitId = m.move.unitId!;
