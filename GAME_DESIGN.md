@@ -888,7 +888,7 @@ you see include it. Replays are exact.
 Each rival is run by a named person (`data/rivals.ts`, `game/rivalceos.ts`). It is one system with the rest: the same engine, the same deals, raids and market bets.
 
 - **Style.** Price fighter, innovator, dealmaker, cost cutter or steady hand. It sets the rival's real budgets, prices, debt and purchases, so it shows in the results:
-  over five years a dealmaker grows about 2 points a year faster with twice the debt, a cost cutter has 2 points more margin and the slowest growth, and a price fighter and an
+  over five years a dealmaker grows about 2 points a year faster with about twice the debt, a cost cutter has 2 points more margin and the slowest growth, and a price fighter and an
   innovator have the thinnest margins. No style gives a hidden bonus. Each CEO also has a skill, which helps or hurts the company a little and decides how often their plans flop or they overpay.
 - **Plans.** At most one plan is aimed at you at a time, across all three, with two quarters of peace after it. About one lands every four or five quarters. Kinds: a price war, a launch,
   a deal, a push into your market, one of your big customers, or one of your leaders (the offer card of §9.3). They only plan what they can afford.
@@ -1769,7 +1769,15 @@ How it works: §8. Measured with `node tools/fast.mjs bots/ceo-run.ts` (whole te
 ### Rivals that feel alive (build 7, Jan 2027)
 
 Rival CEOs as in §9.5. The old one-off cards for a rival's price cut, launch and merger are no longer dealt; the planned ones took their place.
-@@RESULTS@@
+- **Styles** (36 company-runs of five years each): stock return a year 3.5% to 7.6%, against 5.7% under the old rules. A cost cutter does a little best, a price fighter a little worst.
+- **No answer is always best** (160 cards of each kind at 20 companies): the top answer is best 31% to 46% of the time on the five attacks, 67% on an offer to partner.
+  Reading the whole card is right 56% of the time, a guess 26%.
+- **Careful ten-year careers** (144, same seeds before and after, all three sizes): score 50.5 before, 48.6 after (±2.4); beats the rivals in 60% and 59%. By size the differences are small, mid and large
+  +3.0 ±3.5, −5.6 ±4.0 and −3.0 ±4.6, so none is clearly real. Measured before the second tuning round, which only made rivals' hits softer.
+- **Left to the team** (432 five-year games): fired 36% before, 35% after; the yearly gap to the rivals goes from −1.4 to −1.9 points (±0.2), and wins from 45% to 41%. Rivals who plan punish not paying attention a little more.
+- **No repeats:** each kind of planned move sits out 14 quarters, like every other situation.
+- **Tuning:** two rounds, the most allowed. The first evened out the answers. The second made every hit from a planned move a quarter softer (`HIT`).
+@@QUICK@@
 
 ## 17. Open questions
 - Working title: *The Street*, *Beat & Raise* or *Consensus*?

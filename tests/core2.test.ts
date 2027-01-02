@@ -4,6 +4,7 @@ import { Rng } from '../engine/rng';
 import { CAP_GROUPS, CATEGORY_MAX, CATEGORY_WINDOW, cardView, categoryOf, isCore } from '../game/cards';
 import { DRAWABLE } from '../game/consequences';
 import { isRivalCard } from '../game/rivalceos';
+import { RESCUE } from '../game/rescue';
 import type { Category } from '../game/events';
 import { INITIATIVES, bandwidth, cannotStart, emptyOrders, freeSlots, progress, quarterCost } from '../game/initiatives';
 import { kpiFlags, type Kpi } from '../game/kpis';
@@ -19,13 +20,13 @@ import {
 } from '../game/session';
 import { breathe } from './breathe';
 
-/** A seeded tenure with random choices; returns the session and the cards dealt each quarter. */
+/** A seeded tenure with random choices; returns the session and the cards dealt each quarter. Lenders come when the debt is bad enough, so theirs isn't drawn. */
 function randomTenure(seed: number): { s: Session; dealt: { kind: string; drawn: boolean; camp: boolean }[][] } {
   const rng = new Rng(seed * 7 + 1);
   let s = newSession(seed);
   const dealt: { kind: string; drawn: boolean; camp: boolean }[][] = [];
   for (let q = 0; q < TENURE_QUARTERS; q++) {
-    dealt.push(s.cards.map((c) => ({ kind: c.kind, drawn: !c.cause && !c.camp, camp: !!c.camp })));
+    dealt.push(s.cards.map((c) => ({ kind: c.kind, drawn: !c.cause && !c.camp && c.kind !== RESCUE, camp: !!c.camp })));
     for (const c of s.cards) {
       const ids = [...cardView(s, c).options.map((o) => o.id), 'pass'];
       s = choose(s, c.id, ids[Math.floor(rng.next() * ids.length)]!);
