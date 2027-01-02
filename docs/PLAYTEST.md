@@ -17,14 +17,14 @@ His words, unedited:
 > 7. Keep it fair: rivals follow the same rules and can make mistakes. They shouldn't all target you at once. Careful play should still win 60–70% of games, and no single response should always be best.
 > 8. Old saves must work. Test full careers at each company size. Two tuning rounds at most.
 
-- [ ] Named rival CEOs with a style that shows in what they do and their results
-- [ ] Moves with a hint first, read better by a good team
-- [ ] Four answers on the existing card: match, ignore, counter elsewhere, team up
-- [ ] They remember, both ways
-- [ ] Rival CEOs have careers
-- [ ] One page on the Street tab, with market share
-- [ ] Fair: same rules, mistakes, never all at once, 60–70% wins, no answer always best
-- [ ] Old saves work, full careers at each size
+- [x] (#88) Named rival CEOs with a style that shows in what they do and their results
+- [x] (#88) Moves with a hint first, read better by a good team
+- [x] (#88) Four answers on the existing card: match, ignore, counter elsewhere, team up
+- [x] (#88) They remember, both ways
+- [x] (#88) Rival CEOs have careers
+- [x] (#88) One page on the Street tab, with market share
+- [x] (#88) Fair: same rules, mistakes, never all at once, 60–70% wins, no answer always best
+- [x] (#88) Old saves work, full careers at each size
 
 ## 2027-01-02: small fixes, and fair pay at small companies
 

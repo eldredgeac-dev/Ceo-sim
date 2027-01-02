@@ -1777,7 +1777,10 @@ Rival CEOs as in §9.5. The old one-off cards for a rival's price cut, launch an
 - **Left to the team** (432 five-year games): fired 36% before, 35% after; the yearly gap to the rivals goes from −1.4 to −1.9 points (±0.2), and wins from 45% to 41%. Rivals who plan punish not paying attention a little more.
 - **No repeats:** each kind of planned move sits out 14 quarters, like every other situation.
 - **Tuning:** two rounds, the most allowed. The first evened out the answers. The second made every hit from a planned move a quarter softer (`HIT`).
-@@QUICK@@
+- **Careful five-year games** (300, same seeds): beats the rivals in 66.3%, was 67.7% (target 60–70%).
+- **The quick balance** (40 games a player) put six checks outside their targets, careful play among them at 55%. Played again on 120 to 300 games, all six are inside: rivals' return 9.3% a year
+  (7–10%), a weak team left alone −6.8 points (−7 to −3, close to the edge), always hiring stars −0.0 and always promoting −1.2 against developing people (at most +0.3), and no fixed unit pattern
+  dominates. The full report wasn't run.
 
 ## 17. Open questions
 - Working title: *The Street*, *Beat & Raise* or *Consensus*?
