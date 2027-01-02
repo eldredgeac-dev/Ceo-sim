@@ -96,7 +96,7 @@ export function exposure(s: Session): Exposure {
   const odd = strangers(s.state);
   if (s.state.sprawl && odd.length) push('sprawl', 'A bit of everything', 200 * s.state.sprawl, 15, `${list(odd.map((x) => x.short))} ${odd.length === 1 ? 'has' : 'have'} little to do with the rest. The Street takes ${pct(s.state.sprawl, 1)} off your value for it.`, 'Beat your rivals on growth and margins and the doubts go away. Or add a business that ties them together, or let one go.');
   const v = valuationView(s);
-  if (v) push('pe', 'Cheap stock', 60 * (1 - v.you.pe! / v.fair), 15, `You trade at ${v.you.pe!.toFixed(1)} times earnings. Your growth would earn about ${v.fair.toFixed(1)}.`, 'Build trust with the Street, or buy back stock while it is cheap.');
+  if (v) push('pe', 'Cheap stock', 60 * (1 - v.raw.pe / v.raw.fair), 15, v.means ? `You trade at ${v.you.pe!.toFixed(1)} times earnings. Your growth would earn about ${v.fair.toFixed(1)}.` : 'The stock looks cheap against your rivals’ for the growth the Street expects.', 'Build trust with the Street, or buy back stock while it is cheap.');
   if ((s.flags.activistUntil ?? -1) >= s.quarter) push('promise', 'Missed targets', 10, 10, 'You missed an Investor Day target, and holders remember.', 'It fades within a year or so. Hit the next ones.');
   if ((s.flags.spurnedUntil ?? -1) >= s.quarter && s.turned) push('bid', 'The bid you turned down', s.state.street.price < s.turned.price ? 10 : 3, 10, `You said no to ${dollars(s.turned.price)} a share. The stock is at ${dollars(s.state.street.price)}.`, 'Get the stock above the price you refused.');
   // What you are known for. It can help as well.

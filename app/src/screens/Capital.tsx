@@ -33,7 +33,7 @@ import { planRoom } from '../../../game/authorization';
 import { fullYear } from '../../../game/yearguide';
 import { stockDiscount } from '../../../game/mna';
 import { CASH_LINE, cfoCashCall } from '../../../game/treasury';
-import { creditRating, debtMultiple, dollars, money, pct, quarterLabel } from '../../../game/format';
+import { creditRating, debtMultiple, dollars, halfCent, money, pct, quarterLabel } from '../../../game/format';
 import { Icon, Voice } from '../components/bits';
 import { Agency, AuthBar, BuyCaseView, BuybackScore, CashCheck, MaturityLadder, SourcesAndUses, changed, coverText, saleTerms } from '../components/Capital';
 import { capitalFit, dealsLately, strategyNow } from '../../../game/strategy';
@@ -117,7 +117,7 @@ export function Capital({ session, onBack, onSet, onCheck, onAsk }: { session: S
         <span className="stat-label">EPS this year</span>
         <strong>
           {dollars(eps)}
-          {open && Math.abs(eps - baseEps) >= 0.005 ? <span className={eps > baseEps ? 'gain' : 'loss'}> {eps > baseEps ? '+' : '−'}{dollars(Math.abs(eps - baseEps)).slice(1)}</span> : null}
+          {open && Math.abs(eps - baseEps) >= halfCent() ? <span className={eps > baseEps ? 'gain' : 'loss'}> {eps > baseEps ? '+' : '−'}{dollars(Math.abs(eps - baseEps)).slice(1)}</span> : null}
         </strong>
       </div>
     </div>

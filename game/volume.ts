@@ -3,6 +3,7 @@
  * under its cause as it happens (BusinessUnitState.volumeBy), so nothing here is estimated: the causes add up to
  * the volume bar of the sales bridge.
  */
+import { yourBet, yourStrategy } from './whose';
 import type { PeriodPoint, UnitPoint } from '../engine/types';
 import { pctDelta } from './format';
 import { initiativeDef, initiativeTitle } from './initiatives';
@@ -52,9 +53,11 @@ function named(s: Session, unitId: string, id: string, up: boolean): Omit<Volume
     const rate = (x: number) => (Math.round(100 * x) ? pctDelta(x, 0) : '0%');
     return { kind: 'market', label: `${up ? 'Strong' : 'Weak'} ${def.short === 'Energy & grid' ? 'energy and grid' : def.short.toLowerCase()} demand`, ...(shows ? { note: `The market ${grew! < 0 ? 'shrank' : 'grew'} ${rate(Math.abs(grew!)).replace('+', '')} in a year. Its normal is ${rate(def.trend)}.` } : {}) };
   }
+  if (what === 'bet' && market && !yourBet(s, market)) return { kind: 'company', label: `The last CEO’s bet on ${marketDef(market).name.toLowerCase()}` };
   if (what === 'bet' && market) return { kind: 'choice', label: `Your bet on ${marketDef(market).name.toLowerCase()}` };
   const boss = s.team.presidents?.[unitId];
   const run = { invest: 'Invest', harvest: 'Harvest', fix: 'Fix', exit: 'Exit', maintain: '' }[s.book[unitId]?.posture ?? 'maintain'];
+  const mine = s.deals.length > 0;
   const known: Record<string, Omit<VolumeCause, 'id' | 'value'>> = {
     before: { kind: 'company', label: up ? 'Growth from before you arrived' : 'Decline from before you arrived' },
     demand: { kind: 'market', label: up ? 'Steady customer orders' : 'Slower customer orders', note: 'What they would have ordered without your moves.' },
@@ -62,13 +65,13 @@ function named(s: Session, unitId: string, id: string, up: boolean): Omit<Volume
     products: { kind: 'company', label: up ? 'New products from R&D' : 'Less R&D than usual' },
     health: { kind: 'company', label: up ? 'A healthier organization' : 'A worn-down organization' },
     people: { kind: 'company', label: up ? 'Better morale and skills' : 'Weaker morale and skills' },
-    debt: { kind: 'company', label: 'Debt that let rivals out-invest you' },
+    debt: { kind: 'company', label: 'Debt that let rivals out-invest the company' },
     price: { kind: 'choice', label: up ? 'Customers won by lower prices' : 'Customers lost to higher prices' },
     answers: { kind: 'rivals', label: up ? 'Rivals matching your prices' : 'Rivals undercutting your prices' },
     salesForce: { kind: 'choice', label: up ? 'A bigger sales force' : 'A smaller sales force' },
     focus: { kind: 'choice', label: 'Attention moved to your bets' },
-    strategy: { kind: 'choice', label: up ? 'A plan that fits your main strategy' : 'Your main strategy: poor fit, or a bad market for it' },
-    deals: { kind: 'choice', label: 'Folding in what you bought' },
+    strategy: !yourStrategy(s) ? { kind: 'company', label: 'The last CEO’s main strategy' } : { kind: 'choice', label: up ? 'A plan that fits your main strategy' : 'Your main strategy: poor fit, or a bad market for it' },
+    deals: mine ? { kind: 'choice', label: 'Folding in what you bought' } : { kind: 'company', label: 'Folding in what the last CEO bought' },
     posture: run ? { kind: 'choice', label: `Running it on ${run}` } : { kind: 'leader', label: boss ? `${boss.name}’s leadership` : 'How the group is led' },
     recall: { kind: 'event', label: up ? 'Customers back after a recall' : 'A product recall' },
     litigation: { kind: 'event', label: 'A product line closed by a lawsuit' },

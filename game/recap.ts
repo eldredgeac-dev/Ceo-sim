@@ -8,10 +8,10 @@ import { initiativeId, initiativeTitle, statusLabel, type Orders } from './initi
 import { explainMove, type MoveCause } from '../engine/attribution';
 import { grossProfit, operatingProfit } from '../engine/bridge';
 import type { PeriodPoint, QuarterRecord } from '../engine/types';
-import { cents, fairValuePerShare, versus } from '../engine/street';
+import { fairValuePerShare, versus } from '../engine/street';
 import { priceOf } from './mna';
 import { exitText } from './exits';
-import { dollars, dollarsDelta, money, moneyDelta, pctDelta, ptsDelta, quarterShort, quarterTag } from './format';
+import { cent, centUnit, dollars, dollarsDelta, hair, money, moneyDelta, pctDelta, ptsDelta, quarterShort, quarterTag } from './format';
 import { isReviewQuarter, postureDef } from './bu';
 import { strategyDef } from './strategy';
 import { COMPANY, STREET, closeQuarter, dayOne, newSession, startNextQuarter, type QuarterLog, type Session } from './session';
@@ -428,11 +428,11 @@ export function credibilityWhy(actual: Session, cf: Session, since: number): { t
   const [va, vb] = [versus(a.income.adjustedEps, a.consensus), versus(b.income.adjustedEps, b.consensus)];
   const did = va > 0 ? 'beat' : va < 0 ? 'missed' : 'met';
   const would = vb > 0 ? 'beaten' : vb < 0 ? 'missed' : 'met';
-  const now = `${when} EPS of ${dollars(a.income.adjustedEps)} ${did} the Street’s ${dollars(a.consensus)}.`;
+  const now = `${when} EPS of ${dollars(a.income.adjustedEps)} ${did} the Street’s ${dollars(a.consensus)}${hair(a.income.adjustedEps, a.consensus)}.`;
   const bar = dollars(a.consensus) === dollars(b.consensus) ? 'it' : dollars(b.consensus);
   if (va < 0 !== vb < 0 && sign > 0 === vb < 0) return say(`${now} Without this, ${dollars(b.income.adjustedEps)} would have ${would} ${bar}.`);
   // Both missed: only call one bigger when the cents on screen show it.
-  const short = (x: typeof a) => Math.round(100 * (cents(x.consensus) - cents(x.income.adjustedEps)));
+  const short = (x: typeof a) => Math.round((cent(x.consensus) - cent(x.income.adjustedEps)) / centUnit());
   if (va < 0 && vb < 0 && sign * (short(b) - short(a)) > 0) return say(`${now} Without this it would have been a ${sign > 0 ? 'bigger' : 'smaller'} miss: ${dollars(b.income.adjustedEps)} against ${dollars(b.consensus)}.`);
   return gradual;
 }

@@ -8,7 +8,7 @@ import { operatingProfit } from '../engine/bridge';
 import { bridgeEnds, pointAt, revenueView } from './bridges';
 import { costColumns, costView, type CostLine } from './costs';
 import type { DeckData } from './deck';
-import { dollars, epsDelta, exact, money, moneyDelta, nearest, pct, pctDelta, quarterShort } from './format';
+import { cent, dollars, epsDelta, exact, money, moneyDelta, nearest, pct, pctDelta, quarterShort } from './format';
 import { initiativeDef, programOf, quarterCost, type Initiative } from './initiatives';
 import { STAGE_QUARTERS } from './kpis';
 import { dollarsOf, epsOf } from './ledger';
@@ -94,7 +94,6 @@ export interface DeckShow {
   strategy?: StrategyShow;
 }
 
-const cents = (x: number) => Math.round(100 * x) / 100;
 const tone = (x: number): Tone => (x > 0 ? 'gain' : x < 0 ? 'loss' : 'muted');
 /** "Year 2 Q3" shrinks to "Y2 Q3"; the year before you is "Q3" of "Before". */
 const label = (q: number) => (q >= 0 ? `Y${Math.floor(q / 4) + 1} ${quarterShort(q % 4)}` : quarterShort(q + 4));
@@ -149,7 +148,7 @@ export function productCards(s: Session): ProductCard[] {
     const base = { name, what, glyph, slot: slotOf(s, mine.unitId), group: venture ? 'New venture' : a.defId === 'productWave' ? 'Every group' : unitDef(mine.unitId)!.short };
     const last = s.ledger?.items.find((i) => i.id === a.id)?.effects.at(-1);
     if (a.status === 'failed' && a.ended === q) {
-      const eps = last ? cents(epsOf(last)) : 0;
+      const eps = last ? cent(epsOf(last)) : 0;
       flops.push({ ...base, kind: 'flop', tag: 'Flop', value: money(spent(s, a)), label: venture ? 'written off, with the shutdown' : 'spent before it was stopped', line: `${FAILED[a.defId] ?? programOf(a).failure}${eps ? ` It cost ${dollars(Math.abs(eps))} a share this quarter.` : ''}`, steps: steps(a) });
     } else if (!venture && a.status === 'done' && a.ended === q) {
       const added = last ? nearest(dollarsOf(last, 'revenue')) : 0;
@@ -196,11 +195,11 @@ export function productCards(s: Session): ProductCard[] {
 function moodOf(s: Session, cards: ProductCard[]): Mood {
   const q = s.records.length - 1;
   const r = s.records[q]!;
-  const eps = cents(r.point.adjustedEps);
-  const street = cents(r.consensus);
-  const past = pointsSoFar(s).slice(0, -1).map((p) => cents(p.adjustedEps));
+  const eps = cent(r.point.adjustedEps);
+  const street = cent(r.consensus);
+  const past = pointsSoFar(s).slice(0, -1).map((p) => cent(p.adjustedEps));
   const yearAgo = pointAt(s, q - 4);
-  if (cents(eps - street) <= -Math.max(0.02, 0.05 * Math.abs(street))) return 'miss';
+  if (cent(eps - street) <= -Math.max(0.02, 0.05 * Math.abs(street))) return 'miss';
   if ((s.state.changes ?? []).some((c) => c.quarter === q && c.kind !== 'split')) return 'deal';
   if (cards.some((c) => c.kind === 'launch')) return 'launch';
   if (eps > Math.max(...past) && eps >= street && r.point.revenue > yearAgo.revenue) return 'record';
@@ -240,16 +239,17 @@ const TAG: Record<Mood, string> = { record: 'Record quarter', miss: 'Below expec
 /** "Steady" only when earnings hardly moved and met the Street. */
 const steadyTag = (now: number, was: number, street: number) => (now < street ? 'Just below expectations' : was <= 0 ? TAG.steady : now / was >= 1.08 ? 'A good quarter' : now / was <= 0.95 ? 'A slower quarter' : TAG.steady);
 
+const hundredth = (x: number) => Math.round(100 * x) / 100;
 function strategyShow(s: Session): StrategyShow | undefined {
   const [e, b] = [strategyEffect(s), s.strategy];
   if (!e || !b) return undefined;
   const fit = planFit(s);
   const path = strategyPath(s).slice(-8);
-  const [now, sum] = [cents(e.eps.raw), cents(e.soFar.raw)];
+  const [now, sum] = [cent(e.eps.raw), cent(e.soFar.raw)];
   return {
     id: b.id, label: strategyDef(b.id).label, title: e.title.replace(/^[^:]+: /, ''), eps: epsDelta(now), tone: tone(now), soFar: epsDelta(sum), soFarTone: tone(sum), since: label(b.since), sales: e.sales.text,
-    quarters: path.map((p) => ({ label: label(p.quarter), value: cents(p.eps), text: epsDelta(cents(p.eps)) })),
-    built: cents(Math.max(0, b.built)), aim: cents(Math.max(0, b.aim)),
+    quarters: path.map((p) => ({ label: label(p.quarter), value: cent(p.eps), text: epsDelta(cent(p.eps)) })),
+    built: hundredth(Math.max(0, b.built)), aim: hundredth(Math.max(0, b.aim)),
     ...(fit.best ? { best: fit.best.label } : {}), ...(fit.worst && fit.worst.points < -0.02 ? { worst: fit.worst.label } : {}),
   };
 }
@@ -332,7 +332,7 @@ export function deckShow(s: Session, d: Omit<DeckData, 'show'>): DeckShow {
     mood,
     order,
     cover: {
-      tag: mood === 'steady' ? steadyTag(cents(to.adjustedEps), cents(pointAt(s, q - 4).adjustedEps), cents(s.records[q]!.consensus)) : TAG[mood],
+      tag: mood === 'steady' ? steadyTag(cent(to.adjustedEps), cent(pointAt(s, q - 4).adjustedEps), cent(s.records[q]!.consensus)) : TAG[mood],
       headline: mood === 'launch' && launch ? `${launch.name} is on the market` : d.cover.headline,
       note: mood === 'launch' && launch ? d.cover.headline : mood === 'record' ? `The highest EPS in the ${q + 5} quarters on our books` : mood === 'deal' ? dealNote(s) : '',
       ...(d.campaign?.offer ? { bid: `${d.campaign.who} offers ${d.campaign.offer.find((o) => o.bid)!.text} a share` } : {}),
@@ -340,7 +340,7 @@ export function deckShow(s: Session, d: Omit<DeckData, 'show'>): DeckShow {
     products,
     ...(news.length ? { news } : {}),
     sales: trend((p) => p.revenue, money),
-    eps: trend((p) => cents(p.adjustedEps), dollars),
+    eps: trend((p) => cent(p.adjustedEps), dollars),
     mix,
     total: money(to.revenue),
     company: { organic: Math.round(1000 * growth.at(-1)!.organic) / 1000, margin: Math.round((1000 * operatingProfit(to)) / to.revenue) / 1000 },

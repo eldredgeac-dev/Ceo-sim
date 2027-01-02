@@ -5,7 +5,7 @@ import { cardRead, type OptionRead, type Range } from '../../../game/forecasts';
 import { tradeoff } from '../../../game/tradeoff';
 import { cardQuotes } from '../../../game/quotes';
 import { ROLE_INFO, firstName } from '../../../game/execs';
-import { creditRating, dollars, dollarsDelta, multiple, pctDelta } from '../../../game/format';
+import { creditRating, dollars, dollarsDelta, halfCent, multiple, pctDelta } from '../../../game/format';
 import { misses, shownFacts, unknownOf } from '../../../game/angles';
 import { TeamPick, TeamViews } from '../components/TeamViews';
 import { CampaignDecision } from '../components/Campaign';
@@ -145,7 +145,7 @@ export function Decision({
         ) : (
           <>
         <Row label="EPS, next 4 quarters">
-          <span className={tone(o.eps, 0.004)}>{span(o.eps, (x) => (Math.abs(x) < 0.005 ? 'no change' : dollarsDelta(x)))}</span>
+          <span className={tone(o.eps, 0.8 * halfCent())}>{span(o.eps, (x) => (Math.abs(x) < halfCent() ? 'no change' : dollarsDelta(x)))}</span>
         </Row>
         <Row label="Value a share in 3 years">
           <span className={tone(o.valueY3, 0.0005)} data-testid="value-y3">{span(o.valueY3, far)}</span>

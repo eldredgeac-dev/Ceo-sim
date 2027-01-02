@@ -7,11 +7,11 @@ import { coverageView, firmOf, isUpgrade } from '../../../game/analysts';
 import { WARN_BAR, boardLine, boardStory, probationText } from '../../../game/board';
 import { credibilityChange } from '../../../game/credibility';
 import { cfoMemo, priceView } from '../../../game/explain';
-import { dollars, pctDelta, points, quarterLabel, quarterShort } from '../../../game/format';
+import { dollars, pctDelta, points, quarterLabel, quarterShort, wholeDollars } from '../../../game/format';
 import { resultText } from '../../../game/investorday';
 import { peerView, stockAgainst } from '../../../game/peers';
 import { heldReturn } from '../../../game/spins';
-import { valuationView } from '../../../game/valuation';
+import { noPeText, peMeans, valuationView } from '../../../game/valuation';
 import { guideResultText } from '../../../game/yearguide';
 import { CampaignPart } from '../components/Campaign';
 import { GoalTable, Meter, Points } from '../components/BoardBits';
@@ -186,7 +186,7 @@ export function Reaction({ session: s, deck, skipped, onSlides, onChoices, onNex
             <StackedFall
               testid="move"
               part="pe"
-              rows={[...(v.noPe && Math.abs(v.eps.pts) >= 0.0005 ? [{ id: 'eps', label: 'Earnings', value: v.eps.pts, detail: <p className="small muted">{r.spinValue ? 'The change in what is left of the company, over the last four quarters.' : <>The part of the change in EPS above {dollars(PE_FLOOR)} a share.</>}</p> }] : []), ...v.peRows.map((x) => ({
+              rows={[...(v.noPe && Math.abs(v.eps.pts) >= 0.0005 ? [{ id: 'eps', label: 'Earnings', value: v.eps.pts, detail: <p className="small muted">{r.spinValue ? 'The change in what is left of the company, over the last four quarters.' : <>The part of the change in EPS above {dollars(PE_FLOOR)} a share.</>}</p> }] : []), ...v.peRows.filter((x) => [x.pts, ...x.details.map((d) => d.pts)].some((n) => Math.abs(n) >= 0.0005)).map((x) => ({
                 id: x.id,
                 label: x.label,
                 value: x.pts,
@@ -210,7 +210,7 @@ export function Reaction({ session: s, deck, skipped, onSlides, onChoices, onNex
         </section>
         <section className="react-part" aria-label="Against your rivals">
           <RankNote session={s} />
-          {val ? (
+          {val?.means ? (
             <>
               <Fold title="Your P/E against your rivals’" note={`${val.you.pe!.toFixed(1)}x, against ${val.rivals.toFixed(1)}x`} testid="pe-fold">
               <PeBars v={val} />
@@ -221,8 +221,8 @@ export function Reaction({ session: s, deck, skipped, onSlides, onChoices, onNex
             </>
           ) : (
             <>
-              <h2>No P/E this quarter</h2>
-              <p className="small">With next to no earnings, a P/E says nothing. It comes back when profits do.</p>
+              <h2>No P/E to compare this quarter</h2>
+              <p className="small" data-testid="no-pe">{val && peMeans(val.raw.pe) ? 'Your rivals’ profits are too close to zero for a P/E to mean anything.' : noPeText(s.state)}</p>
             </>
           )}
           {peers.length ? (
@@ -235,7 +235,7 @@ export function Reaction({ session: s, deck, skipped, onSlides, onChoices, onNex
           <section className="react-part" aria-label="Analysts">
             {changed.length ? <h2>{`${changed.length} analyst${changed.length === 1 ? '' : 's'} changed their rating`}</h2> : null}
             <p className="small" data-testid="analyst-story">
-              {coverage.counts.Buy} Buy, {coverage.counts.Hold} Hold, {coverage.counts.Sell} Sell. Average target ${Math.round(coverage.target)}, against a price of {dollars(r.price)}.
+              {coverage.counts.Buy} Buy, {coverage.counts.Hold} Hold, {coverage.counts.Sell} Sell. Average target {wholeDollars(coverage.target)}, against a price of {dollars(r.price)}.
             </p>
             {changed.map((c) => (
               <div className="call-line" key={c.id} data-testid="analyst-change">

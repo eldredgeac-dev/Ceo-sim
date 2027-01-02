@@ -1,3 +1,4 @@
+import { earnsInterest } from '../../../game/bridges';
 import { Analysts } from '../components/Analysts';
 import { Exposed } from '../components/Campaign';
 import { StockFeedback, Valuation } from '../components/Valuation';
@@ -18,7 +19,7 @@ import { heldReturn } from '../../../game/spins';
 import { rivalSpec } from '../../../game/rivals';
 import { moveText } from '../../../game/news';
 import { ANALYSTS } from '../../../game/people';
-import { debtMultiple, dollars, epsDelta, grade, money, moneyUnit, multiple, pct, pctDelta, quarterLabel, quarterTag } from '../../../game/format';
+import { debtMultiple, dollars, dollarsAt, epsDelta, grade, money, moneyUnit, multiple, pct, pctDelta, quarterLabel, quarterTag, shareCount, wholeDollars } from '../../../game/format';
 import { openCommitments } from '../../../game/promises';
 import { cashPolicyText } from '../../../game/treasury';
 import { CALL_QA } from '../../../game/call';
@@ -200,7 +201,7 @@ function Capital({ session }: { session: Session }) {
         <Row label="Net debt / EBITDA">{debtMultiple(c.leverage)}</Row>
         <Row label={c.room > 0 ? 'Room to borrow before a junk rating' : 'Investment grade'}>{c.room > 0 ? money(c.room) : 'Lost: every loan and bond costs far more'}</Row>
         {open(session, 'bonds') ? <Row label="A new 10-year bond today">{rate(c.newBond)}</Row> : <Row label="A new bank loan today">{rate(c.loans.rate)}</Row>}
-        {last ? <Row label="Interest last quarter">{money(last.income.interestExpense)}</Row> : null}
+        {last ? <Row label={earnsInterest(last.point.interest) ? 'Interest income last quarter, after what your debt cost' : 'Interest last quarter, after what your cash earned'}>{money(Math.abs(last.point.interest))}</Row> : null}
         <Row label="Cash">{money(s.balance.cash)}</Row>
       </div>
       <div className="panel" style={{ marginTop: 8 }}>
@@ -235,7 +236,7 @@ function Capital({ session }: { session: Session }) {
           {dollars(c.dividend)} a share a year · {rate(c.yield)} yield
         </Row>
         <Row label="Share of earnings paid out">{pct(c.payout)}</Row>
-        <Row label="Shares outstanding">{s.sharesOutstanding.toFixed(0)}M</Row>
+        <Row label="Shares outstanding">{shareCount(s.sharesOutstanding, 0)}</Row>
         <AuthBar session={session} />
       </div>
       <BuybackScore session={session} />
@@ -286,7 +287,7 @@ export function StreetTab({ session }: { session: Session }) {
         <RankTable session={s} />
         <Valuation session={s} />
         {coverage ? (
-          <Fold title="What analysts say" note={`${coverage.counts.Buy} Buy, ${coverage.counts.Hold} Hold, ${coverage.counts.Sell} Sell`} value={`$${Math.round(coverage.target)}`} testid="analysts-fold">
+          <Fold title="What analysts say" note={`${coverage.counts.Buy} Buy, ${coverage.counts.Hold} Hold, ${coverage.counts.Sell} Sell`} value={wholeDollars(coverage.target)} testid="analysts-fold">
             <Analysts session={s} />
           </Fold>
         ) : null}
@@ -337,7 +338,7 @@ export function StreetTab({ session }: { session: Session }) {
                       <span className="peer-swatch" style={{ borderTopColor: rivalSpec(r.id).color }} />
                       {rivalSpec(r.id).ticker}
                     </td>
-                    <td>{dollars(r.state.street.price)}</td>
+                    <td>{dollarsAt(r.state.street.price, r.state.split)}</td>
                     <td className={ret >= 0 ? 'gain' : 'loss'}>{s.quarter ? pctDelta(ret) : '—'}</td>
                   </tr>
                 );

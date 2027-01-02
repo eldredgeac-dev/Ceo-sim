@@ -51,7 +51,7 @@ describe('words that fit a loss', () => {
     Object.assign(s.records.at(-1)!, { ttmEps: -0.17, ttmEpsBefore: 0.31 });
     const v = priceView(s);
     expect(v.noPe).toBe(true);
-    expect(v.story).toBe('The last four quarters came to −$0.17 a share, down from $0.31. With next to no earnings, there is no P/E, so the move can’t be split between the two.');
+    expect(v.story).toBe('The last four quarters came to −$0.17 a share, down from $0.31. With a loss, the P/E isn’t meaningful, so the move can’t be split between the two.');
     expect(v.eps.pts + v.pe.pts).toBeCloseTo(v.ret, 6);
   });
 

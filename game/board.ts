@@ -15,7 +15,7 @@ import type { StoryId } from '../data/stories';
 import type { PeriodPoint, PortfolioChange, QuarterRecord } from '../engine/types';
 import { ebitdaOf } from '../engine/restate';
 import { freeCash } from '../engine/metrics';
-import { dollars, money, pct, pctDelta, quarterShort } from './format';
+import { dollars, halfCent, money, pct, pctDelta, quarterShort } from './format';
 import { storyOf, parLeft } from './origins';
 import { epsOf, growthOf, industryYear, marginOf, shortfall, type Shortfall } from './industry';
 import { rivalMean, rivalTsr, type RivalState } from './rivals';
@@ -348,7 +348,7 @@ const span = (p: Pick<Probation, 'from' | 'until'>) => `${quarterShort(p.from)} 
 export const probationText = (p: Probation): string => {
   switch (p.id) {
     case 'eps':
-      return p.aim <= -0.005 ? `Lose no more than ${dollars(-p.aim)} a share across ${span(p)}` : `Earn at least ${dollars(Math.max(0, p.aim))} a share across ${span(p)}`;
+      return p.aim <= -halfCent() ? `Lose no more than ${dollars(-p.aim)} a share across ${span(p)}` : `Earn at least ${dollars(Math.max(0, p.aim))} a share across ${span(p)}`;
     case 'sales':
       return p.aim < 0 ? `Lose no more than ${pct(-p.aim, 1)} of last year’s sales across ${span(p)}` : `Grow sales at least ${pct(p.aim, 1)} on a year ago across ${span(p)}`;
     case 'margin':

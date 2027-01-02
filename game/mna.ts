@@ -16,7 +16,7 @@ import { coreUnits, transact, unitMargin } from '../engine/portfolio';
 import { Rng } from '../engine/rng';
 import { playQuarter } from '../engine/sim';
 import type { DealOrder } from '../engine/types';
-import { creditRating, money, multiple, pct } from './format';
+import { creditRating, halfCent, money, multiple, pct } from './format';
 import { add, dealCharge, later, morale, shock, type Fx } from './fx';
 import { hasTrait, normalOf, seat, uniformOf } from './execs';
 import { skillOf } from './forecasts';
@@ -616,12 +616,12 @@ export function assetWords(o: Offer, r: Pick<DealRead, 'street'>, cap: number): 
 }
 /** The Street on the payment: "Adds to EPS, but levered." */
 export function paymentWords(r: DealRead): string {
-  const eps = r.eps4 > 0.005 ? 'Adds to EPS' : r.eps4 < -0.005 ? r.epsY3 < -0.005 ? 'Cuts EPS' : 'Cuts EPS at first' : 'No change to EPS';
+  const eps = r.eps4 > halfCent() ? 'Adds to EPS' : r.eps4 < -halfCent() ? r.epsY3 < -halfCent() ? 'Cuts EPS' : 'Cuts EPS at first' : 'No change to EPS';
   const parts: string[] = [];
   if (r.rating.after !== r.rating.before) parts.push(`rating falls to ${r.rating.after}`);
   else if (r.leverage.after > 2.5) parts.push(`debt is high at ${multiple(r.leverage.after)}`);
   if (r.dilution > 0.005) parts.push(`${pct(r.dilution, 1)} more shares`);
-  return parts.length ? r.eps4 < -0.005 ? `${eps}: ${parts.join(' and ')}` : `${eps}, but ${parts.join(' and ')}` : `${eps}, on a sound balance sheet`;
+  return parts.length ? r.eps4 < -halfCent() ? `${eps}: ${parts.join(' and ')}` : `${eps}, but ${parts.join(' and ')}` : `${eps}, on a sound balance sheet`;
 }
 
 /** What each exec says about this deal, in a line. */

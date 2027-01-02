@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import type { Session } from '../../../game/session';
-import { valuationView, type ValuationView } from '../../../game/valuation';
+import { noPeText, peMeans, type ValuationView, valuationView } from '../../../game/valuation';
 import { stockEffects } from '../../../game/stock';
 import { equityPosition } from '../../../game/workforce';
 import { stockDiscount } from '../../../game/mna';
@@ -17,6 +17,7 @@ export function PeBars({ v }: { v: ValuationView }) {
     ...v.rows.map((r) => ({ id: r.id, label: r.name, value: r.pe, growth: r.growth, you: r.you })),
     { id: 'sector', label: 'Sector', value: v.sector, growth: null, you: false },
   ];
+  const none = v.rows.filter((r) => r.pe === null);
   const top = Math.max(v.fair, ...bars.map((b) => b.value ?? 0)) * 1.08;
   return (
     <div className="val-bars">
@@ -33,10 +34,11 @@ export function PeBars({ v }: { v: ValuationView }) {
             {b.value === null ? null : <span className="val-bar" style={{ width: `${(100 * b.value) / top}%` }} />}
             <span className="val-fair" style={{ left: `${(100 * v.fair) / top}%` }} />
           </span>
-          <strong>{b.value === null ? 'n/a' : times(b.value)}</strong>
+          <strong>{b.value === null ? '–' : times(b.value)}</strong>
           <span className="muted">{b.growth === null ? '' : pct(b.growth, 1)}</span>
         </div>
       ))}
+      {none.length ? <div className="small muted" data-testid="val-thin">No P/E for {none.map((r) => r.name).join(' or ')}: earnings too close to zero for one to mean anything. The average leaves {none.length > 1 ? 'them' : 'it'} out.</div> : null}
       <div className="small muted">The line marks {times(v.fair)}, a fair P/E for your growth.</div>
     </div>
   );
@@ -45,7 +47,8 @@ export function PeBars({ v }: { v: ValuationView }) {
 /** Your P/E against the rivals' and what your growth would earn. Why you trade where you do is on tap. */
 export function Valuation({ session }: { session: Session }) {
   const v = useMemo(() => valuationView(session), [session]);
-  if (!v) return <p className="small muted">With next to no earnings, a P/E says nothing. It comes back when profits do.</p>;
+  if (!v || !peMeans(v.raw.pe)) return <p className="small muted" data-testid="val-none">{noPeText(session.state)}</p>;
+  if (!v.means) return <p className="small muted" data-testid="val-none">You trade at {times(v.raw.pe)} earnings. There is nothing to compare it with: your rivals’ profits are too close to zero for a P/E to mean anything.</p>;
   return (
     <section className="moved flush valuation" aria-label="Your P/E" data-testid="valuation">
       <div className="val-heads">

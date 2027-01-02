@@ -44,7 +44,7 @@ import {
 } from '../../../game/mna';
 import { unitShort } from '../../../game/events';
 import { firstName, seat } from '../../../game/execs';
-import { debtMove, dollarsDelta, money, multiple, pct, pctDelta, quarterLabel } from '../../../game/format';
+import { debtMove, dollarsDelta, halfCent, money, multiple, pct, pctDelta, quarterLabel } from '../../../game/format';
 import { IntegrationMeter } from '../components/Integration';
 import { Fold, Icon, Row, Voice } from '../components/bits';
 
@@ -238,8 +238,8 @@ export function Deal({ session, onBack, onPick }: { session: Session; onBack: ()
               <Row label={<span>The business at this price<span className="small muted block-note" data-testid="asset-words">{assetWords(o, r, marketCap(s))}</span></span>}><span className={tone(r.street.deal)}>{pctDelta(r.street.deal)}</span></Row>
               <Row label={<span>How you pay<span className="small muted block-note" data-testid="payment-words">{paymentWords(r)}</span></span>}><span className={tone(r.street.financing)}>{pctDelta(r.street.financing)}</span></Row>
               <Row label="Your stock on the news"><span className={tone(total)}>{pctDelta(total)}</span></Row>
-              <Row label="EPS, next 4 quarters"><span className={tone(r.eps4, 0.005)}>{Math.abs(r.eps4) < 0.005 ? 'no change' : dollarsDelta(r.eps4)}</span></Row>
-              <Row label={<span>EPS in year 3, if it goes to plan{r.epsY3 < -0.005 ? <span className="small muted block-note">{pick.stock > 0.5 ? 'The new shares cost more than it earns' : 'The interest costs more than it earns'}</span> : null}</span>}><span className={tone(r.epsY3, 0.005)}>{Math.abs(r.epsY3) < 0.005 ? 'no change' : dollarsDelta(r.epsY3)}</span></Row>
+              <Row label="EPS, next 4 quarters"><span className={tone(r.eps4, halfCent())}>{Math.abs(r.eps4) < halfCent() ? 'no change' : dollarsDelta(r.eps4)}</span></Row>
+              <Row label={<span>EPS in year 3, if it goes to plan{r.epsY3 < -halfCent() ? <span className="small muted block-note">{pick.stock > 0.5 ? 'The new shares cost more than it earns' : 'The interest costs more than it earns'}</span> : null}</span>}><span className={tone(r.epsY3, 0.005)}>{Math.abs(r.epsY3) < 0.005 ? 'no change' : dollarsDelta(r.epsY3)}</span></Row>
               <Row label="Net debt / EBITDA">
                 {debtMove(r.leverage.before, r.leverage.after)}
                 <span className="small muted block-note">{r.rating.before === r.rating.after ? `Rating stays ${r.rating.after}` : `Rating ${r.rating.before} → ${r.rating.after}`}</span>

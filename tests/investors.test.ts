@@ -114,7 +114,7 @@ describe('market cap and total return', () => {
     agree(s);
     expect(ranking(s).was).toEqual({ cap: null, ret: null });
     for (let q = 0; q < 9; q++) agree((s = on(s, 1)));
-    expect(rankLine(ranking(s))).toMatch(/^\d\w\w of 4 in total return, \d\w\w in market cap$/);
+    expect(rankLine(ranking(s))).toMatch(/^\d\w\w of 4 for what investors earned, \d\w\w of 4 for size$/);
   });
 
   it('agrees after a stock issue, and calls it stock sold', () => {

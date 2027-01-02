@@ -3,15 +3,16 @@
  * share of sales, against another quarter or the rivals, and behind each line what is in it, what moved it and which choices
  * reach it. Built from the same figures as the slides and rounded the same way, so the two always agree. Pure.
  */
+import { businesses, whoseDeals, yourStrategy } from './whose';
 import { quarterInterest } from '../engine/portfolio';
 import { mean } from '../engine/metrics';
 import type { CostDetail, InterestBill, PeriodPoint } from '../engine/types';
 import { defaultEngineParams as ENGINE } from '../data/industrial';
-import { SPECIAL, epsView, gaapView, pointAt, pointLabel, revenueView, roundToSum } from './bridges';
+import { earnsInterest, epsView, gaapView, pointAt, pointLabel, revenueView, roundToSum, SPECIAL } from './bridges';
 import type { SpecialId } from '../engine/bridge';
 import { dollarsOf, epsOf, grossProfit, operatingProfit, partOf, noEffect, type Effect } from './ledger';
 import { grossCauses } from './margins';
-import { capitalize, money, moneyUnit, nearest, pct, ptsDelta, quarterTag } from './format';
+import { capitalize, cent, centUnit, money, moneyUnit, nearest, pct, ptsDelta, quarterTag } from './format';
 import { lengthOf } from './length';
 import { peerView, type PeerRow } from './peers';
 import { rivalSpec } from './rivals';
@@ -119,6 +120,8 @@ export interface CostLine {
   /** Against the other quarter in $M and points, or against the rivals in points only. */
   change: Cell;
   tone: Tone;
+  /** Interest when more comes in than goes out: read it as income, with its sign turned round. */
+  income?: boolean;
 }
 
 export interface Slice {
@@ -146,7 +149,6 @@ export interface CostView {
 }
 
 const tenth = (x: number) => Math.round(x * 1000) / 1000 + 0;
-const cents = (x: number) => Math.round(x * 100) / 100 + 0;
 
 /** R&D is a choice, not a waste; depreciation follows old choices and taxes follow profit. None is good or bad by itself. */
 function toneFor(id: LineId, share: number, dollars: number | undefined): Tone {
@@ -176,7 +178,7 @@ export function costView(s: Session, against: Against): CostView | null {
       const share = tenth(nowShare[id] - thenShare[id]);
       const dollars = then ? nearest(now[id] - then[id]) : undefined;
       return {
-        id, label: LABEL[id], result: RESULTS.includes(id),
+        id, label: id === 'interest' && earnsInterest(now[id]) ? 'Interest income' : LABEL[id], result: RESULTS.includes(id), ...(id === 'interest' && earnsInterest(now[id]) ? { income: true } : {}),
         now: { dollars: now[id], share: nowShare[id] },
         then: { ...(then ? { dollars: then[id] } : {}), share: thenShare[id] },
         change: { ...(dollars !== undefined ? { dollars } : {}), share },
@@ -201,7 +203,7 @@ export function costView(s: Session, against: Against): CostView | null {
     against,
     thenLabel: other ? pointLabel(back(s, against as 'quarter')) : 'Rivals',
     lines,
-    eps: { reported: cents(me.eps), adjusted: cents(me.adjustedEps), ...(other ? { then: { reported: cents(other.eps), adjusted: cents(other.adjustedEps) } } : {}) },
+    eps: { reported: cent(me.eps), adjusted: cent(me.adjustedEps), ...(other ? { then: { reported: cent(other.eps), adjusted: cent(other.adjustedEps) } } : {}) },
     ...(peers.length ? { growth: peers } : {}),
     dollar,
     ...(me.gain ? { apart: `Not counted here: the ${money(Math.abs(me.gain))} ${me.gain > 0 ? 'you made' : 'you lost'} on the business you sold, after tax. It is in the special items and the profit below.` } : {}),
@@ -230,13 +232,13 @@ function story(lines: CostLine[], against: Against, when: string): string {
   const name = (l: CostLine) => (/^(SG|R&)/.test(l.label) ? l.label : l.label.toLowerCase());
   if (against === 'rivals') {
     const head = Math.abs(profit) < 0.0005 ? 'You keep as much of each $1 as your rivals do.' : `You ${share(lines.find((l) => l.id === 'profit')!.now.share)} of sales. Your rivals ${share(lines.find((l) => l.id === 'profit')!.then.share)}.`;
-    return [head, heavy ? `You spend more on ${name(heavy)} (${by(heavy.change.share)} of sales).` : '', light ? `You spend less on ${name(light)} (${by(light.change.share)} of sales).` : ''].filter(Boolean).join(' ');
+    return [head, heavy?.income ? `You earn less interest than they do (${by(heavy.change.share)} of sales).` : heavy ? `You spend more on ${name(heavy)} (${by(heavy.change.share)} of sales).` : '', light?.income ? `You earn more interest than they do (${by(light.change.share)} of sales).` : light ? `You spend less on ${name(light)} (${by(light.change.share)} of sales).` : ''].filter(Boolean).join(' ');
   }
   const [now, then] = (['now', 'then'] as const).map((k) => lines.find((l) => l.id === 'profit')![k].share) as [number, number];
   const head = Math.abs(profit) < 0.0005 ? `You ${now < 0 ? 'lost' : 'kept'} the same share of sales as ${when}.`
     : now >= 0 && then >= 0 ? `You kept ${pct(now, 1)} of sales, ${profit > 0 ? 'up' : 'down'} from ${pct(then, 1)} ${when}.`
       : `You ${now < 0 ? 'lost' : 'kept'} ${pct(Math.abs(now), 1)} of sales, after ${then < 0 ? 'losing' : 'keeping'} ${pct(Math.abs(then), 1)} ${when}.`;
-  const parts = [heavy ? `${name(heavy)} took more (${ptsDelta(heavy.change.share)})` : '', light ? `${name(light)} took less (${ptsDelta(light.change.share)})` : ''].filter(Boolean);
+  const parts = [heavy?.income ? `interest income shrank (${ptsDelta(-heavy.change.share)})` : heavy ? `${name(heavy)} took more (${ptsDelta(heavy.change.share)})` : '', light?.income ? `interest income grew (${ptsDelta(-light.change.share)})` : light ? `${name(light)} took less (${ptsDelta(light.change.share)})` : ''].filter(Boolean);
   return parts.length ? `${head} ${capitalize(parts.join(', and '))}.` : head;
 }
 
@@ -283,6 +285,8 @@ export interface LineDetail {
   lever: string;
   debt?: { rows: DebtRow[]; earned: Piece | null; next: string };
   rivals: { name: string; dollars: number; share: number }[];
+  /** Interest that comes in: every number here counts income up and cost down. */
+  income?: boolean;
   note?: string;
 }
 
@@ -384,6 +388,8 @@ const FROM: Partial<Record<LineId, [start: LineId, less: LineId[]]>> = {
 function movesOf(s: Session, id: LineId, a: Raw, b: Raw, against: 'quarter' | 'year'): Piece[] {
   const [A, B] = [a.p, b.p];
   const [x, y] = [linesOf(A), linesOf(B)];
+  const whose = whoseDeals(s, back(s, against));
+  const left = capitalize(businesses(whose, 'bought or left').replace('the ', ''));
   const pairs = B.units.map((u) => ({ u, o: A.units.find((o) => o.id === u.id) }));
   switch (id) {
     case 'sales': {
@@ -396,7 +402,7 @@ function movesOf(s: Session, id: LineId, a: Raw, b: Raw, against: 'quarter' | 'y
       return [
         { label: sum('volume') >= 0 ? 'More units sold' : 'Fewer units sold', value: sum('volume'), ...lead('volume') },
         { label: sum('price') >= 0 ? 'Higher prices' : 'Lower prices', value: sum('price'), ...lead('price') },
-        { label: 'Businesses you bought or left', value: sum('acquisitions') },
+        { label: left, value: sum('acquisitions') },
       ];
     }
     case 'cogs': {
@@ -405,8 +411,8 @@ function movesOf(s: Session, id: LineId, a: Raw, b: Raw, against: 'quarter' | 'y
       const rate = A.cogs / A.revenue;
       return [
         { label: volume >= 0 ? 'Making more units' : 'Making fewer units', value: volume * rate },
-        { label: 'Businesses you bought or left', value: deals * rate },
-        ...grossCauses(A, B).filter((c) => c.id !== 'plant').map((c) => ({ label: capitalize(c.text), value: -c.dollars })),
+        { label: left, value: deals * rate },
+        ...grossCauses(A, B, whose, yourStrategy(s)).filter((c) => c.id !== 'plant').map((c) => ({ label: capitalize(c.text), value: -c.dollars })),
       ];
     }
     case 'sga': {
@@ -547,8 +553,8 @@ function debtOf(s: Session): NonNullable<LineDetail['debt']> {
   }
   const gone = s.phase === 'results' ? '' : ' if nothing changes';
   const text = !was
-    ? `Next quarter’s interest on this debt: about ${money(next.expense - next.income)}, after what your cash earns${gone}. What each part cost is recorded from the next quarter on.`
-    : `Your debt is now ${money(sum(next.bill))}${Math.abs(sum(next.bill) - sum(was)) >= moneyUnit() / 2 ? `, ${sum(next.bill) > sum(was) ? 'up' : 'down'} from the ${money(sum(was))} this quarter was charged on` : ''}. Next quarter’s interest: about ${money(next.expense - next.income)}${gone}.`;
+    ? `${earnsInterest(next.expense - next.income) ? `Next quarter’s interest income: about ${money(next.income - next.expense)}, after what this debt costs` : `Next quarter’s interest on this debt: about ${money(next.expense - next.income)}, after what your cash earns`}${gone}. What each part cost is recorded from the next quarter on.`
+    : `Your debt is now ${money(sum(next.bill))}${Math.abs(sum(next.bill) - sum(was)) >= moneyUnit() / 2 ? `, ${sum(next.bill) > sum(was) ? 'up' : 'down'} from the ${money(sum(was))} this quarter was charged on` : ''}. ${earnsInterest(next.expense - next.income) ? `Next quarter’s interest income: about ${money(next.income - next.expense)}` : `Next quarter’s interest: about ${money(next.expense - next.income)}`}${gone}.`;
   return { rows: raw, earned, next: text };
 }
 
@@ -564,8 +570,8 @@ export function lineDetail(s: Session, id: LineId | 'eps', against: Against): Li
       id, unit: 'eps', meaning: 'Profit for each share. Reported EPS counts everything. Adjusted EPS leaves out the special items: it is the number on your slides, and the one the Street judges.',
       inside: [{ label: 'Reported EPS', value: g.from }, ...g.rows.map((r) => ({ label: r.id === 'gain' ? `${r.label}, taken out` : `${r.label}, added back`, value: r.value, ...(r.note ? { note: r.note } : {}) }))],
       moved: m ? m.rows.filter((r) => r.value !== 0).map((r) => ({ label: r.label, value: r.value, ...(r.note ? { note: r.note } : {}) })) : [],
-      total: g.to, change: m ? cents(m.to - m.from) : 0,
-      ...marksOf(s, 'eps', 0.01),
+      total: g.to, change: m ? cent(m.to - m.from) : 0,
+      ...marksOf(s, 'eps', centUnit()),
       lever: 'Every line above it, and the number of shares: buybacks shrink it, stock awards and stock sales grow it.',
       rivals: [],
     };
@@ -595,14 +601,22 @@ export function lineDetail(s: Session, id: LineId | 'eps', against: Against): Li
     const raw = movesOf(s, id, was, now, against);
     const real = linesOf(now.p)[id] - linesOf(was.p)[id];
     const left = real - raw.reduce((a, x) => a + x.value, 0);
-    const all = [...raw, { label: 'Everything else', value: left }];
+    // After a deal the other quarter is shown as if it had already happened. The causes above come from what was really charged.
+    const asIf = line.change.dollars! - real;
+    const big = Math.abs(asIf) > 2 * moneyUnit();
+    // Where the business that left has its own row, or sits in what is left over, the two cancel. Elsewhere the difference is named.
+    const rolled = big && (id === 'sales' || id === 'cogs');
+    const gone = big && !rolled ? raw.find((x) => /^(Groups|Businesses) /.test(x.label)) : undefined;
+    if (gone) gone.value += asIf;
+    const recast = big && !gone && !rolled ? [{ label: `${against === 'year' ? 'Last year' : 'Last quarter'}, if your deals were already done`, value: asIf }] : [];
+    const all = [...raw, { label: 'Everything else', value: left + (rolled ? asIf : 0) }];
     // Many small causes: the biggest by name, the rest together.
     const named = [...all.slice(0, -1)].sort((a, b) => Math.abs(b.value) - Math.abs(a.value));
     const keep = named.slice(0, 5);
-    const rest = named.slice(5).reduce((a, x) => a + x.value, 0) + left;
-    moved = fit([...keep, { label: 'Everything else', value: rest }], line.change.dollars!, moneyUnit());
+    const rest = named.slice(5).reduce((a, x) => a + x.value, 0) + all.at(-1)!.value;
+    moved = fit([...keep, ...recast, { label: 'Everything else', value: rest }], line.change.dollars!, moneyUnit());
   }
-  return {
+  const detail: LineDetail = {
     id, unit: 'money', meaning: MEANING[id], inside, moved,
     total: line.now.dollars, change: line.change.dollars ?? 0,
     ...marksOf(s, id, moneyUnit()),
@@ -612,5 +626,19 @@ export function lineDetail(s: Session, id: LineId | 'eps', against: Against): Li
       const x = linesOf(r.point);
       return { name: r.name, dollars: nearest(x[id]), share: rounded(shares(x), 0.001)[id] };
     }),
+  };
+  return line.income ? asIncome(detail) : detail;
+}
+
+/** The interest line when more comes in than goes out: what came in counts up, and what the debt cost counts down. */
+function asIncome(d: LineDetail): LineDetail {
+  const turn = (x: number) => 0 - x;
+  const piece = (p: Piece): Piece => ({ ...p, value: turn(p.value), ...(p.change !== undefined ? { change: turn(p.change) } : {}) });
+  return {
+    ...d, income: true, meaning: 'What your cash earned, less what your debt cost. More came in than went out.',
+    inside: d.inside.map(piece), moved: d.moved.map(piece), total: turn(d.total), change: turn(d.change),
+    choices: d.choices.map((c) => ({ ...c, value: turn(c.value) })), together: turn(d.together),
+    rivals: d.rivals.map((r) => ({ ...r, dollars: turn(r.dollars), share: turn(r.share) })),
+    ...(d.debt ? { debt: { ...d.debt, rows: d.debt.rows.map((r) => (r.cost !== undefined ? { ...r, cost: turn(r.cost) } : r)), earned: d.debt.earned && piece(d.debt.earned) } } : {}),
   };
 }

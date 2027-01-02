@@ -7,10 +7,10 @@ import { analystsOpen } from './size';
 import { creditRating } from '../engine/street';
 import { clamp, freeCash, mean } from '../engine/metrics';
 import { averageOf, standingParts } from '../engine/standing';
-import { dollars, pct, pctDelta } from './format';
+import { dollars, pct, pctDelta, splitNow, wholeDollars } from './format';
 import { spunShare } from './spins';
 import { performanceOf, rivalMean, rivalTsr } from './rivals';
-import { peOf } from './valuation';
+import { peMeans, peOf } from './valuation';
 import { STREET, type Session } from './session';
 
 export type Rating = 'Buy' | 'Hold' | 'Sell';
@@ -73,6 +73,7 @@ function readings(s: Session): Record<Look, Reading> {
   const debt = Math.max(0, s.records.at(-1)?.netDebtToEbitda ?? s.state.street.valuation.leverage);
   const pe = peOf(s.state);
   const peers = s.rivals.flatMap((r) => peOf(r.state) ?? []);
+  const shown = peers.filter(peMeans);
   const theirPe = peers.length ? mean(peers) : null;
   const lead = standingParts(me, them, STREET);
   const last = s.records.slice(-4);
@@ -90,7 +91,7 @@ function readings(s: Session): Record<Look, Reading> {
     margin: { score: upTo(me.margin - them.margin, 0.04), text: gap(me.margin, them.margin, 'Operating margin of') },
     returns: { score: upTo(me.returns - them.returns, 0.05), text: gap(me.returns, them.returns, 'Return on capital of') },
     debt: { score: upTo(1.7 - debt, 1.3), text: debt < 0.05 ? 'More cash than debt' : `Net debt is ${debt.toFixed(1)} times EBITDA, rated ${creditRating(debt)}` },
-    value: pe === null || theirPe === null ? { score: -0.5, text: 'Too little profit to put a price on' } : { score: upTo(Math.log(theirPe / pe) + 0.12 * (lead.growth + lead.margin + lead.returns), 0.25), text: `Trades at ${pe.toFixed(1)} times earnings, against ${theirPe.toFixed(1)} for rivals` },
+    value: pe === null || theirPe === null ? { score: -0.5, text: 'Too little profit to put a price on' } : { score: upTo(Math.log(theirPe / pe) + 0.12 * (lead.growth + lead.margin + lead.returns), 0.25), text: !peMeans(pe) ? 'Profit is too close to zero for a P/E to mean much' : shown.length ? `Trades at ${pe.toFixed(1)} times earnings, against ${mean(shown).toFixed(1)} for rivals` : `Trades at ${pe.toFixed(1)} times earnings` },
     momentum: !s.records.length ? { score: 0, text: 'No track record with you yet' } : Math.abs(trend) / 0.15 > Math.abs(tsr) / 0.2 ? { score: upTo(trend - 0.05, 0.15), text: trend < -1 ? 'Lost money last quarter, after a profit a year ago' : `Quarterly EPS ${trend >= 0 ? 'up' : 'down'} ${pct(Math.abs(trend))} on a year ago` } : { score: upTo(tsr, 0.2), text: `The stock is ${Math.abs(100 * tsr).toFixed(0)} points ${tsr >= 0 ? 'ahead of' : 'behind'} rivals ${n === 4 ? 'over a year' : 'so far'}` },
     cash: !s.records.length ? { score: 0, text: 'Wants to see your first cash flow statement' } : { score: upTo(share - 0.8, 0.5), text: cash > 0 ? (earned > 0 ? `Turned ${pct(share)} of earnings into free cash` : 'Cash is coming in even as earnings aren’t') : 'Spent more cash than it brought in' },
     record: !s.records.length ? { score: 0, text: 'New CEO: wants to see what you do before what you say' } : { score: [0.8, 0, -0.6, -1, -1][misses]! * (last.length < 3 ? 0.5 : 1), text: misses && last.length === 1 ? 'Missed the Street in your first quarter' : misses ? `Missed the Street in ${misses} of the last ${last.length} quarters` : last.length === 1 ? 'Met the Street in your first quarter' : `No miss in the last ${last.length} quarters` },
@@ -163,9 +164,9 @@ export function coverageView(s: Session): CoverageView | null {
   const ups = changes.filter(isUpgrade).length;
   const downs = changes.length - ups;
   const some = (n: number, what: string) => `${n === 1 ? 'one' : n} ${what}${n === 1 ? '' : 's'}`;
-  const moved = c.before === undefined ? null : Math.round(target) - Math.round(c.before);
+  const moved = c.before === undefined ? null : Math.round(target / splitNow()) - Math.round(c.before / splitNow());
   const said = [ups ? some(ups, 'upgrade') : '', downs ? some(downs, 'downgrade') : ''].filter(Boolean).join(' and ');
-  const targetText = moved === null ? '' : moved === 0 ? `the average target stayed at $${Math.round(target)}` : `the average target went from $${Math.round(c.before!)} to $${Math.round(target)}`;
+  const targetText = moved === null ? '' : moved === 0 ? `the average target stayed at ${wholeDollars(target)}` : `the average target went from ${wholeDollars(c.before!)} to ${wholeDollars(target)}`;
   const story = c.before === undefined ? 'These are the ratings you walk in with. They change with your results.' : `After your last results: ${said || 'no rating changed'}, and ${targetText}.`;
   return { target, upside: target / s.state.street.price - 1, counts, changes, story };
 }

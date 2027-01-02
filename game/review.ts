@@ -6,6 +6,7 @@
  * Everything reads from the finished game. Only the decisions need the replays, so they are measured once,
  * with the last quarter's results, and kept in the save.
  */
+import { peMeans } from './valuation';
 import { pointsSoFar } from './restated';
 import { ovr } from './skills';
 import { PE_FLOOR } from '../engine/attribution';
@@ -14,7 +15,7 @@ import { roundToSum } from './bridges';
 import { credibilityChange } from './credibility';
 import { DAY, dayValue, goalText, LEVEL_LABEL } from './investorday';
 import { ROLES, ROLE_INFO, inheritedTeam, type Exec } from './execs';
-import { dollars, dollarsDelta, money, multiple, pct, pctDelta, quarterTag } from './format';
+import { cent, centUnit, dollars, dollarsDelta, halfCent, money, multiple, pct, pctDelta, quarterTag } from './format';
 import { initiativeTitle, statusLabel } from './initiatives';
 import { epsOf, type LedgerItem } from './ledger';
 import { programToDate } from './payback';
@@ -80,12 +81,13 @@ export function returnBridge(s: Session): BridgePart[] | null {
     total: mean((r) => rivalTsr(r, s.quarter)),
   };
   const them = split(basket.end / basket.start, basket.price, basket.total, t.years);
-  const pe = (price: number, eps: number) => (price / eps).toFixed(1);
+  const pe = (price: number, eps: number, real: number) => (real >= PE_FLOOR && peMeans(price / eps) ? (price / eps).toFixed(1) : null);
+  const [was, is] = [pe(s.state.initialPrice, from, first.ttmEpsBefore), pe(s.state.street.price, to, last.ttmEps)];
   const r1 = (x: number) => Math.round(10 * x) / 10;
   const row = (id: BridgePart['id'], label: string, a: number, b: number, note?: string): BridgePart => ({ id, label, you: r1(a), rivals: r1(b), gap: r1(a - b), ...(note ? { note } : {}) });
   return [
     row('eps', 'EPS growth', you[0]!, them[0]!, `${dollars(first.ttmEpsBefore)} to ${dollars(last.ttmEps)}`),
-    row('pe', 'P/E change', you[1]!, them[1]!, `${pe(s.state.initialPrice, from)} to ${pe(s.state.street.price, to)} times`),
+    row('pe', 'P/E change', you[1]!, them[1]!, was && is ? `${was} to ${is} times` : was ? `From ${was} times. It isn’t meaningful now: EPS is too close to zero` : is ? `Now ${is} times. It wasn’t meaningful at the start: EPS was too close to zero` : 'Not meaningful: EPS was too close to zero'),
     row('dividends', 'Dividends', you[2]!, them[2]!),
     row('total', 'Total, a year', tenth(t.player), tenth(t.peers)),
   ];
@@ -96,10 +98,9 @@ export function epsSplit(s: Session): { from: number; to: number; market: number
   const l = s.ledger;
   const first = s.records[0];
   if (!l || l.world.length < 4 || !first?.ttmEpsBefore) return null;
-  const cents = (x: number) => Math.round(100 * x) / 100;
   const year = (xs: number[]) => xs.slice(-4).reduce((a, x) => a + x, 0);
-  const [from, to] = [cents(first.ttmEpsBefore), cents(s.records.at(-1)!.ttmEps)];
-  const [market, luck, choices] = roundToSum([year(l.world.map((p) => p.adjustedEps)) - first.ttmEpsBefore, year(l.luck.map(epsOf)), year(l.choices.map(epsOf))], to - from, 0.01);
+  const [from, to] = [cent(first.ttmEpsBefore), cent(s.records.at(-1)!.ttmEps)];
+  const [market, luck, choices] = roundToSum([year(l.world.map((p) => p.adjustedEps)) - first.ttmEpsBefore, year(l.luck.map(epsOf)), year(l.choices.map(epsOf))], to - from, centUnit());
   return { from, to, market: market!, luck: luck!, choices: choices! };
 }
 
@@ -108,7 +109,7 @@ export function epsSplit(s: Session): { from: number; to: number; market: number
 const NAMED = 3;
 /** The decisions that made the most value a share, and those that cost the most. The team has its own section. */
 export function bestAndWorst(all: TenureEffect[]): { best: TenureEffect[]; worst: TenureEffect[] } {
-  const own = all.filter((x) => x.kind !== 'team' && Math.abs(x.value) >= 0.005).sort((a, b) => b.value - a.value);
+  const own = all.filter((x) => x.kind !== 'team' && Math.abs(x.value) >= halfCent()).sort((a, b) => b.value - a.value);
   return { best: own.filter((x) => x.value > 0).slice(0, NAMED), worst: own.filter((x) => x.value < 0).reverse().slice(0, NAMED) };
 }
 
@@ -159,7 +160,7 @@ function programs(s: Session): ProgramLine[] {
       const paid = d.paidBack !== null;
       const value = s.review?.find((x) => x.id === a.id)?.value ?? 0;
       // A unit you opened can still owe EPS while the stock already pays for its sales: say both, or it reads like a mistake.
-      const open = a.launch ? `${statusLabel(a)} since ${quarterTag(a.launch.quarter)}, ${paid ? `paid back ${quarterTag(d.paidBack!)}` : `EPS not paid back${value > 0.005 ? `, but worth ${dollarsDelta(value)} a share` : ''}`}` : null;
+      const open = a.launch ? `${statusLabel(a)} since ${quarterTag(a.launch.quarter)}, ${paid ? `paid back ${quarterTag(d.paidBack!)}` : `EPS not paid back${value > halfCent() ? `, but worth ${dollarsDelta(value)} a share` : ''}`}` : null;
       const result = open ? open : a.status === 'failed' ? 'Failed' : a.status === 'killed' ? 'Stopped' : paid ? `Paid back ${quarterTag(d.paidBack!)}` : a.status === 'running' ? 'Still running' : 'Not paid back';
       return [{ id: a.id, title: initiativeTitle(a), when: `Started ${quarterTag(a.start)}${a.by ? ` by the ${ROLE_INFO[a.by].title}` : ''}`, eps: d.eps, result, tone: paid && a.status !== 'failed' ? 'gain' : a.status === 'running' ? '' : 'loss' }];
     })

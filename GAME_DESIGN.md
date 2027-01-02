@@ -426,9 +426,10 @@ quarter, the same quarter last year, or tenure to date (the quarter before you t
 - **It is the slides' numbers.** Operating profit is the slides' adjusted one, and EPS shows adjusted first, then reported. SG&A includes one-time decision costs, as on the
   scoreboard. Cost of goods leaves depreciation out, on its own line. Results are rounded on their own; costs take the rounding difference, so every column adds up as read.
 - **Tap a line:** what is in it, what moved it, which decisions reach it (from the choice ledger, against never making them), and what the player can do about it.
-- **Interest** lists each bond (rate, due date, cost) and the floating bank loans, less what cash earned, then next quarter's bill on today's debt.
+- **Interest** lists each bond (rate, due date, cost) and the floating bank loans, less what cash earned, then next quarter's bill on today's debt. When more comes in than goes out the line is called interest income and counts up.
 - The engine keeps what each quarter's costs were made of (`IncomeStatement.detail`). It only explains: no result reads it. Quarters from before it open with less detail and say so.
 - R&D, depreciation and taxes are never colored good or bad.
+- **Whose doing it was (`game/whose.ts`):** in your first year the year before includes the last CEO's. Deals, bets and a main strategy from before you are credited to the last CEO, or to the company when both of you did some.
 
 ### 5.3 R&D into new units (as built, M6)
 
@@ -484,7 +485,7 @@ electrification, energy & grid, industrial automation, worker safety, general in
   year, reading the same open numbers with ordinary judgment (`rivalBets`).
 - **Every first quarter you bet on up to three.** R&D, sales and capex lean toward the units that sell there, you win some share, and the
   market's ups and downs reach you harder. The rest gets a little less. One bet gets the whole push, two get 75% each, three 60%. The push
-  builds over about a year and fades when you stop.
+  builds over about a year and fades when you stop. When the last unit that sells into a market leaves, the bet ends and the next briefing says so.
 - **What you see:** the usual year, last year, the order book now, your sales there and what a bet looks worth. Orders are a real lead on next
   quarter, not a promise. The CMO drafts the bets, bias included, and the draft runs unless you change it. The briefing shows growth and
   orders for your bets and your biggest markets.
@@ -887,9 +888,10 @@ you see include it. Replays are exact.
     Buybacks are already in the share price, so they are never added.
   - **The chart** switches between share price (against the rivals' average), total return and market cap (a line for each rival).
   - **Where you rank** (Street tab): you and the three rivals by total return and by market cap, with your place in each and your place a quarter ago, this year or since you took over.
-    The reaction page says it in one line.
+    The reaction page says it in one line: "2nd of 4 for what investors earned, 3rd of 4 for size". When the two differ, a line under it says what each means, and that what investors earned is the one you are judged on.
   - **Why market cap changed:** share price, new shares issued, shares bought back, and units spun off, in $M that add up. Shares count at the price they changed hands at,
     so a buyback is the cash spent on it. A spin-off has its own line and counts in total return, because holders got the stock.
+  - **After a spin-off** both market cap changes say beside them how much went to holders and how much is what you kept. The two add up.
   - It is a scoreboard: it changes nothing about the stock, the board or the sack.
 - **Guidance is once a year (`game/yearguide.ts`).** In Q1 you guide full-year EPS: *cautious*, *to plan* or *ambitious*, each with your CFO's odds.
   Leave it and the CFO guides cautiously. In the other quarters a small panel on the briefing shows what is in so far and what the CFO now expects.
@@ -922,7 +924,13 @@ you see include it. Replays are exact.
   - It has its own bar in "What moved the stock". It replaced the old one-year margin-promise card.
 - **Valuation (`game/valuation.ts`, top of the Street tab):** your P/E, the rivals' average and the sector, and a **fair P/E**: the rivals' P/E moved by what
   the Street now pays for each point of expected EPS growth (PEG-style). A line and a table say why you trade above or below the rivals: growth, margin,
-  mix and targets, credibility, debt, everything else. They add up to the gap.
+  return on capital, mix and targets, credibility, risk from debt, the mood on the stock, the latest quarter and R&D, net debt and its interest, plants wearing out, tax, and share count and small items.
+  They add up to the gap, and one that reads 0.0 isn't shown.
+- **A P/E that isn't meaningful.** With EPS under $0.25 a year before splits, or a P/E over 40 (`PE_TOP`), screens say so instead of comparing. A rival like that stays out of the average shown.
+  What funds and the board's advisers go by still counts every P/E, so nothing in play depends on this.
+- **Stock splits (`game/splits.ts`).** At $300 a share or more the board offers a split on the briefing, to land near $100 (2, 3, 4, 5, 10, 20, 50 or 100 for 1). It is optional and never blocks the quarter; after
+  "Not now" it asks again in a year. Only what one share is changes: value, returns, goals, the stock and the score are the same with or without one, and a test plays both. The engine keeps counting the original shares;
+  every screen divides by `state.split`, so past prices, EPS, charts, guidance, targets, grants and old slides all read in the new shares, in old saves too. Text saved before is rewritten once. Each company keeps its own split when you change jobs.
 - **What the stock does to the company (`game/stock.ts`, Street tab):** a falling stock costs morale (up to 8 points; a rise adds up to 6) and puts
   grants under water. A good year against the rivals makes hiring faster, brings better candidates and keeps headhunters away. Lagging them raises
   investor pressure, and with it the odds of an activist. New shares sell at a smaller discount when the stock is strong, so deals in stock cost less.

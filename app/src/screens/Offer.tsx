@@ -1,3 +1,4 @@
+import { peMeans, peOf } from '../../../game/valuation';
 import { useMemo } from 'react';
 import type { Session } from '../../../game/session';
 import { castOf, expectation, storyOf } from '../../../game/origins';
@@ -5,7 +6,7 @@ import { buAdvice, buStats } from '../../../game/bu';
 import { GOAL_LABEL, goalDraft, goalText } from '../../../game/board';
 import { midSentence, money, multiple, pct, pctDelta } from '../../../game/format';
 import { POSITION, overheadOf, pipelineNow } from '../../../game/unitread';
-import { ttmAdjustedEps, ttmEbitda } from '../../../engine/metrics';
+import { ttmEbitda } from '../../../engine/metrics';
 import { defaultEngineParams as ENGINE } from '../../../data/industrial';
 import type { MacroRegime } from '../../../engine/types';
 import { Logo, brandOf } from '../brand';
@@ -51,7 +52,7 @@ export function Offer({ session: s, onAccept, onAnother, onBack, onSize, onWho }
     ['Sales', money(units.reduce((a, u) => a + u.revenue, 0))],
     ['Op. margin', cast.margin],
     ['Debt / EBITDA', debt > 0.05 ? multiple(debt) : 'None'],
-    ['Price / earnings', multiple(s.state.street.price / Math.max(0.01, ttmAdjustedEps(s.state)))],
+    ['Price / earnings', peMeans(peOf(s.state)) ? multiple(peOf(s.state)!) : 'Not meaningful'],
     ['Morale', `${cast.morale} of 100`],
     ['Your leaders', `${cast.leaders} of 100`],
   ];

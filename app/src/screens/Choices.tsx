@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import type { Session } from '../../../game/session';
 import type { BridgePeriod } from '../../../game/bridges';
 import { choicesView, notYou, pathOf, revenueOf, scoreboard, type ChoiceRow, type ScoreGroup, type ScoreLine } from '../../../game/choices';
-import { dollars, epsDelta, moneyDelta, moneyUnit, ptsDelta, quarterLabel, quarterTag } from '../../../game/format';
+import { dollars, epsDelta, halfCent, moneyDelta, moneyUnit, ptsDelta, quarterLabel, quarterTag } from '../../../game/format';
 import { PathTable, StackedFall, type FallRow } from '../components/StackedFall';
 
 const metaOf = (r: { quarter?: number; by?: string }) => [r.quarter !== undefined ? quarterTag(r.quarter) : '', r.by ? `${r.by} on autopilot` : ''].filter(Boolean).join(' · ');
@@ -88,7 +88,7 @@ function Marks({ l }: { l: ScoreLine }) {
       <span className={tone(l.revenue, moneyUnit() / 2)}>{moneyDelta(l.revenue)}</span>
       <span className={tone(l.grossMargin, 0.0005)}>{ptsDelta(l.grossMargin)}</span>
       <span className={tone(l.operatingMargin, 0.0005)}>{ptsDelta(l.operatingMargin)}</span>
-      <span className={tone(l.eps, 0.005)}>{epsDelta(l.eps)}</span>
+      <span className={tone(l.eps, halfCent())}>{epsDelta(l.eps)}</span>
     </div>
   );
 }

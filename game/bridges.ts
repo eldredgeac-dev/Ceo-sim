@@ -2,13 +2,14 @@
  * The growth bridges on the quarter recap: which two quarters to compare, and the rows as shown.
  * The maths is engine/bridge.ts. Here the bars are rounded so that what you read also adds up.
  */
+import { businesses, type Whose, whoseDeals, yourStrategy } from './whose';
 import { unitDef } from './units';
 import { epsBridge, grossProfit, revenueBridge, specialItems, type EpsBarId, type RevenueBridge, type SourceKind, type SpecialId } from '../engine/bridge';
 import type { PeriodPoint } from '../engine/types';
 import { pointAt } from './restated';
 import { COMPANY, type Session } from './session';
 import { grossCauses } from './margins';
-import { money, moneyDelta, moneyUnit, nearest, pct, pctDelta, quarterTag } from './format';
+import { cent, centUnit, dollars, money, moneyDelta, moneyUnit, nearest, pct, pctDelta, quarterTag } from './format';
 
 export type BridgePeriod = 'quarter' | 'year' | 'tenure';
 export const PERIODS: { id: BridgePeriod; label: string }[] = [
@@ -25,13 +26,16 @@ export interface BridgeEnds {
   to: PeriodPoint;
   fromLabel: string;
   toLabel: string;
+  /** Whose deals are in between, and whether you have had a main strategy of your own. */
+  whose: Whose;
+  strategy: boolean;
 }
 
 /** The two quarters compared, like for like: the latest one, against the last, the same one a year ago, or the one before your first. */
 export function bridgeEnds(s: Session, period: BridgePeriod): BridgeEnds {
   const q = s.records.length - 1;
   const from = period === 'quarter' ? q - 1 : period === 'year' ? q - 4 : -1;
-  return { from: pointAt(s, from), to: pointAt(s, q), fromLabel: pointLabel(from), toLabel: pointLabel(q) };
+  return { from: pointAt(s, from), to: pointAt(s, q), fromLabel: pointLabel(from), toLabel: pointLabel(q), whose: whoseDeals(s, from), strategy: yourStrategy(s) };
 }
 
 /** Round values to `unit` so they add up exactly to the rounded total (largest remainders take the difference). */
@@ -100,16 +104,24 @@ export interface EpsView extends Bridge {
   story: string;
 }
 
-const cents = (x: number) => Math.round(x * 100) / 100;
-const usd = (x: number) => `$${Math.abs(x).toFixed(2)}`;
 
 const listUnits = (rows: { label: string; x: number }[], fmt: (x: number) => string) => rows.map((r) => `${r.label} ${fmt(r.x)}`).join(', ');
 
 /** What moved the gross margin, by name and in dollars. */
-function grossNote(a: PeriodPoint, b: PeriodPoint, was: string, is: string): string {
-  const causes = grossCauses(a, b).slice(0, 3);
+function grossNote({ from: a, to: b, whose, strategy }: BridgeEnds, was: string, is: string): string {
+  const causes = grossCauses(a, b, whose, strategy).slice(0, 3);
   const head = `Gross margin went from ${was} to ${is}, price included.`;
   return causes.length ? `${head} Besides price: ${causes.map((c) => `${c.text} (${moneyDelta(c.dollars)})`).join(', ')}.` : head;
+}
+
+/** More earned on cash than the debt costs: that is income, not a negative cost. */
+export const earnsInterest = (x: number) => nearest(x) < 0;
+/** "Net interest: $30M, up from $24M", or "Interest income: $24M, up from $23M" when money comes in. */
+export function interestText(was: number, now: number): string {
+  const [a, b] = [earnsInterest(was), earnsInterest(now)];
+  if (a !== b && nearest(was)) return b ? `Interest income: ${money(-now)}, where it cost ${money(was)} before` : `Net interest: ${money(now)}, where it brought in ${money(-was)} before`;
+  const [x, y] = b || a ? [-was, -now] : [was, now];
+  return `${b || a ? 'Interest income' : 'Net interest'}: ${money(y)}, ${nearest(x) === nearest(y) ? 'about the same' : `${y > x ? 'up' : 'down'} from ${money(x)}`}`;
 }
 
 /** What drove each bar, from the two quarters themselves. */
@@ -131,15 +143,15 @@ function epsNotes(e: BridgeEnds, rev: RevenueBridge): Record<EpsBarId, string> {
   const gm = (x: PeriodPoint) => pct(grossProfit(x) / x.revenue, 1);
   const spend = (x: number, y: number) => `${money(y)}, ${nearest(x) === nearest(y) ? 'about the same' : `${y > x ? 'up' : 'down'} from ${money(x)}`}`;
   const shares = b.shares / a.shares - 1;
-  const withDeals = bought.length ? ' That includes the businesses you bought, which the Deals bar counts.' : '';
+  const withDeals = bought.length ? ` That includes ${businesses(e.whose)}, which the Deals bar counts.` : '';
   return {
     volume: `Units sold${v.length ? `: ${listUnits(v, (x) => pctDelta(x))}` : ' held level'}.${opened.length ? ` ${opened.join(' and ')} opened.` : ''}`,
     price: p.length ? `${listUnits(p, (x) => pctDelta(x))}.` : 'Prices held.',
     acquisitions: [...bought.map((u) => `${unitShort(u.id)} bought ${moneyDelta(u.acquisitions).slice(1)} of sales`), ...left.map((u) => `${unitShort(u.id)} took ${money(-u.acquisitions)} of sales with it`)].join('. ') + (bought.length + left.length ? '. This is what those sales earn, before interest.' : ''),
-    grossMargin: grossNote(a, b, gm(a), gm(b)),
+    grossMargin: grossNote(e, gm(a), gm(b)),
     sga: `Selling and overhead: ${spend(a.sga, b.sga)}.${withDeals}`,
     rd: `${spend(a.rd, b.rd)}.${withDeals}${b.rd > a.rd && !withDeals ? ' It cuts EPS now and pays off later.' : ''}`,
-    interest: `Net interest: ${spend(a.interest, b.interest)}.${b.interest > a.interest && bought.length ? ' Some of it pays for the businesses you bought.' : ''}`,
+    interest: `${interestText(a.interest, b.interest)}.${b.interest > a.interest && b.interest > 0 && bought.length ? ` Some of it pays for ${businesses(e.whose)}.` : ''}`,
     tax: pct(a.taxRate, 1) === pct(b.taxRate, 1) ? `Still ${pct(b.taxRate, 1)}.` : `From ${pct(a.taxRate, 1)} to ${pct(b.taxRate, 1)}.`,
     shares: `${Math.abs(shares) < 0.0005 ? 'No change' : `${pctDelta(Math.abs(shares)).slice(1)} ${shares < 0 ? 'fewer' : 'more'} shares`}`,
     oneTime: 'Costs of this quarter’s choices that shouldn’t repeat.',
@@ -150,13 +162,13 @@ export function epsView(s: Session, period: BridgePeriod): EpsView {
   const e = bridgeEnds(s, period);
   const b = epsBridge(e.from, e.to, 'adjusted');
   const notes = epsNotes(e, revenueBridge(e.from, e.to));
-  const from = cents(b.from);
-  const to = cents(b.to);
-  const shown = roundToSum(b.bars.map((x) => x.value), to - from, 0.01);
+  const from = cent(b.from);
+  const to = cent(b.to);
+  const shown = roundToSum(b.bars.map((x) => x.value), to - from, centUnit());
   const rows: BridgeRow[] = b.bars
     .map((x, i) => ({ id: x.id, label: EPS_LABEL[x.id], value: shown[i]!, kind: x.kind, note: notes[x.id] }))
     .filter((r) => (r.id !== 'acquisitions' && r.id !== 'oneTime') || r.value !== 0);
-  const total = (k: SourceKind) => cents(rows.filter((r) => r.kind === k).reduce((a, r) => a + r.value, 0));
+  const total = (k: SourceKind) => cent(rows.filter((r) => r.kind === k).reduce((a, r) => a + r.value, 0));
   const quality = total('quality');
   const engineering = total('engineering');
   const other = total('neutral');
@@ -170,9 +182,9 @@ export function epsView(s: Session, period: BridgePeriod): EpsView {
     engineering,
     other,
     // The two parts add up to the bar as shown.
-    buybacks: cents((rows.find((r) => r.id === 'shares')?.value ?? 0) - cents(b.dilution)),
-    dilution: cents(b.dilution),
-    story: epsStory(cents(to - from), quality, engineering, rows),
+    buybacks: cent((rows.find((r) => r.id === 'shares')?.value ?? 0) - cent(b.dilution)),
+    dilution: cent(b.dilution),
+    story: epsStory(cent(to - from), quality, engineering, rows, { interest: interestWords(e), acquisitions: [businesses(e.whose, 'bought or left'), businesses(e.whose, 'bought or left')] }),
   };
 }
 
@@ -184,31 +196,34 @@ const EPS_WORDS: Record<EpsBarId, [down: string, up: string]> = {
   grossMargin: ['gross margin', 'gross margin'],
   sga: ['SG&A', 'lower SG&A'],
   rd: ['R&D', 'lower R&D'],
-  interest: ['interest', 'lower interest'],
+  interest: ['higher interest', 'lower interest'],
   tax: ['a higher tax rate', 'a lower tax rate'],
   shares: ['a higher share count', 'a lower share count'],
   oneTime: ['one-off costs', 'fewer one-off costs'],
 };
 
+type Said = Partial<Record<EpsBarId, [down: string, up: string]>>;
+const interestWords = (e: BridgeEnds): [string, string] => (earnsInterest(e.to.interest) || earnsInterest(e.from.interest) ? ['less interest income', 'more interest income'] : EPS_WORDS.interest);
+
 /** The largest bars in one direction, with their size as shown: one, or two if the second is at least half the first. */
-function biggest(rows: BridgeRow[], sign: 1 | -1): string {
+function biggest(rows: BridgeRow[], sign: 1 | -1, said: Said): string {
   const [a, b] = rows.filter((r) => r.value * sign > 0).sort((x, y) => sign * (y.value - x.value));
-  const name = (r: BridgeRow) => `${EPS_WORDS[r.id as EpsBarId][sign < 0 ? 0 : 1]} (${sign < 0 ? '−' : '+'}${usd(r.value)})`;
+  const name = (r: BridgeRow) => `${(said[r.id as EpsBarId] ?? EPS_WORDS[r.id as EpsBarId])[sign < 0 ? 0 : 1]} (${sign < 0 ? '−' : '+'}${dollars(Math.abs(r.value))})`;
   if (!a) return '';
   return b && Math.abs(b.value) >= Math.abs(a.value) / 2 ? `${name(a)} and ${name(b)}` : name(a);
 }
 
 /** One sentence on the change, naming the bars that actually did it. */
-export function epsStory(change: number, quality: number, engineering: number, rows: BridgeRow[]): string {
+export function epsStory(change: number, quality: number, engineering: number, rows: BridgeRow[], said: Said = {}): string {
   if (change === 0) return 'EPS is flat.';
-  const moved = `EPS is ${change > 0 ? 'up' : 'down'} ${usd(change)}.`;
+  const moved = `EPS is ${change > 0 ? 'up' : 'down'} ${dollars(Math.abs(change))}.`;
   if (change > 0) {
-    const lead = `Biggest lift: ${biggest(rows, 1)}.`;
+    const lead = `Biggest lift: ${biggest(rows, 1, said)}.`;
     if (engineering >= change * 0.5 && engineering > quality) return `${moved} Most of it is financial engineering, not the business. ${lead} The Street won’t pay much for that.`;
     if (quality >= change * 0.5) return `${moved} Most of it came from the business itself. ${lead}`;
     return `${moved} ${lead}`;
   }
-  return `${moved} Biggest drag: ${biggest(rows, -1)}.${engineering > 0 && quality < 0 ? ' Financial engineering hid some of it.' : ''}`;
+  return `${moved} Biggest drag: ${biggest(rows, -1, said)}.${engineering > 0 && quality < 0 ? ' Financial engineering hid some of it.' : ''}`;
 }
 
 const unitShort = (id: string) => unitDef(id)?.short ?? id;
@@ -244,13 +259,13 @@ function growthRow(id: string, label: string, from: number, to: number, volume: 
   return { id, label, volume: v, price: p, organic: v + p, deals: d, total: v + p + d, ...(to <= 0 ? { note: 'Left' as const } : {}) };
 }
 
-function salesStory(all: GrowthRow, rows: GrowthRow[], deals: boolean): string {
+function salesStory(all: GrowthRow, rows: GrowthRow[], deals: boolean, whose: Whose): string {
   const live = rows.filter((r) => !r.note).sort((a, b) => b.organic - a.organic);
   const [top, last] = [live[0], live.at(-1)];
   const flat = Math.abs(all.organic) < 0.0005;
   const verb = (x: number) => (x > 0 ? 'grew' : 'shrank');
   const head = deals
-    ? `Sales ${Math.abs(all.total) < 0.0005 ? 'were flat' : `${verb(all.total)} ${pctDelta(Math.abs(all.total)).slice(1)}`}. Without the businesses you bought or left, they ${flat ? 'were flat' : `${verb(all.organic)} ${pctDelta(Math.abs(all.organic)).slice(1)}`}: that is organic growth.`
+    ? `Sales ${Math.abs(all.total) < 0.0005 ? 'were flat' : `${verb(all.total)} ${pctDelta(Math.abs(all.total)).slice(1)}`}. Without ${businesses(whose, 'bought or left')}, they ${flat ? 'were flat' : `${verb(all.organic)} ${pctDelta(Math.abs(all.organic)).slice(1)}`}: that is organic growth.`
     : `Sales ${flat ? 'were flat' : `${verb(all.organic)} ${pctDelta(Math.abs(all.organic)).slice(1)}`}, all of it organic: ${pctDelta(all.volume)} from volume and ${pctDelta(all.price)} from price.`;
   if (!top || !last || top === last) return head;
   return `${head} ${top.label} did best (${pctDelta(top.organic)}), ${last.label} worst (${pctDelta(last.organic)}).`;
@@ -285,7 +300,7 @@ export function revenueView(s: Session, period: BridgePeriod): RevenueView {
     table,
     growth: [...growth, all],
     deals,
-    story: salesStory(all, growth, deals),
+    story: salesStory(all, growth, deals, e.whose),
   };
 }
 
@@ -308,10 +323,10 @@ export interface GaapView extends Bridge {
 /** The latest quarter's EPS as reported under GAAP, and each special item on the way to adjusted EPS. */
 export function gaapView(s: Session): GaapView {
   const r = s.records.at(-1)!;
-  const [from, to] = [cents(r.point.eps), cents(r.point.adjustedEps)];
+  const [from, to] = [cent(r.point.eps), cent(r.point.adjustedEps)];
   const items = specialItems(r.income, r.point);
-  const shown = roundToSum(items.map((x) => x.perShare), to - from, 0.01);
+  const shown = roundToSum(items.map((x) => x.perShare), to - from, centUnit());
   const rows = items.map((x, i) => ({ id: x.id, label: SPECIAL[x.id][0], value: shown[i]!, note: SPECIAL[x.id][1] })).filter((x) => x.value !== 0);
   const then = s.records.length > 4 ? pointAt(s, s.records.length - 5) : undefined;
-  return { from, to, fromLabel: 'Reported (GAAP)', toLabel: 'Adjusted', rows, ...(then ? { ago: { gaap: cents(then.eps), adjusted: cents(then.adjustedEps) } } : {}) };
+  return { from, to, fromLabel: 'Reported (GAAP)', toLabel: 'Adjusted', rows, ...(then ? { ago: { gaap: cent(then.eps), adjusted: cent(then.adjustedEps) } } : {}) };
 }

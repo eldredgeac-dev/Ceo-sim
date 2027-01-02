@@ -4,7 +4,7 @@ import { COMPANY, tenureTsr } from '../../../game/session';
 import { FIRST_CONTRACT } from '../../../game/career';
 import { capAt, capText } from '../../../game/investors';
 import { RIVAL_SPECS, rivalSpec, rivalTsr } from '../../../game/rivals';
-import { capitalize, dollars, dollarsDelta, grade, pctDelta, quarterLabel, quarterTag } from '../../../game/format';
+import { capitalize, dollars, dollarsDelta, grade, halfCent, pctDelta, quarterLabel, quarterTag } from '../../../game/format';
 import { reviewView, type TenureEffect } from '../../../game/review';
 import type { Kept } from '../storage';
 import { ExecAvatar, Row } from '../components/bits';
@@ -94,7 +94,7 @@ function Marks({ title, rows, none }: { title: string; rows: TenureEffect[]; non
                 </div>
               </td>
               <td className={tone(x.value)}>{dollarsDelta(x.value)}</td>
-              <td className={Math.abs(x.eps) < 0.005 ? 'muted' : tone(x.eps)}>{dollarsDelta(x.eps)}</td>
+              <td className={Math.abs(x.eps) < halfCent() ? 'muted' : tone(x.eps)}>{dollarsDelta(x.eps)}</td>
             </tr>
           ))
         ) : (
@@ -270,7 +270,7 @@ export function TenureReview({ session, onNew, onBack }: { session: Session; onN
                       {x.when} · {x.result}
                     </span>
                   </span>
-                  <strong className={Math.abs(x.eps) < 0.005 ? 'muted' : tone(x.eps)}>{dollarsDelta(x.eps)}</strong>
+                  <strong className={Math.abs(x.eps) < halfCent() ? 'muted' : tone(x.eps)}>{dollarsDelta(x.eps)}</strong>
                 </div>
               ))
             ) : (
@@ -285,7 +285,7 @@ export function TenureReview({ session, onNew, onBack }: { session: Session; onN
           <div className="panel" data-testid="review-team">
             <p className="small peer-story">
               {v.team.from === v.team.to ? `Average OVR stayed at ${v.team.to}.` : `Average OVR went from ${v.team.from} to ${v.team.to}.`} {left}
-              {team && Math.abs(team.value) >= 0.005 ? ` The team ${team.value > 0 ? 'added' : 'cost'} ${dollars(Math.abs(team.value))} a share against an average team.` : ''}
+              {team && Math.abs(team.value) >= halfCent() ? ` The team ${team.value > 0 ? 'added' : 'cost'} ${dollars(Math.abs(team.value))} a share against an average team.` : ''}
             </p>
             {v.team.seats.map((x) => (
               <div className="review-line person-line" key={x.exec.role}>

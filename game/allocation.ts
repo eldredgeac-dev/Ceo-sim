@@ -341,7 +341,7 @@ export interface SaleRead {
 /** Your P/E over what your growth would earn, less one (0.1 = 10% dear); 0 when there is no P/E to speak of. */
 export function premium(s: Session): number {
   const v = valuationView(s);
-  return v ? v.you.pe! / v.fair - 1 : 0;
+  return v ? v.raw.pe / v.raw.fair - 1 : 0;
 }
 
 /** You need the money: debt near the line, or a dividend you no longer earn. */
@@ -561,8 +561,8 @@ export type ValueRead = 'cheap' | 'fair' | 'dear';
 export function stockValue(s: Session): { read: ValueRead; pe: number | null; fair: number | null; premium: number } {
   const v = valuationView(s);
   if (!v) return { read: 'fair', pe: null, fair: null, premium: 0 };
-  const x = v.you.pe! / v.fair - 1;
-  return { read: x < -0.03 ? 'cheap' : x > 0.12 ? 'dear' : 'fair', pe: v.you.pe, fair: v.fair, premium: x };
+  const x = v.raw.pe / v.raw.fair - 1;
+  return { read: x < -0.03 ? 'cheap' : x > 0.12 ? 'dear' : 'fair', ...(v.means && v.raw.fair === v.fair ? { pe: v.you.pe, fair: v.fair } : { pe: null, fair: null }), premium: x };
 }
 
 /** A rating target: the debt you must shed to get there, or the room you have, and what a recession would leave of it. */

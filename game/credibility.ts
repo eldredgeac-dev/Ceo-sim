@@ -5,7 +5,7 @@
 import type { CredibilityPart, EventKind, QuarterRecord } from '../engine/types';
 import { versus } from '../engine/street';
 import { roundToSum } from './bridges';
-import { dollars } from './format';
+import { dollars, gapText } from './format';
 import { STREET, type QuarterLog, type Session } from './session';
 
 export interface CredibilityLine {
@@ -30,7 +30,7 @@ function resultLabel(r: QuarterRecord, honeymoon: boolean): string {
   if (r.surprise >= -0.01) return 'EPS close to the Street’s number';
   const sector = Math.round(100 * (1 - (r.missShare ?? 1)));
   const why = [...(sector >= 5 ? [`${sector}% off: the rivals missed too`] : []), ...(honeymoon ? ['half, you’re new'] : [])];
-  return `EPS miss of ${dollars(r.consensus - r.income.adjustedEps)}${why.length ? ` (${why.join('; ')})` : ''}`;
+  return `EPS miss of ${gapText(r.consensus - r.income.adjustedEps)}${why.length ? ` (${why.join('; ')})` : ''}`;
 }
 
 function partLines(p: CredibilityPart, r: QuarterRecord, log: QuarterLog | undefined, honeymoon: boolean): { label: string; v: number }[] {

@@ -3,14 +3,15 @@
  * fair to pay for the growth the Street expects of you, and why you trade above or below the rivals.
  * Nothing here is an estimate of its own: it is the Street's valuation (engine/street.ts), read in P/E.
  */
+import { ebitdaOf, pointsNow } from '../engine/restate';
 import { PE_FLOOR } from '../engine/attribution';
 import { clamp, mean, restatedEps } from '../engine/metrics';
 import { fairValuePerShare } from '../engine/street';
-import type { CompanyState, ValuationInputs } from '../engine/types';
+import type { CompanyState, PeriodPoint, ValuationInputs } from '../engine/types';
 import { roundToSum } from './bridges';
 import { rivalSpec } from './rivals';
 import { STREET, type Session } from './session';
-import { midSentence } from './format';
+import { dollars, midSentence } from './format';
 
 /** Trailing EPS counting only what the company still owns: the P/E a buyer of the stock sees. */
 const epsOf = (s: CompanyState) => restatedEps(s);
@@ -35,7 +36,7 @@ export interface ValuationRow {
   you?: boolean;
 }
 
-export type GapId = 'growth' | 'margin' | 'returns' | 'mix' | 'credibility' | 'leverage' | 'other';
+export type GapId = 'growth' | 'margin' | 'returns' | 'mix' | 'credibility' | 'leverage' | 'mood' | 'latest' | 'owed' | 'plants' | 'tax' | 'other';
 export interface GapPart {
   id: GapId;
   label: string;
@@ -47,6 +48,10 @@ export interface ValuationView {
   rows: ValuationRow[];
   you: ValuationRow;
   rivals: number;
+  /** Your P/E and at least one rival's say something (EPS isn't next to nothing). Without it, show no comparison. */
+  means: boolean;
+  /** The same with every P/E counted, however thin the earnings: what the Street, funds and boards go by. */
+  raw: { pe: number; fair: number; rivalGrowth: number };
   /** The whole group, you included, as an index would show it: total value over total earnings. */
   sector: number;
   /** The P/E your growth would earn at the rivals' price for growth, and what one point of growth is worth in turns. */
@@ -60,7 +65,16 @@ export interface ValuationView {
   verdict: string;
 }
 
-const LABEL: Record<GapId, string> = { growth: 'Growth', margin: 'Profit margin', returns: 'Return on capital', mix: 'Business mix and targets', credibility: 'Credibility', leverage: 'Debt', other: 'Everything else' };
+const LABEL: Record<GapId, string> = {
+  growth: 'Growth', margin: 'Profit margin', returns: 'Return on capital', mix: 'Business mix and targets', credibility: 'Credibility', leverage: 'Risk from debt',
+  mood: 'Mood on the stock', latest: 'Latest quarter and R&D', owed: 'Net debt and its interest', plants: 'Plants wearing out', tax: 'Tax rate', other: 'Share count and small items',
+};
+/** Above this, earnings are so thin that a cent more or less moves the P/E by points: it measures how close to zero they are, not the price. */
+export const PE_TOP = 40;
+/** A P/E worth comparing. */
+export const peMeans = (pe: number | null): pe is number => pe !== null && pe <= PE_TOP;
+/** What to say in its place. */
+export const noPeText = (s: CompanyState): string => `Your P/E isn’t meaningful now. ${epsOf(s) > 0 ? `You earned ${dollars(epsOf(s))} a share over the last four quarters, too close to zero for it to say anything.` : 'You made no profit over the last four quarters.'} It comes back when profits do.`;
 const tenth = (x: number) => Math.round(x * 10) / 10 + 0;
 const equity = (v: ValuationInputs) => fairValuePerShare(v, STREET).perShare * v.shares;
 
@@ -98,17 +112,50 @@ function against(you: CompanyState, them: CompanyState): Record<GapId, number> {
   const mix = swap({ mix: b.mix, focus: b.focus, investorDay: b.investorDay });
   const credibility = swap({ credibility: b.credibility, avgSurprise: b.avgSurprise, lowQuality: b.lowQuality });
   const leverage = swap({ leverage: b.leverage });
-  const total = Math.log(peOf(you)! / peOf(them)!);
-  return { growth, margin, returns, mix, credibility, leverage, other: total - growth - margin - returns - mix - credibility - leverage };
+  const latest = swap({ lastQuarterEbitda: b.lastQuarterEbitda, excessRd: b.excessRd });
+  // A listed unit's outside owners belong with what you own.
+  const shared = swap({ minorityEbitda: b.minorityEbitda, minoritySpread: b.minoritySpread });
+  const debt = swap({ debt: b.debt, cash: b.cash, minCash: b.minCash, otherLiabilities: b.otherLiabilities });
+  const base = swap({ ...b });
+  // The price over what the Street's own valuation says: the mood.
+  const over = (s: CompanyState) => Math.log((s.street.price * s.sharesOutstanding) / equity(s.street.valuation));
+  const mood = over(you) - over(them);
+  // From EBITDA to EPS, as shares of EBITDA: the less is left for holders, the higher the P/E on the same price.
+  const [mine, other] = [keeps(you), keeps(them)];
+  const kept = (x: Keeps) => -Math.log(Math.max(0.02, 1 - x.wear - x.interest) * (1 - x.tax));
+  const from = kept(other);
+  const worn = kept({ ...other, wear: mine.wear });
+  const owing = kept({ ...other, wear: mine.wear, interest: mine.interest });
+  const plants = worn - from;
+  const owed = debt + owing - worn;
+  const tax = kept(mine) - owing;
+  const named = { growth, margin, returns, mix: mix + shared, credibility, leverage, mood: mood + base, latest, owed, plants, tax };
+  return { ...named, other: Math.log(peOf(you)! / peOf(them)!) - Object.values(named).reduce((a, x) => a + x, 0) };
 }
+
+interface Keeps { wear: number; interest: number; tax: number }
+/** What plants, interest and tax take out of a year's EBITDA. */
+function keeps(s: CompanyState): Keeps {
+  const year = pointsNow(s).slice(-4);
+  const sum = (f: (p: PeriodPoint) => number) => year.reduce((a, p) => a + f(p), 0);
+  const ebitda = Math.max(1e-6, sum(ebitdaOf));
+  return { wear: sum((p) => p.depreciation) / ebitda, interest: sum((p) => p.interest) / ebitda, tax: mean(year.map((p) => p.taxRate)) };
+}
+
+/** What a gap in logs is worth in turns: weights that make the parts add up to the gap exactly. */
+const perLog = (mine: number, theirs: number) => (Math.abs(mine / theirs - 1) < 1e-6 ? mine : (mine - theirs) / Math.log(mine / theirs));
 
 export function valuationView(s: Session): ValuationView | null {
   const mine = peOf(s.state);
   const theirs = s.rivals.filter((r) => peOf(r.state) !== null);
   if (mine === null || !theirs.length) return null;
+  const real = theirs.filter((r) => peMeans(peOf(r.state)));
+  const means = peMeans(mine) && real.length > 0;
+  const shownOf = means ? real : theirs;
   const you: ValuationRow = { id: 'you', name: `${s.state.config.ticker} (you)`, pe: tenth(mine), growth: epsGrowth(s.state), you: true };
-  const rows = [you, ...s.rivals.map((r): ValuationRow => { const pe = peOf(r.state); return { id: r.id, name: rivalSpec(r.id).short, pe: pe === null ? null : tenth(pe), growth: epsGrowth(r.state) }; })];
-  const rivals = tenth(mean(theirs.map((r) => peOf(r.state)!)));
+  const rows = [you, ...s.rivals.map((r): ValuationRow => { const pe = peOf(r.state); return { id: r.id, name: rivalSpec(r.id).short, pe: peMeans(pe) ? tenth(pe) : null, growth: epsGrowth(r.state) }; })];
+  const average = (rs: typeof theirs) => tenth(mean(rs.map((r) => peOf(r.state)!)));
+  const rivals = average(shownOf);
   const all = [s.state, ...s.rivals.map((r) => r.state)];
   const sector = tenth(all.reduce((a, c) => a + c.street.price * c.sharesOutstanding, 0) / Math.max(1, all.reduce((a, c) => a + epsOf(c) * c.sharesOutstanding, 0)));
   // What a point more of EPS growth adds to your P/E, on the Street's own numbers.
@@ -116,19 +163,18 @@ export function valuationView(s: Session): ValuationView | null {
   const mid = { ...v, expectedGrowth: 0.03 };
   const gearing = Math.max(1, v.expectedGrowth ? epsGrowth(s.state) / v.expectedGrowth : 1.5);
   const perPoint = (mine * (equity({ ...mid, expectedGrowth: 0.04 }) / equity(mid) - 1)) / gearing;
-  const rivalGrowth = mean(theirs.map((r) => epsGrowth(r.state)));
+  const rivalGrowth = mean(shownOf.map((r) => epsGrowth(r.state)));
   // The Street pays for growth only within limits (engine: evMultiple).
   const paid = (g: number) => clamp(g, -0.05, 0.16);
-  const fair = tenth(Math.max(5, rivals + 100 * perPoint * (paid(you.growth) - mean(theirs.map((r) => paid(epsGrowth(r.state)))))));
+  const fairTo = (rs: typeof theirs) => tenth(Math.max(5, average(rs) + 100 * perPoint * (paid(you.growth) - mean(rs.map((r) => paid(epsGrowth(r.state)))))));
+  const fair = fairTo(shownOf);
   const gap = tenth(you.pe! - rivals);
-  const logs = theirs.map((r) => against(s.state, r.state));
+  const logs = shownOf.map((r) => { const k = perLog(mine, peOf(r.state)!); return Object.fromEntries(Object.entries(against(s.state, r.state)).map(([id, x]) => [id, x * k])) as Record<GapId, number>; });
   const ids = Object.keys(LABEL) as GapId[];
-  const raw = ids.map((id) => mean(logs.map((x) => x[id])) * rivals);
-  // Averages of logs don't add up to the gap to the last decimal; what is left goes with everything else.
-  raw[ids.indexOf('other')]! += gap - raw.reduce((a, x) => a + x, 0);
-  const shown = roundToSum(raw, gap, 0.1);
-  const parts = ids.map((id, i): GapPart => ({ id, label: LABEL[id], turns: shown[i]! }));
-  return { rows, you, rivals, sector, fair, perPoint, rivalGrowth, gap, parts, story: gapStory(gap, parts), verdict: verdict(you.pe!, fair, [...parts].sort((a, b) => b.turns - a.turns)[0]!) };
+  const shown = roundToSum(ids.map((id) => mean(logs.map((x) => x[id]))), gap, 0.1);
+  // One that reads as 0.0 explains nothing. The rest still add up.
+  const parts = ids.map((id, i): GapPart => ({ id, label: LABEL[id], turns: shown[i]! })).filter((p) => Math.abs(p.turns) > 0.05);
+  return { rows, you, rivals, means, raw: { pe: you.pe!, fair: fairTo(theirs), rivalGrowth: mean(theirs.map((r) => epsGrowth(r.state))) }, sector, fair, perPoint, rivalGrowth, gap, parts, story: gapStory(gap, parts), verdict: verdict(you.pe!, fair, [...parts].sort((a, b) => b.turns - a.turns)[0]) };
 }
 
 const turns = (x: number) => Math.abs(x).toFixed(1);
@@ -139,28 +185,32 @@ const WHY: Record<GapId, [up: string, down: string]> = {
   mix: ['the Street likes your mix of businesses and your targets', 'the Street likes your mix of businesses and your targets less'],
   credibility: ['the Street trusts your numbers more', 'the Street trusts your numbers less'],
   leverage: ['you carry less debt', 'you carry more debt'],
-  other: ['of the mood on the stock and what plants and interest leave for holders', 'of the mood on the stock and what plants and interest leave for holders'],
+  mood: ['the market is keener on your stock', 'the market has cooled on your stock'],
+  latest: ['your latest quarter and your R&D look better', 'your latest quarter and your R&D look weaker'],
+  owed: ['what you owe, and its interest, leaves your holders with more value for each $1 of EPS', 'what you owe, and its interest, leaves your holders with less value for each $1 of EPS'],
+  plants: ['worn-out plants take more out of your EPS, so the same price is more times earnings', 'worn-out plants take less out of your EPS, so the same price is fewer times earnings'],
+  tax: ['tax takes more out of your EPS', 'tax takes less out of your EPS'],
+  other: ['of your share count and small items', 'of your share count and small items'],
 };
 
 /** "You trade 2.4 turns above your rivals, mostly because the Street expects more growth from you (+1.9). Debt takes off 0.4." */
 function gapStory(gap: number, parts: GapPart[]): string {
   const side = gap >= 0 ? 1 : -1;
   const by = (dir: number) => parts.filter((p) => p.turns * dir > 0.05).sort((a, b) => dir * (b.turns - a.turns));
-  // Name what you can act on first: "everything else" leads only when nothing else points that way.
-  const lead = by(side).find((p) => p.id !== 'other') ?? by(side)[0];
-  const back = by(-side).find((p) => p.id !== 'other' && Math.abs(p.turns) >= 0.25);
+  const lead = by(side)[0];
+  const back = by(-side).find((p) => Math.abs(p.turns) >= 0.25);
   const signed = (p: GapPart) => `${p.turns > 0 ? '+' : '−'}${turns(p.turns)}`;
   const head = Math.abs(gap) < 0.25 ? 'Your P/E is about level with your rivals’.' : `Your P/E is ${turns(gap)} ${side > 0 ? 'above' : 'below'} your rivals’`;
   if (Math.abs(gap) < 0.25) {
     const [up, down] = [by(1)[0], by(-1)[0]];
     return up && down ? `${head} ${up.label} helps (${signed(up)}) and ${midSentence(down.label)} hurts (${signed(down)}).` : head;
   }
-  const why = lead ? `, ${lead.id !== 'other' && Math.abs(lead.turns) >= Math.abs(gap) / 2 ? 'mostly' : 'partly'} because ${WHY[lead.id][side > 0 ? 0 : 1]} (${signed(lead)})` : '';
+  const why = lead ? `, ${Math.abs(lead.turns) >= Math.abs(gap) / 2 ? 'mostly' : 'partly'} because ${WHY[lead.id][side > 0 ? 0 : 1]} (${signed(lead)})` : '';
   return `${head}${why}.${back ? ` ${back.label} pulls the other way (${signed(back)}).` : ''}`;
 }
 
-function verdict(pe: number, fair: number, top: GapPart): string {
-  const paying = top.turns < 0.25 ? 'something else' : { growth: 'something else', margin: 'your margins', returns: 'your returns', mix: 'your mix of businesses and your targets', credibility: 'trust', leverage: 'a safe balance sheet', other: 'the mood on the stock' }[top.id];
+function verdict(pe: number, fair: number, top?: GapPart): string {
+  const paying = !top || top.turns < 0.25 ? 'something else' : { growth: 'something else', margin: 'your margins', returns: 'your returns', mix: 'your mix of businesses and your targets', credibility: 'trust', leverage: 'a safe balance sheet', mood: 'the mood on the stock', latest: 'a strong latest quarter and your R&D', owed: 'how little you owe', plants: 'profit before the wear on your plants', tax: 'something else', other: 'something else' }[top.id];
   const off = pe / fair - 1;
   return Math.abs(off) < 0.06 ? 'You trade about where your growth says you should.' : off > 0 ? `You trade above what your growth alone would earn. Holders are paying for ${paying}, and that can go.` : 'You trade below what your growth would earn. Win back what holds you down and the stock has room to rise.';
 }

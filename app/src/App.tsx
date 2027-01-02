@@ -559,7 +559,7 @@ export function App() {
       };
       return (
         <div className="screen">
-          {view.tab === 'briefing' && <Briefing session={s} on={on} onOpenCareer={(part) => go({ kind: 'career', from, part })} onClose={closeTheQuarter} />}
+          {view.tab === 'briefing' && <Briefing session={s} on={on} onOpenCareer={(part) => go({ kind: 'career', from, part })} onClose={closeTheQuarter} onChange={update} />}
           {view.tab === 'decisions' && <DecisionsTab session={s} on={on} />}
           {view.tab === 'company' && <CompanyTab session={s} onOpenUnits={on.onOpenUnits} onOpenBridges={() => go({ kind: 'bridges' })} onOpenCosts={() => go({ kind: 'costs' })} onOpenChoices={() => go({ kind: 'choices', from: 'company' })} onOpenNumbers={() => go({ kind: 'numbers' })} onOpenDeck={(index) => go({ kind: 'pastDeck', index })} />}
           {view.tab === 'street' && <StreetTab session={s} />}

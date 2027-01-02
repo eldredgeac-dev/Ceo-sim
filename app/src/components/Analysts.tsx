@@ -1,6 +1,6 @@
 import { FIRMS, coverageView, firmOf, isUpgrade } from '../../../game/analysts';
 import type { Session } from '../../../game/session';
-import { dollars, pct } from '../../../game/format';
+import { dollars, pct, wholeDollars } from '../../../game/format';
 
 /** The eight firms that cover you: the average target against your price, and each one's rating and reason. */
 export function Analysts({ session: s }: { session: Session }) {
@@ -17,7 +17,7 @@ export function Analysts({ session: s }: { session: Session }) {
         <div className="target-head">
           <div>
             <span className="small muted">Average target</span>
-            <strong data-testid="average-target">${Math.round(v.target)}</strong>
+            <strong data-testid="average-target">{wholeDollars(v.target)}</strong>
           </div>
           <div>
             <span className="small muted">Your price</span>
@@ -28,7 +28,7 @@ export function Analysts({ session: s }: { session: Session }) {
             <strong className={v.upside >= 0 ? 'gain' : 'loss'}>{pct(Math.abs(v.upside))}</strong>
           </div>
         </div>
-        <div className="target-line" role="img" aria-label={`Targets run from $${Math.min(...targets)} to $${Math.max(...targets)}; the stock is at ${dollars(price)}`}>
+        <div className="target-line" role="img" aria-label={`Targets run from ${wholeDollars(Math.min(...targets))} to ${wholeDollars(Math.max(...targets))}; the stock is at ${dollars(price)}`}>
           {calls.map((c) => (
             <span key={c.id} className={`target-dot ${c.rating}`} style={{ left: at(c.target) }} />
           ))}
@@ -50,7 +50,7 @@ export function Analysts({ session: s }: { session: Session }) {
               <div className="analyst-head">
                 <span className="n">{f.firm}</span>
                 <span className={`call-chip ${c.rating}`}>{c.rating}</span>
-                <strong>${c.target}</strong>
+                <strong>{wholeDollars(c.target)}</strong>
               </div>
               <div className="small">{c.reason}</div>
               <div className="small muted">

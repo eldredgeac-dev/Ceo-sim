@@ -6,7 +6,7 @@
 import { clamp } from '../engine/metrics';
 import { cents, versus } from '../engine/street';
 import type { MacroRegime, PortfolioChange, QuarterRecord } from '../engine/types';
-import { dollars, pct } from './format';
+import { dollars, hair, pct } from './format';
 import { shortfall } from './industry';
 import type { RivalState } from './rivals';
 import { spreadBelow } from './odds';
@@ -194,8 +194,8 @@ export function setGuide(s: Session, pick: YearPick): Session {
 /** The result in a sentence. */
 export const guideResultText = (r: GuideResult): string =>
   r.hit < 0
-    ? `You guided the year at ${dollars(r.guide)} a share and earned ${dollars(r.actual)}: a miss${r.share < 0.95 ? `, though the rivals fell short too and the board forgives ${pct(1 - r.share)} of it` : ''}.`
-    : `You guided the year at ${dollars(r.guide)} a share and earned ${dollars(r.actual)}: ${r.hit ? 'a beat' : 'right on it'}.`;
+    ? `You guided the year at ${dollars(r.guide)} a share and earned ${dollars(r.actual)}: a miss${hair(r.actual, r.guide)}${r.share < 0.95 ? `, though the rivals fell short too and the board forgives ${pct(1 - r.share)} of it` : ''}.`
+    : `You guided the year at ${dollars(r.guide)} a share and earned ${dollars(r.actual)}: ${r.hit ? `a beat${hair(r.actual, r.guide)}` : 'right on it'}.`;
 
 /** What a guide move is called in your list of decisions. */
 export const guideMoveText = (pick: YearPick, eps: number): string => `Full-year guidance: ${pick === 'raise' ? 'raised to' : pick === 'cut' ? 'cut to' : pick === 'ambitious' ? 'ambitious at' : 'on plan at'} ${dollars(eps)}`;

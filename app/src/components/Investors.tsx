@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { averageNote, capRows, capText, capView, millionsDelta, ordinal, rankLine, ranking, type RankSpan } from '../../../game/investors';
+import { averageNote, capRows, capText, capView, millionsDelta, ordinal, rankLine, ranking, rankWhy, type RankSpan, type SpunPart } from '../../../game/investors';
 import { pctDelta, quarterShort } from '../../../game/format';
 import { rivalSpec } from '../../../game/rivals';
 import type { Session } from '../../../game/session';
@@ -7,6 +7,14 @@ import { StackedFall } from './StackedFall';
 import { Fold, Row } from './bits';
 
 const tone = (x: number) => (/[1-9]/.test(pctDelta(x)) ? (x > 0 ? 'gain' : 'loss') : 'muted');
+
+/** Beside a fall in market cap: how much of it is a business handed to your holders, and what the rest did. */
+const Spun = ({ x }: { x: SpunPart | null }) =>
+  x ? (
+    <span className="cap-spun" data-testid="cap-spun">
+      {pctDelta(x.spun).replace('%', '')} points spun off to your holders, <b className={tone(x.rest)}>{pctDelta(x.rest).replace('%', '')}</b> the rest
+    </span>
+  ) : null;
 
 /** Market cap with its change since last quarter and since you took over: a block beside the share price, or one line. */
 export function MarketCap({ session, block }: { session: Session; block?: boolean }) {
@@ -22,12 +30,14 @@ export function MarketCap({ session, block }: { session: Session; block?: boolea
           </b>{' '}
           {session.phase === 'results' ? 'this quarter' : 'last qtr'}
         </span>
+        {session.quarter > 1 ? <Spun x={v.quarterSpun} /> : null}
         <span>
           <b className={tone(v.tenure)} data-testid="cap-tenure">
             {pctDelta(v.tenure)}
           </b>{' '}
           since you took over
         </span>
+        <Spun x={v.tenureSpun} />
       </>
     );
   return block ? (
@@ -90,14 +100,15 @@ export function RankTable({ session: s }: { session: Session }) {
       </div>
       <p data-testid="rank-line">
         <strong>{rankLine(r)}</strong>
+        {rankWhy(r) ? <span className="rank-why muted small">{rankWhy(r)}</span> : null}
       </p>
       <table className="table rank-table">
         <thead>
           <tr>
             <th>Company</th>
             <th>{r.yearly ? 'Total return a year' : 'Total return'}</th>
-            <th>Market cap</th>
-            <th>{r.yearly ? 'Cap change, total' : 'Cap change'}</th>
+            <th>Size (market cap)</th>
+            <th>{r.yearly ? 'Size change, total' : 'Size change'}</th>
           </tr>
         </thead>
         <tbody>
@@ -155,7 +166,8 @@ export function RankNote({ session }: { session: Session }) {
   const r = useMemo(() => ranking(session), [session]);
   return (
     <p data-testid="rank-note">
-      <strong>{rankLine(r)}</strong> <span className="muted">since you took over</span>
+      <strong>{rankLine(r)}</strong> <span className="muted">since you took over.</span>
+      {rankWhy(r) ? <span className="rank-why muted small">{rankWhy(r)}</span> : null}
     </p>
   );
 }

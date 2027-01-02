@@ -1,4 +1,5 @@
 /** Display helpers. Engine money is in $ millions; prices and EPS are in dollars. */
+import { versus } from '../engine/street';
 
 /**
  * At a small company a few hundred thousand dollars is money, so amounts under $10M show a tenth: "$0.4M". A big one shows
@@ -13,6 +14,31 @@ export const showsTenths = (): boolean => tenths;
 export const moneyUnit = (): number => (tenths ? 0.1 : 1);
 /** An amount rounded as it is shown, with no negative zero. */
 export const nearest = (m: number): number => (tenths ? Math.round(m * 10) / 10 : Math.round(m)) + 0;
+
+/**
+ * Stock splits (splits.ts) change what one share is, and nothing else. Engine prices, EPS and share counts always count the
+ * shares as they were before any split; what is shown divides by this. `showFor` in size.ts sets it for the company on screen.
+ */
+let split = 1;
+export const setSplit = (n: number): void => {
+  split = n;
+};
+export const splitNow = (): number => split;
+/** The size of a cent as shown, in the engine's shares. */
+export const centUnit = (): number => 0.01 * split;
+/** A per-share amount rounded to the cent as it is shown, still in the engine's shares. */
+export const cent = (x: number): number => (Math.round((100 * x) / split) / 100) * split + 0;
+/** A per-share amount under this is too small to show. */
+export const halfCent = (): number => 0.005 * split;
+/** A count of shares (in millions), as shown: "0.4M", "500M", "1.2B". */
+export const shareCount = (m: number, digits = 1): string => (m * split >= 999.5 ? `${((m * split) / 1000).toFixed(2).replace(/\.?0+$/, '')}B` : `${(m * split).toFixed(digits)}M`);
+/** A price target, in whole dollars. */
+export const wholeDollars = (x: number): string => `$${Math.round(x / split).toLocaleString('en-US')}`;
+/** The size of a beat or a miss: "$0.02", or "less than a cent" when the two numbers read the same. */
+export const gapText = (x: number): string => (cent(x) ? dollars(Math.abs(x)) : 'less than a cent');
+
+/** After a split, a beat or a miss can be too small to see in the two numbers beside it: say so. */
+export const hair = (actual: number, bar: number): string => (versus(actual, bar) && dollars(actual) === dollars(bar) ? ' by less than a cent' : '');
 
 export function money(m: number): string {
   const a = Math.abs(m);
@@ -33,17 +59,20 @@ export const salary = (m: number): string => (Math.abs(m) >= 20 ? money(m) : `$$
 export const midSentence = (x: string) => x.replace(/\b[A-Z][a-z]+/g, (w) => w.toLowerCase());
 
 export function dollars(x: number): string {
-  return `${x < 0 ? '−' : ''}$${twoPlaces(x)}`;
+  return `${x / split <= -0.005 ? '−' : ''}$${twoPlaces(x)}`;
 }
+
+/** A per-share amount of another company, which has splits of its own. */
+export const dollarsAt = (x: number, its = 1): string => dollars((x / its) * split);
 
 /** 1051.8 as "1,051.80". */
 function twoPlaces(x: number): string {
-  return Math.abs(x).toFixed(2).replace(/\B(?=(\d{3})+\.)/g, ',');
+  return Math.abs(x / split).toFixed(2).replace(/\B(?=(\d{3})+\.)/g, ',');
 }
 
 /** Signed dollar change, e.g. +$0.06. */
 export function dollarsDelta(x: number): string {
-  if (Math.abs(x) < 0.005) return '$0.00';
+  if (Math.abs(x) < halfCent()) return '$0.00';
   return `${x > 0 ? '+' : '−'}$${twoPlaces(x)}`;
 }
 
@@ -138,6 +167,6 @@ export const sign = (x: number) => (x > 0 ? '+' : x < 0 ? '−' : '');
 
 /** +$0.06 / −$0.14, to the cent. */
 export const epsDelta = (x: number) => {
-  const c = Math.round(x * 100) / 100;
-  return `${sign(c)}$${Math.abs(c).toFixed(2)}`;
+  const c = cent(x);
+  return `${sign(c)}$${twoPlaces(c)}`;
 };

@@ -5,7 +5,7 @@ import { HALVES_COST, conglomerateNote, exitAdvice, spinCase, splitOf } from '..
 import { SALE_MOST } from '../../../game/authorization';
 import { marketCap } from '../../../game/allocation';
 import { spanText } from '../../../game/mna';
-import { debtMove, dollarsDelta, money, multiple, pct, pctDelta } from '../../../game/format';
+import { debtMove, dollars, dollarsDelta, halfCent, money, multiple, pct, pctDelta } from '../../../game/format';
 import { Row, Voice } from './bits';
 
 const tone = (x: number, eps = 0.0005) => (x >= eps ? 'gain' : x <= -eps ? 'loss' : '');
@@ -56,7 +56,7 @@ export function ExitPanel({ session, unitId, name, onExit }: { session: Session;
             </>
           ) : x.route === 'spin' ? (
             <>
-              <Row label="New stock for each of your shares">${t.each[0].toFixed(2)} to ${t.each[1].toFixed(2)}</Row>
+              <Row label="New stock for each of your shares">{dollars(t.each[0])} to {dollars(t.each[1])}</Row>
               <Row label="Debt that goes with it">{money(t.debt)}</Row>
               <Row label="Cost of splitting it off">{money(t.splitCost)} this quarter</Row>
             </>
@@ -96,7 +96,7 @@ export function ExitPanel({ session, unitId, name, onExit }: { session: Session;
           {read ? (
             <div className="exit-read" data-testid="exit-read">
               <Row label={x.route === 'spin' ? 'Your holders’ stake, both stocks' : 'Your stock on the news'}><span className={tone(read.holders)}>{pctDelta(read.holders)}</span></Row>
-              <Row label="EPS, next 4 quarters"><span className={tone(read.eps4, 0.005)}>{dollarsDelta(read.eps4)}</span> <span className="muted">({pctDelta(read.epsPct)})</span></Row>
+              <Row label="EPS, next 4 quarters"><span className={tone(read.eps4, halfCent())}>{dollarsDelta(read.eps4)}</span> <span className="muted">({pctDelta(read.epsPct)})</span></Row>
               <Row label="Net debt / EBITDA">{debtMove(read.leverage.before, read.leverage.after)}</Row>
             </div>
           ) : null}

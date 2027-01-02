@@ -39,7 +39,7 @@ import { NOTHING_USED, ON_PLAN, applyCapital, cashPath, cfoPlan, fit, isCapitalQ
 import { planNeeds, defaultPlan, newWorkforce, workforceQuarter, type AnnualPlan, type QuarterResult, type Workforce, type WorkforceStats } from './workforce';
 import { momentum, stockYear } from './stock';
 import { spunShare } from './spins';
-import { addMarkets, cmoBets, isBetQuarter, newMarkets, stepMarkets, withBets, withMarkets, MAX_BETS, type MarketBook, type MarketId, type MarketStep, openMix, splitMix } from './markets';
+import { addMarkets, betsText, closeBets, cmoBets, isBetQuarter, newMarkets, stepMarkets, withBets, withMarkets, MAX_BETS, type MarketBook, type MarketId, type MarketStep, openMix, splitMix } from './markets';
 import { applyStrategy, playStrategy, strategyNow, type StrategyBook, type StrategyId } from './strategy';
 import { WARNING, luckNow, silentTrouble, troubleKey } from './surprises';
 import { booked } from './margins';
@@ -326,6 +326,9 @@ export interface Session {
   goalsAgreed?: Goal[];
   /** Ratings and price targets (analysts.ts). */
   analysts?: Coverage;
+  /** Stock splits made here, and when you last turned one down (splits.ts). */
+  splits?: import('./splits').StockSplit[];
+  splitNo?: number;
   /** Quarters in this job (missing: a single five-year tenure). */
   length?: number;
   /** Your career across companies (career.ts), when this game is one. */
@@ -843,8 +846,14 @@ export function closeQuarter(s: Session, call?: CallLog, played?: Played): Sessi
     }),
   ];
 
+  // Nothing left to sell into a market you bet on: the bet ends with the unit that served it.
+  const market = closeBets(s.bets, (changed ?? []).filter((c) => c.kind === 'split').reduce((b, c) => splitMix(b, c.unitId, { id: c.into!, share: c.parts!.revenue }), openMix(resolved.markets.book, out.state)), out.state);
+  const over: Note[] = market.ended.length ? [{ kind: 'betOver', quarter: s.quarter + 1, text: `Your bet on ${betsText(market.ended)} is over: you no longer own a business that sells there.`, tone: 'neutral', fired: true, cause: { quarter: s.quarter, title: 'End markets', choice: 'Bet closed' } }] : [];
+
   const closed: Session = {
     ...kept,
+    bets: market.bets,
+    notes: [...s.notes, ...over],
     guide: said.guide,
     guideResults: judged ? [...s.guideResults, judged.result] : s.guideResults,
     day,
@@ -867,7 +876,7 @@ export function closeQuarter(s: Session, call?: CallLog, played?: Played): Sessi
     workforce: out.record.spinValue ? { ...people.wf, grants: people.wf.grants.map((g) => ({ ...g, strike: g.strike * spunShare(out.record), shares: g.shares / spunShare(out.record) })) } : people.wf,
     people: [...s.people, people.stats],
     book: openBook(book, out.state, s.quarter),
-    markets: (changed ?? []).filter((c) => c.kind === 'split').reduce((b, c) => splitMix(b, c.unitId, { id: c.into!, share: c.parts!.revenue }), openMix(resolved.markets.book, out.state)),
+    markets: market.markets,
     ...(resolved.strategy ? { strategy: resolved.strategy } : {}),
     team: develop(s, { ...closeTeam(s, s.cards), ...(who && !who.interim ? { hidden: [...(s.team.hidden ?? []), { id: who.id, name: who.name, quarter: s.quarter, out: silent!.fireAt }] } : {}), presidents: closePresidents(s, out.state, (id) => book[id]?.posture), bench: closeBench(s) }, out.state, rivals),
     teamOrders: emptyTeamOrders(),
