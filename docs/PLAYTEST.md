@@ -3,6 +3,13 @@
 Newest first. Alex's words stay as he said them; the fix list under them is Claude's reading.
 Tick an item when it's merged, with the PR number. Don't delete old entries.
 
+## 2027-01-02: Juggler and "Keeps their word"
+
+> Check whether the Juggler perk is too strong over 200 careers and fix it if so, and make "Keeps their word" harder to earn.
+
+- [x] Juggler: checked over 201 careers, +1.4 ±1.3 points against no perk. Not too strong, so it is unchanged.
+- [x] "Keeps their word" now takes few misses too, not only many beats.
+
 ## 2027-01-01: my CEO grows over a career (build 6)
 
 His words, unedited:

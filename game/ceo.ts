@@ -140,9 +140,9 @@ export function learnedNow(s: Session): { skill: SkillId; points: number; from: 
 /** How much of a deed is on your record by now: each fades with the years. */
 export const deedsOf = (f: Pick<CeoFile, 'log'>, deed: Deed, now: number): number => f.log.reduce((a, l) => a + (l.deed === deed ? (l.size ?? 1) * Math.pow(FADE, Math.max(0, now - l.at) / 4) : 0), 0);
 
-/** You are known for one of these only when it clearly beats the other. */
+/** You are known for one of these only when it clearly beats the other. A kept promise is the norm, so it takes 3.5 of them to outweigh a broken one. */
 const RIVALS: Partial<Record<Deed, Deed>> = { cost: 'growth', growth: 'cost', kept: 'broken', broken: 'kept', people: 'harsh', harsh: 'people' };
-const LEAD: Partial<Record<Deed, number>> = { cost: 1.15, growth: 1.15, kept: 2, broken: 0.6, people: 1.2, harsh: 0.8 };
+const LEAD: Partial<Record<Deed, number>> = { cost: 1.15, growth: 1.15, kept: 3.5, broken: 0.6, people: 1.2, harsh: 0.8 };
 
 /** The labels your record has earned by now. One you have is slower to lose than it was to earn. */
 export function labelsNow(f: Pick<CeoFile, 'log'>, had: LabelId[], now: number): LabelId[] {
