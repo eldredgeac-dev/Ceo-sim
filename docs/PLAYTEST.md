@@ -17,14 +17,14 @@ His words, unedited:
 > 7. Keep high confidence rare: in Year 4, careful play is still above 95 board confidence about a quarter of the time. Have a stronger reputation raise what the board expects.
 > 8. Old saves must work, starting with skills based on that career so far. Test full careers on each path and at each company size. Two tuning rounds at most.
 
-- [ ] Four skills that grow from what you do and follow you between jobs, each with its reasons
-- [ ] Perks: one of three, every couple of years, in a yearly step
-- [ ] Reputation labels, good and bad, that others react to
-- [ ] Four backgrounds
-- [ ] One page for all of it
-- [ ] No easier overall, and nothing that is always best
-- [ ] High confidence stays rare
-- [ ] Old saves start with skills from their career so far
+- [x] (#82) Four skills that grow from what you do and follow you between jobs, each with its reasons
+- [x] (#82) Perks: one of three, every couple of years, in a yearly step
+- [x] (#82) Reputation labels, good and bad, that others react to
+- [x] (#82) Four backgrounds
+- [x] (#82) One page for all of it
+- [x] (#82) No easier overall, and nothing that is always best. *The Juggler perk may be a little too good: +6.9 ±2.6 in the last run, level in the first.*
+- [x] (#82) High confidence stays rare
+- [x] (#82) Old saves start with skills from their career so far
 
 ## 2027-01-01: pay for promotions at small companies
 

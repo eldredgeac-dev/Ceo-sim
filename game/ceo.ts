@@ -96,13 +96,13 @@ export function skillEffect(id: SkillId, x: number): string {
   const even = { ops: 'Cost programs and trouble go as they would for anyone.', ir: 'The Street treats you like any other CEO.', growth: 'Growth programs go as they would for anyone.', people: 'People treat you like any other boss.' }[id];
   switch (id) {
     case 'ops':
-      return some(at(p.costRisk!)) ? `Cost programs fail ${share(at(p.costRisk!), 'more', 'less')} often and pay ${share(at(p.costPay!), 'more', 'less')}. Trouble hits ${share(at(p.trouble!), 'harder', 'softer')}.` : even;
+      return some(at(p.costPay!)) ? `Cost programs fail ${share(at(p.costRisk!), 'more', 'less')} often and pay ${share(at(p.costPay!), 'more', 'less')}. Trouble hits ${share(at(p.trouble!), 'harder', 'softer')}.` : even;
     case 'ir':
       return some(at(p.trustUp!)) ? `Good results win ${share(at(p.trustUp!), 'more', 'less')} credibility. Misses cost ${share(at(p.trustDown!), 'more', 'less')}.` : even;
     case 'growth':
-      return some(at(p.growthRisk!)) ? `Growth programs fail ${share(at(p.growthRisk!), 'more', 'less')} often and pay ${share(at(p.growthPay!), 'more', 'less')}. New ventures get ${x >= PAR ? 'better' : 'worse'} odds too.` : even;
+      return some(at(p.growthPay!)) ? `Growth programs fail ${share(at(p.growthRisk!), 'more', 'less')} often and pay ${share(at(p.growthPay!), 'more', 'less')}. New ventures get ${x >= PAR ? 'better' : 'worse'} odds too.` : even;
     case 'people':
-      return n(p.loyalty!) ? `Morale is ${n(p.morale!)} point${n(p.morale!) === 1 ? '' : 's'} ${x >= PAR ? 'higher' : 'lower'}, your leaders are ${x >= PAR ? 'more' : 'less'} loyal, and candidates are ${n(p.recruits!)} point${n(p.recruits!) === 1 ? '' : 's'} ${x >= PAR ? 'better' : 'worse'}.` : even;
+      return n(p.morale!) ? `Morale is ${n(p.morale!)} point${n(p.morale!) === 1 ? '' : 's'} ${x >= PAR ? 'higher' : 'lower'}, your leaders are ${x >= PAR ? 'more' : 'less'} loyal, and candidates are ${n(p.recruits!)} point${n(p.recruits!) === 1 ? '' : 's'} ${x >= PAR ? 'better' : 'worse'}.` : n(p.loyalty!) ? `Your leaders are a little ${x >= PAR ? 'more' : 'less'} loyal. Morale and candidates are what anyone would get.` : even;
   }
 }
 

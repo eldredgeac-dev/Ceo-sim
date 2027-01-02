@@ -227,7 +227,7 @@ export function CareerPage({ session, part: first = 'you', onBack }: { session: 
         </div>
       </header>
       {s.ceoFile ? (
-        <div className="page">
+        <div className="block">
           <div className="segmented career-parts" role="group" aria-label="What to show">
             {(['you', 'board'] as const).map((x) => (
               <button key={x} className="seg" aria-pressed={part === x} onClick={() => setPart(x)} data-testid={`part-${x}`}>

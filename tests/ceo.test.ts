@@ -4,7 +4,7 @@ import { deliberate, playOne } from '../bots/players';
 import { Rng } from '../engine/rng';
 import { goalDraft } from '../game/board';
 import { careerMoment, newCareer, stay, takeJob } from '../game/career';
-import { careerQuarter, deedsOf, labelsNow, learnedNow, levers, perkOffers, perkOpen, perkPicked, raisedBy, setPerk, type Lesson } from '../game/ceo';
+import { careerQuarter, deedsOf, labelsNow, learnedNow, levers, perkOffers, perkOpen, perkPicked, raisedBy, setPerk, skillEffect, type Lesson } from '../game/ceo';
 import { bandwidth, effectiveRisk, initiativeDef } from '../game/initiatives';
 import { market } from '../game/execs';
 import { presidentMarket } from '../game/presidents';
@@ -76,6 +76,10 @@ describe('you', () => {
     expect(auto.ceoFile!.log.some((l) => l.text.startsWith('Calls you made'))).toBe(false);
     const grown = (x: Session) => SKILL_IDS.reduce((a, id) => a + x.ceo!.skills[id] - start[id], 0);
     expect(grown(auto)).toBeLessThan(0.7 * grown(s));
+  });
+
+  it('never says a skill changes something by nothing', () => {
+    for (const id of SKILL_IDS) for (let x = 20; x <= 95; x++) expect(skillEffect(id, x), `${id} at ${x}`).not.toMatch(/\b0( points|%)/);
   });
 
   it('a replay plays every quarter with the skills and perks you had then', () => {
