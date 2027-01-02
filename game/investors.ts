@@ -221,15 +221,36 @@ export function ranking(s: Session, over: RankSpan = 'tenure'): Ranking {
 
 export const ordinal = (n: number): string => `${n}${n === 1 ? 'st' : n === 2 ? 'nd' : n === 3 ? 'rd' : 'th'}`;
 
-/** "2nd of 4 in total return, 3rd in market cap". */
+/** "2nd of 4 for what investors earned, 3rd of 4 for size". */
 export function rankLine(r: Ranking): string {
-  return r.me.retPlace === null ? `${ordinal(r.me.capPlace)} of ${r.of} in market cap` : `${ordinal(r.me.retPlace)} of ${r.of} in total return, ${ordinal(r.me.capPlace)} in market cap`;
+  const size = `${ordinal(r.me.capPlace)} of ${r.of} for size`;
+  return r.me.retPlace === null ? size : `${ordinal(r.me.retPlace)} of ${r.of} for what investors earned, ${size}`;
+}
+/** When the two places differ: what each one says, and which one you are judged on. */
+export function rankWhy(r: Ranking): string {
+  const { retPlace: ret, capPlace: cap } = r.me;
+  if (ret === null || ret === cap) return '';
+  return `Size is what the whole company is worth. Your investors earned ${ret === 1 ? 'the most' : ret === r.of ? 'the least' : ret > cap ? 'less than some smaller rivals’ did' : 'more than some bigger rivals’ did'}, and that is what you are judged on.`;
+}
+
+/** A change in market cap with a spin-off in it: what went to your holders, and the rest. As shown, they add up to the change. */
+export interface SpunPart {
+  spun: number;
+  rest: number;
+}
+function spunPart(s: Session, from: number): SpunPart | null {
+  const c = capChange(s, from);
+  if (!c.spun) return null;
+  const total = c.to / c.from - 1;
+  const [spun, rest] = roundToSum([c.spun / c.from, total - c.spun / c.from], Math.round(1000 * total) / 1000, 0.001) as [number, number];
+  return { spun, rest };
 }
 
 /** Market cap now, and how far it has come since last quarter and since you took over. */
-export function capView(s: Session): { now: string; quarter: number | null; tenure: number | null } {
+export function capView(s: Session): { now: string; quarter: number | null; tenure: number | null; quarterSpun: SpunPart | null; tenureSpun: SpunPart | null } {
   const now = capAt(s);
-  return { now: capText(now), quarter: s.quarter ? now / capAt(s, s.quarter - 1) - 1 : null, tenure: s.quarter ? now / capAt(s, 0) - 1 : null };
+  const last = s.quarter - 1;
+  return { now: capText(now), quarter: s.quarter ? now / capAt(s, last) - 1 : null, tenure: s.quarter ? now / capAt(s, 0) - 1 : null, quarterSpun: s.quarter ? spunPart(s, last) : null, tenureSpun: s.quarter ? spunPart(s, 0) : null };
 }
 
 // ------------------------------------------------------------------ games saved before this

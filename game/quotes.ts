@@ -12,7 +12,7 @@ import { cardRead, type CardRead, type ExecRead, type OptionRead } from './forec
 import { adviceFor } from './advice';
 import { ROLES, hashOf, type Role } from './execs';
 import { cardView, type CardView } from './cards';
-import { dollarsDelta, pct } from './format';
+import { dollarsDelta, halfCent, pct } from './format';
 import type { PersonId } from './people';
 import { CUSTOMER_STANCE } from './events4';
 import { COMPANY_STANCE } from './events5';
@@ -139,7 +139,7 @@ const DESK: Record<Role, Desk> = {
   cfo: {
     pick: (a) => `On my numbers, I’d ${a}.`,
     pass: (l) => `“${l}” is what I’d forecast on. Nothing else here pays back.`,
-    reason: (o) => (o.eps.mid >= 0.005 ? `I get about ${dollarsDelta(o.eps.mid)} of EPS over the next year.` : null),
+    reason: (o) => (o.eps.mid >= halfCent() ? `I get about ${dollarsDelta(o.eps.mid)} of EPS over the next year.` : null),
     close: 'It costs little, and I can still make the guide.',
   },
   coo: {

@@ -759,6 +759,8 @@ export interface CompanyState {
   /** A look ahead: skip the notes on why volume moved, which nothing in a forecast reads and no number depends on. Never saved. */
   plain?: true;
   config: CompanyConfig;
+  /** How many of today's shares one share from before its stock splits became (game/splits.ts). For display only: every number here counts the shares from before. */
+  split?: number;
   quarter: number; // number of quarters completed
   regime: MacroRegime;
   /** How long the phase has lasted and how deep a recession is (engine/macro.ts `Economy`). Missing in old saves. */

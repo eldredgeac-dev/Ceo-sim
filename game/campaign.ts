@@ -201,7 +201,7 @@ export function askOf(s: Session, style: Style): Ask | null {
   const cap = capOf(s);
   const cheap = worthOf(s) / s.state.street.price - 1;
   const v = valuationView(s);
-  const discount = v ? 1 - v.you.pe! / v.fair : 0;
+  const discount = v ? 1 - v.raw.pe / v.raw.fair : 0;
   const m = marginGap(s);
   if (style === 'buyback') {
     const spare = spareCashOf(s.state);
@@ -209,7 +209,7 @@ export function askOf(s: Session, style: Style): Ask | null {
     const full = Math.floor(Math.min(0.06 * cap, room + spare) / (25 * grain(s.state))) * 25 * grain(s.state);
     if (full < 50) return null;
     const merit = clamp(0.5 + 1.2 * discount + 2 * cheap - 0.2 * (leverage(s) - 1.2), 0.05, 0.95);
-    return { style, merit, full, part: r5(0.4 * full, 25), because: v ? `You trade at ${v.you.pe!.toFixed(1)} times earnings and owe ${Math.max(0, leverage(s)).toFixed(1)} times EBITDA. They say you can afford to buy stock while it is cheap.` : `You owe ${Math.max(0, leverage(s)).toFixed(1)} times EBITDA. They say you can afford it.` };
+    return { style, merit, full, part: r5(0.4 * full, 25), because: v?.means ? `You trade at ${v.you.pe!.toFixed(1)} times earnings and owe ${Math.max(0, leverage(s)).toFixed(1)} times EBITDA. They say you can afford to buy stock while it is cheap.` : `You owe ${Math.max(0, leverage(s)).toFixed(1)} times EBITDA. They say you can afford it.` };
   }
   if (style === 'cost') {
     const fat = heldUnits(s.state).reduce((a, u) => a + Math.max(0, u.sgaRatio - s.state.config.units.find((c) => c.id === u.id)!.sgaFloor) * 4 * u.quarterlyRevenue, 0);
@@ -346,7 +346,7 @@ export function openCampaign(s: Session): Campaign | null {
   const why = Object.fromEntries(STYLES.map((k) => [k, 3])) as Record<Style, number>;
   for (const w of x.reasons) if (w.points > 0) why[DRAWS[w.id]] += w.id === 'stock' ? 0.6 * w.points : w.points;
   const v = valuationView(s);
-  why.builder += clamp(40 * (1 - researchLevel(s)), 0, 12) + clamp(v ? 150 * (v.rivalGrowth - v.you.growth) : 0, 0, 12);
+  why.builder += clamp(40 * (1 - researchLevel(s)), 0, 12) + clamp(v ? 150 * (v.raw.rivalGrowth - v.you.growth) : 0, 0, 12);
   // A sale has to wait for the unit review, so that fight starts early enough to be over by then.
   if (![1, 2].includes(s.quarter % 4)) why.breakup = 0;
   const asks = STYLES.flatMap((k) => (why[k] > 0 ? [{ k, w: why[k], ask: askOf(s, k) }] : [])).flatMap((a) => (a.ask ? [{ ...a, w: a.w * (0.15 + a.ask.merit) }] : []));

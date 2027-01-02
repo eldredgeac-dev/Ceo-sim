@@ -50,6 +50,12 @@ function EachDollar({ v, onOpen }: { v: CostView; onOpen: (id: LineId) => void }
 const Change = ({ x, unit }: { x: number; unit: LineDetail['unit'] }) => <>{unit === 'eps' ? epsDelta(x) : milDelta(x)}</>;
 const Level = ({ x, unit }: { x: number; unit: LineDetail['unit'] }) => <>{unit === 'eps' ? dollars(x) : mil(x)}</>;
 
+/** Interest that comes in, counted up instead of as a cost below zero. */
+const turned = (l: CostLine): CostLine => {
+  const t = <T extends { dollars?: number; share: number }>(c: T): T => ({ ...c, ...(c.dollars !== undefined ? { dollars: 0 - c.dollars } : {}), share: 0 - c.share });
+  return { ...l, now: t(l.now), then: t(l.then), change: t(l.change) };
+};
+
 /** What is in a line, what moved it, and which choices reach it. */
 function Detail({ s, id, against, thenWords }: { s: Session; id: Exclude<Open, null>; against: Against; thenWords: string }) {
   const d = useMemo(() => lineDetail(s, id, against), [s, id, against]);
@@ -61,7 +67,7 @@ function Detail({ s, id, against, thenWords }: { s: Session; id: Exclude<Open, n
       <p>{d.meaning}</p>
       {d.debt ? (
         <>
-          <h3>What you pay interest on</h3>
+          <h3>{d.income ? 'What you earn, and what you pay' : 'What you pay interest on'}</h3>
           <table className="table debt" data-testid="interest-debt">
             <thead>
               <tr>
@@ -93,7 +99,7 @@ function Detail({ s, id, against, thenWords }: { s: Session; id: Exclude<Open, n
                 </tr>
               ) : null}
               <tr className="sum-row">
-                <td colSpan={3}>Interest on the statement</td>
+                <td colSpan={3}>{d.income ? 'Interest income on the statement' : 'Interest on the statement'}</td>
                 <td>{mil(d.total)}</td>
               </tr>
             </tbody>
@@ -229,7 +235,10 @@ export function Costs({ session, onBack }: { session: Session; onBack: () => voi
     if (!wide) requestAnimationFrame(() => list.current?.querySelector(`[data-line="${id}"]`)?.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }));
   };
   const detail = (id: Exclude<Open, null>) => <Detail s={s} id={id} against={against} thenWords={thenWords} />;
-  const line = (l: CostLine) => (
+  const line = (cost: CostLine) => {
+    const l = cost.income ? turned(cost) : cost;
+    const plus = cost.income && l.now.dollars > 0 ? '+' : '';
+    return (
     <div key={l.id} className={`line${l.result ? ' is-result' : ''}${here === l.id ? ' open' : ''}`} data-line={l.id}>
       <button className="line-row" aria-expanded={here === l.id} onClick={() => toggle(l.id)} data-testid={`line-${l.id}`}>
         <span className="line-name">
@@ -237,8 +246,8 @@ export function Costs({ session, onBack }: { session: Session; onBack: () => voi
           {Icon.chevron}
         </span>
         <span className="line-now">
-          <b>{mil(l.now.dollars)}</b>
-          <small>{pct(l.now.share, 1)}</small>
+          <b>{plus}{mil(l.now.dollars)}</b>
+          <small>{plus}{pct(l.now.share, 1)}</small>
         </span>
         <span className="line-then">
           {l.then.dollars !== undefined ? <b>{mil(l.then.dollars)}</b> : null}
@@ -251,7 +260,8 @@ export function Costs({ session, onBack }: { session: Session; onBack: () => voi
       </button>
       {!wide && here === l.id ? detail(l.id) : null}
     </div>
-  );
+    );
+  };
   const then = v.eps.then;
   const eps = v.growth?.find((r) => r.id === 'eps');
   const [change, reported] = then ? [Math.round(100 * (v.eps.adjusted - then.adjusted)) / 100, Math.round(100 * (v.eps.reported - then.reported)) / 100] : [0, 0];

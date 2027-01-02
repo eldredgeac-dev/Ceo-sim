@@ -8,7 +8,7 @@ import { castOf, storyOf } from '../../../game/origins';
 import { cameAlong, contractLine } from './Career';
 import { InitiativeProgress } from './Strategy';
 import { NEWS_LINES, briefingNews, type NewsLine } from '../../../game/news';
-import { dollars, money, pct, pctDelta, quarterLabel, quarterShort } from '../../../game/format';
+import { dollars, money, pct, pctDelta, quarterLabel, quarterShort, wholeDollars } from '../../../game/format';
 import { heldReturn } from '../../../game/spins';
 import { averageTarget } from '../../../game/analysts';
 import { guideNow } from '../../../game/yearguide';
@@ -17,6 +17,7 @@ import { BoardStrip } from '../components/BoardBits';
 import { buStats } from '../../../game/bu';
 import { rivalSpec } from '../../../game/rivals';
 import { MarketCap } from '../components/Investors';
+import { StockSplitPanel } from '../components/StockSplit';
 import { PriceChart } from '../components/PriceChart';
 import { Fold, WhenSaved } from '../components/bits';
 import { DecisionList, type Openers } from '../components/DecisionList';
@@ -81,7 +82,7 @@ function NewJob({ session: s, rivals }: { session: Session; rivals: string[] }) 
   );
 }
 
-export function Briefing({ session, on, onOpenCareer, onClose }: { session: Session; on: Openers; onOpenCareer: (part: 'you' | 'board') => void; onClose: () => void }) {
+export function Briefing({ session, on, onOpenCareer, onClose, onChange }: { session: Session; on: Openers; onOpenCareer: (part: 'you' | 'board') => void; onClose: () => void; onChange: (s: Session) => void }) {
   const s = session;
   const last = s.records[s.records.length - 1];
   const setup = useMemo(() => streetSetup(s.state, resolveCards(s).decisions), [s]);
@@ -144,6 +145,7 @@ export function Briefing({ session, on, onOpenCareer, onClose }: { session: Sess
       <div className="home-decisions">
         <PromiseStrip session={s} />
         <DecisionList session={s} on={on} />
+        <StockSplitPanel session={s} onChange={onChange} />
       <section className="decisions" aria-label="Strategic initiatives">
         <div className="section-head">
           <h2>Initiatives</h2>
@@ -201,7 +203,7 @@ export function Briefing({ session, on, onOpenCareer, onClose }: { session: Sess
         <div>
           <div className="stat-label">Price target</div>
           <div className="stat-value" data-testid="briefing-target">
-            {s.analysts ? `$${Math.round(averageTarget(s.analysts))}` : '—'}
+            {s.analysts ? wholeDollars(averageTarget(s.analysts)) : '—'}
           </div>
         </div>
       </section>

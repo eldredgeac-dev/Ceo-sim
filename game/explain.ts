@@ -1,4 +1,5 @@
 /** Turns a played quarter into the earnings-call numbers and the "What moved the stock" story. */
+import { peMeans } from './valuation';
 import { newsTitle } from './newsnames';
 import { PE_CAUSES, PE_FLOOR, splitPrice, type PeCause, type PeDetail } from '../engine/attribution';
 import type { EventKind, MacroRegime, QuarterRecord } from '../engine/types';
@@ -6,7 +7,7 @@ import { guideRead, versus } from '../engine/street';
 import { STREET, type OwnNews, type Session } from './session';
 import { ANALYSTS } from './people';
 import { roundToSum } from './bridges';
-import { dollars, grade, midSentence, money, pctDelta, points } from './format';
+import { dollars, gapText, grade, midSentence, money, pctDelta, points } from './format';
 import { rivalMean, type RivalState } from './rivals';
 import { nameIn } from './execs';
 
@@ -259,7 +260,7 @@ export function priceView(s: Session): PriceView {
     ...(sector ? { rivals: sector.ret, gap: Math.round((ret - sector.ret) / POINT) * POINT + 0 } : {}),
   };
   // With next to no earnings a P/E says nothing, so there is no split to show.
-  const noPe = x.epsAfter < PE_FLOOR || x.epsBefore < PE_FLOOR || !!r.spinValue;
+  const noPe = x.epsAfter < PE_FLOOR || x.epsBefore < PE_FLOOR || !peMeans(x.peBefore) || !peMeans(x.peAfter) || !!r.spinValue;
   // A spin-off takes a business out of both the price and EPS at once: there is no one P/E to go from.
   return { ...view, noPe, story: r.spinValue ? spinStory(view, r.spinValue) : noPe ? noPeStory(view) : priceStory(view) };
 }
@@ -294,15 +295,15 @@ const PE_WHY: Record<PeBar, [up: string, down: string]> = {
 const SAY_PTS = 0.005;
 
 /** The quarter's move when there was no P/E to speak of at one end of it. */
-export function noPeStory(v: Pick<PriceView, 'eps'>): string {
+export function noPeStory(v: Pick<PriceView, 'eps' | 'pe'>): string {
   const [a, b] = [dollars(v.eps.before), dollars(v.eps.after)];
-  const now = v.eps.after < PE_FLOOR;
-  return `The last four quarters came to ${b} a share${a === b ? ', the same as before' : `, ${v.eps.after > v.eps.before ? 'up' : 'down'} from ${a}`}. ${now ? 'With next to no earnings, there is no P/E' : 'A quarter ago there was too little profit for a P/E'}, so the move can’t be split between the two.`;
+  const now = v.eps.after < PE_FLOOR || !peMeans(v.pe.after);
+  return `The last four quarters came to ${b} a share${a === b ? ', the same as before' : `, ${v.eps.after > v.eps.before ? 'up' : 'down'} from ${a}`}. ${now ? 'With earnings this close to zero, the P/E isn’t meaningful' : 'A quarter ago earnings were too close to zero for a P/E to be meaningful'}, so the move can’t be split between the two.`;
 }
 
 /** The quarter of a spin-off. */
 const spinStory = (v: Pick<PriceView, 'eps' | 'pe'>, each: number): string =>
-  `${dollars(each)} a share left the price with the business you spun off, and went to your holders. What is left earned ${dollars(v.eps.after)} a share over the last four quarters${v.eps.after >= PE_FLOOR ? `, and trades at ${v.pe.after.toFixed(1)} times that` : ''}.`;
+  `${dollars(each)} a share left the price with the business you spun off, and went to your holders. What is left earned ${dollars(v.eps.after)} a share over the last four quarters${v.eps.after >= PE_FLOOR && peMeans(v.pe.after) ? `, and trades at ${v.pe.after.toFixed(1)} times that` : ''}.`;
 
 /** "Up 4.1%. EPS did +1.2 of that…; the P/E did +2.9…, because the whole sector rose (+2.0)." */
 export function priceStory(v: Pick<PriceView, 'ret' | 'eps' | 'pe' | 'peRows'>): string {
@@ -383,7 +384,7 @@ export function cfoMemo(s: Session): string {
         : r.surprise >= 0
           ? 'Keep the guide honest and this compounds.'
           : r.consensus - r.income.adjustedEps >= 0.005
-            ? `We missed the Street by ${dollars(r.consensus - r.income.adjustedEps)}. One more and they stop believing the guide.`
+            ? `We missed the Street by ${gapText(r.consensus - r.income.adjustedEps)}. One more and they stop believing the guide.`
             : 'A miss now and they stop believing the guide.';
   return `${cred}${guide} ${tail}`;
 }

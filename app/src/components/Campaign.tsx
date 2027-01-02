@@ -7,7 +7,7 @@ import type { CardView } from '../../../game/cards';
 import { exposure } from '../../../game/exposure';
 import { firstName } from '../../../game/execs';
 import type { CardRead } from '../../../game/forecasts';
-import { dollars, dollarsDelta, multiple, pct, pctDelta, quarterShort } from '../../../game/format';
+import { dollars, dollarsDelta, halfCent, multiple, pct, pctDelta, quarterShort } from '../../../game/format';
 import type { Quote } from '../../../game/quotes';
 import type { CardState, Session } from '../../../game/session';
 import { TeamPick, TeamViews } from './TeamViews';
@@ -149,7 +149,7 @@ export function CampaignDecision({ session: s, card, view: v, read, quotes, sele
         ))}
         {o && c.side === 'activist' ? (
           <>
-            {Math.abs(o.eps.mid) >= 0.005 ? (
+            {Math.abs(o.eps.mid) >= halfCent() ? (
               <Row label="EPS, next 4 quarters">
                 <span className={o.eps.lo > 0.004 ? 'gain' : o.eps.hi < -0.004 ? 'loss' : ''}>
                   {dollarsDelta(o.eps.lo)} to {dollarsDelta(o.eps.hi)}

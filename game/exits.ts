@@ -18,7 +18,7 @@ import { skillOf } from './forecasts';
 import { buStats, isReviewQuarter } from './bu';
 import { zeroShocks } from '../engine/macro';
 import { playQuarter } from '../engine/sim';
-import { money, pct } from './format';
+import { dollars, money, pct } from './format';
 import { unitTurns, type Span } from './mna';
 
 export type ExitRoute = 'sell' | 'spin' | 'ipo' | 'split';
@@ -291,7 +291,7 @@ export function applyExits(fx: Fx): void {
 export function exitText(name: string, x: ExitPlan, got?: { cash?: number; each?: number }): string {
   if (x.route === 'sell') return `${name} sold${got?.cash ? ` for ${money(got.cash)}` : ''}`;
   if (x.route === 'split') return `${name} split in two`;
-  if (x.route === 'spin') return `${name} spun off${got?.each ? ` at $${got.each.toFixed(2)} a share` : ''}`;
+  if (x.route === 'spin') return `${name} spun off${got?.each ? ` at ${dollars(got.each)} a share` : ''}`;
   return `${pct(IPO_SHARE)} of ${name} listed${got?.cash ? ` for ${money(got.cash)}` : ''}`;
 }
 

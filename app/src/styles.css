@@ -5866,3 +5866,33 @@ button.init-empty {
   padding-right: 0;
   width: auto;
 }
+
+/* ---- Stock split (StockSplit.tsx), and notes beside market cap and the two ranks */
+.panel.stock-split {
+  padding: 14px;
+  display: grid;
+  gap: 8px;
+}
+.stock-split > :is(h2, p) {
+  margin: 0;
+}
+.stock-split > h2 {
+  font-size: 17px;
+}
+.split-picks {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-top: 4px;
+}
+.split-picks .btn {
+  min-height: 46px;
+}
+.cap-spun {
+  flex-basis: 100%;
+  font-size: 13.5px;
+}
+.rank-why {
+  display: block;
+  margin-top: 4px;
+}

@@ -14,7 +14,7 @@ import { epsBridge } from '../engine/bridge';
 import { Rng } from '../engine/rng';
 import { industrialCompany as COMPANY } from '../data/industrial';
 import { ANALYSTS, type AnalystId } from './people';
-import { dollars, midSentence, money, pct, quarterTag } from './format';
+import { dollars, hair, midSentence, money, pct, quarterTag } from './format';
 import { initiativeTitle, programOf, quarterCost, type Initiative } from './initiatives';
 import { rivalMean, rivalSpec } from './rivals';
 import { unitRevenue, type PromiseKind, type SpinKind } from './promises';
@@ -333,7 +333,7 @@ const QUESTIONS: QuestionDef[] = [
     analysts: ['priya', 'elena'],
     priority: (c) => (c.r.surprise < 0 ? 5 : 0),
     build: (c, a) => ({
-      text: `“${dollars(c.r.income.adjustedEps)} against a Street at ${dollars(c.r.consensus)}. That’s a miss ${versus(c.r.income.adjustedEps, c.r.guidance) < 0 ? 'on your own guide' : 'against the Street'}. What changed inside the quarter, and why should we trust the next one?”`,
+      text: `“${dollars(c.r.income.adjustedEps)} against a Street at ${dollars(c.r.consensus)}. That’s a miss ${versus(c.r.income.adjustedEps, c.r.guidance) < 0 ? 'on your own guide' : 'against the Street'}${hair(c.r.income.adjustedEps, c.r.consensus)}. What changed inside the quarter, and why should we trust the next one?”`,
       answers: [
         candid(c, a, 'Own it: we planned the quarter badly', -0.006, 0.05),
         spin(c, a, 'Timing: orders slipped into next quarter', { kind: 'spinBeat', k: 1 }),

@@ -3,6 +3,7 @@
  * Between any two quarters, the change in EPS is the market and the economy, the company's own luck
  * and each of your choices. Shown values are rounded so that what you read also adds up.
  */
+import { cent, centUnit, dollars } from './format';
 import type { EpsBarId } from '../engine/bridge';
 import type { PeriodPoint, PortfolioChange } from '../engine/types';
 import { bridgeEnds, roundToSum, type Bridge, type BridgePeriod } from './bridges';
@@ -104,28 +105,26 @@ export interface ChoicesView extends Omit<Bridge, 'rows'> {
   story: string;
 }
 
-const usd = (x: number) => `$${Math.abs(x).toFixed(2)}`;
-const cents = (x: number) => Math.round(x * 100) / 100;
 
 /** "How your choices built EPS": adjusted EPS between the same two quarters as the growth bridges. */
 export function choicesView(s: Session, period: BridgePeriod): ChoicesView {
   const e = bridgeEnds(s, period);
   const to = s.records.length - 1;
   const from = period === 'quarter' ? to - 1 : period === 'year' ? to - 4 : -1;
-  const a = cents(e.from.adjustedEps);
-  const b = cents(e.to.adjustedEps);
-  const rows = choiceRows(changeParts(s, from, to), cents(b - a), 0.01);
-  const outside = cents(rows.filter((r) => notYou(r.kind)).reduce((x, r) => x + r.value, 0));
-  const you = cents(b - a - outside);
-  return { from: a, to: b, fromLabel: e.fromLabel, toLabel: e.toLabel, rows, you, outside, story: story(cents(b - a), you, outside, rows) };
+  const a = cent(e.from.adjustedEps);
+  const b = cent(e.to.adjustedEps);
+  const rows = choiceRows(changeParts(s, from, to), cent(b - a), centUnit());
+  const outside = cent(rows.filter((r) => notYou(r.kind)).reduce((x, r) => x + r.value, 0));
+  const you = cent(b - a - outside);
+  return { from: a, to: b, fromLabel: e.fromLabel, toLabel: e.toLabel, rows, you, outside, story: story(cent(b - a), you, outside, rows) };
 }
 
 function story(change: number, you: number, outside: number, rows: ChoiceRow[]): string {
-  const head = change === 0 ? 'EPS is flat.' : `EPS is ${change > 0 ? 'up' : 'down'} ${usd(change)}.`;
-  const mine = you === 0 ? 'Your choices netted to nothing' : `Your choices ${you > 0 ? 'added' : 'cost'} ${usd(you)}`;
-  const rest = outside === 0 ? 'the market and luck cancelled out' : `the market and luck ${outside > 0 ? 'added' : 'took'} ${usd(outside)}`;
+  const head = change === 0 ? 'EPS is flat.' : `EPS is ${change > 0 ? 'up' : 'down'} ${dollars(Math.abs(change))}.`;
+  const mine = you === 0 ? 'Your choices netted to nothing' : `Your choices ${you > 0 ? 'added' : 'cost'} ${dollars(Math.abs(you))}`;
+  const rest = outside === 0 ? 'the market and luck cancelled out' : `the market and luck ${outside > 0 ? 'added' : 'took'} ${dollars(Math.abs(outside))}`;
   const best = rows.filter((r) => r.kind === 'choice').sort((a, b) => Math.abs(b.value) - Math.abs(a.value))[0];
-  const top = best && best.value !== 0 ? ` Your biggest: ${best.label} (${best.value > 0 ? '+' : '−'}${usd(best.value)}).` : '';
+  const top = best && best.value !== 0 ? ` Your biggest: ${best.label} (${best.value > 0 ? '+' : '−'}${dollars(Math.abs(best.value))}).` : '';
   return `${head} ${mine}; ${rest}.${top}`;
 }
 

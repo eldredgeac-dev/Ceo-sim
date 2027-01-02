@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import type { Session } from '../../../game/session';
 import { tenureTsr } from '../../../game/session';
 import { chartData, priceTicks, type ChartPoint, type Measure, type Range } from '../../../game/chart';
-import { dollars, pctDelta } from '../../../game/format';
+import { dollars, pctDelta, splitNow } from '../../../game/format';
 import { capText } from '../../../game/investors';
 import { rivalMean, rivalSpec } from '../../../game/rivals';
 
@@ -35,7 +35,7 @@ const SCALE: Record<Measure, (x: number) => string> = {
   cap: (x) => capText(x).replace('.0B', 'B'),
 };
 const TAG: Record<Measure, (x: number) => string> = { price: (x) => x.toFixed(2), return: (x) => pctDelta(x, Math.abs(x) >= 0.995 ? 0 : 1), cap: capText };
-const SAID: Record<Measure, (x: number) => string> = { price: dollars, return: (x) => pctDelta(x), cap: capText };
+const SAID: Record<Measure, (x: number) => string> = { price: (x) => dollars(x * splitNow()), return: (x) => pctDelta(x), cap: capText };
 
 /** Keep labels in the gutter apart and inside it, moving each as little as it can. */
 function spread(ys: number[]): number[] {
@@ -53,7 +53,9 @@ export function PriceChart({ session, ticker }: { session: Session; ticker: stri
   const [measure, setMeasure] = useState<Measure>('price');
   const data = useMemo(() => chartData(session, range, measure), [session, range, measure]);
   const tsr = tenureTsr(session);
-  const ps = data.points;
+  // Prices in today's shares: past a stock split, the whole line moves with it.
+  const k = measure === 'price' ? splitNow() : 1;
+  const ps = k === 1 ? data.points : data.points.map((p) => ({ ...p, price: p.price / k, rivals: p.rivals / k }));
 
   let body: React.ReactNode;
   if (ps.length === 0) {

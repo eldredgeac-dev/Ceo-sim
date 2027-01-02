@@ -5,7 +5,7 @@ import { lengthOf } from '../../../game/session';
 import { stepAt, ATM_DISCOUNT, ON_PLAN, buyCase, buybackRecord, capitalSummary, cashGap, cashRead, checkText, flexLimit, flowsNow, isCapitalQuarter, restOf, sameCapital, stockValue, withFlex, yearView, type BuyCase, type CapitalCheck, type CapitalPlan, type CashRead, type FlexTo, type FlowBar, type YearView } from '../../../game/allocation';
 import { askBoard, authLeft, authText, likelyAnswer, planRoom } from '../../../game/authorization';
 import { AGENCY, agencyNote, capitalView, type AgencyNote } from '../../../game/capital';
-import { creditRating, dollars, dollarsDelta, money, moneyUnit, nearest, pct, quarterShort, quarterTag } from '../../../game/format';
+import { creditRating, dollars, dollarsDelta, halfCent, money, moneyUnit, nearest, pct, quarterShort, quarterTag, shareCount } from '../../../game/format';
 import { Icon } from './bits';
 
 /** Where the year's cash comes from and where it goes. Both sides share one scale and add up to the same. */
@@ -40,7 +40,7 @@ export function SourcesAndUses({ view }: { view: YearView }) {
 /** Your P/E against what your growth would earn: is the stock worth buying, or selling? */
 export function ValueLine({ session, brief = false }: { session: Session; brief?: boolean }) {
   const v = stockValue(session);
-  if (v.pe === null) return <p className="small">With next to no earnings there is no P/E to judge the stock by.</p>;
+  if (v.pe === null) return <p className="small">Earnings are too close to zero, yours or a rival’s, for a P/E to judge the stock by.</p>;
   const gap = pct(Math.abs(v.premium));
   const read = { cheap: `${gap} below fair. Buying back is a bargain; selling stock is not.`, fair: Math.abs(v.premium) < 0.01 ? 'about fair. Timing neither helps nor hurts.' : `${gap} ${v.premium < 0 ? 'below' : 'above'} fair, which is normal for a sound company.`, dear: `${gap} above fair. A good price to sell stock at, a poor one to buy it back.` }[v.read];
   return (
@@ -400,8 +400,8 @@ export function BuyCaseView({ session: s, view }: { session: Session; view?: Yea
       <ValueLine session={s} />
       {b ? (
         <div className="buy-case" data-testid="buy-case" data-read={b.read}>
-          {cell(`${money(b.spend)} retires`, `${b.shares.toFixed(1)}M (${pct(b.share, 1)})`)}
-          {cell('EPS over a year', dollarsDelta(b.eps), b.eps >= 0.005 ? 'gain' : b.eps <= -0.005 ? 'loss' : '')}
+          {cell(`${money(b.spend)} retires`, `${shareCount(b.shares)} (${pct(b.share, 1)})`)}
+          {cell('EPS over a year', dollarsDelta(b.eps), b.eps >= halfCent() ? 'gain' : b.eps <= -halfCent() ? 'loss' : '')}
           {cell('Debt afterward', b.leverage < -0.05 ? 'None, net of cash' : `${b.leverage.toFixed(1)}x EBITDA`)}
         </div>
       ) : null}

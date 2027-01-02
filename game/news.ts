@@ -277,7 +277,8 @@ export function briefingNews(s: Session): NewsLine[] {
   headlines(s).forEach((h, i) => push(h.tag === 'Economy' && turned ? 2 : 4 + 0.1 * i, h));
   for (const n of currentNotes(s).filter((x) => x.kind === 'luck')) push(1.2, { tag: 'Luck', text: n.text, tone: n.tone });
   for (const n of currentNotes(s).filter((x) => x.kind === 'turn')) push(0.8, { tag: 'Markets', text: n.text, tone: n.tone });
-  for (const n of currentNotes(s).filter((x) => x.kind !== 'luck' && x.kind !== 'turn' && x.kind !== 'grown' && !x.kind.startsWith('cust'))) push(0, { tag: 'Comes back', text: n.text, tone: n.tone, cause: `From ${quarterLabel(n.cause.quarter)}: ${n.cause.choice}` });
+  for (const n of currentNotes(s).filter((x) => x.kind !== 'luck' && x.kind !== 'turn' && x.kind !== 'grown' && x.kind !== 'betOver' && !x.kind.startsWith('cust'))) push(0, { tag: 'Comes back', text: n.text, tone: n.tone, cause: `From ${quarterLabel(n.cause.quarter)}: ${n.cause.choice}` });
+  for (const n of currentNotes(s).filter((x) => x.kind === 'betOver')) push(-0.2, { tag: 'Markets', text: n.text, tone: n.tone });
   for (const n of currentNotes(s).filter((x) => x.kind.startsWith('cust'))) push(0.1, { tag: 'Customer', text: n.text, tone: n.tone });
   // An activist or a bid: how it stands, or how it ended last quarter.
   const camp = s.cards.find((x) => x.camp);

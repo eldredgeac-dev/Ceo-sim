@@ -261,6 +261,15 @@ export const unitsIn = (s: Pick<Session, 'state' | 'markets'>, id: MarketId): { 
 
 export const isBetQuarter = (q: number) => q % 4 === 0;
 
+/** Once a unit has left: bets on markets that nothing you still own sells into. They end, and so does any push behind them. */
+export function closeBets(bets: MarketId[], markets: MarketBook, state: CompanyState): { bets: MarketId[]; markets: MarketBook; ended: MarketId[] } {
+  if (!state.units.some((u) => u.gone)) return { bets, markets, ended: [] };
+  const sold = new Set(MARKETS.map((m) => m.id).filter((id) => !unitsIn({ state, markets }, id).length));
+  const ended = bets.filter((id) => sold.has(id));
+  if (!ended.length && !ids(markets.tilt).some((id) => sold.has(id))) return { bets, markets, ended };
+  return { bets: bets.filter((id) => !sold.has(id)), markets: { ...markets, tilt: Object.fromEntries(Object.entries(markets.tilt).filter(([id]) => !sold.has(id as MarketId))) }, ended };
+}
+
 /** What a push would add to sales in a year at this growth, $M a year, once it is fully under way, as one of `n` bets. */
 export function betWorth(s: Pick<Session, 'state' | 'markets'>, id: MarketId, growth: number, n = MAX_BETS): number {
   const total = s.state.units.reduce((a, u) => a + (u.gone ? 0 : 4 * u.quarterlyRevenue), 0);

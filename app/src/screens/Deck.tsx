@@ -1,5 +1,5 @@
 import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { dollars, epsDelta, exactDelta, pct, ptsDelta, quarterLabel, setTenths } from '../../../game/format';
+import { dollars, epsDelta, exactDelta, pct, ptsDelta, quarterLabel, setSplit, setTenths } from '../../../game/format';
 import type {
   CashRow,
   CashSlide,
@@ -985,6 +985,7 @@ function livelySlides(d: DeckData, show: DeckShow, brand: Brand): Slide[] {
 /** A quarter's results as slides you swipe through. `past`: opened again later. */
 export function Deck({ data: d, onDone, past }: { data: DeckData; onDone: (skipped: boolean) => void; past?: boolean }) {
   setTenths(!!d.tenths);
+  setSplit(d.split ?? 1);
   const brand = brandOf(d.company);
   const [at, setAt] = useState(0);
   const track = useRef<HTMLDivElement>(null);

@@ -100,16 +100,16 @@ Everything else, worst first (not changed: each is a balance or design choice, o
 - [x] **The second company can sink with no way back.** One career took a job at a company whose stock then fell to $0.64, and the board's confidence still read 38. *Lenders now offer to swap debt for shares, and a collapsed stock costs more confidence.*
 - [x] **The year after a big sale looks weak on free cash flow.** The sale's tax is still in the scoreboard's and the board's free cash flow. The board moves its goal for it; the scoreboard only shows red. *The tax now stays with the sale everywhere.*
 - [x] **A poor, small company can promise silly targets.** Investor Day offers debt targets like "−4.5x or lower" when you have more cash than debt, at 5% odds. *Targets that mean nothing for your company are no longer offered.*
-- [ ] **"Everything else +7.2"** is the biggest line in the P/E comparison after a spin-off, with no reason given.
-- [ ] Bets on a market stay open after you sell the unit that served it ("$0M of your sales").
-- [ ] Market cap "since you took over" falls by the whole spin-off (−78%). The reason is one tap away, not beside it.
-- [ ] A new boss's first slides say "We bought" and "Your" about things done before they arrived.
-- [ ] "4th of 4 in total return, 2nd in market cap" and "P/E is 24.9 above your rivals'" when EPS is close to zero: true, but not useful.
-- [ ] A share price can pass $1,000, because the company never splits its stock.
-- [ ] Net interest reads "−$24M, down from −$23M" when it is money coming in.
-- [ ] "About 1 quarter to 0%" for a plan that is fading.
-- [ ] A cause worth less than $0.5M still shows, as "(−$0M)".
-- [ ] "Payback was due Y1 Q1" on a program that was already running when you arrived.
+- [x] **"Everything else +7.2"** is the biggest line in the P/E comparison after a spin-off, with no reason given. *The comparison now names the mood on the stock, net debt and its interest, plants, tax and the latest quarter. (#84)*
+- [x] Bets on a market stay open after you sell the unit that served it ("$0M of your sales"). *The bet ends with the unit, and the next briefing says so. (#84)*
+- [x] Market cap "since you took over" falls by the whole spin-off (−78%). The reason is one tap away, not beside it. *What went to holders and what you kept now stand beside each change. (#84)*
+- [x] A new boss's first slides say "We bought" and "Your" about things done before they arrived. *Credited to the last CEO, or the company. (#84)*
+- [x] "4th of 4 in total return, 2nd in market cap" and "P/E is 24.9 above your rivals'" when EPS is close to zero: true, but not useful. *It says the P/E isn't meaningful, and a line explains the two rankings. (#84)*
+- [x] A share price can pass $1,000, because the company never splits its stock. *The board offers a split from $300. (#84)*
+- [x] Net interest reads "−$24M, down from −$23M" when it is money coming in. *Now "Interest income: $24M, up from $23M". (#84)*
+- [x] "About 1 quarter to 0%" for a plan that is fading. *Now "what you have built fades away, in about 1 quarter". (#84)*
+- [x] A cause worth less than $0.5M still shows, as "(−$0M)". *Left out; totals still add up. (#84)*
+- [x] "Payback was due Y1 Q1" on a program that was already running when you arrived. *No date is shown for those. (#84)*
 
 ## 2026-12-31: the build queue (4A, 4B, 4C, 5)
 
@@ -410,7 +410,7 @@ Found by the fresh critic while checking these screens (there before, not Alex):
 - [ ] Correlation of careful play and autopilot returns: 0.6 or less. **Missed after two rounds: 0.73 to 0.78** (0.92 measured the same way before; 0.88 in the brief).
 - [x] Careful play beats the rivals by 2 to 4 points a year (2.4 to 2.9); autopilot loses, by 2.8 to 3.7, more than "slightly".
 - [x] The board weighs what your choices added. Careful play fired 2 to 3%, autopilot 10 to 18%.
-- [ ] Goals rise after good years: done. Confidence above 95 is rare: for autopilot (3 to 5%), **not for careful play (22 to 26% in Year 4)**.
+- [x] Goals rise after good years: done. Confidence above 95 is rare: for autopilot (3 to 5%), **not for careful play (22 to 26% in Year 4)**. *Fixed by build 6: careful play is over 95 in 7 to 9% of Year 4 quarters, against a limit of 25% (GAME_DESIGN.md §16).*
 - [x] A margin move of 2 points or more names its real cause in dollars.
 - [x] First names don't repeat on the starting team, and neither do last names.
 - [x] The rating news uses the company's real opening debt.

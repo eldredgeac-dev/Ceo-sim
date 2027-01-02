@@ -3,7 +3,7 @@ import type { Session } from '../../../game/session';
 import { LAUNCH_LABEL, ctoPick, launchCost, marketRead, openingSales, ownBlocked, ventureCase } from '../../../game/launch';
 import { homeUnit, ideaOf, readyVenture } from '../../../game/ventures';
 import { firstName, seat } from '../../../game/execs';
-import { epsDelta, money, pctDelta, quarterLabel, quarterTag } from '../../../game/format';
+import { epsDelta, halfCent, money, pctDelta, quarterLabel, quarterTag } from '../../../game/format';
 import { shortOf } from '../../../game/units';
 import type { LaunchHow } from '../../../game/initiatives';
 import { Icon, Row, Voice } from '../components/bits';
@@ -64,13 +64,13 @@ export function Launch({ session: s, onBack, onPick }: { session: Session; onBac
         <p>{about[how]}</p>
         <div className="panel" data-testid="launch-read">
           <Row label="EPS this year">
-            <span className={tone(c.firstYear, 0.005)}>{epsDelta(c.firstYear)}</span>
+            <span className={tone(c.firstYear, halfCent())}>{epsDelta(c.firstYear)}</span>
           </Row>
           <Row label={<span>EPS in your last year<span className="small muted block-note">{epsDelta(lo!.lastYear)} to {epsDelta(hi!.lastYear)} across {cmo}’s range</span></span>}>
-            <span className={tone(c.lastYear, 0.005)}>{epsDelta(c.lastYear)}</span>
+            <span className={tone(c.lastYear, halfCent())}>{epsDelta(c.lastYear)}</span>
           </Row>
           {how === 'license' ? null : <Row label={<span>Extra sales in your last year<span className="small muted block-note">{money(hoped)} if the market were as big as we hoped</span></span>}>{money(c.sales)}</Row>}
-          <Row label={<span>Earns back its launch losses<span className="small muted block-note">Not counting what development cost</span></span>}>{c.low > -0.005 ? 'Nothing to earn back' : c.payback !== null ? `By ${quarterTag(c.payback)}` : 'Not in your tenure'}</Row>
+          <Row label={<span>Earns back its launch losses<span className="small muted block-note">Not counting what development cost</span></span>}>{c.low > -halfCent() ? 'Nothing to earn back' : c.payback !== null ? `By ${quarterTag(c.payback)}` : 'Not in your tenure'}</Row>
           <Row label={<span>Your stock by the end<span className="small muted block-note">{pctDelta(lo!.worth, 0)} to {pctDelta(hi!.worth, 0)} across {cmo}’s range</span></span>}>
             <span className={tone(c.worth, 0.005)}>{pctDelta(c.worth, 0)}</span>
           </Row>

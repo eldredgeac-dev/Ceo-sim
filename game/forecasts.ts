@@ -734,8 +734,8 @@ export function quarterForecasts(s: Session, decisions: Decisions, actual: Metri
       mid,
       hi: mid + half,
       actual: a,
-      // Judged as shown: $0.54 is inside "$0.54 to $0.59".
-      hit: (a >= lo && a <= mid + half) || [lo, mid + half].some((x) => metricText(m.metric, x) === metricText(m.metric, a)),
+      // Judged as shown: $0.54 is inside "$0.54 to $0.59". A stock split doesn't change who was right.
+      hit: (a >= lo && a <= mid + half) || [lo, mid + half].some((x) => (m.metric === 'eps' ? Math.round(100 * x) === Math.round(100 * a) : metricText(m.metric, x) === metricText(m.metric, a))),
       error: m.relative ? Math.abs(a - mid) / Math.max(1e-9, Math.abs(a)) : Math.abs(a - mid),
     };
   });

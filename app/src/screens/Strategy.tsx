@@ -25,7 +25,7 @@ import {
   type Initiative,
   type Orders,
 } from '../../../game/initiatives';
-import { epsDelta, midSentence, money, pct, quarterTag } from '../../../game/format';
+import { epsDelta, halfCent, midSentence, money, pct, quarterTag } from '../../../game/format';
 import { programRead } from '../../../game/forecasts';
 import { programCase, programToDate, type ProgramCase } from '../../../game/payback';
 import { ROLE_INFO, firstName } from '../../../game/execs';
@@ -80,7 +80,7 @@ function ToDate({ s, id, over }: { s: Session; id: string; over: boolean }) {
   if (!p) return null;
   return (
     <div className="small" data-testid="program-to-date">
-      <strong className={p.eps > 0.005 ? 'gain' : p.eps < -0.005 ? 'loss' : 'muted'}>{epsDelta(p.eps)} EPS so far</strong>
+      <strong className={p.eps > halfCent() ? 'gain' : p.eps < -halfCent() ? 'loss' : 'muted'}>{epsDelta(p.eps)} EPS so far</strong>
       {p.paidBack !== null ? `, paid back in ${quarterTag(p.paidBack)}` : over ? '' : ', not paid back yet'}
     </div>
   );
@@ -100,7 +100,7 @@ function Case({ c, who }: { c: ProgramCase; who: string }) {
 
 /** The first line under a program's name in the menu: what it should earn, and when it has paid for itself. */
 function Payoff({ c }: { c: ProgramCase }) {
-  const tone = c.total > 0.005 ? 'gain' : c.total < -0.005 ? 'loss' : 'muted';
+  const tone = c.total > halfCent() ? 'gain' : c.total < -halfCent() ? 'loss' : 'muted';
   return (
     <div className="payoff" data-testid="program-payoff">
       <strong className={tone}>{epsDelta(c.total)} EPS</strong>

@@ -143,6 +143,8 @@ game/     the playable session on top of the engine (no DOM)
   tradeoff.ts      a choice's main trade-off in one line, for the decision card
   fx.ts            what a choice does: engine extras, rival effects, scheduled consequences
   investors.ts     market cap and why it changed, total return in parts, and the ranking against the rivals; every screen reads these
+  splits.ts        stock splits: when the board offers one, and putting saved text and slides in the new shares
+  whose.ts         whether a deal, bet or strategy in a comparison was yours or the last CEO's
   chart.ts         daily price path that lands on each quarter-end price, and total return and market cap along it
   explain.ts       earnings-call numbers, move labels and the one-line story
 app/      React + TypeScript + Vite PWA (phone-first)

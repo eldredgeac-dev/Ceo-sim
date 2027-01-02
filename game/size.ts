@@ -3,7 +3,7 @@
  * everything: fewer things to decide, bank loans only, a thin team, three analysts and one customer it can't afford to lose.
  * Growing past each step opens something for good. A large company has it all from day one, and so has every game saved before this.
  */
-import { setTenths } from './format';
+import { setSplit, setTenths } from './format';
 import type { CompanyState } from '../engine/types';
 import type { Session } from './session';
 
@@ -57,8 +57,11 @@ export function grain(state: CompanyState): number {
   return x < 1500 ? 0.1 : x < 4000 ? 0.4 : 1;
 }
 
-/** From here on, amounts read the way this company's do: to a tenth of a million, unless it is a large one. */
-export const showFor = (state: CompanyState): void => setTenths(grain(state) < 1);
+/** From here on, amounts read the way this company's do: to a tenth of a million, unless it is a large one, and in its shares as split. */
+export const showFor = (state: CompanyState): void => {
+  setTenths(grain(state) < 1);
+  setSplit(state.split ?? 1);
+};
 
 /** An amount to the nearest $5M, or to less at a smaller company: never nothing, unless you say so. */
 export function coarse(x: number, state: CompanyState, never0 = true): number {
