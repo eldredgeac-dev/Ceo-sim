@@ -26,7 +26,7 @@ export const AGAINST: { id: Against; label: string }[] = [
   { id: 'rivals', label: 'vs rivals' },
 ];
 
-export type LineId = 'sales' | 'cogs' | 'gross' | 'sga' | 'rd' | 'depreciation' | 'operating' | 'special' | 'interest' | 'tax' | 'minority' | 'profit';
+export type LineId = 'sales' | 'cogs' | 'gross' | 'sga' | 'rd' | 'depreciation' | 'operating' | 'special' | 'gain' | 'interest' | 'tax' | 'minority' | 'profit';
 /** Lines that are a result, not a cost: more is better. */
 const RESULTS: LineId[] = ['sales', 'gross', 'operating', 'profit'];
 const LABEL: Record<LineId, string> = {
@@ -38,6 +38,7 @@ const LABEL: Record<LineId, string> = {
   depreciation: 'Depreciation',
   operating: 'Operating profit',
   special: 'Special items',
+  gain: 'Gain on a sale',
   interest: 'Interest',
   tax: 'Taxes',
   minority: 'Outside owners’ share',
@@ -53,6 +54,7 @@ export const MEANING: Record<LineId, string> = {
   depreciation: 'Plants and machines wearing out. No cash goes out.',
   operating: 'What the business itself earns, before special items, interest and tax. The slides call its share of sales the adjusted operating margin.',
   special: 'Costs outside the normal business. The Street leaves them out of adjusted EPS.',
+  gain: 'What a business you sold brought in above its value on the books, after tax. It happens once, so adjusted EPS leaves it out.',
   interest: 'What your debt costs, less what your cash earns.',
   tax: 'Taxes on the profit that is left.',
   minority: 'The part of a listed group’s profit that belongs to its outside shareholders.',
@@ -68,6 +70,7 @@ export const LEVERS: Record<LineId, string> = {
   depreciation: 'Capital spending. More plant means more of this for years, and less means it shrinks slowly.',
   operating: 'Every line above it.',
   special: 'Restructuring, deals, exits, and how you settle claims.',
+  gain: 'Selling a business for more than its value on the books.',
   interest: 'Borrowing or repaying, bonds or bank loans when debt comes due, and keeping your credit rating. Buybacks and deals paid with debt raise it.',
   tax: 'Mostly not yours to move. It follows profit, and the rate wobbles a little each quarter.',
   minority: 'Listing part of a group, or buying it back.',
@@ -78,13 +81,14 @@ export const LEVERS: Record<LineId, string> = {
 type Lines = Record<LineId, number>;
 function linesOf(p: PeriodPoint): Lines {
   const operating = operatingProfit(p);
-  // The gain on a sold business is after its own tax.
-  const special = p.charges + p.impairment + (p.amortization ?? 0) - (p.gain ?? 0);
+  const special = p.charges + p.impairment + (p.amortization ?? 0);
+  // What a sold business made over its books, after its own tax: signed like the costs, so a gain is below zero.
+  const gain = 0 - (p.gain ?? 0);
   const tax = taxable(p) * p.taxRate;
   const minority = (p.minority ?? 0) * (1 - p.taxRate);
   return {
     sales: p.revenue, cogs: p.cogs, gross: grossProfit(p), sga: p.sga + p.oneOffOpex, rd: p.rd, depreciation: p.depreciation, operating,
-    special, interest: p.interest, tax, minority, profit: operating - special - p.interest - tax - minority,
+    special, gain, interest: p.interest, tax, minority, profit: operating - special - gain - p.interest - tax - minority,
   };
 }
 /** What the usual tax rate applies to: write-offs of goodwill don't count, and a gain is taxed on its own. */
@@ -94,10 +98,10 @@ const taxable = (p: PeriodPoint) => operatingProfit(p) - p.charges - (p.amortiza
 function rounded(x: Lines, unit: number): Lines {
   const r = (v: number) => Math.round(v / unit);
   const n = { ...x };
-  for (const k of ['sales', 'gross', 'sga', 'rd', 'operating', 'special', 'interest', 'minority', 'profit'] as const) n[k] = r(x[k]);
+  for (const k of ['sales', 'gross', 'sga', 'rd', 'operating', 'special', 'gain', 'interest', 'minority', 'profit'] as const) n[k] = r(x[k]);
   n.cogs = n.sales - n.gross;
   n.depreciation = n.gross - n.sga - n.rd - n.operating;
-  n.tax = n.operating - n.special - n.interest - n.minority - n.profit;
+  n.tax = n.operating - n.special - n.gain - n.interest - n.minority - n.profit;
   for (const k of Object.keys(n) as LineId[]) n[k] = unit < 1 ? Math.round(n[k] * unit * 1e6) / 1e6 + 0 : n[k] * unit + 0;
   return n;
 }
@@ -120,7 +124,7 @@ export interface CostLine {
   /** Against the other quarter in $M and points, or against the rivals in points only. */
   change: Cell;
   tone: Tone;
-  /** Interest when more comes in than goes out: read it as income, with its sign turned round. */
+  /** A gain on a sale, or interest when more comes in than goes out: read it as income, with its sign turned round. */
   income?: boolean;
 }
 
@@ -173,12 +177,13 @@ export function costView(s: Session, against: Against): CostView | null {
   const then = other && rounded(linesOf(other), moneyUnit());
   const thenShare = other ? rounded(shares(linesOf(other)), 0.001) : rounded(Object.fromEntries((Object.keys(LABEL) as LineId[]).map((k) => [k, rivals.length ? mean(rivals.map((r) => r[k])) : 0])) as Lines, 0.001);
   const lines = (Object.keys(LABEL) as LineId[])
-    .filter((id) => !['special', 'minority'].includes(id) || now[id] !== 0 || (then ? then[id] !== 0 : Math.abs(thenShare[id]) >= 0.0005))
+    .filter((id) => !['special', 'gain', 'minority'].includes(id) || now[id] !== 0 || (then ? then[id] !== 0 : Math.abs(thenShare[id]) >= 0.0005))
     .map((id): CostLine => {
       const share = tenth(nowShare[id] - thenShare[id]);
       const dollars = then ? nearest(now[id] - then[id]) : undefined;
+      const gained = (now[id] || thenShare[id]) <= 0;
       return {
-        id, label: id === 'interest' && earnsInterest(now[id]) ? 'Interest income' : LABEL[id], result: RESULTS.includes(id), ...(id === 'interest' && earnsInterest(now[id]) ? { income: true } : {}),
+        id, label: id === 'interest' && earnsInterest(now[id]) ? 'Interest income' : id === 'gain' && !gained ? 'Loss on a sale' : LABEL[id], result: RESULTS.includes(id), ...((id === 'interest' && earnsInterest(now[id])) || (id === 'gain' && gained) ? { income: true } : {}),
         now: { dollars: now[id], share: nowShare[id] },
         then: { ...(then ? { dollars: then[id] } : {}), share: thenShare[id] },
         change: { ...(dollars !== undefined ? { dollars } : {}), share },
@@ -206,7 +211,7 @@ export function costView(s: Session, against: Against): CostView | null {
     eps: { reported: cent(me.eps), adjusted: cent(me.adjustedEps), ...(other ? { then: { reported: cent(other.eps), adjusted: cent(other.adjustedEps) } } : {}) },
     ...(peers.length ? { growth: peers } : {}),
     dollar,
-    ...(me.gain ? { apart: `Not counted here: the ${money(Math.abs(me.gain))} ${me.gain > 0 ? 'you made' : 'you lost'} on the business you sold, after tax. It is in the special items and the profit below.` } : {}),
+    ...(me.gain ? { apart: `Not counted here: the ${money(Math.abs(me.gain))} ${me.gain > 0 ? 'you made' : 'you lost'} on the business you sold, after tax. It has its own line below and is part of the profit.` } : {}),
     headline: kept > 0 ? `You kept ${kept}¢ of every $1 of sales` : kept < 0 ? `You lost ${-kept}¢ on every $1 of sales` : 'You broke even',
     story: story(told, against, against === 'quarter' ? 'last quarter' : 'a year ago'),
   };
@@ -223,7 +228,7 @@ export function costColumns(s: Session, n = 5): { q: number; shares: Record<'cog
 
 /** What changed most as a share of sales, for the worse and for the better. */
 function story(lines: CostLine[], against: Against, when: string): string {
-  const costs = lines.filter((l) => !l.result && l.id !== 'tax' && Math.abs(l.change.share) >= 0.0015).sort((a, b) => Math.abs(b.change.share) - Math.abs(a.change.share));
+  const costs = lines.filter((l) => !l.result && l.id !== 'tax' && l.id !== 'gain' && Math.abs(l.change.share) >= 0.0015).sort((a, b) => Math.abs(b.change.share) - Math.abs(a.change.share));
   const profit = lines.find((l) => l.id === 'profit')!.change.share;
   const by = (x: number) => ptsDelta(Math.abs(x)).slice(1);
   const share = (x: number) => `${x < 0 ? 'lose' : 'keep'} ${pct(Math.abs(x), 1)}`;
@@ -285,7 +290,7 @@ export interface LineDetail {
   lever: string;
   debt?: { rows: DebtRow[]; earned: Piece | null; next: string };
   rivals: { name: string; dollars: number; share: number }[];
-  /** Interest that comes in: every number here counts income up and cost down. */
+  /** Interest that comes in, or a gain on a sale: every number here counts income up and cost down. */
   income?: boolean;
   note?: string;
 }
@@ -312,7 +317,7 @@ function rawAt(s: Session, q: number): Raw {
   const c = i.dealCharges ?? {};
   const [deal, integration, exit] = [c.deal ?? 0, c.integration ?? 0, c.exit ?? 0];
   const picked = s.history.slice(0, q + 1).filter((h) => h.strategy).at(-1)?.strategy;
-  return { p: r.point, d: i.detail, focus: !!picked && picked !== 'mixed', sbc: i.sbc ?? 0, special: { restructuring: i.restructuring, deal, integration, exit, legal: i.specialCharges - deal - integration - exit, impairment: i.impairment, amortization: i.amortization ?? 0, gain: -(r.point.gain ?? 0) } };
+  return { p: r.point, d: i.detail, focus: !!picked && picked !== 'mixed', sbc: i.sbc ?? 0, special: { restructuring: i.restructuring, deal, integration, exit, legal: i.specialCharges - deal - integration - exit, impairment: i.impairment, amortization: i.amortization ?? 0 } };
 }
 
 const ownSga = (u: PeriodPoint['units'][number]) => (u.gross ?? 0) - (u.rd ?? 0) - u.ebitda;
@@ -354,7 +359,7 @@ function piecesOf(id: LineId, r: Raw): { key: string; label: string; value: numb
     case 'depreciation':
       return by((u) => u.ebitda - u.ebit);
     case 'special':
-      return r.special ? (Object.entries(r.special) as [SpecialId, number][]).map(([k, value]) => ({ key: k, label: k === 'gain' ? `${SPECIAL.gain[0]}, after tax` : SPECIAL[k][0], value, note: k === 'gain' ? 'What a business sold for above its value on the books. It cuts this line.' : SPECIAL[k][1] })) : whole;
+      return r.special ? (Object.entries(r.special) as [SpecialId, number][]).map(([k, value]) => ({ key: k, label: SPECIAL[k][0], value, note: SPECIAL[k][1] })) : whole;
     case 'interest': {
       const b = d?.interest;
       if (!b) return whole;
@@ -381,7 +386,7 @@ function piecesOf(id: LineId, r: Raw): { key: string; label: string; value: numb
 const FROM: Partial<Record<LineId, [start: LineId, less: LineId[]]>> = {
   gross: ['sales', ['cogs']],
   operating: ['gross', ['sga', 'rd', 'depreciation']],
-  profit: ['operating', ['special', 'interest', 'tax', 'minority']],
+  profit: ['operating', ['special', 'gain', 'interest', 'tax', 'minority']],
 };
 
 /** Causes of a change in a line, unrounded. Whatever they leave out is added as "Everything else". */
@@ -479,6 +484,8 @@ function movesOf(s: Session, id: LineId, a: Raw, b: Raw, against: 'quarter' | 'y
       if (!a.special || !b.special) return [{ label: 'Special items', value: y.special - x.special }];
       return (Object.keys(b.special) as SpecialId[]).map((k) => ({ label: SPECIAL[k][0], value: (b.special![k] ?? 0) - (a.special![k] ?? 0) }));
     }
+    case 'gain':
+      return [{ label: y.gain < x.gain ? 'What you sold' : 'A sale that was in the other quarter', value: y.gain - x.gain }];
     case 'minority':
       return [{ label: 'The listed group’s profit', value: y.minority - x.minority }];
     default:
@@ -630,12 +637,12 @@ export function lineDetail(s: Session, id: LineId | 'eps', against: Against): Li
   return line.income ? asIncome(detail) : detail;
 }
 
-/** The interest line when more comes in than goes out: what came in counts up, and what the debt cost counts down. */
+/** A line where more comes in than goes out: what came in counts up, and what it cost counts down. */
 function asIncome(d: LineDetail): LineDetail {
   const turn = (x: number) => 0 - x;
   const piece = (p: Piece): Piece => ({ ...p, value: turn(p.value), ...(p.change !== undefined ? { change: turn(p.change) } : {}) });
   return {
-    ...d, income: true, meaning: 'What your cash earned, less what your debt cost. More came in than went out.',
+    ...d, income: true, ...(d.id === 'interest' ? { meaning: 'What your cash earned, less what your debt cost. More came in than went out.' } : {}),
     inside: d.inside.map(piece), moved: d.moved.map(piece), total: turn(d.total), change: turn(d.change),
     choices: d.choices.map((c) => ({ ...c, value: turn(c.value) })), together: turn(d.together),
     rivals: d.rivals.map((r) => ({ ...r, dollars: turn(r.dollars), share: turn(r.share) })),

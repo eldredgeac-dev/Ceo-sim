@@ -52,7 +52,7 @@ export function Offer({ session: s, onAccept, onAnother, onBack, onSize, onWho }
     ['Sales', money(units.reduce((a, u) => a + u.revenue, 0))],
     ['Op. margin', cast.margin],
     ['Debt / EBITDA', debt > 0.05 ? multiple(debt) : 'None'],
-    ['Price / earnings', peMeans(peOf(s.state)) ? multiple(peOf(s.state)!) : 'Not meaningful'],
+    ['Price / earnings', peMeans(s.state) ? multiple(peOf(s.state)!) : 'Not meaningful'],
     ['Morale', `${cast.morale} of 100`],
     ['Your leaders', `${cast.leaders} of 100`],
   ];

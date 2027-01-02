@@ -47,7 +47,7 @@ export function PeBars({ v }: { v: ValuationView }) {
 /** Your P/E against the rivals' and what your growth would earn. Why you trade where you do is on tap. */
 export function Valuation({ session }: { session: Session }) {
   const v = useMemo(() => valuationView(session), [session]);
-  if (!v || !peMeans(v.raw.pe)) return <p className="small muted" data-testid="val-none">{noPeText(session.state)}</p>;
+  if (!v || !peMeans(session.state)) return <p className="small muted" data-testid="val-none">{noPeText(session.state)}</p>;
   if (!v.means) return <p className="small muted" data-testid="val-none">You trade at {times(v.raw.pe)} earnings. There is nothing to compare it with: your rivals’ profits are too close to zero for a P/E to mean anything.</p>;
   return (
     <section className="moved flush valuation" aria-label="Your P/E" data-testid="valuation">

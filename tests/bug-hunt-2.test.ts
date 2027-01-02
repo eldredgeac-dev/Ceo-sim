@@ -16,7 +16,7 @@ import { NEWS_LINES, briefingNews } from '../game/news';
 import type { RecapItem } from '../game/recap';
 import { planLine } from '../game/results';
 import { closeQuarter, newSession, setPosture, startNextQuarter, type Session } from '../game/session';
-import { PE_TOP, peMeans, peOf, valuationView } from '../game/valuation';
+import { THIN, earnsEnough, peMeans, peOf, valuationView } from '../game/valuation';
 import { volumeCauses } from '../game/volume';
 import { whoseDeals } from '../game/whose';
 
@@ -73,17 +73,30 @@ describe('the P/E comparison', () => {
       return { ...s, state: { ...s.state, trailing: s.state.trailing.map((t) => ({ ...t, adjEps: t.adjEps * k, ...(t.pf ? { pf: { ...t.pf, eps: t.pf.eps * k } } : {}) })) } };
     };
     const low = thin(before, 0.3);
-    expect(peOf(low.state)).toBeGreaterThan(PE_TOP);
+    expect(peOf(low.state)).toBeGreaterThan(40);
+    expect(peMeans(low.state)).toBe(false);
     expect(valuationView(low)!.means).toBe(false);
     expect(valuationView(thin(before, PE_FLOOR / 2))).toBeNull();
     // A rival with next to no earnings stays out of the average you are shown, and the Street's own view is as it was.
     const rival = { ...before, rivals: before.rivals.map((r, i) => (i ? r : { ...r, state: thin({ ...before, state: r.state }, 0.3).state })) };
     const v = valuationView(rival)!;
     expect(v.rows[1]!.pe).toBeNull();
-    expect(v.rivals).toBeLessThan(PE_TOP);
+    expect(v.rivals).toBeLessThan(40);
     expect(v.raw.fair).toBeGreaterThan(v.fair);
     expect(sum(v.parts.map((p) => p.turns))).toBeCloseTo(v.gap, 6);
-    expect(peMeans(null)).toBe(false);
+  });
+
+  it('a high P/E still shows when the company is solidly profitable', () => {
+    const dear: Session = { ...before, state: { ...before.state, street: { ...before.state.street, price: 60 * (before.state.street.price / peOf(before.state)!) } } };
+    expect(peOf(dear.state)).toBeCloseTo(60, 6);
+    const v = valuationView(dear)!;
+    expect(v.means).toBe(true);
+    expect(v.you.pe).toBe(60);
+    expect(v.rows[0]!.pe).toBe(60);
+    // The price has no say in it: only earnings against sales do.
+    expect(earnsEnough(1, 100, 100 / THIN)).toBe(true);
+    expect(earnsEnough(1, 100, 101 / THIN)).toBe(false);
+    expect(earnsEnough(-1, 100, 1000)).toBe(false);
   });
 });
 

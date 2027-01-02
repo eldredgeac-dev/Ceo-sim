@@ -56,7 +56,7 @@ describe('small amounts', () => {
       const at = (id: string) => v.lines.find((l) => l.id === id)?.now.dollars ?? 0;
       expect(at('sales') - at('cogs')).toBeCloseTo(at('gross'), 6);
       expect(at('gross') - at('sga') - at('rd') - at('depreciation')).toBeCloseTo(at('operating'), 6);
-      expect(at('operating') - at('special') - at('interest') - at('tax') - at('minority')).toBeCloseTo(at('profit'), 6);
+      expect(at('operating') - at('special') - at('gain') - at('interest') - at('tax') - at('minority')).toBeCloseTo(at('profit'), 6);
       expect(v.lines.some((l) => !Number.isInteger(l.now.dollars))).toBe(true);
       for (const a of AGAINST.filter((x) => x.id !== 'rivals')) for (const l of v.lines) {
         const d = lineDetail(s, l.id, a.id)!;

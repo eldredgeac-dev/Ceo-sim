@@ -45,7 +45,13 @@ describe('the quarter a business is sold', () => {
       expect(v.dollar.reduce((a, x) => a + x.cents, 0)).toBe(100);
       expect(v.dollar.find((x) => x.id === 'profit')!.cents).toBeLessThan(40);
       expect(v.apart).toMatch(/Not counted here/);
-      // The table still shows all of it.
+      // The table still shows all of it, and a gain counts up.
+      const gain = v.lines.find((l) => l.id === 'gain')!;
+      expect(gain.now.dollars).toBe(-Math.round(r.point.gain!));
+      expect([gain.label, gain.income]).toEqual(r.point.gain! > 0 ? ['Gain on a sale', true] : ['Loss on a sale', undefined]);
+      const d = lineDetail(sold, 'gain', against)!;
+      expect(d.total).toBe(Math.round(r.point.gain!) * (r.point.gain! > 0 ? 1 : -1));
+      expect(d.moved.reduce((a, m) => a + m.value, 0)).toBeCloseTo(d.change, 6);
       expect(v.lines.find((l) => l.id === 'profit')!.now.dollars).toBe(Math.round(r.income.netIncome));
     }
   });

@@ -1,7 +1,8 @@
 /** Turns a played quarter into the earnings-call numbers and the "What moved the stock" story. */
-import { peMeans } from './valuation';
+import { earnsEnough } from './valuation';
+import { pointAt, yearSales } from './restated';
 import { newsTitle } from './newsnames';
-import { PE_CAUSES, PE_FLOOR, splitPrice, type PeCause, type PeDetail } from '../engine/attribution';
+import { PE_CAUSES, splitPrice, type PeCause, type PeDetail } from '../engine/attribution';
 import type { EventKind, MacroRegime, QuarterRecord } from '../engine/types';
 import { guideRead, versus } from '../engine/street';
 import { STREET, type OwnNews, type Session } from './session';
@@ -260,9 +261,12 @@ export function priceView(s: Session): PriceView {
     ...(sector ? { rivals: sector.ret, gap: Math.round((ret - sector.ret) / POINT) * POINT + 0 } : {}),
   };
   // With next to no earnings a P/E says nothing, so there is no split to show.
-  const noPe = x.epsAfter < PE_FLOOR || x.epsBefore < PE_FLOOR || !peMeans(x.peBefore) || !peMeans(x.peAfter) || !!r.spinValue;
+  const q = s.records.length - 1;
+  const enough = (eps: number, at: number) => earnsEnough(eps, pointAt(s, at).shares, yearSales(s, at));
+  const now = enough(x.epsAfter, q);
+  const noPe = !now || !enough(x.epsBefore, q - 1) || !!r.spinValue;
   // A spin-off takes a business out of both the price and EPS at once: there is no one P/E to go from.
-  return { ...view, noPe, story: r.spinValue ? spinStory(view, r.spinValue) : noPe ? noPeStory(view) : priceStory(view) };
+  return { ...view, noPe, story: r.spinValue ? spinStory(view, r.spinValue, now) : noPe ? noPeStory(view, now) : priceStory(view) };
 }
 
 /** The credibility score (0–100) shown to the player. */
@@ -295,15 +299,14 @@ const PE_WHY: Record<PeBar, [up: string, down: string]> = {
 const SAY_PTS = 0.005;
 
 /** The quarter's move when there was no P/E to speak of at one end of it. */
-export function noPeStory(v: Pick<PriceView, 'eps' | 'pe'>): string {
+export function noPeStory(v: Pick<PriceView, 'eps'>, means: boolean): string {
   const [a, b] = [dollars(v.eps.before), dollars(v.eps.after)];
-  const now = v.eps.after < PE_FLOOR || !peMeans(v.pe.after);
-  return `The last four quarters came to ${b} a share${a === b ? ', the same as before' : `, ${v.eps.after > v.eps.before ? 'up' : 'down'} from ${a}`}. ${now ? `With ${v.eps.after < 0 ? 'a loss' : 'earnings this close to zero'}, the P/E isn’t meaningful` : 'A quarter ago earnings were too close to zero for a P/E to be meaningful'}, so the move can’t be split between the two.`;
+  return `The last four quarters came to ${b} a share${a === b ? ', the same as before' : `, ${v.eps.after > v.eps.before ? 'up' : 'down'} from ${a}`}. ${!means ? `With ${v.eps.after < 0 ? 'a loss' : 'earnings this close to zero'}, the P/E isn’t meaningful` : 'A quarter ago earnings were too close to zero for a P/E to be meaningful'}, so the move can’t be split between the two.`;
 }
 
 /** The quarter of a spin-off. */
-const spinStory = (v: Pick<PriceView, 'eps' | 'pe'>, each: number): string =>
-  `${dollars(each)} a share left the price with the business you spun off, and went to your holders. What is left earned ${dollars(v.eps.after)} a share over the last four quarters${v.eps.after >= PE_FLOOR && peMeans(v.pe.after) ? `, and trades at ${v.pe.after.toFixed(1)} times that` : ''}.`;
+const spinStory = (v: Pick<PriceView, 'eps' | 'pe'>, each: number, means: boolean): string =>
+  `${dollars(each)} a share left the price with the business you spun off, and went to your holders. What is left earned ${dollars(v.eps.after)} a share over the last four quarters${means ? `, and trades at ${v.pe.after.toFixed(1)} times that` : ''}.`;
 
 /** "Up 4.1%. EPS did +1.2 of that…; the P/E did +2.9…, because the whole sector rose (+2.0)." */
 export function priceStory(v: Pick<PriceView, 'ret' | 'eps' | 'pe' | 'peRows'>): string {

@@ -17,6 +17,9 @@ export const pointAt = (s: Pick<Session, 'records' | 'before' | 'state'>, q: num
 /** All of them, the year before you first. */
 export const pointsSoFar = (s: Pick<Session, 'records' | 'before' | 'state'>, changes?: PortfolioChange[]): PeriodPoint[] => Array.from({ length: s.before.length + s.records.length }, (_, i) => pointAt(s, i - s.before.length, changes ?? s.state.changes));
 
+/** Sales over the four quarters up to one ($M). */
+export const yearSales = (s: Pick<Session, 'records' | 'before' | 'state'>, q: number): number => [0, 1, 2, 3].reduce((a, i) => a + (q - i >= -s.before.length ? pointAt(s, q - i).revenue : 0), 0);
+
 /**
  * The scoreboard's past quarters, like for like. Orders, pipelines and spending go with the sales that came or went, and free
  * cash flow with the profit.

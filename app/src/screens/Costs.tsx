@@ -1,27 +1,15 @@
 import { reportedLine } from '../../../game/restated';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import type { Session } from '../../../game/session';
 import { AGAINST, costView, lineDetail, type Against, type CostLine, type CostView, type LineDetail, type LineId } from '../../../game/costs';
 import { capitalize, dollars, epsDelta, exact, money, nearest, pct, points, quarterLabel, quarterTag, showsTenths, sign } from '../../../game/format';
 import { Icon } from '../components/bits';
+import { useWide } from '../components/wide';
 
 type Open = LineId | 'eps' | null;
 const mil = (x: number) => (showsTenths() && Math.abs(x) < 999.5 ? exact(x) : `${x < 0 ? '−' : ''}$${Math.abs(Math.round(x)).toLocaleString('en-US')}M`);
 const milDelta = (x: number) => (nearest(x) === 0 ? '$0M' : `${sign(x)}${mil(Math.abs(x))}`);
 const tenthMil = (x: number) => `${x < 0 ? '−' : ''}$${Math.abs(x).toFixed(1)}M`;
-
-/** Unfolded there is room for the statement and the line you tapped side by side. */
-function useWide(): boolean {
-  const q = '(min-width: 700px)';
-  const [wide, setWide] = useState(() => matchMedia(q).matches);
-  useEffect(() => {
-    const m = matchMedia(q);
-    const on = () => setWide(m.matches);
-    m.addEventListener('change', on);
-    return () => m.removeEventListener('change', on);
-  }, []);
-  return wide;
-}
 
 /** Each $1 of sales as a bar: what it went on, and what was left. */
 function EachDollar({ v, onOpen }: { v: CostView; onOpen: (id: LineId) => void }) {
@@ -50,7 +38,7 @@ function EachDollar({ v, onOpen }: { v: CostView; onOpen: (id: LineId) => void }
 const Change = ({ x, unit }: { x: number; unit: LineDetail['unit'] }) => <>{unit === 'eps' ? epsDelta(x) : milDelta(x)}</>;
 const Level = ({ x, unit }: { x: number; unit: LineDetail['unit'] }) => <>{unit === 'eps' ? dollars(x) : mil(x)}</>;
 
-/** Interest that comes in, counted up instead of as a cost below zero. */
+/** Interest that comes in or a gain on a sale, counted up instead of as a cost below zero. */
 const turned = (l: CostLine): CostLine => {
   const t = <T extends { dollars?: number; share: number }>(c: T): T => ({ ...c, ...(c.dollars !== undefined ? { dollars: 0 - c.dollars } : {}), share: 0 - c.share });
   return { ...l, now: t(l.now), then: t(l.then), change: t(l.change) };
@@ -238,6 +226,7 @@ export function Costs({ session, onBack }: { session: Session; onBack: () => voi
   const line = (cost: CostLine) => {
     const l = cost.income ? turned(cost) : cost;
     const plus = cost.income && l.now.dollars > 0 ? '+' : '';
+    const plusThen = cost.income && l.then.share > 0 ? '+' : '';
     return (
     <div key={l.id} className={`line${l.result ? ' is-result' : ''}${here === l.id ? ' open' : ''}`} data-line={l.id}>
       <button className="line-row" aria-expanded={here === l.id} onClick={() => toggle(l.id)} data-testid={`line-${l.id}`}>
@@ -250,8 +239,8 @@ export function Costs({ session, onBack }: { session: Session; onBack: () => voi
           <small>{plus}{pct(l.now.share, 1)}</small>
         </span>
         <span className="line-then">
-          {l.then.dollars !== undefined ? <b>{mil(l.then.dollars)}</b> : null}
-          <small className={rivals ? 'solo' : ''}>{pct(l.then.share, 1)}</small>
+          {l.then.dollars !== undefined ? <b>{plusThen}{mil(l.then.dollars)}</b> : null}
+          <small className={rivals ? 'solo' : ''}>{plusThen}{pct(l.then.share, 1)}</small>
         </span>
         <span className={`line-change ${l.tone}`}>
           {l.change.dollars !== undefined ? <b className={l.id === 'sales' ? '' : 'plain'}>{milDelta(l.change.dollars)}</b> : null}

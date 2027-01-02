@@ -4594,7 +4594,7 @@ button.rating.idle {
     box-sizing: border-box;
     margin-inline: auto;
   }
-  .reaction,
+  .react-sides,
   .folds.page {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -4607,14 +4607,13 @@ button.rating.idle {
   .folds.page > :is(h1, h2, h3, p, section, details[open]) {
     grid-column: 1 / -1;
   }
-  .react-part:nth-child(2) {
-    padding-top: 0;
+  .react-sides + .react-part.numbers {
+    margin-top: 16px;
+    border-top: 1px solid var(--line);
+    padding-top: 16px;
   }
-  .react-part.numbers {
-    grid-column: 1 / -1;
-  }
-  .react-part:nth-last-child(2):not(:nth-child(2)) {
-    border-bottom: 0;
+  .react-part.numbers + .react-sides {
+    margin-top: 16px;
   }
 }
 .welcome h1 {
