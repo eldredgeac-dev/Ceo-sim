@@ -339,7 +339,7 @@ try {
       await page.getByRole('button', { name: /back/i }).first().click();
       await openIf('president-card');
       await tap('replace-president');
-      await page.getByTestId('hire-president').last().click();
+      await page.getByTestId('hire-president').first().click();
       await snap('president-team');
       await tab('Briefing');
       await tap('career-link');
