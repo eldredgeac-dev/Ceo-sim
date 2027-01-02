@@ -23,6 +23,8 @@ export interface RivalRow {
   latest: { text: string; quarter: number } | null;
   mood: Mood;
   moodText: string;
+  /** Where their feelings about you come from, when nothing happened between you here. */
+  since: string;
   past: Between[];
 }
 
@@ -40,7 +42,7 @@ function rowOf(s: Session, r: RivalState): RivalRow {
   return {
     spec: rivalSpec(r.id),
     ...(r.boss ? { boss: r.boss, style: STYLES[r.boss.style] } : {}),
-    tenure: years < 1 ? 'new in the job' : `${years} ${years === 1 ? 'year' : 'years'} in the job`,
+    tenure: years < 1 ? 'new as CEO' : `CEO for ${years} ${years === 1 ? 'year' : 'years'}`,
     stock: n ? (r.prices[n]! * r.tsrUnits[n]!) / (r.prices[from]! * r.tsrUnits[from]!) - 1 : null,
     growth: sales.length >= 8 ? year / before - 1 : null,
     margin: ebitda / Math.max(1, year),
@@ -48,6 +50,7 @@ function rowOf(s: Session, r: RivalState): RivalRow {
     latest: move ? { text: moveText(r, move).text, quarter: move.quarter } : null,
     mood,
     moodText: MOOD_TEXT[mood],
+    since: mood === 'even' ? 'No history yet.' : r.boss?.from ? `From their time at ${r.boss.from}.` : 'The last CEO passed it on.',
     past: [...(r.past ?? [])].reverse(),
   };
 }

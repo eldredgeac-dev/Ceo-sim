@@ -33,35 +33,35 @@ export interface StyleDef {
 export const STYLES: Record<BossStyle, StyleDef> = {
   fighter: {
     id: 'fighter', label: 'Price fighter', a: 'a price fighter',
-    blurb: 'Sells hard and cuts prices to win volume. Margins are thin.',
+    blurb: 'Would rather win volume with low prices than keep a fat margin.',
     tell: '{N} is a price fighter. {R} won’t be the first to back down.',
     rd: 0.9, capex: 1.02, sales: 1.14, price: 0.988, leverage: 0.1, buys: 0, habit: 'undercutter', teams: -0.18,
     plans: { prices: 1, customer: 0.5, entry: 0.3, product: 0.1, leaders: 0.2, deal: 0.1 },
   },
   innovator: {
     id: 'innovator', label: 'Innovator', a: 'an innovator',
-    blurb: 'Spends on research and launches first. Profits come later.',
+    blurb: 'Puts research and launches first. Profits can wait.',
     tell: '{N} is an innovator. {R} cares about being first, and loses interest in price.',
     rd: 1.3, capex: 1.05, sales: 1, price: 1, leverage: -0.1, buys: 0, habit: 'opportunist', teams: 0.08,
     plans: { product: 1, leaders: 0.5, customer: 0.25, entry: 0.3, prices: 0.05, deal: 0.1 },
   },
   dealmaker: {
     id: 'dealmaker', label: 'Dealmaker', a: 'a dealmaker',
-    blurb: 'Grows by buying companies, often with borrowed money.',
+    blurb: 'Wants to grow by buying companies, often with borrowed money.',
     tell: '{N} is a dealmaker. {R} would rather sign something than fight.',
     rd: 0.97, capex: 0.97, sales: 1, price: 1, leverage: 0.6, buys: 0.75, habit: 'opportunist', teams: 0.15,
     plans: { deal: 1, entry: 0.5, leaders: 0.3, customer: 0.3, product: 0.15, prices: 0.1 },
   },
   cutter: {
     id: 'cutter', label: 'Cost cutter', a: 'a cost cutter',
-    blurb: 'Trims research, sales and plants. Good margins, slow growth.',
+    blurb: 'Wants better margins, even if it costs growth. Trims everything.',
     tell: '{N} is a cost cutter. {R} drops whatever stops paying.',
     rd: 0.75, capex: 0.88, sales: 0.84, price: 1, leverage: 0.1, buys: 0, habit: 'matcher', teams: 0,
     plans: { prices: 0.5, customer: 0.55, leaders: 0.15, product: 0.1, entry: 0.15, deal: 0.15 },
   },
   steady: {
     id: 'steady', label: 'Steady hand', a: 'a steady hand',
-    blurb: 'Keeps to the plan, pays the debt and avoids fights.',
+    blurb: 'Wants to keep to the plan, pay down debt and stay out of fights.',
     tell: '{N} is a steady hand. {R} finishes what it starts, and rarely goes further.',
     rd: 1, capex: 1, sales: 1, price: 1, leverage: -0.1, buys: 0.1, habit: 'matcher', teams: 0.08,
     plans: { customer: 0.35, product: 0.35, entry: 0.3, prices: 0.15, deal: 0.2, leaders: 0.2 },
@@ -90,10 +90,12 @@ export const PLANS = {
   idle: 1.5,
   /** How often in a row a full desk can put one off before they drop it. */
   waits: 3,
-  /** Quarters before the same kind of move comes again. */
-  again: 7,
+  /** Quarters before the same kind of move can come again, as for any situation (EVENT_COOLDOWN in game/cards.ts). */
+  again: 14,
 };
 
+/** How hard their moves hit your sales, against what the cards were first drawn up with. */
+export const HIT = 0.75;
 /** What your team's warning saves you: the share of the damage left when they read it well, or roughly. */
 export const READY = { clear: 0.65, rough: 0.85 };
 

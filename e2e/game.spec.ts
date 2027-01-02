@@ -562,18 +562,22 @@ test('the briefing leads with three headlines, and the chart draws the rivals’
   await expect(page.locator('.legend').getByText('Rivals’ average', { exact: true })).toBeVisible();
 });
 
-test('the Street tab shows the peer group and what the rivals did', async ({ page }) => {
+test('the Street tab opens the rivals: their CEOs, history and market share', async ({ page }) => {
   await start(page);
   await playQuarter(page);
   await playQuarter(page);
   await page.getByRole('navigation', { name: 'Sections' }).getByRole('button', { name: 'Street' }).click();
   await openAll(page);
-  const peers = page.getByTestId('peers');
-  await expect(peers.locator('tbody tr')).toHaveCount(4);
-  await expect(peers).toContainText('LKMP');
-  await expect(peers).toContainText('BRWL');
-  await expect(page.getByText('Vantrell Industries', { exact: true })).toBeVisible();
+  await page.getByTestId('rivals-open').click();
+  // Who runs each of the three, how they play, what they did last, and who sells how much where.
+  const rivals = page.getByTestId('rival');
+  await expect(rivals).toHaveCount(3);
+  for (const id of ['rival-boss', 'rival-style', 'rival-latest', 'rival-history']) await expect(rivals.first().getByTestId(id)).toBeVisible();
+  await expect(page.getByTestId('rival-hint')).toBeVisible();
+  await expect(page.getByTestId('market-share').first()).toContainText('You');
   await noSideways(page);
+  await page.getByRole('button', { name: /back/i }).first().click();
+  await expect(page.getByTestId('rivals-open')).toBeVisible();
 });
 
 test('an earlier choice comes back, naming the decision', async ({ page }) => {

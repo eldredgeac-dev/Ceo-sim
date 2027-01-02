@@ -1,5 +1,5 @@
 /**
- * The people who run your rivals (design doc §9.4). Each has a style (data/rivals.ts) that sets what the company really does
+ * The people who run your rivals (design doc §9.5). Each has a style (data/rivals.ts) that sets what the company really does
  * (rivals.ts plays it), a memory of how you treated them, and a career: they get fired, retire, change companies, and turn up
  * elsewhere when you take their job.
  *
@@ -49,8 +49,6 @@ export interface Rivalry {
   plan?: Plan;
   /** Nobody plans anything before this quarter. */
   rest: number;
-  /** When each rival last made each kind of move. */
-  last: Record<string, number>;
   /** CEOs out of a job who could turn up again. */
   pool: Boss[];
   /** What changed at the top, by the quarter whose briefing tells you. */
@@ -99,7 +97,7 @@ export function withBosses(seed: number, quarter: number, rivals: RivalState[]):
   return rivals.map((r) => (r.boss ? r : { ...r, boss: made[r.id]!, past: r.past ?? [] }));
 }
 
-export const newRivalry = (quarter = 0): Rivalry => ({ rest: quarter + PLANS.from, last: {}, pool: [], news: [] });
+export const newRivalry = (quarter = 0): Rivalry => ({ rest: quarter + PLANS.from, pool: [], news: [] });
 
 /** A game whose rivals have CEOs, whatever it came from. */
 export const withRivalry = (s: Session): Session => (s.rivalry ? s : { ...s, rivals: withBosses(s.seed, s.quarter, s.rivals), rivalry: newRivalry(s.quarter) });
@@ -118,7 +116,7 @@ export function remember(r: RivalState, x: Between): RivalState {
 const AFTER: Record<string, Record<string, [v: number, text: string]>> = {
   rivalPrices: { match: [-5, 'You matched their price cut'], elsewhere: [-16, 'You went after their customers when they cut prices'], team: [15, 'You offered a supply deal in the middle of a price war'] },
   rivalProduct: { match: [-4, 'You answered their launch with your own'], elsewhere: [-15, 'You raided their other business while they launched'], team: [17, 'You paid fairly to license their product'] },
-  rivalDeal: { match: [-6, 'You bought a maker they wanted next'], elsewhere: [-17, 'You took customers while they were busy with a deal'], team: [16, 'You became the first big customer of the company they bought'] },
+  rivalDeal: { match: [-6, 'You bought a maker they wanted next'], elsewhere: [-17, 'You took customers while they were busy with a deal'], team: [16, 'You signed a supply deal for the part they bought'] },
   rivalEntry: { match: [-8, 'You fought to keep them out of your market'], elsewhere: [-18, 'You moved into their home market'], team: [18, 'You shared a plant with them'] },
   rivalCustomer: { match: [-5, 'You outbid them for a customer'], elsewhere: [-18, 'You went after their biggest account'], team: [16, 'You served a customer together'] },
   rivalPartner: { full: [14, 'You went into business together'], trial: [7, 'You tried a product together'], pass: [-5, 'You turned down their offer to work together'] },
@@ -221,7 +219,7 @@ export function bossesAfterMove(s: Session, seed: number, taken: string, rivals:
   const same = out && b.id === out.id;
   news.push({ quarter: 0, rivalId: oldId, text: same ? `${b.name}, whose job you took, now runs ${name}, your old company.` : `${b.name}, ${STYLES[b.style].a}, takes over ${name}, your old company.`, tone: 'neutral' });
   const past: Between[] = same ? [{ quarter: 0, v: -25, text: `You took their job at ${rivalSpec(taken).short}` }] : [];
-  return { rivals: kept.map((r) => (r.id === oldId ? { ...r, boss: b, past } : r)), rivalry: { rest: PLANS.from, last: {}, pool: left.slice(-3), news } };
+  return { rivals: kept.map((r) => (r.id === oldId ? { ...r, boss: b, past } : r)), rivalry: { rest: PLANS.from, pool: left.slice(-3), news } };
 }
 
 // ------------------------------------------------------------------ plans
@@ -276,8 +274,7 @@ function makePlan(s: Session, book: Rivalry): Plan | undefined {
     const b = r.boss;
     if (!b) continue;
     for (const kind of [...ATTACKS, 'partner'] as PlanKind[]) {
-      const last = book.last[`${r.id}|${kind}`] ?? book.last[kind];
-      if (!canPay(r, kind) || (last !== undefined && q - last < PLANS.again)) continue;
+      if (!canPay(r, kind) || (kind !== 'leaders' && q + 1 - (s.dealt[CARD_OF[kind]] ?? -99) <= PLANS.again)) continue;
       if (kind === 'leaders' && q + 1 - (s.dealt.raid ?? -99) < RAID_GAP + 1) continue;
       const w = kind === 'partner' ? (b.mind >= MIND.friend ? 2 + 3 * STYLES[b.style].teams : 0) : STYLES[b.style].plans[kind] * appetite(b);
       const units = targets(s, r, kind);
@@ -335,7 +332,7 @@ export function settlePlan(s: Session): Session {
     const { plan: _plan, ...rest } = book;
     // An offer for one of your leaders can also come without a plan: that leaves a plan where it is.
     if (!hit.planned) return p ? { ...s, rivalry: { ...book, plan: { ...p, lands: Math.max(p.lands, s.quarter + 1) } } } : s;
-    return { ...s, rivalry: { ...rest, rest: s.quarter + PLANS.rest, last: { ...book.last, [`${hit.rivalId}|${kind}`]: s.quarter, [kind]: s.quarter } } };
+    return { ...s, rivalry: { ...rest, rest: s.quarter + PLANS.rest } };
   }
   if (!p) return s;
   if (p.lands > s.quarter) return s;

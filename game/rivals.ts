@@ -60,7 +60,7 @@ export const RIVAL_SPECS: RivalSpec[] = [
     revenue: { industrial: 1000, electronics: 4900, consumer: 500 },
     marginShift: 0.01,
     leverage: 0.7,
-    blurb: 'Electronics materials, with rich margins.',
+    blurb: 'Electronics materials.',
     color: '#C9A2E6',
   },
   {
@@ -72,7 +72,7 @@ export const RIVAL_SPECS: RivalSpec[] = [
     revenue: { industrial: 2400, electronics: 400, consumer: 1500 },
     marginShift: -0.02,
     leverage: 1.5,
-    blurb: 'Industrial and consumer tapes, with a lot of debt.',
+    blurb: 'Industrial and consumer tapes.',
     color: '#7FCFC4',
   },
 ];

@@ -22,6 +22,7 @@ import {
 } from '../game/session';
 import { CARD_DEFS, EVENT_COOLDOWN, cardView, isCore } from '../game/cards';
 import { CONSEQUENCE_CARDS, CONSEQUENCES, DRAWABLE } from '../game/consequences';
+import { RESCUE } from '../game/rescue';
 import { headlines } from '../game/news';
 import { RIVAL_SPECS } from '../game/rivals';
 import { DAYS_PER_QUARTER, PRE_QUARTERS, chartData, tradingDays } from '../game/chart';
@@ -224,12 +225,13 @@ describe('situational cards', () => {
       dealt.forEach((kinds, q) => {
         for (const k of kinds) {
           // Each early warning is a different trouble.
+          // The lenders ask again a year after a no (rescue.ts).
           // Nor is a campaign one card: it comes back until it is settled.
-          if (isCore(k) || k === 'earlyWarning' || CAMP.has(k)) continue;
+          if (isCore(k) || k === 'earlyWarning' || k === RESCUE || CAMP.has(k)) continue;
           if (last[k] !== undefined) {
             // A raid is after someone else each time, so it can come round a little sooner.
             if (k === 'raid') expect(q - last[k]!).toBeGreaterThanOrEqual(RAID_GAP);
-            else expect(q - last[k]!).toBeGreaterThan(EVENT_COOLDOWN);
+            else expect(q - last[k]!, k).toBeGreaterThan(EVENT_COOLDOWN);
           }
           last[k] = q;
         }

@@ -3,7 +3,7 @@
  * else, work with them, or leave it. What works depends on who runs the rival, how things stand between you, what each of you can
  * afford and your main strategy. Written like the other situations (situations.ts); they are never drawn by weight.
  */
-import { READY, STYLES, type BossStyle } from '../data/rivals';
+import { HIT, READY, STYLES, type BossStyle } from '../data/rivals';
 import { clamp, netDebt, ttmEbitda } from '../engine/metrics';
 import type { Pull } from './angles';
 import { CUSTOMERS, amt, customer, rivalName, setUnitAndRival, ua, unitName, unitShort, type EventDef } from './events';
@@ -41,7 +41,7 @@ const flop = (s: Session, c: CardState) => {
 /** What they win from you, and what it costs them. */
 function wins(fx: Fx, c: CardState, x: number, move?: 'wonBusiness' | 'launched' | 'entered'): void {
   const u = c.unitId!;
-  const loss = x * hurt(c);
+  const loss = x * HIT * hurt(c);
   shock(fx, u, 'shareLoss', loss);
   rivalDoes(fx, c.rivalId, u, { revenue: 0.8 * loss * ua(fx.s, u), ...(move ? { move } : {}) });
 }
@@ -65,7 +65,7 @@ const depth = (c: CardState) => 0.03 + 0.01 * Math.floor(3 * (c.roll ?? 0.5));
 const who = (s: Session, c: CardState) => {
   const b = snap(s, c);
   const sore = b.why ? ` It’s personal, too: ${b.why[0]!.toLowerCase()}${b.why.slice(1)}.` : '';
-  const ready = b.ready === 'clear' ? ' Your team saw it coming, so you lose about a third less than you would have.' : b.ready === 'rough' ? ' Your team had wind of something, which saves you a little.' : '';
+  const ready = b.ready === 'clear' ? ' Your team saw it coming, so you lose about a third fewer customers than you would have.' : b.ready === 'rough' ? ' Your team heard something was coming, so you lose about a seventh fewer customers than you would have.' : '';
   return `${sore}${ready}`;
 };
 const boss = (s: Session, c: CardState) => `${snap(s, c).name}, who runs ${rivalName(s, c)},`;
@@ -88,7 +88,7 @@ const SITUATIONS: Record<string, Situation> = {
     answers: [
       { id: 'match', label: 'Match', action: 'Match the price', note: (_s, c) => `Takes about ${pct(0.34 * depth(c))} off ${unitName(c.unitId)}’s average price. Keeps nearly everyone.`, says: ['Match it where they’re calling, and do it this week. Every day we wait, they sign someone.', 'It hurts, but I can see the bottom of it. Lost customers have no bottom.'],
         does: (fx, x, c) => { price(fx, x, -0.34 * depth(c)); wins(fx, c, 0.003); rivalDoes(fx, c.rivalId, x, { price: -depth(c), move: 'priceCut' }); } },
-      { id: 'elsewhere', label: 'Hit back elsewhere', action: (s, c) => `Go after ${elsewhere(s, c)}`, note: (s, c) => `${cost(s, 30)} of sales effort against ${rivalName(s, c)} where it earns the most. They won’t forget it.`, says: ['They’ve sent every good rep they have into this fight. So let’s go where they aren’t.', 'If we must spend money on a fight, spend it where their profit is.'],
+      { id: 'elsewhere', label: 'Hit back elsewhere', action: (s, c) => `Go after ${elsewhere(s, c)}`, note: (s, c) => `${cost(s, 30)} of sales effort to win ${elsewhere(s, c)}, where ${rivalName(s, c)} earns the most. They won’t forget it.`, says: ['They’ve sent every good rep they have into this fight. So let’s go where they aren’t.', 'If we must spend money on a fight, spend it where their profit is.'],
         does: (fx, _x, c) => { opex(fx, 30); wins(fx, c, 0.019); hits(fx, c, 0.009); later(fx, 'rivalCounter', 2, 0.5, { unitId: at(fx.s, c), rivalId: c.rivalId! }); rivalDoes(fx, c.rivalId, c.unitId!, { price: -depth(c), move: 'priceCut' }); } },
       { id: 'team', label: 'Team up', action: 'Offer them a supply deal', note: (s, c) => `${cost(s, 10)}. You make one product for both of you, and so do they. Lawyers check that nobody talks about price.`, says: ['We both lose money on half of what we make. Let’s each make the half we’re good at.', 'A plant that runs full for two companies beats two that run half empty.'],
         does: (fx, x, c) => { opex(fx, 10); wins(fx, c, 0.017); later(fx, 'rivalPact', 2, pact(fx.s, c), { unitId: x, rivalId: c.rivalId!, data: 0.019 }); rivalDoes(fx, c.rivalId, x, { price: -depth(c) / 2, move: 'priceCut' }); } },
@@ -117,7 +117,7 @@ const SITUATIONS: Record<string, Situation> = {
     answers: [
       { id: 'match', label: 'Match', action: 'Rush out your own version', note: (s) => `${cost(s, 45)}. If the lab gets there in two quarters, you win the customers back.`, says: ['We’ve had one like it in the lab for a year. Let’s finish it while buyers are still testing theirs.', 'It’s money we’d have spent next year. Spending it now keeps the customers too.'],
         does: (fx, x, c) => { opex(fx, 45); wins(fx, c, 0.014, 'launched'); later(fx, 'rivalCopy', 2, 0.6, { unitId: x, rivalId: c.rivalId!, data: 0.022 }); rivalDoes(fx, c.rivalId, x, { cost: amt(fx.s, 40) }); } },
-      { id: 'elsewhere', label: 'Hit back elsewhere', action: (s, c) => `Go after ${elsewhere(s, c)}`, note: (s, c) => `${cost(s, 30)} of sales effort while ${rivalName(s, c)}’s best people are on the launch. They won’t forget it.`, says: ['Their best salespeople are all at the launch. Nobody is minding the other shop.', 'I’d rather take their steady profits than chase their new toy.'],
+      { id: 'elsewhere', label: 'Hit back elsewhere', action: (s, c) => `Go after ${elsewhere(s, c)}`, note: (s, c) => `${cost(s, 30)} of sales effort to win ${elsewhere(s, c)} while ${rivalName(s, c)}’s best people are on the launch. They won’t forget it.`, says: ['Their best salespeople are all at the launch. Nobody is minding the other shop.', 'I’d rather take their steady profits than chase their new toy.'],
         does: (fx, _x, c) => { opex(fx, 30); wins(fx, c, 0.018, 'launched'); hits(fx, c, 0.009); later(fx, 'rivalCounter', 2, 0.5, { unitId: at(fx.s, c), rivalId: c.rivalId! }); rivalDoes(fx, c.rivalId, c.unitId!, { cost: amt(fx.s, 40) }); } },
       { id: 'team', label: 'Team up', action: 'Pay to sell it too', note: (s) => `${cost(s, 20)} for a license. You sell their product under your name, if they stick to the deal.`, says: ['Our name, our sales force, their chemistry. Customers would get the best of both.', 'A license costs half of what the lab wants, and it already works.'],
         does: (fx, x, c) => { opex(fx, 20); wins(fx, c, 0.014, 'launched'); later(fx, 'rivalPact', 2, pact(fx.s, c), { unitId: x, rivalId: c.rivalId!, data: 0.021 }); rivalDoes(fx, c.rivalId, x, { cost: amt(fx.s, 20) }); } },
@@ -140,15 +140,15 @@ const SITUATIONS: Record<string, Situation> = {
       title: `${rivalName(s, c)} buys a company`,
       subtitle: `The shop that makes parts for your ${low(c.unitId)} products.`,
       headline: `${rivalSpec(c.rivalId!).name} buys your ${low(c.unitId)} supplier`,
-      body: `${boss(s, c)} has bought the small company you buy a key part from. Your contract runs to the end of the year. After that, you ask a rival for it.${who(s, c)}`,
+      body: `${boss(s, c)} has bought the small company you buy a key part from. Your contract runs to the end of the year. After that, ${rivalName(s, c)} decides who gets the part, and for how much.${who(s, c)}`,
       question: 'How to answer',
     }),
     answers: [
-      { id: 'match', label: 'Match', action: 'Buy a supplier of your own', note: (s) => `${cost(s, 90)} of capital. Nobody can cut you off again, and the part gets cheaper.`, says: ['If parts are going to be a weapon, I want to own one too. I know who would sell.', 'It’s a fair price for never having to ask them for anything.'],
+      { id: 'match', label: 'Buy one too', action: 'Buy a supplier of your own', note: (s) => `${cost(s, 90)} of capital. Nobody can cut you off again, and the part gets cheaper.`, says: ['If parts are going to be a weapon, I want to own one too. I know who would sell.', 'It’s a fair price for never having to ask them for anything.'],
         does: (fx, x, c) => { capex(fx, 90); wins(fx, c, 0.005); shock(fx, x, 'margin', 0.0012); buysIt(fx, c); } },
-      { id: 'elsewhere', label: 'Hit back elsewhere', action: (s, c) => `Go after ${elsewhere(s, c)}`, note: (s, c) => `${cost(s, 30)} of sales effort while ${rivalName(s, c)} is busy with its deal. They won’t forget it.`, says: ['For six months they’ll be in meetings about whose logo goes on the truck. Go now.', 'Deals make people slow. Their customers will notice before they do.'],
+      { id: 'elsewhere', label: 'Hit back elsewhere', action: (s, c) => `Go after ${elsewhere(s, c)}`, note: (s, c) => `${cost(s, 30)} of sales effort to win ${elsewhere(s, c)} while ${rivalName(s, c)} is busy with its deal. They won’t forget it.`, says: ['For six months they’ll be in meetings about whose logo goes on the truck. Go now.', 'Deals make people slow. Their customers will notice before they do.'],
         does: (fx, _x, c) => { opex(fx, 30); wins(fx, c, 0.018); hits(fx, c, 0.009); later(fx, 'rivalCounter', 2, 0.55, { unitId: at(fx.s, c), rivalId: c.rivalId! }); buysIt(fx, c); } },
-      { id: 'team', label: 'Team up', action: 'Sign on as its first customer', note: (s) => `${cost(s, 15)} up front for a five-year supply deal. It’s only as good as their word.`, says: ['They need orders to make that deal pay. We’re the biggest order there is.', 'Five years at a fixed price takes a worry off my list, if they keep to it.'],
+      { id: 'team', label: 'Team up', action: 'Sign a five-year supply deal', note: (s) => `${cost(s, 15)} up front to keep buying the part from them. It’s only as good as their word.`, says: ['They need orders to make that deal pay. We’re the biggest order there is.', 'Five years at a fixed price takes a worry off my list, if they keep to it.'],
         does: (fx, x, c) => { opex(fx, 15); wins(fx, c, 0.014); later(fx, 'rivalPact', 2, pact(fx.s, c), { unitId: x, rivalId: c.rivalId!, data: 0.021 }); buysIt(fx, c); } },
     ],
     pass: { label: 'Ignore it', summary: 'Rival’s deal left alone', says: ['They still have to sell the part to somebody. It may as well be us.', 'Most deals like this one disappoint. I’d wait for the bill to arrive, at their end.'],
@@ -175,7 +175,7 @@ const SITUATIONS: Record<string, Situation> = {
     answers: [
       { id: 'match', label: 'Match', action: 'Defend every account', note: (s) => `${cost(s, 45)} on service, samples and longer contracts. They get very little.`, says: ['The first year decides it. If they can’t fill that plant, they’ll go home.', 'Defending is cheapest before they have any customers to call theirs.'],
         does: (fx, x, c) => { opex(fx, 45); wins(fx, c, 0.004, 'entered'); rivalDoes(fx, c.rivalId, x, { cost: amt(fx.s, 45) }); } },
-      { id: 'elsewhere', label: 'Hit back elsewhere', action: (s, c) => `Go after ${elsewhere(s, c)}`, note: (s, c) => `${cost(s, 30)} of sales effort in ${rivalName(s, c)}’s home market. They won’t forget it.`, says: ['They’ve left home to come here. Let’s see who’s watching the house.', 'A plant they can’t fill and a home market they can’t defend. That’s a bill I like.'],
+      { id: 'elsewhere', label: 'Hit back elsewhere', action: (s, c) => `Go after ${elsewhere(s, c)}`, note: (s, c) => `${cost(s, 30)} of sales effort to win ${elsewhere(s, c)} from ${rivalName(s, c)}. They won’t forget it.`, says: ['They’ve left home to come here. Let’s see who’s watching the house.', 'A plant they can’t fill and a home market they can’t defend. That’s a bill I like.'],
         does: (fx, _x, c) => { opex(fx, 30); wins(fx, c, 0.019, 'entered'); hits(fx, c, 0.009); later(fx, 'rivalCounter', 2, 0.5, { unitId: at(fx.s, c), rivalId: c.rivalId! }); rivalDoes(fx, c.rivalId, c.unitId!, { cost: amt(fx.s, 45) }); } },
       { id: 'team', label: 'Team up', action: 'Offer to share the plant', note: (s) => `${cost(s, 40)} of capital for half of it. Both of you make there, and each sells its own.`, says: ['They have a plant to fill, and we’re short of room. Let’s talk before they learn the market.', 'Half a new plant for half the money. I’d only ask who holds the keys.'],
         does: (fx, x, c) => { capex(fx, 40); wins(fx, c, 0.014, 'entered'); later(fx, 'rivalPact', 2, pact(fx.s, c), { unitId: x, rivalId: c.rivalId!, data: 0.018 }); rivalDoes(fx, c.rivalId, x, { cost: amt(fx.s, 25) }); } },
@@ -204,7 +204,7 @@ const SITUATIONS: Record<string, Situation> = {
     answers: [
       { id: 'match', label: 'Match', action: 'Match the offer', note: (_s, c) => `About ${pct(0.007)} off ${unitName(c.unitId)}’s average price. ${customer(c)} stays.`, says: ['Keep them. When one that size leaves, the others start to wonder.', 'I can live with a thin margin on this one. I can’t live with the empty line.'],
         does: (fx, x, c) => { price(fx, x, -0.007); wins(fx, c, 0.003); rivalDoes(fx, c.rivalId, x, { cost: amt(fx.s, 5) }); } },
-      { id: 'elsewhere', label: 'Hit back elsewhere', action: (s, c) => `Go after ${elsewhere(s, c)}`, note: (s, c) => `${cost(s, 30)} of sales effort on ${rivalName(s, c)}’s own big accounts. They won’t forget it.`, says: ['They came to our best customer in person. I’d like to return the visit.', 'If we lose this one, I want two of theirs in the forecast.'],
+      { id: 'elsewhere', label: 'Hit back elsewhere', action: (s, c) => `Go after ${elsewhere(s, c)}`, note: (s, c) => `${cost(s, 30)} of sales effort to win ${elsewhere(s, c)} from ${rivalName(s, c)}. They won’t forget it.`, says: ['They came to our best customer in person. I’d like to return the visit.', 'If we lose this one, I want two of theirs in the forecast.'],
         does: (fx, _x, c) => { opex(fx, 30); wins(fx, c, 0.017); hits(fx, c, 0.009); later(fx, 'rivalCounter', 2, 0.5, { unitId: at(fx.s, c), rivalId: c.rivalId! }); } },
       { id: 'team', label: 'Team up', action: 'Bid for it together', note: (s, c) => `${cost(s, 15)}. One contract, both suppliers, with ${customer(c)}’s blessing. It can grow, or end in a quarrel.`, says: ['They want two suppliers anyway. Let’s be the one that suggested it.', 'Two suppliers on one contract means half the risk. I’ve seen worse ideas.'],
         does: (fx, x, c) => { opex(fx, 15); wins(fx, c, 0.014); later(fx, 'rivalPact', 2, pact(fx.s, c), { unitId: x, rivalId: c.rivalId!, data: 0.018 }); } },
@@ -227,7 +227,7 @@ const SITUATIONS: Record<string, Situation> = {
       title: `${rivalName(s, c)} wants to work with you`,
       subtitle: `A product you’d make together in ${unitName(c.unitId)}.`,
       headline: `${rivalSpec(c.rivalId!).name} asks you to be its partner`,
-      body: `${snap(s, c).name}, who runs ${rivalName(s, c)}, called you directly. Neither of you can fill a new ${low(c.unitId)} line alone. Together you could. “You’ve always been straight with me,” they said.`,
+      body: `${snap(s, c).name}, who runs ${rivalName(s, c)}, called you directly: “You’ve always been straight with me.” Neither of you can fill a new ${low(c.unitId)} line alone. Together you could.`,
       question: 'How far to go',
     }),
     answers: [

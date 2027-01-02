@@ -1,4 +1,4 @@
-/** Rival CEOs (design doc §9.4): their styles, plans, memory and careers, and games from before they existed. */
+/** Rival CEOs (design doc §9.5): their styles, plans, memory and careers, and games from before they existed. */
 import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';

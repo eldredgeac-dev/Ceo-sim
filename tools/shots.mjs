@@ -557,6 +557,7 @@ try {
       await snap('rivals-history');
       for (const [name, kind] of [['rivalCard', 'rival-card'], ['rivalPartner', 'rival-partner']]) {
         await load(name, rare);
+        await unfold('team-fold');
         await page.locator('[data-testid="decision-card"]').last().click();
         await snap(kind);
         await page.locator('.seg').nth(2).click();

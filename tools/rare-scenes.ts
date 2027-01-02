@@ -44,7 +44,7 @@ for (let seed = 1; seed < 30 && !(scenes.rivalHint && scenes.rivalCard && scenes
     const c = r.cards.find((x) => x.planned && x.kind !== 'raid');
     if (r.quarter > 5 && r.rivalry?.plan?.read === 'clear') keep('rivalHint', r);
     if (c && c.kind !== 'rivalPartner' && c.rival!.ready) keep('rivalCard', r);
-    if (r.quarter > 8 && r.rivals.some((x) => x.boss!.mind <= -14) && r.rivals.some((x) => (x.past ?? []).length > 2)) keep('rivalGrudge', r);
+    if (r.quarter > 8 && r.rivals.some((x) => x.boss!.mind <= -14) && r.rivals.some((x) => (x.past ?? []).length > 1)) keep('rivalGrudge', r);
     if (c?.kind === 'rivalPartner') keep('rivalPartner', r);
     r = startNextQuarter(withDeck(report(c ? choose(r, c.id, seed % 2 && c.rival!.mind > -10 ? (c.kind === 'rivalPartner' ? 'full' : 'team') : 'elsewhere') : r)));
   }

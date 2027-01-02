@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { Rng } from '../engine/rng';
 import { CAP_GROUPS, CATEGORY_MAX, CATEGORY_WINDOW, cardView, categoryOf, isCore } from '../game/cards';
 import { DRAWABLE } from '../game/consequences';
+import { isRivalCard } from '../game/rivalceos';
 import type { Category } from '../game/events';
 import { INITIATIVES, bandwidth, cannotStart, emptyOrders, freeSlots, progress, quarterCost } from '../game/initiatives';
 import { kpiFlags, type Kpi } from '../game/kpis';
@@ -52,7 +53,8 @@ describe('situational deck: variety and caps', () => {
   const situations = (d: { kind: string; drawn: boolean; camp: boolean }[]) => d.filter((c) => !isCore(c.kind) && c.kind !== 'earlyWarning'); // a warning comes when it comes, outside the deck's caps
 
   it('has about 85 situational cards across 8 balanced categories', () => {
-    const kinds = Object.keys(DRAWABLE);
+    // A rival's planned moves come for a reason, at most one at a time, and are not drawn.
+    const kinds = Object.keys(DRAWABLE).filter((kind) => !isRivalCard({ kind }));
     expect(kinds.length).toBeGreaterThanOrEqual(80);
     const byCat: Partial<Record<Category, number>> = {};
     for (const k of kinds) byCat[categoryOf(k)!] = (byCat[categoryOf(k)!] ?? 0) + 1;

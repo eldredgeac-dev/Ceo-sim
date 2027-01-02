@@ -3,10 +3,10 @@ import type { Mood } from '../../../game/bosses';
 import { hintNow } from '../../../game/rivalceos';
 import { marketShares, rivalRows, type RivalRow, type ShareRow } from '../../../game/rivalview';
 import { money, multiple, pct, pctDelta, quarterShort } from '../../../game/format';
-import { Fold, Icon } from '../components/bits';
+import { Icon } from '../components/bits';
 import { Mark, brandOf } from '../brand';
 
-const tone = (x: number | null) => (x === null || Math.abs(x) < 0.0005 ? '' : x > 0 ? 'gain' : 'loss');
+const tone = (x: number | null) => (x === null || Math.abs(x) < 0.005 ? '' : x > 0 ? 'gain' : 'loss');
 const MOOD: Record<Mood, { label: string; tone: string }> = {
   friend: { label: 'Trusts you', tone: 'gain' },
   warm: { label: 'Warm', tone: 'gain' },
@@ -14,14 +14,16 @@ const MOOD: Record<Mood, { label: string; tone: string }> = {
   cool: { label: 'Cool', tone: 'loss' },
   grudge: { label: 'Holds a grudge', tone: 'loss' },
 };
-const when = (q: number) => (q < 0 ? 'Your last job' : quarterShort(q));
+const when = (q: number) => (q < 0 ? 'Your last job' : `Y${Math.floor(q / 4) + 1} ${quarterShort(q)}`);
 
 function Rival({ r }: { r: RivalRow }) {
   const m = MOOD[r.mood];
-  const [last, ...older] = r.past;
   const line = (x: (typeof r.past)[number], i: number) => (
     <li key={i}>
-      <span>{x.text}</span>
+      <span>
+        {x.text}
+        {r.boss && x.quarter < r.boss.since ? <span className="muted"> (under the last CEO)</span> : null}
+      </span>
       <span className="muted nowrap">{when(x.quarter)}</span>
     </li>
   );
@@ -33,7 +35,7 @@ function Rival({ r }: { r: RivalRow }) {
           <h2 className="rv-name">{r.spec.name}</h2>
           {r.boss ? (
             <div className="small" data-testid="rival-boss">
-              <strong>{r.boss.name}</strong>, CEO, {r.tenure}
+              <strong>{r.boss.name}</strong>, {r.tenure}
             </div>
           ) : (
             <div className="small muted">You meet its CEO next quarter.</div>
@@ -59,12 +61,12 @@ function Rival({ r }: { r: RivalRow }) {
           <dd>{pct(r.margin, 0)}</dd>
         </div>
         <div>
-          <dt>Debt</dt>
+          <dt>Debt / EBITDA</dt>
           <dd>{r.debt <= 0.05 ? 'None' : multiple(r.debt)}</dd>
         </div>
       </dl>
       <div className="rv-line small" data-testid="rival-latest">
-        <strong>Latest</strong>
+        <strong>Latest news</strong>
         <span>{r.latest ? <>{r.latest.text} <span className="muted nowrap">{when(r.latest.quarter)}</span></> : 'Nothing that made the news yet.'}</span>
       </div>
       {r.boss ? (
@@ -72,12 +74,7 @@ function Rival({ r }: { r: RivalRow }) {
           <strong>You and them</strong>
           <div>
             <b className={m.tone}>{m.label}.</b> {r.mood === 'even' ? '' : r.moodText.replace(/^(Trusts you|Holds a grudge)\. /, '')}
-            {last ? <ul className="rv-past">{line(last, 0)}</ul> : <span className="muted"> No history yet.</span>}
-            {older.length ? (
-              <Fold title={`${older.length} more`} testid="rival-past">
-                <ul className="rv-past">{older.map(line)}</ul>
-              </Fold>
-            ) : null}
+            {r.past.length ? <ul className="rv-past">{r.past.slice(0, 3).map(line)}</ul> : <span className="muted"> {r.since}</span>}
           </div>
         </div>
       ) : null}
@@ -105,14 +102,14 @@ function Shares({ rows }: { rows: ShareRow[] }) {
             <span>
               <strong>{r.def.name}</strong> <span className="muted">{money(r.sales)}</span>
             </span>
-            <span>
+            <span className="nowrap">
               You <strong>{pct(r.shares[0]!.share, 0)}</strong>
               <span className="muted">, No. {r.place}</span>
             </span>
           </div>
           <div className="rv-bar" role="img" aria-label={r.shares.map((x) => `${x.name} ${pct(x.share, 0)}`).join(', ')}>
             {r.shares.filter((x) => x.share > 0.004).map((x) => (
-              <span key={x.id} style={{ flexGrow: x.share, background: x.color ?? 'var(--brand)' }}>{x.id !== 'you' && x.share >= 0.1 ? pct(x.share, 0) : ''}</span>
+              <span key={x.id} style={{ flexGrow: x.share, background: x.color ?? 'var(--brand)' }}>{x.id !== 'you' && x.share >= 0.07 ? pct(x.share, 0) : ''}</span>
             ))}
           </div>
         </div>

@@ -31,7 +31,7 @@ The detail is on the Company tab: **what drove growth** (`engine/bridge.ts`, `ap
 
 **Consequences** (`game/consequences.ts`): many choices schedule a delayed effect that resolves 1–4 quarters later as its own card (strike, plant outage, a margin promise coming due, integration trouble) or as a headline. Each one names the decision that caused it. The Decisions tab lists what could still come back.
 
-**Rivals** (`game/rivals.ts`): Vantrell (matches price moves), Ostrander (opportunist: picks off customers and engineers), Bramwell (leveraged discounter). Each is a full engine company in the same macro world with its own luck. They answer your price moves (match, hold or undercut), start price cuts, court your customers, poach engineers and bid for the same deals. They bet on end markets every year, as you do. They are the peer group for TSR, averaged on the chart and one by one on the Street tab. They follow your price raises only by matching them (a visible move), and their managements run improvement programs of their own, so running programs keeps pace and running them well gets ahead. Over 1,000 bot tenures, deliberate play beats the rivals by a median 3.2 pts/yr and in about 61% of games; autopilot and random play lose.
+**Rivals** (`game/rivals.ts`, `game/rivalceos.ts`, `game/rivalcards.ts`): Vantrell, Ostrander and Bramwell. Each is a full engine company in the same macro world with its own luck, run by a named CEO whose style (`data/rivals.ts`) sets its budgets, prices, debt and deals. They answer your price moves (match, hold or undercut), plan one move at a time against you with a hint first, remember how you treat them, bid for the same deals, and get fired, retire or change companies. They bet on end markets every year, as you do. They are the peer group for TSR, averaged on the chart and one by one on the Street tab. They follow your price raises only by matching them (a visible move), and their managements run improvement programs of their own, so running programs keeps pace and running them well gets ahead. Over 1,000 bot tenures, deliberate play beats the rivals by a median 3.2 pts/yr and in about 61% of games; autopilot and random play lose.
 
 **Capital allocation** (`game/allocation.ts`, `app/src/screens/Capital.tsx`): each Q1, one screen decides where the year's cash goes (dividend, buybacks, debt, capital spending, deals) and whether to sell stock or bonds, with a sources-and-uses chart; Q2 to Q4 bring a light check, where extra cash can go to buybacks, debt, plants or deals. Buybacks need the board's authorization (`game/authorization.ts`). The CFO drafts and runs it. Your P/E against fair value decides whether buybacks and stock sales read well, a dividend cut or losing investment grade hurts, and a rating agency comments (`game/capital.ts`).
 
@@ -137,7 +137,11 @@ game/     the playable session on top of the engine (no DOM)
   ledger.ts        every choice's effect on every quarter, by replaying without it
   choices.ts       EPS by choice, each bar's path, and each choice's mark on the company
   consequences.ts  delayed effects of past choices: cards and headlines
-  rivals.ts        three rival companies and how they behave
+  rivals.ts        three rival companies and how they play a quarter
+  rivalceos.ts     their CEOs: plans and hints, memory, careers
+  rivalcards.ts    the cards their planned moves land as
+  bosses.ts        a rival CEO as cards and screens see them
+  rivalview.ts     what the Rivals page shows
   news.ts          the briefing's three headlines
   newsnames.ts     plain names for the news that moves the stock
   tradeoff.ts      a choice's main trade-off in one line, for the decision card
