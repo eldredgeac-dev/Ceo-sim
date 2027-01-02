@@ -3,6 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { Rng } from '../engine/rng';
 import { CAP_GROUPS, CATEGORY_MAX, CATEGORY_WINDOW, cardView, categoryOf, isCore } from '../game/cards';
 import { DRAWABLE } from '../game/consequences';
+import { isRivalCard } from '../game/rivalceos';
+import { RESCUE } from '../game/rescue';
 import type { Category } from '../game/events';
 import { INITIATIVES, bandwidth, cannotStart, emptyOrders, freeSlots, progress, quarterCost } from '../game/initiatives';
 import { kpiFlags, type Kpi } from '../game/kpis';
@@ -18,13 +20,13 @@ import {
 } from '../game/session';
 import { breathe } from './breathe';
 
-/** A seeded tenure with random choices; returns the session and the cards dealt each quarter. */
+/** A seeded tenure with random choices; returns the session and the cards dealt each quarter. Lenders come when the debt is bad enough, so theirs isn't drawn. */
 function randomTenure(seed: number): { s: Session; dealt: { kind: string; drawn: boolean; camp: boolean }[][] } {
   const rng = new Rng(seed * 7 + 1);
   let s = newSession(seed);
   const dealt: { kind: string; drawn: boolean; camp: boolean }[][] = [];
   for (let q = 0; q < TENURE_QUARTERS; q++) {
-    dealt.push(s.cards.map((c) => ({ kind: c.kind, drawn: !c.cause && !c.camp, camp: !!c.camp })));
+    dealt.push(s.cards.map((c) => ({ kind: c.kind, drawn: !c.cause && !c.camp && c.kind !== RESCUE, camp: !!c.camp })));
     for (const c of s.cards) {
       const ids = [...cardView(s, c).options.map((o) => o.id), 'pass'];
       s = choose(s, c.id, ids[Math.floor(rng.next() * ids.length)]!);
@@ -52,7 +54,8 @@ describe('situational deck: variety and caps', () => {
   const situations = (d: { kind: string; drawn: boolean; camp: boolean }[]) => d.filter((c) => !isCore(c.kind) && c.kind !== 'earlyWarning'); // a warning comes when it comes, outside the deck's caps
 
   it('has about 85 situational cards across 8 balanced categories', () => {
-    const kinds = Object.keys(DRAWABLE);
+    // A rival's planned moves come for a reason, at most one at a time, and are not drawn.
+    const kinds = Object.keys(DRAWABLE).filter((kind) => !isRivalCard({ kind }));
     expect(kinds.length).toBeGreaterThanOrEqual(80);
     const byCat: Partial<Record<Category, number>> = {};
     for (const k of kinds) byCat[categoryOf(k)!] = (byCat[categoryOf(k)!] ?? 0) + 1;

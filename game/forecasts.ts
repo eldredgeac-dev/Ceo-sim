@@ -24,6 +24,7 @@ import { operateQuarter } from '../engine/accounting';
 import type { Decisions, QuarterRecord } from '../engine/types';
 import { CAP_GROUPS, cardView, categoryOf, isCore, type CardKind } from './cards';
 import type { Category } from './events';
+import { RIVAL_RISKS } from './rivalcards';
 import { CUSTOMER_RISKS } from './events4';
 import { COMPANY_RISKS } from './events5';
 import { campPick, campPresident } from './campaigncards';
@@ -151,6 +152,7 @@ export const RISK_TEXT: Record<string, { good: boolean; text: string }> = {
   materialWeakness: { good: false, text: 'a material weakness in the 10-K' },
   trouble: { good: false, text: 'it goes wrong anyway' },
   ...CUSTOMER_RISKS,
+  ...RIVAL_RISKS,
   ...COMPANY_RISKS,
 };
 

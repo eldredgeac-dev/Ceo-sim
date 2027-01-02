@@ -15,6 +15,7 @@ import type { Leader } from './leaders';
 import { Rng } from '../engine/rng';
 import { ageFor, firstLook, hashOf, potentialFor } from './execs';
 import { SAVE_VERSION, report, revive, serialize, startNextQuarter, type Session } from './session';
+import { withRivalry } from './rivalceos';
 import { JOB, jobOf, ovr, skillsFor, type Job } from './skills';
 
 /** What to show about a save without opening it. */
@@ -231,7 +232,9 @@ export function readSave(json: string, trial = true): SaveRead {
   const s = revive(raw);
   if (!s) return no(from < SAVE_VERSION ? 'older' : 'damaged');
   try {
-    const session = before ? { ...withShareHistory(s), ...rebuild(s) } : withShareHistory(s);
+    const whole = before ? { ...withShareHistory(s), ...rebuild(s) } : withShareHistory(s);
+    // A game from before the rivals had CEOs meets them now. Its past quarters stay as they were played (QuarterLog.bosses).
+    const session = whole.phase === 'briefing' ? withRivalry(whole) : whole;
     if ((trial || from < SAVE_VERSION) && !plays(session)) return no(from < SAVE_VERSION ? 'older' : 'broken');
     return { ok: true, session, info, upgraded: from < SAVE_VERSION };
   } catch {

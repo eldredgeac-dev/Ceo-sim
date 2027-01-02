@@ -17,12 +17,13 @@ import { multiple, pct } from './format';
 import { programOf, running } from './initiatives';
 import { overload } from './integration';
 import { netDebt, ttmEbitda } from '../engine/metrics';
+import { STYLES, type BossStyle } from '../data/rivals';
 import { rivalSpec } from './rivals';
 import { strategyDef, strategyNow, type StrategyId } from './strategy';
 import { TURNS } from './turns';
 import type { CardState, Session } from './session';
 
-export type Axis = 'strategy' | 'cash' | 'cycle' | 'morale' | 'leader' | 'plants' | 'price' | 'busy' | 'rival' | 'stage' | 'trust' | 'clue';
+export type Axis = 'strategy' | 'cash' | 'cycle' | 'morale' | 'leader' | 'plants' | 'price' | 'busy' | 'rival' | 'stage' | 'trust' | 'boss' | 'history' | 'clue';
 /** How many steps better (+) or worse (−) each answer turns out. */
 export type Pull = Record<string, number>;
 
@@ -31,8 +32,10 @@ export interface Turns {
   clue: { about: string; hi: string; lo: string; pull: Pull };
   /** Answers that suit or cut against each main strategy. */
   fits?: Partial<Record<StrategyId, Pull>>;
+  /** What suits or backfires against each sort of rival CEO (data/rivals.ts). */
+  boss?: Record<BossStyle, Pull>;
   /** What each of the other facts does at its high end; at its low end, the opposite. */
-  on?: Partial<Record<Exclude<Axis, 'strategy' | 'clue'>, Pull>>;
+  on?: Partial<Record<Exclude<Axis, 'strategy' | 'clue' | 'boss'>, Pull>>;
   /** What nobody can tell you before you choose. */
   unknown: string;
   /** How much the facts swing this card, where it isn't the usual step. */
@@ -54,13 +57,13 @@ const COSTS = new Set(['supply', 'people', 'legal', 'finance']);
 /** The likely answer to a card that comes back, for a forecast made before it does. */
 export const TURNED: Record<string, string> = { strike: 'settle', plantOutage: 'expedite', promiseMissed: 'own', integration: 'invest', distributorRevolt: 'peace', startupOffer: 'license', banDecided: 'rush', founderLeaves: 'free' };
 
-const LABEL: Record<Axis, string> = { strategy: 'Main strategy', cash: 'Cash', cycle: 'Orders', morale: 'Morale', leader: 'Who runs it', plants: 'Plants', price: 'Prices', busy: 'Attention', rival: 'The rival', stage: 'The business', trust: 'Investors', clue: 'A clue' };
+const LABEL: Record<Axis, string> = { strategy: 'Main strategy', cash: 'Cash', cycle: 'Orders', morale: 'Morale', leader: 'Who runs it', plants: 'Plants', price: 'Prices', busy: 'Attention', rival: 'The rival', boss: 'Their CEO', history: 'You and them', stage: 'The business', trust: 'Investors', clue: 'A clue' };
 
 const fill = (s: Session, c: CardState, x: string) =>
-  x.replace(/\{U\}/g, unitName(c.unitId)).replace(/\{u\}/g, unitShort(c.unitId).toLowerCase()).replace(/\{R\}/g, rivalName(s, c)).replace(/\{C\}/g, customer(c));
+  x.replace(/\{U\}/g, unitName(c.unitId)).replace(/\{u\}/g, unitShort(c.unitId).toLowerCase()).replace(/\{R\}/g, rivalName(s, c)).replace(/\{C\}/g, customer(c)).replace(/\{N\}/g, c.rival?.name ?? 'their CEO');
 
 /** Where each fact stands: 1, −1, or 0 when it is too close to the middle to matter, and how to say it. */
-function standing(s: Session, c: CardState, axis: Exclude<Axis, 'strategy' | 'clue'>): [level: number, text: string] {
+function standing(s: Session, c: CardState, axis: Exclude<Axis, 'strategy' | 'clue' | 'boss'>): [level: number, text: string] {
   const u = s.state.units.find((x) => x.id === c.unitId);
   const between = (x: number, lo: number, hi: number) => (x >= hi ? 1 : x <= lo ? -1 : 0);
   switch (axis) {
@@ -112,6 +115,12 @@ function standing(s: Session, c: CardState, axis: Exclude<Axis, 'strategy' | 'cl
       const name = rivalSpec(r.id).short;
       return [l, l > 0 ? `${name} has little debt. It can keep up a fight for years.` : `${name} carries a lot of debt. It can’t keep up a fight for long.`];
     }
+    case 'history': {
+      const b = c.rival;
+      if (!b) return [0, ''];
+      const l = between(b.mind, -12, 12);
+      return [l, l > 0 ? `${b.name} trusts you. An agreement with them is likely to hold.` : `${b.name} is sore at you${b.why ? `: ${b.why[0]!.toLowerCase()}${b.why.slice(1)}` : ''}. Don’t expect favors.`];
+    }
     case 'stage': {
       if (!u) return [0, ''];
       const st = stageOf(s.state, u.id);
@@ -138,7 +147,8 @@ export function factsOf(s: Session, c: CardState): Fact[] {
   const id = strategyNow(s);
   const fit = t.fits?.[id];
   if (fit) out.push({ axis: 'strategy', label: LABEL.strategy, text: '', level: 1, pull: fit });
-  for (const [axis, pull] of Object.entries(t.on ?? {}) as [Exclude<Axis, 'strategy' | 'clue'>, Pull][]) {
+  if (t.boss && c.rival) out.push({ axis: 'boss', label: LABEL.boss, text: fill(s, c, STYLES[c.rival.style].tell), level: 1, pull: t.boss[c.rival.style] });
+  for (const [axis, pull] of Object.entries(t.on ?? {}) as [Exclude<Axis, 'strategy' | 'clue' | 'boss'>, Pull][]) {
     const [level, text] = standing(s, c, axis);
     if (level) out.push({ axis, label: LABEL[axis], text, level: level as 1 | -1, pull });
   }
@@ -190,10 +200,10 @@ export function applyAngles(fx: Fx, c: CardState, choice: string): void {
 
 /** What each role leaves out of its numbers, and what it never thinks about first. */
 const BLIND: Record<Role, { axes: Axis[]; always: string }> = {
-  cfo: { axes: ['morale', 'plants', 'stage', 'leader'], always: 'what customers and staff will feel, because it isn’t in the numbers yet' },
-  coo: { axes: ['trust', 'strategy', 'price', 'cash'], always: 'how customers and investors will read it' },
+  cfo: { axes: ['boss', 'morale', 'plants', 'stage', 'leader'], always: 'what customers and staff will feel, because it isn’t in the numbers yet' },
+  coo: { axes: ['history', 'trust', 'strategy', 'price', 'cash'], always: 'how customers and investors will read it' },
   cto: { axes: ['cash', 'cycle', 'busy', 'price'], always: 'what it costs this year' },
-  cmo: { axes: ['cash', 'plants', 'busy', 'morale'], always: 'what a sale costs to win' },
+  cmo: { axes: ['history', 'cash', 'plants', 'busy', 'morale'], always: 'what a sale costs to win' },
   gc: { axes: ['cycle', 'stage', 'strategy', 'plants'], always: 'what we’d miss by playing it safe' },
   chro: { axes: ['cash', 'cycle', 'price', 'strategy'], always: 'what it does to margin' },
 };
@@ -209,6 +219,8 @@ const NOUN: Record<Exclude<Axis, 'clue'>, string> = {
   rival: 'what the rival can afford',
   stage: 'how much this business can still grow',
   trust: 'how far investors trust you',
+  boss: 'what sort of person runs the rival',
+  history: 'how things stand between you and them',
 };
 /** This good at their job, and an executive never misses the clue. */
 const SHARP = 78;

@@ -28,6 +28,7 @@ import { LARGE, MID, TARGET_BY_ID } from '../data/targets';
 import { NEW_LARGE, NEW_MID } from '../data/industries';
 import { industryOf, stepsTo, withFate, type Steps } from './industries';
 import { EASY_UNITS, extraUnits, kinOf, noRoom, unitDef } from './units';
+import { rivalsAtTheTable } from './rivalceos';
 import { PRESSURE_SETTLED, mainRival } from './rivals';
 
 export type DealSize = 'tuckIn' | 'midSize' | 'transform';
@@ -57,6 +58,8 @@ export interface Offer {
   own?: string;
   /** That rival is bidding too. */
   contested?: true;
+  /** The rival selling it to you, because its CEO trusts you (rivalceos.ts). */
+  seller?: string;
   /** What nobody knows yet: the savings a year ($M), EBITDA a year below (-) or above what was shown, and hidden costs. */
   truth: { synergy: number; gap: number; hidden: number };
   /** Pre-drawn luck. */
@@ -222,7 +225,7 @@ export function offerFor(s: Session): Offer | undefined {
   const gap = earns * clamp(-0.05 + 0.09 * (1 + 0.4 * far) * rng.normal(), -0.3 - 0.06 * far, 0.15 + 0.08 * far);
   const buried = rng.next() < 0.35;
   const hidden = buried ? ask * lerp(0.05, 0.2, rng.next()) : 0;
-  return {
+  const offer: Offer = {
     quarter: s.quarter,
     ...(fine < 1 ? { fine } : {}),
     size,
@@ -241,6 +244,7 @@ export function offerFor(s: Session): Offer | undefined {
     bidRoll: rng.next(),
     voteRoll: rng.next(),
   };
+  return rivalsAtTheTable(s, offer);
 }
 
 // ------------------------------------------------------------------ diligence
@@ -449,6 +453,7 @@ export function applyDeal(fx: Fx): void {
   const p = s.dealPick;
   const lose = () => {
     // Somebody else gets the small ones.
+    if (o.seller) return;
     if (o.contested || (o.size === 'tuckIn' && o.voteRoll < 0.6)) fx.rivals.push({ rivalId: o.rivalId, unitId: kinOf(o.unitId), acquisition: { price: o.ask, annualRevenue: o.revenue }, move: 'acquired' });
   };
   if (!p) return fx.preview ? undefined : lose();
@@ -464,6 +469,7 @@ export function applyDeal(fx: Fx): void {
     } else lose();
     return;
   }
+  if (o.seller) fx.rivals.push({ rivalId: o.seller, unitId: kinOf(o.unitId), sold: { price, annualRevenue: o.revenue }, move: 'sold' });
   const e = (fx.d.extras ??= {});
   const order = dealOrder(s, o, p);
   (e.deals ??= []).push(order);

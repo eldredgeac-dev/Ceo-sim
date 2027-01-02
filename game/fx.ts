@@ -126,6 +126,11 @@ export function toRival(fx: Fx, rivalId: string | undefined, unitId: string, rev
   fx.rivals.push({ rivalId, unitId, revenue, move });
 }
 
+/** What a rival's own move does to it: its price, its bill, or what it buys. */
+export function rivalDoes(fx: Fx, rivalId: string | undefined, unitId: string, x: Omit<RivalEffect, 'rivalId' | 'unitId'>): void {
+  if (rivalId) fx.rivals.push({ rivalId, unitId, ...x });
+}
+
 export function flag(fx: Fx, name: string, v: number): void {
   fx.flags[name] = v;
 }

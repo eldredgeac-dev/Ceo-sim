@@ -31,6 +31,8 @@ import { quarterTag as quarterTagOf } from './format';
 import { closeBench, develop, inheritedBench } from './bench';
 import { SKILL_KEYS, craft } from './skills';
 import { closePresidents, inheritedPresidents, lifts, presidentPosture } from './presidents';
+import { settlePlan, stepRivalry, withRivalry, type Rivalry } from './rivalceos';
+import type { RivalSnap } from './bosses';
 import { teamAhead, type Target } from './raids';
 import { applyBook, bookNow, isReviewQuarter, newBook, openBook, posturesOf, withPostures, type BuBook, type Postures } from './bu';
 import type { CashMove } from './treasury';
@@ -98,6 +100,9 @@ export interface CardState {
   unitId?: string;
   /** The rival the card is about, if any. */
   rivalId?: string;
+  /** Who runs that rival and where you stood with them when it was dealt (rivalceos.ts), and whether it was a planned move. */
+  rival?: RivalSnap;
+  planned?: true;
   /** Dollar amount the card is about ($M), where it has one. */
   amount?: number;
   /** Card-specific detail (which customer, a target, a delay). */
@@ -175,6 +180,8 @@ export interface QuarterLog {
   team?: TeamOrders;
   /** Your skills, perks and reputation as you played it (missing: an ordinary CEO). */
   ceo?: Ceo;
+  /** The rivals had CEOs that quarter (missing: it was played before they did, and replays that way). */
+  bosses?: true;
   /** Each exec's forecast of their number for the quarter, and what happened (the track record). */
   forecasts?: QuarterForecast[];
   /** The team news that moved the stock this quarter, as "What moved the stock" labels it. */
@@ -215,6 +222,8 @@ export interface Session {
   revenueEstimates: number[];
   /** The peer group: three named rivals playing in the same world. */
   rivals: RivalState[];
+  /** Their CEOs' plans, and CEOs between jobs (rivalceos.ts). Missing only in quarters from before they had CEOs. */
+  rivalry?: Rivalry;
   /** Consequences of past choices still waiting to come back. */
   pending: Pending[];
   /** Consequences that came back as headlines, newest last (the current quarter's show on the briefing). */
@@ -358,6 +367,8 @@ export interface Session {
 export interface StartState {
   state: CompanyState;
   rivals: RivalState[];
+  /** What the rivals' CEOs bring with them, when you came from another job. */
+  rivalry?: Rivalry;
   team: Team;
   /** The people you find there (missing: an ordinary workforce, a little better or worse). */
   people?: { morale: number; talent: number };
@@ -404,6 +415,8 @@ export interface SessionOptions {
   start?: StartState;
   /** Who you are. */
   ceo?: Ceo;
+  /** False replays a game from before the rivals had CEOs. */
+  bosses?: boolean;
 }
 
 const withBench = (seed: number, team: Team): Team => (team.bench ? team : { ...team, bench: inheritedBench(seed, team) });
@@ -473,11 +486,12 @@ export function newSession(seed: number, forced?: CardState[], opts: SessionOpti
   s.betsDefault = cmoBets(s);
   s.bets = s.betsDefault;
   s.analysts = cover(s);
-  return deal(s, [], forced);
+  const began = start?.rivalry ? { ...s, rivalry: start.rivalry } : opts.bosses === false ? s : withRivalry(s);
+  return settlePlan(deal(began, [], forced));
 }
 
 /** Day one of this same game, for a replay: the same company, team, bonds and length of job. */
-export const dayOne = (s: Session): Session => newSession(s.seed, s.history[0]!.cards, { bonds: !!s.state.bonds, ...(s.length ? { length: s.length } : {}), ...(s.start ? { start: s.start } : {}), ...(s.history[0]!.ceo ? { ceo: s.history[0]!.ceo } : {}) });
+export const dayOne = (s: Session): Session => newSession(s.seed, s.history[0]!.cards, { bonds: !!s.state.bonds, bosses: !!s.history[0]!.bosses, ...(s.length ? { length: s.length } : {}), ...(s.start ? { start: s.start } : {}), ...(s.history[0]!.ceo ? { ceo: s.history[0]!.ceo } : {}) });
 
 /**
  * The cards of a replayed quarter: the logged situations and levers with their logged choices,
@@ -749,7 +763,9 @@ function playedBeforeCall(s: Session) {
     u.shareLoss = (u.shareLoss ?? 0) + x;
     if (x) u.volumeBy = { ...u.volumeBy, answers: { shareLoss: x } };
   }
-  const initiatives = rivalInitiatives(s.rivals, s.state.regime, s.quarter, rng, s.workforce.morale);
+  for (const e of fx.rivals) if (e.price) (reaction.rivalPrice[e.rivalId] ??= {})[e.unitId] = (reaction.rivalPrice[e.rivalId]![e.unitId] ?? 0) + e.price;
+  // Rivals with a CEO plan their moves, and they come as cards (rivalceos.ts).
+  const initiatives = s.rivalry ? [] : rivalInitiatives(s.rivals, s.state.regime, s.quarter, rng, s.workforce.morale);
   const rivalPrices = reaction.rivalPrice;
   for (const { rivalId, move } of initiatives) if (move.kind === 'priceCut') (rivalPrices[rivalId] ??= {})[move.unitId!] = move.size!;
 
@@ -850,7 +866,8 @@ export function closeQuarter(s: Session, call?: CallLog, played?: Played): Sessi
   const market = closeBets(s.bets, (changed ?? []).filter((c) => c.kind === 'split').reduce((b, c) => splitMix(b, c.unitId, { id: c.into!, share: c.parts!.revenue }), openMix(resolved.markets.book, out.state)), out.state);
   const over: Note[] = market.ended.length ? [{ kind: 'betOver', quarter: s.quarter + 1, text: `Your bet on ${betsText(market.ended)} is over: you no longer own a business that sells there.`, tone: 'neutral', fired: true, cause: { quarter: s.quarter, title: 'End markets', choice: 'Bet closed' } }] : [];
 
-  const closed: Session = {
+  const outcome = offer && dealPick ? dealOutcome(s, offer, dealPick) : undefined;
+  const closed: Session = stepRivalry(s, {
     ...kept,
     bets: market.bets,
     notes: [...s.notes, ...over],
@@ -914,12 +931,13 @@ export function closeQuarter(s: Session, call?: CallLog, played?: Played): Sessi
         unitForecasts,
         team: s.teamOrders,
         ...(s.ceo ? { ceo: s.ceo } : {}),
+        ...(s.rivalry ? { bosses: true as const } : {}),
         ...(hasTeamOrders(s.teamOrders) ? { teamText: ordersText(s) } : {}),
         forecasts,
         ...(execNews ? { execNews } : {}),
         ...(s.cash ? { cash: s.cash } : {}),
         ...(offer ? { offer } : {}),
-        ...(offer && dealPick ? { dealPick, dealOutcome: dealOutcome(s, offer, dealPick) } : {}),
+        ...(offer && dealPick ? { dealPick, dealOutcome: outcome! } : {}),
         ...(exitsNow(s).length ? { exits: Object.fromEntries(exitsNow(s)) } : {}),
         ...(cutLeftover ? { cutLeftover } : {}),
         guide: { pick: said.pick, eps: said.guide.eps, base: said.base },
@@ -927,7 +945,7 @@ export function closeQuarter(s: Session, call?: CallLog, played?: Played): Sessi
       },
     ],
     cards: s.cards,
-  };
+  }, outcome);
   // The board and the analysts only watch, so a replay (which has no board) skips them.
   if (!s.board) return closed;
   // Goals agreed this quarter had its deals in the plan; older ones move by what they did.
@@ -1048,8 +1066,10 @@ function resolveDue(s: Session, taken = false): { due: CardState[]; notes: Note[
 }
 
 /** After the results: deal the next quarter's cards, or end the tenure. */
-export function startNextQuarter(s: Session, logged?: Pick<QuarterLog, 'cards' | 'offer' | 'ceo'>): Session {
+export function startNextQuarter(s: Session, logged?: Pick<QuarterLog, 'cards' | 'offer' | 'ceo' | 'bosses'>): Session {
   if (s.phase !== 'results') return s;
+  // A game from before the rivals had CEOs gets them now; a replay, in the quarter it did.
+  if (!logged || logged.bosses) s = withRivalry(s);
   if (logged) {
     const { ceo: _ceo, ...rest } = s;
     s = { ...rest, ...(logged.ceo ? { ceo: logged.ceo } : {}) };
@@ -1093,14 +1113,14 @@ export function startNextQuarter(s: Session, logged?: Pick<QuarterLog, 'cards' |
   // A replay gets the offer as it was made, whatever the company has become without the choice taken back.
   const offer = logged ? logged.offer : offerFor(next);
   if (offer) next.offer = offer;
-  if (logged || !next.board) return deal(next, due, logged?.cards);
+  if (logged || !next.board) return settlePlan(deal(next, due, logged?.cards));
   // An activist or a buyer: one at a time, in the situation slot. News that is already on its way comes first.
   if (!next.camp && !due.length) {
     const camp = openCampaign(next);
     if (camp) next.camp = camp;
   }
   const card = next.camp ? campCard(next, next.camp) : null;
-  return deal(pledgedExit(next), card ? [card] : due);
+  return settlePlan(deal(pledgedExit(next), card ? [card] : due));
 }
 
 /** This quarter's consequence headlines. */

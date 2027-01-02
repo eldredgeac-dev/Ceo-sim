@@ -42,7 +42,8 @@ describe('what your choices added', () => {
 
 describe('goals after a good year', () => {
   it('rise with the board’s confidence, and not before it trusts you', () => {
-    const s = startNextQuarter(LEFT[0]![3]!);
+    // A CEO with no name for anything yet: a name raises goals by itself (§8).
+    const s = startNextQuarter(LEFT[1]![3]!);
     expect(s.quarter % 4).toBe(0);
     const at = (confidence: number) => goalDraft({ ...s, board: { ...s.board!, confidence } });
     const [usual, high] = [at(RAISED.from), at(100)];

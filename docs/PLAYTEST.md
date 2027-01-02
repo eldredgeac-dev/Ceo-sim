@@ -3,6 +3,29 @@
 Newest first. Alex's words stay as he said them; the fix list under them is Claude's reading.
 Tick an item when it's merged, with the PR number. Don't delete old entries.
 
+## 2027-01-02: rivals that feel alive (build 7)
+
+His words, unedited:
+
+> Build 7: rivals that feel alive. Save this brief to docs/PLAYTEST.md first. Rivals already bid on deals, poach people, run programs and bet on markets. Build on that; don't add a second system.
+> 1. Each rival has a named CEO with a style, such as price fighter, innovator, dealmaker, cost cutter or steady hand. Their style shows in what the company actually does and in its real results.
+> 2. They make moves you can see coming: price wars, product launches, big deals, entering your markets, and going after your leaders or customers. Give a hint first, which a good team reads better.
+> 3. You can answer: match, ignore, counter somewhere else, or team up. The right answer depends on their style, your strategy and your finances. Use the existing cards, with no extra decisions per quarter.
+> 4. They remember. Beat them on a deal or take their people, and they may come back at you. Treat them fairly and they may partner with you or sell you a business.
+> 5. They have careers too: rival CEOs get fired, retire or change companies, and a new one changes how that rival plays. When you take a rival's job, its old CEO may show up elsewhere.
+> 6. One simple page on the Street tab: each rival's CEO, style, results, latest move and history with you. Show market share by market where you compete.
+> 7. Keep it fair: rivals follow the same rules and can make mistakes. They shouldn't all target you at once. Careful play should still win 60–70% of games, and no single response should always be best.
+> 8. Old saves must work. Test full careers at each company size. Two tuning rounds at most.
+
+- [x] (#88) Named rival CEOs with a style that shows in what they do and their results
+- [x] (#88) Moves with a hint first, read better by a good team
+- [x] (#88) Four answers on the existing card: match, ignore, counter elsewhere, team up
+- [x] (#88) They remember, both ways
+- [x] (#88) Rival CEOs have careers
+- [x] (#88) One page on the Street tab, with market share
+- [x] (#88) Fair: same rules, mistakes, never all at once, 60–70% wins, no answer always best
+- [x] (#88) Old saves work, full careers at each size
+
 ## 2027-01-02: small fixes, and fair pay at small companies
 
 > Two parts, one PR each. No new features.

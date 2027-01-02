@@ -4,6 +4,7 @@ import { TARGET_BY_ID } from '../../../data/targets';
 import { buildOrBuy } from '../../../game/buildbuy';
 import { marketDef, type MarketId } from '../../../game/markets';
 import { deputyOf } from '../../../game/presidents';
+import { bossName } from '../../../game/bosses';
 import { rivalSpec } from '../../../game/rivals';
 import { industryOf } from '../../../game/industries';
 import { NewIndustry } from '../components/Industry';
@@ -190,6 +191,7 @@ export function Deal({ session, onBack, onPick }: { session: Session; onBack: ()
             </button>
           ))}
         </div>
+        {o.seller ? <p className="small" data-testid="seller"><strong>{rivalSpec(o.seller).name} is the seller.</strong> {bossName(s.rivals.find((r) => r.id === o.seller))} trusts you, so you heard first and the price is about 8% lower.</p> : null}
         {o.contested ? <p className="small" data-testid="contested"><strong>{rivalSpec(o.rivalId).name} is bidding too.</strong> A low bid will probably lose, and then they get it.</p> : null}
         {passing ? (
           <p className="small muted">Nothing changes. {o.contested ? `${rivalSpec(o.rivalId).short} will buy it.` : o.size === 'tuckIn' ? 'A rival may pick it up.' : 'Another one may come up later.'}</p>

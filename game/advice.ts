@@ -8,6 +8,7 @@
  * Keys: an option id, 'pass', or for the sliding scales 'up' and 'down' (by the action's first word) and
  * 'any' (whatever isn't pass). The core levers come round often, so they carry a few lines, used in turn with the card's own.
  */
+import { RIVAL_ADVICE } from './rivalcards';
 import { CUSTOMER_ADVICE } from './events4';
 import { COMPANY_ADVICE } from './events5';
 import type { Role } from './execs';
@@ -492,6 +493,7 @@ export const ADVICE: Record<string, Partial<Record<Role, Lines>>> = {
     },
   },
   ...CUSTOMER_ADVICE,
+  ...RIVAL_ADVICE,
   ...COMPANY_ADVICE,
 };
 

@@ -161,7 +161,7 @@ export function replayFrom(from: Session, history: QuarterLog[], upTo: number, m
 
 /** Replay a whole session from its seed and log through quarter `upTo` (default: all of it). */
 export function replay(seed: number, history: QuarterLog[], upTo = history.length, m?: Mutation): Session {
-  return replayFrom(newSession(seed, history[0]!.cards), history, upTo, m);
+  return replayFrom(newSession(seed, history[0]!.cards, { bosses: !!history[0]!.bosses }), history, upTo, m);
 }
 
 /** What a choice does to the business: sales, margins (company-wide, 0.01 = 1 point), adjusted EPS, and cash. */

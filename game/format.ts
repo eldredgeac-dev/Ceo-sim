@@ -79,7 +79,7 @@ export function dollarsDelta(x: number): string {
 /** Signed percent, e.g. +2.1% or −3.4%. */
 export function pctDelta(x: number, digits = 1): string {
   const v = (x * 100).toFixed(digits);
-  if (Number(v) === 0) return `0.${'0'.repeat(digits)}%`;
+  if (Number(v) === 0) return `${(0).toFixed(digits)}%`;
   return `${x > 0 ? '+' : '−'}${v.replace('-', '')}%`;
 }
 

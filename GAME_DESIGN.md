@@ -883,6 +883,26 @@ read about it when it lands, with their name on it. The Team tab keeps count. Ab
 **Outcomes vary** (`game/scatter.ts`). A choice's real effect lands above or below its forecast by hidden luck fixed by the seed. The ranges
 you see include it. Replays are exact.
 
+### 9.5 Rival CEOs (as built, build 7)
+
+Each rival is run by a named person (`data/rivals.ts`, `game/rivalceos.ts`). It is one system with the rest: the same engine, the same deals, raids and market bets.
+
+- **Style.** Price fighter, innovator, dealmaker, cost cutter or steady hand. It sets the rival's real budgets, prices, debt and purchases, so it shows in the results:
+  over five years a dealmaker grows about 2 points a year faster with about twice the debt, a cost cutter has 2 points more margin and the slowest growth, and a price fighter and an
+  innovator have the thinnest margins. No style gives a hidden bonus. Each CEO also has a skill, which helps or hurts the company a little and decides how often their plans flop or they overpay.
+- **Plans.** At most one plan is aimed at you at a time, across all three, with two quarters of peace after it. About one lands every four or five quarters. Kinds: a price war, a launch,
+  a deal, a push into your market, one of your big customers, or one of your leaders (the offer card of §9.3). They only plan what they can afford.
+- **Hints.** One or two quarters before, someone on your team hears of it (CMO, CTO, CFO, COO or CHRO, by kind). The better they are, the clearer the word: who, what and when; or only who and where;
+  or next to nothing; now and then a wrong rumor. A clear reading cuts the damage by a third, a rough one by a seventh.
+- **The card** takes the quarter's situation slot, never an extra one. Answers: match, hit back elsewhere, team up (always something legal: a supply deal, a license, a shared plant, a joint bid) or ignore.
+  What works turns on their style, how you stand with them, what each of you can afford, one clue and your main strategy.
+- **Memory.** Each CEO has feelings about you from −100 to 100, which fade 4% a quarter. Outbidding them, hiring their leaders and raiding their customers hurt; teaming up, deals that work and
+  buying from them help. With a grudge they plan against you up to 2.6 times as often, say why, and bid against you for companies. Past 20 they stop attacking, may offer a partnership, and may sell you a business about 8% cheaper.
+- **Careers.** Once a year a board may fire a CEO who trails badly over two years; others retire from 64 or leave. One change a year at most. A new CEO changes the style and takes over a third of the old feelings. CEOs who lost
+  a job can turn up at another rival. Take a rival's job and the one you replaced may run your old company, sore at you.
+- **The page** (`app/src/screens/Rivals.tsx`, from the Street tab): what your team hears, each rival's CEO, style, results, latest move and history with you, and market share by end market among the four of you.
+- **Old games** keep their past: a quarter played before this replays by the old rules (`QuarterLog.bosses`), and the CEOs arrive when the save is opened.
+
 ## 10. The Street
 
 - **Market cap, total return and the ranking (`game/investors.ts`).** Every screen, the chart and the career score take these from one place.
@@ -1745,6 +1765,22 @@ How it works: §8. Measured with `node tools/fast.mjs bots/ceo-run.ts` (whole te
 - **Juggler again (Jan 2027):** over 201 careers on new seeds it is worth +1.4 ±1.3 against no perk, and wins 70% against 69%. The +6.9 was mostly luck, so it is unchanged.
 - **"Keeps their word" is rarer (Jan 2027):** careful careers that end with it fell from 65% to 40% (201 careers; 37% to 43% at each company size). What you kept must now outweigh
   what you broke 3.5 to 1, not 2 to 1. Asking for more beats instead would have put it in Year 8 or 9, and almost out of reach at a small company. Scores (54.1, was 54.2) and wins (69%) didn't move.
+
+### Rivals that feel alive (build 7, Jan 2027)
+
+Rival CEOs as in §9.5. The old one-off cards for a rival's price cut, launch and merger are no longer dealt; the planned ones took their place.
+- **Styles** (36 company-runs of five years each): stock return a year 3.5% to 7.6%, against 5.7% under the old rules. A cost cutter does a little best, a price fighter a little worst.
+- **No answer is always best** (160 cards of each kind at 20 companies): the top answer is best 31% to 46% of the time on the five attacks, 67% on an offer to partner.
+  Reading the whole card is right 56% of the time, a guess 26%.
+- **Careful ten-year careers** (144, same seeds before and after, all three sizes): score 50.5 before, 48.6 after (±2.4); beats the rivals in 60% and 59%. By size the differences are small, mid and large
+  +3.0 ±3.5, −5.6 ±4.0 and −3.0 ±4.6, so none is clearly real. Measured before the second tuning round, which only made rivals' hits softer.
+- **Left to the team** (432 five-year games): fired 36% before, 35% after; the yearly gap to the rivals goes from −1.4 to −1.9 points (±0.2), and wins from 45% to 41%. Rivals who plan punish not paying attention a little more.
+- **No repeats:** each kind of planned move sits out 14 quarters, like every other situation.
+- **Tuning:** two rounds, the most allowed. The first evened out the answers. The second made every hit from a planned move a quarter softer (`HIT`).
+- **Careful five-year games** (300, same seeds): beats the rivals in 66.3%, was 67.7% (target 60–70%).
+- **The quick balance** (40 games a player) put six checks outside their targets, careful play among them at 55%. Played again on 120 to 300 games, all six are inside: rivals' return 9.3% a year
+  (7–10%), a weak team left alone −6.8 points (−7 to −3, close to the edge), always hiring stars −0.0 and always promoting −1.2 against developing people (at most +0.3), and no fixed unit pattern
+  dominates. The full report wasn't run.
 
 ## 17. Open questions
 - Working title: *The Street*, *Beat & Raise* or *Consensus*?

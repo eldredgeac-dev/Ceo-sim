@@ -126,7 +126,9 @@ describe('interest', () => {
         const d = lineDetail(sold, id, against)!;
         expect(Math.abs(d.moved.reduce((a, m) => a + m.value, 0) - d.change), id).toBeLessThan(0.01);
       }
-    const moved = lineDetail(sold, 'interest', 'quarter')!.moved.map((m) => m.label);
+    // In this game the credit rating, and so the loan rate, holds still over the sale.
+    const still = leave(at(4, 8), 'consumer', 'sell');
+    const moved = lineDetail(still, 'interest', 'quarter')!.moved.map((m) => m.label);
     expect(moved.filter((l) => /bank loans|bonds/i.test(l))).toEqual([]);
     expect(moved).toContain('Last quarter, if your deals were already done');
     const sales = lineDetail(sold, 'sales', 'quarter')!;

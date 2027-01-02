@@ -6,7 +6,7 @@ import { newCareer } from '../game/career';
 import { planFit, repick, setStrategy, STRATEGIES } from '../game/strategy';
 import { setExit } from '../game/exits';
 import { withDeck } from '../game/deck';
-import { report, serialize, setPosture, startNextQuarter, type Session } from '../game/session';
+import { choose, report, serialize, setPosture, startNextQuarter, type Session } from '../game/session';
 import { reword } from '../game/splits';
 import { valuationView } from '../game/valuation';
 
@@ -37,5 +37,17 @@ keep('dear', { ...s, state: { ...s.state, street: { ...s.state.street, price: (4
 const sale = report(setExit(setPosture(s, 'consumer', 'exit'), 'consumer', { route: 'sell', cut: false, use: 'debt' }));
 if (!((sale.records.at(-1)!.point.gain ?? 0) > 0)) throw new Error('Game 3 no longer sells Consumer at a gain: pick another seed.');
 keep('sale', startNextQuarter(withDeck(sale)));
+// Rivals: a warning, a planned move on the desk, a history with someone, and a partner at the door.
+for (let seed = 1; seed < 30 && !(scenes.rivalHint && scenes.rivalCard && scenes.rivalGrudge && scenes.rivalPartner); seed++) {
+  let r = newCareer(seed);
+  while (r.quarter < 16 && r.phase === 'briefing') {
+    const c = r.cards.find((x) => x.planned && x.kind !== 'raid');
+    if (r.quarter > 5 && r.rivalry?.plan?.read === 'clear') keep('rivalHint', r);
+    if (c && c.kind !== 'rivalPartner' && c.rival!.ready) keep('rivalCard', r);
+    if (r.quarter > 8 && r.rivals.some((x) => x.boss!.mind <= -14) && r.rivals.some((x) => (x.past ?? []).length > 1)) keep('rivalGrudge', r);
+    if (c?.kind === 'rivalPartner') keep('rivalPartner', r);
+    r = startNextQuarter(withDeck(report(c ? choose(r, c.id, seed % 2 && c.rival!.mind > -10 ? (c.kind === 'rivalPartner' ? 'full' : 'team') : 'elsewhere') : r)));
+  }
+}
 if (!scenes.fading) throw new Error('No plan fades away any more: look at the search.');
 console.log(JSON.stringify(scenes));

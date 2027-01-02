@@ -21,7 +21,7 @@ const scenes = !only.length || only.some((n) => n.startsWith('camp')) ? JSON.par
 // Careers far enough along to have skills, a perk to pick and a name.
 const careers = !only.length || only.some((n) => n.startsWith('me')) ? JSON.parse(spawnSync('npx', ['tsx', 'tools/ceo-scenes.ts'], { encoding: 'utf8', maxBuffer: 1 << 28, stdio: ['ignore', 'pipe', 'inherit'] }).stdout) : {};
 // A fading plan, a stock split, a sale at a gain and a high P/E.
-const rare = !only.length || only.some((n) => n.startsWith('rare')) ? JSON.parse(spawnSync('npx', ['tsx', 'tools/rare-scenes.ts'], { encoding: 'utf8', maxBuffer: 1 << 28, stdio: ['ignore', 'pipe', 'inherit'] }).stdout) : {};
+const rare = !only.length || only.some((n) => n.startsWith('rare') || n.startsWith('rival')) ? JSON.parse(spawnSync('npx', ['tsx', 'tools/rare-scenes.ts'], { encoding: 'utf8', maxBuffer: 1 << 28, stdio: ['ignore', 'pipe', 'inherit'] }).stdout) : {};
 
 if (spawnSync('npx', ['vite', 'build'], { stdio: ['ignore', 'ignore', 'inherit'] }).status !== 0) process.exit(1);
 const server = spawn(process.execPath, ['node_modules/vite/bin/vite.js', 'preview', '--port', String(PORT), '--strictPort'], { stdio: 'ignore' });
@@ -544,6 +544,26 @@ try {
         await snap(`rare-sale-${against}`);
       }
     } else seen.add('rare-');
+    if (!only.length || only.some((n) => n.startsWith('rare') || n.startsWith('rival'))) {
+      // A rival's move: the warning, the page, the card it lands as, and a partner at the door.
+      await load('rivalHint', rare);
+      await snap('rivals-hint');
+      await tab('Street');
+      await tap('rivals-open');
+      await snap('rivals-page');
+      await load('rivalGrudge', rare);
+      await tab('Street');
+      await tap('rivals-open');
+      await snap('rivals-history');
+      for (const [name, kind] of [['rivalCard', 'rival-card'], ['rivalPartner', 'rival-partner']]) {
+        await load(name, rare);
+        await unfold('team-fold');
+        await page.locator('[data-testid="decision-card"]').last().click();
+        await snap(kind);
+        await page.locator('.seg').nth(2).click();
+        await snap(`${kind}-other`);
+      }
+    } else seen.add('rival');
     if (!only.length || only.some((n) => n.startsWith('me'))) {
       // You: a perk to pick, the page after a long career and after a bad one, and the end.
       await load('perk', careers);

@@ -1,12 +1,13 @@
 /**
  * Three named rivals in the same industrial sector. Each is a full engine company playing in the
  * same world as the player (same macro cycle and market moves, its own company luck), run by a
- * simple scripted management: it reacts to the player's price moves, sometimes starts a price war,
- * courts the player's customers and engineers, and bids for the same deals. Together they are the
+ * CEO with a style (data/rivals.ts, rivalceos.ts) that sets its budgets, debt and deals: it reacts to the
+ * player's price moves, plans moves against the player, and bids for the same deals. Together they are the
  * peer group the player's TSR is measured against.
  */
 import { smallness } from '../engine/accounting';
 import { isBetQuarter, newMarkets, rivalBets, stepMarkets, withBets, withMarkets, type MarketBook, type MarketId } from './markets';
+import { STYLES, type BossStyle } from '../data/rivals';
 import { industrialCompany, defaultEngineParams, defaultStreetParams } from '../data/industrial';
 import { generateShockPath } from '../engine/macro';
 import { pointsNow } from '../engine/restate';
@@ -25,6 +26,7 @@ export interface RivalSpec {
   /** Name used in running text. */
   short: string;
   ticker: string;
+  /** How it answers your prices with nobody in particular in charge (games from before rivals had CEOs). Else `habitOf`. */
   style: RivalStyle;
   /** Annual revenue by unit id. */
   revenue: Record<string, number>;
@@ -46,7 +48,7 @@ export const RIVAL_SPECS: RivalSpec[] = [
     revenue: { industrial: 6000, electronics: 2200, consumer: 1800 },
     marginShift: -0.01,
     leverage: 0.9,
-    blurb: 'The biggest industrial supplier. Follows price moves and rarely starts a fight.',
+    blurb: 'The biggest industrial supplier.',
     color: '#8FB3E8',
   },
   {
@@ -58,7 +60,7 @@ export const RIVAL_SPECS: RivalSpec[] = [
     revenue: { industrial: 1000, electronics: 4900, consumer: 500 },
     marginShift: 0.01,
     leverage: 0.7,
-    blurb: 'Electronics materials, rich margins. Picks off customers and engineers when you slip.',
+    blurb: 'Electronics materials.',
     color: '#C9A2E6',
   },
   {
@@ -70,7 +72,7 @@ export const RIVAL_SPECS: RivalSpec[] = [
     revenue: { industrial: 2400, electronics: 400, consumer: 1500 },
     marginShift: -0.02,
     leverage: 1.5,
-    blurb: 'Leveraged discounter in industrial and consumer tapes. Buys volume with price, especially when times are hard.',
+    blurb: 'Industrial and consumer tapes.',
     color: '#7FCFC4',
   },
 ];
@@ -107,6 +109,8 @@ export const rivalSpec = (id: string): RivalSpec => {
   const home = HOME_IDS.get(id);
   return home ? { ...OLD_COMPANY, ...home } : RIVAL_SPECS.find((r) => r.id === id)!;
 };
+/** How a rival answers price moves: its CEO's habit. */
+export const habitOf = (r: Pick<RivalState, 'id' | 'boss'>): RivalStyle => (r.boss ? STYLES[r.boss.style].habit : rivalSpec(r.id).style);
 /** The business that brings in most of a rival's sales. */
 export const mainUnit = (r: RivalState): string => [...r.state.units].sort((a, b) => b.quarterlyRevenue - a.quarterlyRevenue)[0]!.id;
 
@@ -162,7 +166,10 @@ export type RivalMoveKind =
   | 'poachTalent' // hiring away the player's engineers
   | 'acquired' // bought a business the player passed on or lost
   | 'wonBusiness' // won business the player gave up
-  | 'lostBusiness'; // lost business to the player
+  | 'lostBusiness' // lost business to the player
+  | 'launched' // launched a product aimed at the player
+  | 'entered' // opened up in one of the player's markets
+  | 'sold'; // sold the player a business
 
 export interface RivalMove {
   /** Quarter (0-based) in which the move happened. */
@@ -173,8 +180,34 @@ export interface RivalMove {
   size?: number;
 }
 
+/** The person who runs a rival (rivalceos.ts). */
+export interface Boss {
+  id: string;
+  name: string;
+  age: number;
+  style: BossStyle;
+  /** How good they are at the job, 0 to 100: a weak one's plans flop more often. */
+  skill: number;
+  /** The quarter they took over (below zero: before you came). */
+  since: number;
+  /** How they feel about you, −100 to 100. */
+  mind: number;
+  /** Where they ran things before, if you would know it. */
+  from?: string;
+}
+/** Something between you and a rival. */
+export interface Between {
+  quarter: number;
+  text: string;
+  v: number;
+}
+
 export interface RivalState {
   id: string;
+  /** Who runs it. Missing in quarters played before rivals had CEOs. */
+  boss?: Boss;
+  /** What has happened between you, newest last. */
+  past?: Between[];
   state: CompanyState;
   /** Quarter-end prices, index 0 = opening price. */
   prices: number[];
@@ -214,6 +247,12 @@ export interface RivalEffect {
   revenue?: number;
   acquisition?: { price: number; annualRevenue: number };
   move?: RivalMoveKind;
+  /** A change of its own price in the unit. */
+  price?: number;
+  /** What the move costs it, $M. */
+  cost?: number;
+  /** A business it sold you: the price it got, and the annual revenue that left. */
+  sold?: { price: number; annualRevenue: number };
 }
 
 /** How big the rivals are against the company you start at, when it isn't a large one. The next step up is never far, and the giant is. */
@@ -302,7 +341,7 @@ export function reactToPrices(
     for (const r of rivals) {
       const w = total > 0 ? rivalUnitRevenue(r, unitId) / total : 0;
       if (w < 0.08) continue;
-      const style = rivalSpec(r.id).style;
+      const style = habitOf(r);
       const roll = rng.next();
       let kind: RivalMoveKind;
       let price = 0;
@@ -343,11 +382,11 @@ const courted = (rng: Rng) => {
   return x < 0.45 ? 'industrial' : x < 0.8 ? 'electronics' : 'consumer';
 };
 
-/** Moves a rival starts on its own this quarter (they show up as the player's cards next quarter). */
+/** In quarters from before rivals had CEOs: moves a rival starts on its own this quarter (they show up as the player's cards next quarter). */
 export function rivalInitiatives(rivals: RivalState[], regime: MacroRegime, quarter: number, rng: Rng, morale = 65): { rivalId: string; move: RivalMove }[] {
   const out: { rivalId: string; move: RivalMove }[] = [];
   for (const r of rivals) {
-    const style = rivalSpec(r.id).style;
+    const style = habitOf(r);
     const focus = mainUnit(r);
     const hard = regime === 'recession' || regime === 'late';
     const roll = rng.next();
@@ -380,7 +419,7 @@ const repairs = (state: CompanyState): number => {
  */
 const spareCash = (r: RivalState): number => {
   const s = r.state;
-  return clamp(0.25 * (rivalSpec(r.id).leverage * Math.max(0, ttmEbitda(s)) - netDebt(s)), 0, 0.03 * s.street.price * s.sharesOutstanding);
+  return clamp(0.25 * (Math.max(0.3, rivalSpec(r.id).leverage + (r.boss ? STYLES[r.boss.style].leverage : 0)) * Math.max(0, ttmEbitda(s)) - netDebt(s)), 0, 0.03 * s.street.price * s.sharesOutstanding);
 };
 /**
  * The plant a rival still has to build this quarter to keep up with its orders ($M). Without it, it ran short in good years and
@@ -392,6 +431,27 @@ const buildsPlant = (s: CompanyState): number => {
   const planned = sum((u, c) => c.capexRatio * u.quarterlyRevenue);
   return Math.max(0, needs - s.balance.ppe * (1 - defaultEngineParams.quarterlyDepreciationRate) - planned);
 };
+/** How good a rival's CEO is, from −1 to 1 (0 = ordinary). */
+const edge = (b: Boss): number => clamp((b.skill - 60) / 25, -1, 1);
+/** What a good CEO's improvement programs add on top of the usual each quarter, at the very best (a weak one's take it away). */
+const BOSS_PROGRESS = { margin: 0.00025, trend: 0.0002 };
+/** The quarter of the year in which a small business is bought. */
+const BOSS_MOVES_IN = 2;
+/** What a dealmaker buys this quarter: a business of 2 to 5% of its sales, at the going price for one, dearer for a poor buyer. */
+function bossBuys(seed: number, r: RivalState, quarter: number): { unitId: string; price: number; annualRevenue: number; saves: number } | null {
+  const b = r.boss;
+  if (!b || quarter % 4 !== BOSS_MOVES_IN) return null;
+  const rng = new Rng(seed * 311 + quarter * 1747 + r.id.length * 97 + r.id.charCodeAt(0));
+  rng.next();
+  const ebitda = ttmEbitda(r.state);
+  if (rng.next() >= STYLES[b.style].buys || ebitda <= 0 || netDebt(r.state) > 3 * ebitda) return null;
+  const sales = r.state.units.reduce((a, u) => a + 4 * u.quarterlyRevenue, 0);
+  const revenue = (0.02 + 0.03 * rng.next()) * sales;
+  let x = rng.next() * sales;
+  const u = r.state.units.find((y) => (x -= 4 * y.quarterlyRevenue) <= 0) ?? r.state.units[0]!;
+  const worth = (revenue / sales) * (r.state.street.price * r.state.sharesOutstanding + netDebt(r.state));
+  return { unitId: u.id, annualRevenue: revenue, price: worth * (1.1 - 0.14 * edge(b)), saves: 0.025 * revenue * (1 + 0.6 * edge(b)) };
+}
 /** What a rival borrows for its buybacks: only what its cash can't cover. */
 const borrows = (s: CompanyState, buyback: number): number => Math.max(0, buyback - Math.max(0, s.balance.cash - minOperatingCash(s)));
 
@@ -412,24 +472,35 @@ export function stepRivals(
     const book = r.markets ?? newMarkets(r.state);
     const bets = isBetQuarter(quarter) || !r.bets ? rivalBets(seed, r.id, r.state, book, quarter) : r.bets;
     const markets = stepMarkets(seed, r.state, book, bets, quarter);
-    const even = Object.fromEntries(r.state.units.map((u) => [u.id, 1]));
-    const budgets = withBets({ rd: even, capex: even, sales: even }, r.state, book, bets);
+    // Their CEO's style sets the budgets, on the same levers as yours.
+    const style = r.boss && STYLES[r.boss.style];
+    const all = (x: number) => Object.fromEntries(r.state.units.map((u) => [u.id, x]));
+    const budgets = withBets({ rd: all(style?.rd ?? 1), capex: all(style?.capex ?? 1), sales: all(style?.sales ?? 1) }, r.state, book, bets);
     const units: Decisions['units'] = {};
     for (const u of r.state.units) {
       // After a price war, a rival works its prices back up toward where it started. It doesn't
       // drift up behind the player's raises: it only follows those by matching, which is a move
       // of its own (and a visible one).
-      const gap = 1 / u.priceIndex - 1;
-      const drift = gap > 0.005 ? Math.min(0.02, 0.4 * gap) : 0;
+      // A price fighter settles lower, and only comes down that far a little at a time.
+      const gap = (style?.price ?? 1) / u.priceIndex - 1;
+      const drift = gap > 0.005 ? Math.min(0.02, 0.4 * gap) : gap < -0.005 && style && style.price < 1 ? Math.max(-0.006, 0.4 * gap) : 0;
       units[u.id] = { rdMultiplier: budgets.rd[u.id]!, capexMultiplier: budgets.capex[u.id]!, salesMultiplier: budgets.sales[u.id]!, priceChange: prices[r.id]?.[u.id] ?? drift };
     }
     // The rivals' managements run improvement programs too: a steady inflow of margin and growth
     // that builds to a plateau (margin drift decays, so it settles near step / (1 - persistence)).
     const shocks: Record<string, UnitShock> = {};
     const repair = repairs(r.state);
-    for (const u of r.state.units) shocks[u.id] = { margin: RIVAL_PROGRESS.margin - RIVAL_SQUEEZE + repair, trend: RIVAL_PROGRESS.trend, volume: markets.units[u.id]?.seen ?? 0 };
+    const good = r.boss ? edge(r.boss) : 0;
+    for (const u of r.state.units) shocks[u.id] = { margin: RIVAL_PROGRESS.margin - RIVAL_SQUEEZE + repair + good * BOSS_PROGRESS.margin, trend: RIVAL_PROGRESS.trend + good * BOSS_PROGRESS.trend, volume: markets.units[u.id]?.seen ?? 0 };
     const acquisitions: { unitId: string; price: number; annualRevenue: number }[] = [];
     let debt = 0;
+    let opex = 0;
+    const buys = bossBuys(seed, r, quarter);
+    if (buys) {
+      acquisitions.push({ unitId: buys.unitId, price: buys.price, annualRevenue: buys.annualRevenue });
+      debt += buys.price;
+      shocks[buys.unitId]!.margin! += buys.saves / Math.max(1, rivalUnitRevenue(r, buys.unitId));
+    }
     for (const e of effects) {
       if (e.rivalId !== r.id) continue;
       const rev = rivalUnitRevenue(r, e.unitId);
@@ -441,16 +512,22 @@ export function stepRivals(
         acquisitions.push({ unitId: e.unitId, ...e.acquisition });
         debt += e.acquisition.price;
       }
+      opex += e.cost ?? 0;
+      if (e.sold && rev > 0) {
+        const sh = (shocks[e.unitId] ??= {});
+        sh.volume = (sh.volume ?? 0) - Math.min(0.6, e.sold.annualRevenue / rev);
+        debt -= e.sold.price;
+      }
     }
     const buyback = spareCash(r);
     const d: Decisions = {
       units,
       costCutProgram: 0,
       buyback,
-      debtChange: debt + borrows(r.state, buyback),
+      debtChange: Math.max(debt, -r.state.balance.debt) + borrows(r.state, buyback),
       dividendPerShare: r.state.dividendPerShare,
       guidanceSandbag: DEFAULT_SANDBAG,
-      extras: { units: shocks, acquisitions, capex: buildsPlant(r.state) },
+      extras: { units: shocks, acquisitions, capex: buildsPlant(r.state), ...(opex ? { opex } : {}) },
       // Rivals pay the industrial norm in stock too: SBC about 0.9% of revenue, about 0.8% dilution a year.
       workforce: {
         sbc: RIVAL_SBC * r.state.units.reduce((a, u) => a + u.quarterlyRevenue, 0),
@@ -459,11 +536,11 @@ export function stepRivals(
       },
     };
     const shock = withMarkets(rivalShocks(seed, i, quarters, playerShocks, quarter), r.state, markets);
-    return { bets, markets: markets.book, d, shock, reported: reportQuarter(r.state, d, shock, defaultEngineParams) };
+    return { buys, bets, markets: markets.book, d, shock, reported: reportQuarter(r.state, d, shock, defaultEngineParams) };
   });
   const perf = rivals.map((r, i) => performanceWith(r.state, quarterOf[i]!.reported));
   return rivals.map((r, i) => {
-    const { d, shock, reported, bets, markets } = quarterOf[i]!;
+    const { buys, d, shock, reported, bets, markets } = quarterOf[i]!;
     const prevRevenue = r.state.trailing[r.state.trailing.length - 1]!.revenue;
     const others = quarterOf.filter((_, j) => j !== i).map((x) => x.reported.surprise);
     const out = playQuarter(r.state, d, shock, defaultEngineParams, RIVAL_STREET, { reported, ...(others.length ? { surprise: mean(others), standing: standingParts(perf[i]!, averageOf(perf.filter((_, j) => j !== i)), RIVAL_STREET) } : {}) });
@@ -473,7 +550,8 @@ export function stepRivals(
     const own = moves.filter((m) => m.rivalId === r.id).map((m) => m.move);
     const fromEffects = effects
       .filter((e) => e.rivalId === r.id && e.move)
-      .map((e) => ({ quarter, kind: e.move!, unitId: e.unitId, size: e.acquisition?.annualRevenue ?? e.revenue }));
+      .map((e) => ({ quarter, kind: e.move!, unitId: e.unitId, size: e.acquisition?.annualRevenue ?? e.sold?.annualRevenue ?? e.price ?? e.revenue }));
+    if (buys) own.push({ quarter, kind: 'acquired', unitId: buys.unitId, size: buys.annualRevenue });
     return {
       ...r,
       bets,
