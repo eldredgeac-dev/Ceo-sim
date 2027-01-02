@@ -3,6 +3,7 @@
  * brought up to date where that is possible, tried for one quarter, and otherwise refused with a reason, never dropped.
  * Pure: where saves are kept is app/src/storage.ts.
  */
+import { rebuild } from './lessons';
 import { freeCash } from '../engine/metrics';
 import { applyChange, ebitdaOf, restatePoint, restateTrailing } from '../engine/restate';
 import type { CompanyState, PortfolioChange } from '../engine/types';
@@ -226,10 +227,11 @@ export function readSave(json: string, trial = true): SaveRead {
     payForSize(raw);
   }
   taxOffFreeCash(raw);
+  const before = raw.phase !== 'ended' && !raw.ceo;
   const s = revive(raw);
   if (!s) return no(from < SAVE_VERSION ? 'older' : 'damaged');
   try {
-    const session = withShareHistory(s);
+    const session = before ? { ...withShareHistory(s), ...rebuild(s) } : withShareHistory(s);
     if ((trial || from < SAVE_VERSION) && !plays(session)) return no(from < SAVE_VERSION ? 'older' : 'broken');
     return { ok: true, session, info, upgraded: from < SAVE_VERSION };
   } catch {

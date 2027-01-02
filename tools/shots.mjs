@@ -18,6 +18,8 @@ const SIZES = { folded: { width: 390, height: 844 }, unfolded: { width: 760, hei
 const HEADS = { warned: 'The board warns you', probation: 'You are on probation', fired: 'The board fires you' };
 mkdirSync(out, { recursive: true });
 const scenes = !only.length || only.some((n) => n.startsWith('camp')) ? JSON.parse(spawnSync('npx', ['tsx', 'tools/campaign-scenes.ts'], { encoding: 'utf8', maxBuffer: 1 << 28, stdio: ['ignore', 'pipe', 'inherit'] }).stdout) : {};
+// Careers far enough along to have skills, a perk to pick and a name.
+const careers = !only.length || only.some((n) => n.startsWith('me')) ? JSON.parse(spawnSync('npx', ['tsx', 'tools/ceo-scenes.ts'], { encoding: 'utf8', maxBuffer: 1 << 28, stdio: ['ignore', 'pipe', 'inherit'] }).stdout) : {};
 
 if (spawnSync('npx', ['vite', 'build'], { stdio: ['ignore', 'ignore', 'inherit'] }).status !== 0) process.exit(1);
 const server = spawn(process.execPath, ['node_modules/vite/bin/vite.js', 'preview', '--port', String(PORT), '--strictPort'], { stdio: 'ignore' });
@@ -90,6 +92,7 @@ try {
       await page.goto(`http://localhost:${PORT}/?seed=${seed}`);
       if (!begin) return;
       await tap('start');
+      await tap('who-operations');
       await tap('accept-job');
     };
     if (!only.length || only.some((n) => n.startsWith('fit-'))) {
@@ -129,11 +132,14 @@ try {
     await page.goto(url);
     await snap('start');
     await tap('start');
+    await snap('who');
+    await tap('who-operations');
     await snap('offer');
     await tap('reroll');
     await snap('offer-another');
     await page.goto(url);
     await tap('start');
+    await tap('who-operations');
     await tap('accept-job');
     await snap('first-briefing');
     await tap('units-card');
@@ -333,11 +339,13 @@ try {
       await page.getByRole('button', { name: /back/i }).first().click();
       await openIf('president-card');
       await tap('replace-president');
-      await page.getByTestId('hire-president').last().click();
+      await page.getByTestId('hire-president').first().click();
       await snap('president-team');
       await tab('Briefing');
       await tap('career-link');
       await snap('career');
+      await tap('part-board');
+      await snap('career-board');
       await page.getByRole('button', { name: /back/i }).first().click();
       let raid = false;
       let moved = false;
@@ -472,6 +480,7 @@ try {
       // A small company, where the amounts are in tenths of a million.
       await open(3, false);
       await tap('start');
+      await tap('who-operations');
       await page.getByTestId('size-small').click();
       await tap('accept-job');
       await snap('small-briefing');
@@ -488,28 +497,50 @@ try {
       await tab('Team');
       await snap('small-team');
     } else seen.add('small-');
+    // A save put where the game looks for its own, and opened.
+    const load = async (name, from = scenes) => {
+      const p = await (await browser.newContext({ viewport, deviceScaleFactor: 2, hasTouch: true })).newPage();
+      p.setDefaultTimeout(10_000);
+      p.on('pageerror', (e) => errors.push(`${size}: ${e.message}`));
+      await page.close();
+      page = p;
+      await page.goto(`http://localhost:${PORT}/icon.svg`);
+      await page.evaluate((json) => new Promise((done, fail) => {
+        const r = indexedDB.open('the-street', 1);
+        r.onupgradeneeded = () => r.result.createObjectStore('saves');
+        r.onerror = () => fail(r.error);
+        r.onsuccess = () => {
+          const tx = r.result.transaction('saves', 'readwrite');
+          tx.objectStore('saves').put(json, 'current');
+          tx.oncomplete = () => (r.result.close(), done());
+        };
+      }), from[name]);
+      await page.goto(`http://localhost:${PORT}/`);
+      await tap(JSON.parse(from[name]).phase === 'ended' ? 'career-score' : 'continue');
+    };
+    if (!only.length || only.some((n) => n.startsWith('me'))) {
+      // You: a perk to pick, the page after a long career and after a bad one, and the end.
+      await load('perk', careers);
+      await snap('me-briefing');
+      await tap('year-card');
+      await snap('me-perk');
+      await page.getByTestId('perk').first().click();
+      await snap('me-perk-picked');
+      await tap('year-done');
+      await results(false);
+      await load('late', careers);
+      await tap('career-link');
+      await snap('me-late');
+      for (const id of ['ops', 'ir', 'growth', 'people']) await unfold(`raised-${id}`);
+      await snap('me-late-why');
+      await load('bad', careers);
+      await tap('career-link');
+      await snap('me-bad');
+      await load('end', careers);
+      await snap('me-end');
+    } else seen.add('me-');
     if (!only.length || only.some((n) => n.startsWith('camp'))) {
       // An activist and a bid at each step, from saved games that careful careers reached.
-      const load = async (name) => {
-        const p = await (await browser.newContext({ viewport, deviceScaleFactor: 2, hasTouch: true })).newPage();
-        p.setDefaultTimeout(10_000);
-        p.on('pageerror', (e) => errors.push(`${size}: ${e.message}`));
-        await page.close();
-        page = p;
-        await page.goto(`http://localhost:${PORT}/icon.svg`);
-        await page.evaluate((json) => new Promise((done, fail) => {
-          const r = indexedDB.open('the-street', 1);
-          r.onupgradeneeded = () => r.result.createObjectStore('saves');
-          r.onerror = () => fail(r.error);
-          r.onsuccess = () => {
-            const tx = r.result.transaction('saves', 'readwrite');
-            tx.objectStore('saves').put(json, 'current');
-            tx.oncomplete = () => (r.result.close(), done());
-          };
-        }), scenes[name]);
-        await page.goto(`http://localhost:${PORT}/`);
-        await tap('continue');
-      };
       for (const name of ['letter', 'press', 'vote', 'again', 'offer', 'final']) {
         await load(name);
         if (name === 'letter' || name === 'offer') await snap(`camp-${name}-briefing`);

@@ -3,6 +3,7 @@
  * each with its number and what would lower it. The same score sets the odds that somebody turns up
  * (campaign.ts), and the biggest reason decides who.
  */
+import { levers } from './ceo';
 import { grain } from './size';
 import { pointsNow } from '../engine/restate';
 import { BARS, type Style } from '../data/campaigns';
@@ -18,7 +19,7 @@ import { strangers } from './industries';
 import { shortOf } from './units';
 import { valuationView } from './valuation';
 
-export type WeakId = 'stock' | 'margin' | 'cash' | 'unit' | 'pe' | 'promise' | 'bid' | 'sprawl';
+export type WeakId = 'stock' | 'margin' | 'cash' | 'unit' | 'pe' | 'promise' | 'bid' | 'sprawl' | 'name';
 export interface Weak {
   id: WeakId;
   label: string;
@@ -98,10 +99,13 @@ export function exposure(s: Session): Exposure {
   if (v) push('pe', 'Cheap stock', 60 * (1 - v.you.pe! / v.fair), 15, `You trade at ${v.you.pe!.toFixed(1)} times earnings. Your growth would earn about ${v.fair.toFixed(1)}.`, 'Build trust with the Street, or buy back stock while it is cheap.');
   if ((s.flags.activistUntil ?? -1) >= s.quarter) push('promise', 'Missed targets', 10, 10, 'You missed an Investor Day target, and holders remember.', 'It fades within a year or so. Hit the next ones.');
   if ((s.flags.spurnedUntil ?? -1) >= s.quarter && s.turned) push('bid', 'The bid you turned down', s.state.street.price < s.turned.price ? 10 : 3, 10, `You said no to ${dollars(s.turned.price)} a share. The stock is at ${dollars(s.state.street.price)}.`, 'Get the stock above the price you refused.');
+  // What you are known for. It can help as well.
+  const name = Math.round(levers(s).exposed);
+  if (name) out.push({ id: 'name', label: 'Your reputation', points: name, max: 15, text: name > 0 ? 'Funds have read your record, and they think holders would side with them.' : 'Holders trust you more than most, so funds look elsewhere first.', fix: name > 0 ? 'Build a better record: what you did wrong counts for less each year.' : 'Keep doing what earned it. It fades if you stop.' });
   out.sort((a, b) => b.points - a.points);
-  const score = Math.min(100, out.reduce((a, w) => a + w.points, 0));
+  const score = clamp(out.reduce((a, w) => a + w.points, 0), 0, 100);
   return { score, level: levelOf(score), reasons: out, safe: s.quarter < 4 };
 }
 
 /** The kind of fund each weak spot draws. */
-export const DRAWS: Record<WeakId, Style> = { stock: 'ceo', margin: 'cost', cash: 'buyback', unit: 'breakup', pe: 'buyback', promise: 'ceo', bid: 'ceo', sprawl: 'breakup' };
+export const DRAWS: Record<WeakId, Style> = { stock: 'ceo', margin: 'cost', cash: 'buyback', unit: 'breakup', pe: 'buyback', promise: 'ceo', bid: 'ceo', sprawl: 'breakup', name: 'ceo' };

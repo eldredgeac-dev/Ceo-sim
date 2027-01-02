@@ -98,6 +98,8 @@ game/     the playable session on top of the engine (no DOM)
   campaign.ts      activists and bids: who comes, what they want, the promises, the vote, how it ends
   campaigncards.ts their decision each quarter, what it does, and how the team reads it (numbers in data/campaigns.ts)
   raids.ts         rivals' offers to your leaders, and how they end
+  ceo.ts           you: what your skills, perks and labels do, and the perks on offer (numbers in data/ceo.ts)
+  lessons.ts       what each quarter teaches you, and what an old save is taken to have taught
   career.ts        contracts, job offers, being fired, taking over a rival, the career score
   size.ts          small, mid-size and large: what each step of growth opens, and how amounts scale
   customer.ts      the one big customer of a small company

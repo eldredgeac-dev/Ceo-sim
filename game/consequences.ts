@@ -3,6 +3,7 @@
  * the quarter it is due, either as a card with its own choices or as a headline that changes this
  * quarter (or just reports that a risk passed). Every one names the decision that caused it.
  */
+import { levers } from './ceo';
 import { coarse } from './size';
 import { industrialCompany as COMPANY } from '../data/industrial';
 import type { CardView } from './cards';
@@ -49,7 +50,7 @@ export const CONSEQUENCES: Record<string, ConsequenceDef> = {
       return f ? note(t.hits, 'bad') : note(t.calm, 'good', false);
     },
     apply: (fx, n) => {
-      if (n.fired) hit(fx, Math.floor(n.data ?? 0), n.unitId, (n.data ?? 0) % 1 ? 1 - WATCH.eases : 1);
+      if (n.fired) hit(fx, Math.floor(n.data ?? 0), n.unitId, ((n.data ?? 0) % 1 ? 1 - WATCH.eases : 1) * levers(fx.s).trouble);
     },
   },
   /** Luck that arrives on its own: always good (surprises.ts). */

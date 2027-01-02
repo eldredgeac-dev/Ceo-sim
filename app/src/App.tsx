@@ -39,7 +39,9 @@ import { HirePresident } from './components/Presidents';
 import { MoveScreen } from './screens/Move';
 import { chainFrom, put, withOrders, without, type Job } from '../../game/moves';
 import { showFor } from '../../game/size';
-import { Board, CareerEnd, CareerPage } from './screens/Career';
+import { Board, CareerEnd, CareerPage, type CareerPart } from './screens/Career';
+import { Who } from './screens/Me';
+import { setPerk } from '../../game/ceo';
 import { Hire, TeamTab } from './screens/Team';
 import { Markets } from './screens/Markets';
 import { setBets } from '../../game/session';
@@ -50,6 +52,7 @@ import { nextOffer, originFor } from '../../game/origins';
 type View =
   | { kind: 'loading' }
   | { kind: 'start' }
+  | { kind: 'who' }
   | { kind: 'offer' }
   | { kind: 'replace' }
   | { kind: 'saves'; from: Tab | 'start' }
@@ -62,7 +65,7 @@ type View =
   | { kind: 'hire'; role: Role; from?: Tab }
   | { kind: 'president'; unitId: string }
   | { kind: 'move'; job: Job; id: string; from: Tab }
-  | { kind: 'career'; from: Tab }
+  | { kind: 'career'; from: Tab; part: CareerPart }
   | { kind: 'board' }
   | { kind: 'review'; from: 'board' | 'end' }
   | { kind: 'year'; from: Tab }
@@ -166,6 +169,21 @@ export function App() {
 
   if (view.kind === 'loading') return <div className="screen" aria-busy="true" />;
 
+  if (view.kind === 'who') {
+    return (
+      <div className="screen">
+        <Who
+          onBack={() => go(offer ? { kind: 'offer' } : { kind: 'start' })}
+          onPick={(id) => {
+            const seed = offer?.seed ?? freshSeed();
+            setOffer(newCareer(seed, originFor(seed, offer?.start?.origin?.size ?? 'large'), id));
+            go({ kind: 'offer' });
+          }}
+        />
+      </div>
+    );
+  }
+
   if (view.kind === 'offer' && offer) {
     return (
       <div className="screen">
@@ -175,10 +193,11 @@ export function App() {
           onAnother={() => {
             const size = offer.start?.origin?.size ?? 'large';
             const seed = nextOffer(offer.seed, size);
-            setOffer(newCareer(seed, originFor(seed, size)));
+            setOffer(newCareer(seed, originFor(seed, size), offer.ceoFile!.background));
             window.scrollTo(0, 0);
           }}
-          onSize={(size) => setOffer(newCareer(offer.seed, originFor(offer.seed, size)))}
+          onSize={(size) => setOffer(newCareer(offer.seed, originFor(offer.seed, size), offer.ceoFile!.background))}
+          onWho={() => go({ kind: 'who' })}
           onAccept={() => (saved && saved.phase !== 'ended' ? go({ kind: 'replace' }) : accept())}
         />
       </div>
@@ -225,8 +244,8 @@ export function App() {
             go(resumeView(saved));
           }}
           onNew={() => {
-            setOffer(newCareer(freshSeed()));
-            go({ kind: 'offer' });
+            setOffer(null);
+            go({ kind: 'who' });
           }}
         />
       </div>
@@ -324,7 +343,7 @@ export function App() {
     case 'year':
       return (
         <div className="screen">
-          <Year session={s} onBack={() => go({ kind: 'main', tab: view.from })} onStrategy={(id) => update(setStrategy(s, id))} onAsk={(id, a) => update(setAsk(s, id, a))} onGuide={(p) => update(setGuide(s, p))} />
+          <Year session={s} onBack={() => go({ kind: 'main', tab: view.from })} onStrategy={(id) => update(setStrategy(s, id))} onAsk={(id, a) => update(setAsk(s, id, a))} onGuide={(p) => update(setGuide(s, p))} onPerk={(id) => update(setPerk(s, id))} />
         </div>
       );
     case 'bridges':
@@ -492,7 +511,7 @@ export function App() {
     case 'career':
       return (
         <div className="screen">
-          <CareerPage session={s} onBack={() => go({ kind: 'main', tab: view.from })} />
+          <CareerPage session={s} part={view.part} onBack={() => go({ kind: 'main', tab: view.from })} />
         </div>
       );
     case 'president':
@@ -540,7 +559,7 @@ export function App() {
       };
       return (
         <div className="screen">
-          {view.tab === 'briefing' && <Briefing session={s} on={on} onOpenCareer={() => go({ kind: 'career', from })} onClose={closeTheQuarter} />}
+          {view.tab === 'briefing' && <Briefing session={s} on={on} onOpenCareer={(part) => go({ kind: 'career', from, part })} onClose={closeTheQuarter} />}
           {view.tab === 'decisions' && <DecisionsTab session={s} on={on} />}
           {view.tab === 'company' && <CompanyTab session={s} onOpenUnits={on.onOpenUnits} onOpenBridges={() => go({ kind: 'bridges' })} onOpenCosts={() => go({ kind: 'costs' })} onOpenChoices={() => go({ kind: 'choices', from: 'company' })} onOpenNumbers={() => go({ kind: 'numbers' })} onOpenDeck={(index) => go({ kind: 'pastDeck', index })} />}
           {view.tab === 'street' && <StreetTab session={s} />}

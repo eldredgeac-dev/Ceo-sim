@@ -67,7 +67,7 @@ const seen = new WeakMap<object, Map<string, QuarterRecord[]>>();
 /** Management's no-surprise plan for the rest of the year, quarter by quarter, with this quarter's choices as they stand. */
 export function restOfYear(s: Session): QuarterRecord[] {
   // Everything the forecast can depend on that the player can still change.
-  const key = JSON.stringify([s.cards.map((c) => [c.id, c.choice]), s.orders, s.postures, s.plan, s.capital, s.capitalCheck, s.bets, s.exits, s.dealPick, s.teamOrders, s.cutLeftover]);
+  const key = JSON.stringify([s.cards.map((c) => [c.id, c.choice]), s.orders, s.postures, s.plan, s.capital, s.capitalCheck, s.bets, s.exits, s.dealPick, s.teamOrders, s.cutLeftover, ...(s.ceo ? [s.ceo.perks] : [])]);
   let by = seen.get(s.state);
   if (!by) seen.set(s.state, (by = new Map()));
   const hit = by.get(key);

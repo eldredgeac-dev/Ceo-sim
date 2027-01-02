@@ -3,6 +3,29 @@
 Newest first. Alex's words stay as he said them; the fix list under them is Claude's reading.
 Tick an item when it's merged, with the PR number. Don't delete old entries.
 
+## 2027-01-01: my CEO grows over a career (build 6)
+
+His words, unedited:
+
+> Build 6: my CEO grows over a career. Save this brief to docs/PLAYTEST.md first, and read §8 of GAME_DESIGN.md.
+> 1. Four skills: operations, investor relations, growth and R&D, and leading people. They improve from what I actually do, including from mistakes, and follow me between jobs. Show what raised each one.
+> 2. Perks: every couple of years I pick one of three. Each has a real trade-off, such as "Dealmaker: better prices, but the board expects more deals." Offer ones that fit how I've played.
+> 3. Reputation: my record earns me labels, such as turnaround expert, empire builder or cost cutter. They affect which jobs I'm offered, who wants to work for me, and how the board, investors and activists treat me. A bad record follows me too.
+> 4. My background: at the start of a career, pick one of four, such as engineer, finance, sales or operations. It sets my first skills and a weakness.
+> 5. One simple page with my skills, perks, reputation and career history. Don't add decisions per quarter; perk picks go in an existing yearly step.
+> 6. Don't make the game easier overall. Careful play already wins 68% of games, near the 70% limit. Skills should open different ways to play, and a skilled CEO making bad calls should still fail. No background, perk or path should be best.
+> 7. Keep high confidence rare: in Year 4, careful play is still above 95 board confidence about a quarter of the time. Have a stronger reputation raise what the board expects.
+> 8. Old saves must work, starting with skills based on that career so far. Test full careers on each path and at each company size. Two tuning rounds at most.
+
+- [x] (#82) Four skills that grow from what you do and follow you between jobs, each with its reasons
+- [x] (#82) Perks: one of three, every couple of years, in a yearly step
+- [x] (#82) Reputation labels, good and bad, that others react to
+- [x] (#82) Four backgrounds
+- [x] (#82) One page for all of it
+- [x] (#82) No easier overall, and nothing that is always best. *The Juggler perk may be a little too good: +6.9 ±2.6 in the last run, level in the first.*
+- [x] (#82) High confidence stays rare
+- [x] (#82) Old saves start with skills from their career so far
+
 ## 2027-01-01: pay for promotions at small companies
 
 > At small companies, promoting my own people asks for big-company pay. Scale it to the company's size like outside hires, then run the quick balance check.

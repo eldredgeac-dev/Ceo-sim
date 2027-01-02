@@ -19,7 +19,7 @@ const LEVEL_TONE = { Low: 'gain', Some: '', High: 'loss' } as const;
 export function Exposed({ session: s }: { session: Session }) {
   const x = useMemo(() => exposure(s), [s]);
   const band = x.level === 'High' ? 'low' : x.level === 'Some' ? 'mid' : 'high';
-  const top = x.reasons[0];
+  const top = x.reasons.find((w) => w.points > 0);
   const now = s.camp;
   const here = now ? (now.side === 'bid' ? `${shortNameOf(now.who)} has already bid for you` : `${shortNameOf(now.who)} is already here`) : '';
   return (
@@ -37,14 +37,14 @@ export function Exposed({ session: s }: { session: Session }) {
             <span style={{ left: `${(BARS.high + 100) / 2}%` }}>High</span>
           </div>
         </div>
-        {x.reasons.slice(0, 3).map((w) => (
+        {[...x.reasons.slice(0, 3), ...x.reasons.slice(3).filter((w) => w.points < 0)].map((w) => (
           <div className="weak" key={w.id} data-testid="weak-spot" data-id={w.id}>
             <div className="weak-top">
               <strong>{w.label}</strong>
-              <span className="muted">+{w.points}</span>
+              <span className="muted">{w.points > 0 ? '+' : '−'}{Math.abs(w.points)}</span>
             </div>
             <p className="small">{w.text}</p>
-            <p className="small muted">To lower it: {w.fix.charAt(0).toLowerCase() + w.fix.slice(1)}</p>
+            <p className="small muted">{w.points > 0 ? `To lower it: ${w.fix.charAt(0).toLowerCase() + w.fix.slice(1)}` : w.fix}</p>
           </div>
         ))}
         <p className="small muted">{x.reasons.length ? `${x.score} of 100${x.reasons.length > 3 ? `, with ${x.reasons.length - 3} smaller reason${x.reasons.length > 4 ? 's' : ''}` : ''}. The higher it is, the likelier someone comes for you.` : 'Keep the stock with your rivals’ and your margins up, and nobody has a case.'}</p>

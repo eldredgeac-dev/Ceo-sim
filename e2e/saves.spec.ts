@@ -5,6 +5,7 @@ import { expect, test, type Page } from '@playwright/test';
 const start = async (page: Page, seed = 7) => {
   await page.goto(`/?seed=${seed}`);
   await page.getByTestId('start').click();
+  await page.getByTestId('who-operations').click();
   await page.getByTestId('accept-job').click();
   await expect(page.getByTestId('quarter-label')).toBeVisible();
 };
@@ -103,6 +104,7 @@ test('a game from before the update carries on, and one that can’t is explaine
   await expect(page.getByTestId('lost-save')).toContainText('much older version');
   // A new career leaves it alone.
   await page.getByTestId('start').click();
+  await page.getByTestId('who-operations').click();
   await page.getByTestId('accept-job').click();
   await page.reload();
   await page.getByTestId('open-saves').click();

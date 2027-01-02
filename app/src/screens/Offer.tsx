@@ -12,6 +12,7 @@ import { Logo, brandOf } from '../brand';
 import { Icon, TeamContext, Voice } from '../components/bits';
 import { CustomerPanel, SizePick } from '../components/Size';
 import type { Size } from '../../../game/size';
+import { backgroundOf } from '../../../data/ceo';
 import { rivalSpec } from '../../../game/rivals';
 import { salesOf } from '../../../game/size';
 
@@ -36,7 +37,7 @@ export function UnitClues({ session: s, id }: { session: Session; id: string }) 
 }
 
 /** The company you are offered, before you take the job. */
-export function Offer({ session: s, onAccept, onAnother, onBack, onSize }: { session: Session; onAccept: () => void; onAnother: () => void; onBack: () => void; onSize: (x: Size) => void }) {
+export function Offer({ session: s, onAccept, onAnother, onBack, onSize, onWho }: { session: Session; onWho: () => void; onAccept: () => void; onAnother: () => void; onBack: () => void; onSize: (x: Size) => void }) {
   const origin = s.start!.origin!;
   const story = storyOf(origin.story);
   const cast = useMemo(() => castOf(s), [s]);
@@ -65,6 +66,11 @@ export function Offer({ session: s, onAccept, onAnother, onBack, onSize }: { ses
         <div className="small muted">The job on offer</div>
       </header>
       <div className="page">
+        {s.ceoFile ? (
+          <button className="quiet-link who-link" onClick={onWho} data-testid="change-who">
+            You: {backgroundOf(s.ceoFile.background).label.toLowerCase()} by background. <span className="link">Change</span>
+          </button>
+        ) : null}
         <SizePick size={size} onPick={onSize} />
       </div>
       <div className="offer-brand">

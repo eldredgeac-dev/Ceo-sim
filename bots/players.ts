@@ -4,6 +4,8 @@
  * bots can't: does careful play beat the rivals, and does any fixed position or simple rule
  * ("always the first option", "always spin", "always sandbag") play as well as careful play?
  */
+import type { BackgroundId, PerkId } from '../data/ceo';
+import { perkOffers, perkOpen, setPerk } from '../game/ceo';
 import { originFor } from '../game/origins';
 import type { Size } from '../game/size';
 import { ownedUnits } from '../game/units';
@@ -83,6 +85,9 @@ export interface Player {
   check?(s: Session, rng: Rng): CapitalCheck;
   /** Team orders each quarter: hires, firings, retention, clashes (default: none). */
   team?(s: Session, rng: Rng): TeamOrders;
+  /** The perk to take when one is on offer (default: none), and the background a career starts with (null: an ordinary CEO without skills). */
+  perk?(s: Session, rng: Rng): PerkId | undefined;
+  background?: BackgroundId | null;
   /** Start with a preset team (bot checks of delegation). */
   start?: SessionOptions;
   /** Investor Day targets, when one is held (default: the CFO's single safe one). */
@@ -156,6 +161,10 @@ export function playPortfolio(s: Session, p: Player): Session {
 
 /** One quarter of a bot's play, from the briefing to the results. */
 export function playOne(s: Session, p: Player, rng: Rng): Session {
+  if (p.perk && perkOpen(s)) {
+    const id = p.perk(s, rng);
+    if (id) s = setPerk(s, id);
+  }
   if (p.strategy && isReviewQuarter(s.quarter)) s = setStrategy(s, p.strategy(s, rng));
   if (p.team) s = setTeamOrders(s, p.team(s, rng));
   if (p.plan && isPlanQuarter(s.quarter)) s = setPlan(s, p.plan(s, rng));
@@ -198,12 +207,12 @@ export interface CareerResult {
 }
 
 /** Play a ten-year career. */
-export function playCareer(seed: number, p: Player, mover: Mover, size: Size = 'large', watch?: (s: Session) => void): CareerResult {
+export function playCareer(seed: number, p: Player, mover: Mover, size: Size = 'large', watch?: (s: Session) => void, ahead: (s: Session) => Session = (s) => s): CareerResult {
   const rng = new Rng(seed * 7919 + 101);
-  let s = newCareer(seed, originFor(seed, size));
+  let s = newCareer(seed, originFor(seed, size), p.background);
   if (p.autoStrategy !== undefined) s = setAutoStrategy(s, p.autoStrategy);
   while (s.phase !== 'ended') {
-    s = playOne(s, p, rng);
+    s = playOne(ahead(s), p, rng);
     watch?.(s);
     if (s.quarter >= lengthOf(s)) {
       s = finishCareer(s);
@@ -316,6 +325,7 @@ export const random: Player = {
     return all[Math.floor(rng.next() * all.length)]!;
   },
   orders: (s, rng) => (rng.next() < 0.5 ? fill(s, shuffled(menu(s), rng)) : none()),
+  perk: (s, rng) => perkOffers(s)[Math.floor(rng.next() * 3)]?.perk.id,
   guide: (s, rng) => {
     const all = guideChoices(s);
     return all[Math.floor(rng.next() * all.length)]!.id;
@@ -594,6 +604,8 @@ export function deliberate(opts: { day?: Player['day']; name?: string; guide?: P
     ...(opts.capital !== null ? { capital: (s: Session) => (opts.capital ?? deliberateCapital)(s, s.capital) } : {}),
     ...(opts.check !== null ? { check: opts.check ?? deliberateCheck } : {}),
     asks: easeWhenShaky,
+    // The one that fits the record best.
+    perk: (s) => perkOffers(s)[0]?.perk.id,
     day: opts.day ?? realisticDay,
     team: (s) => (opts.team ?? keepTeam)(s),
     postures: (s) => (opts.postures ?? textbookPostures)(s),

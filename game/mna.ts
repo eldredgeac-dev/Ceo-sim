@@ -5,6 +5,7 @@
  * payment apart. The savings then arrive over six quarters, as far as the team can carry the
  * integration (integration.ts), and a year after closing the price is tested against what you got.
  */
+import { levers } from './ceo';
 import { grain, open } from './size';
 import { momentum, stockCurrency } from './stock';
 import { bondRate, loanRate, smallness } from '../engine/accounting';
@@ -212,7 +213,9 @@ export function offerFor(s: Session): Offer | undefined {
   const step = (size === 'tuckIn' ? 5 : 50) * fine;
   const revenue = Math.max(20 * fine, round(ebitda / margin, step));
   const earns = revenue * margin;
-  const ask = Math.max(step, round(ALONE * turns * lasting(revenue, margin) * (1 + premium), step));
+  // Sellers ask a dealmaker for less.
+  const asked = (1 + premium) * levers(s).ask - 1;
+  const ask = Math.max(step, round(ALONE * turns * lasting(revenue, margin) * (1 + asked), step));
   // Costs that go away together: purchasing, plants, head office. As a share of its sales.
   const synergy = revenue * clamp(0.045 + 0.02 * rng.normal(), 0.005, 0.1);
   // The further from home, the less anyone here can tell what they are buying.
@@ -230,7 +233,7 @@ export function offerFor(s: Session): Offer | undefined {
     margin,
     growth: round(t?.industry ? ahead + clamp(0.02 * rng.normal(), -0.04, 0.04) : clamp(0.02 * rng.normal() + ahead, -0.05, 0.05), 0.005),
     ask,
-    premium,
+    premium: asked,
     rivalId: mainRival(s.rivals, kin, rng).id,
     ...(t ? { fit: t.fit, own: t.unit.id } : {}),
     ...(uniformOf(`${s.seed}|contest|${s.quarter}`) < CONTEST_ODDS[size] ? { contested: true as const } : {}),

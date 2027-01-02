@@ -13,6 +13,7 @@ const openTeam = async (page: Page) => {
 const start = async (page: Page, seed = 7) => {
   await page.goto(`/?seed=${seed}`);
   await page.getByTestId('start').click();
+  await page.getByTestId('who-operations').click();
   await page.getByTestId('accept-job').click();
   await expect(page.getByTestId('quarter-label')).toBeVisible();
   await openTeam(page);
@@ -415,6 +416,7 @@ test('tabs open, and Team can start a new game', async ({ page }) => {
   // The game stays until another takes its place, and that asks first.
   await expect(page.getByTestId('continue')).toHaveText('Continue: Year 1, Q1');
   await page.getByTestId('start').click();
+  await page.getByTestId('who-operations').click();
   await page.getByTestId('accept-job').click();
   await expect(page.getByTestId('replace')).toContainText('You have a game under way');
   await page.getByTestId('keep-and-start').click();
@@ -494,6 +496,7 @@ test('a ten-year career: the board renews you, and it ends in a score and a rés
   await expect(page.getByTestId('career-score')).toHaveText(score);
   await page.getByTestId('play-again').click();
   await page.getByTestId('start').click();
+  await page.getByTestId('who-operations').click();
   await page.getByTestId('accept-job').click();
   await expect(page.getByTestId('quarter-label')).toHaveText('Year 1, Q1');
   await expect.poll(() => savedPhase(page)).toBe('briefing');
@@ -1129,6 +1132,7 @@ for (const size of ['small', 'large'] as const) {
   test(`amounts under $10M at a ${size} company show ${size === 'small' ? 'tenths of a million' : 'whole millions'}`, async ({ page }) => {
     await page.goto('/?seed=3');
     await page.getByTestId('start').click();
+    await page.getByTestId('who-operations').click();
     await page.getByTestId(`size-${size}`).click();
     await page.getByTestId('accept-job').click();
     await expect(page.getByTestId('quarter-label')).toBeVisible();
@@ -1171,6 +1175,7 @@ test('the bench: coach two people, move one up, and see who grew at the year’s
 test('the job on offer: a story, three groups, another company on request, and the same one again for the same game', async ({ page }) => {
   await page.goto('/?seed=7');
   await page.getByTestId('start').click();
+  await page.getByTestId('who-operations').click();
   await expect(page.getByTestId('offer-unit')).toHaveCount(3);
   await expect(page.getByTestId('offer-problem')).toContainText('biggest problem');
   const story = await page.getByTestId('offer').getAttribute('data-story');
@@ -1181,6 +1186,7 @@ test('the job on offer: a story, three groups, another company on request, and t
   await page.reload();
   await expect(page.getByTestId('continue')).toHaveCount(0);
   await page.getByTestId('start').click();
+  await page.getByTestId('who-operations').click();
   await expect(page.getByTestId('offer')).toHaveAttribute('data-story', story!);
   await page.getByTestId('accept-job').click();
   await expect(page.getByTestId('welcome')).toContainText('first day as CEO');
@@ -1249,5 +1255,38 @@ test('a main strategy: pick it in the year ahead, see what works with it and aga
   await page.getByTestId('deck-skip').click();
   await page.getByTestId('open-choices').click();
   await expect(page.getByTestId('strategy-effect')).toContainText('Low-cost producer');
+  await noSideways(page);
+});
+
+test('you: a background, a page about you, and a perk at the start of the third year', async ({ page }) => {
+  test.setTimeout(90_000);
+  await page.goto(`/?seed=${KEPT_SEED}`);
+  await page.getByTestId('start').click();
+  await expect(page.locator('.who')).toHaveCount(4);
+  await noSideways(page);
+  await page.getByTestId('who-engineer').click();
+  await expect(page.getByTestId('change-who')).toContainText('engineer by background');
+  // Another company, the same you.
+  await page.getByTestId('size-mid').click();
+  await expect(page.getByTestId('change-who')).toContainText('engineer by background');
+  await page.getByTestId('size-large').click();
+  await page.getByTestId('accept-job').click();
+  await page.getByTestId('career-link').click();
+  await expect(page.getByTestId('my-skill')).toHaveCount(4);
+  await expect(page.locator('[data-testid=my-skill][data-id=growth]')).toContainText('60');
+  await page.getByTestId('part-board').click();
+  await expect(page.getByTestId('resume-job')).toHaveCount(0);
+  await page.getByRole('button', { name: /back/i }).first().click();
+  for (let q = 0; q < 8; q++) await playQuarter(page);
+  await page.getByTestId('year-card').click();
+  await expect(page.getByTestId('perk')).toHaveCount(3);
+  await noSideways(page);
+  await page.getByTestId('perk').nth(1).click();
+  await expect(page.getByTestId('perk').nth(1)).toHaveAttribute('aria-pressed', 'true');
+  await page.getByTestId('year-done').click();
+  await page.getByTestId('career-link').click();
+  await expect(page.getByTestId('my-perk')).toHaveCount(1);
+  await page.locator('[data-testid^=raised-]').first().locator('> summary').click();
+  await expect(page.getByTestId('raised-line').first()).toBeVisible();
   await noSideways(page);
 });
