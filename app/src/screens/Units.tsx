@@ -67,7 +67,7 @@ export function UnitCards({ session, onReview }: { session: Session; onReview: (
             <Stats b={b} />
             <IndustryNote session={s} unitId={b.id} />
             <RunBy session={s} unitId={b.id} posture={posture} />
-            <FitTag session={s} read={postureStrategyFit(strategyNow(s), posture, stage)} quiet />
+            <FitTag session={s} read={postureStrategyFit(strategyNow(s), posture, stage)} what={postureDef(posture).label} quiet />
             <div className="small muted bu-foot">
               {pct(b.share)} of revenue. {Math.abs(prices) < 0.0005 ? 'Prices are where you found them.' : `Prices ${pctDelta(prices)} since you started.`} Posture: <strong data-testid="bu-posture">{postureDef(posture).label}</strong>
               {book.since >= 0 && posture === book.posture ? ` since ${quarterTag(book.since)}` : ''}

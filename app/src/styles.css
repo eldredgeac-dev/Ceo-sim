@@ -5323,10 +5323,12 @@ button.line-row:focus-visible {
   font-size: 12px;
   font-weight: 600;
 }
-.plan-wheel .with .node-say {
+.plan-wheel .with .node-say,
+.plan-wheel .node-say .says-with {
   fill: var(--gain);
 }
-.plan-wheel .against .node-say {
+.plan-wheel .against .node-say,
+.plan-wheel .node-say .says-against {
   fill: var(--loss);
 }
 .built {

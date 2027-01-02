@@ -49,6 +49,8 @@ export interface BoardNote {
   label: string;
   text: string;
   points: number;
+  /** The same reason as half a sentence, to follow "because" (missing in older saves). */
+  why?: string;
 }
 
 /** One quarter in the boardroom. */
@@ -413,55 +415,78 @@ function signedPts(x: number): string {
   return n ? `${n} point${n === 1 ? '' : 's'} ${x >= 0 ? 'ahead of' : 'behind'} the rivals` : 'Level with the rivals';
 }
 
+const GOAL_WAS: Record<GoalId, string> = { sales: 'sales growth was', margin: 'operating margin was', eps: 'earnings per share were', debt: 'debt to EBITDA was', cash: 'free cash flow was' };
+/** "earnings per share were $1.08 so far this year, short of the $1.23 the board wanted by now" */
+function goalWhy(r: GoalRow, n: number): string {
+  const id = r.goal.id;
+  const [now, bar] = [goalText(id, r.now), goalText(id, r.bar)];
+  if (id === 'debt') return `${GOAL_WAS.debt} ${now}, ${now === bar ? 'level with' : r.now > r.bar ? 'over' : 'under'} the ${bar} the board asked for`;
+  return `${GOAL_WAS[id]} ${now} ${n === 4 ? 'for the year' : 'so far this year'}, ${now === bar ? 'level with' : r.now < r.bar ? 'short of' : r.bar < 0 ? 'better than' : 'ahead of'} the ${bar} the board ${r.bar < 0 ? 'would accept' : 'wanted'}${n < 4 ? ' by now' : ''}`;
+}
+/** "your stock trailed the rivals by 17 points a year over two years" */
+function stockWhy(st: { gap: number; quarters: number; allowed: number }): string {
+  const n = Math.round(100 * (st.gap + st.allowed));
+  const due = Math.round(100 * st.allowed);
+  const points = (x: number) => `${Math.abs(x)} point${Math.abs(x) === 1 ? '' : 's'}`;
+  const time = st.quarters === 8 ? 'two years' : st.quarters === 4 ? 'a year' : st.quarters === 1 ? 'the quarter' : `${st.quarters} quarters`;
+  return `your stock ${n ? `${n > 0 ? 'beat' : 'trailed'} the rivals by ${points(n)}${st.quarters > 4 ? ' a year' : ''}` : 'kept level with the rivals'} over ${time}${due ? `, when the board expected it to ${due > 0 ? 'beat' : 'trail'} them by ${points(due)}` : ''}`;
+}
+
 /** Everything that moves confidence this quarter, in unrounded points. */
 function linesOf(s: Session, goals: Goal[], opening: number, guide: GuideResult | undefined): BoardNote[] {
   const n = ((s.quarter - 1) % 4) + 1;
   const out: BoardNote[] = [];
-  if (n === 1 && s.quarter > 1) out.push({ label: 'A new year', text: 'Last year counts for less', points: FRESH * (FRESH_LEVEL - opening) });
+  if (n === 1 && s.quarter > 1) out.push({ label: 'A new year', text: 'Last year counts for less', points: FRESH * (FRESH_LEVEL - opening), why: 'a new year has started, and last year counts for less' });
   if (n === 1) {
     const asked = goals.reduce((a, g) => a + ASK[g.ask].points, 0);
-    if (asked) out.push({ label: asked > 0 ? 'You offered more than they asked' : 'You asked for easier goals', text: goals.filter((g) => g.ask !== 'agree').map((g) => GOAL_LABEL[g.id]).join(', '), points: asked });
+    const which = goals.filter((g) => g.ask !== 'agree').map((g) => GOAL_LABEL[g.id]).join(', ');
+    if (asked) out.push({ label: asked > 0 ? 'You offered more than they asked' : 'You asked for easier goals', text: which, points: asked, why: asked > 0 ? 'you offered more than the board asked for' : 'you asked for easier goals' });
   }
   for (const r of goalRows(s, goals)) {
     const so = n === 4 ? 'for the year' : r.goal.id === 'debt' ? 'now' : 'so far';
-    out.push({ label: GOAL_LABEL[r.goal.id], text: `${goalText(r.goal.id, r.now)} ${so}, against ${goalText(r.goal.id, r.bar)}${r.eased ?? r.boosted ? ` (${r.eased ?? r.boosted})` : n < 4 && r.goal.id !== 'debt' ? ' by now' : ''}`, points: r.points });
+    out.push({ label: GOAL_LABEL[r.goal.id], text: `${goalText(r.goal.id, r.now)} ${so}, against ${goalText(r.goal.id, r.bar)}${r.eased ?? r.boosted ? ` (${r.eased ?? r.boosted})` : n < 4 && r.goal.id !== 'debt' ? ' by now' : ''}`, points: r.points, why: goalWhy(r, n) });
   }
   if (s.added?.length) {
     const recent = s.added.slice(-4);
     const sum = recent.reduce((a, x) => a + x, 0);
     const year = recent.length === 4 ? 'over the last year' : recent.length === 1 ? 'this quarter' : 'so far';
     const size = Math.abs(100 * sum).toFixed(Math.abs(sum) < 0.0995 ? 1 : 0);
+    const points = clamp(ADDED.points * (sum - (ADDED.due * recent.length) / 4), ADDED.low, ADDED.high);
+    const small = Math.abs(sum) < 0.0005;
     out.push({
       label: sum <= -0.0005 ? 'What your choices cost' : sum < 0.0005 ? 'Your choices changed little' : 'What your choices added',
       text: Math.abs(sum) < 0.0005 ? `your team would have got here without you ${year}` : `${size}% of the company’s value in three years, against what your team would have done ${year}`,
-      points: clamp(ADDED.points * (sum - (ADDED.due * recent.length) / 4), ADDED.low, ADDED.high),
+      points,
+      // Adding a little can still cost confidence: they expect some from a CEO.
+      why: `your choices ${year} leave the company worth ${small ? 'about the same' : `${points < 0 && sum > 0 ? 'only ' : ''}${size}% ${sum > 0 ? 'more' : 'less'}`} in three years ${small ? 'as' : 'than'} if your team had run it without you${points < 0 && sum > -0.0005 ? ', and the board expects more' : ''}`,
     });
   }
   if (levers(s).dealsDue) {
     const since = Math.max(0, ...s.deals.filter((d) => d.whole).map((d) => d.quarter + 1), (s.ceo!.perks.find((p) => perkOf(p.id).levers.dealsDue)?.at ?? 0) - (s.career?.before ?? 0));
     const quiet = s.quarter - since;
-    if (quiet > DEALS_DUE.after) out.push({ label: 'No deal from a dealmaker', text: `${quiet} quarters without one`, points: DEALS_DUE.points });
+    if (quiet > DEALS_DUE.after) out.push({ label: 'No deal from a dealmaker', text: `${quiet} quarters without one`, points: DEALS_DUE.points, why: `you are known for deals and have gone ${quiet} quarters without one` });
   }
   const st = stockGap(s);
   // One quarter's stock says little about a CEO. Directors a fund put on the board (campaign.ts) mind a lagging one more.
   const weight = st.gap < 0 ? 1 + SEAT_WEIGHT * seatsNow({ ...s, quarter: s.quarter - 1 }) : 1;
-  out.push({ label: 'Your stock', text: `${signedPts(st.gap + st.allowed)} ${st.quarters > 4 ? `a year, over ${st.quarters === 8 ? 'two years' : `${st.quarters} quarters`}` : `over ${st.quarters === 4 ? 'a year' : st.quarters === 1 ? 'the quarter' : `${st.quarters} quarters`}`}${Math.round(100 * st.allowed) ? `. They expected ${Math.abs(Math.round(100 * st.allowed))} point${Math.abs(Math.round(100 * st.allowed)) === 1 ? '' : 's'} ${st.allowed > 0 ? 'better' : 'worse'} from this company` : ''}`, points: (clamp(STOCK.points * st.gap * weight, STOCK.low * weight, STOCK.high) - COLLAPSE.points * Math.max(0, -st.gap - COLLAPSE.from)) * Math.min(1, (st.quarters + 1) / 8) });
+  out.push({ label: 'Your stock', text: `${signedPts(st.gap + st.allowed)} ${st.quarters > 4 ? `a year, over ${st.quarters === 8 ? 'two years' : `${st.quarters} quarters`}` : `over ${st.quarters === 4 ? 'a year' : st.quarters === 1 ? 'the quarter' : `${st.quarters} quarters`}`}${Math.round(100 * st.allowed) ? `. They expected ${Math.abs(Math.round(100 * st.allowed))} point${Math.abs(Math.round(100 * st.allowed)) === 1 ? '' : 's'} ${st.allowed > 0 ? 'better' : 'worse'} from this company` : ''}`, points: (clamp(STOCK.points * st.gap * weight, STOCK.low * weight, STOCK.high) - COLLAPSE.points * Math.max(0, -st.gap - COLLAPSE.from)) * Math.min(1, (st.quarters + 1) / 8), why: stockWhy(st) });
   const r = s.records.at(-1)!;
   if (r.surprise < -0.01) {
     const misses = s.records.slice(-4).filter((x) => x.surprise < -0.01).length;
     const share = r.missShare ?? 1;
-    out.push({ label: misses > 1 ? 'Missed the Street again' : 'Missed the Street', text: misses > 1 ? `${misses} misses in the last four quarters` : 'One miss is forgiven, a habit is not', points: -share * [0.5, 2, 3.5, 5][misses - 1]! });
+    out.push({ label: misses > 1 ? 'Missed the Street again' : 'Missed the Street', text: misses > 1 ? `${misses} misses in the last four quarters` : 'One miss is forgiven, a habit is not', points: -share * [0.5, 2, 3.5, 5][misses - 1]!, why: misses > 1 ? `you missed the Street’s forecast ${misses} times in the last four quarters` : 'you missed the Street’s forecast' });
   }
-  if (guide) out.push(guide.hit >= 0 ? { label: 'Your full-year guide', text: `${dollars(guide.actual)} against ${dollars(guide.guide)}${guide.cut ? ', after a cut' : ''}`, points: guide.points } : { label: 'Missed your full-year guide', text: `${dollars(guide.actual)} against ${dollars(guide.guide)}`, points: guide.points });
+  const guideWhy = guide ? `full-year earnings of ${dollars(guide.actual)} a share ${guide.hit > 0 ? 'beat' : guide.hit < 0 ? 'missed' : 'met'} your guide of ${dollars(guide.guide)}` : '';
+  if (guide) out.push(guide.hit >= 0 ? { label: 'Your full-year guide', text: `${dollars(guide.actual)} against ${dollars(guide.guide)}${guide.cut ? ', after a cut' : ''}`, points: guide.points, why: guideWhy } : { label: 'Missed your full-year guide', text: `${dollars(guide.actual)} against ${dollars(guide.guide)}`, points: guide.points, why: guideWhy });
   const said = s.guide?.moves.at(-1);
   if (said?.quarter === s.quarter - 1 && said.pick === 'cut') {
     const again = s.guide!.moves.filter((m) => m.pick === 'cut').length > 1;
-    out.push({ label: 'You cut your guide', text: `To ${dollars(said.eps)}: ${again ? 'the promise was already broken, and an update beats a surprise' : 'better than a miss, but a promise broken'}`, points: -(again ? CUT_POINTS.again : CUT_POINTS.first) });
+    out.push({ label: 'You cut your guide', text: `To ${dollars(said.eps)}: ${again ? 'the promise was already broken, and an update beats a surprise' : 'better than a miss, but a promise broken'}`, points: -(again ? CUT_POINTS.again : CUT_POINTS.first), why: `you cut your full-year guide to ${dollars(said.eps)} a share` });
   }
   const day = s.day.results.at(-1);
   if (day && day.quarter === s.quarter - 1) {
     const hits = day.targets.filter((t) => t.hit).length;
-    out.push({ label: 'Investor Day targets', text: `${hits} of ${day.targets.length} hit`, points: 2 * (2 * hits - day.targets.length) });
+    out.push({ label: 'Investor Day targets', text: `${hits} of ${day.targets.length} hit`, points: 2 * (2 * hits - day.targets.length), why: `you hit ${hits} of your ${day.targets.length} Investor Day targets` });
   }
   return s.quarter <= HONEYMOON.quarters ? out.map((l) => ({ ...l, points: HONEYMOON.share * l.points })) : out;
 }
@@ -499,7 +524,7 @@ export function boardMeets(s: Session, goals: Goal[], guide?: GuideResult, camp?
   const fresh = rescuedAt(s) === q;
   if (fresh) {
     if (to < FRESH_START) {
-      lines.push({ label: 'A fresh start', text: 'The lenders took shares for debt', points: FRESH_START - to });
+      lines.push({ label: 'A fresh start', text: 'The lenders took shares for debt', points: FRESH_START - to, why: 'the lenders took shares for debt, and the board starts again with you' });
       to = FRESH_START;
     }
     if (stage !== 'fine') note = 'The debt that was sinking us is off the table. We start again from here, and so do you.';
@@ -515,7 +540,7 @@ export function boardMeets(s: Session, goals: Goal[], guide?: GuideResult, camp?
       if (row.met) {
         stage = 'fine';
         if (to < KEPT_LEVEL) {
-          lines.push({ label: 'You met your probation target', text: `${got} against ${want}`, points: KEPT_LEVEL - to });
+          lines.push({ label: 'You met your probation target', text: `${got} against ${want}`, points: KEPT_LEVEL - to, why: 'you met your probation target' });
           to = KEPT_LEVEL;
         }
         const fallen = 1 - s.state.street.price / s.state.initialPrice;
@@ -590,7 +615,6 @@ function blame(lines: BoardNote[]): string {
   return bad.map((l) => BLAME[l.label]!).join(', and ');
 }
 
-/** The quarter's change in a sentence: the biggest reason up and the biggest down. */
 /** The one reason that moved the board most, for the briefing. */
 export function boardCause(e: BoardEntry): string | null {
   const up = e.to >= e.from;
@@ -598,10 +622,14 @@ export function boardCause(e: BoardEntry): string | null {
   return main ? `${up ? 'Mostly' : 'Mainly'} ${main.label.charAt(0).toLowerCase() + main.label.slice(1)}: ${main.text}.` : null;
 }
 
+/** The quarter's change and its biggest reason, as one plain sentence. */
 export function boardStory(e: BoardEntry): string {
   const d = e.to - e.from;
-  const top = (dir: number) => e.lines.filter((l) => dir * l.points > 0).sort((a, b) => dir * (b.points - a.points))[0];
-  const main = top(d >= 0 ? 1 : -1);
-  const head = d === 0 ? `Confidence stayed at ${e.to}.` : `Confidence ${d > 0 ? 'rose' : 'fell'} ${Math.abs(d)} to ${e.to}.`;
-  return main ? `${head} ${d === 0 ? 'Best news' : d > 0 ? 'Biggest help' : 'Biggest drag'}: ${main.label.charAt(0).toLowerCase() + main.label.slice(1)}, ${main.text}.` : head;
+  const dir = d >= 0 ? 1 : -1;
+  const main = e.lines.filter((l) => dir * l.points > 0).sort((a, b) => dir * (b.points - a.points))[0];
+  const head = d === 0 ? `Confidence stayed at ${e.to}` : `Confidence ${d > 0 ? 'rose' : 'fell'} ${Math.abs(d)} to ${e.to}`;
+  if (!main) return `${head}.`;
+  if (main.why && d) return `${head}, mainly because ${main.why}.`;
+  const reason = main.why ?? `${main.label.charAt(0).toLowerCase() + main.label.slice(1)}. ${main.text}`;
+  return `${head}. What ${d < 0 ? 'hurt' : 'helped'} most: ${reason}.`;
 }

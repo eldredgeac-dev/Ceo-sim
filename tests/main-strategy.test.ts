@@ -14,7 +14,7 @@ import { originFor } from '../game/origins';
 import { decisionsView, strategyEffect } from '../game/results';
 import { bookNow } from '../game/bu';
 import { report, startNextQuarter, type Session } from '../game/session';
-import { ALL_IN, BUILD, GROUPS, KEPT, STRATEGIES, answerFit, leaderFit, planFit, priceFit, programFit, repick, setStrategy, strategyNow, suitOf, worthOfFit, type StrategyId } from '../game/strategy';
+import { ALL_IN, BUILD, GROUPS, KEPT, STRATEGIES, answerFit, groupRead, leaderFit, postureStrategyFit, planFit, priceFit, programFit, repick, setStrategy, strategyNow, suitOf, worthOfFit, type StrategyId } from '../game/strategy';
 
 const PICKS = STRATEGIES.map((x) => x.id).filter((x) => x !== 'mixed');
 /** Every closed quarter of a careful game with one strategy a year. */
@@ -39,6 +39,22 @@ describe('the main strategy', () => {
     expect(r.strategy).toBeUndefined();
     expect(planFit(s)).toMatchObject({ aim: 0, pieces: [] });
     expect(leaderFit('mixed', ['costCutter'], 'fixer')).toBeNull();
+  });
+
+  it('the Units box of the picture counts what the unit cards say', () => {
+    let split = 0;
+    for (const pick of PICKS) for (const s of game(11, 5, () => pick)) for (const id of PICKS) {
+      const book = bookNow(s);
+      const tags = s.state.units.filter((u) => !u.gone).map((u) => postureStrategyFit(id, book[u.id]!.posture, book[u.id]!.stage)?.score ?? 0);
+      const box = groupRead(planFit(s, id), 'units');
+      const [good, bad] = [tags.filter((x) => x > 0).length, tags.filter((x) => x < 0).length];
+      expect([box.with, box.against]).toEqual([good, bad]);
+      if (good && bad) {
+        split++;
+        expect(box.say).toMatch(/^\d fits?, \d against$/);
+      } else expect(box.kind).toBe(good ? 'with' : bad ? 'against' : 'none');
+    }
+    expect(split).toBeGreaterThan(0);
   });
 
   it('can only be picked in a first quarter', () => {

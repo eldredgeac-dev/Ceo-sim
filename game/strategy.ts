@@ -467,10 +467,28 @@ export function readFit(s: PlanState, id: StrategyId, plan: PlanParts): FitRead 
   pieces.sort((a, b) => Math.abs(b.points) - Math.abs(a.points));
   const sum = pieces.reduce((a, p) => a + p.points, 0);
   const aim = sum > 0 ? Math.min(1, sum / FULL) ** TOGETHER : Math.max(-1, sum / FULL);
-  const good = pieces.filter((p) => p.points > 0.004);
-  const bad = pieces.filter((p) => p.points < -0.004);
+  const good = pieces.filter((p) => p.points > 0);
+  const bad = pieces.filter((p) => p.points < 0);
   const second = good.find((p) => p.group !== good[0]!.group);
   return { id, pieces, groups, aim, ...(good[0] ? { best: good[0] } : {}), ...(second ? { second } : {}), ...(bad[0] ? { worst: bad[0] } : {}) };
+}
+
+export interface GroupRead {
+  /** Pieces that work with the strategy, and against it. */
+  with: number;
+  against: number;
+  /** Which way they pull together. 'none' when nothing here counts, or the two sides cancel out. */
+  kind: 'with' | 'against' | 'none';
+  say: string;
+}
+/** One box of the picture. It counts the same pieces the cards tag, so a split never reads as a clean fit. */
+export function groupRead(fit: FitRead, group: Group): GroupRead {
+  const list = fit.pieces.filter((p) => p.group === group);
+  const [good, bad] = [list.filter((p) => p.points > 0).length, list.filter((p) => p.points < 0).length];
+  const v = fit.groups[group];
+  if (good && bad) return { with: good, against: bad, kind: v > 0.08 ? 'with' : v < -0.08 ? 'against' : 'none', say: `${good} fit${good === 1 ? 's' : ''}, ${bad} against` };
+  const say = good ? (v > 0.6 ? 'Strong fit' : 'Fits') : bad ? (v < -0.6 ? 'Works against' : 'Some conflict') : 'No effect';
+  return { with: good, against: bad, kind: good ? 'with' : bad ? 'against' : 'none', say };
 }
 
 /** A program to try: the one that fits best and isn't running. */
