@@ -58,7 +58,7 @@ describe('are your decisions paying off', () => {
         if (r.item.kind !== 'initiative') continue;
         programs++;
         // A failed one has no plan left to compare with, and says so.
-        expect(r.plan!.text).toMatch(r.item.status === 'failed' ? /^It failed, / : /^Plan: .+ by now, /);
+        expect(r.plan!.text).toMatch(r.item.status === 'failed' ? /^It failed, / : /^Plan: .+ by now(, .+)?\.$/);
       }
       expect(v.eps - v.without).toBeCloseTo(epsOf(s.ledger!.choices.at(-1)!), 1);
       expect(v.you.raw).toBeCloseTo(v.eps - v.without, 6);

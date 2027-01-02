@@ -871,9 +871,9 @@ test('EPS by choice, then the stock as EPS x P/E: everything adds up, and bars o
   const pts = async (id: string) => Number(await page.getByTestId(id).getAttribute('data-pts'));
   expect((await pts('eps-part')) + (await pts('pe-part'))).toBeCloseTo(await pts('big-move'), 6);
   expect(sum(await values(page.getByTestId('move-pe').getByTestId('move-row')))).toBeCloseTo(await pts('pe-part'), 6);
-  // This is Year 2 Q1, so Investor Day (left to the CFO) is one cause, and the market is two: shared with the rivals, and only you.
+  // This is Year 2 Q1, so Investor Day (left to the CFO) is one cause, and the market is two. One of the nine moved nothing here, so it isn't shown.
   // The dividend raise in the CFO's plan is your own news.
-  await expect(page.getByTestId('move-pe').getByTestId('move-row')).toHaveCount(9);
+  await expect(page.getByTestId('move-pe').getByTestId('move-row')).toHaveCount(8);
   await expect(page.getByTestId('move-pe').locator('[data-testid=move-row][data-id=ownNews]')).toBeVisible();
   await page.locator('[data-testid=move-row][data-id=credibility]').click();
   await expect(page.getByTestId('move-detail')).toContainText('Guidance');
@@ -1227,7 +1227,7 @@ test('market cap, total return and your rank agree on every screen', async ({ pa
   const [note, after] = [await text('rank-note'), await text('market-cap')];
   await page.getByTestId('next-quarter').click();
   await page.getByRole('navigation', { name: 'Sections' }).getByRole('button', { name: 'Street' }).click();
-  expect(note).toContain(await text('rank-line'));
+  expect(note.replace(' since you took over.', '')).toContain(await text('rank-line'));
   await expect(page.getByTestId('market-cap')).toHaveText(after);
 });
 

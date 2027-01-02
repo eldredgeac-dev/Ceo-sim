@@ -298,7 +298,7 @@ const SAY_PTS = 0.005;
 export function noPeStory(v: Pick<PriceView, 'eps' | 'pe'>): string {
   const [a, b] = [dollars(v.eps.before), dollars(v.eps.after)];
   const now = v.eps.after < PE_FLOOR || !peMeans(v.pe.after);
-  return `The last four quarters came to ${b} a share${a === b ? ', the same as before' : `, ${v.eps.after > v.eps.before ? 'up' : 'down'} from ${a}`}. ${now ? 'With earnings this close to zero, the P/E isn’t meaningful' : 'A quarter ago earnings were too close to zero for a P/E to be meaningful'}, so the move can’t be split between the two.`;
+  return `The last four quarters came to ${b} a share${a === b ? ', the same as before' : `, ${v.eps.after > v.eps.before ? 'up' : 'down'} from ${a}`}. ${now ? `With ${v.eps.after < 0 ? 'a loss' : 'earnings this close to zero'}, the P/E isn’t meaningful` : 'A quarter ago earnings were too close to zero for a P/E to be meaningful'}, so the move can’t be split between the two.`;
 }
 
 /** The quarter of a spin-off. */
