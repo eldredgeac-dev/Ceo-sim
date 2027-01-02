@@ -392,6 +392,8 @@ export function handOver(was: CompanyState): CompanyState {
     initialPrice: state.street.price,
     sharesBought: 0,
     sharesIssued: 0,
+    // The quarters before you count from zero too, or the old boss's buybacks would look like yours.
+    trailing: state.trailing.map((t) => ({ ...t, point: { ...t.point, bought: t.point.bought - (state.sharesBought ?? 0), issued: t.point.issued - (state.sharesIssued ?? 0) } })),
     // What the last management won or lost in margin is simply how the company runs now.
     units: state.units.map(({ marginBy: _by, trendBy: _trend, ...u }) => ({ ...u, marginDrift: 0 })),
     config: {

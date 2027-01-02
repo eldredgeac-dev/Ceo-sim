@@ -543,6 +543,32 @@ try {
         if ((await page.getByTestId('line-gain').getAttribute('aria-expanded')) !== 'true') await tap('line-gain');
         await snap(`rare-sale-${against}`);
       }
+      // How buybacks drive EPS: the plan, with cash and with debt at a dear price, the slides, the chart and the Street tab.
+      for (const name of ['buyback', 'buybackDebt']) {
+        await load(name, rare);
+        await tap('capital-card');
+        await page.getByTestId('cap-buyback').evaluate((e) => window.scrollTo(0, e.getBoundingClientRect().top + window.scrollY - 90));
+        await snap(`rare-${name}-plan`, false);
+      }
+      await page.getByRole('button', { name: /back/i }).first().click();
+      await tab('Street');
+      await snap('rare-buyback-street');
+      await page.getByTestId('share-count').evaluate((e) => window.scrollTo(0, e.getBoundingClientRect().top + window.scrollY - 90));
+      await snap('rare-buyback-shares', false);
+      await tab('Company');
+      await tap('bridges-link');
+      await snap('rare-buyback-bridge');
+      await load('buybackDeck', rare);
+      const slides = page.getByTestId('slide');
+      await slides.first().waitFor();
+      // The cash slide isn't in the short deck.
+      if (await page.getByTestId('all-slides').count()) await tap('all-slides');
+      for (let i = 0; i < (await slides.count()); i++) {
+        const id = await slides.nth(i).getAttribute('data-id');
+        await page.waitForTimeout(600);
+        if (id === 'earnings' || id === 'cash') await snap(`rare-buyback-slide-${id}`, false);
+        await tap('slide-next');
+      }
     } else seen.add('rare-');
     if (!only.length || only.some((n) => n.startsWith('rare') || n.startsWith('rival'))) {
       // A rival's move: the warning, the page, the card it lands as, and a partner at the door.

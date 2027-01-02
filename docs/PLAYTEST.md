@@ -3,6 +3,24 @@
 Newest first. Alex's words stay as he said them; the fix list under them is Claude's reading.
 Tick an item when it's merged, with the PR number. Don't delete old entries.
 
+## 2027-01-02: how buybacks drive EPS
+
+His words, unedited:
+
+> Double check that buybacks boost EPS, and make it more clear how buybacks drive EPS growth.
+
+The math was checked and is correct, so no rule or balance changes. Only what the screens show:
+
+- [ ] Buyback plan: profit ÷ shares = EPS, before and after. The boost from fewer shares, the cost in interest and the net gain, this year and once every share is retired
+- [ ] What stock awards take back
+- [ ] EPS chart: "Share count" split into shares bought back and new shares issued, still adding up
+- [ ] Earnings slides: EPS growth split into profit and fewer shares
+- [ ] Cash slide: shares retired, price paid and EPS added, beside the buyback
+- [ ] Street tab: share count by year, and the EPS gained from buybacks since he took over
+- [ ] Honest when the stock is expensive or the buyback uses debt: a smaller gain, or a loss
+- [ ] Found on the way: after a job change, the EPS chart counted your predecessor's buybacks as yours
+- [ ] Right with stock splits, spin-offs, stock sales and old saves, at both phone sizes
+
 ## 2027-01-02: rivals that feel alive (build 7)
 
 His words, unedited:

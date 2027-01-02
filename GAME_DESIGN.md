@@ -410,12 +410,13 @@ The Company tab shows **Where growth came from**, with a toggle: against last
 quarter, the same quarter last year, or tenure to date (the quarter before you took over).
 
 - **EPS bridge** (`engine/bridge.ts`): a waterfall in adjusted EPS with bars for volume, deals and exits, price, gross margin, SG&A,
-  R&D, interest, tax rate, share count (buybacks net of stock-comp dilution, both shown) and one-off costs. The deals bar is what bought (or sold) sales
+  R&D, interest, tax rate, shares bought back, new shares issued (to employees, or sold for cash) and one-off costs. The deals bar is what bought (or sold) sales
   earn at the unit's own margins, and the other bars leave that out. The bars add up
   exactly, and the cents on screen are rounded so they add up too. Order matters in any bridge: volume is
   valued at the old gross margin, price drops straight through, and the gross-margin bar is what is left. Its note
   names the three biggest causes in dollars (`game/margins.ts`). Tax, then shares, then one-timers come after operations.
-- **Labels:** volume, price, gross margin and SG&A are *quality*. Tax, share count and one-off costs are *financial
+  What a buyback costs in interest sits in the interest bar, and the note on the buyback bar says so.
+- **Labels:** volume, price, gross margin and SG&A are *quality*. Tax, both share bars and one-off costs are *financial
   engineering*. R&D, interest and acquisitions are neither.
 - **Revenue bridge:** one waterfall by unit, one by driver (volume, price, acquisitions), and a table of both.
 - **Tax** now varies a little each quarter, and a finance card offers a patent structure that cuts the rate by about 3 points,
@@ -986,6 +987,15 @@ Each rival is run by a named person (`data/rivals.ts`, `game/rivalceos.ts`). It 
     in that quarter. Overpaying is bad news and makes the board less willing next time.
   - **Buybacks** pay only through the shares they retire, so the price is what matters. The screen shows your P/E against the fair P/E (above).
     Buying well under it is read as good news, and buying more than 10% over it as bad. The review scores what you paid against today's price.
+  - **How buybacks drive EPS** (`game/shares.ts`; display only, it changes no rule). Every screen shows the same sum: profit ÷ shares = EPS, with the boost
+    from fewer shares, the interest it costs, and the net, which can be a loss.
+    - *The plan* shows three lines: without it, this year, and the full effect, which is a whole year with every share gone at this year's profit.
+      Shares retired are counted at today's price. Interest is what the debt costs, or what the cash would have earned. Borrowed money goes to deals
+      and extra plants first, and only the rest counts as borrowed for the buyback. It also says how much of the money only offsets new employee shares,
+      and what the gain would be at a fair price when the stock is dear.
+    - *The earnings slide* splits EPS growth into profit and share count. *The cash slide* gives shares retired, price paid and EPS a year beside the amount.
+    - *The Street tab* shows bought back, issued and net by year since you took over, and what your buybacks add to a year's EPS.
+    - Counts are in today's shares after a split, prices leave out a spun-off business, and a new job starts from zero.
   - **The dividend.** A raise helps a little. A cut costs 4% of the price plus a fifth of the size of the cut, and credibility. If cash runs
     out, the board halves it for you.
   - **Selling stock,** at the market a bit each quarter (1.5% discount) or in one offering (a bigger one), up to 10% of the company a year.

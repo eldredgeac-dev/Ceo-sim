@@ -9,6 +9,7 @@ import type { PeriodPoint } from '../engine/types';
 import { sourcesAndUses, type FlowId } from './allocation';
 import { GOAL_LABEL, goalRows, goalText } from './board';
 import { changeParts, choiceRows, pathOf, type ChoiceKind, type ChoiceRow } from './choices';
+import { countText, growthSplit, lastBuyback, type GrowthSplit } from './shares';
 import { bridgeEnds, earnsInterest, epsView, revenueView, roundToSum } from './bridges';
 import { capitalize, cent, centUnit, dollars, epsDelta, exact, exactDelta, gapText, halfCent, money, moneyDelta, moneyUnit, multiple, nearest, pct, pctDelta, ptsDelta, quarterShort, quarterTag, showsTenths } from './format';
 import { grossCauses, marginCauses, type MarginCause } from './margins';
@@ -62,7 +63,7 @@ const ordinal = (n: number) => `${n}${n % 100 > 10 && n % 100 < 14 ? 'th' : (['t
 /** The parts of the change that did most in its direction, by their real names: the biggest, and others that count for something. */
 function epsCauses(s: Session, up: boolean): { text: string; value: number }[] {
   const dir = up ? 1 : -1;
-  const rows = [...epsView(s, 'year').rows].filter((r) => r.value * dir > 0).sort((a, b) => dir * (b.value - a.value));
+  const rows = [...epsView(s, 'year').net].filter((r) => r.value * dir > 0).sort((a, b) => dir * (b.value - a.value));
   return rows.slice(0, 3).filter((r) => Math.abs(r.value) >= 0.15 * Math.abs(rows[0]!.value)).map((r) => ({ text: rowCause(s, r, up), value: r.value }));
 }
 
@@ -414,6 +415,8 @@ export interface EarningsSlide {
   rows: EarnRow[];
   /** What the fit with your main strategy added or cost this quarter (missing without one, and in older saves). */
   fit?: { title: string; text: string; eps: number; sales: string; good: boolean; flat?: boolean };
+  /** EPS growth in two parts: profit, and the share count (missing in older decks). */
+  growth?: GrowthSplit;
 }
 const EARN_SHOWN = 4;
 const OVERLAP = 'Where your choices overlap';
@@ -492,7 +495,7 @@ export function earningsSlide(s: Session): EarningsSlide | null {
   const title = yours === 0 ? (rest === 0 ? 'EPS held level, and your choices evened out' : `Your choices evened out; the market and luck ${side(rest, 'added', 'took')} a share`) : `Your choices ${side(yours, 'added', 'cost')} a share${rest === 0 ? '; the market and luck evened out' : yours > 0 === rest > 0 ? `; the market and luck ${side(rest, 'added', 'took')} more` : `, and the market and luck ${side(rest, 'added', 'took')}`}`;
   const order = [...out.filter((r) => r.kind === 'choice'), ...out.filter((r) => r.kind === 'smaller' || r.kind === 'overlap'), ...out.filter((r) => r.kind === 'market' || r.kind === 'luck')];
   const f = strategyEffect(s);
-  return { title, eps, margin: m, rows: order, ...(f ? { fit: { title: f.title, text: f.text, eps: f.eps.raw, sales: f.sales.text, good: f.good, ...(f.eps.tone === 'muted' || !f.eps.tone ? { flat: true } : {}) } } : {}) };
+  return { title, eps, margin: m, rows: order, growth: growthSplit(s), ...(f ? { fit: { title: f.title, text: f.text, eps: f.eps.raw, sales: f.sales.text, good: f.good, ...(f.eps.tone === 'muted' || !f.eps.tone ? { flat: true } : {}) } } : {}) };
 }
 
 // ------------------------------------------------------------------ cash
@@ -503,6 +506,8 @@ export interface CashRow {
   value: number;
   text: string;
   note?: string;
+  /** What the money did, in a few figures (buybacks: shares retired, price paid, EPS added). */
+  facts?: { id: string; label: string; text: string; tone?: Tone }[];
 }
 export interface CashSlide {
   title: string;
@@ -523,14 +528,21 @@ export function cashSlide(s: Session): CashSlide {
   const notes: Partial<Record<FlowId, string>> = {
     capex: `${pct(-r.cashFlow.capex / r.income.revenue, 1)} of sales`,
     dividends: `${dollars(r.dividendPerShare)} a share`,
-    buybacks: `The stock closed at ${dollars(r.price)}`,
     deals: bought || 'Bolt-on deals',
     toCash: `You now hold ${money(r.balance.cash)}`,
     fromCash: `You now hold ${money(r.balance.cash)}`,
   };
+  const back = lastBuyback(s);
+  const facts: CashRow['facts'] = back
+    ? [
+        { id: 'retired', label: 'Retired', text: `${countText(back.bought, r.sharesOutstanding)} shares` },
+        { id: 'paid', label: 'Price paid', text: `${dollars(back.price)} each` },
+        { id: 'eps', label: back.gain.net < 0 ? 'Takes from EPS' : 'Adds to EPS', text: cent(back.gain.net) ? `${epsDelta(back.gain.net)} a year` : 'Under a cent', tone: cent(back.gain.net) ? toneOf('1', back.gain.net) : 'muted' },
+      ]
+    : undefined;
   const rows = (xs: typeof uses): CashRow[] => {
     const shown = roundToSum(xs.map((x) => x.v), total, moneyUnit());
-    return xs.map((x, i) => ({ id: x.id, label: x.id === 'capex' ? 'Plants and equipment' : x.id === 'toCash' ? 'Kept in the bank' : x.id === 'fromCash' ? 'Taken from the bank' : x.label, value: shown[i]!, text: exact(shown[i]!), ...(notes[x.id] ? { note: notes[x.id] } : {}) }));
+    return xs.map((x, i) => ({ id: x.id, label: x.id === 'capex' ? 'Plants and equipment' : x.id === 'toCash' ? 'Kept in the bank' : x.id === 'fromCash' ? 'Taken from the bank' : x.label, value: shown[i]!, text: exact(shown[i]!), ...(notes[x.id] ? { note: notes[x.id] } : {}), ...(x.id === 'buybacks' && facts ? { facts } : {}) }));
   };
   const came = rows([...sources].sort((a, b) => b.v - a.v));
   const out = rows([...uses].sort((a, b) => b.v - a.v));

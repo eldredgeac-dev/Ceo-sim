@@ -3005,7 +3005,7 @@ tr.is-init td:first-child {
   margin-top: 12px;
   font-size: 13px;
 }
-.table.organic .sum td {
+.table.organic .all td {
   font-weight: 700;
   border-top: 2px solid var(--row);
 }
@@ -5999,4 +5999,159 @@ button.init-empty {
   font-weight: 700;
   line-height: 20px;
   text-align: center;
+}
+
+/* ---------- How buybacks drive EPS ---------- */
+.plan-note > .value-line {
+  margin-top: 10px;
+}
+.plan-note > .buy-case {
+  margin-top: 8px;
+}
+.eps-case {
+  display: grid;
+  gap: 6px;
+  margin-top: 8px;
+}
+.eps-case .table th {
+  padding: 8px 0 4px;
+  vertical-align: bottom;
+}
+.eps-case .table th:first-child {
+  font-weight: 700;
+  color: var(--ink);
+}
+.eps-case .table td {
+  padding: 7px 0;
+}
+.eps-case p {
+  margin: 0;
+}
+.case-sum th:first-child {
+  width: 36%;
+}
+.eps-parts th:first-child {
+  width: 50%;
+}
+.eps-parts .all td,
+.share-table .all td {
+  border-top: 2px solid var(--line);
+  font-weight: 700;
+}
+.share-count {
+  padding-top: 12px;
+  padding-bottom: 12px;
+}
+.share-count p {
+  margin: 4px 0 0;
+}
+.share-table th:nth-child(2),
+.share-table td:nth-child(2) {
+  padding-right: 8px;
+}
+.share-table th:last-child,
+.share-table td:last-child {
+  padding-left: 12px;
+}
+.share-table td {
+  white-space: nowrap;
+}
+.share-bars {
+  width: 30%;
+}
+.share-bars span {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  position: relative;
+  height: 16px;
+}
+.share-bars span::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: -4px;
+  bottom: -4px;
+  width: 1px;
+  background: var(--axis);
+}
+.share-bars i {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+}
+.share-bars .bought {
+  right: 50%;
+  background: var(--brand);
+  border-radius: 3px 0 0 3px;
+}
+.share-bars .issued {
+  left: 50%;
+  background: var(--accent);
+  border-radius: 0 3px 3px 0;
+}
+.eps-growth {
+  display: grid;
+  gap: 8px;
+  margin: 8px 0 14px;
+  font-size: 15px;
+  line-height: 1.35;
+}
+.slide .eps-growth strong {
+  white-space: normal;
+}
+.eps-growth-bars {
+  display: grid;
+  gap: 4px;
+  font-size: 14px;
+}
+.eps-growth-bars > div {
+  display: grid;
+  grid-template-columns: 88px 1fr 48px;
+  gap: 8px;
+  align-items: center;
+}
+.eps-growth-bars b {
+  text-align: right;
+}
+.eps-growth-track {
+  position: relative;
+  height: 12px;
+  border-left: 1px solid transparent;
+}
+.eps-growth-track::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: -3px;
+  bottom: -3px;
+  width: 1px;
+  background: var(--axis);
+}
+.eps-growth-track i {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  background: var(--gain);
+}
+.eps-growth-track i.neg {
+  left: auto;
+  right: 50%;
+  background: var(--loss);
+}
+.cash-facts {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: 1fr 1fr 1.2fr;
+  gap: 8px;
+  margin: 6px 0 0;
+}
+.cash-facts dt {
+  font-size: 12px;
+  line-height: 1.3;
+}
+.cash-facts dd {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 700;
 }

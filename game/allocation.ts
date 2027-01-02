@@ -547,11 +547,12 @@ export function buybackRecord(s: Session): { spent: number; shares: number; paid
   let today = 0;
   s.records.forEach((r, i) => {
     if (r.buybackExecuted <= 0) return;
-    const price = i ? s.records[i - 1]!.price : s.state.initialPrice;
+    // Stock spun off leaves the price before anything trades.
+    const price = (i ? s.records[i - 1]!.price : s.state.initialPrice) - (r.spinValue ?? 0);
     spent += r.buybackExecuted;
     shares += r.buybackExecuted / price;
     // What was paid, less what a spin-off has taken out of the price since.
-    today += r.buybackExecuted * spunSince(s, i - 1);
+    today += r.buybackExecuted * spunSince(s, i);
   });
   return shares > 0 ? { spent, shares, paid: today / shares, now: s.state.street.price, spun: today < spent - 1e-6 } : null;
 }

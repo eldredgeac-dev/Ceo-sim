@@ -6,7 +6,8 @@ import { newCareer } from '../game/career';
 import { planFit, repick, setStrategy, STRATEGIES } from '../game/strategy';
 import { setExit } from '../game/exits';
 import { withDeck } from '../game/deck';
-import { choose, report, serialize, setPosture, startNextQuarter, type Session } from '../game/session';
+import { withLedger } from '../game/ledger';
+import { choose, report, serialize, setCapital, setPosture, startNextQuarter, type Session } from '../game/session';
 import { reword } from '../game/splits';
 import { valuationView } from '../game/valuation';
 
@@ -49,5 +50,18 @@ for (let seed = 1; seed < 30 && !(scenes.rivalHint && scenes.rivalCard && scenes
     r = startNextQuarter(withDeck(report(c ? choose(r, c.id, seed % 2 && c.rival!.mind > -10 ? (c.kind === 'rivalPartner' ? 'full' : 'team') : 'elsewhere') : r)));
   }
 }
+// Two years of buybacks, and a plan to borrow for more of a stock that got dear. Then the same company's results.
+const room = (x: Session): Session => ({ ...x, auth: { ...x.auth!, size: x.auth!.used + 3000 } });
+let b = newCareer(3);
+for (let seed = 1; seed < 20; seed++) {
+  b = newCareer(seed);
+  while (b.quarter < 8) b = startNextQuarter(withDeck(withLedger(report(b.quarter % 4 ? b : room(b)))));
+  // One with the cash to go on.
+  if (b.capitalDefault.buyback >= 600) break;
+}
+b = room(b);
+keep('buyback', setCapital(b, { ...b.capital, buyback: 800 }));
+keep('buybackDebt', setCapital({ ...b, state: { ...b.state, street: { ...b.state.street, price: 1.8 * b.state.street.price } } }, { ...b.capital, buyback: 800, debt: 800 }));
+keep('buybackDeck', withDeck(withLedger(report(setCapital(b, { ...b.capital, buyback: 800 })))));
 if (!scenes.fading) throw new Error('No plan fades away any more: look at the search.');
 console.log(JSON.stringify(scenes));

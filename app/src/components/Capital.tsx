@@ -5,8 +5,10 @@ import { lengthOf } from '../../../game/session';
 import { stepAt, ATM_DISCOUNT, ON_PLAN, buyCase, buybackRecord, capitalSummary, cashGap, cashRead, checkText, flexLimit, flowsNow, isCapitalQuarter, restOf, sameCapital, stockValue, withFlex, yearView, type BuyCase, type CapitalCheck, type CapitalPlan, type CashRead, type FlexTo, type FlowBar, type YearView } from '../../../game/allocation';
 import { askBoard, authLeft, authText, likelyAnswer, planRoom } from '../../../game/authorization';
 import { AGENCY, agencyNote, capitalView, type AgencyNote } from '../../../game/capital';
-import { creditRating, dollars, dollarsDelta, halfCent, money, moneyUnit, nearest, pct, quarterShort, quarterTag, shareCount } from '../../../game/format';
+import { creditRating, dollars, money, moneyUnit, nearest, pct, quarterShort, quarterTag } from '../../../game/format';
 import { Icon } from './bits';
+import { BuybackEps } from './Shares';
+import { buybackCase, countText } from '../../../game/shares';
 
 /** Where the year's cash comes from and where it goes. Both sides share one scale and add up to the same. */
 export function SourcesAndUses({ view }: { view: YearView }) {
@@ -389,6 +391,7 @@ const TIGHT: Record<NonNullable<BuyCase['tight']>, string> = {
 /** Is it a good time to buy? The price against fair value, and what the rest of the year's buyback does. */
 export function BuyCaseView({ session: s, view }: { session: Session; view?: YearView }) {
   const b = useMemo(() => buyCase(s, view), [s, view]);
+  const c = useMemo(() => buybackCase(s), [s]);
   const cell = (label: string, value: string, tone = '') => (
     <div>
       <span className="stat-label">{label}</span>
@@ -400,11 +403,11 @@ export function BuyCaseView({ session: s, view }: { session: Session; view?: Yea
       <ValueLine session={s} />
       {b ? (
         <div className="buy-case" data-testid="buy-case" data-read={b.read}>
-          {cell(`${money(b.spend)} retires`, `${shareCount(b.shares)} (${pct(b.share, 1)})`)}
-          {cell('EPS over a year', dollarsDelta(b.eps), b.eps >= halfCent() ? 'gain' : b.eps <= -halfCent() ? 'loss' : '')}
+          {c ? cell(`${money(c.spend)} retires`, `${countText(c.retired, s.state.sharesOutstanding)} (${pct(c.retired / s.state.sharesOutstanding, 1)})`) : null}
           {cell('Debt afterward', b.leverage < -0.05 ? 'None, net of cash' : `${b.leverage.toFixed(1)}x EBITDA`)}
         </div>
       ) : null}
+      {b && c ? <BuybackEps session={s} c={c} /> : null}
       {b?.tight ? <p className="small loss" data-testid="buy-tight">{TIGHT[b.tight]}</p> : null}
     </>
   );

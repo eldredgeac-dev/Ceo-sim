@@ -80,7 +80,9 @@ export interface Bridge {
   rows: BridgeRow[];
 }
 
-const EPS_LABEL: Record<EpsBarId, string> = {
+const EPS_LABEL: Record<EpsBarId | 'bought' | 'issued', string> = {
+  bought: 'Buybacks',
+  issued: 'New shares',
   volume: 'Volume',
   acquisitions: 'Deals and exits',
   price: 'Price',
@@ -94,12 +96,12 @@ const EPS_LABEL: Record<EpsBarId, string> = {
 };
 
 export interface EpsView extends Bridge {
+  /** The share count as one bar, for naming what did most: the two parts of it often cancel out. */
+  net: BridgeRow[];
   /** Totals as shown, by kind of source. */
   quality: number;
   engineering: number;
   other: number;
-  buybacks: number;
-  dilution: number;
   /** One sentence on where the change came from. */
   story: string;
 }
@@ -125,7 +127,7 @@ export function interestText(was: number, now: number): string {
 }
 
 /** What drove each bar, from the two quarters themselves. */
-function epsNotes(e: BridgeEnds, rev: RevenueBridge): Record<EpsBarId, string> {
+function epsNotes(e: BridgeEnds, rev: RevenueBridge): Record<EpsBarId | 'bought' | 'issued', string> {
   const { from: a, to: b } = e;
   const unit = (id: string, p: PeriodPoint) => p.units.find((u) => u.id === id);
   // The units that moved most, in the direction of the whole and against it.
@@ -142,7 +144,8 @@ function epsNotes(e: BridgeEnds, rev: RevenueBridge): Record<EpsBarId, string> {
   const left = rev.units.filter((u) => u.acquisitions < -0.5);
   const gm = (x: PeriodPoint) => pct(grossProfit(x) / x.revenue, 1);
   const spend = (x: number, y: number) => `${money(y)}, ${nearest(x) === nearest(y) ? 'about the same' : `${y > x ? 'up' : 'down'} from ${money(x)}`}`;
-  const shares = b.shares / a.shares - 1;
+  const ofCount = (x: number) => `${pct(Math.abs(x) / a.shares, 1)} of all shares`;
+  const [retired, issued] = [b.bought - a.bought, b.issued - a.issued];
   const withDeals = bought.length ? ` That includes ${businesses(e.whose)}, which the Deals bar counts.` : '';
   return {
     volume: `Units sold${v.length ? `: ${listUnits(v, (x) => pctDelta(x))}` : ' held level'}.${opened.length ? ` ${opened.join(' and ')} opened.` : ''}`,
@@ -153,7 +156,9 @@ function epsNotes(e: BridgeEnds, rev: RevenueBridge): Record<EpsBarId, string> {
     rd: `${spend(a.rd, b.rd)}.${withDeals}${b.rd > a.rd && !withDeals ? ' It cuts EPS now and pays off later.' : ''}`,
     interest: `${interestText(a.interest, b.interest)}.${b.interest > a.interest && b.interest > 0 && bought.length ? ` Some of it pays for ${businesses(e.whose)}.` : ''}`,
     tax: pct(a.taxRate, 1) === pct(b.taxRate, 1) ? `Still ${pct(b.taxRate, 1)}.` : `From ${pct(a.taxRate, 1)} to ${pct(b.taxRate, 1)}.`,
-    shares: `${Math.abs(shares) < 0.0005 ? 'No change' : `${pctDelta(Math.abs(shares)).slice(1)} ${shares < 0 ? 'fewer' : 'more'} shares`}`,
+    shares: '',
+    bought: retired < 0.0005 * a.shares ? 'Next to nothing was bought back.' : `Buybacks retired ${ofCount(retired)}. What they cost in interest is in the Interest bar.`,
+    issued: issued < 0.0005 * a.shares ? 'Hardly any new shares.' : `Issued to employees, or sold for cash: ${ofCount(issued)}.`,
     oneTime: 'Costs of this quarter’s choices that shouldn’t repeat.',
   };
 }
@@ -164,10 +169,13 @@ export function epsView(s: Session, period: BridgePeriod): EpsView {
   const notes = epsNotes(e, revenueBridge(e.from, e.to));
   const from = cent(b.from);
   const to = cent(b.to);
-  const shown = roundToSum(b.bars.map((x) => x.value), to - from, centUnit());
-  const rows: BridgeRow[] = b.bars
+  // The share count in its two parts: what you bought back, and everything issued.
+  const parts = b.bars.flatMap((x): { id: EpsBarId | 'bought' | 'issued'; value: number; kind: SourceKind }[] => (x.id === 'shares' ? [{ ...x, id: 'bought', value: b.buybacks }, { ...x, id: 'issued', value: x.value - b.buybacks }] : [x]));
+  const shown = roundToSum(parts.map((x) => x.value), to - from, centUnit());
+  const rows: BridgeRow[] = parts
     .map((x, i) => ({ id: x.id, label: EPS_LABEL[x.id], value: shown[i]!, kind: x.kind, note: notes[x.id] }))
     .filter((r) => (r.id !== 'acquisitions' && r.id !== 'oneTime') || r.value !== 0);
+  const net = rows.flatMap((r): BridgeRow[] => (r.id === 'issued' ? [] : r.id === 'bought' ? [{ ...r, id: 'shares', label: EPS_LABEL.shares, value: cent(r.value + rows.find((x) => x.id === 'issued')!.value) }] : [r]));
   const total = (k: SourceKind) => cent(rows.filter((r) => r.kind === k).reduce((a, r) => a + r.value, 0));
   const quality = total('quality');
   const engineering = total('engineering');
@@ -178,13 +186,11 @@ export function epsView(s: Session, period: BridgePeriod): EpsView {
     fromLabel: e.fromLabel,
     toLabel: e.toLabel,
     rows,
+    net,
     quality,
     engineering,
     other,
-    // The two parts add up to the bar as shown.
-    buybacks: cent((rows.find((r) => r.id === 'shares')?.value ?? 0) - cent(b.dilution)),
-    dilution: cent(b.dilution),
-    story: epsStory(cent(to - from), quality, engineering, rows, { interest: interestWords(e), acquisitions: [businesses(e.whose, 'bought or left'), businesses(e.whose, 'bought or left')] }),
+    story: epsStory(cent(to - from), quality, engineering, net, { interest: interestWords(e), acquisitions: [businesses(e.whose, 'bought or left'), businesses(e.whose, 'bought or left')] }),
   };
 }
 

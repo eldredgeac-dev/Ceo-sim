@@ -114,7 +114,7 @@ export function Capital({ session, onBack, onSet, onCheck, onAsk }: { session: S
         <strong>{money(Math.max(0, view.spare - plan.deals))}</strong>
       </div>
       <div>
-        <span className="stat-label">EPS this year</span>
+        <span className="stat-label">{open && Math.abs(eps - baseEps) >= halfCent() ? 'EPS vs CFO’s plan' : 'EPS this year'}</span>
         <strong>
           {dollars(eps)}
           {open && Math.abs(eps - baseEps) >= halfCent() ? <span className={eps > baseEps ? 'gain' : 'loss'}> {eps > baseEps ? '+' : '−'}{dollars(Math.abs(eps - baseEps)).slice(1)}</span> : null}
@@ -141,8 +141,6 @@ export function Capital({ session, onBack, onSet, onCheck, onAsk }: { session: S
             <Voice who="cfo">{brief(s, base)}</Voice>
           </section>
         ) : null}
-        {open ? <BuyCaseView session={drafted} view={view} /> : null}
-
         {open ? null : <CashCheck session={s} view={view} onCheck={onCheck} onAsk={onAsk} />}
 
         <h2>{open ? 'The year on this plan' : 'The year so far, and what is left'}</h2>
@@ -179,6 +177,7 @@ export function Capital({ session, onBack, onSet, onCheck, onAsk }: { session: S
                 </div>
                 <Stepper label="buybacks" testId="cap-buyback" value={cash(plan.buyback)} canDown={plan.buyback > 0} canUp={plan.buyback < room - 0.5} onDown={() => set({ buyback: Math.max(0, down(plan.buyback)) })} onUp={() => set({ buyback: up(plan.buyback) })} />
                 {works.payout ? <div className="plan-note"><FitTag session={s} read={works.payout} /></div> : null}
+                <div className="plan-note"><BuyCaseView session={drafted} view={view} /></div>
                 {coverText(s, plan) ? <div className="plan-note small muted" data-testid="cover-note">{coverText(s, plan)}</div> : null}
                 {view.short > 25 ? (
                   <div className="plan-note small loss" data-testid="buyback-short">

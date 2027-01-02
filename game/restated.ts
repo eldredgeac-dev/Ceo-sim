@@ -11,7 +11,20 @@ import { unitDef } from './units';
 import type { Session } from './session';
 
 /** A quarter as it was reported; the four before you took over are −4 to −1. */
-export const reportedAt = (s: Pick<Session, 'records' | 'before'>, q: number): PeriodPoint => (q >= 0 ? s.records[q]!.point : s.before.at(q)!);
+export const reportedAt = (s: Pick<Session, 'records' | 'before'>, q: number): PeriodPoint => (q >= 0 ? s.records[q]!.point : ownCount(s, s.before.at(q)!));
+
+/**
+ * Jobs begun before the count of shares bought and issued started again at zero (career.ts handOver): the last boss's are still in
+ * the quarters before you. Take them out. The two counts always differ by the change in shares, and half of his last quarter's
+ * buyback, which only the next quarter would have shown in full, is taken from his usual pace.
+ */
+function ownCount(s: Pick<Session, 'records' | 'before'>, p: PeriodPoint): PeriodPoint {
+  const [first, last, prev] = [s.records[0]?.point, s.before.at(-1)!, s.before.at(-2)];
+  if (!first || last.bought <= first.bought) return p;
+  const bought = last.bought + (prev ? Math.max(0, last.bought - prev.bought) / 2 : 0);
+  const issued = bought + last.issued - last.bought + (first.shares - last.shares) + first.bought - first.issued;
+  return { ...p, bought: p.bought - bought, issued: p.issued - issued };
+}
 /** The same quarter as if everything bought, left or split since had always been that way. The same object when nothing was. */
 export const pointAt = (s: Pick<Session, 'records' | 'before' | 'state'>, q: number, changes: PortfolioChange[] | undefined = s.state.changes): PeriodPoint => restatePoint(reportedAt(s, q), q, changes);
 /** All of them, the year before you first. */

@@ -38,7 +38,7 @@ export interface DealSlide {
 
 /** Quarters the slide follows a deal's cash for, the one it closed in included. */
 export const DEAL_QUARTERS = 4;
-const YIELD_GAP = 0.01;
+export const YIELD_GAP = 0.01;
 const tone = (x: number): Tone => (x > 0 ? 'gain' : x < 0 ? 'loss' : 'muted');
 const sum = <T>(xs: T[], f: (x: T) => number) => xs.reduce((a, x) => a + f(x), 0);
 const nameOf = (c: PortfolioChange) => (c.kind === 'buy' ? c.name : (unitDef(c.unitId)?.name ?? c.name));

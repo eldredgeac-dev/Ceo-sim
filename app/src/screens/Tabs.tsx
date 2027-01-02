@@ -12,6 +12,7 @@ import { capitalSummary, yearView } from '../../../game/allocation';
 import { MarketCap, RankTable } from '../components/Investors';
 import { TalentNote } from '../components/Talent';
 import { Agency, AuthBar, BuybackScore } from '../components/Capital';
+import { ShareCount } from '../components/Shares';
 import { ttmOf } from '../../../game/kpis';
 import { kpisSoFar } from '../../../game/restated';
 import { restatedEps } from '../../../engine/metrics';
@@ -286,6 +287,7 @@ export function StreetTab({ session, onOpenRivals }: { session: Session; onOpenR
         <MarketCap session={s} />
         <RankTable session={s} />
         <Valuation session={s} />
+        <ShareCount session={s} />
         {coverage ? (
           <Fold title="What analysts say" note={`${coverage.counts.Buy} Buy, ${coverage.counts.Hold} Hold, ${coverage.counts.Sell} Sell`} value={wholeDollars(coverage.target)} testid="analysts-fold">
             <Analysts session={s} />

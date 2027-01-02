@@ -1,5 +1,5 @@
 import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { dollars, epsDelta, exactDelta, pct, ptsDelta, quarterLabel, setSplit, setTenths } from '../../../game/format';
+import { dollars, epsDelta, exactDelta, pct, pctDelta, ptsDelta, quarterLabel, setSplit, setTenths } from '../../../game/format';
 import type {
   CashRow,
   CashSlide,
@@ -626,12 +626,41 @@ function moved(goals: { label: string; eased?: unknown; boosted?: unknown }[]): 
   return eased ? `The board eased ${eased}: your rivals had a worse year than planned.` : `The board raised ${raised === 'these' ? raised : `its goal for ${raised}`}: your rivals had a better year than planned.`;
 }
 
+/** EPS growth in two parts: more profit, and fewer shares to spread it over. */
+function EpsGrowth({ g }: { g: NonNullable<EarningsSlide['growth']> }) {
+  const top = g.parts ? Math.max(0.01, Math.abs(g.parts.profit), Math.abs(g.parts.shares)) : 1;
+  return (
+    <div className="eps-growth" data-testid="eps-growth">
+      <strong>{g.text}</strong>
+      {g.parts ? (
+        <div className="eps-growth-bars">
+          {(
+            [
+              ['Profit', g.parts.profit],
+              ['Share count', g.parts.shares],
+            ] as const
+          ).map(([label, x]) => (
+            <div key={label}>
+              <span>{label}</span>
+              <span className="eps-growth-track" aria-hidden="true">
+                <i className={x < 0 ? 'neg' : 'pos'} style={{ width: `${(50 * Math.abs(x)) / top}%` }} />
+              </span>
+              <b className={`num ${tone(x)}`}>{pctDelta(x, 0)}</b>
+            </div>
+          ))}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
 /** Margin and EPS from last year to now, by what you chose and what you didn't. */
 function EarningsBridge({ v }: { v: EarningsSlide }) {
   const at = steps(v.rows.map((r) => r.eps));
   return (
     <>
       <h1>{v.title}</h1>
+      {v.growth ? <EpsGrowth g={v.growth} /> : null}
       {v.fit ? (
         <div className={`earn-fit ${v.fit.flat ? 'flat' : v.fit.good ? 'good' : 'bad'}`} data-testid="earn-fit">
           <strong>{v.fit.title}</strong>
@@ -743,6 +772,16 @@ function Flows({
                 style={{ width: `${Math.min(100, (100 * Math.abs(r.value)) / max)}%` }}
               />
             </span>
+            {r.facts ? (
+              <dl className="cash-facts" data-testid={`${r.id}-facts`}>
+                {r.facts.map((f) => (
+                  <div key={f.id}>
+                    <dt>{f.label}</dt>
+                    <dd className={`num ${f.tone ?? ''}`}>{f.text}</dd>
+                  </div>
+                ))}
+              </dl>
+            ) : null}
           </li>
         ))}
       </ul>

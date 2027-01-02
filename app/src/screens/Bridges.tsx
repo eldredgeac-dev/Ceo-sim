@@ -45,7 +45,7 @@ export function GrowthPanels({ session, period, onPeriod }: { session: Session; 
         <p className="small" data-testid="eps-story">
           {eps.story}
         </p>
-        <Waterfall big testid="eps-bridge" bridge={eps} level={dollars} delta={epsDelta} note={(r) => (r.id === 'shares' && (eps.buybacks || eps.dilution) ? `${r.note}: buybacks ${epsDelta(eps.buybacks)}, stock pay ${epsDelta(eps.dilution)}.` : r.id === 'shares' ? `${r.note}.` : r.note)} />
+        <Waterfall big testid="eps-bridge" bridge={eps} level={dollars} delta={epsDelta} note={(r) => r.note} />
         <div className="src-split" data-testid="eps-split">
           <div>
             <span className="src-tag quality">From the business</span>
@@ -89,7 +89,7 @@ export function GrowthPanels({ session, period, onPeriod }: { session: Session; 
           </thead>
           <tbody>
             {rev.growth.map((r) => (
-              <tr key={r.id} data-testid="organic-row" data-id={r.id} className={r.id === 'all' ? 'sum' : ''}>
+              <tr key={r.id} data-testid="organic-row" data-id={r.id} className={r.id === 'all' ? 'all' : ''}>
                 <td>{r.label}</td>
                 {r.note ? (
                   <td colSpan={3} className="muted">
