@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { deliberate, playOne } from '../bots/players';
 import { thinkCard } from '../bots/cards';
 import { Rng } from '../engine/rng';
-import { boardCause } from '../game/board';
+import { boardCause, boardStory } from '../game/board';
 import { newCareer } from '../game/career';
 import { buildDeck } from '../game/deck';
 import { withLedger } from '../game/ledger';
@@ -51,6 +51,17 @@ describe('a faster quarter (build 5)', () => {
       const most = Math.max(...side.map((l) => Math.abs(l.points)));
       expect(side.filter((l) => Math.abs(l.points) === most).some((l) => cause.includes(l.text))).toBe(true);
     }
+  });
+
+  it('tells the board’s change as one sentence, and still reads entries from older saves', () => {
+    for (const { done } of runs) for (const s of done) {
+      const e = s.board!.log.at(-1)!;
+      const story = boardStory(e);
+      expect(story).toMatch(e.to === e.from ? /^Confidence stayed at \d+\. What helped most: [^A-Z].+\.$/ : /^Confidence (rose|fell) \d+ to \d+, mainly because [^A-Z].+\.$/);
+      expect(story).not.toMatch(/undefined|NaN|\.\./);
+    }
+    const old = { quarter: 1, from: 60, to: 55, stage: 'fine' as const, was: 'fine' as const, lines: [{ label: 'A new year', text: 'Last year counts for less', points: -5 }] };
+    expect(boardStory(old)).toBe('Confidence fell 5 to 55. What hurt most: a new year. Last year counts for less.');
   });
 
   it('someone who weighs the whole card always lands on a real answer', () => {

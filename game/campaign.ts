@@ -566,10 +566,10 @@ export function closeCampaign(s: Session, closed: Session): CampClose {
         return out;
       }
       if (r.ok) {
-        lines.push({ label: `Promise to ${who} kept`, text: p.text, points: BOARD.kept });
+        lines.push({ label: `Promise to ${who} kept`, text: p.text, points: BOARD.kept, why: `you kept your promise to ${who}` });
         end('kept', { title: `You kept your word to ${who}`, text: `${p.text}${r.now ? `: ${r.now.replace(' so far', '')}` : ''}. They sell down their stake and say so.`, tone: 'good' });
       } else {
-        lines.push({ label: `Broke your promise to ${who}`, text: p.text, points: BOARD.broken });
+        lines.push({ label: `Broke your promise to ${who}`, text: p.text, points: BOARD.broken, why: `you broke your promise to ${who}` });
         const { pledge: _p, ...rest } = c;
         out.camp = { ...rest, step: 'vote', broke: true, sway: c.sway + SWAY.broke, log: log({ title: `${who} calls a vote`, text: `You promised ${p.text.charAt(0).toLowerCase() + p.text.slice(1)}. ${r.now ? `It came in at ${r.now.replace(' so far', '')}. ` : ''}They take it to the holders.`, tone: 'bad' }) };
       }
@@ -578,7 +578,7 @@ export function closeCampaign(s: Session, closed: Session): CampClose {
     if (c.step !== 'vote') {
       if (choice === 'settle') {
         const p = pledgeFor(s, c, true, q);
-        lines.push({ label: `Settled with ${who}`, text: `A board seat, and their plan in full`, points: BOARD.settle });
+        lines.push({ label: `Settled with ${who}`, text: `A board seat, and their plan in full`, points: BOARD.settle, why: `you settled with ${who} and gave them a board seat` });
         out.seats = { n: Math.min(4, seatsNow(s) + SEATS.settle), until: q + SEAT_QUARTERS };
         go({ step: 'watch', pledge: p }, { title: `You settle with ${who}`, text: `They get a board seat and what they asked for. The deal holds if you deliver: ${p.text.charAt(0).toLowerCase() + p.text.slice(1)}.`, tone: 'neutral' });
         return out;
@@ -586,7 +586,7 @@ export function closeCampaign(s: Session, closed: Session): CampClose {
       if (choice === 'part') {
         if (roll('takes') < card!.camp!.takes!) {
           const p = pledgeFor(s, c, false, q);
-          lines.push({ label: `A deal with ${who}`, text: 'Part of their plan, and no seat', points: BOARD.part });
+          lines.push({ label: `A deal with ${who}`, text: 'Part of their plan, and no seat', points: BOARD.part, why: `you made a deal with ${who} without giving up a seat` });
           go({ step: 'watch', pledge: p, sway: c.sway + SWAY.part }, { title: `${who} takes the deal`, text: `They will wait and see. You promised: ${p.text.charAt(0).toLowerCase() + p.text.slice(1)}.`, tone: 'good' });
         } else {
           // Not enough for them, but the holders noticed.
@@ -595,7 +595,7 @@ export function closeCampaign(s: Session, closed: Session): CampClose {
         return out;
       }
       if (choice === 'fight') {
-        lines.push({ label: `Fighting ${who}`, text: 'Lawyers, advisers and your own time', points: BOARD.fight });
+        lines.push({ label: `Fighting ${who}`, text: 'Lawyers, advisers and your own time', points: BOARD.fight, why: `you are fighting ${who}, and it takes money and time` });
         go({ step: 'vote', sway: c.sway + SWAY.fight }, { title: 'It goes to a vote', text: `You tell ${who} no. They name their own people for your board, and holders vote next quarter.`, tone: 'bad' });
         return out;
       }
@@ -606,7 +606,7 @@ export function closeCampaign(s: Session, closed: Session): CampClose {
     // The vote.
     const refused = choice === 'deal' && roll('late') >= (card!.camp!.takes ?? 1);
     if (choice === 'deal' && !refused) {
-      lines.push({ label: `A late deal with ${who}`, text: 'Two seats and their plan, on the eve of the vote', points: BOARD.lateDeal });
+      lines.push({ label: `A late deal with ${who}`, text: 'Two seats and their plan, on the eve of the vote', points: BOARD.lateDeal, why: `you gave ${who} two seats on the eve of the vote` });
       return end('settled', { title: `A deal on the eve of the vote`, text: `${who} gets two seats and its plan. You keep your job, and everybody knows why.`, tone: 'neutral' }, SEATS.lateDeal), out;
     }
     const sway = c.sway + (choice === 'rally' ? SWAY.rally : choice === 'attack' ? (a.merit < 0.5 ? SWAY.attackWeak : SWAY.attackGood) : 0);
@@ -615,11 +615,11 @@ export function closeCampaign(s: Session, closed: Session): CampClose {
     if (v.lost) {
       const ceo = a.style === 'ceo';
       const seats = ceo ? SEATS.ceo : SEATS.lost;
-      lines.push({ label: `Lost the vote to ${who}`, text: `${share} of the votes against you`, points: ceo ? BOARD.lostCeo : BOARD.lost });
+      lines.push({ label: `Lost the vote to ${who}`, text: `${share} of the votes against you`, points: ceo ? BOARD.lostCeo : BOARD.lost, why: `you lost the vote to ${who}, with ${share} of the votes against you` });
       out.fire = { under: ceo ? BOARD.fireCeo : BOARD.fire, note: `${who} won the vote with ${share}, and its people have joined us. ${ceo ? 'They came for your job, and enough of us now agree.' : 'After that, we have lost confidence in you.'} We are making a change.` };
       end('lost', { title: `You lost the vote`, text: `${share} of the votes went to ${who}. It takes ${seats === 3 ? 'three' : 'two'} seats on your board. ${v.how}`, tone: 'bad', vote: v.vote }, seats);
     } else {
-      lines.push({ label: `Beat ${who} in the vote`, text: `${pct(1 - v.vote.against, 0)} of the votes for you`, points: BOARD.won });
+      lines.push({ label: `Beat ${who} in the vote`, text: `${pct(1 - v.vote.against, 0)} of the votes for you`, points: BOARD.won, why: `you beat ${who} in the vote` });
       end('won', { title: 'You won the vote', text: `${pct(1 - v.vote.against, 0)} of the votes went to you. ${who} sells its stake. ${v.how}`, tone: 'good', vote: v.vote });
     }
     return out;
@@ -635,7 +635,7 @@ export function closeCampaign(s: Session, closed: Session): CampClose {
   };
   const good = o.price >= BID.good * Math.max(o.worth, s.state.street.price);
   const refuse = () => {
-    lines.push(good ? { label: `Turned down ${at}`, text: 'Some directors thought it was a fair price', points: BOARD.refusedGood } : { label: `Turned down ${at}`, text: 'The board agrees it was too low', points: BOARD.refusedLow });
+    lines.push(good ? { label: `Turned down ${at}`, text: 'Some directors thought it was a fair price', points: BOARD.refusedGood, why: `you turned down ${at}, and some directors thought it was a fair price` } : { label: `Turned down ${at}`, text: 'The board agrees it was too low', points: BOARD.refusedLow, why: `you turned down ${at}, and the board agrees it was too low` });
     out.turned = { quarter: q, who: c.who, price: o.price, good };
     if (good) out.flags = { spurnedUntil: q + BID.judged + 1 };
   };
@@ -643,7 +643,7 @@ export function closeCampaign(s: Session, closed: Session): CampClose {
   if (c.step === 'vote') {
     const v = vote(c.sway + (choice === 'rally' ? SWAY.rally : choice === 'buyback' ? SWAY.buyback : 0));
     if (v.lost) return sell(false, { vote: v.vote });
-    lines.push({ label: `Held off ${who}`, text: `${pct(1 - v.vote.against, 0)} of the votes to stay independent`, points: BOARD.heldOff });
+    lines.push({ label: `Held off ${who}`, text: `${pct(1 - v.vote.against, 0)} of the votes to stay independent`, points: BOARD.heldOff, why: `you held off ${who} and stayed independent` });
     end('won', { title: 'The holders stand by you', text: `${pct(1 - v.vote.against, 0)} voted to stay independent. ${who} drops its bid. ${v.how}`, tone: 'good', vote: v.vote });
     return out;
   }
@@ -696,7 +696,7 @@ function judgeRefusal(closed: Session, out: CampClose): void {
   out.turned = { ...t, judged: true };
   const text = `${dollars(have)} a share a year later, dividends included, against the ${dollars(t.price)} you turned down`;
   if (have < 0.97 * t.price) {
-    out.lines.push({ label: 'The bid you turned down', text, points: BOARD.lagged });
+    out.lines.push({ label: 'The bid you turned down', text, points: BOARD.lagged, why: `the stock is worth less than the ${dollars(t.price)} a share you turned down a year ago` });
     out.flags = { ...out.flags, spurnedUntil: closed.quarter + 4 };
-  } else if (have > 1.02 * t.price) out.lines.push({ label: 'You were right to say no', text, points: BOARD.vindicated });
+  } else if (have > 1.02 * t.price) out.lines.push({ label: 'You were right to say no', text, points: BOARD.vindicated, why: `the stock is worth more than the ${dollars(t.price)} a share you turned down a year ago` });
 }

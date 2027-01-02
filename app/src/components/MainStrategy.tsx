@@ -3,11 +3,11 @@ import { withFlex } from '../../../game/allocation';
 import { bookNow } from '../../../game/bu';
 import { money, pct } from '../../../game/format';
 import type { Session } from '../../../game/session';
-import { ALL_IN, FOCUS_COST, GROUPS, KEPT, STRATEGIES, fitText, planFit, quartersToBuild, repick, strategyDef, strategyNow, suitOf, type FitRead, type Piece, type Read, type StrategyId } from '../../../game/strategy';
+import { ALL_IN, FOCUS_COST, GROUPS, KEPT, STRATEGIES, fitText, groupRead, planFit, quartersToBuild, repick, strategyDef, strategyNow, suitOf, type FitRead, type Piece, type Read, type StrategyId } from '../../../game/strategy';
 import { Fold } from './bits';
 
-/** "Works with Premium brand: customers pay more for the better one". Nothing without a main strategy. */
-export function FitTag({ session, read, quiet }: { session: Session; read: Read | null | undefined; quiet?: boolean }) {
+/** "Works with Premium brand: customers pay more for the better one". Nothing without a main strategy. `what` names the choice where a card shows several. */
+export function FitTag({ session, read, quiet, what }: { session: Session; read: Read | null | undefined; quiet?: boolean; what?: string }) {
   const id = strategyNow(session);
   if (id === 'mixed') return null;
   const name = strategyDef(id).label;
@@ -17,7 +17,7 @@ export function FitTag({ session, read, quiet }: { session: Session; read: Read 
     <p className={`small fit-tag ${good ? 'with' : 'against'}`} data-testid="fit-tag" data-fit={good ? 'with' : 'against'}>
       <span className="fit-mark" aria-hidden="true">{good ? '✓' : '✕'}</span>
       <span>
-        <strong>{good ? 'Works with' : 'Works against'} {name}:</strong> {read.why}.
+        <strong>{what ? `${what} works ${good ? 'with' : 'against'}` : good ? 'Works with' : 'Works against'} {name}:</strong> {read.why}.
       </span>
     </p>
   );
@@ -68,18 +68,17 @@ export function StrategyPicker({ session: s, onPick }: { session: Session; onPic
 }
 
 const SPOT: [number, number][] = [[56, 30], [56, 118], [56, 206], [284, 30], [284, 118], [284, 206]];
-const say = (x: number) => (x > 0.6 ? 'Strong fit' : x > 0.08 ? 'Fits' : x < -0.6 ? 'Works against' : x < -0.08 ? 'Some conflict' : 'No effect');
 const lower = (x: string) => (/^(Prices|Buybacks|Payouts|Plant|Cash|Companies|No money|The )/.test(x) ? x[0]!.toLowerCase() + x.slice(1) : x);
 
 /** The plan in one picture: each kind of choice, tied to the strategy or pulling against it. */
 function Wheel({ fit }: { fit: FitRead }) {
   const label = strategyDef(fit.id).label;
   return (
-    <svg className="plan-wheel" viewBox="0 0 340 236" role="img" aria-label={`${label}: ${GROUPS.map((g) => `${g.label}, ${say(fit.groups[g.id]).toLowerCase()}`).join('; ')}`} data-testid="plan-wheel">
+    <svg className="plan-wheel" viewBox="0 0 340 236" role="img" aria-label={`${label}: ${GROUPS.map((g) => `${g.label}, ${groupRead(fit, g.id).say.toLowerCase()}`).join('; ')}`} data-testid="plan-wheel">
       {GROUPS.map((g, i) => {
         const [x, y] = SPOT[i]!;
         const v = fit.groups[g.id];
-        const kind = v > 0.08 ? 'with' : v < -0.08 ? 'against' : 'none';
+        const { kind } = groupRead(fit, g.id);
         return <line key={g.id} x1={x} y1={y} x2={170} y2={118} className={`tie ${kind}`} strokeWidth={kind === 'none' ? 1.5 : 2.5 + 6 * Math.abs(v)} />;
       })}
       <circle cx={170} cy={118} r={45} className={`hub${fit.aim < -0.02 ? ' bad' : ''}`} />
@@ -87,13 +86,14 @@ function Wheel({ fit }: { fit: FitRead }) {
       <text x={170} y={133} className="hub-text">{fit.aim < -0.02 ? 'pulling apart' : 'lined up'}</text>
       {GROUPS.map((g, i) => {
         const [x, y] = SPOT[i]!;
-        const v = fit.groups[g.id];
-        const kind = v > 0.08 ? 'with' : v < -0.08 ? 'against' : 'none';
+        const { kind, say, with: good, against } = groupRead(fit, g.id);
         return (
           <g key={g.id} className={`node ${kind}`} data-testid="plan-node" data-id={g.id} data-fit={kind}>
             <rect x={x - 54} y={y - 23} width={108} height={46} rx={10} />
             <text x={x} y={y - 3} className="node-name">{g.label}</text>
-            <text x={x} y={y + 14} className="node-say">{kind === 'with' ? '✓ ' : kind === 'against' ? '✕ ' : ''}{say(v)}</text>
+            <text x={x} y={y + 14} className="node-say">
+              {good && against ? <><tspan className="says-with">{say.split(', ')[0]}</tspan>, <tspan className="says-against">{say.split(', ')[1]}</tspan></> : <>{kind === 'with' ? '✓ ' : kind === 'against' ? '✕ ' : ''}{say}</>}
+            </text>
           </g>
         );
       })}

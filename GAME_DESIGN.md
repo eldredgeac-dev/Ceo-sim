@@ -503,7 +503,8 @@ electrification, energy & grid, industrial automation, worker safety, general in
   the capital plan has a score for each strategy and a reason in plain words. The tag shows wherever you make that choice. The COO never
   starts a program that works against the strategy.
 - **The picture:** six kinds of choice tied to the strategy (green, thicker is stronger) or pulling against it (red, dashed), with the
-  strongest link, the biggest conflict and what would fix it. It is on the year-ahead screen and the Company tab.
+  strongest link, the biggest conflict and what would fix it. It is on the year-ahead screen and the Company tab. Each box counts the same
+  pieces the cards tag: when they split it says so ("2 fit, 1 against"), and the line shows which way they pull together.
 - **Building it:** the six kinds, weighted for each strategy, give the fit your plan is heading for. What the company really has built moves toward it by
   at most 11 points a quarter up or 18 down. Sales volume and gross margin follow, about half the gap each quarter.
 - **The cost:** 0.2% of sales a quarter from day one, whatever the fit. Below zero fit, volume and margin are lost too.
